@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { ToolRail, useEngineQuery, useKitEditor, useKitStore, useUi } from '@kition/sdk/editor'
 import { RAIL_TOOLS, isToolKey, toolFor, toolForKey, type PhotoToolId } from './catalog'
 import { SHIFT_SWITCH } from '../prefs'
@@ -20,12 +20,16 @@ const columnCount = (raw: unknown) => (raw === 1 || raw === 2 ? raw : undefined)
  * a flyout, a key, or Shift and a key, goes through `choose`, which refuses a tool the host denies.
  */
 export function PhotoToolRail({ active, onChoose, shown, keys, onView, children }: { active: PhotoToolId; onChoose: (id: PhotoToolId) => void; shown: boolean; keys: RefObject<ToolKeys | null>; onView?: (fit: boolean) => void; children?: ReactNode }) {
-  const { phrase } = useKitEditor()
+  const { phrase, query } = useKitEditor()
   const ui = useUi()
   const [columns, setColumns] = useKitStore<1 | 2>('kit.photo', 'railColumns', { initial: 2, validate: columnCount })
   const tools = useMemo(() => RAIL_TOOLS.map((tool) => ({ id: tool.id, label: phrase(tool.label), icon: tool.icon, shortcut: tool.key, group: tool.group, section: tool.section })), [phrase])
-  // Read again after every change (a preferences command is one): a single small query.
-  const shiftSwitch = useEngineQuery<boolean>('prefs.get', { path: SHIFT_SWITCH }) === true
+  // Read again after every change, and after each tool key: an agent's `prefs.set` changes nothing
+  // the document holds, so no change follows it; the keys after the next one follow it.
+  const changed = useEngineQuery<boolean>('prefs.get', { path: SHIFT_SWITCH }) === true
+  const [reread, setReread] = useState<boolean | null>(null)
+  useEffect(() => setReread(null), [changed])
+  const shiftSwitch = reread ?? changed
   const allowed = (id: string) => !ui.state(`tool:${id}`).denied
   const choose = (id: string) => {
     const tool = toolFor(id)
@@ -35,6 +39,9 @@ export function PhotoToolRail({ active, onChoose, shown, keys, onView, children 
     keys.current = (event) => {
       const key = event.key.toLowerCase()
       if (event.metaKey || event.ctrlKey || event.altKey || !isToolKey(key)) return false
+      void query<boolean>('prefs.get', { path: SHIFT_SWITCH }).then((value) => {
+        if (typeof value === 'boolean' && value !== shiftSwitch) setReread(value)
+      })
       const next = toolForKey(key, event.shiftKey, shiftSwitch, active, (id) => allowed(id) && !ui.state(`tool:${id}`).hidden)
       // A tool's letter is the tool's even when it chooses nothing (a slot the host denies).
       if (next) choose(next)

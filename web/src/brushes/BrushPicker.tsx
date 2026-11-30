@@ -101,6 +101,9 @@ export function BrushPresets({ options, onPicked, testId }: { options: BrushOpti
   )
 }
 
+/** The room below the point (px) the picker needs to open there: its sliders and a few presets. */
+const MIN_ROOM = 180
+
 /**
  * The picker as a pop-up at a point (the options bar's brush chip, a right click on the canvas with
  * a brush tool): it closes on a press outside it or Escape.
@@ -108,9 +111,11 @@ export function BrushPresets({ options, onPicked, testId }: { options: BrushOpti
 export function BrushPickerPopover({ at, options, onClose }: { at: { x: number; y: number }; options: BrushOptions; onClose: () => void }) {
   const { t } = useKitEditor()
   // Opened at a point (the chip's lower left corner, a right click), kept 4 px inside the window; Escape
-  // and a press outside close it, and no key pressed in it reaches the editor's shortcuts.
+  // and a press outside close it, and no key pressed in it reaches the editor's shortcuts. It stays at
+  // the point, its presets scrolling in the room below, unless less than MIN_ROOM is left there.
+  const flip = window.innerHeight - at.y < MIN_ROOM
   return (
-    <AnchoredPanel open anchor={{ left: at.x, top: at.y, right: at.x, bottom: at.y }} side="below" align="start" offset={0} margin={4} onClose={onClose} ownKeys label={t('brush.presets')} className="photo-brush-picker" testId="photo-brush-picker">
+    <AnchoredPanel open anchor={{ left: at.x, top: at.y, right: at.x, bottom: at.y }} side="below" align="start" offset={0} margin={4} flip={flip} onClose={onClose} ownKeys label={t('brush.presets')} className="photo-brush-picker" testId="photo-brush-picker">
       <BrushPresets options={options} testId="photo-brush-picker" />
     </AnchoredPanel>
   )
