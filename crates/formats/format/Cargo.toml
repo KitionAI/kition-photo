@@ -1,0 +1,32 @@
+[package]
+name = "kition-photo-format"
+description = "Native .kphoto document bundle: manifest, replica and content-addressed zstd tiles"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kition-photo-geom = { workspace = true }
+kition-photo-color = { workspace = true }
+kition-photo-raster = { workspace = true }
+kition-photo-doc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["unbounded_depth"] }
+thiserror = { workspace = true }
+flate2 = { workspace = true }
+# SHA-256 names every tile and blob, as the KDM replica names its blobs, so the file holds one copy.
+sha2 = "0.10"
+ruzstd = "0.9"
+
+# A plain fsync where a file system refuses the full flush (`sync_file`, atomic.rs). Already in
+# Cargo.lock on Apple targets (cap-std), so this adds no new crate.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
+
+[dev-dependencies]
+proptest = { workspace = true }

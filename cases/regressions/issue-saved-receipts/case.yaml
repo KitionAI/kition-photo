@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-saved-receipts
+feature: photo.agent.premises
+intent: >-
+  Receipts name stored layer ids and defaults, numeric mask members refuse invalid
+  values atomically, and SDK tree deletion limitations remain reproducible.
+layer: gate
+source:
+  kind: probe
+  from: "adopting the SDK's saved receipts"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-io, test: saved_receipts }
+  - cargo-test: { package: kition-photo-psd, test: saved_receipts }
+  - cargo-test: { package: kition-photo-kit, test: saved_receipts }
+  - cargo-test: { package: kition-photo, test: saved_receipts }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

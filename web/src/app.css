@@ -1,0 +1,2250 @@
+/* The Photo editor's own layout. Interface colours, font sizes and radii come only from the
+   host's theme tokens (--kit-*) and Tessera's scales (--kui-*). */
+
+/* Content colours, gathered here and kept as they are: what the image, its layer thumbnails,
+   the canvas's marks and the colour and brush previews show, not the interface. */
+:root {
+  --photo-type-tile: #dedede;
+  --photo-type-tile-text: #282828;
+  --photo-checker-light: #ffffff;
+  --photo-checker-dark: #cccccc;
+  /* The checkerboard a gradient's transparency shows over (the editor's own surfaces). */
+  --photo-checker: repeating-conic-gradient(var(--kit-border) 0 25%, var(--kit-surface) 0 50%);
+  --photo-channel-red: rgb(235 80 80);
+  --photo-channel-green: rgb(80 205 95);
+  --photo-channel-blue: rgb(90 140 255);
+  --photo-caret: #111111;
+  --photo-caret-halo: rgba(255, 255, 255, 0.85);
+  --photo-mark-light: #ffffff;
+  --photo-mark-dark: #000000;
+  --photo-hue-strip: linear-gradient(to bottom, #f00, #f0f, #00f, #0ff, #0f0, #ff0, #f00);
+  --photo-brush-paper: #ffffff;
+}
+
+.photo-options {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: max-content;
+  font-size: var(--kui-font-size-md);
+}
+
+.photo-options-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.photo-option {
+  display: contents;
+}
+
+.photo-options-label {
+  color: var(--kit-text-muted);
+  white-space: nowrap;
+}
+
+.photo-options-end {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+/* A number field is as wide as its label and room for six digits. */
+.photo-options .kui-number-field-input {
+  flex: none;
+  width: 7ch;
+}
+
+.photo-note-author {
+  width: 120px;
+}
+
+/* A row of the options bar's own buttons (the Move tool's Align). */
+.photo-options-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.photo-brush-tip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-2xs);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-brush-tip span {
+  color: var(--kit-text-muted);
+}
+
+.photo-gradient-swatch {
+  flex: none;
+  width: 96px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+}
+
+.photo-swatch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 18px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  overflow: hidden;
+}
+
+.photo-swatch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.photo-swatch-static {
+  width: 22px;
+  height: 16px;
+}
+
+
+.photo-rail {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+  border-right: 1px solid var(--kit-border);
+  background: var(--kit-surface-muted);
+}
+
+/* The chips and mode buttons follow the tools, as upstream lays them out, not the rail's foot. */
+.photo-rail .kui-tool-rail {
+  flex: 0 1 auto;
+  min-height: 0;
+  border-right: 0;
+}
+
+.photo-rail .photo-colors {
+  margin-top: 6px;
+}
+
+.photo-colors {
+  position: relative;
+  width: 44px;
+  height: 74px;
+  flex: none;
+}
+
+/* Upstream's chips: a hairline (its field border) round each, so a white chip shows on a light rail,
+ * and a ring of the rail's own colour parting the foreground from the background under it. */
+.photo-color {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--kit-text-muted);
+  border-radius: var(--kui-radius-sm);
+}
+
+.photo-color-foreground {
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  box-shadow: 0 0 0 1.5px var(--kit-surface-muted);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.photo-color-foreground input {
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.photo-color-background {
+  top: 16px;
+  left: 16px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.photo-color-background input {
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* Upstream's mode buttons under the chips (Quick Mask). */
+.photo-rail-modes {
+  display: flex;
+  flex: none;
+  width: 44px;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+
+.photo-color-actions {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  transform: scale(0.75);
+  transform-origin: left bottom;
+}
+
+/* The dock beside the canvas (290 px; the person may drag its left edge). */
+.photo-dock {
+  position: relative;
+  width: 290px;
+}
+
+.photo-dock-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 2;
+}
+
+.photo-dock-edge:hover,
+.photo-dock-edge:focus-visible {
+  background: var(--kit-primary-soft);
+  outline: none;
+}
+
+/* The divider under a panel group: kit-editor hangs it half below the group, where the group's own
+   clipping and the next group take the pointer; inside the group's bottom edge it can be grabbed. */
+.photo-dock .kui-dock-handle {
+  bottom: 0;
+  z-index: 2;
+}
+
+.photo-props {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 8px;
+  /* Its padding inside the dock body's height, or the last row hides under the body's edge. */
+  box-sizing: border-box;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* The header: the kind's icon, the layer's (or document's) name, and its kind in the muted colour. */
+.photo-props-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.photo-props-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-props-kind,
+.photo-props-label {
+  color: var(--kit-text-muted);
+  white-space: nowrap;
+}
+
+.photo-props-section + .photo-props-section,
+.photo-props-header + .kui-element .photo-props-section {
+  border-top: 1px solid var(--kit-border);
+}
+
+.photo-props-section-head {
+  height: 24px;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+/* A panel's editing controls, disabled for a viewer: no box of its own. */
+.photo-editing-controls {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.photo-props-section-body,
+.photo-props-fields,
+.photo-props-adjustment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+
+.photo-props-adjustment {
+  padding-top: 6px;
+}
+
+.photo-props-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.photo-props-row .kui-number-field,
+.photo-props-fields > .kui-number-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.photo-props-row .kui-number-field-input {
+  width: 7ch;
+}
+
+.photo-props-gap {
+  width: 22px;
+  flex: none;
+}
+
+/* A panel's hints wrap (the options bar's stay on one line). */
+.photo-props .kui-hint {
+  white-space: normal;
+}
+
+.photo-props-text {
+  margin: 0;
+  color: var(--kit-text);
+}
+
+.photo-props-value[data-warn='true'] {
+  color: var(--kit-danger);
+}
+
+/* A layer's X, Y, W, and H, read only: upstream's two-column grid of dim names and monospaced values. */
+.photo-props-bounds {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 2px 4px;
+}
+
+.photo-props-bound {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: baseline;
+}
+
+.photo-props-bound dt {
+  color: var(--kit-text-muted);
+}
+
+.photo-props-bound dd {
+  margin: 0;
+  font-family: var(--kit-font-mono);
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-props-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.photo-props-paint {
+  min-width: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  line-height: 16px;
+  text-align: center;
+}
+
+.photo-gradient-preview {
+  height: 18px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+}
+
+.photo-swatch[data-disabled='true'] {
+  opacity: 0.4;
+}
+
+/* History: the snapshot row, then the states (those Redo steps through dimmed). */
+.photo-history,
+.photo-adjustments {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-history-snapshot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 38px;
+  padding-left: 28px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.photo-history-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-history-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The states line up under the snapshot's thumbnail; Tessera's list draws the current, hover and Redo (muted) rows. */
+.photo-history-row {
+  padding-left: 28px;
+}
+
+/* Adjustments: upstream's grid of one-click adjustment layers. */
+.photo-adjustments {
+  padding: 6px 8px;
+}
+
+.photo-adjustments-hint {
+  margin: 0 0 4px;
+  color: var(--kit-text-muted);
+}
+
+.photo-adjustments-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.photo-adjustments-grid .kui-icon-button {
+  width: 30px;
+  height: 30px;
+}
+
+/* Layers, Channels, Paths: a head, rows that scroll, and a footer pinned at the bottom. */
+.photo-layers,
+.photo-channels,
+.photo-paths {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-layers-head,
+.photo-layers-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 0;
+}
+
+.photo-layers-props {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.photo-layers-line {
+  justify-content: space-between;
+}
+
+.photo-layers-line .kui-choice {
+  flex: 1;
+  min-width: 0;
+}
+
+.photo-layers-line .kui-choice select {
+  width: 100%;
+}
+
+.photo-layers-line .kui-number-field-input {
+  width: 6ch;
+}
+
+.photo-layers-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.photo-layers-filters,
+.photo-layers-locks {
+  display: inline-flex;
+  align-items: center;
+}
+
+.photo-layers-filters .kui-icon-button,
+.photo-layers-locks .kui-icon-button {
+  width: 22px;
+  height: 22px;
+}
+
+.photo-layers-label {
+  margin-right: 2px;
+  color: var(--kit-text-muted);
+  white-space: nowrap;
+}
+
+.photo-layers-rows,
+.photo-effects {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-layers-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Alt over the line between two rows: the clipping cursor (a bent arrow onto a square). */
+.photo-layers-rows[data-clip-line] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3v6h8'/%3E%3Cpath d='M9 6l3 3-3 3'/%3E%3Crect x='3' y='13' width='14' height='5' rx='1'/%3E%3C/g%3E%3Cg fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3v6h8'/%3E%3Cpath d='M9 6l3 3-3 3'/%3E%3Crect x='3' y='13' width='14' height='5' rx='1'/%3E%3C/g%3E%3C/svg%3E") 4 9, alias;
+}
+
+.photo-layers-rows[data-clip-line] * {
+  cursor: inherit;
+}
+
+.photo-layers-rows[data-disabled='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.photo-layer-name:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: -2px;
+}
+
+/* The row being dragged, following the pointer (upstream's ghost label). */
+.photo-layer-ghost {
+  position: fixed;
+  z-index: 60;
+  max-width: 200px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  font-size: var(--kui-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.photo-layer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding-right: 8px;
+  border-bottom: 1px solid var(--kit-border);
+  cursor: default;
+  user-select: none;
+}
+
+/* A Layers row: upstream's default thumbnails (34 px) in rows of 44, the name over its kind. */
+.photo-layer[data-layer-row] {
+  height: 44px;
+}
+
+.photo-layer[data-selected='true'] {
+  background: var(--kit-primary-soft);
+}
+
+.photo-layer[data-hidden='true'] .photo-layer-name {
+  color: var(--kit-text-muted);
+}
+
+.photo-layer[data-drop='above'] {
+  box-shadow: inset 0 2px 0 var(--kit-primary);
+}
+
+.photo-layer[data-drop='below'] {
+  box-shadow: inset 0 -2px 0 var(--kit-primary);
+}
+
+.photo-layer[data-drop='into'] {
+  box-shadow: inset 0 0 0 2px var(--kit-primary);
+}
+
+/* The eye column, divided from the rest of the row. */
+.photo-layer-eye {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  align-self: stretch;
+  width: 30px;
+  border-right: 1px solid var(--kit-border);
+}
+
+.photo-layer-indent {
+  flex: none;
+}
+
+.photo-disclosure,
+.photo-layer-fx {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+.photo-layer-fx {
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.photo-layer-fx i {
+  font-weight: 600;
+}
+
+.photo-layer-clip {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+.photo-layer-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--kit-text-muted);
+  outline-offset: 0;
+}
+
+/* Upstream frames the targeted thumbnail (pixels or mask) of the active layer. */
+/* A Layers row's thumbnail box, framed by a hairline as upstream frames it. */
+.photo-layer[data-layer-row] .photo-layer-thumb {
+  width: 34px;
+  height: 34px;
+  box-sizing: content-box;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  overflow: hidden;
+}
+
+/* An adjustment's or a group's thumbnail: its glyph on a field-coloured tile. */
+.photo-layer-thumb[data-tile='icon'] {
+  background: var(--kit-surface);
+  color: var(--kit-text);
+}
+
+.photo-layer-thumb[data-target='true'] {
+  outline: 1px solid var(--kit-text);
+}
+
+.photo-layer-thumb[data-disabled='true'] {
+  opacity: 0.4;
+}
+
+.photo-channel-thumb {
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+}
+
+.photo-type-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: var(--kui-font-size-2xl);
+  background: var(--photo-type-tile);
+  color: var(--photo-type-tile-text);
+  font-weight: 600;
+}
+
+.photo-layer-chain {
+  flex: none;
+  width: 10px;
+  color: var(--kit-text-muted);
+}
+
+.photo-layer-name {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* The name over its kind (upstream's sub-label, 11 px in the faint text colour). */
+.photo-layer-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.photo-layer-text .photo-layer-name {
+  flex: none;
+  /* As wide as the name: a double click on it renames, one beside it opens Layer Style. */
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  line-height: 16px;
+}
+
+.photo-layer-kind {
+  padding: 0 2px;
+  overflow: hidden;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-layer-name[data-italic='true'] {
+  font-style: italic;
+}
+
+.photo-layer-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+.photo-layer-lease {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 88px;
+  padding: 1px 5px;
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-primary-soft);
+  color: var(--kit-primary);
+  font-size: var(--kui-font-size-xs);
+}
+
+.photo-layer-lease-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-layer-blend {
+  max-width: 64px;
+  overflow: hidden;
+  font-size: var(--kui-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-effect {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  border-bottom: 1px solid var(--kit-border);
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+}
+
+.photo-effect[data-off='true'] {
+  opacity: 0.6;
+}
+
+/* An effect row's eye sits in the eye column, left of the row's indentation. */
+.photo-effects {
+  position: relative;
+}
+
+.photo-effect-eye {
+  position: absolute;
+  left: 0;
+  height: 22px;
+}
+
+.photo-channel-key {
+  flex: none;
+  color: var(--kit-text-muted);
+  font-family: inherit;
+  font-size: var(--kui-font-size-xs);
+}
+
+/* Paths: Tessera's ListBox rows; the work path and a layer's path in italics, as upstream. */
+.photo-path[data-italic='true'] .kui-list-label {
+  font-style: italic;
+}
+
+.photo-path-thumb svg {
+  width: 28px;
+  height: 28px;
+}
+
+.photo-path-canvas {
+  fill: var(--kit-surface);
+  stroke: var(--kit-border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.photo-path-shape {
+  fill: var(--kit-text-muted);
+  fill-opacity: 0.35;
+  stroke: var(--kit-text);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.photo-layers .kui-panel-footer [data-layer-drop] {
+  display: inline-flex;
+  border-radius: var(--kit-radius-control);
+}
+
+.photo-layers .kui-panel-footer [data-over='true'] {
+  box-shadow: inset 0 0 0 2px var(--kit-primary);
+}
+
+.photo-fx-button i {
+  font-size: var(--kui-font-size-lg);
+  font-weight: 500;
+}
+
+.photo-empty {
+  color: var(--kit-text-muted);
+  padding: 0 12px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-text-field {
+  position: absolute;
+  min-width: 160px;
+  padding: 0 2px;
+  border: 1px dashed var(--kit-primary);
+  border-radius: var(--kui-radius-xs);
+  background: transparent;
+  line-height: 1;
+  outline: none;
+}
+
+.photo-shortcuts {
+  max-height: 60vh;
+  overflow: auto;
+  font-size: var(--kui-font-size-md);
+}
+
+.photo-shortcuts h3 {
+  margin: 12px 0 4px;
+  font-size: var(--kui-font-size-md);
+  font-weight: 600;
+}
+
+.photo-shortcuts dl {
+  margin: 0;
+}
+
+.photo-shortcuts dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.photo-shortcuts dt {
+  color: var(--kit-text);
+}
+
+.photo-shortcuts dd {
+  margin: 0;
+  color: var(--kit-text-muted);
+  white-space: nowrap;
+}
+
+/* Color, Swatches, Navigator, Histogram, Info, Character, and Paragraph share a padded, scrolling body. */
+.photo-color-panel,
+.photo-swatches,
+.photo-navigator,
+.photo-histogram,
+.photo-info,
+.photo-type-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px 8px;
+  /* Its padding inside the dock body's height, or the last row hides under the body's edge. */
+  box-sizing: border-box;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* Color: the foreground and background chips beside the picker; the one the field edits is framed (upstream's `field_chips`). */
+.photo-color-panel {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.photo-color-panel .kui-color-picker {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Upstream's field and hue strip are 120 px tall. */
+.photo-color-panel .kui-color-picker-square,
+.photo-color-panel .kui-color-picker-hue {
+  height: 120px;
+}
+
+.photo-color-chips {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+
+.photo-color-chip {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+}
+
+.photo-color-chip-foreground {
+  top: 3px;
+  left: 3px;
+  z-index: 1;
+}
+
+.photo-color-chip-background {
+  top: 13px;
+  left: 13px;
+}
+
+.photo-color-chip[aria-pressed='true'] {
+  outline: 1px solid var(--kit-text-muted);
+  outline-offset: 2px;
+}
+
+.photo-color-chip:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: 2px;
+}
+
+/* Swatches: upstream's grid, ten to a row. */
+.photo-swatches-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.photo-swatches-name {
+  margin: 0 0 3px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  font-weight: 500;
+}
+
+.photo-swatches-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.photo-swatches-cell {
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+}
+
+.photo-swatches-cell:hover,
+.photo-swatches-cell[aria-pressed='true'] {
+  outline: 1.5px solid var(--kit-text);
+  outline-offset: 1px;
+}
+
+.photo-swatches-cell:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: 1px;
+}
+
+.photo-swatches-hint,
+.photo-type-hint {
+  margin: 0;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+}
+
+.photo-swatches .kui-panel-footer {
+  margin: 0 -8px -8px;
+}
+
+/* Navigator: the image fitted in its frame over a checkerboard, the canvas's view outlined. */
+.photo-navigator-frame {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-canvas);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.photo-navigator-image {
+  position: absolute;
+  background-color: var(--photo-checker-light);
+  background-image: linear-gradient(45deg, var(--photo-checker-dark) 25%, transparent 25%, transparent 75%, var(--photo-checker-dark) 75%), linear-gradient(45deg, var(--photo-checker-dark) 25%, transparent 25%, transparent 75%, var(--photo-checker-dark) 75%);
+  background-position:
+    0 0,
+    6px 6px;
+  background-size: 12px 12px;
+}
+
+.photo-navigator-view {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--kit-danger);
+  border-radius: var(--kui-radius-xs);
+  pointer-events: none;
+}
+
+.photo-navigator-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.photo-navigator-label {
+  color: var(--kit-text-muted);
+}
+
+.photo-navigator-presets {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.photo-navigator-presets .kui-button {
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--kui-font-size-xs);
+}
+
+.photo-navigator-presets .kui-button[aria-pressed='true'] {
+  border-color: var(--kit-primary);
+  background: var(--kit-primary-soft);
+}
+
+
+/* Histogram: the graph in the channel's colour (upstream's `channel_color`), then its statistics. */
+.photo-histogram-graph {
+  position: relative;
+  color: var(--kit-text-muted);
+  background: var(--kit-surface-muted);
+}
+
+.photo-histogram-graph[data-channel='red'] {
+  color: var(--photo-channel-red);
+}
+
+.photo-histogram-graph[data-channel='green'] {
+  color: var(--photo-channel-green);
+}
+
+.photo-histogram-graph[data-channel='blue'] {
+  color: var(--photo-channel-blue);
+}
+
+.photo-histogram-graph .kui-histogram {
+  display: block;
+  width: 100%;
+}
+
+.photo-histogram-stale {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  color: var(--kit-danger);
+}
+
+/* A readout: dim labels, values in the monospace face (upstream's Info and Histogram rows). */
+.photo-readout {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+}
+
+.photo-readout > div {
+  display: contents;
+}
+
+.photo-readout dt {
+  color: var(--kit-text-muted);
+}
+
+.photo-readout dd {
+  margin: 0;
+  font-family: var(--kit-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-info-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.photo-info-rule {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--kit-border);
+}
+
+.photo-info-doc {
+  margin: 0;
+  color: var(--kit-text-muted);
+}
+
+/* Character and Paragraph: two fields to a row, each a glyph and its value (upstream's `num_field`). */
+.photo-type-panel .kui-choice,
+.photo-type-panel .kui-choice select {
+  width: 100%;
+}
+
+.photo-type-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+}
+
+.photo-type-row .kui-number-field {
+  min-width: 0;
+}
+
+.photo-type-row .kui-number-field-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.photo-kerning,
+.photo-type-color {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.photo-kerning-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.photo-kerning-presets {
+  flex: none;
+}
+
+/* Only the chevron shows on the presets drop-down (it has no value of its own). */
+.photo-kerning-presets select {
+  padding: 0;
+}
+
+.photo-type-glyph {
+  color: var(--kit-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-type-color .photo-swatch {
+  flex: 1;
+  height: 22px;
+}
+
+.photo-type-toggles {
+  display: flex;
+  gap: 2px;
+}
+
+.photo-type-toggles .kui-icon-button {
+  flex: 1;
+}
+
+/* Type Options: the vertical orientation's glyph is the horizontal one turned. */
+.photo-type-vertical svg {
+  transform: rotate(90deg);
+}
+
+/* Upstream's status bar: the zoom field, then the document's mode, size, and layers between short
+   hairlines, then the active tool's hint, cut short when the bar is narrow. */
+.photo-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.photo-status .kui-bar-separator {
+  height: 16px;
+}
+
+.photo-status-zoom .kui-number-field {
+  height: 22px;
+}
+
+.photo-status-zoom .kui-number-field-label {
+  display: none;
+}
+
+.photo-status .kui-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The "Rasterize?" prompt: the question beside a warning mark (upstream's `rasterize_prompt::body`). */
+.photo-rasterize {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.photo-rasterize p {
+  margin: 0;
+}
+
+.photo-rasterize-mark {
+  flex: none;
+  color: var(--kit-danger);
+}
+
+/* The canvas's scrollbars, over its right and bottom edges; there only while the content is longer than the view. */
+.photo-scrollbars {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.photo-scrollbars > .kui-scrollbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.photo-scrollbars > .kui-scrollbar[aria-orientation='horizontal'] {
+  top: auto;
+  left: 0;
+}
+
+/* Both: each stops short of the corner they share. */
+.photo-scrollbars[data-both] > .kui-scrollbar[aria-orientation='vertical'] {
+  bottom: 14px;
+}
+
+.photo-scrollbars[data-both] > .kui-scrollbar[aria-orientation='horizontal'] {
+  right: 14px;
+}
+
+/* While the whole picture is in view the scrollbars stay out of sight (there is only the margin to
+   scroll); they show where the pointer reaches them, or while they have the keyboard. */
+.photo-scrollbars[data-fits] > .kui-scrollbar {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.photo-scrollbars[data-fits] > .kui-scrollbar:hover,
+.photo-scrollbars[data-fits] > .kui-scrollbar:focus-within {
+  opacity: 1;
+}
+
+/* The brush outline cursor: over the canvas at the pointer, never in its way. */
+.photo-brush-cursor {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* The canvas area takes the keyboard on a press; that is no place for a focus ring. */
+.photo-workspace:focus,
+.photo-workspace:focus-visible {
+  outline: none;
+}
+
+/* Command dialogs (`dialogs/`): rows of labelled controls in a PreviewDialog. */
+.photo-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 340px;
+  max-width: 460px;
+}
+
+.photo-dialog-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.photo-dialog-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.photo-dialog-row > .kui-choice {
+  flex: 1 1 auto;
+}
+
+.photo-dialog-row > .kui-choice > span,
+.photo-dialog-label {
+  flex: 0 0 104px;
+  overflow: hidden;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-dialog-row > .kui-choice select {
+  max-width: none;
+  flex: 1 1 auto;
+}
+
+.photo-dialog-row > .photo-dialog-text {
+  flex: 1 1 auto;
+}
+
+.photo-dialog-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.photo-dialog-unit {
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-dialog-caption {
+  margin-top: 4px;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+}
+
+.photo-dialog-hint {
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-dialog-warning {
+  color: var(--kit-danger);
+  font-size: var(--kui-font-size-sm);
+}
+
+/* Levels and Curves (`dialogs/ToneEditors.tsx`), in a dialog and in Properties. */
+.photo-tone-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.photo-histogram-box {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* A fixed width in a dialog: a dialog fits its content, and a histogram that fits its box would
+   resize the dialog that sizes it (WebKit reports the ResizeObserver loop). */
+.photo-dialog .photo-tone-editor {
+  width: 380px;
+}
+
+.photo-histogram-empty {
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface-muted);
+}
+
+.photo-tone-fields {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.photo-handle-track {
+  position: relative;
+  height: 14px;
+  margin: 0 6px;
+}
+
+.photo-handle-track-ramp {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 6px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+}
+
+.photo-handle {
+  position: absolute;
+  top: 2px;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-right: 6px solid transparent;
+  border-bottom: 10px solid var(--kit-text-muted);
+  border-left: 6px solid transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.photo-handle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: -4px;
+  border-right: 4px solid transparent;
+  border-bottom: 6px solid var(--photo-handle-fill);
+  border-left: 4px solid transparent;
+}
+
+.photo-handle:focus-visible {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: 2px;
+}
+
+.photo-curve-box {
+  position: relative;
+  width: 260px;
+  max-width: 100%;
+}
+
+.photo-curve-histogram {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.photo-curve-box .kui-curve-editor-plot {
+  background: transparent;
+}
+
+.photo-hue-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.photo-hue-bar {
+  height: 10px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+}
+
+.photo-anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 24px);
+  grid-template-rows: repeat(3, 24px);
+  gap: 2px;
+}
+
+.photo-anchor-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  cursor: pointer;
+}
+
+.photo-anchor-cell[data-anchor] {
+  border-color: var(--kit-primary);
+  background: var(--kit-primary-soft);
+}
+
+/* Type edited on the canvas: the caret, the selection, an input
+   method's composition and a paragraph box over the engine's rendering of the text. */
+.photo-type-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.photo-type-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.photo-type-selection {
+  fill: var(--kit-primary);
+  fill-opacity: 0.35;
+}
+
+.photo-type-composition {
+  stroke: var(--kit-text);
+  stroke-width: 1.5;
+}
+
+.photo-type-caret-halo {
+  stroke: var(--photo-caret-halo);
+  stroke-width: 3;
+}
+
+.photo-type-caret-line {
+  stroke: var(--photo-caret);
+  stroke-width: 1;
+}
+
+.photo-type-caret {
+  animation: photo-type-blink 1.06s steps(1, end) infinite;
+}
+
+@keyframes photo-type-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-type-caret {
+    animation: none;
+  }
+}
+
+.photo-type-box-frame {
+  fill: none;
+  stroke: var(--kit-primary);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.photo-type-box-handle {
+  fill: var(--photo-mark-light);
+  stroke: var(--kit-primary);
+  stroke-width: 1;
+}
+
+/* The session's keyboard: an invisible text area at the caret (an input method's candidates show there). */
+.photo-type-input {
+  position: absolute;
+  width: 1px;
+  height: 1em;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  resize: none;
+  overflow: hidden;
+  opacity: 0;
+  font-size: var(--kui-font-size-xl);
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* The Color panel's HSB sliders, under the chips and the field. */
+.photo-color-panel {
+  flex-wrap: wrap;
+}
+
+.photo-color-sliders {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The Color Picker dialog: the saturation and brightness square, the hue strip, then the new and current colours over the fields. */
+.photo-color-dialog {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.photo-color-square {
+  position: relative;
+  flex: none;
+  width: 240px;
+  height: 240px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.photo-color-square-mark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -6px 0 0 -6px;
+  border: 1px solid var(--photo-mark-light);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--photo-mark-dark);
+  pointer-events: none;
+}
+
+.photo-color-hue {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 240px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+  background: var(--photo-hue-strip);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.photo-color-hue-mark {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  height: 4px;
+  margin-top: -3px;
+  border: 1px solid var(--kit-text);
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-surface);
+  pointer-events: none;
+}
+
+.photo-color-square:focus-visible,
+.photo-color-hue:focus-visible {
+  outline: 2px solid var(--kit-text);
+  outline-offset: 2px;
+}
+
+.photo-color-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 232px;
+}
+
+.photo-color-compare {
+  display: grid;
+  grid-template-columns: 56px;
+  justify-items: center;
+  font-size: var(--kui-font-size-xs);
+  color: var(--kit-text-muted);
+}
+
+.photo-color-compare-new,
+.photo-color-compare-current {
+  width: 56px;
+  height: 28px;
+  border: 1px solid var(--kit-border);
+  padding: 0;
+}
+
+/* The current colour is Tessera's SwatchButton: its sample fills the lower half, square-cornered. */
+.photo-color-compare-current .kui-swatch-button-sample {
+  border: 0;
+  border-radius: 0;
+}
+
+.photo-color-compare-new {
+  border-bottom: none;
+  border-radius: var(--kui-radius-xs) var(--kui-radius-xs) 0 0;
+}
+
+.photo-color-compare-current {
+  border-top: none;
+  border-radius: 0 0 var(--kui-radius-xs) var(--kui-radius-xs);
+  cursor: pointer;
+}
+
+.photo-color-hint {
+  margin: 0;
+  max-width: 200px;
+  font-size: var(--kui-font-size-xs);
+  color: var(--kit-text-muted);
+}
+
+.photo-color-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 66px);
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  gap: 4px 8px;
+}
+
+.photo-color-field {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 10px;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-color-field input {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+  -moz-appearance: textfield;
+}
+
+.photo-color-field input::-webkit-outer-spin-button,
+.photo-color-field input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.photo-color-field-hex {
+  grid-row: 4;
+  grid-column: 1 / -1;
+  grid-template-columns: 10px 90px;
+}
+
+.photo-color-field-unit {
+  color: var(--kit-text-muted);
+}
+
+/* The gradient editor: presets, the bar with opacity stops over it and colour stops under it, the selected stop's fields. */
+.photo-gradient-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 380px;
+}
+
+.photo-gradient-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 28px);
+  gap: 4px;
+  height: 96px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.photo-gradient-preset {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+}
+
+.photo-gradient-ramp {
+  padding: 0 8px;
+}
+
+.photo-gradient-bar {
+  height: 28px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+}
+
+.photo-gradient-row {
+  position: relative;
+  height: 18px;
+  cursor: copy;
+  touch-action: none;
+}
+
+.photo-gradient-row[data-removing='true'] {
+  cursor: no-drop;
+}
+
+.photo-gradient-stop {
+  position: absolute;
+  top: 3px;
+  width: 11px;
+  height: 12px;
+  margin-left: -6px;
+  border: 1px solid var(--kit-text);
+  border-radius: var(--kui-radius-xs);
+  cursor: ew-resize;
+  box-sizing: border-box;
+}
+
+.photo-gradient-stop[data-selected='true'] {
+  outline: 2px solid var(--kit-text);
+  outline-offset: 1px;
+}
+
+.photo-gradient-midpoint {
+  position: absolute;
+  top: 1px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  padding: 0;
+  border: 1px solid var(--kit-text-muted);
+  background: var(--kit-surface);
+  transform: rotate(45deg);
+  cursor: ew-resize;
+}
+
+.photo-gradient-midpoint[data-selected='true'] {
+  background: var(--kit-text);
+}
+
+.photo-gradient-row-color {
+  height: 24px;
+}
+
+.photo-gradient-row-color .photo-gradient-stop {
+  top: 10px;
+}
+
+.photo-gradient-stop-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.photo-gradient-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* A gradient chip that opens the editor (the options bar, Layer Style, Properties): Tessera's SwatchButton with the gradient as its paint. */
+.photo-gradient-chip {
+  flex: none;
+  width: 72px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+}
+
+/* Layer Style: the styles list on the left (Blending Options, then each effect with its check box), the selected one's fields on the right. */
+.photo-layer-style {
+  display: flex;
+  gap: 14px;
+  min-height: 360px;
+}
+
+.photo-layer-style-list {
+  flex: none;
+  width: 170px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  overflow-y: auto;
+}
+
+/* Tessera's ListBox draws the rows, their hover and the chosen one. */
+.photo-layer-style-row[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.photo-layer-style-fields {
+  flex: 1;
+  min-width: 300px;
+}
+
+/* The brush chip (opens the preset picker), the picker pop-up, the Brushes and Brush Settings windows. */
+.photo-brush-chip {
+  min-width: 0;
+  padding: 0 2px;
+}
+
+/* Tessera's AnchoredPanel draws the pop-up's box, border and shadow. */
+.photo-brush-picker {
+  width: 300px;
+  padding: 10px;
+}
+
+.photo-brush-presets,
+.photo-brush-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  height: 100%;
+  font-size: var(--kui-font-size-sm);
+}
+
+.photo-brush-settings {
+  overflow-y: auto;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+
+.photo-brush-preset-list {
+  flex: 1;
+  min-height: 0;
+  max-height: 280px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+}
+
+.photo-brushes-window .photo-brush-preset-list,
+[data-testid='photo-brushes'] .photo-brush-preset-list {
+  max-height: none;
+}
+
+/* A preset row's content (Tessera's ListBox draws the row, its hover and its selection). */
+.photo-brush-preset {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 0;
+}
+
+.photo-brush-preset-stroke {
+  display: block;
+  width: 120px;
+  height: 30px;
+  border-radius: var(--kui-radius-sm);
+  background: var(--photo-brush-paper);
+}
+
+.photo-brush-preset-stroke img {
+  display: block;
+  width: 120px;
+  height: 30px;
+}
+
+.photo-brush-preset-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-brush-preset-size {
+  color: var(--kit-text-muted);
+  text-align: right;
+}
+
+
+.photo-workspace {
+  position: relative;
+}
+
+/* Properties: X, Y, W and H as values to click and type. */
+.photo-props-bound-value {
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 0 2px;
+  font: inherit;
+  cursor: text;
+}
+
+.photo-props-bound-input {
+  width: 72px;
+}
+
+/* A gradient over the checkerboard: the gradient fills the box, the checks are 8 px. */
+.photo-gradient-bar {
+  background-size: 100% 100%, 8px 8px;
+}
+
+/* Export As, the drop targets, the long command's bar, the engine's errors. */
+.photo-export {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.photo-export-fields {
+  min-width: 260px;
+}
+.photo-export-preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+}
+.photo-export-picture {
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background-color: var(--kit-surface);
+  background-image: conic-gradient(var(--kit-surface-muted) 25%, transparent 0 50%, var(--kit-surface-muted) 0 75%, transparent 0);
+  background-size: 12px 12px;
+  overflow: hidden;
+}
+.photo-export-picture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.photo-export-preview figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--kui-font-size-sm);
+  color: var(--kit-text-muted);
+}
+.photo-workspace[data-drop]::before,
+[data-testid='photo-kit-layers'][data-drop]::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 2px dashed var(--kit-primary);
+  border-radius: var(--kui-radius-md);
+  background: color-mix(in srgb, var(--kit-primary) 10%, transparent);
+  pointer-events: none;
+  z-index: 20;
+}
+.photo-workspace[data-drop]::after,
+[data-testid='photo-kit-layers'][data-drop]::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 14px;
+  border-radius: var(--kui-radius-md);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  box-shadow: var(--kit-shadow-card);
+  font-size: var(--kui-font-size-lg);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 21;
+}
+[data-testid='photo-kit-layers'][data-drop] {
+  position: relative;
+}
+.photo-paste-catcher {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.photo-busy {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 320px;
+  padding: 8px 12px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  box-shadow: var(--kit-shadow-card);
+  font-size: var(--kui-font-size-sm);
+  /* Only Cancel takes the pointer: the canvas under the bar keeps working. */
+  pointer-events: none;
+}
+.photo-busy button {
+  pointer-events: auto;
+}
+.photo-busy-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.photo-busy-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+.photo-busy-time {
+  color: var(--kit-text-muted);
+}
+.photo-busy-bar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  min-width: 80px;
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-surface-muted);
+  overflow: hidden;
+}
+.photo-busy-bar > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-primary);
+  animation: photo-busy-slide 1.2s ease-in-out infinite;
+}
+@keyframes photo-busy-slide {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+.photo-notices {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 340px;
+}
+.photo-notice {
+  padding: 10px 12px;
+  border: 1px solid var(--kit-border);
+  border-left: 3px solid var(--kit-danger);
+  border-radius: var(--kui-radius-md);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  box-shadow: var(--kit-shadow-card);
+  font-size: var(--kui-font-size-sm);
+}
+.photo-notice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.photo-notice-message {
+  margin: 4px 0 0;
+}
+.photo-notice-detail {
+  margin-top: 6px;
+  color: var(--kit-text-muted);
+}
+.photo-notice-detail code {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--kui-font-size-xs);
+}
+
+/* View › Rulers: along the top and the left; the canvas moves in by their thickness. */
+.photo-workspace[data-rulers] > .kui-canvas,
+.photo-workspace[data-rulers] .kui-canvas {
+  position: absolute;
+  left: 18px;
+  top: 18px;
+  width: calc(100% - 18px);
+  height: calc(100% - 18px);
+}
+
+.photo-ruler,
+.photo-ruler-corner {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  background: var(--kit-surface-muted);
+  color: var(--kit-text-muted);
+  border-color: var(--kit-border);
+  touch-action: none;
+}
+
+.photo-ruler-corner {
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  box-shadow: inset -1px -1px 0 var(--kit-border);
+}
+
+.photo-ruler-top {
+  left: 18px;
+  top: 0;
+  width: calc(100% - 18px);
+  height: 18px;
+  cursor: row-resize;
+}
+
+.photo-ruler-left {
+  left: 0;
+  top: 18px;
+  width: 18px;
+  height: calc(100% - 18px);
+  cursor: col-resize;
+}
+
+/* The Type tool's font field shows its family in its own face once the page has it; until then the editor's face. */
+.photo-font-choice select {
+  font-family: var(--photo-font), var(--kit-font-sans), sans-serif;
+}
+
+.photo-font-loading {
+  color: var(--kit-text-muted);
+  white-space: nowrap;
+  margin-left: 4px;
+}

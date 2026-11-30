@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-resolver-declarations
+feature: photo.agent.premises
+intent: >-
+  Adopting the SDK's resolver declarations declares name premises, constrains numeric batch fields,
+  settles stored PSD values, and verifies owned surface deletion and child-first
+  group deletion against saved rereads. Single-op group deletion remains an SDK limit.
+layer: gate
+source:
+  kind: probe
+  from: "adopting the SDK's resolver declarations"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: resolver_declarations }
+  - cargo-test: { package: kition-photo-kit, test: name_parameters }
+  - cargo-test: { package: kition-photo, test: resolver_declarations }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-17"

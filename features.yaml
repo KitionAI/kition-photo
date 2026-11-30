@@ -1,0 +1,880 @@
+format: 1
+kit: photo
+updated: "2026-11-25"
+gate_budget_s: 600
+protected: []
+features:
+  - id: photo.agent.observe
+    title: An agent reads the layer stack and acts on what it finds
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [photo.agent.observe/hidden-layer, regressions/issue-9, regressions/issue-selection-after-rollback, regressions/issue-stable-layer-ids, regressions/issue-stable-layer-ids-headless, regressions/issue-concurrent-layer-ids]
+    since: "2026-11-17"
+  - id: photo.agent.act
+    title: An agent changes layer properties
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [photo.agent.act/badge-opacity]
+    since: "2026-11-17"
+  - id: photo.agent.recover
+    title: An agent fixes what the check reports
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [photo.agent.recover/off-canvas, regressions/issue-10, regressions/issue-enum-fields-as-strings, regressions/issue-refused-batch-kept, regressions/issue-unknown-params, regressions/issue-unreadable-param-notes]
+    since: "2026-11-17"
+  - id: photo.agent.draft
+    title: An agent works in a draft over a conversation
+    dimension: [ai]
+    priority: P1
+    status: has
+    requirements: [AX13]
+    cases: [photo.agent.draft/title-layer]
+    since: "2026-11-17"
+  - id: photo.agent.context
+    title: "An agent's call says what it acts on: editor-state hooks, on, layer / region / colors; observed reads supplemented by implementation checks"
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: [bindings/wasm/src/context.rs, bindings/wasm/src/acts.rs, bindings/wasm/src/acts_tables.rs]
+    cases: [photo.agent.context/hooks, photo.agent.context/reads-declared, photo.agent.context/selection-not-saved]
+    since: "2026-11-17"
+  - id: photo.agent.ids
+    title: "One id space: layers by the ids inspect lists in queries, batches, receipts and conflicts"
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: [crates/kdm/kdm-model/model/schema.json]
+    cases: [photo.agent.ids/tool-ids, photo.agent.ids/object-params]
+    since: "2026-11-17"
+  - id: photo.agent.preview
+    title: "A preview by explicit view (file.render) and measurements beside it (image.measure)"
+    dimension: [ai]
+    priority: P1
+    status: has
+    commands: [file.render, image.measure]
+    paths: [bindings/wasm/src/render.rs]
+    cases: [photo.agent.preview/explicit-view]
+    since: "2026-11-17"
+  - id: photo.agent.premises
+    title: "Guard premises for properties, pixel/filter inputs, the layer a command acts on, selected layers, the canvas, mode and stored members, stored presets, channels, linked moves, names, stack indices and points"
+    dimension: [ai, data-safety]
+    priority: P0
+    status: has
+    paths: [bindings/wasm/src/place.rs, bindings/wasm/src/rests.rs, bindings/wasm/src/names.rs, bindings/wasm/src/resource_rests.rs, bindings/wasm/src/content.rs, bindings/wasm/src/point.rs]
+    cases: [photo.agent.premises/under, photo.agent.premises/outside, photo.agent.premises/rounds, photo.agent.premises/independent-reading, regressions/issue-index-in-layer-tree, regressions/issue-photo-guard-review, regressions/issue-resolver-declarations, regressions/issue-saved-receipts, regressions/issue-address-matrix, regressions/issue-engine-write-inputs, regressions/issue-derived-matrix, regressions/issue-late-writes, regressions/issue-resource-addresses, regressions/issue-derived-data-matrix, regressions/issue-tree-nested-id, regressions/issue-tree-nested-name, regressions/issue-tree-selected, regressions/issue-tree-group-id, regressions/issue-tree-group-name, regressions/issue-tree-selection-step, regressions/issue-slice-expectations, regressions/issue-outside-rereads, regressions/issue-hosted-smart-previews, regressions/issue-layering-wasm-kit, regressions/issue-raw-surface-masks]
+    since: "2026-11-17"
+  - id: photo.agent.saved
+    title: "In memory = saved: what the kit holds after an agent's command is what its saved file opens as"
+    dimension: [ai, data-safety]
+    priority: P0
+    status: has
+    cases: [photo.agent.saved/in-memory-saved, regressions/issue-kphoto-live-layer-caches, regressions/issue-layer-delete-mask, regressions/issue-group-delete-children, regressions/issue-psd-opacity-stored]
+    since: "2026-11-17"
+  - id: photo.document.text
+    title: "The image's words as plain text for search (document.text): visible type layers top to bottom, a part per layer"
+    dimension: [ai, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/document_text.rs, bindings/wasm/src/lib.rs, kit.json]
+    cases: [photo.document.text/type-layers]
+    since: "2026-11-17"
+  - id: photo.document.identity
+    title: "A host reads the document id a .kphoto carries and forks a copied picture into a new document with no history; a PSD carries none (file.identity, file.fork; Kit Process Protocol 5.6)"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/headless/src/main.rs, bindings/headless/tests/identity.rs, crates/engine/engine/src/kition_photo_bridge.rs, crates/formats/format/src/store.rs, crates/kdm/kdm-model/src/lib.rs, kit.json]
+    cases: [photo.document.identity/fork, photo.document.identity/no-replica]
+    since: "2026-11-20"
+  - id: photo.file.content-only
+    title: "A .kphoto holds the image's content and none of its history: the replica entry is content.json (the state alone, no version, no deleted or overwritten content; DEFLATE in the ZIP form), with only the blobs the state references; an unchanged image saves the same bytes; the history stays with the session and the host (kition-sdk data model 7.4)"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kition_photo_bridge.rs, crates/engine/engine/src/kdm_bridge.rs, crates/formats/format/src/store.rs, crates/formats/format/src/convert.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/wasm/tests/content_file.rs, bindings/wasm/tests/view_state.rs, bindings/headless/tests/content_file.rs]
+    cases: [photo.file.content-only/no-history, photo.file.content-only/content-entry, photo.file.content-only/reopen-and-converge, photo.file.content-only/same-bytes-across-sessions, photo.file.content-only/pixels-stored-once]
+    since: "2026-11-22"
+  - id: photo.document.drafts
+    title: "An agent's draft merges as one undo step of the person (two tiles of one layer both stay, one tile on both sides is refused naming it), its preview runs the repair, a saved version restores as one exact undo step, and a merge that changes nothing records nothing (engine contract K3a: mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelDescribe, modelBatch)"
+    dimension: [platform, collab]
+    priority: P1
+    status: has
+    paths: [crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/read.rs, crates/kdm/kdm-model/src/blob_gc.rs, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs]
+    cases: [photo.document.drafts/merge-and-restore, regressions/issue-merge-changing-nothing]
+    since: "2026-11-26"
+  - id: photo.view.state
+    title: "Each person's view of an image (selection, quick mask, collapsed groups, open notes, the timeline's frame, the last applied layer comp) is kept by the host's view-state store, never in the .kphoto, and put back when the image opens"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [crates/formats/format/src/view_state.rs, crates/engine/engine/src/kition_photo_bridge.rs, bindings/wasm/src/lib.rs, web/src/viewState.ts, bindings/wasm/tests/view_state.rs]
+    cases: [photo.view.state/kept-by-the-host]
+    since: "2026-11-23"
+  - id: photo.layer.new-layer
+    title: "A new layer survives saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [layer.new.layer]
+    paths: [bindings/wasm/examples/checks.rs, bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/panels.rs]
+    target: "Photoshop"
+    cases: [photo.layer.new-layer/psd-roundtrip]
+    since: "2026-11-17"
+  - id: photo.layer.basics
+    title: "Layer opacity, fill, blend mode, visibility, name, label colour, duplicates and groups survive saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [layer.setProps, layer.setLabelColor, layer.duplicate, layer.new.group]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    gap: "PSD stores opacity and fill in one byte each; a reopened file numbers its layers afresh."
+    cases: [photo.layer.basics/save-reopen]
+    since: "2026-11-17"
+  - id: photo.paint.stroke
+    title: "A brush stroke survives saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [paint.stroke]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    cases: [photo.paint.stroke/save-reopen]
+    since: "2026-11-17"
+  - id: photo.layer.adjustment-basics
+    title: "Levels and Hue/Saturation adjustment layers survive saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [layer.newAdjustmentLayer.levels, layer.newAdjustmentLayer.hueSaturation]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    cases: [photo.layer.adjustment-basics/save-reopen]
+    since: "2026-11-17"
+  - id: photo.layer.mask-basics
+    title: "A layer mask from a selection and a clipping mask survive saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [layer.layerMask.revealSelection, layer.addClippingMask]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    cases: [photo.layer.mask-basics/save-reopen]
+    since: "2026-11-17"
+  - id: photo.type.point-text
+    title: "Point text with CJK and symbols survives saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [text.add, text.info]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    gap: "EngineData stores numbers with five decimals; a run without a PostScript name gets the one its family and weight give."
+    cases: [photo.type.point-text/save-reopen]
+    since: "2026-11-17"
+  - id: photo.layer.style-basics
+    title: "Drop Shadow and Stroke layer styles survive saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [layer.layerStyle.dropShadow, layer.layerStyle.stroke]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    cases: [photo.layer.style-basics/save-reopen]
+    since: "2026-11-17"
+  - id: photo.layer.object-layer-basics
+    title: "An object layer and its contents survive saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [layer.objectLayers.convertToObjectLayer, layer.objectLayers.convertToLayers]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    gap: "A reopened placed layer is linked to the uuid of the file the PSD carries for it, embedded or not; it should show as embedded."
+    cases: [photo.layer.object-layer-basics/save-reopen]
+    since: "2026-11-17"
+  - id: photo.layer.solid-fill
+    title: "A solid colour fill layer survives saving to PSD and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [layer.newFillLayer.solidColor]
+    paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
+    target: "Photoshop"
+    cases: [photo.layer.solid-fill/save-reopen]
+    since: "2026-11-17"
+  - id: photo.file.documents
+    title: "Create, open as, close, revert and save a copy of documents"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [file.new, file.close, session.inspect, file.inspect, file.activate, file.move, file.pixel, file.newFromClipboard, file.closeAll, file.closeOthers, file.revealInFinder, file.revert, file.saveACopy, file.openAs, file.sampleColor]
+    paths: [crates/engine/automation/src/workspace.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/file_cmds.rs, bindings/wasm/src/mutates.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-11]
+    since: "2026-11-17"
+  - id: photo.file.place
+    title: "Place embedded and linked files; import notes, video frames and data sets"
+    dimension: [conversion, function]
+    priority: P1
+    status: partial
+    commands: [file.placeEmbedded, file.placeLinked, file.import.notes, file.import.videoFramesToLayers, file.import.wiaSupport, file.import.variableDataSets]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/file_cmds.rs, bindings/wasm/examples/checks.rs, crates/engine/engine/src/notes_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.file.export
+    title: "Export layers, artboards, comps, paths and images; Quick Export and image assets"
+    dimension: [conversion, function]
+    priority: P1
+    status: partial
+    commands: [file.export.layersToFiles, file.export.colorLookupTables, layer.quickExportAsPng, layer.exportAs, file.export.layerCompsToFiles, file.export.artboardsToFiles, file.export.artboardsToPdf, file.export.saveForWebLegacy, file.export.exportPreferences, file.export.quickExport, file.generate.imageAssets, file.package, file.export.pathsToIllustrator, file.export.renderVideo, file.export.dataSetsAsFiles, file.exportImage]
+    paths: [bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/web_cmds.rs, crates/engine/engine/src/artboard_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-export-command-mismatch]
+    since: "2026-11-17"
+  - id: photo.file.print
+    title: "Print, print one copy and file info"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [file.fileInfo, file.print, file.printOneCopy]
+    paths: [bindings/wasm/src/mutates.rs, crates/engine/engine/src/print_cmds.rs, bindings/wasm/src/lib.rs, crates/engine/automation/src/workspace.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.file.automate
+    title: "Automate, scripts, actions and background jobs"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [file.scripts.deleteAllEmptyLayers, file.automate.fitImage, file.automate.conditionalModeChange, file.automate.batch, file.scripts.imageProcessor, file.scripts.loadFilesIntoStack, file.scripts.flattenAllLayerEffects, file.scripts.flattenAllMasks, file.automate.photomerge, file.automate.mergeToHdrPro, file.automate.cropAndStraightenPhotos, file.automate.lensCorrection, file.automate.contactSheetII, file.automate.addDroplet, file.automate.runDroplet, file.scripts.statistics, file.scripts.browse, file.scripts.scriptEventsManager, job.list, job.cancel, action.move, action.list, action.get, action.record, action.stop, action.play, action.delete]
+    paths: [crates/engine/engine/src/automate_cmds.rs, crates/engine/engine/src/actions_cmds.rs, crates/engine/engine/src/file_cmds.rs, crates/engine/automation/src/workspace.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.edit.history
+    title: "Undo, redo, history states, purge, cut, copy, paste and clear"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.undo, edit.redo, edit.delete, edit.cut, edit.copy, edit.copyMerged, edit.paste, edit.pasteSpecial.pasteInPlace, edit.toggleLastState, edit.pasteSpecial.pasteInto, edit.pasteSpecial.pasteOutside, edit.purge.undo, edit.purge.clipboard, edit.purge.histories, edit.purge.videoCache, edit.purge.all, history.goTo, history.deleteState, history.newDocument]
+    paths: [crates/engine/engine/src/edit_cmds.rs, crates/engine/engine/src/edit_menu_cmds.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/history_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.edit.fill-stroke
+    title: "Fill, stroke, fade, Smart Fill and Smart Scale"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.fill, edit.stroke, edit.fade, edit.smartFill, edit.deleteAndFillSelection, edit.smartScale, edit.fillForeground, edit.fillBackground, edit.fillForegroundPreserve, edit.fillBackgroundPreserve]
+    paths: [crates/engine/engine/src/edit_menu_cmds.rs, crates/engine/engine/src/fill_key_cmds.rs, crates/engine/engine/src/extra_cmds.rs, web/src/HomeTab.tsx]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.edit.transform
+    title: "Free Transform, warps, Pin Warp and Perspective Warp, auto-align and auto-blend"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.transform, edit.transform.again, edit.transform.againCopy, edit.transform.rotate180, edit.transform.rotate90Cw, edit.transform.rotate90Ccw, edit.transform.flipHorizontal, edit.transform.flipVertical, edit.autoAlignLayers, edit.autoBlendLayers, edit.transform.warp, edit.transform.splitWarpCrosswise, edit.transform.splitWarpHorizontally, edit.transform.splitWarpVertically, edit.transform.removeWarpSplit, edit.transform.warpGrid, edit.pinWarp, edit.perspectiveWarp]
+    paths: [crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/warp_cmds.rs, crates/engine/engine/src/edit_cmds.rs, crates/engine/engine/src/layer_multi_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.color.management
+    title: "Colour settings, profiles, image modes and proofing"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.assignProfile, edit.convertToProfile, edit.colorSettings, color.profileMismatch, edit.profileInfo, view.proofSetup, view.proofColors, view.gamutWarning, image.mode.rgb, image.mode.grayscale, image.mode.cmyk, image.mode.lab, image.mode.bits8, image.mode.bits16, image.mode.bits32, image.mode.indexedColor, image.mode.colorTable, image.mode.bitmap, image.mode.duotone, image.mode.multichannel, view.proofSetup.workingCyanPlate, view.proofSetup.workingMagentaPlate, view.proofSetup.workingYellowPlate, view.proofSetup.workingBlackPlate, view.proofSetup.workingCmyPlate, view.proofSetup.legacyMacintoshRgb, view.proofSetup.colorBlindnessProtanopia, view.proofSetup.colorBlindnessDeuteranopia, view.thirtyTwoBitPreviewOptions]
+    paths: [crates/engine/engine/src/color_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/proof_sim.rs, crates/engine/engine/src/image_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.edit.define
+    title: "Define brush presets, custom shapes and patterns"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.defineBrushPreset, edit.defineCustomShape, edit.definePattern]
+    paths: [crates/engine/engine/src/edit_menu_cmds.rs, bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/pattern_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.app.preferences
+    title: "Preferences, keyboard shortcuts, menus, toolbar, preset migration and plug-ins"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [command.list, prefs.get, prefs.set, prefs.reset, edit.preferences.general, edit.preferences.interface, edit.preferences.workspace, edit.preferences.tools, edit.preferences.fileHandling, edit.preferences.export, edit.preferences.performance, edit.preferences.scratchDisks, edit.preferences.cursors, edit.preferences.transparencyAndGamut, edit.preferences.unitsAndRulers, edit.preferences.guidesGridAndSlices, edit.preferences.plugIns, edit.preferences.type, edit.preferences.enhancedControls, edit.preferences.rawDefaults, edit.preferences.integrations, edit.keyboardShortcuts, edit.menus, edit.toolbar, edit.presets.presetManager, edit.presets.exportImportPresets, edit.presets.migratePresets, plugin.list, plugin.install, plugin.remove, plugin.reload, plugin.run]
+    paths: [crates/engine/engine/src/prefs.rs, bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/plugin_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-pref-scan-strings]
+    since: "2026-11-17"
+  - id: photo.type.styles
+    title: "Character and paragraph styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [text.characterStyle.new, text.characterStyle.duplicate, text.characterStyle.delete, text.characterStyle.rename, text.characterStyle.set, text.characterStyle.apply, text.characterStyle.redefine, text.characterStyle.clearOverride, text.characterStyle.list, text.paragraphStyle.new, text.paragraphStyle.duplicate, text.paragraphStyle.delete, text.paragraphStyle.rename, text.paragraphStyle.set, text.paragraphStyle.apply, text.paragraphStyle.redefine, text.paragraphStyle.clearOverride, text.paragraphStyle.list]
+    paths: [crates/engine/engine/src/type_styles_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-14]
+    since: "2026-11-17"
+  - id: photo.type.features
+    title: "OpenType features, anti-aliasing and orientation"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [text.antiAlias.none, text.antiAlias.sharp, text.antiAlias.crisp, text.antiAlias.strong, text.antiAlias.smooth, text.antiAlias.windowsLcd, text.antiAlias.windows, text.orientation.horizontal, text.orientation.vertical, text.openType.standardLigatures, text.openType.contextualAlternates, text.openType.discretionaryLigatures, text.openType.swash, text.openType.oldstyle, text.openType.stylisticAlternates, text.openType.titlingAlternates, text.openType.ornaments, text.openType.ordinals, text.openType.fractions]
+    paths: [crates/engine/engine/src/type_extra_cmds.rs, crates/engine/engine/src/type_caret_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-2]
+    since: "2026-11-17"
+  - id: photo.type.text
+    title: "Create and edit point and paragraph type; warp, convert, fonts, spelling and find and replace"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [text.edit, text.setStyle, text.rasterize, text.fonts, text.convertToWorkPath, text.convertToShape, text.rasterizeTypeLayer, text.convertToParagraphText, text.convertToPointText, text.warpText, text.updateAllTextLayers, text.replaceAllMissingFonts, text.resolveMissingFonts, text.pasteLoremIpsum, text.saveDefaultTypeStyles, text.loadDefaultTypeStyles, edit.checkSpelling, text.insertText, text.hitTest, text.caret, text.navigate, edit.findAndReplaceText]
+    paths: [crates/engine/engine/src/type_extra_cmds.rs, crates/engine/engine/src/type_caret_cmds.rs, crates/engine/engine/src/type_cmds.rs, crates/engine/engine/src/type_spell_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-1, regressions/issue-3, regressions/issue-4, regressions/issue-12]
+    since: "2026-11-17"
+  - id: photo.image.adjustments
+    title: "Image adjustments and auto tone, contrast and colour"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [image.adjustments.desaturate, image.adjustments.brightnessContrast, image.adjustments.levels, image.adjustments.curves, image.adjustments.exposure, image.adjustments.vibrance, image.adjustments.hueSaturation, image.adjustments.colorBalance, image.adjustments.blackWhite, image.adjustments.photoFilter, image.adjustments.channelMixer, image.adjustments.invert, image.adjustments.posterize, image.adjustments.threshold, image.adjustments.gradientMap, image.adjustments.selectiveColor, image.adjustments.colorLookup, image.autoTone, image.autoContrast, image.autoColor, image.adjustments.equalize, image.adjustments.shadowsHighlights, image.adjustments.replaceColor, image.adjustments.matchColor, image.adjustments.hdrToning, image.adjustments.listColorLookups]
+    paths: [crates/engine/engine/src/adjust_cmds.rs, web/src/HomeTab.tsx, crates/engine/engine/src/edit_cmds.rs, crates/engine/engine/src/edit_menu_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.image.size
+    title: "Image and canvas size, crop, trim, rotate, duplicate and reveal all"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [image.imageRotation.flipCanvasHorizontal, image.imageRotation.flipCanvasVertical, image.imageRotation.rotate180, image.imageRotation.rotate90cw, image.imageRotation.rotate90ccw, image.imageSize, image.canvasSize, image.crop, image.trim, image.duplicate, image.revealAll, image.rotation.arbitrary]
+    paths: [crates/engine/engine/src/image_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/analysis_cmds.rs, crates/engine/engine/src/automate_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.image.calculations
+    title: "Apply Image, Calculations and Trap"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [image.applyImage, image.calculations, image.trap]
+    paths: [crates/engine/engine/src/channel_cmds.rs, crates/engine/engine/src/trap_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.image.analysis
+    title: "Measurement, count and the measurement log"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [image.analysis.setMeasurementScale, image.analysis.selectDataPoints, image.analysis.recordMeasurements, image.analysis.rulerTool, image.analysis.countTool, image.analysis.placeScaleMarker, image.analysis.straightenLayer, image.analysis.info, count.add, count.remove, count.move, count.clear, count.newGroup, count.deleteGroup, count.setGroup, measurementLog.list, measurementLog.delete, measurementLog.export]
+    paths: [crates/engine/engine/src/analysis_cmds.rs, bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.image.variables
+    title: "Variables and data sets"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [image.variables.define, image.variables.dataSets, image.applyDataSet, variable.list]
+    paths: [crates/engine/engine/src/variables_cmds.rs, crates/engine/automation/src/workspace.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.select.make
+    title: "Make, modify, save and load selections"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.selectAll, edit.deselectAll, select.inverse, select.rect, select.float, select.drop, select.toWorkPath, select.convertToShape, select.quick, select.object, select.subject, select.edgeRefine, select.focusArea, select.magicWand, select.colorRange, select.modify.border, select.modify.smooth, select.modify.expand, select.modify.contract, select.modify.feather, select.grow, select.similar, select.lasso, select.magneticLasso, select.sky, select.isolateLayers, select.transformSelection, select.reselect, select.allLayers, select.deselectLayers, select.findLayers, select.saveSelection, select.loadSelection, select.editInQuickMaskMode]
+    paths: [crates/engine/engine/src/selection_cmds.rs, crates/engine/engine/src/smartselect_cmds.rs, web/src/HomeTab.tsx, bindings/wasm/src/mutates.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.channel.edit
+    title: "Channels, spot channels and channel targets"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [channel.new, channel.newSpot, channel.duplicate, channel.delete, channel.rename, channel.move, channel.target, channel.setVisible, channel.options, channel.mergeSpot, channel.split, channel.merge, channel.list, channel.target.composite, channel.target.slot3, channel.target.slot4, channel.target.slot5, channel.target.slot6, channel.target.slot7, channel.target.slot8, channel.target.slot9]
+    paths: [crates/engine/engine/src/channel_cmds.rs, crates/engine/engine/src/extra_cmds.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/mutates.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.paint.tools
+    title: "Painting, retouching and clone tools, brushes and tool colours"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [tool.setColors, tool.swapColors, tool.defaultColors, paint.setSymmetry, paint.symmetryFromPath, paint.symmetryDisable, paint.pencil, paint.mixerBrush, paint.colorReplacement, brush.defineFromSelection, brush.get, tool.setBrush, paint.magicEraser, paint.backgroundEraser, paint.cloneStamp, paint.patternStamp, paint.healingBrush, paint.spotHealing, paint.patch, paint.smartMove, paint.dodge, paint.burn, paint.sponge, paint.blur, paint.sharpen, paint.smudge, paint.historyBrush, paint.redEye, paint.bucket, paint.gradient, tool.decreaseBrushSize, tool.increaseBrushSize, tool.decreaseBrushHardness, tool.increaseBrushHardness, brush.texturePattern, cloneSource.list, cloneSource.select, cloneSource.set, cloneSource.resetTransform, cloneSource.overlay]
+    paths: [crates/engine/engine/src/hidden_target.rs, crates/engine/engine/src/channel_cmds.rs, crates/engine/engine/src/retouch_cmds.rs, crates/engine/engine/src/brush_cmds.rs, web/src/tools/catalog.ts]
+    cases: [regressions/issue-parity-node-imports]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.assets.presets
+    title: "Brush, gradient, pattern, style, shape, tool and document presets"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [brush.presets.list, brush.presets.save, brush.presets.update, brush.presets.delete, brush.presets.setCurrent, brush.presets.rename, brush.presets.move, brush.presets.moveGroup, brush.presets.renameGroup, brush.presets.deleteGroup, brush.presets.importAbr, gradient.presets.importGrd, gradient.presets.list, gradient.presets.select, gradient.presets.stop, gradient.presets.apply, gradient.presets.new, gradient.presets.edit, gradient.presets.reset, pattern.presets.list, pattern.presets.select, pattern.presets.apply, pattern.presets.new, pattern.presets.edit, style.presets.list, style.presets.apply, style.presets.new, style.presets.edit, style.presets.reset, shape.presets.list, shape.presets.place, shape.presets.new, shape.presets.edit, shape.presets.reset, tool.presets.list, tool.presets.new, tool.presets.select, tool.presets.edit, tool.presets.reset, file.presets.list, file.presets.get, file.presets.save, file.presets.delete]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/presets/gradients.rs, crates/engine/engine/src/brush_cmds.rs, crates/engine/engine/src/brush_preset_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.color.swatches
+    title: "Swatches and patterns"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [swatch.list, swatch.add, swatch.delete, swatch.rename, swatch.move, swatch.newGroup, swatch.renameGroup, swatch.deleteGroup, swatch.use, swatch.reset, swatch.import, swatch.export, pattern.list, pattern.rename, pattern.delete, pattern.import, pattern.export]
+    paths: [crates/engine/engine/src/swatch_cmds.rs, crates/engine/engine/src/pattern_cmds.rs, bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.paint.gradients
+    title: "Gradient fills and stops"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [gradient.fill.add, gradient.fill.set, gradient.fill.stop, gradient.fill.get]
+    paths: [crates/engine/engine/src/gradient_fill_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.filter.blur
+    title: "Blur filters and the Blur Gallery"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [filter.blur.gaussianBlur, filter.blur.blur, filter.blur.blurMore, filter.blur.boxBlur, filter.blur.motionBlur, filter.blur.radialBlur, filter.blur.surfaceBlur, filter.blur.smartBlur, filter.blur.lensBlur, filter.blur.shapeBlur, filter.blurGallery.tiltShift, filter.blurGallery.irisBlur, filter.blurGallery.fieldBlur, filter.blurGallery.spinBlur, filter.blurGallery.pathBlur, filter.blur.average]
+    paths: [crates/engine/engine/src/filters_ext.rs, crates/engine/engine/src/filters.rs, crates/formats/io/src/object_layer_map.rs, bindings/wasm/src/files.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.filter.gallery
+    title: "Filter Gallery artistic, brush stroke, sketch and texture filters"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [filter.filterGallery, filter.gallery.coloredPencil, filter.gallery.cutout, filter.gallery.dryBrush, filter.gallery.filmGrain, filter.gallery.fresco, filter.gallery.neonGlow, filter.gallery.paintDaubs, filter.gallery.paletteKnife, filter.gallery.plasticWrap, filter.gallery.posterEdges, filter.gallery.roughPastels, filter.gallery.smudgeStick, filter.gallery.sponge, filter.gallery.underpainting, filter.gallery.watercolor, filter.gallery.accentedEdges, filter.gallery.angledStrokes, filter.gallery.crosshatch, filter.gallery.darkStrokes, filter.gallery.inkOutlines, filter.gallery.spatter, filter.gallery.sprayedStrokes, filter.gallery.sumiE, filter.gallery.diffuseGlow, filter.gallery.glass, filter.gallery.oceanRipple, filter.gallery.basRelief, filter.gallery.chalkCharcoal, filter.gallery.charcoal, filter.gallery.chrome, filter.gallery.conteCrayon, filter.gallery.graphicPen, filter.gallery.halftonePattern, filter.gallery.notePaper, filter.gallery.photocopy, filter.gallery.plaster, filter.gallery.reticulation, filter.gallery.stamp, filter.gallery.tornEdges, filter.gallery.waterPaper, filter.gallery.glowingEdges, filter.gallery.craquelure, filter.gallery.grain, filter.gallery.mosaicTiles, filter.gallery.patchwork, filter.gallery.stainedGlass, filter.gallery.texturizer]
+    paths: [crates/engine/engine/src/gallery_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.filter.distort
+    title: "Distort filters, Liquify, Vanishing Point, Adaptive Wide Angle and Lens Correction"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [filter.distort.twirl, filter.distort.pinch, filter.distort.spherize, filter.distort.wave, filter.distort.ripple, filter.distort.polarCoordinates, filter.distort.displace, filter.distort.shear, filter.distort.zigZag, filter.lensCorrection, filter.adaptiveWideAngle, filter.vanishingPoint, filter.liquify]
+    paths: [crates/engine/engine/src/filters.rs, crates/engine/engine/src/filters_ext.rs, crates/engine/engine/src/lens_cmds.rs, crates/engine/automation/src/workspace.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.filter.noise-sharpen
+    title: "Noise and sharpen filters"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [filter.sharpen.sharpen, filter.sharpen.sharpenMore, filter.sharpen.sharpenEdges, filter.noise.despeckle, filter.sharpen.unsharpMask, filter.sharpen.smartSharpen, filter.noise.addNoise, filter.noise.median, filter.noise.dustAndScratches, filter.noise.reduceNoise]
+    paths: [crates/engine/engine/src/filters.rs, crates/formats/io/src/object_layer_map.rs, crates/engine/automation/src/rpc.rs, crates/engine/engine/src/filters_ext.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.filter.stylize
+    title: "Stylize, pixelate, render, video and other filters"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [filter.pixelate.mosaic, filter.stylize.emboss, filter.stylize.findEdges, filter.stylize.solarize, filter.other.highPass, filter.other.minimum, filter.other.maximum, filter.other.offset, filter.pixelate.colorHalftone, filter.pixelate.crystallize, filter.pixelate.facet, filter.pixelate.fragment, filter.pixelate.mezzotint, filter.pixelate.pointillize, filter.stylize.diffuse, filter.stylize.extrude, filter.stylize.oilPaint, filter.stylize.tiles, filter.stylize.traceContour, filter.stylize.wind, filter.render.fibers, filter.render.lensFlare, filter.render.lightingEffects, filter.render.relight, filter.other.custom, filter.other.hsbHsl, filter.video.deInterlace, filter.video.ntscColors, filter.other.colorToAlpha, filter.render.clouds, filter.render.differenceClouds, filter.render.flame, filter.render.pictureFrame, filter.render.tree]
+    paths: [crates/engine/engine/src/filters_ext.rs, crates/engine/engine/src/filters.rs, crates/formats/io/src/object_layer_map.rs, crates/engine/engine/src/render_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-6]
+    since: "2026-11-17"
+  - id: photo.filter.raw-develop
+    title: "Raw Develop filter"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [filter.rawDevelop]
+    paths: [crates/engine/engine/src/lens_cmds.rs, crates/formats/io/src/raw_develop_map.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.filter.editable
+    title: "Editable filters and Last Filter"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [filter.lastFilter, filter.convertForEditableFilters, layer.editableFilter.disableEditableFilters, layer.editableFilter.deleteFilterMask, layer.editableFilter.disableFilterMask, layer.editableFilter.blendingOptions, layer.editableFilter.clearEditableFilters, layer.editableFilter.setVisible, layer.editableFilter.setParams, layer.editableFilter.delete, layer.editableFilter.move]
+    paths: [crates/engine/engine/src/object_layer_cmds.rs, crates/engine/engine/src/color_to_alpha_cmds.rs, crates/engine/engine/src/filters.rs, web/src/HomeTab.tsx]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.styles
+    title: "Layer styles and blending options"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.layerStyle.innerShadow, layer.layerStyle.outerGlow, layer.layerStyle.innerGlow, layer.layerStyle.colorOverlay, layer.layerStyle.gradientOverlay, layer.layerStyle.patternOverlay, layer.layerStyle.bevelEmboss, layer.layerStyle.satin, layer.layerStyle.replace, layer.layerStyle.get, layer.layerStyle.makeDefault, layer.layerStyle.defaultFor, layer.layerStyle.clear, layer.layerStyle.copyLayerStyle, layer.layerStyle.pasteLayerStyle, layer.layerStyle.hideAllEffects, layer.layerStyle.showAllEffects, layer.layerStyle.blendingOptions, layer.layerStyle.globalLight, layer.layerStyle.convertToLayer, layer.layerStyle.scaleEffects, layer.layerStyle.transferEffects]
+    paths: [crates/engine/engine/src/layer_style.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/layer_menu_cmds.rs, crates/engine/engine/examples/designer_psd.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.masks
+    title: "Layer masks, vector masks and clipping masks"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.releaseClippingMask, layer.layerMask.revealAll, layer.layerMask.hideAll, layer.layerMask.delete, layer.vectorMask.add, layer.vectorMask.fromPath, layer.vectorMask.edit, layer.vectorMask.delete, layer.vectorMask.revealAll, layer.vectorMask.hideAll, layer.vectorMask.currentPath, layer.vectorMask.enabled, layer.vectorMask.linked, layer.vectorMask.info, layer.layerMask.enabled, layer.layerMask.linked, layer.layerMask.apply, layer.layerMask.fromTransparency, layer.layerMask.hideSelection, layer.maskAllObjects, view.layerMask, layer.toggleMaskOverlay]
+    paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/layer_menu_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.adjustment
+    title: "Adjustment and fill layers"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.newFillLayer.gradient, layer.setAdjustment, layer.newAdjustmentLayer.brightnessContrast, layer.newAdjustmentLayer.curves, layer.newAdjustmentLayer.exposure, layer.newAdjustmentLayer.vibrance, layer.newAdjustmentLayer.colorBalance, layer.newAdjustmentLayer.blackWhite, layer.newAdjustmentLayer.photoFilter, layer.newAdjustmentLayer.channelMixer, layer.newAdjustmentLayer.invert, layer.newAdjustmentLayer.posterize, layer.newAdjustmentLayer.threshold, layer.newAdjustmentLayer.gradientMap, layer.newAdjustmentLayer.selectiveColor, layer.newAdjustmentLayer.colorLookup, layer.fill.setSolidColor, layer.layerContentOptions, layer.newFillLayer.pattern]
+    paths: [bindings/wasm/src/panels.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/adjust_params.rs, crates/engine/engine/src/commands.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-7]
+    since: "2026-11-17"
+  - id: photo.layer.object-layers
+    title: "Object layers and stack modes"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.objectLayers.newObjectLayerViaCopy, layer.objectLayers.rasterize, layer.objectLayers.editContents, layer.objectLayers.saveContents, layer.objectLayers.replaceContents, layer.objectLayers.exportContents, layer.objectLayers.relinkToFile, layer.objectLayers.updateModifiedContent, layer.objectLayers.updateAllModifiedContent, layer.objectLayers.convertToEmbedded, layer.objectLayers.convertToLinked, layer.stackMode.entropy, layer.stackMode.kurtosis, layer.stackMode.maximum, layer.stackMode.mean, layer.stackMode.median, layer.stackMode.minimum, layer.stackMode.range, layer.stackMode.skewness, layer.stackMode.standardDeviation, layer.stackMode.summation, layer.stackMode.variance, layer.stackMode.none, layer.objectLayers.revealInFinder, layer.objectLayers.warp, layer.objectLayers.pinWarp, layer.objectLayers.perspectiveWarp]
+    paths: [crates/engine/engine/src/object_layer_cmds.rs, crates/engine/automation/src/workspace.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/distort_cmds.rs, crates/formats/format/src/host_files.rs, bindings/headless/tests/workspace_only.rs]
+    cases: [regressions/issue-workspace-escape]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.video
+    title: "Video layers and the timeline"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [timeline.add, timeline.delete, timeline.setFrame, timeline.nextFrame, timeline.previousFrame, timeline.setProps, timeline.info, layer.videoLayers.newBlankVideoLayer, layer.videoLayers.insertBlankFrame, layer.videoLayers.duplicateFrame, layer.videoLayers.deleteFrame, layer.videoLayers.restoreFrame, layer.videoLayers.restoreAllFrames, layer.videoLayers.showAlteredVideo, layer.videoLayers.rasterize, layer.videoLayers.newVideoLayerFromFile, layer.videoLayers.replaceFootage, layer.videoLayers.interpretFootage, layer.videoLayers.reloadFrame]
+    paths: [crates/engine/engine/src/video_cmds.rs, crates/engine/engine/src/timeline_cmds.rs, bindings/wasm/src/mutates.rs, crates/engine/automation/src/workspace.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.arrange
+    title: "Align, distribute and arrange layers"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [arrange.bringForward, arrange.sendBackward, arrange.bringToFront, arrange.sendToBack, layer.align.topEdges, layer.align.verticalCenters, layer.align.bottomEdges, layer.align.leftEdges, layer.align.horizontalCenters, layer.align.rightEdges, layer.distribute.topEdges, layer.distribute.verticalCenters, layer.distribute.bottomEdges, layer.distribute.leftEdges, layer.distribute.horizontalCenters, layer.distribute.rightEdges, layer.distribute.horizontally, layer.distribute.vertically, arrange.reverse]
+    paths: [crates/engine/engine/src/layer_multi_cmds.rs, crates/engine/engine/src/commands.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.artboards
+    title: "Artboards and frames"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.new.artboard, layer.new.artboardFromGroup, layer.new.artboardFromLayers, layer.artboard.set, layer.new.frameFromLayers]
+    paths: [crates/engine/engine/src/artboard_cmds.rs, crates/engine/engine/src/pick_cmds.rs, crates/engine/engine/src/frame_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.rasterize
+    title: "Rasterize, matting and combine shapes"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.rasterize.vectorMask, layer.rasterize.shape, layer.combineShapes.unite, layer.combineShapes.subtractFrontShape, layer.combineShapes.intersectShapeAreas, layer.combineShapes.excludeOverlappingShapes, layer.combineShapes.mergeShapeComponents, layer.rasterize.layer, layer.rasterize.allLayers, layer.rasterize.type, layer.rasterize.fillContent, layer.rasterize.objectLayer, layer.matting.defringe, layer.matting.removeBlackMatte, layer.matting.removeWhiteMatte, layer.matting.colorDecontaminate, layer.rasterize.video]
+    paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/layer_menu_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.comps
+    title: "Layer comps"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layerComp.new, layerComp.update, layerComp.apply, layerComp.previous, layerComp.next, layerComp.delete, layerComp.duplicate, layerComp.rename, layerComp.setComment, layerComp.setOptions, layerComp.restoreLastDocumentState, layerComp.updateWarnings, layerComp.list]
+    paths: [crates/engine/engine/src/comps_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.layer.manage
+    title: "Group, duplicate, merge, link, lock, select, rename and delete layers"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.groupLayers, layer.delete, layer.select, layer.mergeDown, layer.flattenImage, layer.moveTo, layer.translate, layer.removeBackground, layer.new.layerViaCopy, layer.new.layerViaCut, layer.mergeVisible, layer.new.layerFromBackground, layer.delete.hiddenLayers, layer.ungroupLayers, layer.hideLayers, layer.showLayers, layer.showOnly, layer.selectLinkedLayers, layer.linkLayers, layer.mergeLayers, layer.new.groupFromLayers, layer.lockLayers, layer.renameLayer, layer.copyToDocument, layer.stampVisible, layer.stampDown, layer.newLayerBasedSlice, layer.pickAt, layer.selectAbove, layer.selectBelow, layer.selectTop, layer.selectBottom, layer.addAboveToSelection, layer.addBelowToSelection, layer.setExpanded, layer.setEffectsExpanded, layer.setEffectsVisible]
+    paths: [crates/engine/engine/src/layer_multi_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/stamp_cmds.rs, web/src/tools/canvas/transformLike.ts, web/tests/auto-select.mjs]
+    cases: [regressions/issue-8, regressions/issue-move-auto-select-drag]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.path.shapes
+    title: "Paths, shapes and clipping paths"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [shape.add, shape.edit, shape.info, shape.rasterize, path.list, path.info, path.set, path.delete, path.transform, path.clippingPath.set, path.clippingPath.clear, path.style.copyFill, path.style.copyStroke, path.style.pasteFill, path.style.pasteStroke, path.rename, path.toSelection, path.fill, path.stroke, path.moveAnchors, path.moveHandle, path.bendSegment, path.convertPoint]
+    paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/path_edit_cmds.rs, bindings/wasm/src/files.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-5, regressions/issue-13]
+    since: "2026-11-17"
+  - id: photo.view.guides
+    title: "Guides, guide layouts and slices"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [view.newGuide, view.moveGuide, view.deleteGuide, view.clearGuides, view.newGuideLayout, view.newGuidesFromShape, view.clearCanvasGuides, view.clearSelectedArtboardGuides, slice.new, slice.fromGuides, slice.set, slice.promote, slice.delete, slice.divide, slice.list, view.lockSlices, view.clearSlices]
+    paths: [crates/engine/engine/src/slice_cmds.rs, crates/engine/engine/src/edit_cmds.rs, crates/engine/engine/src/file_cmds.rs, bindings/wasm/src/lib.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.notes.annotate
+    title: "Notes"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [note.add, note.set, note.delete, note.list]
+    paths: [crates/engine/engine/src/notes_cmds.rs]
+    target: "Photoshop"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: photo.editor.display-modes
+    title: "The editor in each display mode: Classic gives way before stepping down, Single line does not repeat the rail's tools, and Escape drops a drag or a crop first in Focus"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/HomeTab.tsx, web/src/tools/canvas/common.ts, web/src/tools/canvas/index.ts, web/tests/modes.mjs, web/tests/focus.mjs]
+    cases: [photo.editor.display-modes/mode-smoke, regressions/issue-focus-escape-drag]
+    since: "2026-11-17"
+  - id: photo.editor.canvas-scroll
+    title: "Scrolling the canvas stops a margin past the picture; a picture smaller than the view may be moved but stays whole inside it; a scrollbar is over the canvas's right or bottom edge only while the picture and its margin are longer than the view there"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/photo.ts, web/src/CanvasScrollbars.tsx, web/tests/scroll.mjs]
+    gap: "The margin is 96 screen pixels on every side."
+    cases: [regressions/issue-scroll-past-picture]
+    since: "2026-11-22"
+  - id: photo.editor.dialogs
+    title: "A \"…\" menu row asks before it runs: filters and adjustments open a dialog that previews on the canvas (Cancel leaves no step, OK exactly one), Levels, Curves, Hue/Saturation, Brightness/Contrast, Color Balance, Image Size, Canvas Size, Fill, Stroke and New have their own, and rows with nothing behind them are left out"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/dialogs/**, web/src/menus/hidden.ts, web/src/menus/photoMenus.tsx, web/src/menus/PhotoMenuRibbon.tsx, web/src/HomeTab.tsx, web/src/panels/AdjustmentSettings.tsx, web/tests/dialogs.mjs]
+    target: "Photoshop"
+    gap: "The generic dialog draws a control per parameter; the reference's per-filter layouts (thumbnail preview pane, Blur Gallery pins, colour pickers) and the remaining dialogs (Layer Style, Color Range, Select and Mask, Export) come in later stages."
+    cases: [photo.editor.dialogs/menu-rows, photo.editor.dialogs/preview-dialog]
+    since: "2026-11-24"
+  - id: photo.editor.canvas-handles
+    title: "Handles and held keys on the canvas: the Move tool drags the layer's own pixels (Shift keeps an axis, Alt copies, arrows nudge in one step, a selection's pixels float, a locked layer says so and leaves nothing drawn, the selected layer is marked); Free Transform (Cmd+T, Edit › Free Transform right above Edit › Transform and listed with Cmd+T in Help › Keyboard Shortcuts, Show Transform Controls' handles) has eight handles, a rotation zone and a reference point, previews live, has X/Y/W/H/angle in the bar, commits on Enter and cancels on Escape; Edit › Transform › Scale (no turning), Rotate (every handle turns), Skew (an edge slides along itself) and Distort (a corner moves alone; greyed on type and shapes, which need rasterizing) open the same box in that mode; Crop starts with a frame round the canvas that its handles size, a drag inside moves and a drag outside turns, committed by Enter or a double click; a selection tool moves and nudges the selection's outline, the marquee draws from its centre and shows its size, the Polygonal Lasso takes points back, Quick Selection grows during the drag; Space, Cmd+Space and Cmd lend the Hand, Zoom and Move tools, also mid-drag; a wheel notch zooms 1.2 times, with Alt too; the editor has the keyboard on open"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/PhotoCanvas.tsx, web/src/overlays.ts, web/src/CanvasScrollbars.tsx, web/src/PhotoStatus.tsx, web/src/tools/PhotoToolRail.tsx, web/src/tools/held.ts, web/src/tools/canvasKeys.ts, web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/live.ts, web/src/tools/canvas/move.ts, web/src/tools/canvas/crop.ts, web/src/tools/canvas/select.ts, web/src/tools/canvas/lasso.ts, web/src/tools/canvas/common.ts, web/src/options/OptionsBar.tsx, web/tests/handles.mjs]
+    target: "Photoshop"
+    gap: "A Move drag shows the layer's own pixels over the canvas until the release (its old place stays drawn meanwhile: the engine cannot render the image without the layer yet); warp and perspective (the Transform submenu's Perspective and Warp stay greyed), crop presets with a size and the other crop overlays are not there; an Alt-drag copy is two history steps (Duplicate, Move)."
+    cases: [photo.editor.canvas-handles/handles, photo.editor.canvas-handles/geometry]
+    since: "2026-11-24"
+  - id: photo.editor.brush-keys
+    title: "The brush tools' outline cursor (the brush's size at the zoom, a ring for its hardness, the crosshair below 4 screen pixels) and the brush keys: [ and ] step the size, Shift+[ and Shift+] the hardness, number keys the opacity (Shift: the flow; other tools the layer's), Shift keeps a stroke on one axis, Shift-click joins the last stroke's end, Alt picks the foreground colour"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/tools/BrushCursor.tsx, web/src/tools/altPicks.ts, web/src/tools/canvas/paint.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvasKeys.ts, web/src/tools/rasterize.ts, web/src/App.tsx, web/tests/brush-keys.mjs]
+    target: "Photoshop"
+    gap: "The outline is a circle for every tip (no shaped or angled tips, no Precise/Full-Size preference)."
+    cases: [photo.editor.brush-keys/brush-keys]
+    since: "2026-11-24"
+  - id: photo.editor.preferences
+    title: "Edit › Preferences › General… (Cmd+K): the editor's own settings that take effect, kept across sessions: the painting cursor (brush outline or precise crosshair, Caps Lock the other), Zoom with Scroll Wheel (the plain wheel zooms about the pointer), Use Shift Key for Tool Switch (on by default: a tool's key again keeps the tool and Shift with the key cycles the slot; the engine's preference, given to each document opened), and the Move tool's Show Transform Controls"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/prefs.ts, web/src/dialogs/PreferencesDialog.tsx, web/src/dialogs/routes.ts, web/src/menus/hidden.ts, web/src/tools/PhotoToolRail.tsx, web/tests/dialogs.mjs, web/tests/polish.mjs]
+    target: "Photoshop"
+    gap: "Only these three settings; the other Preferences pages stay out of the menus until they have settings that work."
+    cases: [photo.editor.preferences/general]
+    since: "2026-11-25"
+  - id: photo.editor.live-stroke
+    title: "Brush strokes show their real pixels while they are drawn: the Brush, Pencil, Eraser, Clone Stamp, Healing Brush (its texture; the blend on release), History Brush, Dodge, Burn, Sponge, Blur, Sharpen and Smudge paint through the engine's live stroke as the pointer moves (a frame's moves in one call, only the changed area drawn again); the release leaves one history step with the same pixels as the command, and a Brush or Pencil release takes the stroke's pixels instead of painting it again; Escape mid-stroke puts the picture back and changes nothing; the Move tool's drag leaves the layer out of its old place"
+    dimension: [function, performance]
+    priority: P0
+    status: has
+    paths: [bindings/wasm/src/stroke.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/live_stroke.rs, crates/engine/engine/src/brush_cmds.rs, crates/engine/engine/src/jobs.rs, web/src/tools/canvas/stroke.ts, web/src/tools/canvas/paint.ts, web/src/tools/canvas/move.ts, web/src/tools/canvas/common.ts, web/src/panels/useMaskTarget.ts, web/src/App.tsx, web/tests/live-stroke.mjs]
+    target: "Photoshop"
+    gap: "Spot Healing, the Mixer Brush and the Background Eraser have no live preview in the engine and still paint on release (with the line of the brush's width meanwhile), as do Blur, Sharpen and Smudge with Sample All Layers; the release of the retouching and dab tools (and of a stroke with painting symmetry) paints the whole stroke again in the engine; layer effects outside the stroke's area show on release; on a 6000 px picture a 500 px brush stays behind the pointer."
+    cases: [photo.editor.live-stroke/live-stroke, photo.editor.live-stroke/traffic, photo.editor.live-stroke/binding]
+    since: "2026-11-25"
+  - id: photo.editor.type-on-canvas
+    title: "Type edited on the canvas: a Type click on type edits it at the character clicked, shown as the engine renders it, with a caret, a selection highlight, drag, double-click (word), triple-click (paragraph) and Shift selection, arrows, Home/End, Cmd+A, copy/cut/paste and input-method composition at the caret; Enter starts a new line (also after new point text), Cmd+Enter, the bar's commit or a click elsewhere commits, Escape restores; a drag makes a paragraph box that wraps, with handles to resize it while editing; a selected range takes the bar's and the panels' font, size, colour, style, alignment, leading and tracking; one history step per edit session; the Move tool's double click and a type thumbnail's double click start editing"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [text.edit, text.add, text.setStyle, text.caret, text.hitTest, text.navigate, text.info]
+    paths: [web/src/type/text.ts, web/src/type/session.ts, web/src/type/TypeEditor.tsx, web/src/type/context.ts, web/src/tools/canvas/type.ts, web/src/tools/canvas/move.ts, web/src/TextField.tsx, web/src/panels/useTypeStyle.ts, web/src/options/typeStyle.ts, web/src/options/otherBars.tsx, web/src/panels/LayersPanel.tsx, web/src/App.tsx, web/tests/type.mjs]
+    target: "Photoshop"
+    gap: "New point text is typed in an inline field matched to the type's font, size, colour and place until its first Enter (the editor's draft rules, which many cases pin); from then on, and for paragraph boxes and existing type at once, the canvas shows the engine's rendering. Cmd+Z while editing commits and undoes the whole edit, not one keystroke. With only a caret, a style change restyles the whole layer, not the next characters typed. No moving or transforming the text with Cmd held while editing, no Alt-drag for an exact paragraph size, no type on a path or type masks. A click away from the text commits it and starts new text there, as a click does while new text is typed (it should only commit)."
+    cases: [photo.editor.type-on-canvas/type, photo.editor.type-on-canvas/session]
+    since: "2026-11-25"
+  - id: photo.editor.color-picker
+    title: "The Color Picker: a saturation and brightness square with a hue strip, HSB, RGB, Lab and hex fields that follow each other, the new colour over the current one, and an eyedropper on the canvas while it is open; every colour chip opens it (the tool rail's foreground and background, which follow it live and come back on Cancel, Fill, Stroke, the generic dialogs, the type colour, shape fill and stroke, adjustment colours, Layer Style's colours and gradient stops); Escape closes only the dialog on top; the Color panel's Hue, Saturation and Brightness sliders, and a double click on its chips opens the picker"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [tool.setColors, file.sampleColor]
+    paths: [web/src/color/colorMath.ts, web/src/color/ColorPickerDialog.tsx, web/src/color/ColorPickerHost.tsx, web/src/color/ColorWell.tsx, web/src/color/escapeStack.ts, web/src/panels/ColorPanel.tsx, web/src/dialogs/controls.tsx, web/src/panels/PropsParts.tsx, web/src/App.tsx, web/tests/color.mjs]
+    target: "Photoshop"
+    gap: "No CMYK fields, Only Web Colors, gamut warning, Add to Swatches or Color Libraries in the picker; the eyedropper samples the composite at one pixel (the Eyedropper tool's sample size and layer choice are not used); the Color panel has the field and HSB sliders, not the other slider modes or a colour ramp."
+    cases: [photo.editor.color-picker/color, photo.editor.color-picker/conversions]
+    since: "2026-11-25"
+  - id: photo.editor.layer-style
+    title: "The Layer Style dialog: Blending Options (mode, opacity, fill opacity) and every effect (bevel and emboss, stroke, inner shadow, inner glow, satin, colour overlay, gradient overlay with the gradient editor, pattern overlay, outer glow, drop shadow) with a check box on the left, the selected one's fields on the right, a live preview on the canvas, one history step on OK, Cancel restoring the layer; opened by Layer › Layer Style's rows, the Layers panel's fx menu and a double click beside a layer's name; the effects listed under a layer row with an eye each"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [layer.layerStyle.get, layer.layerStyle.replace, layer.layerStyle.blendingOptions, layer.layerStyle.defaultFor, layer.setEffectsVisible]
+    paths: [crates/engine/engine/src/layer_style.rs, web/src/dialogs/layerStyle.ts, web/src/dialogs/LayerStyleDialog.tsx, web/src/dialogs/DialogHost.tsx, web/src/dialogs/routes.ts, web/src/dialogs/useCommandPreview.ts, web/src/panels/LayersPanel.tsx, web/tests/layer-style.mjs]
+    target: "Photoshop"
+    gap: "No Styles list, New Style, Make Default or Reset to Default buttons, Global Light shared across effects, contour editor (the six built-in contours only), Blend If or advanced blending in the dialog, + buttons for a second effect of a kind (a layer's second stroke shows and edits), or texture and gradient choices for strokes and glows (kept as they are)."
+    cases: [photo.editor.layer-style/dialog, photo.editor.layer-style/model]
+    since: "2026-11-25"
+  - id: photo.editor.brush-picker
+    title: "Brush presets and Brush Settings: the options bar's brush chip and a right click on the canvas with a brush tool open the preset picker (Size, Hardness, every preset with its stroke as the engine paints it); a preset becomes the brush and gives the bar its size, hardness and pressure; Window › Brushes and Window › Brush Settings (F5) are floating windows; Brush Settings sets the tip's size, hardness, angle, roundness and spacing, Shape Dynamics' size jitter, Transfer's opacity jitter and Smoothing"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [tool.setBrush, brush.get, brush.presets.list, paint.stroke]
+    paths: [web/src/brushes/brushes.ts, web/src/brushes/BrushPicker.tsx, web/src/brushes/thumbnails.ts, web/src/options/brushBars.tsx, web/src/menus/hidden.ts, web/src/App.tsx, web/tests/color.mjs]
+    target: "Photoshop"
+    gap: "No preset folders, search, new, rename or delete in the picker; Brush Settings has no tip shapes list, scattering, texture, dual brush, colour dynamics, noise, wet edges, build-up or the control drop-downs (fade, pen pressure) of the dynamics, and no preview stroke; the windows float, they do not dock."
+    cases: [photo.editor.brush-picker/settings]
+    since: "2026-11-25"
+  - id: photo.editor.gradient-editor
+    title: "The gradient editor: presets, colour stops under the bar and opacity stops over it (a press adds one, a drag moves it, dragged off it goes), midpoints, the selected stop's colour (the Color Picker), opacity and location; used by the Gradient tool's swatch (the current gradient, for the live and the classic gradient), a gradient overlay and a gradient fill layer's Properties (with its style, angle, scale and Reverse); the Gradient tool shows the gradient under the drag before the release, one history step"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [gradient.presets.select, gradient.presets.list, gradient.fill.add, gradient.fill.get, gradient.fill.set, paint.gradient]
+    paths: [web/src/gradient/gradient.ts, web/src/gradient/GradientEditorDialog.tsx, web/src/gradient/GradientEditorHost.tsx, web/src/options/otherBars.tsx, web/src/tools/canvas/paint.ts, web/src/panels/PropertiesPanel.tsx, web/tests/color.mjs]
+    target: "Photoshop"
+    gap: "No noise gradients, smoothness, named saving of a new preset or preset management in the editor; targets other than a gradient fill layer keep no midpoints (the editor adds a stop at each bent midpoint instead); no on-canvas gradient controls after the drag."
+    cases: [photo.editor.gradient-editor/model]
+    since: "2026-11-25"
+  - id: photo.editor.properties-masks
+    title: "Properties' X, Y, W and H to click and type (the Move tool's layer.translate, Free Transform's edit.transform from the top left corner) and its Masks section (Density and Feather through layer.setProps, one history step a drag, Select, Invert, Disable or Enable, Delete); the dock at 1440 × 900 and 1165 px wide shows Color's whole square, Properties' X to Fill and four Layers rows"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [layer.setProps, layer.translate, edit.transform, layer.layerMask.enabled, layer.layerMask.delete, select.loadSelection]
+    paths: [crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/inspect.rs, web/src/panels/PropertiesPanel.tsx, web/src/panels/properties.ts, web/src/panels/dock.tsx, web/tests/layer-style.mjs]
+    target: "Photoshop"
+    gap: "No Select and Mask… or Color Range… buttons, vector mask density and feather, or mask feather previewed while dragging beyond the engine's own; X, Y, W and H scale from the top left corner (no reference point), and a typed W does not keep the aspect ratio (no link button)."
+    cases: [photo.editor.properties-masks/bounds]
+    since: "2026-11-25"
+  - id: photo.editor.file-io
+    title: "Files in and out by hand: File › Export As… (Cmd+Alt+Shift+W) with PNG, JPEG, WebP or TIFF, quality, lossless WebP, a scale or width and height kept in proportion, transparency or a matte, the exported file as its preview with its exact size, written beside the document through the host; Quick Export as PNG; the File menu offers New, Open (where the host opens files), Save, Save As (where the host saves as), Export and Place Embedded (the host's picker); Cmd+C and Cmd+Shift+C also put the copy on the system clipboard as a PNG, Cmd+V pastes an image from it as a new pixel layer in the middle of the view (the editor's own copy back in its place); image files dragged from the computer onto the canvas are placed where they drop, onto the Layers panel in the middle, with the drop target marked; a command still running after half a second shows a progress bar with Cancel, the editor answering meanwhile, Cancel leaving the image as it was; the engine's errors in the editor's words (zh-CN, en-US), an unknown one with its detail folded"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [file.exportImage, file.placeEmbedded, edit.copy, edit.copyMerged, edit.paste, history.deleteState]
+    paths: [bindings/wasm/src/export.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/file_cmds.rs, web/src/io/exportOptions.ts, web/src/io/errors.ts, web/src/io/busy.ts, web/src/io/files.ts, web/src/io/PhotoFileIo.tsx, web/src/io/BusyIndicator.tsx, web/src/io/ErrorNotices.tsx, web/src/dialogs/ExportDialog.tsx, web/src/App.tsx, web/tests/io.mjs]
+    target: "Photoshop"
+    gap: "The engine cannot be stopped mid-command in the browser (its worker runs a command to the end): Cancel takes the result away when it ends, and the bar shows no fraction done. No export presets, metadata or colour-profile choices, export of layers or artboards, or several sizes at once; the preview is the full export, not a small proxy. A file dropped on the canvas is always placed, never opened as a document of its own; Edit › Paste from the menu reads the system clipboard only where the browser allows it, and stays off while the engine's own clipboard is empty."
+    cases: [photo.editor.file-io/io, photo.editor.file-io/model, photo.editor.file-io/export, photo.editor.file-io/place]
+    since: "2026-11-25"
+  - id: photo.editor.context-menu
+    title: "The canvas's right-click menu by tool: Move lists the layers under the pointer to choose from, then the layer commands; Cmd-right-click lists the layers with any tool; selection tools offer Deselect, Select Inverse, Feather…, Save Selection…, Make Work Path…, Layer via Copy and Cut, New Layer…, Free Transform, Fill…, Stroke…, Last Filter and Fade… (Select All, Reselect, Color Range… and Load Selection… without a selection); Type offers commit and cancel, Edit Type, Rasterize Type, Create Work Path, Convert to Shape, point and paragraph text, orientation and anti-aliasing; the path and shape tools Delete or Add Anchor Point under the pointer, Close Path, Make Selection, Fill and Stroke Path, Create Vector Mask, Delete Path, Free Transform Path; Crop commits or cancels; the Eyedropper's sample sizes; the Hand and Zoom tools' zoom rows; other tools the layer commands; a \"…\" row opens its dialog; brush tools keep the brush preset picker; the menu key and Shift+F10 open the same menu"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/canvasMenu/rows.ts, web/src/canvasMenu/CanvasMenu.tsx, web/src/App.tsx, web/src/strings.ts, web/tests/context-menu.mjs, web/tests/canvas-harness.mjs]
+    target: "Photoshop"
+    gap: "No submenus (anti-aliasing and the sample sizes are rows of their own); Make Selection, Fill Path and Stroke Path run with their defaults instead of asking; no Spelling, Warp Text, Transform Selection, Select and Mask or Define Custom Shape rows; the shared canvas still drops right presses, so the editor listens on the page itself."
+    cases: [photo.editor.context-menu/context-menu, photo.editor.context-menu/rows]
+    since: "2026-11-25"
+  - id: photo.editor.guides
+    title: "Rulers, guides, grid and snapping: View › Rulers (Cmd+R) along the top and the left following the zoom and the scroll with the pointer marked; a drag out of a ruler makes a guide (Alt the other way, Shift to the ticks), the Move tool or Cmd moves it, dragged back to a ruler it is deleted; Lock Guides (Cmd+Alt+;), Show › Guides (Cmd+;), Clear Guides, New Guide… and New Guide Layout…; Show › Grid (Cmd+'), the pixel grid from 600 %, Extras (Cmd+H), Selection Edges, Target Path, Layer Edges, Smart Guides and All; View › Snap and Snap To (guides, grid, layers, document bounds) for the Move tool, Free Transform, the marquees and Crop, Ctrl held suspending it; Smart Guides snap a moved layer to the other layers' and the document's edges and centres with magenta lines; Snap To Layers and Document Bounds and Smart Guides are on by default; View's rows with nothing behind them are out of the menu"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [view.newGuide, view.moveGuide, view.deleteGuide, view.clearGuides, view.newGuideLayout]
+    paths: [bindings/wasm/src/lib.rs, bindings/wasm/tests/guides.rs, web/src/guides/view.ts, web/src/guides/snap.ts, web/src/guides/draw.ts, web/src/guides/Rulers.tsx, web/src/guides/useGuides.ts, web/src/overlays.ts, web/src/menus/hidden.ts, web/src/menus/photoMenus.tsx, web/src/dialogs/params.ts, web/src/tools/canvas/move.ts, web/src/tools/canvas/select.ts, web/src/tools/canvas/crop.ts, web/src/App.tsx, web/tests/guides.mjs]
+    target: "Photoshop"
+    gap: "Rulers count pixels only (no units or moved origin); no guide colours, no Edit Selected Guides, no artboard guides; Smart Guides show alignment lines, not the distances between layers; snapping does not apply to the shape tools, the Pen or the slice tools."
+    cases: [photo.editor.guides/guides, photo.editor.guides/geometry, photo.editor.guides/binding]
+    since: "2026-11-25"
+  - id: photo.editor.path-editing
+    title: "The Pen, Direct Selection and Path Selection edit paths: the Pen's drag pulls direction lines (Alt only the outgoing one, Shift 45°), a click on the first anchor closes the path, Enter or Escape finishes it (a new component of the work path when there is one); with no path being drawn a click on a segment adds an anchor and one on an anchor deletes it, Alt on an anchor converts it, Cmd lends Direct Selection; Direct Selection selects anchors (Shift adds, a marquee takes those inside), drags anchors, direction points (a smooth point keeps its lines in line, Alt breaks them) and segments, arrows nudge and Delete removes the selected anchors; Path Selection drags the component under the press or another shape layer's path; all of it on the work path and on shape layers' paths, the anchors, direction lines and segments drawn at any zoom, one history step per gesture"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [path.set, path.moveAnchors, path.moveHandle, path.bendSegment, path.convertPoint, path.transform, shape.edit, shape.info, path.info]
+    paths: [web/src/paths/bezier.ts, web/src/paths/store.ts, web/src/paths/draw.ts, web/src/tools/canvas/pathTools.ts, web/src/tools/canvas/shape.ts, web/src/tools/canvas/common.ts, web/src/overlays.ts, web/src/App.tsx, web/tests/paths.mjs]
+    target: "Photoshop"
+    gap: "No Freeform or Curvature Pen, no path operations (combine, subtract…), no rubber-band option, no Alt-drag of a whole component; a shape layer edited anchor by anchor becomes a plain path shape (its live rectangle or ellipse settings go); vector masks and saved paths are reached only through the work path."
+    cases: [photo.editor.path-editing/paths, photo.editor.path-editing/geometry]
+    since: "2026-11-25"
+  - id: photo.editor.added-tools
+    title: "Five tools added to upstream's rail, the engine's commands being there: the Single Row and Single Column Marquee in the marquees' flyout (a click selects the row or column under it, combined as the bar's mode or Shift and Alt say), Red Eye in the Spot Healing Brush's (a click darkens a red pupil), Color Replacement in the Brush's (the foreground colour replaces the colour under the stroke, with sampling, limits, tolerance and anti-aliasing), the Pattern Stamp in the Clone Stamp's (paints the current pattern, Aligned), and Convert Point in the Pen's"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [select.rect, paint.redEye, paint.colorReplacement, paint.patternStamp, path.convertPoint, path.moveHandle]
+    paths: [web/src/tools/catalog.ts, web/src/tools/options.ts, web/src/options/addedBars.tsx, web/src/options/OptionsBar.tsx, web/src/tools/canvas/index.ts, web/src/tools/canvas/select.ts, web/src/tools/canvas/paint.ts, web/src/tools/canvas/pathTools.ts, web/src/tools/PhotoToolRail.tsx, web/src/photoUi.ts, web/tests/added-tools.mjs]
+    target: "Photoshop"
+    gap: "The tools have no letter of their own (the letters cycle through upstream's tools); Red Eye's pupil size and darkening, Color Replacement's mode and the Pattern Stamp's pattern choice and Impressionist are not in their bars (the engine's defaults: 50 %, Color, the Patterns panel's current pattern); Color Replacement and the Pattern Stamp paint on release (the engine has no live preview for them), with the line of the brush's width meanwhile."
+    cases: [photo.editor.added-tools/added-tools]
+    since: "2026-11-25"
+  - id: photo.editor.polish
+    title: "What the final walkthrough found: the keyboard never falls to the page when a control under the focus goes away or turns disabled (Layers' Add Mask, Free Transform's ✓ and ⊘, the brush picker closed with Escape), and the editor's keys work at once; Photo's dialogs are modal: Enter is OK from anywhere in them (right after opening, after Tab), Escape is Cancel, a press or drag outside them neither cancels nor paints, and the Enter that closed one reaches nothing else; messages that name the cause: Layer via Copy or Cut on empty pixels, the Clone Stamp and Healing Brush without a source (Alt-click one first), Select › Subject finding none; Image › Crop greyed out without a selection; Select › Find Layers (and its key) goes to the Layers panel's name search; Quick Selection's outline stays on screen from the drag through the release (no gap while its last step runs again); in Layers, Alt-click on the line between two rows clips the layer above to the one below or releases it (with the clipping cursor), Delete or Backspace with no selection deletes the selected layers (with a selection they clear pixels as before), and an object layer's kind is translated; the dock's dividers drag the panel groups' heights and its left edge the column's width, both kept (the default heights stay as they were); in the development host (dev.html) File › New… opens the new document in the page"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/focusGuard.ts, web/src/App.tsx, web/src/io/errors.ts, web/src/tools/canvas/paint.ts, web/src/overlays.ts, web/src/panels/LayersPanel.tsx, web/src/panels/dock.tsx, web/src/devHost.ts, web/src/app.css, web/src/strings.ts, web/tests/polish.mjs, web/tests/dialogs.mjs]
+    target: "Photoshop"
+    gap: "Space on a focused dialog button still presses that button (the platform's way); Enter never does."
+    cases: [photo.editor.polish/polish]
+    since: "2026-11-25"
+  - id: photo.editor.fonts
+    title: "The Type tool's fonts: besides the engine's Inter, JetBrains Mono and Droid Sans Fallback, the editor serves 13 more families from kition-fonts (Arimo, Carlito, Bricolage Grotesque, Lora, Tinos, Caladea, Cousine, Ma Shan Zheng, Shippori Mincho, BIZ UDMincho, BIZ UDPGothic, NanumGothic, Noto Sans Arabic), listed by name in the options bar and the Character section; a family's files are fetched and given to the engine when a person chooses it (the field says it is loading) or when the document's type names it (its type layers are drawn again in it, no history step); the field shows the family in its own face; a family nothing has is listed as substituted"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/fonts/catalog.ts, web/src/fonts/served.ts, web/src/fonts/fonts.test.mjs, web/src/options/typeLayer.ts, web/src/options/otherBars.tsx, web/src/panels/useTypeStyle.ts, web/src/photo.ts, web/src/App.tsx, web/src/app.css, web/src/strings.ts, web/scripts/build-engine.sh, bindings/wasm/src/lib.rs, web/tests/fonts.mjs, NOTICE]
+    target: "Photoshop"
+    gap: "No Simplified Chinese Song (宋体) face meets kition-fonts' rules (nothing from or derived from Adobe's designs, so no Noto Serif SC or Source Han Serif): the serif for Chinese is Shippori Mincho, a Japanese Mincho whose kanji cover most Chinese text (simplified-only characters fall back to Droid Sans Fallback); Ma Shan Zheng is the Chinese Kai. The list draws each name in the editor's face (only the field shows its family's own); no font preview menu, recent fonts or font search; text drawn before its family arrived on another engine (another tab) is drawn again only there when that engine gets it."
+    cases: [photo.editor.fonts/fonts, photo.editor.fonts/catalog, photo.editor.fonts/binding]
+    since: "2026-11-25"
