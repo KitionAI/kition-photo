@@ -353,6 +353,8 @@
 }
 
 .photo-props-bound dd {
+  /* No line box around the value: the row is the value's 16 px, not the monospaced font's line. */
+  display: flex;
   margin: 0;
   font-family: var(--kit-font-mono);
   font-size: var(--kui-font-size-sm);
