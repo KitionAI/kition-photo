@@ -1990,9 +1990,11 @@
 }
 
 /* Properties: X, Y, W and H as values to click and type. */
-.photo-props-bound-value {
+/* As compact as the rows' text: X, Y, W and H leave room for Character under Fill. */
+.photo-props-bound-value.kui-button {
   justify-content: flex-start;
   min-width: 0;
+  height: 16px;
   padding: 0 2px;
   font: inherit;
   cursor: text;

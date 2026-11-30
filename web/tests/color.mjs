@@ -223,11 +223,14 @@ try {
   const strokeHistory = (await details()).history.length
   const right = await at(600, 600)
   await page.mouse.click(right.x, right.y, { button: 'right' })
+  let pickerBox = null
   const there = await until(async () => {
     const box = await kit.getByTestId('photo-brush-picker').boundingBox()
+    pickerBox = box
     return box !== null && Math.abs(box.x - right.x) < 4 && Math.abs(box.y - right.y) < 4
   }, 30)
-  step('a right click on the canvas with the Brush opens the picker there, painting nothing', there && (await details()).history.length === strokeHistory)
+  const historyAfter = (await details()).history.length
+  step('a right click on the canvas with the Brush opens the picker there, painting nothing', there && historyAfter === strokeHistory, JSON.stringify({ right, picker: pickerBox, history: [strokeHistory, historyAfter] }))
   await page.mouse.click(right.x - 300, right.y - 300)
   await until(async () => (await count('photo-brush-picker')) === 0)
 
