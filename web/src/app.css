@@ -345,7 +345,7 @@
 .photo-props-bound {
   display: grid;
   grid-template-columns: 24px 1fr;
-  align-items: baseline;
+  align-items: center;
 }
 
 .photo-props-bound dt {
@@ -1990,11 +1990,11 @@
 }
 
 /* Properties: X, Y, W and H as values to click and type. */
-/* As tall as its text and border, as the row's name: X, Y, W and H leave room for Character under Fill. */
+/* 16 px, centred on its row's name: X, Y, W and H leave room for Character under Fill. */
 .photo-props-bound-value.kui-button {
   justify-content: flex-start;
   min-width: 0;
-  height: auto;
+  height: 16px;
   padding: 0 2px;
   font: inherit;
   cursor: text;
