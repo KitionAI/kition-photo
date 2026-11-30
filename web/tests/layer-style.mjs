@@ -149,8 +149,10 @@ try {
   await kit.getByTestId('photo-color-dialog-ok').click()
   await until(async () => (await count('photo-color-dialog')) === 0)
   await kit.getByTestId(`${dialog}-row-blending`).click()
+  const shownBefore = await kit.locator('.photo-layer-style-fields').getAttribute('data-effect')
   await clickTrack(`${dialog}-field-opacity`, 0.5)
   await previewIdle()
+  const shownAfter = await kit.locator('.photo-layer-style-fields').getAttribute('data-effect')
   await shot('layer-style-dialog')
   await kit.getByTestId(`${dialog}-ok`).click()
   await until(async () => (await count(dialog)) === 0)
@@ -162,7 +164,7 @@ try {
   step(
     'OK leaves one history step with the stroke, the colour overlay and the opacity',
     (await details()).history.length === historyBefore + 1 && overlay?.params.color === '#00ff00' && stroke?.enabled === true && Math.abs(styled.opacity - 0.5) < 0.03,
-    `history +${(await details()).history.length - historyBefore}, ${JSON.stringify(style.items.map((item) => item.kind))}, opacity ${styled.opacity}`,
+    `history +${(await details()).history.length - historyBefore}, ${JSON.stringify(style.items.map((item) => item.kind))}, opacity ${styled.opacity}, fill ${styled.fill}, overlay ${JSON.stringify(overlay?.params ?? null)}, fields ${shownBefore} -> ${shownAfter}`,
   )
   const centre = (await agent('shape.info', { layer: ellipse.id }))?.live?.rect ?? null
   const middle = centre ? [Math.round(centre[0] + centre[2] / 2), Math.round(centre[1] + centre[3] / 2)] : null
