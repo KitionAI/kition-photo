@@ -346,6 +346,8 @@
   display: grid;
   grid-template-columns: 24px 1fr;
   align-items: center;
+  /* A row as tall as its value (16 px), whatever line height the page's text has. */
+  line-height: 16px;
 }
 
 .photo-props-bound dt {
