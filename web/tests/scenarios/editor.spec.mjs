@@ -2242,7 +2242,8 @@ for (const nextField of ['zoom', 'opacity']) {
     await expect(next).toBeFocused()
     await next.fill('50')
     await next.press('Enter')
-    await expect(next).toHaveValue('50')
+    // The zoom control's percentage reads "50%"; the opacity field "50".
+    await expect(next).toHaveValue(nextField === 'zoom' ? '50%' : '50')
     await e.kit.getByTestId('photo-undo').click()
     await expect.poll(async () => await e.sample(64, 48)).toEqual([255, 0, 0, 255])
   })
