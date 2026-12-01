@@ -35,13 +35,13 @@ kition-photo-engine = { path = "crates/engine/engine" }
 kition-photo-kit = { path = "bindings/wasm" }
 
 # kition-sdk, pinned by commit (one revision for every crate of it)
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "e9413ec84aa7672942d9da2cbad1b76dda3d31ce" }
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "e9413ec84aa7672942d9da2cbad1b76dda3d31ce" }
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "e9413ec84aa7672942d9da2cbad1b76dda3d31ce" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "c04eb1254162f55859b14f36b9ecea329890241e" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "c04eb1254162f55859b14f36b9ecea329890241e" }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "c04eb1254162f55859b14f36b9ecea329890241e" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "e9413ec84aa7672942d9da2cbad1b76dda3d31ce" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "c04eb1254162f55859b14f36b9ecea329890241e" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "e9413ec84aa7672942d9da2cbad1b76dda3d31ce" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "c04eb1254162f55859b14f36b9ecea329890241e" }
 
 # external
 thiserror = "2"

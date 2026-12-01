@@ -241,14 +241,32 @@ const EXPORT: &str = "file.export";
 /// `file.export`'s parameters, each naming the formats it applies to (KitCommon CM-F3).
 const EXPORT_SCHEMA: &str = r##"{
 "format":{"type":"string","enum":["png","jpg","tiff","webp"],"required":true,"description":"The file format: png, jpg, tiff or webp (the manifest's exports)."},
-"path":{"type":"string","description":"All formats: where to write the file. Absent: the bytes come back in the answer as base64 `data`. Refused for an agent and in a kit whose host owns the files."},
-"scale":{"type":"number","description":"All formats: the size as a factor of the image's own, 1 being its size (0.5 half, 2 double). Not with `width` or `height`."},
-"width":{"type":"integer","minimum":1,"maximum":30000,"description":"All formats: the width in pixels; alone, the height keeps the aspect ratio. Not with `scale`."},
-"height":{"type":"integer","minimum":1,"maximum":30000,"description":"All formats: the height in pixels; alone, the width keeps the aspect ratio. Not with `scale`."},
-"quality":{"type":"integer","minimum":1,"maximum":100,"description":"jpg and lossy webp only: the quality, 1 to 100 (default 90 for jpg, 80 for webp)."},
-"lossless":{"type":"boolean","description":"webp only: lossless instead of `quality` (default false)."},
-"background":{"type":"string","description":"All formats: \"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour #rrggbb they are flattened onto (jpg's default is #ffffff; jpg takes no \"transparent\")."}
+"path":{"type":"string","description":"Where to write the file. Absent: the bytes come back in the answer as base64 `data`. Refused for an agent and in a kit whose host owns the files."},
+"ids":{"type":"array","items":{"type":"string"},"description":"Only this layer, by its id as file.inspect lists it: the layer alone, trimmed to its pixels. Absent: the whole image. One layer per call."},
+"scale":{"type":"number","description":"The size as a factor of the image's own, 1 being its size (0.5 half, 2 double). Not with `width` or `height`."},
+"width":{"type":"integer","minimum":1,"maximum":30000,"description":"The width in pixels; alone, the height keeps the aspect ratio. Not with `scale`."},
+"height":{"type":"integer","minimum":1,"maximum":30000,"description":"The height in pixels; alone, the width keeps the aspect ratio. Not with `scale`."},
+"quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg, webp. The quality, 1–100 (default 90); webp takes it only when not `lossless`."},
+"lossless":{"type":"boolean","default":false,"description":"Formats: webp. Lossless instead of `quality`."},
+"background":{"type":"string","description":"\"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour #rrggbb they are flattened onto (jpg's default is #ffffff; jpg takes no \"transparent\")."}
 }"##;
+
+/// The layer `file.export`'s `ids` names: one layer id as `file.inspect` lists it, a number or its
+/// digits as text.
+fn export_layer_id(ids: &Value) -> Result<kition_photo_engine::doc::LayerId, String> {
+    let list = ids.as_array().ok_or_else(|| context::invalid(format!("`ids` must be a list of layer ids, not {ids}")))?;
+    let [id] = list.as_slice() else {
+        return Err(context::invalid(format!("`ids` names {} layers: Photo exports one layer per call", list.len())));
+    };
+    let number = match id {
+        Value::Number(number) => number.as_u64(),
+        Value::String(text) => text.trim().parse::<u64>().ok(),
+        _ => None,
+    };
+    number
+        .map(kition_photo_engine::doc::LayerId)
+        .ok_or_else(|| context::invalid(format!("`ids` takes a layer's id as file.inspect lists it, not {id}")))
+}
 
 impl PhotoDocument {
     /// `file.export` for the local person or the agent (`agent`): the answer of [`export::answer`],
@@ -264,7 +282,16 @@ impl PhotoDocument {
                 "`{EXPORT}` writes no file by path here: the host writes files. Leave `path` out and the bytes come back"
             )));
         }
-        let doc = &self.state()?.doc;
+        let whole = &self.state()?.doc;
+        let layer = match params.get("ids") {
+            None | Some(Value::Null) => None,
+            Some(ids) => Some(export_layer_id(ids)?),
+        };
+        let alone = match layer {
+            Some(id) => Some(kition_photo_engine::layer_menu_cmds::layer_document(whole, id).map_err(engine_error)?),
+            None => None,
+        };
+        let doc = alone.as_ref().unwrap_or(whole);
         let options = export::options(params, doc.size.width, doc.size.height)?;
         let exported = export::export(doc, &options)?;
         match path {
@@ -641,7 +668,7 @@ impl KitDocument for PhotoDocument {
             title: "Export…".to_owned(),
             menu: Some(vec!["File".to_owned()]),
             params: Some(
-                r##"{"format": "png|jpg|tiff|webp", "path": str? (all formats; absent: the bytes in the answer), "scale": number? (all formats; 1 is the image's size), "width": px? (all formats), "height": px? (all formats; one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|"#rrggbb"? (all formats; jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
+                r##"{"format": "png|jpg|tiff|webp", "path": str? (absent: the bytes in the answer), "ids": [layer id]? (one layer alone, trimmed to its pixels), "scale": number? (1 is the image's size), "width": px?, "height": px? (one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|"#rrggbb"? (jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
                     .to_owned(),
             ),
             schema: serde_json::from_str(EXPORT_SCHEMA).ok(),

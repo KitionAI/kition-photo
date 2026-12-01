@@ -905,14 +905,16 @@ fn describe(id: &str) -> &'static str {
         "file.revealInFinder" => "The Reveal in Finder command (reads, or changes only the view or selection); takes `document`, `dryRun`.",
         "file.revert" => "The File › Revert command (changes the document) (reloads the saved file as one undoable step).",
         "file.saveCopy" => {
-            "The File › Save a Copy command (reads, or changes only the view or selection); takes `path`, `quality`, `layers`, `tiffLayers`."
+            "Writes a copy of the image as a .psd, .psb or .kphoto file at `path` (`layers` false: one flattened layer); the open document keeps its place and its unsaved changes. Other formats are file.export's."
         }
         "file.openAs" => "The File › Open As command (changes the document); takes `path`, `as`.",
         "file.placeEmbedded" => {
             "The File › Place Embedded command (changes the document); takes `path`, or the file itself as base64 `data` with its `name`, and `scale`, `fit`, `center`."
         }
         "file.placeLinked" => "The File › Place Linked command (changes the document); takes `path`, `scale`, `fit`, `center`.",
-        "file.fileInfo" => "Sets document metadata (title, author, description, keywords, copyright and more), saved with the file.",
+        "file.properties" => {
+            "Reads the image's facts (dimensions, resolution, colour mode, bit depth, layers) and its metadata as text (title, author, description, keywords, copyright and more, saved with the file); `set`, an object of the changed metadata, changes them in one step."
+        }
         "file.automate.fitImage" => {
             "Resizes the image proportionally to fit within `width`×`height` px; `dontEnlarge` keeps smaller images as they are."
         }
@@ -1351,10 +1353,6 @@ fn describe(id: &str) -> &'static str {
         "layer.layerContentOptions" => {
             "Answers which editor the active layer's content opens in ({layer, editor}: adjustment:<kind>, fill, text, objectLayer or shape); fails on pixel layers."
         }
-        "layer.quickExportAsPng" => "The Layer › Quick Export as PNG command (changes the document); takes `layer`, `path`.",
-        "layer.exportAs" => {
-            "The Layer › Export As command (changes the document); takes `layer`, `path`, `scale` (format from the path's extension)."
-        }
         "layer.setLabelColor" => "Sets the color label of `layer` in the Layers panel (`none` removes it); for organizing, no effect on pixels.",
         "image.rotation.arbitrary" => "Rotates the whole canvas and every layer by `angle` degrees in `direction`; the canvas grows to fit.",
         "image.mode.indexedColor" => {
@@ -1569,9 +1567,6 @@ fn describe(id: &str) -> &'static str {
             "The File › Export › Save for Web (Legacy) command (reads, or changes only the view or selection); takes `preset`, `format`, `palette`, `colors`, `dither`, `ditherAmount`."
         }
         "file.export.exportPreferences" => "Sets the quick-export format, location, JPEG and WebP quality and metadata; app-wide.",
-        "file.export.quickExport" => {
-            "The Quick Export command (reads, or changes only the view or selection); takes `path`; answers {path, format, bytes}."
-        }
         "file.generate.imageAssets" => "The File › Generate › Image Assets command (changes the document); takes `on`, `dir`.",
         "file.automate.contactSheetII" => {
             "The File › Automate › Contact Sheet II command (changes the document); takes `input`, `units`, `width`, `height`, `resolution`, `mode`."
@@ -2151,9 +2146,6 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
         "file.presets.get" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
-        }
-        "file.export.quickExport" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
         "file.export.pathsToIllustrator" => {

@@ -19,7 +19,7 @@ use kition_photo_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::commands::CommandSpec;
-use crate::file_cmds::{join, native_doc, stem, write_file};
+use crate::file_cmds::{join, stem, write_file};
 use crate::{EngineError, Result, Session};
 
 fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
@@ -890,86 +890,6 @@ fn export_preferences(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"section": "export", "values": s.prefs().get("export").unwrap_or(Value::Null)}))
 }
 
-/// File › Export › Quick Export as <format>: the format, quality, metadata, colour space and
-/// location from Export Preferences. `path` overrides the location ("ask" needs one).
-fn quick_export(s: &mut Session, p: &Value) -> Result<Value> {
-    let cmd = "file.export.quickExport";
-    let prefs = s.prefs().export.clone();
-    let fmt = serde_json::to_value(prefs.quick_export_format).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| "png".into());
-    let d = s.active().ok_or(EngineError::NoDocument)?;
-    let doc = d.doc.clone();
-    let path = match p.get("path").and_then(Value::as_str).filter(|v| !v.is_empty()) {
-        Some(v) => v.to_string(),
-        None => {
-            let same = serde_json::to_value(prefs.quick_export_location)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string))
-                .is_some_and(|v| v == "sameFolder");
-            match (&d.path, same) {
-                (Some(dp), true) => {
-                    let dir = std::path::Path::new(dp).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
-                    join(&dir, &format!("{}.{fmt}", stem(dp)))
-                }
-                _ => return Err(bad(cmd, "missing `path` (Export Preferences › Location is \"ask\", or the document was never saved)")),
-            }
-        }
-    };
-    let metadata = serde_json::to_value(prefs.metadata).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-    let mut o = serde_json::Map::new();
-    o.insert(
-        "metadata".into(),
-        json!(if metadata == "all" {
-            "all"
-        } else if metadata == "none" {
-            "none"
-        } else {
-            "copyright"
-        }),
-    );
-    o.insert("convertToSrgb".into(), json!(prefs.convert_to_srgb));
-    o.insert("transparency".into(), json!(true));
-    match fmt.as_str() {
-        "jpg" => {
-            o.insert("format".into(), json!("jpeg"));
-            o.insert("quality".into(), json!(prefs.jpeg_quality.min(100)));
-        }
-        "gif" => {
-            o.insert("format".into(), json!("gif"));
-        }
-        "webp" => {
-            // WebP uses the regular exporter. Its optional quality is in the
-            // 0–12 save scale: invert that mapping so the codec receives the chosen 1–100.
-            // Keeping quality absent preserves the historical lossless Quick Export behavior.
-            let (wdoc, _, _) = web_document(&doc, &json!({}), &WebSettings { convert_to_srgb: prefs.convert_to_srgb, ..Default::default() })?;
-            let quality = if prefs.webp_lossless { None } else { Some((f64::from(prefs.webp_quality.clamp(1, 100)) - 1.0) * 12.0 / 99.0) };
-            let warnings = crate::file_cmds::save_doc(&wdoc, &path, quality)?;
-            crate::automate_cmds::fire_event(s, "export");
-            return Ok(json!({"path": path, "format": fmt, "warnings": warnings}));
-        }
-        _ => {
-            o.insert("format".into(), json!("png24"));
-        }
-    }
-    let q = Value::Object(o);
-    let st = WebSettings::from_params(&q, cmd)?;
-    let (wdoc, _, _) = web_document(&doc, &json!({}), &st)?;
-    let buf = kition_photo_compose::flatten(&wdoc);
-    let xmp = web_xmp(&doc, st.metadata);
-    let opt = optimize(
-        &buf.px,
-        wdoc.size.width as usize,
-        wdoc.bounds(),
-        &st,
-        wdoc.icc_profile.as_deref().map(|v| v.as_slice()),
-        xmp.as_deref(),
-        wdoc.resolution_dpi,
-        false,
-    )?;
-    write_file(&path, &opt.bytes)?;
-    crate::automate_cmds::fire_event(s, "export");
-    Ok(json!({"path": path, "format": fmt, "bytes": opt.bytes.len()}))
-}
-
 // ---------- Generate › Image Assets ----------
 
 /// One asset requested by a layer name.
@@ -1257,15 +1177,6 @@ pub fn specs() -> Vec<CommandSpec> {
             r##"{"quickExportFormat":"png|jpg|gif|webp"?,"quickExportLocation":"ask|sameFolder"?,"jpegQuality":1..100?,"webpLossless":bool?,"webpQuality":1..100?,"metadata":"none|copyright|all"?,"convertToSrgb":bool?} → {values}"##,
             |_| Ok(()),
             export_preferences
-        ),
-        spec!(
-            "file.export.quickExport",
-            "Quick Export",
-            &[],
-            None,
-            r##"{"path":str? (required unless Export Preferences › Location is "sameFolder" and the document is saved)} → {path, format, bytes}"##,
-            native_doc,
-            quick_export
         ),
         spec!(
             "file.generate.imageAssets",

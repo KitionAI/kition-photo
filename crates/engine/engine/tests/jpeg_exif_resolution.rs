@@ -1,5 +1,7 @@
 //! A camera JPEG with its resolution only in EXIF opens at that resolution, and a JPEG
-//! saved after Image Size (resolution only) carries the new resolution in JFIF and EXIF alike.
+//! written after Image Size (resolution only) carries the new resolution in JFIF and EXIF alike.
+//! The JPEG is written as `file.export` writes it (`kition_photo_io::export`, the encoding of the
+//! editor's and the agent's export: bindings/wasm/tests/export_options.rs runs the command).
 
 use kition_photo_codecs::{ChannelLayout, EncodeOptions, Format, Image, Metadata, SampleType, exif_resolution};
 use kition_photo_engine::Session;
@@ -67,12 +69,7 @@ fn exif_resolution_opens_and_saves_consistently() {
     let d = &s.active().unwrap().doc;
     assert_eq!((d.resolution_dpi, d.size.width, d.size.height), (240.0, 16, 8));
 
-    let dir = std::env::temp_dir().join(format!("kition-photo-1691-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let out = dir.join("saved.jpg");
-    s.execute("file.saveCopy", json!({"path": out.to_string_lossy()})).unwrap();
-    let saved = std::fs::read(&out).unwrap();
-    println!("saved {}", out.display());
+    let saved = kition_photo_io::export(d, "saved.jpg", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
 
     let segs = app_segments(&saved);
     let (_, jfif) = segs.iter().find(|(m, p)| *m == 0xE0 && p.starts_with(b"JFIF\0")).unwrap();

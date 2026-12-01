@@ -202,7 +202,7 @@ fn gif_and_png8_keep_transparency_and_palette() {
 fn jpeg_quality_progressive_and_metadata() {
     let dir = tmp("jpeg");
     let mut s = session(16);
-    s.execute("file.fileInfo", json!({"copyright": "© Example", "author": "A. Person", "description": "secret notes"})).unwrap();
+    s.execute("file.properties", json!({"set": {"copyright": "© Example", "author": "A. Person", "description": "secret notes"}})).unwrap();
     let lo = format!("{dir}/lo.jpg");
     let hi = format!("{dir}/hi.jpg");
     s.execute("file.export.saveForWebLegacy", json!({"format": "jpeg", "quality": 10, "path": lo, "metadata": "none"})).unwrap();
@@ -252,30 +252,20 @@ fn slices_export_with_html_table() {
 }
 
 #[test]
-fn export_preferences_drive_quick_export() {
-    let dir = tmp("quick");
+fn export_preferences_are_kept() {
+    // The encodings these preferences chose (JPEG, lossless or lossy WebP at a quality) are
+    // file.export's parameters now: bindings/wasm/tests/export_options.rs.
     let mut s = session(8);
     let r = s
         .execute("file.export.exportPreferences", json!({"quickExportFormat": "jpg", "jpegQuality": 40, "quickExportLocation": "sameFolder"}))
         .unwrap();
     assert_eq!(r["values"]["quickExportFormat"], "jpg");
     assert!(s.execute("file.export.exportPreferences", json!({"quickExportFormat": "bmp"})).is_err());
-    // Unsaved document: a path is needed.
-    assert!(s.execute("file.export.quickExport", json!({})).is_err());
-    s.active_mut().unwrap().path = Some(format!("{dir}/web.psd"));
-    let r = s.execute("file.export.quickExport", json!({})).unwrap();
-    assert_eq!(r["path"], json!(format!("{dir}/web.jpg")));
-    assert_eq!(decode(&format!("{dir}/web.jpg")).dimensions(), (64, 48));
-    s.execute("file.export.exportPreferences", json!({"quickExportFormat": "gif"})).unwrap();
-    let r = s.execute("file.export.quickExport", json!({"path": format!("{dir}/x.gif")})).unwrap();
-    assert_eq!(r["format"], "gif");
-    assert!(std::fs::read(format!("{dir}/x.gif")).unwrap().starts_with(b"GIF89a"));
     s.execute("prefs.reset", json!({"path": "export"})).unwrap();
 }
 
 #[test]
-fn webp_export_preferences_select_lossless_or_lossy_output() {
-    let dir = tmp("quick_webp_quality");
+fn webp_export_preferences_keep_lossless_and_quality() {
     let mut s = session(8);
     let defaults = s.prefs().export.clone();
     assert!(defaults.webp_lossless, "existing Quick Export defaults to lossless WebP");
@@ -292,27 +282,6 @@ fn webp_export_preferences_select_lossless_or_lossy_output() {
     let r = s.execute("file.export.exportPreferences", json!({"quickExportFormat": "webp", "webpLossless": true, "webpQuality": 40})).unwrap();
     assert_eq!(r["values"]["webpLossless"], true);
     assert_eq!(r["values"]["webpQuality"], 40);
-    let lossless_path = format!("{dir}/lossless.webp");
-    s.execute("file.export.quickExport", json!({"path": lossless_path})).unwrap();
-    let lossless = std::fs::read(&lossless_path).unwrap();
-    assert!(lossless.starts_with(b"RIFF") && &lossless[8..12] == b"WEBP");
-    assert!(lossless.windows(4).any(|w| w == b"VP8L"), "lossless WebP should use VP8L");
-    assert_eq!(decode(&lossless_path).dimensions(), (64, 48));
-
-    s.execute("file.export.exportPreferences", json!({"webpLossless": false})).unwrap();
-    let low_path = format!("{dir}/lossy40.webp");
-    s.execute("file.export.quickExport", json!({"path": low_path})).unwrap();
-    let low = std::fs::read(&low_path).unwrap();
-    assert!(low.windows(4).any(|w| w == b"VP8 "), "lossy WebP should contain a VP8 frame");
-    assert_eq!(decode(&low_path).dimensions(), (64, 48));
-
-    s.execute("file.export.exportPreferences", json!({"webpQuality": 90})).unwrap();
-    let high_path = format!("{dir}/lossy90.webp");
-    s.execute("file.export.quickExport", json!({"path": high_path})).unwrap();
-    let high = std::fs::read(&high_path).unwrap();
-    assert!(high.windows(4).any(|w| w == b"VP8 "));
-    assert_eq!(decode(&high_path).dimensions(), (64, 48));
-    assert_ne!(low, high, "changing WebP quality should change the encoded image");
 
     let before = s.prefs().export.webp_quality;
     for quality in [0, 101] {

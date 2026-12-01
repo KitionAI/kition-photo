@@ -347,8 +347,19 @@ fn revert(s: &mut Session) -> Result<Value> {
     Ok(json!({"path": path, "layers": st.doc.layers.len()}))
 }
 
+/// The extensions Save a Copy writes: the kit's own formats, which Save writes (KitCommon CM-T2).
+/// Any other format is `file.export`'s.
+pub const SAVE_COPY_EXTENSIONS: [&str; 3] = ["psd", "psb", "kphoto"];
+
 fn save_a_copy(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_param(p, "path", "file.saveCopy")?.to_string();
+    let extension = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+    if !SAVE_COPY_EXTENSIONS.contains(&extension.as_str()) {
+        return Err(EngineError::BadParams {
+            cmd: "file.saveCopy".into(),
+            msg: format!("a copy is a .psd, .psb or .kphoto file, not {path}: file.export writes png, jpg, tiff and webp"),
+        });
+    }
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let mut doc = (*d.doc).clone();
     if p.get("layers").and_then(Value::as_bool) == Some(false) {
@@ -357,7 +368,7 @@ fn save_a_copy(s: &mut Session, p: &Value) -> Result<Value> {
         let px = flattened(&doc, fmt);
         doc.layers = vec![Layer::new("Background", LayerContent::Raster(px))];
     }
-    let warnings = save_doc(&doc, &path, SaveOpts::from_params(p))?;
+    let warnings = save_doc(&doc, &path, SaveOpts::default())?;
     Ok(json!({"path": path, "warnings": warnings}))
 }
 
@@ -654,19 +665,70 @@ pub fn write_file_info(xmp: Option<&str>, info: &Value) -> String {
     x
 }
 
-fn file_info(s: &mut Session, p: &Value) -> Result<Value> {
-    let keys = ["title", "author", "authorTitle", "description", "keywords", "copyright", "copyrightStatus", "copyrightUrl"];
-    let edits = p.as_object().is_some_and(|m| m.keys().any(|k| keys.contains(&k.as_str())));
-    if edits {
-        let xmp = s.active().ok_or(EngineError::NoDocument)?.doc.metadata.xmp.clone();
-        let new = write_file_info(xmp.as_deref(), p);
-        s.edit("File Info", |doc, _| {
-            doc.metadata.xmp = Some(new);
-            Ok(())
-        })?;
+/// The metadata `file.properties` reads and sets (KitCommon CM-S10), kept in the image's XMP.
+const PROPERTY_KEYS: [&str; 8] = ["title", "author", "authorTitle", "description", "keywords", "copyright", "copyrightStatus", "copyrightUrl"];
+
+/// File › Properties… (KitCommon `file.properties`): the image's facts, and its metadata as text;
+/// `set` (an object of the changed metadata) changes them in one step. Without `set` it reads.
+fn file_properties(s: &mut Session, p: &Value) -> Result<Value> {
+    let cmd = "file.properties";
+    match p.get("set") {
+        None | Some(Value::Null) => {}
+        Some(Value::Object(set)) => {
+            if let Some(unknown) = set.keys().find(|k| !PROPERTY_KEYS.contains(&k.as_str())) {
+                return Err(EngineError::BadParams {
+                    cmd: cmd.into(),
+                    msg: format!("`set` has no field \"{unknown}\" (it takes {})", PROPERTY_KEYS.join(", ")),
+                });
+            }
+            if !set.is_empty() {
+                let xmp = s.active().ok_or(EngineError::NoDocument)?.doc.metadata.xmp.clone();
+                let new = write_file_info(xmp.as_deref(), &Value::Object(set.clone()));
+                s.edit("Properties", |doc, _| {
+                    doc.metadata.xmp = Some(new);
+                    Ok(())
+                })?;
+            }
+        }
+        Some(other) => {
+            return Err(EngineError::BadParams { cmd: cmd.into(), msg: format!("`set` is an object of the changed metadata, not {other}") });
+        }
     }
-    let d = s.active().ok_or(EngineError::NoDocument)?;
-    Ok(read_file_info(d.doc.metadata.xmp.as_deref()))
+    let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
+    let info = read_file_info(doc.metadata.xmp.as_deref());
+    let metadata: serde_json::Map<String, Value> = PROPERTY_KEYS
+        .iter()
+        .map(|key| {
+            let text = match &info[*key] {
+                Value::Array(items) => items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("; "),
+                Value::String(text) => text.clone(),
+                _ => String::new(),
+            };
+            ((*key).to_owned(), json!(text))
+        })
+        .collect();
+    let facts = json!([
+        {"label": "Dimensions", "value": format!("{} × {} px", doc.size.width, doc.size.height)},
+        {"label": "Resolution", "value": format!("{} ppi", (doc.resolution_dpi * 100.0).round() / 100.0)},
+        {"label": "Color Mode", "value": mode_label(doc.mode)},
+        {"label": "Bit Depth", "value": format!("{} bit", doc.depth.bits())},
+        {"label": "Layers", "value": doc.layers.len().to_string()},
+    ]);
+    Ok(json!({"facts": facts, "metadata": metadata}))
+}
+
+/// A colour mode as the Properties dialog names it.
+fn mode_label(mode: ColorMode) -> &'static str {
+    match mode {
+        ColorMode::Bitmap => "Bitmap",
+        ColorMode::Grayscale => "Grayscale",
+        ColorMode::Duotone => "Duotone",
+        ColorMode::Indexed => "Indexed Color",
+        ColorMode::Rgb => "RGB Color",
+        ColorMode::Cmyk => "CMYK Color",
+        ColorMode::Lab => "Lab Color",
+        ColorMode::Multichannel => "Multichannel",
+    }
 }
 
 // ---------- Automate ----------
@@ -1352,7 +1414,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save a Copy…",
             &["File"],
             Some("Cmd+Alt+S"),
-            r##"{"path":str (format from the extension),"quality":0..12? (JPEG),"layers":bool=true,"tiffLayers":bool=false (TIFF: keep the layers; flat by default)}"##,
+            r##"{"path":str (.psd, .psb or .kphoto; the format from the extension),"layers":bool=true}"##,
             native_doc,
             save_a_copy
         ),
@@ -1384,13 +1446,13 @@ pub fn specs() -> Vec<CommandSpec> {
             |s, p| place(s, p, true)
         ),
         spec!(
-            "file.fileInfo",
-            "File Info…",
+            "file.properties",
+            "Properties…",
             &["File"],
             Some("Cmd+Alt+Shift+I"),
-            r##"{"title":str?,"author":str?,"authorTitle":str?,"description":str?,"keywords":[str]|"a; b"?,"copyright":str?,"copyrightStatus":"unknown|copyrighted|publicDomain"?,"copyrightUrl":str?} (no keys: read)"##,
+            r##"{"set":{"title":str?,"author":str?,"authorTitle":str?,"description":str?,"keywords":"a; b"?,"copyright":str?,"copyrightStatus":"unknown|copyrighted|publicDomain"?,"copyrightUrl":str?}? (absent: read)} → {facts: [{label, value}], metadata: {title, author, authorTitle, description, keywords, copyright, copyrightStatus, copyrightUrl}}"##,
             has_doc,
-            file_info
+            file_properties
         ),
         spec!(
             "file.automate.fitImage",

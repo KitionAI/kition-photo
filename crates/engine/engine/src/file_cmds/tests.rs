@@ -111,6 +111,10 @@ fn save_a_copy_keeps_path_and_dirty_state() {
     s.execute("file.saveCopy", json!({"path": flat, "layers": false})).unwrap();
     assert_eq!(kition_photo_io::import("flat.psd", &std::fs::read(&flat).unwrap()).unwrap().document.layers.len(), 1);
     assert!(s.execute("file.saveCopy", json!({})).is_err());
+    // Another format is file.export's: nothing is written.
+    let jpg = join(&dir, "copy.jpg");
+    assert!(s.execute("file.saveCopy", json!({"path": jpg})).is_err());
+    assert!(std::fs::metadata(&jpg).is_err());
 }
 
 #[test]
@@ -239,21 +243,25 @@ fn rotated_jpegs_open_and_place_upright() {
 #[test]
 fn file_info_round_trips_through_xmp_and_psd() {
     let mut s = session(8, 8, 8);
-    let empty = s.execute("file.fileInfo", json!({})).unwrap();
-    assert_eq!(empty["title"], "");
+    let empty = s.execute("file.properties", json!({})).unwrap();
+    assert_eq!(empty["metadata"]["title"], "");
+    assert_eq!(empty["facts"][0], json!({"label": "Dimensions", "value": "8 × 8 px"}));
     assert!(!s.undo(), "reading is not a history step");
-    s.execute("file.fileInfo", json!({"title": "Starry <Night>", "author": "V. van Gogh", "keywords": ["stars", "night"], "copyright": "Public domain", "copyrightStatus": "publicDomain", "description": "Oil & canvas"})).unwrap();
-    let info = s.execute("file.fileInfo", json!({})).unwrap();
+    s.execute("file.properties", json!({"set": {"title": "Starry <Night>", "author": "V. van Gogh", "keywords": "stars; night", "copyright": "Public domain", "copyrightStatus": "publicDomain", "description": "Oil & canvas"}})).unwrap();
+    let info = s.execute("file.properties", json!({})).unwrap()["metadata"].clone();
     assert_eq!(info["title"], "Starry <Night>");
     assert_eq!(info["author"], "V. van Gogh");
-    assert_eq!(info["keywords"], json!(["stars", "night"]));
+    assert_eq!(info["keywords"], "stars; night");
+    assert_eq!(read_file_info(doc(&s).metadata.xmp.as_deref())["keywords"], json!(["stars", "night"]));
     assert_eq!(info["description"], "Oil & canvas");
     assert_eq!(info["copyrightStatus"], "publicDomain");
     // Editing one field keeps the others and replaces, not duplicates.
-    s.execute("file.fileInfo", json!({"title": "The Starry Night"})).unwrap();
+    s.execute("file.properties", json!({"set": {"title": "The Starry Night"}})).unwrap();
     let xmp = doc(&s).metadata.xmp.clone().unwrap();
     assert_eq!(xmp.matches("<dc:title>").count(), 1);
     assert_eq!(read_file_info(Some(&xmp))["author"], "V. van Gogh");
+    assert!(s.execute("file.properties", json!({"set": {"colour": "red"}})).is_err(), "an unknown field is refused");
+    assert!(s.execute("file.properties", json!({"set": "title"})).is_err());
     // PSD round trip.
     let (bytes, _) = encode(doc(&s), "x.psd", None).unwrap();
     let back = kition_photo_io::import("x.psd", &bytes).unwrap().document;

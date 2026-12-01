@@ -3893,10 +3893,6 @@ const ROWS: &[Row] = &[
     r("layer.stampDown", r##"{}"##, "active,selection", &[("$FILL", "*", true), ("$P", "*", true)]),
     // layer.maskAllObjects: layer id-else-active; editor active; reads image.size
     r("layer.maskAllObjects", r##"{"layer": "$P"}"##, "active", &[("$P", "*", true)]),
-    // layer.quickExportAsPng: layer id-else-active; editor active; reads T.content,T.effects,T.vmask,image.size
-    r("layer.quickExportAsPng", r##"{"layer": "$SH", "path": "/tmp/s.png"}"##, "active", &[("$SH", "*", true)]),
-    // layer.exportAs: layer id-else-active; editor active; reads T.content,T.effects,T.vmask,image.size
-    r("layer.exportAs", r##"{"layer": "$SH", "path": "/tmp/s.jpg", "scale": 50}"##, "active", &[("$SH", "*", true)]),
     // layer.setLabelColor: layer id-else-selected; editor selected; writes every descendant label
     // was held less: editor:selection
     // was held more: $G: every field held, reads props.extra; $G: position held
@@ -4975,11 +4971,11 @@ const ROWS: &[Row] = &[
     // file.placeLinked: layer active-only; editor active; reads image.mode,image.size,others
     // was held less: editor:active; $P not held
     r("file.placeLinked", r##"{"path": "/tmp/logo.png", "fit": false}"##, "active", &[("$P", "clipped,kind", true)]),
-    // file.fileInfo: layer none; editor -; reads docState.metadata
+    // file.properties: layer none; editor -; reads docState.metadata
     // was held less: image not held
-    r("file.fileInfo", r##"{"title": "Poster", "keywords": ["a", "b"]}"##, "", &[("image", "docState.xmp", false)]),
+    r("file.properties", r##"{"set": {"title": "Poster", "keywords": "a; b"}}"##, "", &[("image", "docState.xmp", false)]),
     // was held less: image not held
-    r("file.fileInfo", r##"{}"##, "", &[("image", "docState.xmp", false)]),
+    r("file.properties", r##"{}"##, "", &[("image", "docState.xmp", false)]),
     // file.automate.fitImage: layer none; editor area,quickmask; reads image.size
     // was held less: image not held
     r("file.automate.fitImage", r##"{"width": 200, "height": 200}"##, "", &[("image", "dpi,height,width", false)]),

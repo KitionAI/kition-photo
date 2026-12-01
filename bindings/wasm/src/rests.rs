@@ -214,7 +214,7 @@ pub fn image_fields(command: &str, params: &Value) -> Vec<&'static str> {
         "image.mode.duotone" => out.extend(["mode", "docState.duotone"]),
         "layer.layerStyle.globalLight" => out.push("docState.global_light"),
         "layer.linkLayers" => out.push("~linkGroups"),
-        "file.fileInfo" => out.push("docState.xmp"),
+        "file.properties" => out.push("docState.xmp"),
         // Without `path`: the work path, else the first saved path.
         "filter.render.flame" | "shape.presets.new" if params.get("path").is_none_or(Value::is_null) => {
             out.extend(["paths", "docState.work_path"]);

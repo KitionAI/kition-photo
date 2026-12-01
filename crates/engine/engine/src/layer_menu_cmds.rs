@@ -851,38 +851,6 @@ pub fn layer_document(doc: &Document, id: LayerId) -> Result<Document> {
     Ok(out)
 }
 
-fn export_layer(s: &mut Session, p: &Value, cmd: &str, png_only: bool) -> Result<Value> {
-    let id = layer_param(s, p)?;
-    let d = s.active().ok_or(EngineError::NoDocument)?;
-    let mut ldoc = layer_document(&d.doc, id)?;
-    let path = p.get("path").and_then(Value::as_str).filter(|s| !s.is_empty()).ok_or_else(|| bad(cmd, "missing `path` (UIs ask for one)"))?;
-    let lower = path.to_ascii_lowercase();
-    if png_only && !lower.ends_with(".png") {
-        return Err(bad(cmd, "Quick Export as PNG writes .png files"));
-    }
-    let scale = num(p, "scale", 100.0).clamp(1.0, 1000.0);
-    if (scale - 100.0).abs() > 1e-3 {
-        let mut tmp = Session::new();
-        tmp.add_document(ldoc, None);
-        let w = (tmp.active().map_or(1, |d| d.doc.size.width) as f32 * scale / 100.0).round().max(1.0);
-        tmp.execute("image.imageSize", json!({"width": w}))?;
-        ldoc = (*tmp.active().ok_or(EngineError::NoDocument)?.doc).clone();
-    }
-    let out = kition_photo_io::export(&ldoc, path, &Default::default()).map_err(|e| other(e.to_string()))?;
-    write_file(path, &out.bytes)?;
-    Ok(json!({"path": path, "bytes": out.bytes.len(), "width": ldoc.size.width, "height": ldoc.size.height, "warnings": out.warnings}))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
-    crate::file_cmds::write_file(path, bytes)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn write_file(_: &str, _: &[u8]) -> Result<()> {
-    Err(other("writing files is not available in the editor"))
-}
-
 macro_rules! spec {
     ($id:literal, $label:literal, [$($m:literal),*], $params:literal, $en:expr, $run:expr) => {
         CommandSpec { id: $id, label: $label, menu: &[$($m),*], shortcut: None, params: $params, enabled: $en, run: $run, journal: true }
@@ -969,20 +937,6 @@ pub fn specs() -> Vec<CommandSpec> {
             run: content_options,
             journal: false,
         },
-        spec!("layer.quickExportAsPng", "Quick Export as PNG", ["Layer"], r##"{"layer":id?,"path":text}"##, has_layer, |s, p| export_layer(
-            s,
-            p,
-            "layer.quickExportAsPng",
-            true
-        )),
-        spec!(
-            "layer.exportAs",
-            "Export As…",
-            ["Layer"],
-            r##"{"layer":id?,"path":text,"scale":1..1000=100} (format from the path's extension)"##,
-            has_layer,
-            |s, p| export_layer(s, p, "layer.exportAs", false)
-        ),
     ]
 }
 

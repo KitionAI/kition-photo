@@ -159,7 +159,7 @@ pub fn authorize_engine_command(id: &str, params: &Value) -> Result<(), Automati
             | "file.close"
             | "file.closeAll"
             | "file.closeOthers"
-            | "file.fileInfo"
+            | "file.properties"
             | "file.automate.fitImage"
             | "file.automate.conditionalModeChange"
             | "file.scripts.flattenAllLayerEffects"
@@ -220,11 +220,7 @@ fn params_contain_ambient_path(id: &str, params: &Value) -> bool {
     let keys: &[&str] = match id {
         "image.adjustments.colorLookup" | "layer.newAdjustmentLayer.colorLookup" | "layer.setAdjustment" => &["file"],
         "filter.distort.displace" => &["mapPath"],
-        "layer.quickExportAsPng"
-        | "layer.exportAs"
-        | "image.applyDataSet"
-        | "layer.objectLayers.editContents"
-        | "layer.objectLayers.convertToLayers" => &["path"],
+        "image.applyDataSet" | "layer.objectLayers.editContents" | "layer.objectLayers.convertToLayers" => &["path"],
         "image.mode.rgb" | "image.mode.grayscale" | "image.mode.cmyk" | "image.mode.lab" => &["profile"],
         "edit.assignProfile" | "edit.convertToProfile" | "edit.profileInfo" | "view.proofSetup" | "view.gamutWarning" => &["profile"],
         "edit.colorSettings" => &["workingRgb", "workingCmyk", "workingGray"],

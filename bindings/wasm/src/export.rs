@@ -1,6 +1,6 @@
 //! The image as a flat file with the Export dialog's options: format, quality, size and
-//! background for `file.export`, which the editor's Export dialog, Quick Export and the agent's
-//! `<prefix>_export` call; and the engine's clipboard as a PNG, which the editor puts on the
+//! background for `file.export`, which the editor's Export dialog and the agent's `<prefix>_export`
+//! call, for the whole image or one layer (`ids`); and the engine's clipboard as a PNG, which the editor puts on the
 //! system clipboard after Copy. Nothing here writes a file or changes the document.
 
 use kition_photo_engine::Session;
@@ -12,6 +12,10 @@ pub const FORMATS: [(&str, &str); 4] = [("png", "image/png"), ("jpg", "image/jpe
 
 /// The largest side an export may have, as Image Size's own limit keeps a resample bounded.
 const MAX_SIDE: u32 = 30_000;
+
+/// `quality` when a call gives none, for jpg and lossy webp alike: the schema's default, which the
+/// export dialog shows and sends.
+const DEFAULT_QUALITY: f64 = 90.0;
 
 /// The formats `quality` applies to (WebP only when it is not `lossless`).
 const LOSSY: [&str; 2] = ["jpg", "webp"];
@@ -79,7 +83,7 @@ pub fn options(params: &Value, width: u32, height: u32) -> Result<Options, Strin
     if given(params, "quality") && (!LOSSY.contains(&format) || lossless) {
         return Err(format!("`quality` applies to jpg and lossy webp only, not {}", if lossless { "lossless webp" } else { format }));
     }
-    let quality = number(params, "quality")?.unwrap_or(if format == "webp" { 80.0 } else { 90.0 });
+    let quality = number(params, "quality")?.unwrap_or(DEFAULT_QUALITY);
     if !(1.0..=100.0).contains(&quality) {
         return Err("`quality` must be from 1 to 100".to_owned());
     }

@@ -348,23 +348,13 @@ fn content_options_reports_the_editor() {
 
 #[test]
 fn export_layer_trims_to_its_pixels() {
+    // A layer exported alone (`file.export` with `ids`, bindings/wasm/tests/export_options.rs) is
+    // the layer's own document, trimmed to its pixels.
     let mut s = session(16, "rgb");
     paint(&mut s, |x, y| if (5..15).contains(&x) && (4..10).contains(&y) { [1.0, 0.0, 0.0, 1.0] } else { [0.0; 4] });
     let d = layer_document(doc(&s), active(&s).id).unwrap();
     assert_eq!((d.size.width, d.size.height), (10, 6));
     assert_eq!(d.layers[0].surface().unwrap().rgba(0, 0), [1.0, 0.0, 0.0, 1.0]);
-    let dir = std::env::temp_dir().join(format!("pc-layer-export-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("layer.png");
-    let r = s.execute("layer.quickExportAsPng", json!({"path": path.to_string_lossy()})).unwrap();
-    assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(10), Some(6)));
-    assert!(std::fs::read(&path).unwrap().starts_with(&[0x89, b'P', b'N', b'G']));
-    let jpg = dir.join("layer.jpg");
-    let r = s.execute("layer.exportAs", json!({"path": jpg.to_string_lossy(), "scale": 200})).unwrap();
-    assert_eq!(r["width"].as_u64(), Some(20));
-    assert!(s.execute("layer.quickExportAsPng", json!({"path": jpg.to_string_lossy()})).is_err());
-    assert!(s.execute("layer.exportAs", json!({})).is_err());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

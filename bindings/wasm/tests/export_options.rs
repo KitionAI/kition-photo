@@ -144,3 +144,37 @@ fn the_clipboard_is_a_png_the_size_of_what_was_copied() {
     assert_eq!((w, h), (20, 15));
     assert!((0..h).all(|y| (0..w).all(|x| pixel(&rgba, w, x, y) == [255, 0, 0, 255])));
 }
+
+#[test]
+fn ids_export_one_layer_alone_trimmed_to_its_pixels() {
+    let mut doc = image();
+    let block = doc.execute("file.inspect", json!({})).unwrap()["layers"][0]["id"].clone();
+    let png = doc.execute("file.export", json!({ "format": "png", "ids": [block.to_string()] })).unwrap();
+    let (w, h, rgba) = decoded(&png);
+    assert_eq!((w, h), (60, 40), "the block alone, trimmed to its pixels");
+    assert!(bytes(&png).starts_with(b"\x89PNG"));
+    assert_eq!(pixel(&rgba, w, 0, 0), [255, 0, 0, 255]);
+    let jpg = doc.execute("file.export", json!({ "format": "jpg", "ids": [block], "scale": 2 })).unwrap();
+    assert_eq!(jpg["width"].as_u64(), Some(120), "at twice its size");
+    assert!(bytes(&jpg).starts_with(b"\xff\xd8"));
+    for bad in [json!([]), json!([block, block]), json!(["nine"]), json!([999_999]), json!("1")] {
+        assert!(doc.execute("file.export", json!({ "format": "png", "ids": bad })).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn webp_is_lossless_or_lossy_at_a_quality() {
+    let mut doc = image();
+    doc.execute("filter.noise.addNoise", json!({ "amount": 40 })).ok();
+    let lossless = bytes(&doc.execute("file.export", json!({ "format": "webp", "lossless": true })).unwrap());
+    assert!(lossless.starts_with(b"RIFF") && &lossless[8..12] == b"WEBP");
+    assert!(lossless.windows(4).any(|w| w == b"VP8L"), "lossless WebP uses VP8L");
+    let low = bytes(&doc.execute("file.export", json!({ "format": "webp", "quality": 40 })).unwrap());
+    assert!(low.windows(4).any(|w| w == b"VP8 "), "lossy WebP holds a VP8 frame");
+    let high = bytes(&doc.execute("file.export", json!({ "format": "webp", "quality": 90 })).unwrap());
+    assert!(high.windows(4).any(|w| w == b"VP8 "));
+    assert_ne!(low, high, "another quality, another encoding");
+    for quality in [0, 101] {
+        assert!(doc.execute("file.export", json!({ "format": "webp", "quality": quality })).is_err(), "{quality}");
+    }
+}
