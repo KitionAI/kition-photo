@@ -12,12 +12,11 @@ test('Export sends the format alone at first, and asks the engine for nothing el
   assert.deepEqual(previewParams({ format: 'png' }, 'image', 7), { format: 'png' })
 })
 
-test('a scale or one side sizes the export; a width or height given leaves the scale out', () => {
+test('the scale row sizes the export; the pixel size is left to agents', () => {
   assert.deepEqual(previewParams({ format: 'png', scale: 0.5 }, 'image', null), { format: 'png', scale: 0.5 })
-  assert.deepEqual(previewParams({ format: 'png', scale: 0.5, width: 300 }, 'image', null), { format: 'png', width: 300 })
-  const made = [{ name: 'scale', kind: 'scale', label: 'Scale' }, { name: 'width', kind: 'number', label: 'Width' }, { name: 'quality', kind: 'slider', label: 'Quality' }, { name: 'background', kind: 'color', label: 'Background' }]
-  assert.deepEqual(shownFields({ format: 'png', width: 300 }, made).map((field) => field.name), ['width', 'quality', 'background'])
-  assert.deepEqual(shownFields({ format: 'png' }, made).map((field) => field.name), ['scale', 'width', 'quality', 'background'])
+  assert.deepEqual(previewParams({ format: 'png', scale: 2, width: 300 }, 'image', null), { format: 'png', scale: 2 })
+  const made = [{ name: 'scale', kind: 'scale', label: 'Scale' }, { name: 'width', kind: 'number', label: 'Width' }, { name: 'height', kind: 'number', label: 'Height' }, { name: 'quality', kind: 'slider', label: 'Quality' }, { name: 'background', kind: 'color', label: 'Background' }]
+  assert.deepEqual(shownFields({ format: 'png' }, made).map((field) => field.name), ['scale', 'quality', 'background'])
 })
 
 test('JPEG takes a quality and a background colour; WebP a quality unless lossless; the selected layer is its ids', () => {

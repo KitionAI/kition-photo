@@ -212,7 +212,7 @@ fn every_write_rests_on_what_its_handler_reads() {
     for gone in rows.difference(&writes) {
         wrong.push(format!("{gone}: a reading of no write command"));
     }
-    assert_eq!(writes.len(), 672, "the write commands read");
+    assert_eq!(writes.len(), 670, "the write commands read");
     // The path comparison above retains the frozen rows and checks the source-backed
     // refinements at field leaves, including content and historical coverage callbacks.
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

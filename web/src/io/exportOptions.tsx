@@ -9,9 +9,8 @@ const PREVIEW_MS = 250
 
 /**
  * File › Export… (KitCommon CM-F): the editor frame's export dialog over `file.export`, given
- * Photo's scopes (the image, or the selected layer alone: `ids`), its fields (`scale`, or a width
- * and height that keep the proportions when one is given; `background` without "transparent" for
- * JPEG), and a preview: the exported file itself, with its pixel size and its bytes, made by the
+ * Photo's scopes (the image, or the selected layer alone: `ids`), its fields (the scale row for the
+ * size; `background` without "transparent" for JPEG), and a preview: the exported file itself, with its pixel size and its bytes, made by the
  * engine a moment after the values settle.
  */
 

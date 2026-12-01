@@ -1518,6 +1518,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           hiddenCommands={isHiddenCommand}
           onKeyDown={keyDown}
           status={state ? <PhotoStatus info={state} tool={tool} /> : null}
+          zoom={zoom}
           zoomControl={ZOOM_CONTROL}
           exportOptions={exportOptions}
           shortcuts={shortcuts}

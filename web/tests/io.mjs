@@ -1,6 +1,6 @@
 // Files in and out of the editor, through the development host:
 // node tests/io.mjs [chromium|webkit]. File › Export… (the SDK's export dialog over file.export)
-// writes the chosen format at the chosen size beside the document and keeps the last values; an image on the clipboard pastes as a new layer; a file dropped
+// writes the chosen format at the chosen scale beside the document and keeps the last values; an image on the clipboard pastes as a new layer; a file dropped
 // on the canvas is placed where it drops, one dropped on the Layers panel in the middle; the File
 // menu offers what the host can do; an engine error shows in the editor's words. SHOTS=<folder>
 // saves screenshots.
@@ -87,15 +87,18 @@ try {
   const facts = async () => (await kit.getByTestId('photo-export-dialog-facts').textContent()) ?? ''
   await until(async () => Number(await preview.getAttribute('data-bytes')) > 0 && /\d/.test(await facts()))
   step('Export… opens on PNG at the image’s size, previewing the file and its size', (await pressed('png')) === 'true' && Number(await preview.getAttribute('data-bytes')) > 0, await facts())
-  // JPEG, 300 px wide: the height follows, and the preview is the 300 x 200 file.
+  // JPEG at 0.5×: both sides follow the scale, and the preview is that file. (The pixel width is
+  // file.export's `width` for agents; the dialog sizes by its scale row.)
   await kit.getByTestId('photo-export-dialog-format-jpg').click()
-  const width = kit.getByTestId('photo-export-dialog-field-width-input')
-  await width.fill('300')
-  await width.press('Tab')
-  const height = Math.round((300 * size.height) / size.width)
-  await until(async () => (await preview.getAttribute('data-width')) === '300' && (await preview.getAttribute('data-height')) === String(height))
+  // The scale row's Custom segment, then its factor (the segment and the field share a test id prefix).
+  await kit.locator('button[data-testid="photo-export-dialog-field-scale-custom"]').click()
+  const custom = kit.getByTestId('photo-export-dialog-field-scale-custom-input')
+  await custom.fill('0.5')
+  await custom.press('Tab')
+  const half = { width: Math.round(size.width / 2), height: Math.round(size.height / 2) }
+  await until(async () => (await preview.getAttribute('data-width')) === String(half.width) && (await preview.getAttribute('data-height')) === String(half.height))
   const jpegBytes = Number(await preview.getAttribute('data-bytes'))
-  step('JPEG at 300 px wide keeps the proportions and previews that file', (await count('photo-export-dialog-field-quality')) === 1 && (await preview.getAttribute('data-height')) === String(height) && jpegBytes > 0, `${height} px high, ${jpegBytes} bytes`)
+  step('JPEG at 0.5× keeps the proportions and previews that file', (await count('photo-export-dialog-field-quality')) === 1 && (await preview.getAttribute('data-height')) === String(half.height) && jpegBytes > 0, `${half.width} x ${half.height}, ${jpegBytes} bytes`)
   await shot('export-dialog-jpeg')
   const before = await filesNamed('^Sample.*\\.jpg$')
   await kit.getByTestId('photo-export-dialog-export').click()
@@ -103,33 +106,29 @@ try {
   await until(async () => (await filesNamed('^Sample.*\\.jpg$')).length > before.length)
   const jpegName = (await filesNamed('^Sample.*\\.jpg$')).find((name) => !before.includes(name))
   const jpeg = jpegName ? await written(jpegName) : null
-  step('Export writes the JPEG beside the document, through the host, at 300 px wide', jpeg != null && jpeg.head[0] === 0xff && jpeg.head[1] === 0xd8 && jpeg.width === 300 && jpeg.height === height && jpeg.length === jpegBytes, JSON.stringify({ jpegName, ...jpeg, head: jpeg?.head.slice(0, 3) }))
+  step('Export writes the JPEG beside the document, through the host, at half size', jpeg != null && jpeg.head[0] === 0xff && jpeg.head[1] === 0xd8 && jpeg.width === half.width && jpeg.height === half.height && jpeg.length === jpegBytes, JSON.stringify({ jpegName, ...jpeg, head: jpeg?.head.slice(0, 3) }))
 
-  // Cmd+Alt+Shift+W opens it again with the last settings; WebP at half size.
+  // Cmd+Alt+Shift+W opens it again with the last settings; WebP at 2×.
   await kit.getByTestId('photo-workspace').focus()
   await page.keyboard.press(`${await primaryKey()}+Alt+Shift+KeyW`)
   await exporting.waitFor({ timeout: 10000 })
-  const remembered = (await pressed('jpg')) === 'true' && (await width.inputValue()) === '300'
+  const scalePressed = (scale) => kit.getByTestId(`photo-export-dialog-field-scale-${scale}`).getAttribute('aria-pressed')
+  const remembered = (await pressed('jpg')) === 'true' && (await custom.inputValue()).startsWith('0.5')
   await kit.getByTestId('photo-export-dialog-format-webp').click()
-  await width.fill('')
-  await width.press('Tab')
-  await kit.locator('[data-testid="photo-export-dialog-field-scale-custom"]').first().click()
-  const custom = kit.getByTestId('photo-export-dialog-field-scale-custom-input')
-  await custom.fill('0.5')
-  await custom.press('Tab')
-  await until(async () => (await preview.getAttribute('data-width')) === String(Math.round(size.width / 2)))
+  await kit.getByTestId('photo-export-dialog-field-scale-2').click()
+  await until(async () => (await preview.getAttribute('data-width')) === String(size.width * 2))
   await kit.getByTestId('photo-export-dialog-export').click()
   await exporting.waitFor({ state: 'detached' })
   await until(async () => (await filesNamed('^Sample.*\\.webp$')).length > 0)
   const webp = await written((await filesNamed('^Sample.*\\.webp$'))[0])
   const riff = webp ? String.fromCharCode(...webp.head.slice(0, 4)) + String.fromCharCode(...webp.head.slice(8, 12)) : ''
-  step('Cmd+Alt+Shift+W opens Export… with the last format and size; WebP at 0.5× writes a half-size WebP', remembered && riff === 'RIFFWEBP' && (webp.width === null || webp.width === Math.round(size.width / 2)), JSON.stringify({ remembered, riff, width: webp?.width }))
+  step('Cmd+Alt+Shift+W opens Export… with the last format and size; WebP at 2× writes a double-size WebP', remembered && riff === 'RIFFWEBP' && (webp.width === null || webp.width === size.width * 2), JSON.stringify({ remembered, riff, width: webp?.width }))
 
-  // The dialog keeps the last values (KitCommon CM-F10): File › Export… opens on WebP at 0.5×.
+  // The dialog keeps the last values (KitCommon CM-F10): File › Export… opens on WebP at 2×.
   await kit.getByTestId('photo-menu-File').click()
   await kit.getByTestId('photo-cmd-file.export').click()
   await exporting.waitFor({ timeout: 10000 })
-  const again = (await pressed('webp')) === 'true' && (await custom.inputValue()).startsWith('0.5')
+  const again = (await pressed('webp')) === 'true' && (await scalePressed('2')) === 'true'
   await kit.getByTestId('photo-export-dialog-cancel').click()
   await exporting.waitFor({ state: 'detached' })
   step('File › Export… opens again with the last values', again && (await exporting.count()) === 0, JSON.stringify({ webp: await pressed('webp').catch(() => null) }))
