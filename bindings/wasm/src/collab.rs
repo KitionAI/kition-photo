@@ -24,8 +24,10 @@ use crate::PhotoDocument;
 impl PhotoDocument {
     /// Opens a file with the replica a host stored for it (its history; the Kit UI protocol's
     /// `replica` capability): the document is the replica's, so it keeps its KDM identity across
-    /// saves. For a format that cannot carry a replica (PSD) the host vouches that the replica
-    /// was saved with these bytes (their stamps match). A `.kphoto` holds the document's content
+    /// saves. A format that cannot carry a replica (PSD) opens on the stored replica with what the
+    /// file holds written over it as one `import` change, nothing when the file is the one the
+    /// replica was saved with (the host hands the replica over whatever the file's stamp, UI-R1).
+    /// A `.kphoto` holds the document's content
     /// (its content snapshot, no history): when it is the same document, the file is taken into
     /// the stored replica (`kition_kit::session::take_file`: nothing, the changes it holds beyond
     /// the replica, or its state by object id when it was saved elsewhere). A replica that does
@@ -36,6 +38,7 @@ impl PhotoDocument {
             let mut session = crate::new_session();
             // The new document is the active one, as after `open`, and is saved to `name`.
             let file = kition_photo_engine::kition_photo_bridge::embedded_bundle(bytes).ok().flatten();
+            let carried = file.is_some();
             match file {
                 Some((content, file_blobs)) => {
                     for (hash, data) in file_blobs.0 {
@@ -50,12 +53,29 @@ impl PhotoDocument {
             if let Some(state) = session.active_mut() {
                 state.path = Some(name.to_owned());
             }
-            Ok(session)
+            Ok((session, carried))
         });
-        match restored {
-            Ok(session) => Ok(Self::saved_as(session, name)),
-            Err(_) => Self::open(name, bytes),
+        let Ok((session, carried)) = restored else { return Self::open(name, bytes) };
+        let mut opened = Self::saved_as(session, name);
+        // A PSD carries no replica: the host hands back the stored one whatever the file's stamp
+        // (UI-R1), and the file is the document. The file the replica was saved with saves to the
+        // same bytes, and changes nothing; any other is taken in as one `import` change (reading
+        // a PSD back is not exact for every layer, so its content is compared as the saved bytes).
+        if !carried && opened.save(Some(name)).ok().as_deref() != Some(bytes) {
+            let file = Self::open(name, bytes)?;
+            let taken = match (opened.session.reconcile_reread(&file.state()?.doc), opened.session.active_mut()) {
+                (Ok(()), Some(state)) => {
+                    // What it took is the file's own content: nothing to save.
+                    state.saved_to(name.to_owned());
+                    true
+                }
+                _ => false,
+            };
+            if !taken {
+                return Ok(file);
+            }
         }
+        Ok(opened)
     }
 
     /// Whether the document has made its replica yet: it makes one lazily, on the first shared

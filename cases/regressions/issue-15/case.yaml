@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-15
+feature: photo.document.identity
+intent: >-
+  A PSD carries no Kition bundle, so a host hands back the replica it stored for it whatever the
+  file's stamp (Kit UI protocol UI-R1). An unchanged PSD opens on that replica as it was; a PSD
+  another program wrote since opens with what the file holds, taken into the stored replica as
+  one import change (the same document, its line of changes going on), and is not dirty.
+layer: gate
+source:
+  kind: issue
+  from: Kition Desktop e2e (a PSD changed on disk reopened with its stored replica's layers)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: psd_stored_replica }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-01"
