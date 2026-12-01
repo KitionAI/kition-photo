@@ -47,10 +47,9 @@ const HIDDEN: Readonly<Record<string, string>> = {
   'file.print': 'Prints through the operating system.',
   'file.printOneCopy': 'Prints through the operating system.',
   'file.package': 'Copies the linked files into a local folder.',
-  'layer.quickExportAsPng': 'Writes a PNG to a local folder; exporting through the host is not built yet.',
-  'layer.exportAs': 'Writes a file to a local folder; exporting through the host is not built yet.',
-  // The export command (kit.json `exports`, `agent.export`): Kition's own File › Export… row runs it through the Export dialog.
-  'file.export': "Kition's own File › Export… row runs it through the Export dialog; the host writes the file.",
+  // A layer alone is exported by File › Export… with its Selected Layer scope (`file.export` with `ids`).
+  'layer.quickExportAsPng': 'File › Export… exports the selected layer (its Selected Layer scope).',
+  'layer.exportAs': 'File › Export… exports the selected layer (its Selected Layer scope).',
   // Commands that open more documents in the engine: the editor shows one, which the host opened.
   'file.newFromClipboard': HOST_OPENS,
   'file.automate.cropAndStraightenPhotos': 'Opens a new document per photo it finds; the host opens documents.',
@@ -180,9 +179,10 @@ const KIT_OWN: Readonly<Record<string, string>> = {
   // Floating windows of Kition's own (the dock's groups are upstream's).
   'window.panel.brushSettings': "Kition's own Window › Brush Settings row (F5) opens the Brush Settings window.",
   'window.panel.brushes': "Kition's own Window › Brushes row opens the Brushes window.",
-  // Kition's own rows at the top of the File menu export through the host.
-  'file.export.exportAs': "Kition's own File › Export… row (Cmd+Alt+Shift+W) opens the Export dialog.",
-  'file.export.quickExportAsPng': "Kition's own File › Quick Export as PNG row writes the PNG through the host.",
+  // The File menu's shared Export… row (KitCommon CM-S1) opens the one export dialog, which keeps the last values.
+  'file.export.exportAs': "The File menu's Export… row (Cmd+Alt+Shift+W) opens the export dialog.",
+  'file.export.quickExportAsPng': "The File menu's Export… row opens the export dialog, which keeps the last values.",
+
 }
 
 /** Why the menus leave out `command` for a Kition row of its own, or null. */

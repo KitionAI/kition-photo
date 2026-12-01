@@ -1,6 +1,6 @@
 // Files in and out of the editor, through the development host:
-// node tests/io.mjs [chromium|webkit]. Export As writes the chosen format at the chosen size beside
-// the document, Quick Export a PNG; an image on the clipboard pastes as a new layer; a file dropped
+// node tests/io.mjs [chromium|webkit]. File › Export… (the SDK's export dialog over file.export)
+// writes the chosen format at the chosen size beside the document and keeps the last values; an image on the clipboard pastes as a new layer; a file dropped
 // on the canvas is placed where it drops, one dropped on the Layers panel in the middle; the File
 // menu offers what the host can do; an engine error shows in the editor's words. SHOTS=<folder>
 // saves screenshots.
@@ -69,34 +69,37 @@ try {
   await page.waitForTimeout(1000)
   const size = { width: (await inspect()).details.width, height: (await inspect()).details.height }
 
-  // The File menu shows what the development host can do: New, Save, Export As and Quick Export;
-  // it cannot open a second document (no `open-file`), so Open is not there.
+  // The File menu shows what the development host can do: New, Save, Export… and Place; it cannot
+  // open a second document (no `open-file`), so Open is not there. Export… is the one export row
+  // (KitCommon CM-F9): the dialog keeps the last values, so there is no Quick Export row.
   await kit.getByTestId('photo-menu-File').click()
-  const fileRows = { exportAs: await count('photo-file-export-as'), quick: await count('photo-file-quick-export'), save: await count('photo-file-save'), open: await count('photo-file-open'), placeRow: await count('photo-cmd-file.placeEmbedded'), upstreamExport: await count('photo-cmd-file.export.exportAs') }
-  step('the File menu has New, Save, Export As, Quick Export and Place, and no Open where the host opens nothing', fileRows.exportAs === 1 && fileRows.quick === 1 && fileRows.save === 1 && fileRows.open === 0 && fileRows.placeRow === 1 && fileRows.upstreamExport === 0, JSON.stringify(fileRows))
+  const fileRows = { exportRow: await count('photo-cmd-file.export'), quick: await count('photo-file-quick-export'), save: await count('photo-file-save'), open: await count('photo-file-open'), placeRow: await count('photo-cmd-file.placeEmbedded'), upstreamExport: await count('photo-cmd-file.export.exportAs') }
+  step('the File menu has New, Save, Export… and Place, and no Open where the host opens nothing', fileRows.exportRow === 1 && fileRows.quick === 0 && fileRows.save === 1 && fileRows.open === 0 && fileRows.placeRow === 1 && fileRows.upstreamExport === 0, JSON.stringify(fileRows))
   await shot('file-menu')
 
-  // Export As: PNG at full size by default, with a preview of the result and its file size.
-  await kit.getByTestId('photo-file-export-as').click()
-  await dialog.waitFor()
+  // Export…: PNG at full size by default, with a preview of the result and its file size.
+  const exporting = kit.getByTestId('photo-export-dialog')
+  await kit.getByTestId('photo-cmd-file.export').click()
+  await exporting.waitFor()
   const preview = kit.getByTestId('photo-export-preview')
+  const pressed = (format) => kit.getByTestId(`photo-export-dialog-format-${format}`).getAttribute('aria-pressed')
   await until(async () => (await preview.getAttribute('data-width')) === String(size.width))
-  const sizeText = async () => (await kit.getByTestId('photo-export-size').textContent()) ?? ''
-  await until(async () => /文件大小：[\d.,]+ (?:B|KB|MB)/.test(await sizeText()))
-  step('Export As opens on PNG at the image’s size, previewing the file and its size', (await kit.getByTestId('photo-export-format').inputValue()) === 'png' && /文件大小/.test(await sizeText()), await sizeText())
+  const facts = async () => (await kit.getByTestId('photo-export-dialog-facts').textContent()) ?? ''
+  await until(async () => Number(await preview.getAttribute('data-bytes')) > 0 && /\d/.test(await facts()))
+  step('Export… opens on PNG at the image’s size, previewing the file and its size', (await pressed('png')) === 'true' && Number(await preview.getAttribute('data-bytes')) > 0, await facts())
   // JPEG, 300 px wide: the height follows, and the preview is the 300 x 200 file.
-  await kit.getByTestId('photo-export-format').selectOption('jpg')
-  await kit.getByTestId('photo-export-sizing').selectOption('pixels')
-  await kit.getByTestId('photo-export-width').fill('300')
+  await kit.getByTestId('photo-export-dialog-format-jpg').click()
+  const width = kit.getByTestId('photo-export-dialog-field-width-input')
+  await width.fill('300')
+  await width.press('Tab')
   const height = Math.round((300 * size.height) / size.width)
-  await until(async () => (await kit.getByTestId('photo-export-height').inputValue()) === String(height))
   await until(async () => (await preview.getAttribute('data-width')) === '300' && (await preview.getAttribute('data-height')) === String(height))
-  const jpegBytes = Number(await kit.getByTestId('photo-export-size').getAttribute('data-bytes'))
-  step('JPEG at 300 px wide keeps the proportions and previews that file', (await kit.getByTestId('photo-export-quality').count()) === 1 && jpegBytes > 0, `${height} px high, ${jpegBytes} bytes`)
+  const jpegBytes = Number(await preview.getAttribute('data-bytes'))
+  step('JPEG at 300 px wide keeps the proportions and previews that file', (await count('photo-export-dialog-field-quality')) === 1 && (await preview.getAttribute('data-height')) === String(height) && jpegBytes > 0, `${height} px high, ${jpegBytes} bytes`)
   await shot('export-dialog-jpeg')
   const before = await filesNamed('^Sample.*\\.jpg$')
-  await kit.getByTestId('photo-dialog-ok').click()
-  await dialog.waitFor({ state: 'detached' })
+  await kit.getByTestId('photo-export-dialog-export').click()
+  await exporting.waitFor({ state: 'detached' })
   await until(async () => (await filesNamed('^Sample.*\\.jpg$')).length > before.length)
   const jpegName = (await filesNamed('^Sample.*\\.jpg$')).find((name) => !before.includes(name))
   const jpeg = jpegName ? await written(jpegName) : null
@@ -105,27 +108,31 @@ try {
   // Cmd+Alt+Shift+W opens it again with the last settings; WebP at half size.
   await kit.getByTestId('photo-workspace').focus()
   await page.keyboard.press(`${await primaryKey()}+Alt+Shift+KeyW`)
-  await dialog.waitFor({ timeout: 10000 })
-  const remembered = await kit.getByTestId('photo-export-format').inputValue()
-  await kit.getByTestId('photo-export-format').selectOption('webp')
-  await kit.getByTestId('photo-export-sizing').selectOption('scale')
-  await kit.getByTestId('photo-export-scale').fill('50')
+  await exporting.waitFor({ timeout: 10000 })
+  const remembered = (await pressed('jpg')) === 'true' && (await width.inputValue()) === '300'
+  await kit.getByTestId('photo-export-dialog-format-webp').click()
+  await width.fill('')
+  await width.press('Tab')
+  await kit.locator('[data-testid="photo-export-dialog-field-scale-custom"]').first().click()
+  const custom = kit.getByTestId('photo-export-dialog-field-scale-custom-input')
+  await custom.fill('0.5')
+  await custom.press('Tab')
   await until(async () => (await preview.getAttribute('data-width')) === String(Math.round(size.width / 2)))
-  await kit.getByTestId('photo-dialog-ok').click()
-  await dialog.waitFor({ state: 'detached' })
+  await kit.getByTestId('photo-export-dialog-export').click()
+  await exporting.waitFor({ state: 'detached' })
   await until(async () => (await filesNamed('^Sample.*\\.webp$')).length > 0)
   const webp = await written((await filesNamed('^Sample.*\\.webp$'))[0])
   const riff = webp ? String.fromCharCode(...webp.head.slice(0, 4)) + String.fromCharCode(...webp.head.slice(8, 12)) : ''
-  step('Cmd+Alt+Shift+W opens Export As with the last format; WebP at 50% writes a half-size WebP', remembered === 'jpg' && riff === 'RIFFWEBP' && (webp.width === null || webp.width === Math.round(size.width / 2)), JSON.stringify({ remembered, riff, width: webp?.width }))
+  step('Cmd+Alt+Shift+W opens Export… with the last format and size; WebP at 0.5× writes a half-size WebP', remembered && riff === 'RIFFWEBP' && (webp.width === null || webp.width === Math.round(size.width / 2)), JSON.stringify({ remembered, riff, width: webp?.width }))
 
-  // Quick Export as PNG: the image's size, no dialog.
-  const pngsBefore = await filesNamed('^Sample.*\\.png$')
+  // The dialog keeps the last values (KitCommon CM-F10): File › Export… opens on WebP at 0.5×.
   await kit.getByTestId('photo-menu-File').click()
-  await kit.getByTestId('photo-file-quick-export').click()
-  await until(async () => (await filesNamed('^Sample.*\\.png$')).length > pngsBefore.length)
-  const pngName = (await filesNamed('^Sample.*\\.png$')).find((name) => !pngsBefore.includes(name))
-  const png = pngName ? await written(pngName) : null
-  step('Quick Export as PNG writes the whole image as a PNG', png != null && png.head[1] === 0x50 && png.width === size.width && png.height === size.height && (await dialog.count()) === 0, JSON.stringify({ pngName, width: png?.width }))
+  await kit.getByTestId('photo-cmd-file.export').click()
+  await exporting.waitFor({ timeout: 10000 })
+  const again = (await pressed('webp')) === 'true' && (await custom.inputValue()).startsWith('0.5')
+  await kit.getByTestId('photo-export-dialog-cancel').click()
+  await exporting.waitFor({ state: 'detached' })
+  step('File › Export… opens again with the last values', again && (await exporting.count()) === 0, JSON.stringify({ webp: await pressed('webp').catch(() => null) }))
 
   // An image on the clipboard pastes as a new pixel layer, in the middle of the view, in one step.
   await kit.getByTestId('photo-workspace').focus()
@@ -301,7 +308,7 @@ try {
   await shot('busy')
   // The editor answers while the engine works: the File menu opens.
   await kit.getByTestId('photo-menu-File').click()
-  const answering = (await count('photo-file-export-as')) === 1
+  const answering = (await count('photo-cmd-file.export')) === 1
   await page.keyboard.press('Escape')
   if (shown) await kit.getByTestId('photo-busy-cancel').click()
   const gone = await until(async () => (await count('photo-busy')) === 0, 50)

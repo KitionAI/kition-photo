@@ -20,9 +20,8 @@ function PhotoMenuAction({ row, tree, primary, onCommand }: { row: MenuRow; tree
 }
 
 /**
- * Common commands remain inline in Single line; every catalog row stays available in its group's
- * popover and in Classic. Use the SDK's public ribbon composition API: catalogTabs has no
- * menu-level primary option. Menus mode continues to use the tab's original catalog.
+ * A menu tab's ribbon in Classic: its rows by submenu, one group each, through the SDK's public
+ * ribbon composition API (the common commands marked `primary`). Menus mode uses the tab's catalog.
  */
 export function PhotoMenuRibbon({ tab, tree, primary, onCommand }: { tab: FrameTab; tree: MenuTree; primary: readonly string[]; onCommand: (command: string) => void }) {
   const { phrase } = useKitEditor()

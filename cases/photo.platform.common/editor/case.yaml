@@ -1,0 +1,26 @@
+format: 1
+id: photo.platform.common/editor
+feature: photo.platform.common
+intent: >-
+  kition-sdk's shared editor test of KitCommon 1.0 on Photo's sample, through the development
+  host: the frame's status bar with its zoom control; the export button in the top bar opening the
+  export dialog with the four formats of `exports` and Cancel before Export (Mod+Shift+E is Merge
+  Visible's, so it is not pressed: CM-T4); the File menu's shared rows in the order of CM-S1
+  (Export…, then Properties…); Mod+Shift+P opening the command palette.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/common.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/common.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/common.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-01"
+timeout_s: 300
+requires: [chromium, webkit]

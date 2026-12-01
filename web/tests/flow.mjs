@@ -306,7 +306,8 @@ try {
     await kit.getByTestId('photo-option-selectionMode-replace').click()
     const canvas = await kit.locator('.kui-canvas-overlay').boundingBox()
     const image = await details()
-    const zoom = Number(await kit.getByTestId('photo-status-zoom').locator('input').inputValue()) / 100
+    // The canvas's zoom as it reports it (the workspace's data-view), unrounded.
+    const zoom = Number((await kit.getByTestId('photo-workspace').getAttribute('data-view')).split(' ')[0])
     const left = canvas.x + canvas.width / 2 - image.width * zoom / 2
     const top = canvas.y + canvas.height / 2 - image.height * zoom / 2
     await page.mouse.move(left + x * zoom, top + y * zoom)
@@ -361,10 +362,10 @@ try {
     && !before[index].every((value, channel) => Math.abs(value - colour[channel]) <= 24)).length
   {
     // Zoomed out, the canvas's corner is past the document's edge.
-    const zoom = kit.getByTestId('photo-status-zoom').locator('input')
+    const zoom = kit.getByTestId('kit-zoom')
     await zoom.fill('10')
     await zoom.press('Enter')
-    await until(async () => (await zoom.getAttribute('aria-valuenow')) === '10')
+    await until(async () => (await zoom.inputValue()) === '10%')
     const box = await kit.locator('.kui-canvas-overlay').boundingBox()
     const inside = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const outside = { x: box.x + 12, y: box.y + 12 }
@@ -840,13 +841,14 @@ try {
   // Delete current state asks first: Cancel keeps it, Delete drops it (and it can't be redone).
   const statesBefore = (await details()).history.length
   await kit.getByTestId('photo-history-delete').click()
-  const asked = (await count('photo-history-delete-question')) === 1
-  await kit.getByTestId('photo-history-delete-cancel').click()
+  const asked = await until(async () => (await count('photo-history-delete-dialog')) === 1, 40)
+  await kit.getByTestId('photo-history-delete-dialog').getByTestId('cancel-btn').click()
+  await until(async () => (await count('photo-history-delete-dialog')) === 0, 40)
   const keptState = (await details()).history.length === statesBefore
   await kit.getByTestId('photo-history-delete').click()
-  await kit.getByTestId('photo-history-delete-confirm').click()
+  await kit.getByTestId('photo-history-delete-dialog').getByTestId('confirm-btn').click()
   const deleted = await until(async () => (await details()).history.length === statesBefore - 1 && (await details()).historyRedo.length === 0, 40)
-  step('Delete current state asks, then deletes it', asked && keptState && deleted && (await count('photo-history-delete-question')) === 0, `${statesBefore} -> ${(await details()).history.length}`)
+  step('Delete current state asks, then deletes it', asked && keptState && deleted && (await count('photo-history-delete-dialog')) === 0, `${statesBefore} -> ${(await details()).history.length}`)
   await kit.getByTestId('photo-menu-Window').click()
   await kit.getByTestId('photo-control-window.panel.history').click()
   await until(async () => (await count('photo-history')) === 0)
@@ -1094,15 +1096,15 @@ try {
   await kit.getByTestId('photo-menu-Window').click()
   await kit.getByTestId('photo-control-window.status').click()
   await until(async () => kit.getByTestId('photo-status').isVisible())
-  // Upstream's status bar: its zoom field moves the canvas, and it shows the active tool's hint.
-  const zoomInput = kit.getByTestId('photo-status-zoom').locator('input')
+  // The status bar: its zoom control's percentage moves the canvas (KitCommon CM-S2), and it shows the active tool's hint.
+  const zoomInput = kit.getByTestId('kit-zoom')
   await zoomInput.fill('50')
   await zoomInput.press('Enter')
-  await until(async () => (await zoomInput.getAttribute('aria-valuenow')) === '50')
-  step('the status bar zoom field zooms the canvas', (await zoomInput.getAttribute('aria-valuenow')) === '50', await zoomInput.getAttribute('aria-valuenow'))
+  await until(async () => (await zoomInput.inputValue()) === '50%')
+  step('the status bar zoom field zooms the canvas', (await zoomInput.inputValue()) === '50%', await zoomInput.inputValue())
   await kit.getByTestId('photo-menu-View').click()
   await kit.getByTestId('photo-control-view.fitOnScreen').click()
-  await until(async () => (await zoomInput.getAttribute('aria-valuenow')) !== '50')
+  await until(async () => (await zoomInput.inputValue()) !== '50%')
   await kit.getByTestId('photo-tool-RectMarquee').click()
   step("the status bar shows the active tool's hint", ((await kit.getByTestId('photo-status-hint').textContent()) ?? '').includes('Shift'), await kit.getByTestId('photo-status-hint').textContent())
   // Type › Panels › Paragraph shows the Character group and brings Paragraph forward.
@@ -1123,7 +1125,8 @@ try {
     shortcuts.includes('F7') && shortcuts.includes('Cmd+Alt+I') && shortcuts.includes('矩形选框') && (shortcuts.match(/Cmd\+K(?![A-Za-z])/g) ?? []).length === 1,
     shortcuts.slice(0, 80),
   )
-  await kit.getByTestId('photo-help-close').click()
+  await page.keyboard.press('Escape')
+  await until(async () => (await count('photo-shortcuts')) === 0)
   await kit.getByTestId('photo-menu-Help').click()
   await kit.getByTestId('photo-control-help.about').click()
   const version = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8')).version

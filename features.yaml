@@ -231,22 +231,22 @@ features:
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: photo.file.export
-    title: "Export layers, artboards, comps, paths and images; Quick Export and image assets"
+    title: "Export layers, artboards, comps, paths and images, and image assets"
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.export.layersToFiles, file.export.colorLookupTables, layer.quickExportAsPng, layer.exportAs, file.export.layerCompsToFiles, file.export.artboardsToFiles, file.export.artboardsToPdf, file.export.saveForWebLegacy, file.export.exportPreferences, file.export.quickExport, file.generate.imageAssets, file.package, file.export.pathsToIllustrator, file.export.renderVideo, file.export.dataSetsAsFiles, file.export]
+    commands: [file.export.layersToFiles, file.export.colorLookupTables, file.export.layerCompsToFiles, file.export.artboardsToFiles, file.export.artboardsToPdf, file.export.saveForWebLegacy, file.export.exportPreferences, file.generate.imageAssets, file.package, file.export.pathsToIllustrator, file.export.renderVideo, file.export.dataSetsAsFiles, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/web_cmds.rs, crates/engine/engine/src/artboard_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     cases: [regressions/issue-export-command-mismatch]
     since: "2026-11-17"
   - id: photo.file.print
-    title: "Print, print one copy and file info"
+    title: "Print, print one copy and file properties"
     dimension: [function]
     priority: P1
     status: partial
-    commands: [file.fileInfo, file.print, file.printOneCopy]
+    commands: [file.properties, file.print, file.printOneCopy]
     paths: [bindings/wasm/src/mutates.rs, crates/engine/engine/src/print_cmds.rs, bindings/wasm/src/lib.rs, crates/engine/automation/src/workspace.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -671,8 +671,17 @@ features:
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
+  - id: photo.platform.common
+    title: "The editor conforms to KitCommon 1.0: one export command (file.export, with a layer alone by ids), Save a Copy in the kit's own formats, file.properties, and the SDK's export dialog with a preview, File menu, properties, zoom control and shortcut list"
+    dimension: [function, platform]
+    priority: P1
+    status: has
+    commands: [file.export, file.saveCopy, file.properties]
+    paths: [kit.json, bindings/wasm/src/lib.rs, bindings/wasm/src/export.rs, crates/engine/engine/src/file_cmds.rs, web/src/main.tsx, web/src/App.tsx, web/src/io/exportOptions.tsx, web/src/io/exportParams.ts, web/src/menus/photoMenus.tsx, web/src/menus/shortcuts.ts, web/tests/common.mjs]
+    cases: [photo.platform.common/editor, photo.platform.common/commands]
+    since: "2026-12-01"
   - id: photo.editor.display-modes
-    title: "The editor in each display mode: Classic gives way before stepping down, Single line does not repeat the rail's tools, and Escape drops a drag or a crop first in Focus"
+    title: "The editor in each display mode (Menus and Classic): Classic gives way before stepping down, and Escape drops a drag or a crop under way"
     dimension: [function]
     priority: P1
     status: has
@@ -805,12 +814,12 @@ features:
     cases: [photo.editor.properties-masks/bounds]
     since: "2026-11-25"
   - id: photo.editor.file-io
-    title: "Files in and out by hand: File › Export… (Cmd+Alt+Shift+W) with PNG, JPEG, WebP or TIFF, quality, lossless WebP, a scale or width and height kept in proportion, transparency or a matte, the exported file as its preview with its exact size, written beside the document through the host; Quick Export as PNG; the File menu offers New, Open (where the host opens files), Save, Save As (where the host saves as), Export and Place Embedded (the host's picker); Cmd+C and Cmd+Shift+C also put the copy on the system clipboard as a PNG, Cmd+V pastes an image from it as a new pixel layer in the middle of the view (the editor's own copy back in its place); image files dragged from the computer onto the canvas are placed where they drop, onto the Layers panel in the middle, with the drop target marked; a command still running after half a second shows a progress bar with Cancel, the editor answering meanwhile, Cancel leaving the image as it was; the engine's errors in the editor's words (zh-CN, en-US), an unknown one with its detail folded"
+    title: "Files in and out by hand: File › Export… (Cmd+Alt+Shift+W), the SDK's export dialog, with PNG, JPEG, WebP or TIFF, the image or the selected layer, quality, lossless WebP, a scale or a width or height kept in proportion, a background colour or transparency, the exported file as its preview with its pixel and byte size, written beside the document through the host, the last values kept; the File menu offers New, Open (where the host opens files), Save, Save As (where the host saves as), Export and Place Embedded (the host's picker); Cmd+C and Cmd+Shift+C also put the copy on the system clipboard as a PNG, Cmd+V pastes an image from it as a new pixel layer in the middle of the view (the editor's own copy back in its place); image files dragged from the computer onto the canvas are placed where they drop, onto the Layers panel in the middle, with the drop target marked; a command still running after half a second shows a progress bar with Cancel, the editor answering meanwhile, Cancel leaving the image as it was; the engine's errors in the editor's words (zh-CN, en-US), an unknown one with its detail folded"
     dimension: [function]
     priority: P0
     status: has
     commands: [file.export, file.placeEmbedded, edit.copy, edit.copyMerged, edit.paste, history.deleteState]
-    paths: [bindings/wasm/src/export.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/file_cmds.rs, web/src/io/exportOptions.ts, web/src/io/errors.ts, web/src/io/busy.ts, web/src/io/files.ts, web/src/io/PhotoFileIo.tsx, web/src/io/BusyIndicator.tsx, web/src/io/ErrorNotices.tsx, web/src/dialogs/ExportDialog.tsx, web/src/App.tsx, web/tests/io.mjs]
+    paths: [bindings/wasm/src/export.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/file_cmds.rs, web/src/io/exportOptions.tsx, web/src/io/exportParams.ts, web/src/io/errors.ts, web/src/io/busy.ts, web/src/io/files.ts, web/src/io/PhotoFileIo.tsx, web/src/io/BusyIndicator.tsx, web/src/io/ErrorNotices.tsx, web/src/App.tsx, web/tests/io.mjs]
     target: "Photoshop"
     gap: "The engine cannot be stopped mid-command in the browser (its worker runs a command to the end): Cancel takes the result away when it ends, and the bar shows no fraction done. No export presets, metadata or colour-profile choices, export of layers or artboards, or several sizes at once; the preview is the full export, not a small proxy. A file dropped on the canvas is always placed, never opened as a document of its own; Edit › Paste from the menu reads the system clipboard only where the browser allows it, and stays off while the engine's own clipboard is empty."
     cases: [photo.editor.file-io/io, photo.editor.file-io/model, photo.editor.file-io/export, photo.editor.file-io/place]

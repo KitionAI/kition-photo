@@ -2,9 +2,8 @@ format: 1
 id: photo.editor.display-modes/mode-smoke
 feature: photo.editor.display-modes
 intent: >-
-  The editor shows each display mode it is asked for, enters and leaves Focus by key and from the mode menu, keeps
-  Classic at the widths Kition gives a kit (1165 and 749 px; its ribbon gives way instead), lets no Focus bar cover a
-  kit control, and fills Single line's Home row with Home's own commands, not the rail's tools.
+  The editor shows each display mode it is asked for (Menus and Classic), and keeps Classic at the widths Kition
+  gives a kit (1165 and 749 px; its ribbon gives way instead).
 layer: gate
 source:
   kind: probe

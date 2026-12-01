@@ -74,7 +74,7 @@ export function PropertiesPanel(props: PropertiesProps) {
   // The panel shows the document when no layer, or the Background, is active (upstream `shows_document`).
   return (
     <div className="photo-props" data-testid="photo-properties">
-      {!active || active.id == null || active.background ? <DocumentProperties info={info} /> : <LayerProperties key={active.id} layer={active} {...props} />}
+      {!active || active.id == null || active.background ? <DocumentSection info={info} /> : <LayerProperties key={active.id} layer={active} {...props} />}
     </div>
   )
 }
@@ -84,7 +84,7 @@ function useInvoke() {
   return useDialogs().invoke
 }
 
-function DocumentProperties({ info }: { info: PhotoInfo }) {
+function DocumentSection({ info }: { info: PhotoInfo }) {
   const { run, phrase, t } = useKitEditor()
   const invoke = useInvoke()
   const [linked, setLinked] = useRemembered('canvas-link', false)

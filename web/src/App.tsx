@@ -65,7 +65,7 @@ import { DEFAULT_WINDOWS, windowCommand, zoomStep, type DockTabs } from './menus
 import { isHiddenCommand } from './menus/hidden'
 import { PhotoStatus } from './PhotoStatus'
 import { PaintLease, layerScope, useLayerObjectIds, withPaintLease } from './layerLeases'
-import { PhotoMenuKeys, photoMenuTabs, type MenuKeys } from './menus/photoMenus'
+import { PhotoMenuKeys, photoFileTab, photoMenuTabs, type MenuKeys } from './menus/photoMenus'
 import { HelpDialog, type HelpTopic } from './menus/HelpDialog'
 import { HomeTab } from './HomeTab'
 import { usePhotoViewState } from './viewState'
@@ -81,6 +81,8 @@ import { Busy } from './io/busy'
 import { BusyIndicator } from './io/BusyIndicator'
 import { ErrorNotices, reportError } from './io/ErrorNotices'
 import { PhotoFileIo, fileAbilities, type FileIo } from './io/PhotoFileIo'
+import { usePhotoExportOptions } from './io/exportOptions'
+import { photoShortcuts } from './menus/shortcuts'
 import { withoutEllipsis } from './dialogs/routes'
 import { CanvasMenu } from './canvasMenu/CanvasMenu'
 import { PATH_TOOLS, canvasMenuRows, type CanvasMenuContext, type CanvasMenuRow } from './canvasMenu/rows'
@@ -97,6 +99,12 @@ import { installFocusGuard } from './focusGuard'
 
 
 const ArrowLeftRight = TesseraIcons.ArrowLeftRightIcon
+
+/**
+ * The status bar's zoom control (KitCommon CM-S2): the canvas zooms from 1% to 3200%, upstream's
+ * range; the percentage takes a typed value and opens Fit, Actual Size and the presets.
+ */
+const ZOOM_CONTROL = { min: 0.01, max: 32 } as const
 
 /** A command's answer as an object (the session answers JSON text), or null. */
 function answerOf(answer: unknown): Record<string, unknown> | null {
@@ -969,12 +977,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         ...(abilities.open ? [{ label: t('file.open'), onSelect: () => void fileIo.current?.open(), testId: 'photo-file-open' }] : []),
         ...(host.readOnly ? [] : [{ label: t('file.save'), onSelect: () => void saveNow.current(), testId: 'photo-file-save' }]),
         ...(abilities.saveAs ? [{ label: t('file.saveAs'), onSelect: () => void fileIo.current?.saveAs(), testId: 'photo-file-save-as' }] : []),
-        ...(abilities.export
-          ? [
-              { label: t('file.exportAs'), onSelect: () => fileIo.current?.exportAs(), testId: 'photo-file-export-as' },
-              { label: t('file.quickExport'), onSelect: () => void fileIo.current?.quickExport(), testId: 'photo-file-quick-export' },
-            ]
-          : []),
       ],
       // Window › Brush Settings (F5) and Brushes: Kition's own floating windows.
       Window: [
@@ -985,7 +987,16 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     [t, dialogs, phrase, toggleFloating, abilities, host],
   )
   const viewCheck = useCallback((command: string) => viewChecked(viewSettings, command), [viewSettings])
-  const menuTabs = useMemo(() => photoMenuTabs({ windows, dock: dockTabs, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions, phrase, viewChecked: viewCheck }), [windows, dockTabs, runKitCommand, dialogs, fileActions, phrase, viewCheck])
+  // The File menu is the SDK's (KitCommon CM-S1): its shared rows, Photo's own between them, and
+  // the host's actions the editor offers at the top; the other menus are upstream's catalog.
+  const { byId } = editor
+  const menuTabs = useMemo(
+    () =>
+      photoMenuTabs({ windows, dock: dockTabs, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions, phrase, viewChecked: viewCheck }).map((tab) =>
+        tab.id === 'File' ? photoFileTab({ byId, host, t }, { phrase, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions.File }) : tab,
+      ),
+    [windows, dockTabs, runKitCommand, dialogs, fileActions, phrase, viewCheck, byId, host, t],
+  )
   // Home's tool buttons choose as the rail does (the latest `chooseTool`); the tabs are built again when the tool changes, for its pressed state.
   const chooseToolNow = useRef(chooseTool)
   chooseToolNow.current = chooseTool
@@ -1434,7 +1445,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     return true
   }
 
-  const railTool = toolFor(tool)
+  // File › Export… (KitCommon CM-F): the frame's dialog over file.export, with the image or the
+  // selected layer, and the exported file as its preview.
+  const exportOptions = usePhotoExportOptions({ engine: session.doc, layer: state?.activeLayer ?? null, t })
+  // The one list of keyboard shortcuts (CM-S8): the engine's commands, and Photo's own keys: its
+  // tool letters and the menu rows the editor answers (Window's panels, View's zoom, Free Transform).
+  const shortcuts = useMemo(() => photoShortcuts(phrase, byId, t('help.tools')), [phrase, byId, t])
   // The brush panels change the shared brush's options (size, hardness, pressure) as the bar does.
   const brushOptions = useMemo<BrushOptions>(() => ({ size: options.size, hardness: options.hardness, set: (patch) => setToolOptions(tool, patch) }), [options.size, options.hardness, setToolOptions, tool])
   const smoothing = useMemo(() => ((SMOOTHING_TOOLS as readonly string[]).includes(tool) ? { value: options.smoothing, set: (value: number) => setToolOptions(tool, { smoothing: value }) } : null), [tool, options.smoothing, setToolOptions])
@@ -1501,13 +1517,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           statusBar={windows.status}
           hiddenCommands={isHiddenCommand}
           onKeyDown={keyDown}
-          status={state ? <PhotoStatus info={state} zoom={zoom} canvas={canvas} tool={tool} onZoomDone={() => workspace.current?.focus({ preventScroll: true })} /> : null}
+          status={state ? <PhotoStatus info={state} tool={tool} /> : null}
+          zoomControl={ZOOM_CONTROL}
+          exportOptions={exportOptions}
+          shortcuts={shortcuts}
           statusEnd={
             <span className="tabular-nums" data-testid="photo-web-stats">
               {[session.openMs != null ? t('stats.open', { ms: session.openMs }) : null, stats ? t('stats.render', { ms: stats.renderMs }) : null].filter(Boolean).join(' · ')}
             </span>
           }
-          focusTool={railTool ? { label: phrase(railTool.label), icon: railTool.icon } : null}
           rail={
             <PhotoToolRail active={tool} onChoose={chooseTool} shown={windows.toolbar} keys={toolKeys} onView={(fit) => (fit ? canvas.current?.fit() : canvas.current?.zoomTo(1))}>
               <KitElement id="control:colors">
@@ -1559,7 +1577,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         >
           <PhotoMenuKeys onKitCommand={runKitCommand} keys={menuKeys} dialogs={dialogs} />
           <PhotoDialogs api={dialogApi} info={state} colors={colors} prefs={{ value: prefs, save: savePrefs }} onPlace={() => void fileIo.current?.place()} />
-          <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} busy={busy} editing={() => typeSession.active || textDraft != null} />
+          <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} />
           <GradientEditorOutlet />
           <ColorPickerOutlet />
           <div className="kui-row photo-workspace" ref={workspace} tabIndex={-1} data-testid="photo-workspace" data-rulers={viewSettings.rulers ? '' : undefined} data-guides={JSON.stringify(guides)} data-ants={overlays.animated ? '' : undefined}>
@@ -1615,7 +1633,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             />
           ) : null}
           <ErrorNotices t={t} />
-          {help ? <HelpDialog topic={help} version={manifest.version} onClose={() => setHelp(null)} /> : null}
+          {help ? <HelpDialog topic={help} version={manifest.version} shortcuts={shortcuts} onClose={() => setHelp(null)} /> : null}
           {brushPicker ? <BrushPickerPopover at={brushPicker} options={brushOptions} onClose={() => setBrushPicker(null)} /> : null}
           <CanvasMenu at={canvasMenu?.at ?? null} rows={canvasMenu?.rows ?? []} phrase={phrase} onChoose={(row) => chooseFromCanvasMenuNow.current(row, canvasMenu?.point ?? null)} onClose={() => setCanvasMenu(null)} />
         </EditorFrame>

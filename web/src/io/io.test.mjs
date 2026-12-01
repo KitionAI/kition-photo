@@ -1,60 +1,37 @@
-// The Export dialog's settings, the engine's errors in the person's words, the
+// What the export dialog sends, the engine's errors in the person's words, the
 // long-command indicator, and the files the editor places. Run with `pnpm --dir web test:parity`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { defaultSettings, exportName, exportParams, exportPath, fileSize, hasQuality, outputSize, validSize, withScale, withSide } from './exportOptions.ts'
+import { previewParams, shownFields } from './exportParams.ts'
 import { ERROR_KINDS, explainError } from './errors.ts'
 import { Busy } from './busy.ts'
 import { dragHasFiles, dropCenters, fingerprint, fromBase64, isPlaceable, nameFor, toBase64 } from './files.ts'
 import { CATALOGS } from '../strings.ts'
 
-const SIZE = { width: 1200, height: 800 }
-
-test('Export opens as a full-size PNG that keeps transparency, and asks the engine for nothing else', () => {
-  const settings = defaultSettings(SIZE)
-  assert.deepEqual(exportParams(settings, SIZE), { format: 'png' })
-  assert.deepEqual(outputSize(settings, SIZE), SIZE)
+test('Export sends the format alone at first, and asks the engine for nothing else', () => {
+  assert.deepEqual(previewParams({ format: 'png' }, 'image', 7), { format: 'png' })
 })
 
-test('a scale or one side sizes the export, the other side following while linked', () => {
-  const half = withScale(defaultSettings(SIZE), 50, SIZE)
-  assert.deepEqual([half.width, half.height], [600, 400])
-  assert.deepEqual(exportParams(half, SIZE), { format: 'png', scale: 0.5 })
-  const wide = withSide(defaultSettings(SIZE), 'width', 300, SIZE)
-  assert.deepEqual([wide.sizing, wide.width, wide.height], ['pixels', 300, 200])
-  assert.deepEqual(exportParams(wide, SIZE), { format: 'png', width: 300, height: 200 })
-  const tall = withSide(defaultSettings(SIZE), 'height', 100, SIZE)
-  assert.deepEqual([tall.width, tall.height], [150, 100])
-  const free = withSide({ ...defaultSettings(SIZE), linked: false }, 'width', 300, SIZE)
-  assert.deepEqual([free.width, free.height], [300, 800])
-  assert.equal(validSize({ ...defaultSettings(SIZE), sizing: 'pixels', width: 0 }, SIZE), false)
-  assert.equal(validSize(withScale(defaultSettings(SIZE), 3000, SIZE), SIZE), false)
-  assert.equal(validSize(withScale(defaultSettings(SIZE), 200, SIZE), SIZE), true)
+test('a scale or one side sizes the export; a width or height given leaves the scale out', () => {
+  assert.deepEqual(previewParams({ format: 'png', scale: 0.5 }, 'image', null), { format: 'png', scale: 0.5 })
+  assert.deepEqual(previewParams({ format: 'png', scale: 0.5, width: 300 }, 'image', null), { format: 'png', width: 300 })
+  const made = [{ name: 'scale', kind: 'scale', label: 'Scale' }, { name: 'width', kind: 'number', label: 'Width' }, { name: 'quality', kind: 'slider', label: 'Quality' }, { name: 'background', kind: 'color', label: 'Background' }]
+  assert.deepEqual(shownFields({ format: 'png', width: 300 }, made).map((field) => field.name), ['width', 'quality', 'background'])
+  assert.deepEqual(shownFields({ format: 'png' }, made).map((field) => field.name), ['scale', 'width', 'quality', 'background'])
 })
 
-test('JPEG takes a quality and the matte as background; WebP a quality unless lossless; transparency off sends the matte as background', () => {
-  const jpeg = { ...defaultSettings(SIZE), format: 'jpg', quality: 62.4, matte: '#102030' }
-  assert.deepEqual(exportParams(jpeg, SIZE), { format: 'jpg', quality: 62, background: '#102030' })
-  assert.equal(hasQuality({ format: 'webp', lossless: false }), true)
-  assert.equal(hasQuality({ format: 'webp', lossless: true }), false)
-  assert.equal(hasQuality({ format: 'png', lossless: false }), false)
-  assert.deepEqual(exportParams({ ...defaultSettings(SIZE), format: 'webp', lossless: true }, SIZE), { format: 'webp', lossless: true })
-  assert.deepEqual(exportParams({ ...defaultSettings(SIZE), transparency: false, matte: '#000000' }, SIZE), { format: 'png', background: '#000000' })
-})
-
-test('the exported file is named after the document, beside it', () => {
-  assert.equal(exportName('photos/Sample.psd', 'jpg'), 'Sample.jpg')
-  assert.equal(exportPath('photos/Sample.psd', 'webp'), 'photos/Sample.webp')
-  assert.equal(exportPath('Sample.psd', 'png'), 'Sample.png')
-  assert.equal(exportName('', 'png', 'Untitled'), 'Untitled.png')
-  assert.equal(exportName('a:b?.psd', 'tiff'), 'a b.tiff')
-})
-
-test('file sizes read as B, KB and MB', () => {
-  assert.equal(fileSize(950), '950 B')
-  assert.equal(fileSize(5 * 1024 + 300), '5.3 KB')
-  assert.equal(fileSize(200 * 1024), '200 KB')
-  assert.equal(fileSize(3.25 * 1024 * 1024), '3.3 MB')
+test('JPEG takes a quality and a background colour; WebP a quality unless lossless; the selected layer is its ids', () => {
+  assert.deepEqual(previewParams({ format: 'jpg', quality: 62, background: '#102030' }, 'image', null), { format: 'jpg', quality: 62, background: '#102030' })
+  assert.deepEqual(previewParams({ format: 'jpg', background: 'transparent' }, 'image', null), { format: 'jpg' })
+  assert.deepEqual(previewParams({ format: 'webp', lossless: true, quality: 50 }, 'image', null), { format: 'webp', lossless: true })
+  assert.deepEqual(previewParams({ format: 'webp', quality: 50 }, 'image', null), { format: 'webp', quality: 50 })
+  assert.deepEqual(previewParams({ format: 'png', quality: 50, lossless: true }, 'image', null), { format: 'png' })
+  assert.deepEqual(previewParams({ format: 'png' }, 'layer', 7), { format: 'png', ids: ['7'] })
+  const made = [{ name: 'quality', kind: 'slider', label: 'Quality' }, { name: 'background', kind: 'color', label: 'Background' }]
+  assert.deepEqual(shownFields({ format: 'webp', lossless: true }, made).map((field) => field.name), ['background'])
+  assert.equal(shownFields({ format: 'jpg' }, made)[1].transparent, false, "JPEG's background has no Transparent")
+  assert.equal(shownFields({ format: 'jpg' }, made)[1].default, '#ffffff', "JPEG's background starts white")
+  assert.equal(shownFields({ format: 'png' }, made)[1].default, 'transparent', 'PNG keeps its transparent pixels')
 })
 
 test("the engine's errors become the editor's sentences, without command ids, the engine's text kept as the detail", () => {

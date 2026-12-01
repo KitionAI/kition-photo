@@ -1,24 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { toast, useHostPick, useKitEditor, useUi, type KitCanvasHandle } from '@kition/sdk/editor'
-import { ExportDialog, type Exported } from '../dialogs/ExportDialog'
-import { exportPath, type ExportFormat } from './exportOptions'
 import { OPEN_ACCEPT, PLACE_ACCEPT, dragHasFiles, dropCenters, fromBase64, isPlaceable, nameFor, toBase64 } from './files'
 import { pushNotice, reportError } from './ErrorNotices'
-import type { Busy } from './busy'
 
 /**
- * Files in and out, every one through the host or the browser's own
- * clipboard and drag: Export… and Quick Export as PNG (both `file.export`) (written beside the document by `host/write`),
- * Open (the host's picker and `host/open`), Place Embedded (the host's picker), Save As (the
- * host's service), the system clipboard (Cmd+C and Cmd+Shift+C put the copy there as a PNG as well
- * as in the engine's clipboard; Cmd+V pastes an image from it as a new layer), and image files
- * dragged from the computer onto the canvas or the Layers panel, placed where they drop. It draws
- * the Export dialog, the drop targets' marks and the paste catcher; App reaches it through `api`.
+ * Files in and out, every one through the host or the browser's own clipboard and drag: Open (the
+ * host's picker and `host/open`), Place Embedded (the host's picker), Save As (the host's
+ * service), the system clipboard (Cmd+C and Cmd+Shift+C put the copy there as a PNG as well as in
+ * the engine's clipboard; Cmd+V pastes an image from it as a new layer), and image files dragged
+ * from the computer onto the canvas or the Layers panel, placed where they drop; Cmd+Alt+Shift+W
+ * opens the frame's export dialog (File › Export…, `file.export`). It draws the drop targets' marks
+ * and the paste catcher; App reaches it through `api`.
  */
 
 export type FileIo = {
-  exportAs: () => void
-  quickExport: () => Promise<void>
   open: () => Promise<void>
   place: () => Promise<void>
   saveAs: () => Promise<void>
@@ -56,14 +51,12 @@ export function PhotoFileIo({
   workspace,
   canvas,
   size,
-  busy,
   editing,
 }: {
   api: RefObject<FileIo | null>
   workspace: RefObject<HTMLDivElement | null>
   canvas: RefObject<KitCanvasHandle | null>
   size: { width: number; height: number } | null
-  busy: Busy
   /** Text is being typed on the canvas: its own clipboard keys win. */
   editing: () => boolean
 }) {
@@ -71,12 +64,10 @@ export function PhotoFileIo({
   const { t, host } = editor
   const ui = useUi()
   const hostPick = useHostPick()
-  const [exporting, setExporting] = useState(false)
   const [zone, setZone] = useState<DropZone>(null)
   const catcher = useRef<HTMLTextAreaElement>(null)
   // The size of the image this editor last put on the system clipboard: pasting it back is the engine's paste (its place kept).
   const ownCopy = useRef<string | null>(null)
-  const exportApi = useRef<{ runExport: (params: Record<string, unknown>) => Promise<Exported>; write: (format: ExportFormat, bytes: Uint8Array) => Promise<void> } | null>(null)
   const now = useRef({ editor, ui, size, hostPick, editing })
   now.current = { editor, ui, size, hostPick, editing }
 
@@ -117,17 +108,6 @@ export function PhotoFileIo({
         await placeBytes(file.name, new Uint8Array(await file.arrayBuffer()), { x, y })
       }
       workspace.current?.focus({ preventScroll: true })
-    }
-
-    const runExport = async (params: Record<string, unknown>): Promise<Exported> => {
-      const engine = doc()
-      if (!engine) throw new Error('no document is open')
-      const answer = JSON.parse(await engine.execute('file.export', params)) as { data: string; width: number; height: number }
-      return { bytes: fromBase64(answer.data), width: answer.width, height: answer.height }
-    }
-    const write = async (format: ExportFormat, bytes: Uint8Array) => {
-      const path = await host.exportFile(exportPath(now.current.editor.session.path, format, t('dialog.untitled')), bytes)
-      toast('success', t('export.done', { path }))
     }
 
     const enginePaste = () => {
@@ -198,7 +178,7 @@ export function PhotoFileIo({
 
     // Cmd+V: the browser's paste, caught by an editable field the keyboard is sent to for a moment
     // (a browser fires it only there), carries the system clipboard's image; Cmd+C and Cmd+Shift+C
-    // copy onto it too; Cmd+Alt+Shift+W is Export As, Cmd+O Open where the host opens files.
+    // copy onto it too; Cmd+Alt+Shift+W opens File › Export…, Cmd+O Open where the host opens files.
     let pending: number | null = null
     const backToCanvas = () => workspace.current?.focus({ preventScroll: true })
     const settlePaste = () => {
@@ -212,7 +192,8 @@ export function PhotoFileIo({
       if (letter === 'KeyW' && event.shiftKey && event.altKey) {
         event.preventDefault()
         event.stopPropagation()
-        if (fileAbilities(host).export) setExporting(true)
+        // Without parameters `file.export` opens the frame's export dialog (KitCommon CM-F7).
+        if (fileAbilities(host).export) void now.current.editor.run('file.export')
         return
       }
       if (letter === 'KeyO' && !event.shiftKey && !event.altKey && fileAbilities(host).open) {
@@ -315,20 +296,7 @@ export function PhotoFileIo({
         reportError(t, t('error.title'), error)
       }
     }
-    const quickExport = async () => {
-      const job = busy.begin(t('busy.export'))
-      try {
-        // `file.export` with fixed values: PNG at the image's size, transparency kept (the shared Export dialog replaces this row).
-        const exported = await runExport({ format: 'png' })
-        if (busy.end(job)) return
-        await write('png', exported.bytes)
-      } catch (error) {
-        if (!busy.end(job)) reportError(t, t('export.failed'), error)
-      }
-    }
-
-    api.current = { exportAs: () => setExporting(true), quickExport, open, place, saveAs, copy, paste }
-    exportApi.current = { runExport, write }
+    api.current = { open, place, saveAs, copy, paste }
     window.addEventListener('keydown', key, true)
     document.addEventListener('paste', pasted, true)
     window.addEventListener('dragover', over, true)
@@ -343,7 +311,7 @@ export function PhotoFileIo({
     }
     // The handlers read the editor through `now`; they are set up once per host and canvas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host, t, busy])
+  }, [host, t])
 
   // The drop target's mark: the canvas or the Layers panel, outlined with what a drop does.
   useEffect(() => {
@@ -370,7 +338,6 @@ export function PhotoFileIo({
   return (
     <>
       <textarea ref={catcher} className="photo-paste-catcher" aria-hidden="true" tabIndex={-1} data-testid="photo-paste-catcher" />
-      {exporting && size && exportApi.current ? <ExportDialog size={size} runExport={exportApi.current.runExport} write={exportApi.current.write} onClose={() => setExporting(false)} /> : null}
     </>
   )
 }

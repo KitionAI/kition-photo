@@ -42,10 +42,10 @@ function makeEditor(page) {
   }
   // Pixel assertions use document coordinates at 100%; every host reopen starts at fit zoom.
   const actualSize = async () => {
-    const zoom = kit.getByTestId('photo-status-zoom').locator('input')
+    const zoom = kit.getByTestId('kit-zoom')
     await zoom.fill('100')
     await zoom.press('Enter')
-    await expect(zoom).toHaveValue('100')
+    await expect(zoom).toHaveValue('100%')
   }
   const open = async (name = 'Scenario.psd', commands = [], locale = 'en-US', mode) => {
     // The cases' gestures were written without snapping to layers and the document's bounds and
@@ -333,13 +333,13 @@ test('UI11: clicking another field commits text without stealing its focus', asy
   await e.kit.getByTestId('photo-tool-Type').click()
   await e.click(24, 50)
   await e.kit.getByTestId('photo-text-field').fill('Keep the focus')
-  const zoom = e.kit.getByTestId('photo-status-zoom').locator('input')
+  const zoom = e.kit.getByTestId('kit-zoom')
   await zoom.click()
   await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
   await expect(zoom).toBeFocused()
   await zoom.fill('75')
   await zoom.press('Enter')
-  await expect(zoom).toHaveValue('75')
+  await expect(zoom).toHaveValue('75%')
   await e.reopen()
 })
 
@@ -490,17 +490,17 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
       await e.kit.getByTestId('photo-option-style').selectOption(style)
       await e.drag([32, 24], [80, 72])
       await expect.poll(async () => (await e.state()).selectionBounds).not.toBeNull()
-      const zoom = e.kit.getByTestId('photo-status-zoom').locator('input')
+      const zoom = e.kit.getByTestId('kit-zoom')
       await zoom.fill('200')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('200')
+      await expect(zoom).toHaveValue('200%')
       // Document point (64.5, 48.5): the centre and one screen pixel, a fractional point at 200%.
       const at = await e.point(64.5, 48.5)
       await e.page.mouse.click(at.x, at.y)
       await expect.poll(async () => (await e.state()).selectionBounds).toBeNull()
       await zoom.fill('100')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('100')
+      await expect(zoom).toHaveValue('100%')
       await e.kit.getByTestId('photo-tool-Brush').click()
       await e.kit.getByTestId('photo-foreground').fill('#ff0000')
       await e.drag([16, 48], [112, 48])
@@ -521,7 +521,7 @@ test('UI19: scrubby zoom uses a newer release position', async ({ editor: e }) =
   await e.kit.getByTestId('photo-tool-Zoom').click()
   await e.kit.getByTestId('photo-option-scrubbyZoom').check()
   await e.sparseDrag([14, 48], [114, 48])
-  await expect(e.kit.getByTestId('photo-status-zoom').locator('input')).toHaveValue('200')
+  await expect(e.kit.getByTestId('kit-zoom')).toHaveValue('200%')
   expect((await e.state()).revision).toBe(before.revision)
 })
 
@@ -559,10 +559,10 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
         await field.press('Enter')
       }
       if (tool === 'EllipseMarquee') await e.kit.getByTestId('photo-option-antiAlias').uncheck()
-      const zoom = e.kit.getByTestId('photo-status-zoom').locator('input')
+      const zoom = e.kit.getByTestId('kit-zoom')
       await zoom.fill('200')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('200')
+      await expect(zoom).toHaveValue('200%')
       const { x, y } = await e.point(64.5, 48.5)
       // This screen position is (64.5, 48.5) in the document. Size must not grow on rounding.
       await e.page.mouse.move(x, y)
@@ -573,7 +573,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
       await expect.poll(async () => (await e.state()).selectionBounds).toEqual([left, top, 40, 24])
       await zoom.fill('100')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('100')
+      await expect(zoom).toHaveValue('100%')
       await e.kit.getByTestId('photo-tool-Brush').click()
       await e.kit.getByTestId('photo-foreground').fill('#ff0000')
       await e.drag([left - 8, top + 12], [left + 48, top + 12])
@@ -610,10 +610,10 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
         }
       }
       if (tool === 'EllipseMarquee') await e.kit.getByTestId('photo-option-antiAlias').uncheck()
-      const zoom = e.kit.getByTestId('photo-status-zoom').locator('input')
+      const zoom = e.kit.getByTestId('kit-zoom')
       await zoom.fill('200')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('200')
+      await expect(zoom).toHaveValue('200%')
       // Unequal fractional parts expose corner rounding that deforms a square or fixed ratio.
       const { x, y } = await e.point(64.5, 48)
       await e.page.mouse.move(x, y)
@@ -627,7 +627,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
       await expect.poll(async () => (await e.state()).selectionBounds).toEqual([left, top, width, height])
       await zoom.fill('100')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('100')
+      await expect(zoom).toHaveValue('100%')
       await e.kit.getByTestId('photo-tool-Brush').click()
       await e.kit.getByTestId('photo-foreground').fill('#ff0000')
       const middle = top + height / 2
@@ -656,10 +656,10 @@ for (const tool of ['RectMarquee', 'EllipseMarquee', 'Lasso']) {
       await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 48, 48])
       if (tool === 'EllipseMarquee') await e.kit.getByTestId('photo-tool-RectMarquee').click({ button: 'right' })
       await e.kit.getByTestId(`photo-tool-${tool}`).click()
-      const zoom = e.kit.getByTestId('photo-status-zoom').locator('input')
+      const zoom = e.kit.getByTestId('kit-zoom')
       await zoom.fill('200')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('200')
+      await expect(zoom).toHaveValue('200%')
       const before = await e.state()
       // An empty gesture outside the selection at document point (100.5, 80.5).
       const { x, y } = await e.point(100.5, 80.5)
@@ -674,7 +674,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee', 'Lasso']) {
       await e.page.keyboard.up(key)
       await zoom.fill('100')
       await zoom.press('Enter')
-      await expect(zoom).toHaveValue('100')
+      await expect(zoom).toHaveValue('100%')
       await e.kit.getByTestId('photo-tool-Brush').click()
       expect((await e.state()).revision).toBe(before.revision)
       await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 48, 48])
@@ -892,7 +892,7 @@ for (const commit of ['Enter', 'toolbar']) {
         requests: window.textGate.requests,
         reachable: !!document.activeElement?.closest('.kui-app') && !document.activeElement.matches(':disabled, input, select, textarea'),
       }))
-      const zoom = e.kit.getByTestId('photo-status-zoom').locator('input')
+      const zoom = e.kit.getByTestId('kit-zoom')
       if (nextAction === 'edit another field') await zoom.click()
       // Release before asserting, so a failing assertion cannot leave teardown waiting on WASM.
       await surface.evaluate(() => window.textGate.release())
@@ -903,7 +903,7 @@ for (const commit of ['Enter', 'toolbar']) {
         await expect(zoom).toBeFocused()
         await zoom.fill('75')
         await zoom.press('Enter')
-        await expect(zoom).toHaveValue('75')
+        await expect(zoom).toHaveValue('75%')
         await e.kit.getByTestId('photo-undo').click()
       } else await e.undo()
       await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(0)
@@ -1796,7 +1796,7 @@ for (const tool of ['Type', 'VerticalType']) {
   }
 }
 
-for (const mode of ['menus', 'line', 'classic']) {
+for (const mode of ['menus', 'classic']) {
   test(`UI40: ${mode} menu commands execute and respect host policy`, async ({ editor: e }) => {
     await e.open('Scenario.psd', [], 'en-US', mode)
     const app = e.kit.locator('.kui-app')
@@ -1807,7 +1807,7 @@ for (const mode of ['menus', 'line', 'classic']) {
     }
     await openMenu('Select')
     const all = e.kit.getByTestId('photo-cmd-edit.selectAll')
-    await expect(all, 'Common commands must be directly available in Single line').toBeVisible()
+    await expect(all, 'Common commands must be directly available').toBeVisible()
     await all.click()
     await expect.poll(async () => (await e.state()).selectionBounds).toEqual([0, 0, 128, 96])
     await openMenu('Select')
@@ -1821,10 +1821,10 @@ for (const mode of ['menus', 'line', 'classic']) {
     await deselect.click()
     await expect.poll(async () => (await e.state()).selectionBounds).toBeNull()
     await e.page.evaluate(() => window.devHost.configure({}))
-    const zoom = e.kit.getByTestId('photo-status-zoom').locator('input')
+    const zoom = e.kit.getByTestId('kit-zoom')
     await zoom.fill('50')
     await zoom.press('Enter')
-    await expect(zoom).toHaveValue('50')
+    await expect(zoom).toHaveValue('50%')
     await openMenu('View')
     const actual = e.kit.getByTestId('photo-control-view.actualPixels')
     await expect(actual).toBeVisible()
@@ -1834,13 +1834,13 @@ for (const mode of ['menus', 'line', 'classic']) {
     await expect(actual).toBeEnabled()
     // Zoom is a kit command, so also check dispatch through the kit's own entry point.
     await actual.click()
-    await expect(e.kit.getByTestId('photo-status-zoom').locator('input')).toHaveValue('100')
+    await expect(e.kit.getByTestId('kit-zoom')).toHaveValue('100%')
     await e.page.evaluate(() => window.devHost.configure({ hide: ['menu:Select'] }))
     await expect(e.kit.getByTestId(mode === 'menus' ? 'photo-menu-Select' : 'ribbon-tab-Select')).toHaveCount(0)
   })
 }
 
-for (const mode of ['line', 'classic']) {
+for (const mode of ['classic']) {
   test(`UI41: ${mode} nested commands obey menu policy, invert pixels and survive history/save`, async ({ editor: e }) => {
     await e.open('Scenario.psd', [layer(), fill('#ff0000')], 'en-US', mode)
     await e.kit.getByTestId('ribbon-tab-Image').click()
@@ -1853,14 +1853,8 @@ for (const mode of ['line', 'classic']) {
     await e.page.evaluate(() => window.devHost.configure({}))
     await expect(levels).toBeEnabled()
     const invert = e.kit.getByTestId('photo-cmd-image.adjustments.invert')
-    if (mode === 'line') {
-      await expect(invert).toHaveCount(0)
-      await e.kit.getByRole('button', { name: 'More: Adjustments', exact: true }).click()
-      await expect(levels, 'A primary action must mount once when its group opens').toHaveCount(1)
-    }
     await expect(invert).toBeVisible()
     await invert.click()
-    if (mode === 'line') await e.page.keyboard.press('Escape')
     await e.color(64, 48, [0, 255, 255, 255])
     await e.undo()
     await e.color(64, 48, [255, 0, 0, 255])
@@ -2107,7 +2101,7 @@ for (const tool of ['Type', 'VerticalType']) {
       if (route === 'Enter') await field.press('Enter')
       else if (route === 'save shortcut') await field.press(await shortcut(e.page, 'ControlOrMeta+s'))
       else if (route === 'toolbar Save') await e.kit.getByTestId('photo-save').click()
-      else await e.kit.getByTestId('photo-status-zoom').locator('input').focus()
+      else await e.kit.getByTestId('kit-zoom').focus()
       await expect(field, 'Denied Type must retain the unsubmitted text').toHaveValue(title)
       await expect(field).toHaveAttribute('readonly', '')
       await expect(e.kit.getByTestId('photo-option-commit')).toBeDisabled()
@@ -2238,7 +2232,7 @@ for (const nextField of ['zoom', 'opacity']) {
         } else post.call(this, message, ...args)
       }
     })
-    const next = nextField === 'zoom' ? e.kit.getByTestId('photo-status-zoom').locator('input') : e.kit.locator('[data-option="opacity"] input')
+    const next = nextField === 'zoom' ? e.kit.getByTestId('kit-zoom') : e.kit.locator('[data-option="opacity"] input')
     try {
       await e.kit.getByTestId('photo-rasterize-confirm').click()
       await expect.poll(() => surface.evaluate(() => window.focusGate.held)).toBe(true)

@@ -7,7 +7,7 @@ import { isHiddenCommand } from '../menus/hidden.ts'
  */
 
 /** The purpose-built dialogs, and `params`, the generic one drawn from a command's parameters. */
-export type DialogKind = 'levels' | 'curves' | 'hueSaturation' | 'brightnessContrast' | 'colorBalance' | 'imageSize' | 'canvasSize' | 'fill' | 'stroke' | 'preferences' | 'layerStyle' | 'place' | 'params'
+export type DialogKind = 'levels' | 'curves' | 'hueSaturation' | 'brightnessContrast' | 'colorBalance' | 'imageSize' | 'canvasSize' | 'fill' | 'stroke' | 'preferences' | 'layerStyle' | 'place' | 'frame' | 'params'
 
 /** Commands with a dialog of their own; the adjustments' rows that make an adjustment layer share the adjustment's. */
 export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
@@ -33,6 +33,12 @@ export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
   ...Object.fromEntries(['blendingOptions', 'dropShadow', 'innerShadow', 'outerGlow', 'innerGlow', 'bevelEmboss', 'satin', 'colorOverlay', 'gradientOverlay', 'patternOverlay', 'stroke'].map((kind) => [`layer.layerStyle.${kind}`, 'layerStyle' as const])),
 }
 
+/**
+ * Commands whose dialog is the editor frame's (KitCommon), `frame`: run without parameters,
+ * Export… opens the shared export dialog and Properties… the properties dialog.
+ */
+export const FRAME_DIALOGS: ReadonlySet<string> = new Set(['file.export', 'file.properties'])
+
 /** A command as the routing reads it: its id, its title ("Gaussian Blur…"), and whether it has a parameter a person can set. */
 export type RoutedCommand = { id: string; title: string; asks: boolean }
 
@@ -44,6 +50,7 @@ export type RoutedCommand = { id: string; title: string; asks: boolean }
  */
 export function dialogFor(command: RoutedCommand): DialogKind | null {
   if (isHiddenCommand(command.id)) return null
+  if (FRAME_DIALOGS.has(command.id)) return 'frame'
   const own = PURPOSE_BUILT[command.id]
   if (own) return own
   return isEllipsis(command.title) && command.asks ? 'params' : null

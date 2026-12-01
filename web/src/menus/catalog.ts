@@ -36,12 +36,19 @@ export function enginePaths(rows: readonly MenuRow[]): MenuRow[] {
 }
 
 /**
+ * The File menu's shared rows (KitCommon CM-S1) the engine answers and upstream's catalog has under
+ * another id or none: Export… (`file.export`). Properties… is upstream's File Info… row under the
+ * engine's id (`parity/photo-upstream-ids.json`). The File menu itself is the SDK's (`photoFileTab`).
+ */
+export const SHARED_FILE_ROWS: readonly MenuRow[] = [{ path: ['File'], label: 'Export…', shortcut: null, command: 'file.export' }]
+
+/**
  * Photo's menus: what upstream draws, in upstream's order (the parity manifest: its catalog, and
  * the engine's commands the catalog lacks where upstream places them), under the engine's menu
  * paths and with the engine's command ids, with Kition's Window toggles and Help menu. Rows the
  * engine lacks are drawn disabled.
  */
-export const PHOTO_MENUS: readonly MenuRow[] = withKitRows(engineIds(enginePaths(upstream.menus)))
+export const PHOTO_MENUS: readonly MenuRow[] = withKitRows([...engineIds(enginePaths(upstream.menus)), ...SHARED_FILE_ROWS])
 
 /** Kition's own rows in `PHOTO_MENUS`: the Window toggles and Help. */
 export const KIT_ROWS: readonly MenuRow[] = PHOTO_MENUS.filter((row) => row.command.startsWith('kit:'))

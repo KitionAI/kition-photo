@@ -2,11 +2,11 @@ format: 1
 id: photo.editor.file-io/io
 feature: photo.editor.file-io
 intent: >-
-  Real input on dev.html in Chinese: the File menu has New, Save, Export As, Quick Export
-  and Place Embedded and no Open where the host opens nothing; Export As opens on a PNG at the image's size with the
-  file as its preview and its size; JPEG at 300 px wide keeps the proportions and is written beside the document
-  through the host at 300 px; Cmd+Alt+Shift+W opens it again with the last format, and WebP at 50% writes a half-size
-  WebP; Quick Export writes the whole image as a PNG; an image pasted from the clipboard is a new pixel layer in the
+  Real input on dev.html in Chinese: the File menu has New, Save, Export… and Place Embedded, no Quick Export
+  and no Open where the host opens nothing; Export… (the SDK's export dialog) opens on a PNG at the image's size with
+  the file as its preview and its size; JPEG at 300 px wide keeps the proportions and is written beside the document
+  through the host at 300 px; Cmd+Alt+Shift+W opens it again with the last format and size, and WebP at 0.5× writes a
+  half-size WebP; File › Export… opens again with the last values; an image pasted from the clipboard is a new pixel layer in the
   middle of the view in one history step (in Chromium also through the system clipboard with the real keys); Cmd+C
   then Cmd+V brings the copy back in its place; a dropped image is placed with its middle at the drop point, one
   dropped on the Layers panel in the middle, the target marked while dragging; a dropped file the engine cannot read

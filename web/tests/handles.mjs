@@ -427,7 +427,8 @@ try {
     await until(async () => (await kit.getByTestId('photo-shortcuts').count()) === 1, 20)
     const listed = await kit.getByTestId('photo-shortcuts').locator('div').evaluateAll((rows) => rows.map((row) => row.textContent ?? ''))
     step('Help › Keyboard Shortcuts lists Edit › Free Transform with Cmd+T', listed.some((row) => row.includes('Free Transform') && row.includes('Cmd+T')), listed.filter((row) => row.includes('Transform')).join(' | '))
-    await kit.getByTestId('photo-help-close').click()
+    await page.keyboard.press('Escape')
+    await until(async () => (await kit.getByTestId('photo-shortcuts').count()) === 0, 20)
     await workspace.focus()
   }
 
@@ -661,13 +662,13 @@ try {
   }
   // The zoom field gives the keyboard back on Enter: the next key picks a tool.
   {
-    const zoomField = kit.getByTestId('photo-status-zoom').locator('input')
+    const zoomField = kit.getByTestId('kit-zoom')
     await zoomField.fill('50')
     await zoomField.press('Enter')
     await page.waitForTimeout(150)
     await page.keyboard.press('m')
     const picked = await until(async () => (await tool()) === 'RectMarquee', 20)
-    step('the zoom field gives the keyboard back on Enter', picked && (await zoomField.inputValue()) === '50', `${await tool()} ${await zoomField.inputValue()}`)
+    step('the zoom field gives the keyboard back on Enter', picked && (await zoomField.inputValue()) === '50%', `${await tool()} ${await zoomField.inputValue()}`)
   }
   // Shift and a tool's key cycles its slot.
   await page.keyboard.press('Shift+M')

@@ -8,6 +8,4 @@ await runModeSmoke({
   config: new URL('../vite.config.ts', import.meta.url).pathname,
   browser: process.argv[2] === 'webkit' ? webkit : chromium,
   createServer,
-  // The rail's tools are not in the row (D3): the rail always shows them.
-  line: { tab: 'home', primary: ['photo-cmd-layer.new.layer', 'photo-home-transform', 'photo-home-adjustments', 'photo-home-filters', 'photo-home-select', 'photo-cmd-edit.fill', 'photo-cmd-image.imageSize'] },
 })

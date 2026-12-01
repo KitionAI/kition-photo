@@ -73,7 +73,7 @@ export function HomeTab({ tool, onTool }: { tool: PhotoToolId; onTool: (id: Phot
 
       <RibbonGroup label={p('Image')} icon={Crop}>
         <HomeTool id="Crop" tool={tool} onTool={onTool} />
-        <RibbonMenu icon={RotateCw} label={p('Transform')} size="large" testId="photo-home-transform" primary>
+        <RibbonMenu icon={RotateCw} label={p('Transform')} size="large" testId="photo-home-transform">
           {TRANSFORMS.map((command) => (
             <CommandItem key={command} onRun={invoke} command={command} />
           ))}
@@ -86,7 +86,7 @@ export function HomeTab({ tool, onTool }: { tool: PhotoToolId; onTool: (id: Phot
       </RibbonGroup>
 
       <RibbonGroup label={p('Adjustments')} icon={SlidersHorizontal}>
-        <RibbonMenu icon={SlidersHorizontal} label={p('Adjustments')} size="large" testId="photo-home-adjustments" primary>
+        <RibbonMenu icon={SlidersHorizontal} label={p('Adjustments')} size="large" testId="photo-home-adjustments">
           {/* As the Adjustments panel: the layer comes at once, its settings in Properties. */}
           {ADJUSTMENT_LAYERS.map((kind) => (
             <CommandItem key={kind} command={`layer.newAdjustmentLayer.${kind}`} />
@@ -99,7 +99,7 @@ export function HomeTab({ tool, onTool }: { tool: PhotoToolId; onTool: (id: Phot
           <CommandItem onRun={invoke} command="image.adjustments.invert" />
           <CommandItem onRun={invoke} command="image.adjustments.desaturate" />
         </RibbonMenu>
-        <RibbonMenu icon={Sparkles} label={p('Filter')} size="large" testId="photo-home-filters" primary>
+        <RibbonMenu icon={Sparkles} label={p('Filter')} size="large" testId="photo-home-filters">
           <CommandItem onRun={invoke} command="filter.lastFilter" />
           <MenuSeparator />
           {FILTERS.map((command) => (
@@ -114,7 +114,7 @@ export function HomeTab({ tool, onTool }: { tool: PhotoToolId; onTool: (id: Phot
           <HomeTool id="Lasso" tool={tool} onTool={onTool} size="small" />
           <HomeTool id="QuickSelection" tool={tool} onTool={onTool} size="small" />
         </RibbonStack>
-        <RibbonMenu icon={SquareDashedMousePointer} label={p('Select')} size="large" testId="photo-home-select" primary>
+        <RibbonMenu icon={SquareDashedMousePointer} label={p('Select')} size="large" testId="photo-home-select">
           <CommandItem onRun={invoke} command="edit.selectAll" />
           <CommandItem onRun={invoke} command="edit.deselectAll" />
           <CommandItem onRun={invoke} command="select.inverse" />

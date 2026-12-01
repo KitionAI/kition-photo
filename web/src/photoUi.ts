@@ -9,8 +9,7 @@ import { DOCK_PANELS, PANEL_CONTROLS } from './panels/dock'
  * Every element the Photo editor draws (Kit UI protocol section 9): its menu catalog (the rows the
  * menu bar can draw, with Kition's own rows) and its own tools, panels (each dock tab,
  * `panel:<tab>`; a group's strip carries its active tab's id), and controls (the rail's column toggle, colours, and Quick Mask button,
- * the options bar and each of its fields, `control:options.<field>`, the status bar and its zoom
- * field, `control:status.zoom`, the dialogs' OK, Cancel and Preview, `control:dialog.<button>`, and
+ * the options bar and each of its fields, `control:options.<field>`, the status bar's own part, the dialogs' OK, Cancel and Preview, `control:dialog.<button>`, and
  * the panels' own, `control:<panel>.<name>`).
  * Ids are public: a host hides or disables them by these names.
  */
@@ -24,7 +23,6 @@ export const PHOTO_UI = defineKitUi({
     { id: 'control:toolRail.columns', label: 'railTwoColumns' },
     { id: 'control:options', label: 'toolOptions' },
     { id: 'control:status', label: 'Status Bar' },
-    { id: 'control:status.zoom', label: 'Zoom', parent: 'control:status' },
     // Every command dialog's OK, Cancel and Preview (`dialogs/DialogFrame.tsx`).
     { id: 'control:dialog.ok', label: 'OK' },
     { id: 'control:dialog.cancel', label: 'Cancel' },

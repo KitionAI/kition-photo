@@ -74,6 +74,11 @@ export function PhotoDialogs({ api, info, colors, prefs, onPlace }: { api: RefOb
       const kind = routeOf(command)
       if (!command || !kind) return false
       if (current || busy.current || !now.enabled(id) || uiNow.state(`command:${id}`, command.menu).denied) return true
+      if (kind === 'frame') {
+        // The frame's own dialog (Export…, Properties…): the command run without parameters opens it.
+        void now.run(id)
+        return true
+      }
       if (kind === 'place') {
         // Place Embedded asks the host for the file, not for parameters.
         latest.current.onPlace?.()
@@ -163,6 +168,7 @@ export function PhotoDialogs({ api, info, colors, prefs, onPlace }: { api: RefOb
       case 'preferences':
         return <PreferencesDialog prefs={prefs.value} onSave={prefs.save} onClose={close} />
       case 'place':
+      case 'frame':
         return null
       case 'params':
         return <ParamsDialog {...props} info={info} values={open.values} />

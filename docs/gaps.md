@@ -11,8 +11,8 @@ land work, then this list. The comparison with the target application is in
 
 - `photo.file.documents` (P1, partial): Create, open as, close, revert and save a copy of documents. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.file.place` (P1, partial): Place embedded and linked files; import notes, video frames and data sets. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
-- `photo.file.export` (P1, partial): Export layers, artboards, comps, paths and images; Quick Export and image assets. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
-- `photo.file.print` (P1, partial): Print, print one copy and file info. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
+- `photo.file.export` (P1, partial): Export layers, artboards, comps, paths and images, and image assets. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
+- `photo.file.print` (P1, partial): Print, print one copy and file properties. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.file.automate` (P1, partial): Automate, scripts, actions and background jobs. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.edit.history` (P1, partial): Undo, redo, history states, purge, cut, copy, paste and clear. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.edit.fill-stroke` (P1, partial): Fill, stroke, fade, Smart Fill and Smart Scale. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.

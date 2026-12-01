@@ -1,0 +1,24 @@
+format: 1
+id: photo.platform.common/commands
+feature: photo.platform.common
+intent: >-
+  The common commands of KitCommon 1.0 in the engine (section 3, CM-F6, CM-S10): file.properties
+  answers the image's facts and its metadata as text, reads without a history step, and changes
+  the metadata in one step with `set` (an unknown field refused); file.saveCopy writes a .psd,
+  .psb or .kphoto copy and leaves the document where it was, and refuses another format (that is
+  file.export's) without writing anything.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "KitCommon 1.0 adoption"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-engine, --lib, file_cmds::tests]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-01"

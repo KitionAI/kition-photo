@@ -96,9 +96,7 @@ function menuEntries(layer: PhotoLayer, multi: boolean, hasSelection: boolean): 
     [multi ? 'Duplicate Layers…' : 'Duplicate Layer…', 'layer.duplicate'],
     [multi ? 'Delete Layers' : 'Delete Layer', 'layer.delete'],
     ...(multi ? [] : [['Group from Layers…', 'layer.groupLayers'] as [string, string]]),
-    null,
-    ['Quick Export As PNG', 'layer.quickExportAsPng'],
-    ['Export As…', 'layer.exportAs'],
+    // A layer is exported by File › Export… with its Selected Layer scope (`file.export` with `ids`).
     null,
     ['Artboard from Layers…', 'layer.new.artboardFromLayers'],
     ['Frame from Layers…', 'layer.new.frameFromLayers'],

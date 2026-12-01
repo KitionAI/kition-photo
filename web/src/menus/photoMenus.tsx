@@ -1,5 +1,5 @@
 import { useLayoutEffect, type KeyboardEvent, type RefObject } from 'react'
-import { catalogTabs, shortcutMatches, useKitEditor, useUi, type FrameTab, type KitCommand, type MenuAction, type MenuRow, type Phrases } from '@kition/sdk/editor'
+import { catalogTabs, fileTab, shortcutMatches, useKitEditor, useUi, type FileMenuRow, type FrameTab, type KitCommand, type KitEditor, type MenuAction, type MenuRow, type Phrases } from '@kition/sdk/editor'
 import { PHOTO_MENUS } from './catalog'
 import { PhotoMenuRibbon } from './PhotoMenuRibbon'
 import { isHiddenCommand, isHiddenInMenus } from './hidden'
@@ -17,7 +17,7 @@ const VIEW_MENUS = ['View', 'Window', 'Help']
 const unbound = (row: MenuRow, engine: ReadonlyMap<string, KitCommand>) =>
   Boolean(row.shortcut) && row.command !== '---' && !isHiddenInMenus(row) && (row.command.startsWith(KIT) || (engine.has(row.command) && engine.get(row.command)!.shortcut !== row.shortcut))
 
-/** The rows each menu tab shows in Single line's row (the most-used), by menu; `kit:` rows keep their prefix. */
+/** The rows each menu tab's ribbon shows (the most-used), by menu; `kit:` rows keep their prefix. */
 const PHOTO_PRIMARY: Record<string, readonly string[]> = {
   Edit: ['edit.undo', 'edit.redo', 'edit.fill', 'edit.stroke', 'edit.transform.again', 'edit.transform.flipHorizontal'],
   Image: ['image.imageSize', 'image.canvasSize', 'image.crop', 'image.trim', 'image.autoTone', 'image.autoContrast', 'image.autoColor', 'image.adjustments.levels', 'image.adjustments.curves', 'image.adjustments.hueSaturation'],
@@ -39,6 +39,45 @@ export function photoMenuTabs({ windows, dock, onKitCommand, onCommand, before, 
   return catalogTabs(PHOTO_MENUS, { phrase, hidden: isHiddenInMenus, onKitCommand, onCommand, before, checked: (command) => windowShown(windows, command, dock) ?? viewChecked?.(command), view: VIEW_MENUS }).map((tab) =>
     PHOTO_PRIMARY[tab.id] && tab.menu ? { ...tab, ribbon: <PhotoMenuRibbon tab={tab} tree={tab.menu} primary={PHOTO_PRIMARY[tab.id]} onCommand={onCommand} /> } : tab,
   )
+}
+
+/** The File menu's shared rows (KitCommon CM-S1): the SDK draws them, in their order, with the shared labels. */
+const SHARED_FILE = new Set(['file.newFromTemplate', 'file.import', 'file.place', 'file.saveCopy', 'file.export', 'file.print', 'file.properties'])
+
+/**
+ * Photo's own File rows, in upstream's order, for the File menu's group of the kit's own (CM-S1):
+ * the catalog's File rows a browser runs, without the shared ones, a submenu (Export, Automate,
+ * Scripts, Generate) as a submenu of its rows.
+ */
+export function photoFileRows(phrase: Phrases): FileMenuRow[] {
+  const own: Array<FileMenuRow & { path?: string }> = []
+  const submenus = new Map<string, Array<{ label: string; command: string; shortcut?: string | null }>>()
+  for (const row of PHOTO_MENUS) {
+    if (row.path[0] !== 'File' || row.command === '---' || SHARED_FILE.has(row.command) || isHiddenInMenus(row)) continue
+    const item = { label: phrase(row.label), command: row.command, ...(row.shortcut ? { shortcut: row.shortcut } : {}) }
+    if (row.path.length < 2) {
+      own.push(item)
+      continue
+    }
+    const name = row.path[1]
+    let rows = submenus.get(name)
+    if (!rows) {
+      rows = []
+      submenus.set(name, rows)
+      own.push({ label: phrase(name), rows })
+    }
+    rows.push(item)
+  }
+  return own
+}
+
+/**
+ * The File menu (KitCommon CM-S1), the SDK's: Export… and Properties… in their places with the
+ * shared labels, Photo's own rows in the group between them, and `before`, the host's actions the
+ * editor offers (New…, Open…, Save, Save As…), at the top.
+ */
+export function photoFileTab(editor: Pick<KitEditor, 'byId' | 'host' | 't'>, { phrase, onKitCommand, onCommand, before }: { phrase: Phrases; onKitCommand: (command: string) => void; onCommand: (command: string) => void; before?: readonly MenuAction[] }): FrameTab {
+  return fileTab(editor, { own: photoFileRows(phrase), hidden: isHiddenInMenus, onKitCommand, onCommand, ...(before ? { before } : {}) })
 }
 
 /**
