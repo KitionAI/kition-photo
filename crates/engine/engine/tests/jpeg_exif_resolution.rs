@@ -70,7 +70,7 @@ fn exif_resolution_opens_and_saves_consistently() {
     let dir = std::env::temp_dir().join(format!("kition-photo-1691-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("saved.jpg");
-    s.execute("file.saveACopy", json!({"path": out.to_string_lossy()})).unwrap();
+    s.execute("file.saveCopy", json!({"path": out.to_string_lossy()})).unwrap();
     let saved = std::fs::read(&out).unwrap();
     println!("saved {}", out.display());
 

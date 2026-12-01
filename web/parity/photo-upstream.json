@@ -94,7 +94,7 @@
       ],
       "label": "Save a Copy…",
       "shortcut": "Cmd+Alt+S",
-      "command": "file.saveACopy"
+      "command": "file.saveCopy"
     },
     {
       "path": [

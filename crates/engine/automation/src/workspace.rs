@@ -532,7 +532,7 @@ mod tests {
             "file.openAs",
             "file.save",
             "file.saveAs",
-            "file.saveACopy",
+            "file.saveCopy",
             "file.export.saveForWebLegacy",
             "pattern.import",
             "layer.objectLayers.exportContents",
@@ -720,7 +720,7 @@ mod tests {
                         "enabled": true,
                         "bindings": [{
                             "event": "newDocument",
-                            "steps": [["file.saveACopy", {"path": "/outside/canary.psd"}]]
+                            "steps": [["file.saveCopy", {"path": "/outside/canary.psd"}]]
                         }]
                     }
                 }

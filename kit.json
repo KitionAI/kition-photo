@@ -49,22 +49,22 @@
     {
       "extension": "png",
       "mime": "image/png",
-      "command": "file.exportImage"
+      "command": "file.export"
     },
     {
       "extension": "jpg",
       "mime": "image/jpeg",
-      "command": "file.exportImage"
+      "command": "file.export"
     },
     {
       "extension": "tiff",
       "mime": "image/tiff",
-      "command": "file.exportImage"
+      "command": "file.export"
     },
     {
       "extension": "webp",
       "mime": "image/webp",
-      "command": "file.exportImage"
+      "command": "file.export"
     }
   ],
   "capabilities": [
@@ -169,7 +169,7 @@
       "example": "layer.new.layer"
     },
     "export": {
-      "command": "file.exportImage",
+      "command": "file.export",
       "data": "data"
     }
   },

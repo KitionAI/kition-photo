@@ -1,7 +1,7 @@
-//! Export As's options through `file.exportImage`: format, quality,
-//! size with or without its aspect ratio, transparency kept or flattened onto a matte, and the
-//! engine's clipboard as a PNG for the system clipboard. Nothing is written and the document is
-//! unchanged.
+//! The Export dialog's options through `file.export`: format, quality,
+//! size as a scale or with or without its aspect ratio, transparency kept or flattened onto a
+//! background colour, a parameter the format does not take refused, and the engine's clipboard as
+//! a PNG for the system clipboard. Without `path` nothing is written and the document is unchanged.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use kition_kit::KitDocument;
@@ -46,7 +46,7 @@ fn each_format_answers_its_bytes_and_size() {
         ("webp", "image/webp", &b"RIFF"[..]),
         ("tiff", "image/tiff", &b"II"[..]),
     ] {
-        let answer = doc.execute("file.exportImage", json!({ "format": format })).unwrap();
+        let answer = doc.execute("file.export", json!({ "format": format })).unwrap();
         assert_eq!(answer["mime"], mime, "{format}");
         assert_eq!((answer["width"].as_u64(), answer["height"].as_u64()), (Some(200), Some(100)), "{format}");
         let data = bytes(&answer);
@@ -59,52 +59,77 @@ fn each_format_answers_its_bytes_and_size() {
 #[test]
 fn size_keeps_the_aspect_ratio_of_one_side_or_takes_both() {
     let mut doc = image();
-    let half = doc.execute("file.exportImage", json!({ "format": "png", "width": 100 })).unwrap();
+    let half = doc.execute("file.export", json!({ "format": "png", "width": 100 })).unwrap();
     let (w, h, rgba) = decoded(&half);
     assert_eq!((w, h), (100, 50));
     assert_eq!(pixel(&rgba, w, 25, 15), [255, 0, 0, 255], "the block, halved");
     assert_eq!(pixel(&rgba, w, 80, 40)[3], 0, "transparent around it");
-    let stretched = doc.execute("file.exportImage", json!({ "format": "png", "width": 40, "height": 40 })).unwrap();
+    let stretched = doc.execute("file.export", json!({ "format": "png", "width": 40, "height": 40 })).unwrap();
     let (w, h, _) = decoded(&stretched);
     assert_eq!((w, h), (40, 40));
-    assert!(doc.execute("file.exportImage", json!({ "width": 0 })).is_err());
+    assert!(doc.execute("file.export", json!({ "format": "png", "width": 0 })).is_err());
+    let scaled = doc.execute("file.export", json!({ "format": "png", "scale": 0.5 })).unwrap();
+    assert_eq!(decoded(&scaled).0, 100, "scale 0.5 is half the image's size");
 }
 
 #[test]
 fn quality_trades_bytes_for_fidelity() {
     let mut doc = image();
     doc.execute("filter.noise.addNoise", json!({ "amount": 40 })).ok();
-    let low = doc.execute("file.exportImage", json!({ "format": "jpg", "quality": 10 })).unwrap();
-    let high = doc.execute("file.exportImage", json!({ "format": "jpg", "quality": 95 })).unwrap();
+    let low = doc.execute("file.export", json!({ "format": "jpg", "quality": 10 })).unwrap();
+    let high = doc.execute("file.export", json!({ "format": "jpg", "quality": 95 })).unwrap();
     assert!(low["bytes"].as_u64() < high["bytes"].as_u64(), "{} vs {}", low["bytes"], high["bytes"]);
-    let lossy = doc.execute("file.exportImage", json!({ "format": "webp", "quality": 50 })).unwrap();
-    let lossless = doc.execute("file.exportImage", json!({ "format": "webp", "lossless": true })).unwrap();
-    assert_eq!(
-        decoded(&lossless).2,
-        decoded(&doc.execute("file.exportImage", json!({ "format": "png" })).unwrap()).2,
-        "lossless WebP keeps every pixel"
-    );
+    let lossy = doc.execute("file.export", json!({ "format": "webp", "quality": 50 })).unwrap();
+    let lossless = doc.execute("file.export", json!({ "format": "webp", "lossless": true })).unwrap();
+    assert_eq!(decoded(&lossless).2, decoded(&doc.execute("file.export", json!({ "format": "png" })).unwrap()).2, "lossless WebP keeps every pixel");
     assert_ne!(lossy["data"], lossless["data"]);
 }
 
 #[test]
 fn transparency_is_kept_or_flattened_onto_the_matte() {
     let mut doc = image();
-    let kept = doc.execute("file.exportImage", json!({ "format": "png" })).unwrap();
+    let kept = doc.execute("file.export", json!({ "format": "png" })).unwrap();
     let (w, _, rgba) = decoded(&kept);
     assert_eq!(pixel(&rgba, w, 150, 80)[3], 0);
-    let matted = doc.execute("file.exportImage", json!({ "format": "png", "transparency": false, "matte": "#00ff00" })).unwrap();
+    let matted = doc.execute("file.export", json!({ "format": "png", "background": "#00ff00" })).unwrap();
     let (w, _, rgba) = decoded(&matted);
     assert_eq!(pixel(&rgba, w, 150, 80), [0, 255, 0, 255], "the matte under transparent pixels");
     assert_eq!(pixel(&rgba, w, 40, 20), [255, 0, 0, 255], "opaque pixels as they are");
-    let jpeg = doc.execute("file.exportImage", json!({ "format": "jpg", "matte": "#0000ff", "quality": 100 })).unwrap();
+    let jpeg = doc.execute("file.export", json!({ "format": "jpg", "background": "#0000ff", "quality": 100 })).unwrap();
     let (w, _, rgba) = decoded(&jpeg);
     let blue = pixel(&rgba, w, 150, 80);
     assert!(blue[2] > 240 && blue[0] < 16 && blue[1] < 16, "JPEG takes the matte: {blue:?}");
-    let white = doc.execute("file.exportImage", json!({ "format": "jpg" })).unwrap();
+    let white = doc.execute("file.export", json!({ "format": "jpg" })).unwrap();
     let (w, _, rgba) = decoded(&white);
     assert!(pixel(&rgba, w, 150, 80).iter().take(3).all(|v| *v > 240), "and white without one");
-    assert!(doc.execute("file.exportImage", json!({ "matte": "green" })).is_err());
+    assert!(doc.execute("file.export", json!({ "format": "png", "background": "green" })).is_err());
+}
+
+#[test]
+fn a_parameter_the_format_does_not_take_is_refused() {
+    let mut doc = image();
+    for bad in [
+        json!({}),
+        json!({ "format": "png", "quality": 50 }),
+        json!({ "format": "tiff", "lossless": true }),
+        json!({ "format": "jpg", "background": "transparent" }),
+        json!({ "format": "png", "transparency": false }),
+        json!({ "format": "png", "matte": "#000000" }),
+    ] {
+        assert!(doc.execute("file.export", bad.clone()).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_path_writes_the_file_and_answers_where() {
+    let mut doc = image();
+    let file = std::env::temp_dir().join(format!("kition-photo-export-path-{}.png", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let answer = doc.execute("file.export", json!({ "format": "png", "path": file.to_string_lossy() })).unwrap();
+    assert_eq!(answer["path"], json!(file.to_string_lossy()));
+    assert!(answer.get("data").is_none(), "the bytes went to the file");
+    assert!(std::fs::read(&file).unwrap().starts_with(b"\x89PNG"));
+    let _ = std::fs::remove_file(&file);
 }
 
 #[test]

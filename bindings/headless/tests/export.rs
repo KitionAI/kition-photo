@@ -38,10 +38,10 @@ fn the_host_exports_the_image_as_new_flat_files() {
         assert!(kit.export(&id, &handle, format, None).is_err(), "{format}: an export never replaces a file");
         assert!(folder.export(&name).is_err(), "{format}: the host mints no export handle on an existing file");
     }
-    // The agent's `<prefix>_export` runs `file.exportImage` (kit.json `agent.export`): the bytes in
+    // The agent's `<prefix>_export` runs `file.export` (kit.json `agent.export`): the bytes in
     // the answer, as the agent, without touching the image.
     let answer = kit
-        .execute(&id, "file.exportImage", serde_json::Map::from_iter([("format".into(), json!("png"))]), kition_kit_server::protocol::Origin::Agent)
+        .execute(&id, "file.export", serde_json::Map::from_iter([("format".into(), json!("png"))]), kition_kit_server::protocol::Origin::Agent)
         .unwrap();
     let result = answer.result.unwrap();
     assert_eq!(result["mime"], "image/png");

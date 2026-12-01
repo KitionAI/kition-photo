@@ -98,7 +98,7 @@ fn save_a_copy_keeps_path_and_dirty_state() {
     s.execute("layer.new.layer", json!({})).unwrap();
     let rev = s.active().unwrap().revision;
     let out = join(&dir, "copy.psd");
-    s.execute("file.saveACopy", json!({"path": out})).unwrap();
+    s.execute("file.saveCopy", json!({"path": out})).unwrap();
     assert!(std::fs::metadata(&out).unwrap().len() > 0);
     assert_eq!(s.active().unwrap().path, None);
     assert_eq!(s.active().unwrap().revision, rev);
@@ -108,9 +108,9 @@ fn save_a_copy_keeps_path_and_dirty_state() {
     assert_eq!(back.depth, kition_photo_color::SampleType::U16);
     // Flattened copy.
     let flat = join(&dir, "flat.psd");
-    s.execute("file.saveACopy", json!({"path": flat, "layers": false})).unwrap();
+    s.execute("file.saveCopy", json!({"path": flat, "layers": false})).unwrap();
     assert_eq!(kition_photo_io::import("flat.psd", &std::fs::read(&flat).unwrap()).unwrap().document.layers.len(), 1);
-    assert!(s.execute("file.saveACopy", json!({})).is_err());
+    assert!(s.execute("file.saveCopy", json!({})).is_err());
 }
 
 #[test]

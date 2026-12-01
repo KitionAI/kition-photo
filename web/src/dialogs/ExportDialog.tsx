@@ -23,7 +23,7 @@ import {
 import { explainError } from '../io/errors'
 
 /**
- * File › Export › Export As…: the format (PNG, JPEG, WebP, TIFF), its
+ * File › Export…: `file.export` with the format (PNG, JPEG, WebP, TIFF), its
  * quality, the size (a scale, or width and height kept in proportion), and transparency or the
  * matte under it, with the exported image itself as the preview and its exact file size. Export
  * hands the same bytes to the host, which writes the file beside the document.
@@ -42,7 +42,7 @@ const settingsFor = (size: ImageSize): ExportSettings => {
 
 const PREVIEW_MS = 250
 
-export function ExportDialog({ size, exportImage, write, onClose }: { size: ImageSize; exportImage: (params: Record<string, unknown>) => Promise<Exported>; write: (format: ExportFormat, bytes: Uint8Array) => Promise<void>; onClose: () => void }) {
+export function ExportDialog({ size, runExport, write, onClose }: { size: ImageSize; runExport: (params: Record<string, unknown>) => Promise<Exported>; write: (format: ExportFormat, bytes: Uint8Array) => Promise<void>; onClose: () => void }) {
   const { t, host } = useKitEditor()
   const [settings, setSettings] = useState(() => settingsFor(size))
   const set = (patch: Partial<ExportSettings>) => setSettings((now) => ({ ...now, ...patch }))
@@ -56,8 +56,8 @@ export function ExportDialog({ size, exportImage, write, onClose }: { size: Imag
   const [error, setError] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
   const serial = useRef(0)
-  const exportNow = useRef(exportImage)
-  exportNow.current = exportImage
+  const exportNow = useRef(runExport)
+  exportNow.current = runExport
   useEffect(() => {
     if (!valid) return
     serial.current += 1
@@ -102,7 +102,7 @@ export function ExportDialog({ size, exportImage, write, onClose }: { size: Imag
       okLabel={t('export.export')}
       okDisabled={!valid || !allowed}
       onOk={async () => {
-        const exported = preview && preview.key === key ? preview.exported : await exportImage(params)
+        const exported = preview && preview.key === key ? preview.exported : await runExport(params)
         await write(format, exported.bytes)
         remembered = { ...settings, scale: settings.sizing === 'scale' ? settings.scale : (100 * out.width) / size.width }
         onClose()
@@ -111,7 +111,7 @@ export function ExportDialog({ size, exportImage, write, onClose }: { size: Imag
       ids={DIALOG_BUTTONS}
       testId={DIALOG_TEST_ID}
     >
-      <div className="photo-dialog photo-export" data-command="kit:file.exportAs">
+      <div className="photo-dialog photo-export" data-command="file.export">
         <div className="photo-dialog-fields photo-export-fields">
           <ChoiceRow label={t('export.format')} value={format} choices={EXPORT_FORMATS.map((item) => [item, FORMAT_LABELS[item]] as const)} onChange={(value) => set({ format: value })} testId="photo-export-format" />
           {format === 'webp' ? <CheckRow label={t('export.lossless')} checked={settings.lossless} onChange={(lossless) => set({ lossless })} testId="photo-export-lossless" /> : null}

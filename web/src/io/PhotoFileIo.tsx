@@ -8,7 +8,7 @@ import type { Busy } from './busy'
 
 /**
  * Files in and out, every one through the host or the browser's own
- * clipboard and drag: Export As and Quick Export (written beside the document by `host/write`),
+ * clipboard and drag: Export… and Quick Export as PNG (both `file.export`) (written beside the document by `host/write`),
  * Open (the host's picker and `host/open`), Place Embedded (the host's picker), Save As (the
  * host's service), the system clipboard (Cmd+C and Cmd+Shift+C put the copy there as a PNG as well
  * as in the engine's clipboard; Cmd+V pastes an image from it as a new layer), and image files
@@ -76,7 +76,7 @@ export function PhotoFileIo({
   const catcher = useRef<HTMLTextAreaElement>(null)
   // The size of the image this editor last put on the system clipboard: pasting it back is the engine's paste (its place kept).
   const ownCopy = useRef<string | null>(null)
-  const exportApi = useRef<{ exportImage: (params: Record<string, unknown>) => Promise<Exported>; write: (format: ExportFormat, bytes: Uint8Array) => Promise<void> } | null>(null)
+  const exportApi = useRef<{ runExport: (params: Record<string, unknown>) => Promise<Exported>; write: (format: ExportFormat, bytes: Uint8Array) => Promise<void> } | null>(null)
   const now = useRef({ editor, ui, size, hostPick, editing })
   now.current = { editor, ui, size, hostPick, editing }
 
@@ -119,10 +119,10 @@ export function PhotoFileIo({
       workspace.current?.focus({ preventScroll: true })
     }
 
-    const exportImage = async (params: Record<string, unknown>): Promise<Exported> => {
+    const runExport = async (params: Record<string, unknown>): Promise<Exported> => {
       const engine = doc()
       if (!engine) throw new Error('no document is open')
-      const answer = JSON.parse(await engine.execute('file.exportImage', params)) as { data: string; width: number; height: number }
+      const answer = JSON.parse(await engine.execute('file.export', params)) as { data: string; width: number; height: number }
       return { bytes: fromBase64(answer.data), width: answer.width, height: answer.height }
     }
     const write = async (format: ExportFormat, bytes: Uint8Array) => {
@@ -318,7 +318,8 @@ export function PhotoFileIo({
     const quickExport = async () => {
       const job = busy.begin(t('busy.export'))
       try {
-        const exported = await exportImage({ format: 'png' })
+        // `file.export` with fixed values: PNG at the image's size, transparency kept (the shared Export dialog replaces this row).
+        const exported = await runExport({ format: 'png' })
         if (busy.end(job)) return
         await write('png', exported.bytes)
       } catch (error) {
@@ -327,7 +328,7 @@ export function PhotoFileIo({
     }
 
     api.current = { exportAs: () => setExporting(true), quickExport, open, place, saveAs, copy, paste }
-    exportApi.current = { exportImage, write }
+    exportApi.current = { runExport, write }
     window.addEventListener('keydown', key, true)
     document.addEventListener('paste', pasted, true)
     window.addEventListener('dragover', over, true)
@@ -369,7 +370,7 @@ export function PhotoFileIo({
   return (
     <>
       <textarea ref={catcher} className="photo-paste-catcher" aria-hidden="true" tabIndex={-1} data-testid="photo-paste-catcher" />
-      {exporting && size && exportApi.current ? <ExportDialog size={size} exportImage={exportApi.current.exportImage} write={exportApi.current.write} onClose={() => setExporting(false)} /> : null}
+      {exporting && size && exportApi.current ? <ExportDialog size={size} runExport={exportApi.current.runExport} write={exportApi.current.write} onClose={() => setExporting(false)} /> : null}
     </>
   )
 }

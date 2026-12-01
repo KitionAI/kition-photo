@@ -2,11 +2,12 @@ format: 1
 id: photo.editor.file-io/export
 feature: photo.editor.file-io
 intent: >-
-  The engine's side of files in and out: file.exportImage answers PNG, JPEG, WebP and
-  TIFF bytes at the image's size or one with one side given (the other in proportion) or both, a lower JPEG quality
-  in fewer bytes, a lossless WebP with every pixel kept, transparency kept or flattened onto a matte; the engine's
-  clipboard answers as a PNG of what was copied; bad formats, qualities, sizes and mattes are errors; nothing is
-  written and the document is unchanged.
+  The engine's side of files in and out: file.export answers PNG, JPEG, WebP and
+  TIFF bytes at the image's size, at a scale, or with one side given (the other in proportion) or both, a lower JPEG
+  quality in fewer bytes, a lossless WebP with every pixel kept, transparency kept or flattened onto a background
+  colour; a parameter the format does not take is refused; with a path it writes the file there; the engine's
+  clipboard answers as a PNG of what was copied; bad formats, qualities, sizes and backgrounds are errors; without a
+  path nothing is written and the document is unchanged.
 layer: gate
 source:
   kind: probe

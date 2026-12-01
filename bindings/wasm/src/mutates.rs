@@ -12,7 +12,7 @@ const PERSONAL_COMMANDS: &[&str] = &[
     "file.closeOthers",
     "file.print",
     "file.printOneCopy",
-    "file.saveACopy",
+    "file.saveCopy",
     "file.revealInFinder",
     "edit.selectAll",
     "edit.deselectAll",

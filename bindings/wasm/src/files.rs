@@ -12,7 +12,8 @@ pub const FILES: &[FileParam] = &[
     FileParam::read("gradient.presets.importGrd", "path", &["grd"]),
     FileParam::read("swatch.import", "path", &["aco", "ase"]),
     FileParam::create("swatch.export", "path", &["aco", "ase"]),
-    FileParam::create("file.saveACopy", "path", &[]),
+    FileParam::create("file.saveCopy", "path", &[]),
+    FileParam::create("file.export", "path", &["png", "jpg", "tiff", "webp"]),
     FileParam::read("file.openAs", "path", &[]),
     FileParam::read("file.placeEmbedded", "path", &[]),
     FileParam::read("file.placeLinked", "path", &[]),
@@ -57,7 +58,7 @@ pub fn refuse_for_agent(command: &str, _params: &serde_json::Value) -> kition_ph
     if FILES.iter().any(|file| file.command == command) {
         return Err(kition_photo_engine::EngineError::Other(format!(
             "`{command}` reaches files or folders by path, and this kit works only on files of its workspace, through its host: \
-             it is not available to the agent. The host opens, saves and exports the image (file.exportImage gives its pixels)"
+             it is not available to the agent. The host opens, saves and exports the image (file.export without `path` gives its bytes)"
         )));
     }
     Ok(())

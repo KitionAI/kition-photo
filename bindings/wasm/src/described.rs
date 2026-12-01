@@ -904,7 +904,7 @@ fn describe(id: &str) -> &'static str {
         "file.closeOthers" => "Closes every document except `document` (index from 0; default the active one).",
         "file.revealInFinder" => "The Reveal in Finder command (reads, or changes only the view or selection); takes `document`, `dryRun`.",
         "file.revert" => "The File › Revert command (changes the document) (reloads the saved file as one undoable step).",
-        "file.saveACopy" => {
+        "file.saveCopy" => {
             "The File › Save a Copy command (reads, or changes only the view or selection); takes `path`, `quality`, `layers`, `tiffLayers`."
         }
         "file.openAs" => "The File › Open As command (changes the document); takes `path`, `as`.",
@@ -1705,8 +1705,8 @@ fn describe(id: &str) -> &'static str {
         "action.stop" => "Stops recording; answers {action, steps}. Queries and action-editing commands are not recorded.",
         "action.play" => "Runs action `action` from step `from` (0-based), stopping at the first error; answers {action, ran, failed?}.",
         "action.delete" => "Deletes action `action`, or only step `step` of it.",
-        "file.exportImage" => {
-            "Answers the flattened document encoded as PNG, JPEG, TIFF or WebP (`format`; `quality`, WebP `lossless`, `width`/`height`, `transparency` and its `matte`) as base64 {data, mime, bytes, width, height}; writes no file."
+        "file.export" => {
+            "Exports the flattened image as png, jpg, tiff or webp (`format`): at a `scale` or a `width`/`height`, with `quality` (jpg, lossy webp), `lossless` (webp) and a `background` colour or \"transparent\"; a parameter the format does not take is refused. Without `path` it answers base64 {data, mime, bytes, width, height}; the document is unchanged."
         }
         _ => "",
     }
@@ -1991,8 +1991,8 @@ fn output(id: &str) -> Option<Value> {
         "plugin.list" => r#"{"type":"object","additionalProperties":true,"properties":{"folder":{"type":"json"},"plugins":{"type":"array"}}}"#,
         "action.list" => r#"{"type":"object","additionalProperties":true,"properties":{"actions":{"type":"array"},"recording":{"type":"json"}}}"#,
         "action.record" => r#"{"type":"object","additionalProperties":true,"properties":{"action":{"type":"string"},"index":{"type":"integer"}}}"#,
-        "file.exportImage" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"data":{"type":"string"},"height":{"type":"integer"},"mime":{"type":"string"},"width":{"type":"integer"}}}"#
+        "file.export" => {
+            r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"data":{"type":"string"},"height":{"type":"integer"},"mime":{"type":"string"},"path":{"type":"string"},"width":{"type":"integer"}}}"#
         }
         "edit.deselectAll" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
@@ -2075,7 +2075,7 @@ fn output(id: &str) -> Option<Value> {
         "select.reselect" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
-        "file.saveACopy" => {
+        "file.saveCopy" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
         "file.export.layersToFiles" => {

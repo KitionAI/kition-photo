@@ -19,7 +19,7 @@ const HIDDEN: Readonly<Record<string, string>> = {
   'file.saveAs': HOST_FILE,
   'file.exit': HOST_FILE,
   'file.revert': 'The host reverts a document to its saved copy.',
-  'file.saveACopy': 'Writes a second file to a local folder.',
+  'file.saveCopy': 'Writes a second file to a local folder.',
   'file.openAs': 'Opens a local file in a chosen format.',
   'file.placeLinked': 'Links a local file that stays on disk.',
   'file.scripts.browse': 'Runs a script from a local file.',
@@ -49,8 +49,8 @@ const HIDDEN: Readonly<Record<string, string>> = {
   'file.package': 'Copies the linked files into a local folder.',
   'layer.quickExportAsPng': 'Writes a PNG to a local folder; exporting through the host is not built yet.',
   'layer.exportAs': 'Writes a file to a local folder; exporting through the host is not built yet.',
-  // The agent's export (kit.json `agent.export`): it answers the image's bytes and writes nothing.
-  'file.exportImage': "Answers the image's bytes to an agent; the host exports files.",
+  // The export command (kit.json `exports`, `agent.export`): Kition's own File › Export… row runs it through the Export dialog.
+  'file.export': "Kition's own File › Export… row runs it through the Export dialog; the host writes the file.",
   // Commands that open more documents in the engine: the editor shows one, which the host opened.
   'file.newFromClipboard': HOST_OPENS,
   'file.automate.cropAndStraightenPhotos': 'Opens a new document per photo it finds; the host opens documents.',
@@ -181,7 +181,7 @@ const KIT_OWN: Readonly<Record<string, string>> = {
   'window.panel.brushSettings': "Kition's own Window › Brush Settings row (F5) opens the Brush Settings window.",
   'window.panel.brushes': "Kition's own Window › Brushes row opens the Brushes window.",
   // Kition's own rows at the top of the File menu export through the host.
-  'file.export.exportAs': "Kition's own File › Export As… row (Cmd+Alt+Shift+W) opens the Export As dialog.",
+  'file.export.exportAs': "Kition's own File › Export… row (Cmd+Alt+Shift+W) opens the Export dialog.",
   'file.export.quickExportAsPng': "Kition's own File › Quick Export as PNG row writes the PNG through the host.",
 }
 

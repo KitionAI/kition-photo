@@ -1,4 +1,4 @@
-// Export As's settings, the engine's errors in the person's words, the
+// The Export dialog's settings, the engine's errors in the person's words, the
 // long-command indicator, and the files the editor places. Run with `pnpm --dir web test:parity`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +10,7 @@ import { CATALOGS } from '../strings.ts'
 
 const SIZE = { width: 1200, height: 800 }
 
-test('Export As opens as a full-size PNG that keeps transparency, and asks the engine for nothing else', () => {
+test('Export opens as a full-size PNG that keeps transparency, and asks the engine for nothing else', () => {
   const settings = defaultSettings(SIZE)
   assert.deepEqual(exportParams(settings, SIZE), { format: 'png' })
   assert.deepEqual(outputSize(settings, SIZE), SIZE)
@@ -19,9 +19,10 @@ test('Export As opens as a full-size PNG that keeps transparency, and asks the e
 test('a scale or one side sizes the export, the other side following while linked', () => {
   const half = withScale(defaultSettings(SIZE), 50, SIZE)
   assert.deepEqual([half.width, half.height], [600, 400])
-  assert.deepEqual(exportParams(half, SIZE), { format: 'png', width: 600, height: 400 })
+  assert.deepEqual(exportParams(half, SIZE), { format: 'png', scale: 0.5 })
   const wide = withSide(defaultSettings(SIZE), 'width', 300, SIZE)
   assert.deepEqual([wide.sizing, wide.width, wide.height], ['pixels', 300, 200])
+  assert.deepEqual(exportParams(wide, SIZE), { format: 'png', width: 300, height: 200 })
   const tall = withSide(defaultSettings(SIZE), 'height', 100, SIZE)
   assert.deepEqual([tall.width, tall.height], [150, 100])
   const free = withSide({ ...defaultSettings(SIZE), linked: false }, 'width', 300, SIZE)
@@ -31,14 +32,14 @@ test('a scale or one side sizes the export, the other side following while linke
   assert.equal(validSize(withScale(defaultSettings(SIZE), 200, SIZE), SIZE), true)
 })
 
-test('JPEG takes a quality and the matte; WebP a quality unless lossless; transparency off sends the matte', () => {
+test('JPEG takes a quality and the matte as background; WebP a quality unless lossless; transparency off sends the matte as background', () => {
   const jpeg = { ...defaultSettings(SIZE), format: 'jpg', quality: 62.4, matte: '#102030' }
-  assert.deepEqual(exportParams(jpeg, SIZE), { format: 'jpg', quality: 62, matte: '#102030' })
+  assert.deepEqual(exportParams(jpeg, SIZE), { format: 'jpg', quality: 62, background: '#102030' })
   assert.equal(hasQuality({ format: 'webp', lossless: false }), true)
   assert.equal(hasQuality({ format: 'webp', lossless: true }), false)
   assert.equal(hasQuality({ format: 'png', lossless: false }), false)
   assert.deepEqual(exportParams({ ...defaultSettings(SIZE), format: 'webp', lossless: true }, SIZE), { format: 'webp', lossless: true })
-  assert.deepEqual(exportParams({ ...defaultSettings(SIZE), transparency: false, matte: '#000000' }, SIZE), { format: 'png', transparency: false, matte: '#000000' })
+  assert.deepEqual(exportParams({ ...defaultSettings(SIZE), transparency: false, matte: '#000000' }, SIZE), { format: 'png', background: '#000000' })
 })
 
 test('the exported file is named after the document, beside it', () => {

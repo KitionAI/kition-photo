@@ -1063,7 +1063,7 @@ try {
 
   // Upstream's menu catalog: web-hidden rows left out, engine paths, Kition's Window toggles and Help.
   await kit.getByTestId('photo-menu-File').click()
-  step('leaves out commands a browser cannot run', (await count('photo-cmd-file.saveACopy')) === 0 && (await count('photo-cmd-file.new')) === 0 && (await count('photo-cmd-file.placeEmbedded')) === 1)
+  step('leaves out commands a browser cannot run', (await count('photo-cmd-file.saveCopy')) === 0 && (await count('photo-cmd-file.new')) === 0 && (await count('photo-cmd-file.placeEmbedded')) === 1)
   await kit.getByTestId('photo-menu-File').click()
   await kit.getByTestId('photo-menu-Window').click()
   const layersRow = kit.getByTestId('photo-control-window.panel.layers')

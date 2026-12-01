@@ -155,7 +155,7 @@ fn the_agent_sees_schemas_and_no_file_commands() {
     assert!(commands.iter().any(|c| c.id == "layer.new.layer" && c.mutates));
     let without: Vec<&str> = commands.iter().filter(|c| c.params["type"] != "object").map(|c| c.id.as_str()).collect();
     assert!(without.is_empty(), "every command has a parameter schema: {without:?}");
-    for hidden in ["file.open", "file.saveACopy", "file.placeEmbedded", "plugin.reload", "pattern.import"] {
+    for hidden in ["file.open", "file.saveCopy", "file.placeEmbedded", "plugin.reload", "pattern.import"] {
         assert!(!commands.iter().any(|c| c.id == hidden), "{hidden} is not offered");
     }
     let error = b.execute(&created.id, "file.open", Map::new(), Origin::Agent).unwrap_err();

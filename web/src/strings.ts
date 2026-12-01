@@ -622,9 +622,9 @@ const STAGE5_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['gradient.deleteStop', 'Delete', '删除'],
 ]
 
-/** Export As, the File menu, the system clipboard, dropped files, long commands, and the engine's errors. [key, English, Chinese] */
+/** Export, the File menu, the system clipboard, dropped files, long commands, and the engine's errors. [key, English, Chinese] */
 const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
-  ['export.title', 'Export As', '导出为'],
+  ['export.title', 'Export', '导出'],
   ['export.format', 'Format', '格式'],
   ['export.quality', 'Quality', '品质'],
   ['export.lossless', 'Lossless', '无损'],
@@ -648,14 +648,14 @@ const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['export.notAllowed', 'This host does not let the editor export files.', '此宿主不允许编辑器导出文件。'],
   ['export.percent', '%', '%'],
   ['export.pixels', 'px', '像素'],
-  ['file.exportAs', 'Export As…', '导出为…'],
+  ['file.exportAs', 'Export…', '导出…'],
   ['file.quickExport', 'Quick Export as PNG', '快速导出为 PNG'],
   ['file.open', 'Open…', '打开…'],
   ['file.save', 'Save', '存储'],
-  ['file.saveAs', 'Save As…', '存储为…'],
+  ['file.saveAs', 'Save As…', '另存为…'],
   ['file.openNow', 'Open', '打开'],
   ['file.openFailed', 'Could not open the file', '无法打开文件'],
-  ['file.savedAs', 'Saved as {path}', '已存储为 {path}'],
+  ['file.savedAs', 'Saved as {path}', '已另存为 {path}'],
   ['file.placeFailed', 'Could not place the file', '无法置入文件'],
   ['clipboard.pastedImage', 'Pasted Image', '粘贴的图像'],
   ['clipboard.copyLocal', 'Copied inside Kition Photo only: the browser did not let the editor use the system clipboard.', '仅在 Kition Photo 内复制：浏览器不允许编辑器使用系统剪贴板。'],

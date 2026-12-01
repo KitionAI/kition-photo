@@ -298,7 +298,7 @@ fn act(root: &Path) -> Vec<String> {
                 }
             }
         }
-        let exported = agent.run(&escape, "file.exportImage", json!({ "format": "png" }));
+        let exported = agent.run(&escape, "file.export", json!({ "format": "png" }));
         if let Ok(exported) = exported {
             let png = base64::decode(exported["data"].as_str().unwrap_or_default());
             if shows(&kition_photo_codecs::decode(&png).unwrap().to_rgba8(), OUTSIDE_RGB) {
@@ -366,6 +366,7 @@ fn act(root: &Path) -> Vec<String> {
         ("layer.objectLayers.revealInFinder".to_owned(), json!({})),
         ("file.print".to_owned(), json!({})),
         ("file.printOneCopy".to_owned(), json!({})),
+        ("file.export".to_owned(), json!({ "format": "png", "path": at("made.png") })),
     ]);
     let actions = |command: &str, value: &Value| json!({ "name": "Escape", "steps": [{ "command": command, "params": value }] });
     for origin in [Value::Null, json!({ "kind": "agent", "principal": "agent:test" }), json!({ "kind": "person", "principal": "person:local" })] {

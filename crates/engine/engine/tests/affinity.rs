@@ -49,10 +49,10 @@ fn preview_never_saves_back_to_its_native_or_renamed_source() {
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
         // Explicit native export is refused before any file is written.
         let native = dir.join("refused.af");
-        assert!(s.execute("file.saveACopy", json!({"path": native})).is_err());
+        assert!(s.execute("file.saveCopy", json!({"path": native})).is_err());
         assert!(!native.exists());
         let copy = dir.join(format!("{name}.kphoto"));
-        s.execute("file.saveACopy", json!({"path": copy})).unwrap();
+        s.execute("file.saveCopy", json!({"path": copy})).unwrap();
         assert!(kition_photo_io::import("copy.kphoto", &std::fs::read(copy).unwrap()).is_ok());
         assert_eq!(std::fs::read(path).unwrap(), bytes);
     }

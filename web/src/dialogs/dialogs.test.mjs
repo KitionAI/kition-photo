@@ -42,7 +42,7 @@ test('rows with nothing behind them are hidden and open no dialog', () => {
   assert.equal(isHiddenCommand('edit.preferences.general'), false)
   assert.equal(dialogFor({ id: 'edit.preferences.general', title: 'General…', asks: false }), 'preferences')
   // The web-hidden rows stay hidden as well.
-  assert.equal(isHiddenCommand('file.saveACopy'), true)
+  assert.equal(isHiddenCommand('file.saveCopy'), true)
   assert.equal(notBuiltReason('filter.blur.gaussianBlur'), null)
 })
 

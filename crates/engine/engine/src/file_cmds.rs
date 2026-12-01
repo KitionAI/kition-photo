@@ -348,7 +348,7 @@ fn revert(s: &mut Session) -> Result<Value> {
 }
 
 fn save_a_copy(s: &mut Session, p: &Value) -> Result<Value> {
-    let path = str_param(p, "path", "file.saveACopy")?.to_string();
+    let path = str_param(p, "path", "file.saveCopy")?.to_string();
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let mut doc = (*d.doc).clone();
     if p.get("layers").and_then(Value::as_bool) == Some(false) {
@@ -1348,7 +1348,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         spec!("file.revert", "Revert", &["File"], Some("F12"), "{} (reloads the saved file as one undoable step)", can_revert, |s, _| revert(s)),
         spec!(
-            "file.saveACopy",
+            "file.saveCopy",
             "Save a Copy…",
             &["File"],
             Some("Cmd+Alt+S"),

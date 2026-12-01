@@ -707,7 +707,7 @@
     "wave": 1,
     "reason": "The host opens, saves, and closes documents."
   },
-  "menu:File/file.saveACopy": {
+  "menu:File/file.saveCopy": {
     "status": "hidden",
     "wave": 2,
     "reason": "Writes a second file to a local folder."

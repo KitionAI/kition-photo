@@ -219,7 +219,7 @@ schema says which.
 | `format` | `same`, `jpg`, `png`, `tif`, `psd` | `file.automate.lensCorrection` |
 | `format` | `gif`, `png8`, `png24`, `jpeg`, `wbmp` | `file.export.saveForWebLegacy` |
 | `format` | `kphoto`, `psd`, `psb` | `file.package` |
-| `format` | `png`, `jpg`, `tiff`, `webp` | `file.exportImage` |
+| `format` | `png`, `jpg`, `tiff`, `webp` | `file.export` |
 | `grainType` | `regular`, `soft`, `sprinkles`, `clumped`, `contrasty`, `enlarged`, `stippled`, `horizontal`, `vertical`, `speckle` | `filter.gallery.grain` |
 | `inputMode` | `rgb`, `hsb`, `hsl` | `filter.other.hsbHsl` |
 | `kind` | `color`, `opacity` | `gradient.fill.stop`, `gradient.presets.stop` |

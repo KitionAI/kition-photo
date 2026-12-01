@@ -1,8 +1,8 @@
 /**
- * Export As's settings: the format, its quality, the size (a scale or
+ * The Export dialog's settings: the format, its quality, the size (a scale or
  * width × height, the two kept in proportion while the chain is closed), and transparency or the
- * matte under it, as the `file.exportImage` parameters the engine takes and the file name the host
- * writes. Pure, so `node --test` checks it.
+ * matte under it, as the `file.export` parameters the engine takes (the percent as `scale`, the
+ * matte as `background`) and the file name the host writes. Pure, so `node --test` checks it.
  */
 
 export const EXPORT_FORMATS = ['png', 'jpg', 'webp', 'tiff'] as const
@@ -75,15 +75,21 @@ export function validSize(settings: ExportSettings, size: ImageSize): boolean {
   return settings.width >= 1 && settings.height >= 1 && settings.width <= MAX_SIDE && settings.height <= MAX_SIDE
 }
 
-/** The `file.exportImage` parameters for `settings` on an image of `size`. */
+/**
+ * The `file.export` parameters for `settings` on an image of `size`: a scale as `scale` (1 is the
+ * image's size), pixels as `width` and `height`, and the matte as `background` when transparent
+ * pixels are not kept. Only parameters the format takes are sent.
+ */
 export function exportParams(settings: ExportSettings, size: ImageSize): Record<string, unknown> {
   const params: Record<string, unknown> = { format: settings.format }
   const out = outputSize(settings, size)
-  if (out.width !== size.width || out.height !== size.height) Object.assign(params, out)
+  if (out.width !== size.width || out.height !== size.height) {
+    if (settings.sizing === 'scale') params.scale = settings.scale / 100
+    else Object.assign(params, out)
+  }
   if (hasQuality(settings)) params.quality = Math.min(100, Math.max(1, Math.round(settings.quality)))
   if (settings.format === 'webp' && settings.lossless) params.lossless = true
-  if (keepsTransparency(settings.format) && !settings.transparency) params.transparency = false
-  if (!keepsTransparency(settings.format) || !settings.transparency) params.matte = settings.matte
+  if (!keepsTransparency(settings.format) || !settings.transparency) params.background = settings.matte
   return params
 }
 

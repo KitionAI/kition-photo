@@ -1,19 +1,22 @@
-//! The image as a flat file with Export As's options: format, quality,
-//! size and transparency for `file.exportImage`, which the editor's Export dialog, Quick Export and
-//! the agent's `<prefix>_export` call; and the engine's clipboard as a PNG, which the editor puts on
-//! the system clipboard after Copy. Nothing here writes a file or changes the document.
+//! The image as a flat file with the Export dialog's options: format, quality, size and
+//! background for `file.export`, which the editor's Export dialog, Quick Export and the agent's
+//! `<prefix>_export` call; and the engine's clipboard as a PNG, which the editor puts on the
+//! system clipboard after Copy. Nothing here writes a file or changes the document.
 
 use kition_photo_engine::Session;
 use kition_photo_engine::doc::{ColorMode, Document, Layer, LayerContent, PixelFormat, Rect, Size, Surface};
 use serde_json::{Value, json};
 
-/// The formats `file.exportImage` writes, with their MIME types.
+/// The formats `file.export` writes, with their MIME types: the manifest's `exports`.
 pub const FORMATS: [(&str, &str); 4] = [("png", "image/png"), ("jpg", "image/jpeg"), ("webp", "image/webp"), ("tiff", "image/tiff")];
 
 /// The largest side an export may have, as Image Size's own limit keeps a resample bounded.
 const MAX_SIDE: u32 = 30_000;
 
-/// What `file.exportImage` was asked for.
+/// The formats `quality` applies to (WebP only when it is not `lossless`).
+const LOSSY: [&str; 2] = ["jpg", "webp"];
+
+/// What `file.export` was asked for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     pub format: &'static str,
@@ -24,9 +27,10 @@ pub struct Options {
     pub lossless: bool,
     /// The output size; `None` keeps the image's.
     pub size: Option<(u32, u32)>,
-    /// Keep the transparent pixels (PNG, WebP, TIFF); off, or for JPEG, the image is flattened onto `matte`.
+    /// Keep the transparent pixels (PNG, WebP, TIFF with `background` absent or `"transparent"`);
+    /// otherwise, and always for JPEG, the image is flattened onto `matte`.
     pub transparency: bool,
-    /// The colour under transparent pixels when they are not kept, straight RGB 0–1.
+    /// The colour under transparent pixels when they are not kept (`background`), straight RGB 0–1.
     pub matte: [f32; 3],
 }
 
@@ -35,6 +39,10 @@ fn number(params: &Value, key: &str) -> Result<Option<f64>, String> {
         None | Some(Value::Null) => Ok(None),
         Some(value) => value.as_f64().filter(|v| v.is_finite()).map(Some).ok_or_else(|| format!("`{key}` must be a number")),
     }
+}
+
+fn given(params: &Value, key: &str) -> bool {
+    params.get(key).is_some_and(|value| !value.is_null())
 }
 
 fn hex_color(text: &str) -> Option<[f32; 3]> {
@@ -46,24 +54,35 @@ fn hex_color(text: &str) -> Option<[f32; 3]> {
     Some([channel(0)?, channel(2)?, channel(4)?])
 }
 
-/// Reads `file.exportImage`'s parameters for an image of `width` × `height`: a missing side keeps
-/// the aspect ratio of the other.
+/// The formats `file.export` takes, as an error message lists them.
+fn format_list() -> String {
+    FORMATS.iter().map(|(format, _)| *format).collect::<Vec<_>>().join(", ")
+}
+
+/// Reads `file.export`'s parameters for an image of `width` × `height` (`path` is the caller's):
+/// `format` is required; `scale` sizes both sides, or `width` and `height` do, a missing side
+/// keeping the aspect ratio of the other; a parameter that does not apply to `format` is refused.
 pub fn options(params: &Value, width: u32, height: u32) -> Result<Options, String> {
-    let asked = params.get("format").and_then(Value::as_str).unwrap_or("png");
-    let asked = if asked == "jpeg" {
-        "jpg"
-    } else if asked == "tif" {
-        "tiff"
-    } else {
-        asked
+    let asked = match params.get("format") {
+        Some(Value::String(format)) => format.as_str(),
+        None | Some(Value::Null) => return Err(format!("`format` is required: one of {}", format_list())),
+        Some(other) => return Err(format!("`format` must be one of {}, not {other}", format_list())),
     };
     let (format, mime) =
-        FORMATS.iter().copied().find(|(format, _)| *format == asked).ok_or_else(|| format!("Photo exports png, jpg, tiff or webp, not {asked}"))?;
+        FORMATS.iter().copied().find(|(format, _)| *format == asked).ok_or_else(|| format!("Photo exports {}, not {asked}", format_list()))?;
+    let lossless = match params.get("lossless") {
+        None | Some(Value::Null) => false,
+        Some(_) if format != "webp" => return Err(format!("`lossless` applies to webp only, not {format}")),
+        Some(Value::Bool(lossless)) => *lossless,
+        Some(other) => return Err(format!("`lossless` must be true or false, not {other}")),
+    };
+    if given(params, "quality") && (!LOSSY.contains(&format) || lossless) {
+        return Err(format!("`quality` applies to jpg and lossy webp only, not {}", if lossless { "lossless webp" } else { format }));
+    }
     let quality = number(params, "quality")?.unwrap_or(if format == "webp" { 80.0 } else { 90.0 });
     if !(1.0..=100.0).contains(&quality) {
         return Err("`quality` must be from 1 to 100".to_owned());
     }
-    let lossless = params.get("lossless").and_then(Value::as_bool).unwrap_or(false);
     let side = |key: &str| -> Result<Option<u32>, String> {
         match number(params, key)? {
             None => Ok(None),
@@ -74,18 +93,33 @@ pub fn options(params: &Value, width: u32, height: u32) -> Result<Options, Strin
     let (w, h) = (side("width")?, side("height")?);
     let (ow, oh) = (f64::from(width.max(1)), f64::from(height.max(1)));
     let scaled = |v: f64| (v.round().max(1.0) as u32).min(MAX_SIDE);
-    let size = match (w, h) {
-        (None, None) => None,
-        (Some(w), Some(h)) => Some((w, h)),
-        (Some(w), None) => Some((w, scaled(f64::from(w) * oh / ow))),
-        (None, Some(h)) => Some((scaled(f64::from(h) * ow / oh), h)),
+    let size = match (number(params, "scale")?, w, h) {
+        (Some(_), Some(_), _) | (Some(_), _, Some(_)) => return Err("give `scale` or `width` and `height`, not both".to_owned()),
+        (Some(scale), None, None) => {
+            let (sw, sh) = ((ow * scale).round(), (oh * scale).round());
+            if scale <= 0.0 || sw > f64::from(MAX_SIDE) || sh > f64::from(MAX_SIDE) {
+                return Err(format!("`scale` must be above 0 and keep each side within {MAX_SIDE} pixels"));
+            }
+            Some((scaled(sw), scaled(sh)))
+        }
+        (None, None, None) => None,
+        (None, Some(w), Some(h)) => Some((w, h)),
+        (None, Some(w), None) => Some((w, scaled(f64::from(w) * oh / ow))),
+        (None, None, Some(h)) => Some((scaled(f64::from(h) * ow / oh), h)),
     }
     .filter(|&(w, h)| (w, h) != (width, height));
-    let transparency = format != "jpg" && params.get("transparency").and_then(Value::as_bool).unwrap_or(true);
-    let matte = match params.get("matte") {
-        None | Some(Value::Null) => [1.0; 3],
-        Some(Value::String(text)) => hex_color(text).ok_or_else(|| format!("`matte` must be a colour as #rrggbb, not {text}"))?,
-        Some(other) => return Err(format!("`matte` must be a colour as #rrggbb, not {other}")),
+    let (transparency, matte) = match params.get("background") {
+        None | Some(Value::Null) => (format != "jpg", [1.0; 3]),
+        Some(Value::String(text)) if text == "transparent" => {
+            if format == "jpg" {
+                return Err("jpg has no transparency: give `background` as a colour #rrggbb".to_owned());
+            }
+            (true, [1.0; 3])
+        }
+        Some(Value::String(text)) => {
+            (false, hex_color(text).ok_or_else(|| format!("`background` must be a colour as #rrggbb or \"transparent\", not {text}"))?)
+        }
+        Some(other) => return Err(format!("`background` must be a colour as #rrggbb or \"transparent\", not {other}")),
     };
     Ok(Options { format, mime, quality: quality.round() as u8, lossless, size, transparency, matte })
 }
@@ -176,7 +210,7 @@ pub fn clipboard_document(session: &Session) -> Option<Document> {
     Some(doc)
 }
 
-/// The answer of `file.exportImage`.
+/// The answer of `file.export` without `path`.
 pub fn answer(exported: &Exported, mime: &str, base64: impl Fn(&[u8]) -> String) -> Value {
     json!({ "data": base64(&exported.bytes), "mime": mime, "bytes": exported.bytes.len(), "width": exported.width, "height": exported.height })
 }
@@ -192,24 +226,55 @@ mod tests {
         assert_eq!((o.format, o.mime, o.size, o.transparency, o.quality), ("jpg", "image/jpeg", Some((400, 267)), false, 90));
         let o = options(&json!({"format": "webp", "height": 80, "quality": 55}), 1200, 800).unwrap();
         assert_eq!((o.size, o.quality, o.transparency), (Some((120, 80)), 55, true));
-        assert_eq!(options(&json!({"width": 1200, "height": 800}), 1200, 800).unwrap().size, None);
+        assert_eq!(options(&json!({"format": "png", "width": 1200, "height": 800}), 1200, 800).unwrap().size, None);
+    }
+
+    #[test]
+    fn scale_sizes_both_sides_and_one_is_the_image_s_own_size() {
+        assert_eq!(options(&json!({"format": "png", "scale": 0.5}), 1200, 800).unwrap().size, Some((600, 400)));
+        assert_eq!(options(&json!({"format": "png", "scale": 2}), 1200, 800).unwrap().size, Some((2400, 1600)));
+        assert_eq!(options(&json!({"format": "png", "scale": 1}), 1200, 800).unwrap().size, None);
+        for bad in [json!({"format": "png", "scale": 0}), json!({"format": "png", "scale": 100}), json!({"format": "png", "scale": 0.5, "width": 10})]
+        {
+            assert!(options(&bad, 1200, 800).is_err(), "{bad}");
+        }
     }
 
     #[test]
     fn options_refuse_what_they_cannot_do() {
         for bad in [
+            json!({}),
             json!({"format": "gif"}),
-            json!({"quality": 0}),
-            json!({"quality": "high"}),
-            json!({"width": 0}),
-            json!({"width": 40_000}),
-            json!({"height": -5}),
-            json!({"matte": "red"}),
-            json!({"matte": "#12345"}),
-            json!({"matte": 3}),
+            json!({"format": "jpeg"}),
+            json!({"format": "jpg", "quality": 0}),
+            json!({"format": "jpg", "quality": "high"}),
+            json!({"format": "png", "width": 0}),
+            json!({"format": "png", "width": 40_000}),
+            json!({"format": "png", "height": -5}),
+            json!({"format": "png", "background": "red"}),
+            json!({"format": "png", "background": "#12345"}),
+            json!({"format": "png", "background": 3}),
         ] {
             assert!(options(&bad, 10, 10).is_err(), "{bad}");
         }
-        assert_eq!(options(&json!({"matte": "#ff8000"}), 10, 10).unwrap().matte, [1.0, 128.0 / 255.0, 0.0]);
+        let o = options(&json!({"format": "png", "background": "#ff8000"}), 10, 10).unwrap();
+        assert_eq!((o.transparency, o.matte), (false, [1.0, 128.0 / 255.0, 0.0]));
+        assert!(options(&json!({"format": "webp", "background": "transparent"}), 10, 10).unwrap().transparency);
+    }
+
+    #[test]
+    fn a_parameter_that_does_not_apply_to_the_format_is_refused() {
+        for bad in [
+            json!({"format": "png", "quality": 80}),
+            json!({"format": "tiff", "quality": 80}),
+            json!({"format": "webp", "lossless": true, "quality": 80}),
+            json!({"format": "png", "lossless": true}),
+            json!({"format": "jpg", "lossless": false}),
+            json!({"format": "jpg", "background": "transparent"}),
+        ] {
+            assert!(options(&bad, 10, 10).is_err(), "{bad}");
+        }
+        assert!(options(&json!({"format": "jpg", "quality": 80, "background": "#000000"}), 10, 10).is_ok());
+        assert!(options(&json!({"format": "webp", "lossless": true}), 10, 10).is_ok());
     }
 }

@@ -40,9 +40,10 @@ use kition_photo_engine::{Session, command_specs};
 use kition_photo_geom::Rect;
 use serde_json::{Value, json};
 
-/// Commands whose file parameters the engine reads through lent files (`kition-photo`'s SANDBOXED):
-/// none, the engine reads its own.
-pub const SANDBOXED: &[&str] = &[];
+/// Commands a headless kit (`kition-photo`'s SANDBOXED) lists for the agent although a parameter
+/// names a file: `file.export`, whose `path` the binding itself refuses to anyone but a person in an
+/// ungated native session ([`EXPORT`]); without `path` the bytes come back in the answer.
+pub const SANDBOXED: &[&str] = &[EXPORT];
 
 pub use context::EDITOR_STATE;
 
@@ -128,8 +129,9 @@ impl PhotoDocument {
     /// its call gave of the state it reads, for that call only ([`context`]).
     pub(crate) fn run(&mut self, command: &str, params: Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
         params::check(command, &params)?;
-        if command == EXPORT_IMAGE {
-            return self.export_image(&params);
+        if command == EXPORT {
+            let agent = self.is_agent() || origin.is_some_and(|origin| origin.kind == kition_kit::kdm::OriginKind::Agent);
+            return self.export_command(&params, agent);
         }
         if command == render::RENDER {
             return self.render_view(&params);
@@ -230,17 +232,48 @@ impl PhotoDocument {
     }
 }
 
-/// `file.exportImage {format, quality, width, height, transparency, matte}`: the image flattened to
-/// PNG, JPEG, TIFF or WebP ([`export`]), its bytes in the answer (base64 `data`), for the agent's
-/// `<prefix>_export` (KHP A41) and the editor's Export dialog. The document is unchanged.
-const EXPORT_IMAGE: &str = "file.exportImage";
+/// `file.export {format, path, scale, width, height, quality, lossless, background}` (KitCommon
+/// CM-F1, CM-F2): the image flattened to PNG, JPEG, TIFF or WebP ([`export`]). Without `path` its
+/// bytes are in the answer (base64 `data`), for the agent's `<prefix>_export` (KHP A41) and the
+/// editor's Export dialog; with `path` it is written there. The document is unchanged.
+const EXPORT: &str = "file.export";
+
+/// `file.export`'s parameters, each naming the formats it applies to (KitCommon CM-F3).
+const EXPORT_SCHEMA: &str = r##"{
+"format":{"type":"string","enum":["png","jpg","tiff","webp"],"required":true,"description":"The file format: png, jpg, tiff or webp (the manifest's exports)."},
+"path":{"type":"string","description":"All formats: where to write the file. Absent: the bytes come back in the answer as base64 `data`. Refused for an agent and in a kit whose host owns the files."},
+"scale":{"type":"number","description":"All formats: the size as a factor of the image's own, 1 being its size (0.5 half, 2 double). Not with `width` or `height`."},
+"width":{"type":"integer","minimum":1,"maximum":30000,"description":"All formats: the width in pixels; alone, the height keeps the aspect ratio. Not with `scale`."},
+"height":{"type":"integer","minimum":1,"maximum":30000,"description":"All formats: the height in pixels; alone, the width keeps the aspect ratio. Not with `scale`."},
+"quality":{"type":"integer","minimum":1,"maximum":100,"description":"jpg and lossy webp only: the quality, 1 to 100 (default 90 for jpg, 80 for webp)."},
+"lossless":{"type":"boolean","description":"webp only: lossless instead of `quality` (default false)."},
+"background":{"type":"string","description":"All formats: \"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour #rrggbb they are flattened onto (jpg's default is #ffffff; jpg takes no \"transparent\")."}
+}"##;
 
 impl PhotoDocument {
-    fn export_image(&self, params: &Value) -> Result<Value, String> {
+    /// `file.export` for the local person or the agent (`agent`): the answer of [`export::answer`],
+    /// or, with `path`, the file written there and `{path, mime, bytes, width, height}`.
+    fn export_command(&self, params: &Value, agent: bool) -> Result<Value, String> {
+        let path = match params.get("path") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(path)) if !path.is_empty() => Some(path.as_str()),
+            Some(other) => return Err(context::invalid(format!("`path` must be a file path, not {other}"))),
+        };
+        if path.is_some() && (agent || COMMAND_GATE.get().is_some() || kition_kit::host::hosting().files_only) {
+            return Err(context::disabled(format!(
+                "`{EXPORT}` writes no file by path here: the host writes files. Leave `path` out and the bytes come back"
+            )));
+        }
         let doc = &self.state()?.doc;
         let options = export::options(params, doc.size.width, doc.size.height)?;
         let exported = export::export(doc, &options)?;
-        Ok(export::answer(&exported, options.mime, base64_encode))
+        match path {
+            None => Ok(export::answer(&exported, options.mime, base64_encode)),
+            Some(path) => {
+                write_export(path, &exported.bytes)?;
+                Ok(json!({ "path": path, "mime": options.mime, "bytes": exported.bytes.len(), "width": exported.width, "height": exported.height }))
+            }
+        }
     }
 
     /// The engine's clipboard (what Copy, Copy Merged or Cut took) as PNG `{data, width, height}`,
@@ -288,6 +321,17 @@ pub(crate) fn engine_error(error: kition_photo_engine::EngineError) -> String {
 }
 
 /// Standard base64 with padding.
+/// Writes an export to `path` (a person's native session only: [`PhotoDocument::export_command`]).
+#[cfg(not(target_arch = "wasm32"))]
+fn write_export(path: &str, bytes: &[u8]) -> Result<(), String> {
+    std::fs::write(path, bytes).map_err(|error| format!("cannot write {path}: {error}"))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn write_export(path: &str, _bytes: &[u8]) -> Result<(), String> {
+    Err(format!("cannot write {path}: no file system on the web; leave `path` out and the bytes come back"))
+}
+
 fn base64_encode(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -592,21 +636,19 @@ impl KitDocument for PhotoDocument {
             .collect();
         // The agent's `<prefix>_export` (kit.json `agent.export`): the bytes in the answer, so no
         // path reaches the engine and it runs headless.
-        commands.push(
-            KitCommand {
-                id: EXPORT_IMAGE.to_owned(),
-                title: "Export Image".to_owned(),
-                menu: Some(vec!["File".to_owned(), "Export".to_owned()]),
-                params: Some(
-                    r##"{"format": "png|jpg|tiff|webp"="png", "quality": 1..100? (JPEG, lossy WebP), "lossless": bool=false (WebP), "width": px?, "height": px? (one side keeps the aspect ratio), "transparency": bool=true (off: flattened onto `matte`), "matte": "#rrggbb"="#ffffff"} → {data: base64, mime, bytes, width, height}"##
-                        .to_owned(),
-                ),
-                mutates: false,
-                enabled: self.state().is_ok(),
-                ..Default::default()
-            }
-            .with_kit_schema(),
-        );
+        commands.push(KitCommand {
+            id: EXPORT.to_owned(),
+            title: "Export…".to_owned(),
+            menu: Some(vec!["File".to_owned()]),
+            params: Some(
+                r##"{"format": "png|jpg|tiff|webp", "path": str? (all formats; absent: the bytes in the answer), "scale": number? (all formats; 1 is the image's size), "width": px? (all formats), "height": px? (all formats; one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|"#rrggbb"? (all formats; jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
+                    .to_owned(),
+            ),
+            schema: serde_json::from_str(EXPORT_SCHEMA).ok(),
+            mutates: false,
+            enabled: self.state().is_ok(),
+            ..Default::default()
+        });
         commands.extend(render::commands(self.state().is_ok()));
         described::fill(&mut commands);
         kition_kit::files::declare(&mut commands, files::FILES);
@@ -641,8 +683,8 @@ impl KitDocument for PhotoDocument {
         vec!["png", "jpg", "tiff", "webp"]
     }
 
-    /// The image flattened to `format`, with `file.exportImage`'s options (quality, size,
-    /// transparency, matte; [`export::options`]); the document is unchanged.
+    /// The image flattened to `format`, with `file.export`'s options (quality, size,
+    /// background; [`export::options`]); the document is unchanged.
     fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {
         if !Self::exports().contains(&format) {
             return Err(format!("Photo exports png, jpg, tiff or webp, not {format}"));
@@ -1147,7 +1189,7 @@ mod tests {
             "edit.copy",
             "file.close",
             "file.print",
-            "file.saveACopy",
+            "file.saveCopy",
             "session.inspect",
             "timeline.info",
         ] {

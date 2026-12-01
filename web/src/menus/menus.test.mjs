@@ -117,7 +117,7 @@ test('hides commands that need a local file system or the host', () => {
     'file.saveAs',
     'file.exit',
     'file.revert',
-    'file.saveACopy',
+    'file.saveCopy',
     'file.openAs',
     'file.placeLinked',
     'file.automate.batch',
