@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Select, useKitStore, type ExportOptions } from '@kition/sdk/editor'
+import { DOCUMENT_PRESETS } from '../dialogs/sizes'
 import type { PhotoInfo } from '../photo'
 import { fromBase64 } from './files'
 import { explainError } from './errors'
@@ -66,6 +67,9 @@ export function usePhotoExportOptions({ engine, info, t }: { engine: ExportEngin
         { id: 'layer', label: t('export.scope.layer'), disabled: layer == null, params: () => (layer == null ? {} : { ids: [String(layer)] }) },
       ],
       defaultScope: 'image',
+      sizePresets: Object.entries(DOCUMENT_PRESETS)
+        .filter(([, preset]) => preset.unit === 'pixels')
+        .map(([id, { width, height }]) => ({ id, label: t(`dialog.preset.${id}`), width, height })),
       formatLabels: { png: 'PNG', jpg: 'JPEG', webp: 'WebP', tiff: 'TIFF' },
       fields: (value, scope, fields) => shownFields(value, fields, sizing, nativeSize(scope)),
       extraActions: () => (

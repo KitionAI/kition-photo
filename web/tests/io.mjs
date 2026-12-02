@@ -81,12 +81,15 @@ try {
   const exporting = kit.getByTestId('photo-export-dialog')
   await kit.getByTestId('photo-cmd-file.export').click()
   await exporting.waitFor()
+  const fileName = kit.getByTestId('photo-export-dialog-file-name')
+  step('the suggested export name is the open document’s stem', await fileName.inputValue() === 'Sample')
   const preview = kit.getByTestId('photo-export-preview')
   const pressed = (format) => kit.getByTestId(`photo-export-dialog-format-${format}`).getAttribute('aria-pressed')
   await until(async () => (await preview.getAttribute('data-width')) === String(size.width))
   const facts = async () => (await kit.getByTestId('photo-export-dialog-facts').textContent()) ?? ''
-  await until(async () => Number(await preview.getAttribute('data-bytes')) > 0 && /\d/.test(await facts()))
-  step('Export… opens on PNG at the image’s size, previewing the file and its size', (await pressed('png')) === 'true' && Number(await preview.getAttribute('data-bytes')) > 0, await facts())
+  const hasByteSize = async () => /\d(?:\.\d+)? (?:B|KB|MB|GB)\b/.test(await facts())
+  await until(async () => Number(await preview.getAttribute('data-bytes')) > 0 && await hasByteSize())
+  step('Export… opens on PNG at the image’s size, previewing the file and its size', (await pressed('png')) === 'true' && Number(await preview.getAttribute('data-bytes')) > 0 && await hasByteSize(), await facts())
   // JPEG at 0.5×: both sides follow the scale, and the preview is that file.
   await kit.getByTestId('photo-export-dialog-format-jpg').click()
   // The scale row's Custom segment, then its factor (the segment and the field share a test id prefix).
@@ -130,7 +133,7 @@ try {
   const again = (await pressed('webp')) === 'true' && (await scalePressed('2')) === 'true'
   await kit.getByTestId('photo-export-dialog-cancel').click()
   await exporting.waitFor({ state: 'detached' })
-  step('File › Export… opens again with the last values', again && (await exporting.count()) === 0, JSON.stringify({ webp: await pressed('webp').catch(() => null) }))
+  step('File › Export… opens again with the last values', again && (await exporting.count()) === 0)
 
   // Pixel dimensions and scale are alternative inputs to the same export command.
   const openExport = async () => {
@@ -176,6 +179,40 @@ try {
   step('clearing the width restores the original dimensions', await previewAt(size.width, size.height))
   const fullPng = await saveExport('^Sample.*\\.png$')
   step('export writes the whole image as a PNG', fullPng?.head[0] === 0x89 && fullPng.head[1] === 0x50 && fullPng.width === size.width && fullPng.height === size.height && (await exporting.count()) === 0)
+
+  await openExport()
+  await sizing.selectOption('size')
+  const preset = kit.getByTestId('photo-export-dialog-field-size-preset')
+  await preset.selectOption('default')
+  step('the default photo preset fills both pixel dimensions', await pixelInput('size-width').inputValue() === '1920' && await pixelInput('size-height').inputValue() === '1080')
+  await enterPixels('size-width', '320')
+  step('a linked edit uses the preset’s proportions and selects Custom', await preset.inputValue() === '' && await previewAt(320, 180))
+  await kit.getByTestId('photo-export-dialog-field-size-link').click()
+  await preset.selectOption('square')
+  await enterPixels('size-height', '200')
+  step('selecting a preset preserves unlinked editing', await preset.inputValue() === '' && await previewAt(1080, 200))
+  await preset.selectOption('square')
+  await fileName.fill('Square proof')
+  const transparent = kit.getByTestId('photo-export-dialog-field-background-transparent')
+  const swatch = kit.getByTestId('photo-export-dialog-field-background')
+  // Make transparency an explicit choice, so switching to JPEG must discard it.
+  if (await swatch.isDisabled()) await transparent.click()
+  await transparent.click()
+  await kit.getByTestId('photo-export-dialog-format-jpg').click()
+  step('JPEG resets the transparent background to white', await transparent.count() === 0 && await swatch.isEnabled() && await swatch.inputValue() === '#ffffff')
+  const square = await saveExport('^Square proof\\.jpg$')
+  step('the host writes the typed name with the selected format and both preset dimensions', square?.head[0] === 0xff && square.head[1] === 0xd8 && square.width === 1080 && square.height === 1080)
+
+  await openExport()
+  await sizing.selectOption('scale')
+  await kit.getByTestId('photo-export-dialog-format-webp').click()
+  await kit.locator('button[data-testid="photo-export-dialog-field-scale-custom"]').click()
+  await custom.fill('0.5')
+  await custom.press('Tab')
+  await fileName.fill('Half size')
+  const halfPreview = await previewAt(half.width, half.height)
+  const halfWebp = await saveExport('^Half size\\.webp$')
+  step('a custom half-scale export writes a half-size WebP', halfPreview && halfWebp != null && String.fromCharCode(...halfWebp.head.slice(0, 4), ...halfWebp.head.slice(8, 12)) === 'RIFFWEBP' && (halfWebp.width === null || (halfWebp.width === half.width && halfWebp.height === half.height)))
 
   // An image on the clipboard pastes as a new pixel layer, in the middle of the view, in one step.
   await kit.getByTestId('photo-workspace').focus()

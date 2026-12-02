@@ -3,7 +3,7 @@ import { KitEngine, PreviewDialog, toast, useKitEditor } from '@kition/sdk/edito
 import { engineManifest } from '../engine'
 import { ChoiceRow, NumberRow, TextRow } from './controls'
 import { DIALOG_BUTTONS, DIALOG_TEST_ID, useDialogPlace } from './DialogFrame'
-import { DOCUMENT_UNITS, fromPixels, roundIn, side, toPixels, unitDecimals, type LengthUnit } from './sizes'
+import { DOCUMENT_PRESETS, DOCUMENT_UNITS, fromPixels, roundIn, side, toPixels, unitDecimals, type LengthUnit } from './sizes'
 
 /**
  * File › New… (New Document): a name, a preset or a size in a unit, the resolution and
@@ -12,15 +12,7 @@ import { DOCUMENT_UNITS, fromPixels, roundIn, side, toPixels, unitDecimals, type
  * the workspace.
  */
 
-const PRESETS = {
-  default: { width: 1920, height: 1080, resolution: 72, unit: 'pixels' },
-  square: { width: 1080, height: 1080, resolution: 72, unit: 'pixels' },
-  uhd: { width: 3840, height: 2160, resolution: 72, unit: 'pixels' },
-  web: { width: 1366, height: 768, resolution: 72, unit: 'pixels' },
-  a4: { width: 2480, height: 3508, resolution: 300, unit: 'millimeters' },
-  letter: { width: 2550, height: 3300, resolution: 300, unit: 'inches' },
-} as const satisfies Record<string, { width: number; height: number; resolution: number; unit: LengthUnit }>
-type Preset = keyof typeof PRESETS | 'custom'
+type Preset = keyof typeof DOCUMENT_PRESETS | 'custom'
 
 const BACKGROUNDS = ['white', 'black', 'background', 'transparent'] as const
 type Background = (typeof BACKGROUNDS)[number]
@@ -36,9 +28,9 @@ export function NewDocumentDialog({ colors, onClose }: { colors: { foreground: s
   const [name, setName] = useState(() => t('dialog.untitled'))
   const [preset, setPreset] = useState<Preset>('default')
   const [unit, setUnit] = useState<LengthUnit>('pixels')
-  const [width, setWidth] = useState<number>(PRESETS.default.width)
-  const [height, setHeight] = useState<number>(PRESETS.default.height)
-  const [resolution, setResolution] = useState<number>(PRESETS.default.resolution)
+  const [width, setWidth] = useState<number>(DOCUMENT_PRESETS.default.width)
+  const [height, setHeight] = useState<number>(DOCUMENT_PRESETS.default.height)
+  const [resolution, setResolution] = useState<number>(DOCUMENT_PRESETS.default.resolution)
   const [background, setBackground] = useState<Background>('white')
   const wide = side(width)
   const high = side(height)
@@ -46,7 +38,7 @@ export function NewDocumentDialog({ colors, onClose }: { colors: { foreground: s
   const choose = (next: Preset) => {
     setPreset(next)
     if (next === 'custom') return
-    const values = PRESETS[next]
+    const values = DOCUMENT_PRESETS[next]
     setWidth(values.width)
     setHeight(values.height)
     setResolution(values.resolution)
@@ -87,7 +79,7 @@ export function NewDocumentDialog({ colors, onClose }: { colors: { foreground: s
     <PreviewDialog position={place.position} onMove={place.onMove} title={t('dialog.newDocument')} okLabel={t('dialog.create')} okDisabled={!valid} onOk={async () => { await create(); onClose() }} onCancel={onClose} ids={DIALOG_BUTTONS} testId={DIALOG_TEST_ID}>
       <div className="photo-dialog photo-dialog-fields" data-command="kit:file.newDocument">
         <TextRow label={t('dialog.name')} value={name} onChange={setName} testId="photo-dialog-name" />
-        <ChoiceRow label={t('dialog.preset')} value={preset} choices={[...(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((key) => [key, t(`dialog.preset.${key}`)] as const), ['custom', t('dialog.preset.custom')] as const]} onChange={choose} testId="photo-dialog-preset" />
+        <ChoiceRow label={t('dialog.preset')} value={preset} choices={[...(Object.keys(DOCUMENT_PRESETS) as (keyof typeof DOCUMENT_PRESETS)[]).map((key) => [key, t(`dialog.preset.${key}`)] as const), ['custom', t('dialog.preset.custom')] as const]} onChange={choose} testId="photo-dialog-preset" />
         <ChoiceRow label={t('dialog.units')} value={unit} choices={DOCUMENT_UNITS.map((item) => [item, unitLabel(item)] as const)} onChange={setUnit} testId="photo-dialog-unit" />
         <NumberRow label={t('dialog.width')} value={shown(width)} min={0} max={1_000_000} decimals={unitDecimals(unit)} unit={unitLabel(unit)} onChange={setSide(setWidth)} testId="photo-dialog-width" />
         <NumberRow label={t('dialog.height')} value={shown(height)} min={0} max={1_000_000} decimals={unitDecimals(unit)} unit={unitLabel(unit)} onChange={setSide(setHeight)} testId="photo-dialog-height" />

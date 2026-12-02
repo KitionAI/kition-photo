@@ -6,6 +6,16 @@
 
 export type LengthUnit = 'pixels' | 'percent' | 'inches' | 'centimeters' | 'millimeters' | 'points'
 
+/** New Document presets. Width and height are in pixels for every display unit. */
+export const DOCUMENT_PRESETS = {
+  default: { width: 1920, height: 1080, resolution: 72, unit: 'pixels' },
+  square: { width: 1080, height: 1080, resolution: 72, unit: 'pixels' },
+  uhd: { width: 3840, height: 2160, resolution: 72, unit: 'pixels' },
+  web: { width: 1366, height: 768, resolution: 72, unit: 'pixels' },
+  a4: { width: 2480, height: 3508, resolution: 300, unit: 'millimeters' },
+  letter: { width: 2550, height: 3300, resolution: 300, unit: 'inches' },
+} as const satisfies Record<string, { width: number; height: number; resolution: number; unit: LengthUnit }>
+
 /** The units each dialog offers, in order. */
 export const IMAGE_UNITS: readonly LengthUnit[] = ['pixels', 'percent', 'inches', 'centimeters', 'millimeters', 'points']
 export const DOCUMENT_UNITS: readonly LengthUnit[] = ['pixels', 'inches', 'centimeters', 'millimeters', 'points']
