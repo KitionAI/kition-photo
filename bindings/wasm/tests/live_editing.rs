@@ -1,0 +1,127 @@
+use kition_kit::KitDocument;
+use kition_kit::kdm::live_port::LiveRequest;
+use kition_photo_kit::PhotoDocument;
+use serde_json::{Value, json};
+
+const FILE: &str = "live.kphoto";
+
+fn apply(doc: &mut PhotoDocument, request: LiveRequest) {
+    request.through(|key| doc.import_changes(key), str::to_owned).unwrap();
+}
+
+fn export(doc: &mut PhotoDocument) -> Vec<u8> {
+    LiveRequest::Export.through(|key| doc.export_changes(key), str::to_owned).unwrap()
+}
+
+fn reopen(doc: &mut PhotoDocument, seq: u64) -> PhotoDocument {
+    let file = doc.save(Some(FILE)).unwrap();
+    let snapshot = doc.snapshot().unwrap();
+    let version = doc.version().unwrap();
+    let mut cold = PhotoDocument::open_with_replica(FILE, &file, &snapshot, &doc.blobs().unwrap()).unwrap();
+    assert_eq!(cold.version().unwrap(), version, "opening a checkpoint wrote a transaction");
+    assert_eq!(cold.snapshot().unwrap(), snapshot);
+    apply(&mut cold, LiveRequest::Start(seq));
+    assert!(export(&mut cold).is_empty());
+    assert_eq!(cold.save(Some(FILE)).unwrap(), file);
+    cold
+}
+
+fn submit(docs: &mut [PhotoDocument], author: usize, seq: &mut u64) {
+    let bytes = export(&mut docs[author]);
+    assert!(!bytes.is_empty());
+    let blobs = docs[author].blobs().unwrap();
+    *seq += 1;
+    for (i, doc) in docs.iter_mut().enumerate() {
+        if i == author {
+            apply(doc, LiveRequest::Accept(*seq, bytes.clone()));
+        } else {
+            doc.add_blobs(&blobs).unwrap();
+            apply(doc, LiveRequest::Receive(*seq, bytes.clone(), None));
+        }
+    }
+}
+
+fn active(doc: &PhotoDocument) -> u64 {
+    doc.inspect().unwrap()["activeLayer"].as_u64().unwrap()
+}
+
+fn command(doc: &mut PhotoDocument, id: &str, params: Value) -> Value {
+    doc.execute(id, params).unwrap()
+}
+
+#[test]
+fn live_editing_writers_undo_checkpoint_and_soak() {
+    let mut seed = PhotoDocument::create(FILE, 64, 48).unwrap();
+    command(&mut seed, "layer.new.layer", json!({"name":"Ink"}));
+    let ink = active(&seed);
+    command(&mut seed, "text.add", json!({"text":"ab","x":4,"y":20,"size":12}));
+    let label = active(&seed);
+    let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
+    let mut seq = 0;
+    command(&mut docs[0], "layer.setProps", json!({"layer":ink,"name":"Blue"}));
+    command(&mut docs[1], "layer.setProps", json!({"layer":label,"opacity":0.5}));
+    let batch = export(&mut docs[0]);
+    let touched = LiveRequest::TouchedObjects(vec![batch]).through(|key| seed.export_changes(key), str::to_owned).unwrap();
+    let objects: Vec<Vec<String>> = serde_json::from_slice(&touched).unwrap();
+    assert!(objects[0].contains(&seed.layer_object_ids()[ink.to_string()].as_str().unwrap().to_owned()));
+    submit(&mut docs, 0, &mut seq);
+    submit(&mut docs, 1, &mut seq);
+    let layers = docs[0].inspect().unwrap()["layers"].as_array().unwrap().clone();
+    assert!(layers.iter().any(|l| l["name"] == "Blue"));
+    assert!(layers.iter().any(|l| l["id"] == label && l["opacity"] == 0.5));
+    let late = reopen(&mut docs[0], seq);
+    docs.push(late);
+    command(&mut docs[0], "text.edit", json!({"layer":label,"text":"a猫b"}));
+    command(&mut docs[1], "text.edit", json!({"layer":label,"text":"a🌿b"}));
+    submit(&mut docs, 0, &mut seq);
+    submit(&mut docs, 1, &mut seq);
+    for doc in &mut docs {
+        assert_eq!(command(doc, "text.info", json!({"layer":label}))["text"], "a猫🌿b");
+    }
+    assert!(docs[0].undo().unwrap().0);
+    submit(&mut docs, 0, &mut seq);
+    assert_eq!(command(&mut docs[2], "text.info", json!({"layer":label}))["text"], "a🌿b");
+
+    let mut random = 427u32;
+    for round in 0..48 {
+        random = random.wrapping_mul(1664525).wrapping_add(1013904223);
+        let first = random as usize % 3;
+        let second = (first + 1) % 3;
+        command(&mut docs[first], "layer.setProps", json!({"layer":ink,"name":format!("ink-{round}")}));
+        command(&mut docs[second], "layer.setProps", json!({"layer":label,"opacity":(1 + round % 20) as f64 / 21.0}));
+        submit(&mut docs, first, &mut seq);
+        submit(&mut docs, second, &mut seq);
+    }
+    let snapshot = docs[0].snapshot().unwrap();
+    for doc in &mut docs {
+        assert_eq!(doc.snapshot().unwrap(), snapshot);
+        assert_eq!(reopen(doc, seq).snapshot().unwrap(), snapshot);
+    }
+}
+
+#[test]
+fn live_editing_acknowledgement_preserves_view_and_group_undo_keeps_peer_pixels() {
+    let mut seed = PhotoDocument::create(FILE, 64, 48).unwrap();
+    command(&mut seed, "layer.new.layer", json!({"name":"Ink"}));
+    let ink = active(&seed);
+    command(&mut seed, "layer.new.layer", json!({"name":"Sky"}));
+    let sky = active(&seed);
+    let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
+    let mut seq = 0;
+    command(&mut docs[0], "select.rect", json!({"x":2,"y":3,"width":16,"height":19}));
+    command(&mut docs[0], "layer.groupLayers", json!({"layer":ink,"name":"Group"}));
+    command(&mut docs[1], "paint.stroke", json!({"layer":sky,"size":4,"points":[[10,10,1],[20,20,1]],"color":"#ff0033"}));
+    let revision = docs[1].revision();
+    submit(&mut docs, 1, &mut seq);
+    assert_eq!(docs[1].revision(), revision, "an acknowledgement is not an edit");
+    assert_eq!(docs[0].inspect().unwrap()["selectionBounds"], json!([2, 3, 16, 19]));
+    submit(&mut docs, 0, &mut seq);
+    assert!(docs[0].undo().unwrap().0);
+    submit(&mut docs, 0, &mut seq);
+    for doc in &mut docs {
+        let state = doc.inspect().unwrap();
+        assert!(state["layers"].as_array().unwrap().iter().any(|layer| layer["id"] == ink));
+        assert!(!state["layers"].as_array().unwrap().iter().any(|layer| layer["name"] == "Group"));
+        assert_eq!(&doc.render_area(15, 15, 16, 16, 1, 1).unwrap()[..3], &[255, 0, 51]);
+    }
+}
