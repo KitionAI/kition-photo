@@ -624,6 +624,11 @@ const STAGE5_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
 
 /** Export, the File menu, the system clipboard, dropped files, long commands, and the engine's errors. [key, English, Chinese] */
 const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
+  ['export.sizing', 'Size by', '尺寸设置'],
+  ['export.sizing.scale', 'Scale', '缩放比例'],
+  ['export.sizing.size', 'Width × height', '宽 × 高'],
+  ['export.sizing.width', 'Width', '宽度'],
+  ['export.sizing.height', 'Height', '高度'],
   ['export.preview', 'Preview', '预览'],
   ['export.scope.image', 'Image', '图像'],
   ['export.scope.layer', 'Selected Layer', '所选图层'],

@@ -87,8 +87,7 @@ try {
   const facts = async () => (await kit.getByTestId('photo-export-dialog-facts').textContent()) ?? ''
   await until(async () => Number(await preview.getAttribute('data-bytes')) > 0 && /\d/.test(await facts()))
   step('Export… opens on PNG at the image’s size, previewing the file and its size', (await pressed('png')) === 'true' && Number(await preview.getAttribute('data-bytes')) > 0, await facts())
-  // JPEG at 0.5×: both sides follow the scale, and the preview is that file. (The pixel width is
-  // file.export's `width` for agents; the dialog sizes by its scale row.)
+  // JPEG at 0.5×: both sides follow the scale, and the preview is that file.
   await kit.getByTestId('photo-export-dialog-format-jpg').click()
   // The scale row's Custom segment, then its factor (the segment and the field share a test id prefix).
   await kit.locator('button[data-testid="photo-export-dialog-field-scale-custom"]').click()
@@ -132,6 +131,51 @@ try {
   await kit.getByTestId('photo-export-dialog-cancel').click()
   await exporting.waitFor({ state: 'detached' })
   step('File › Export… opens again with the last values', again && (await exporting.count()) === 0, JSON.stringify({ webp: await pressed('webp').catch(() => null) }))
+
+  // Pixel dimensions and scale are alternative inputs to the same export command.
+  const openExport = async () => {
+    await kit.getByTestId('photo-menu-File').click()
+    await kit.getByTestId('photo-cmd-file.export').click()
+    await exporting.waitFor()
+  }
+  const saveExport = async (pattern) => {
+    const existing = await filesNamed(pattern)
+    await kit.getByTestId('photo-export-dialog-export').click()
+    await exporting.waitFor({ state: 'detached' })
+    await until(async () => (await filesNamed(pattern)).length > existing.length)
+    const file = (await filesNamed(pattern)).find((name) => !existing.includes(name))
+    return file ? written(file) : null
+  }
+  const sizing = kit.getByTestId('photo-export-sizing')
+  const pixelInput = (field) => kit.getByTestId(`photo-export-dialog-field-${field}-input`)
+  const enterPixels = async (field, pixels) => {
+    await pixelInput(field).fill(pixels)
+    await pixelInput(field).press('Tab')
+  }
+  const previewAt = (width, height) => until(async () => Number(await preview.getAttribute('data-width')) === width && Number(await preview.getAttribute('data-height')) === height)
+
+  await openExport()
+  await kit.getByTestId('photo-export-dialog-format-jpg').click()
+  await sizing.selectOption('size')
+  await enterPixels('size-width', '300')
+  const height = Math.round(300 * size.height / size.width)
+  const linked = await previewAt(300, height)
+  const bytesAt300 = Number(await preview.getAttribute('data-bytes'))
+  step('a linked width sets the height and previews the 300-pixel JPEG', linked && Number(await pixelInput('size-height').inputValue()) === height && bytesAt300 > 0)
+  const at300 = await saveExport('^Sample.*\\.jpg$')
+  step('the 300-pixel JPEG beside the document matches the preview', at300?.head[0] === 0xff && at300.head[1] === 0xd8 && at300.width === 300 && at300.height === height && at300.length === bytesAt300)
+
+  await openExport()
+  await kit.getByTestId('photo-export-dialog-field-size-link').click()
+  await enterPixels('size-height', '100')
+  step('unlinking the height keeps the width', await previewAt(300, 100))
+  await kit.getByTestId('photo-export-dialog-format-png').click()
+  await sizing.selectOption('width')
+  step('width alone restores the image proportions', await previewAt(300, height))
+  await enterPixels('width', '')
+  step('clearing the width restores the original dimensions', await previewAt(size.width, size.height))
+  const fullPng = await saveExport('^Sample.*\\.png$')
+  step('export writes the whole image as a PNG', fullPng?.head[0] === 0x89 && fullPng.head[1] === 0x50 && fullPng.width === size.width && fullPng.height === size.height && (await exporting.count()) === 0)
 
   // An image on the clipboard pastes as a new pixel layer, in the middle of the view, in one step.
   await kit.getByTestId('photo-workspace').focus()

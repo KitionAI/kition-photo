@@ -677,7 +677,7 @@ features:
     priority: P1
     status: has
     commands: [file.export, file.saveCopy, file.properties]
-    paths: [kit.json, bindings/wasm/src/lib.rs, bindings/wasm/src/export.rs, crates/engine/engine/src/file_cmds.rs, web/src/main.tsx, web/src/App.tsx, web/src/io/exportOptions.tsx, web/src/io/exportParams.ts, web/src/menus/photoMenus.tsx, web/src/menus/shortcuts.ts, web/tests/common.mjs]
+    paths: [kit.json, bindings/wasm/src/lib.rs, bindings/wasm/src/export.rs, crates/engine/engine/src/file_cmds.rs, web/src/main.tsx, web/src/App.tsx, web/src/io/exportOptions.tsx, web/src/io/exportParams.ts, web/src/menus/photoMenus.tsx, web/src/menus/shortcuts.tsx, web/tests/common.mjs]
     cases: [photo.platform.common/editor, photo.platform.common/commands]
     since: "2026-12-01"
   - id: photo.editor.display-modes

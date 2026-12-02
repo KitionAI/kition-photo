@@ -12,7 +12,7 @@ test('Export sends the format alone at first, and asks the engine for nothing el
   assert.deepEqual(previewParams({ format: 'png' }, 'image', 7), { format: 'png' })
 })
 
-test('the scale row sizes the export; the pixel size is left to agents', () => {
+test('scale sizing uses the scale and omits pixel dimensions', () => {
   assert.deepEqual(previewParams({ format: 'png', scale: 0.5 }, 'image', null), { format: 'png', scale: 0.5 })
   assert.deepEqual(previewParams({ format: 'png', scale: 2, width: 300 }, 'image', null), { format: 'png', scale: 2 })
   const made = [{ name: 'scale', kind: 'scale', label: 'Scale' }, { name: 'width', kind: 'number', label: 'Width' }, { name: 'height', kind: 'number', label: 'Height' }, { name: 'quality', kind: 'slider', label: 'Quality' }, { name: 'background', kind: 'color', label: 'Background' }]

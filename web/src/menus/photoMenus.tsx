@@ -1,5 +1,5 @@
-import { useLayoutEffect, type KeyboardEvent, type RefObject } from 'react'
-import { catalogTabs, fileTab, shortcutMatches, useKitEditor, useUi, type FileMenuRow, type FrameTab, type KitCommand, type KitEditor, type MenuAction, type MenuRow, type Phrases } from '@kition/sdk/editor'
+import { useImperativeHandle, useLayoutEffect, type KeyboardEvent, type RefObject } from 'react'
+import { catalogTabs, fileTab, shortcutMatches, useFrameShortcuts, useKitEditor, useUi, type FileMenuRow, type FrameTab, type KitCommand, type KitEditor, type MenuAction, type MenuRow, type Phrases } from '@kition/sdk/editor'
 import { PHOTO_MENUS } from './catalog'
 import { PhotoMenuRibbon } from './PhotoMenuRibbon'
 import { isHiddenCommand, isHiddenInMenus } from './hidden'
@@ -77,7 +77,7 @@ export function photoFileRows(phrase: Phrases): FileMenuRow[] {
  * editor offers (New…, Open…, Save, Save As…), at the top.
  */
 export function photoFileTab(editor: Pick<KitEditor, 'byId' | 'host' | 't'>, { phrase, onKitCommand, onCommand, before }: { phrase: Phrases; onKitCommand: (command: string) => void; onCommand: (command: string) => void; before?: readonly MenuAction[] }): FrameTab {
-  return fileTab(editor, { own: photoFileRows(phrase), hidden: isHiddenInMenus, onKitCommand, onCommand, ...(before ? { before } : {}) })
+  return fileTab(editor, { own: photoFileRows(phrase), hidden: (row: string | MenuRow) => isHiddenCommand(typeof row === 'string' ? row : row.command), onKitCommand, onCommand, ...(before ? { before } : {}) })
 }
 
 /**
@@ -88,8 +88,10 @@ export function photoFileTab(editor: Pick<KitEditor, 'byId' | 'host' | 't'>, { p
  * All) are the shell's to skip (`hiddenCommands`), so a host button can still take them. It draws
  * nothing; it sits inside the editor provider for the editor's state.
  */
-export function PhotoMenuKeys({ onKitCommand, keys, dialogs }: { onKitCommand: (command: string) => void; keys: RefObject<MenuKeys | null>; dialogs: Dialogs }) {
+export function PhotoMenuKeys({ onKitCommand, keys, dialogs, showShortcuts }: { showShortcuts: RefObject<(() => void) | null>; onKitCommand: (command: string) => void; keys: RefObject<MenuKeys | null>; dialogs: Dialogs }) {
   const { byId, commands, enabled, run } = useKitEditor()
+  const shortcuts = useFrameShortcuts()
+  useImperativeHandle(showShortcuts, () => () => shortcuts?.show(), [shortcuts])
   const ui = useUi()
   useLayoutEffect(() => {
     keys.current = (event) => {

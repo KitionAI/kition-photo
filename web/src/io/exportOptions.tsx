@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ExportOptions } from '@kition/sdk/editor'
+import { Select, useKitStore, type ExportOptions } from '@kition/sdk/editor'
+import type { PhotoInfo } from '../photo'
 import { fromBase64 } from './files'
 import { explainError } from './errors'
-import { previewParams, shownFields } from './exportParams'
+import { previewParams, shownFields, type Sizing } from './exportParams'
 
 /** How long the preview waits for the values to settle before it asks the engine. */
 const PREVIEW_MS = 250
-
-/**
- * File › Export… (KitCommon CM-F): the editor frame's export dialog over `file.export`, given
- * Photo's scopes (the image, or the selected layer alone: `ids`), its fields (the scale row for the
- * size; `background` without "transparent" for JPEG), and a preview: the exported file itself, with its pixel size and its bytes, made by the
- * engine a moment after the values settle.
- */
 
 /** The engine of the open document, as the editor's session holds it. */
 type ExportEngine = { execute: (command: string, params?: Record<string, unknown>) => Promise<string> } | null | undefined
@@ -21,7 +15,12 @@ type ExportEngine = { execute: (command: string, params?: Record<string, unknown
 type Made = { key: string; url: string; width: number; height: number; bytes: number } | { key: string; error: string }
 
 /** Photo's export dialog options for the frame (`exportOptions`), with the selected layer's id. */
-export function usePhotoExportOptions({ engine, layer, t }: { engine: ExportEngine; layer: number | null; t: (key: string, values?: Record<string, string | number>) => string }): ExportOptions {
+export function usePhotoExportOptions({ engine, info, t }: { engine: ExportEngine; info: PhotoInfo | null; t: (key: string, values?: Record<string, string | number>) => string }): ExportOptions {
+  const layer = info?.activeLayer ?? null
+  const [sizing, setSizing] = useKitStore<Sizing>('kit.photo', 'exportSizing', {
+    initial: 'scale',
+    validate: (raw) => raw === 'scale' || raw === 'size' || raw === 'width' || raw === 'height' ? raw : undefined,
+  })
   const [made, setMade] = useState<Made | null>(null)
   const wanted = useRef<string | null>(null)
   const timer = useRef<number | null>(null)
@@ -54,6 +53,13 @@ export function usePhotoExportOptions({ engine, layer, t }: { engine: ExportEngi
           })
       }, PREVIEW_MS)
     }
+    const nativeSize = (scope: string | undefined) => {
+      if (scope === 'layer') {
+        const bounds = info?.activeBounds
+        return bounds ? { width: bounds.x1 - bounds.x0, height: bounds.y1 - bounds.y0 } : undefined
+      }
+      return info ? { width: info.width, height: info.height } : undefined
+    }
     return {
       scopes: [
         { id: 'image', label: t('export.scope.image') },
@@ -61,9 +67,14 @@ export function usePhotoExportOptions({ engine, layer, t }: { engine: ExportEngi
       ],
       defaultScope: 'image',
       formatLabels: { png: 'PNG', jpg: 'JPEG', webp: 'WebP', tiff: 'TIFF' },
-      fields: (value, _scope, fields) => shownFields(value, fields),
+      fields: (value, scope, fields) => shownFields(value, fields, sizing, nativeSize(scope)),
+      extraActions: () => (
+        <Select aria-label={t('export.sizing')} value={sizing} onChange={(event) => setSizing(event.target.value as Sizing)} data-testid="photo-export-sizing">
+          {(['scale', 'size', 'width', 'height'] as const).map((mode) => <option key={mode} value={mode}>{t(`export.sizing.${mode}`)}</option>)}
+        </Select>
+      ),
       preview: (value, scope) => {
-        const params = previewParams(value, scope, layer)
+        const params = previewParams(value, scope, layer, sizing, nativeSize(scope))
         const key = JSON.stringify(params)
         if (made?.key === key) {
           if ('error' in made) return { content: null, error: made.error }
@@ -79,5 +90,5 @@ export function usePhotoExportOptions({ engine, layer, t }: { engine: ExportEngi
         return { content: shown, pending: true }
       },
     }
-  }, [layer, made, t])
+  }, [info, layer, made, setSizing, sizing, t])
 }
