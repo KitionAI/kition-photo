@@ -126,9 +126,9 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
           strokeEnd = lastPoint()
           // Effects on this layer, its group or a clipped layer can extend beyond the brush tip.
           const damage = env.hasLayerEffects ? null : strokeArea(points, size)
-          if (!live) return void env.run(command, { points, ...params }, damage)
+          if (!live) return env.run(command, { points, ...params }, damage)
           // The seed the preview drew its jitter with goes to the commit, so the release changes nothing on screen.
-          void live.settled
+          return live.settled
             .then((added) => env.run(command, { points, ...params, ...added }, damage))
             .then((ran) => live.close(ran), () => live.close(false))
         },

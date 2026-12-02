@@ -98,6 +98,17 @@ impl PhotoDocument {
     /// Imports a peer's (or stored) changes; add their blobs first with
     /// [`PhotoDocument::add_blobs`]. Answers what went stale on screen.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
+        use kition_kit::kdm::live_port::LiveRequest;
+        if let Some(request) = LiveRequest::from_import(bytes) {
+            let receive = matches!(request, LiveRequest::Receive(..));
+            let person = receive.then(|| self.take_editor_state());
+            let damage = self.session.apply_live(request).map_err(|e| e.to_string())?;
+            self.received_view = person;
+            if receive {
+                self.follow_live_stroke();
+            }
+            return Ok(damage);
+        }
         self.session.import_changes(bytes).map_err(|error| error.to_string())
     }
 
@@ -264,6 +275,49 @@ impl PhotoDocument {
             }
         }
         Value::Object(out)
+    }
+
+    /// Object identity and ownership for leases, presence and history outlines. Tool IDs
+    /// address the local command API. Only replica IDs cross the host connection.
+    pub fn collaboration_scene(&mut self) -> Result<Value, String> {
+        self.session.version().map_err(|err| err.to_string())?;
+        let state = self.state()?;
+        let kdm = state.kdm().ok_or("missing replica")?;
+        let replica = kdm.replica();
+        let root = replica.root_id().ok_or("missing image")?;
+        let mut layers = Vec::new();
+        let mut parents = Vec::new();
+        for (_, depth, layer) in state.doc.walk() {
+            let id = kdm.model().ids().object(layer.id).ok_or("layer has no replica object")?;
+            parents.truncate(depth);
+            let parent = parents.last().unwrap_or(&root);
+            layers.push(json!({
+                "local": layer.id.0, "id": id.as_str(), "parent": parent.as_str(),
+                "group": layer.children().is_some(),
+                "mask": replica.get(id, "mask").map_err(|e| e.to_string())?,
+                "text": replica.get(id, "text").map_err(|e| e.to_string())?,
+                "styles": replica.list(id, "styles").map_err(|e| e.to_string())?.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "frames": replica.list(id, "frames").map_err(|e| e.to_string())?.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "link": layer.link_group,
+            }));
+            parents.push(id.clone());
+        }
+        let mut lists = serde_json::Map::new();
+        for field in ["channels", "notes", "comps", "paths", "patterns"] {
+            let mut entries = Vec::new();
+            for id in replica.list(&root, field).map_err(|e| e.to_string())? {
+                entries.push(json!({
+                    "id":id.as_str(), "surface":replica.get(&id, "surface").ok(),
+                    "key":replica.get(&id, "key").ok(), "number":replica.get(&id, "number").ok(),
+                    "name":replica.get(&id, "name").ok(), "position":replica.get(&id, "position").ok()
+                }));
+            }
+            lists.insert(field.into(), Value::Array(entries));
+        }
+        Ok(json!({ "root": root.as_str(), "layers": layers, "lists":lists,
+            "active":state.active_layer.map(|l| l.0), "selected":state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(),
+            "frame":state.doc.timeline.as_ref().map_or(0, |t| t.current)
+        }))
     }
 
     /// The active document's KDM identity, `None` before it has made a replica (it makes one

@@ -138,6 +138,11 @@
       "returns": "Uint8Array",
       "description": "The Navigator panel's image of the whole composite, its longer side max (1-1024) but never more than the image's own, rendered reduced from a downsampled copy where that is faithful: [width u32 LE][height u32 LE] then width x height straight RGBA."
     },
+    "collaborationScene": {
+      "params": [],
+      "returns": "string",
+      "description": "The image, layer tree, owned surfaces and text fields, ordered resource IDs and current tool targets used for collaboration geometry and leases."
+    },
     "layerObjectIds": {
       "params": [],
       "returns": "string",
@@ -217,11 +222,12 @@
     ]
   },
   "collaboration": {
-    "merge": [
-      "raster"
-    ],
     "leases": [
-      "layer:{objectId}"
+      "layer:{objectId}",
+      "surface:{objectId}",
+      "object:{objectId}",
+      "order:{objectId}:{field}",
+      "*"
     ],
     "serverValidation": false
   },

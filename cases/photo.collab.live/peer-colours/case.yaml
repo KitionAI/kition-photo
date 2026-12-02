@@ -1,0 +1,12 @@
+format: 1
+id: photo.collab.live/peer-colours
+feature: photo.collab.live
+intent: The host sees peer colours, clean lease refusals, uninterrupted canvas and text input and a silent checkpoint reopen.
+layer: gate
+source: { kind: synthetic, from: web/tests/scenarios/live-editing.spec.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, live-editing.spec.mjs] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-02"

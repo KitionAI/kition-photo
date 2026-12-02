@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useKitEditor, type PreviewDialogPreview } from '@kition/sdk/editor'
+import { editLeases } from '../collaborationLeases'
+import type { PhotoInfo } from '../photo'
 import { createPreview, PREVIEW_DEBOUNCE_MS } from './preview'
 
 /** `value`, once it has stayed the same (as JSON) for `ms`. */
@@ -35,7 +37,14 @@ export type PreviewStep = { command: string; params: Record<string, unknown> }
  * another with one `coalesce` key, so the preview and OK are each one history step.
  */
 export function useStepsPreview(id: string, steps: (params: Record<string, unknown>) => readonly PreviewStep[], params: Record<string, unknown>, previewing: boolean) {
-  const { session, t } = useKitEditor()
+  const { session, host, t } = useKitEditor()
+  const held = useRef<ReturnType<typeof editLeases> | null>(null)
+  const release = () => {
+    const edit = held.current
+    held.current = null
+    return edit?.close()
+  }
+  useEffect(() => () => { void release() }, [session.doc, id])
   const sessionNow = useRef(session)
   sessionNow.current = session
   const stepsNow = useRef(steps)
@@ -46,6 +55,16 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
       return createPreview({
         run: async (values) => {
           const list = stepsNow.current(values)
+          const doc = sessionNow.current.doc
+          if (doc && host.init.capabilities.includes('lease')) {
+            held.current ??= editLeases(host, doc, () => sessionNow.current.state as PhotoInfo | null)
+            try {
+              for (const step of list) await held.current.hold(step.command,step.params)
+            } catch (error) {
+              await release()
+              throw error
+            }
+          }
           // Several commands are one step: the same key, new for each run (a run never merges with the one before).
           runs += 1
           const coalesce = list.length > 1 ? `photo-dialog-${id}-${Date.now()}-${runs}` : undefined
@@ -81,7 +100,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
     : undefined
   return {
     preview: dialogPreview,
-    ok: () => preview.commit(paramsNow.current),
-    cancel: () => void preview.drop(),
+    ok: () => preview.commit(paramsNow.current).finally(release),
+    cancel: () => void preview.drop().finally(release),
   }
 }

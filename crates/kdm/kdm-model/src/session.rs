@@ -10,14 +10,15 @@
 //! its own `Document`, and [`PhotoSession::record`] writes what changed as one transaction.
 //!
 //! **Layer numbers.** Layers that store no number (made through the object model, or written
-//! before numbers were stored) get the one every read gives them from a `system` repair, on open
-//! and after every import, undo and redo, and inside the step of a draft's merge or a restore; a
+//! before numbers were stored) get the one every read gives them in memory on open and from a `system` repair
+//! after an ordinary import, undo and redo, and inside the step of a draft's merge or a restore; a
 //! layer that lost a number another layer also stores gets its new one stored with the replica's
 //! next edit.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use kition_kit::kdm::live_port::LiveRequest;
 use kition_kit::kdm::{ActorId, DocId, KdmError, ObjectId, Origin, Replica, Tx, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{BlobSource, Damage, KitError, KitModel, MemoryBlobs};
 use kition_photo_doc::Document;
@@ -104,7 +105,6 @@ impl PhotoSession {
                 replica.schema().schema_version
             )));
         }
-        store_missing_numbers(&mut replica)?;
         replica.take_changed();
         let model = PhotoModel::load(&replica, &blobs)?;
         let index = BlobIndex::build(&replica);
@@ -126,7 +126,6 @@ impl PhotoSession {
             return Err(KitError::new("the replica was written with another schema version"));
         }
         kition_kit::session::take_file(&mut replica, &from_file)?;
-        store_missing_numbers(&mut replica)?;
         replica.take_changed();
         let model = PhotoModel::load(&replica, &blobs)?;
         let index = BlobIndex::build(&replica);
@@ -403,6 +402,23 @@ impl PhotoSession {
             }
         };
         self.log_added(moved.added.iter().cloned());
+        self.index.imported();
+        self.index.collect_garbage(&mut self.blobs);
+        Ok(damage)
+    }
+
+    /// Ordered submissions carry the repair on their agreed lineage. Refresh only a changed
+    /// screen. Starting or acknowledging a prefix must leave the editor and its gesture alone.
+    pub fn apply_live(&mut self, request: LiveRequest) -> Result<Damage> {
+        let changed = request.apply(&mut self.replica, in_step).map_err(kit_err)?;
+        let mut dirty = self.replica.take_changed();
+        dirty.extend(changed);
+        if dirty.is_empty() {
+            return Ok(Damage::None);
+        }
+        let moved = self.index.update(&self.replica, &dirty);
+        self.log_added(moved.added.iter().cloned());
+        let damage = self.refresh(&dirty)?;
         self.index.imported();
         self.index.collect_garbage(&mut self.blobs);
         Ok(damage)

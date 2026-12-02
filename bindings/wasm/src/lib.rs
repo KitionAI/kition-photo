@@ -87,6 +87,8 @@ pub struct PhotoDocument {
     /// The editor states answered to hosts, for putting one back ([`context`]).
     kept: std::sync::Mutex<context::Kept>,
     pick_snapshots: std::sync::Mutex<point::Snapshots>,
+    /// The SDK returns this captured view immediately after an ordered receive.
+    received_view: Option<Value>,
     /// The stroke being drawn and the layer a drag leaves out ([`stroke`]).
     strokes: stroke::LiveState,
 }
@@ -100,7 +102,14 @@ impl PhotoDocument {
         if let Some(state) = session.active_mut() {
             state.psd_values = lower.ends_with(".psd") || lower.ends_with(".psb");
         }
-        Self { session, name: name.to_owned(), kept: Default::default(), pick_snapshots: Default::default(), strokes: Default::default() }
+        Self {
+            session,
+            name: name.to_owned(),
+            received_view: None,
+            kept: Default::default(),
+            pick_snapshots: Default::default(),
+            strokes: Default::default(),
+        }
     }
 
     fn state(&self) -> Result<&kition_photo_engine::DocState, String> {
@@ -542,6 +551,10 @@ impl KitDocument for PhotoDocument {
     }
 
     fn restore_editor_state(&mut self, saved: &Value) -> Result<(), String> {
+        if self.received_view.take().as_ref() == Some(saved) {
+            // follow_kdm already retained the personal view and selected a surviving neighbour.
+            return Ok(());
+        }
         self.put_back(saved)
     }
 
@@ -922,6 +935,11 @@ pub mod web {
         }
 
         /// Each layer's KDM object id by its local id, as JSON `{ "<layer>": "<objectId>" }`.
+        #[wasm_bindgen(js_name = collaborationScene)]
+        pub fn collaboration_scene(&mut self) -> Result<String, JsError> {
+            self.0.collaboration_scene().map(|v| v.to_string()).map_err(error)
+        }
+
         #[wasm_bindgen(js_name = layerObjectIds)]
         pub fn layer_object_ids(&self) -> String {
             self.0.layer_object_ids().to_string()

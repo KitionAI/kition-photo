@@ -464,3 +464,21 @@ Open work is listed in [roadmap.md](roadmap.md), from the feature catalogue (`fe
 4. **PSD crate.** Decided: our own, `kition-photo-psd` (section 8).
 5. **Default working depth and blending.** 8-bit + gamma-space blending is what PSD files expect. 16-bit/float + linear is the modern default. The proposal is to blend in gamma space by default and make the other a per-document option.
 6. **Scope of native plug-in compatibility.** Decided: no native `.8BF` hosting; a sandboxed WebAssembly plug-in API instead (see [`plugins.md`](features/plugins.md)).
+
+### Live co-editing
+
+The editor negotiates `live-editing` when the host offers it and the engine opens. The SDK document macro routes start, export, receive, acknowledgement and touched-object inspection through the active Photo replica. The host starts each editor from the same file, stored snapshot, blobs and ordered sequence. It persists each nonempty submission, acknowledges the exact accepted bytes and delivers the changes and blobs to the other editors in order. Photo sends zero grid axis moves.
+
+| Operation | Scope and duration |
+| --- | --- |
+| Brush, filter, move, frame or layer appearance | `layer:<Layer ID>` during the gesture or command. A linked move includes the linked layers. |
+| Mask, alpha channel or video pixels | `surface:<Surface ID>` for the target mask, channel surface or current video frame. Composite colour channels address their layer. |
+| Text | Typing addresses `TextBody.content` and merges by Unicode scalar offset. Editing the containing layer's box or style takes its layer lease. |
+| Layer tree or frame sequence | `order:<parent ID>:layers` or `order:<Layer ID>:frames` protects the affected container. Moving between parents covers both orders. Deletion covers the removed object. Group operations cover descendant objects and surfaces. |
+| Independent list objects | `object:<ID>` identifies an existing note, comp, path, pattern or channel. Channel structure uses the image's channel order. A newly allocated standalone object needs no existing object lease. |
+| Crop, canvas dimensions and colour mode | `*` for the image-wide operation. |
+| Pixel selection, quick mask and viewport | Personal view state. The selected layer IDs and type selection travel as presence. |
+
+The editor obtains the applicable grants before running a command and releases the grants on completion or refusal. Compound grants use sorted scope strings. Container operations also request their members, allowing an equality-based host to arbitrate a race between a group operation and a descendant edit. A refused request identifies the holder and their assigned colour through the SDK.
+
+The SDK overlay uses Photo's image, layer and owned-object geometry and the type engine's caret segments and line layout. Its coordinates follow canvas pan and zoom. History author outlines use the same locator. The document renderer, layer thumbnails, exports and print pipeline take their pixels from the engine. A remote deletion closes the affected type editor, announces the deletion and drops the stale layer selection.

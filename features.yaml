@@ -4,6 +4,13 @@ updated: "2026-11-25"
 gate_budget_s: 600
 protected: []
 features:
+  - id: photo.collab.live
+    title: Ordered co-editing of a layered image
+    dimension: [collab]
+    priority: P0
+    status: has
+    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours]
+    since: "2026-12-02"
   - id: photo.agent.observe
     title: An agent reads the layer stack and acts on what it finds
     dimension: [ai]

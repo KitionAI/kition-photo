@@ -27,6 +27,8 @@ import {
   type RasterView,
   type RasterViewportStats,
 } from '@kition/sdk/editor'
+import { leasedGesture, reserve, usePhotoCommandLeases } from './collaborationLeases'
+import { PhotoCollaboration } from './PhotoCollaboration'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
 import { describe, pictureArea, picturePanBounds } from './photo'
@@ -323,6 +325,17 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   }, [doc, cancelToolDrafts, typeSession])
   // Someone else's change (an undo, a panel, an agent) ends the edit where it is; so does another
   // layer becoming the active one (the edit commits then).
+  useLayoutEffect(() => {
+    const open = kitSession.doc
+    if (!open || !host.init.capabilities.includes('live-editing')) return
+    const update = open.liveUpdate.bind(open)
+    open.liveUpdate = async request => {
+      const damage = await update(request)
+      if (request.method === 'liveReceive') await typeSession.remoteChange()
+      return damage
+    }
+    return () => { open.liveUpdate = update }
+  }, [kitSession.doc, host, typeSession])
   useEffect(() => typeSession.checkExternal(), [change.revision, typeSession])
   // A denied tool drops its drafts and commits text being edited (a stable callback: the canvas runs it from an effect).
   const denyTools = useCallback(() => {
@@ -336,11 +349,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (typeSession.active && before === typeSession.layer && state?.activeLayer !== typeSession.layer) void typeSession.commit()
   }, [state?.activeLayer, typeSession])
   useLayoutEffect(() => {
+    typeSession.onDeleted = () => toast('info', t('lease.textDeleted'))
     typeSession.onEnd = () => {
       // The keyboard goes back to the canvas when it was the session's.
       if (document.activeElement instanceof HTMLTextAreaElement && document.activeElement.dataset.testid === 'photo-type-input') workspace.current?.focus({ preventScroll: true })
     }
-  }, [typeSession])
+  }, [typeSession, t])
   const { run, query } = editor
   // Keys work as soon as the picture shows: the editor takes the keyboard focus once, on open.
   const focused = useRef(false)
@@ -440,7 +454,22 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The box's drags recompute the marks (`syncMarks`, defined below) and redraw them.
   const syncMarksNow = useRef<() => void>(() => undefined)
   const remark = useCallback(() => syncMarksNow.current(), [])
-  const transform = useFreeTransform({ info: () => stateNow.current, run: (command, params) => sessionRunNow.current(command, params), revision: revisionNow, say, redraw: remark })
+  const transformLease = useRef<Promise<() => Promise<void>> | null>(null)
+  const releaseTransform = useCallback(() => {
+    const grant = transformLease.current
+    transformLease.current = null
+    void grant?.then(drop => drop(), () => undefined)
+  }, [])
+  useEffect(() => releaseTransform, [kitSession.doc, releaseTransform])
+  const holdTransform = useCallback(() => {
+    if (transformLease.current) return transformLease.current
+    const open = kitSession.doc
+    if (!open || !host.init.capabilities.includes('lease')) return null
+    const grant = reserve(host, open, 'edit.transform', {}, stateNow.current)
+    transformLease.current = grant
+    return grant
+  }, [host, kitSession.doc])
+  const transform = useFreeTransform({ release: releaseTransform, info: () => stateNow.current, run: (command, params) => sessionRunNow.current(command, params), revision: revisionNow, say, redraw: remark })
   const transformNow = useRef(transform)
   transformNow.current = transform
   const nudges = useMemo(() => new Nudges((command) => previewEngine(command, (name, params) => sessionRunNow.current(name, params), revisionNow), () => say('nudge.failed')), [revisionNow, say])
@@ -471,6 +500,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The tools read the document's state and the mask target when they act, so neither rebuilds a tool.
   const stateNow = useRef(state)
   stateNow.current = state
+  usePhotoCommandLeases(host, kitSession.doc, stateNow)
   sessionRunNow.current = (command, params) => session.run(command, params)
   const maskTargetNow = useRef(maskTarget)
   maskTargetNow.current = maskTarget
@@ -690,7 +720,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           get box() {
             return transformNow.current.boxNow.current
           },
-          start: (mode) => transformNow.current.start(mode),
+          start: (mode) => {
+            const started = transformNow.current.start(mode)
+            if (started) void holdTransform()?.catch(() => transformNow.current.forget())
+            return started
+          },
           update: (quad, reference, settled) => transformNow.current.update(quad, reference, settled),
         },
         preview: (command) => livePreview(previewEngine(command, (name, params) => sessionRunNow.current(name, params), revisionNow), () => toast('error', t('commandFailed'))),
@@ -767,7 +801,28 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const needed = () => (paintsPixels(tool, optionsNow.current.gradientClassic) ? rasterizeNeeded(stateNow.current, maskTargetNow.current) : null)
     // Alt-click with the Clone Stamp or Healing Brush only sets the source: it paints nothing.
     const paints = (pointer: { alt: boolean; meta: boolean }) => paintsPixels(tool, optionsNow.current.gradientClassic) && !((tool === 'CloneStamp' || tool === 'Healing' || ALT_PICKS.has(tool)) && pointer.alt && !pointer.meta)
-    const own = withRasterizePrompt(withPaintLease(made, paints, paintLease), tool, needed, (ask) => {
+    const live = host.init.capabilities.includes('live-editing')
+    const guarded = live ? leasedGesture(made, host, kitSession.doc, () => stateNow.current, async p => {
+      if (paints(p)) {
+        const command = toolFor(tool)!.command
+        return [command, await aim(command, {}) ?? {}]
+      }
+      if (tool === 'Move') {
+        const opts = optionsNow.current
+        if (!stateNow.current?.hasSelection && opts.autoSelect !== p.meta) {
+          const hit = await env.query<{layer: number | null}>('layer.pickAt', {x:p.x, y:p.y, target:opts.autoSelectTarget, select:false})
+          if (hit?.layer != null) return ['layer.translate', {layer:hit.layer}]
+        }
+        return ['layer.translate', {}]
+      }
+      if (tool === 'Type' || tool === 'VerticalType') {
+        const vp = viewport.current
+        if (vp && typeSession.handleAt({x:p.canvasX, y:p.canvasY}, (x,y) => vp.toScreen(x,y))) return ['text.edit', {layer:typeSession.layer}]
+      }
+      if (tool === 'Crop') return ['image.crop', {}]
+      return null
+    }) : withPaintLease(made, paints, paintLease)
+    const own = withRasterizePrompt(guarded, tool, needed, (ask) => {
       if (!rasterizeOpen.current) setRasterize({ ...ask, generation: toolGeneration })
       rasterizeOpen.current = true
     })
@@ -783,13 +838,21 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       },
     }
     return toolNow
-  }, [env, paintLease, tool, toolGeneration, boxTool, guideControl])
+  }, [env, paintLease, tool, toolGeneration, boxTool, guideControl, host, kitSession.doc, aim])
   // Cmd held turns a press into the Move tool's (a temporary Move), except for tools whose Cmd is their own.
   const moveOptionsNow = useRef(optionsFor(optionsState, 'Move'))
   moveOptionsNow.current = optionsFor(optionsState, 'Move')
   const temporaryMove = useMemo(
-    () => (CMD_IS_OWN.has(tool) || transformOpen ? null : withGuides(photoCanvasTool('Move', Object.create(env, { options: { get: () => moveOptionsNow.current } }) as PhotoToolEnv), guideControl)),
-    [env, tool, transformOpen, guideControl],
+    () => {
+      if (CMD_IS_OWN.has(tool) || transformOpen) return null
+      const move = withGuides(photoCanvasTool('Move', Object.create(env, { options: { get: () => moveOptionsNow.current } }) as PhotoToolEnv), guideControl)
+      return leasedGesture(move, host, kitSession.doc, () => stateNow.current, async p => {
+        const hit = !stateNow.current?.hasSelection && moveOptionsNow.current.autoSelect !== p.meta
+          ? await env.query<{layer: number | null}>('layer.pickAt', {x:p.x, y:p.y, target:moveOptionsNow.current.autoSelectTarget, select:false}) : null
+        return ['layer.translate', hit?.layer != null ? {layer:hit.layer} : {}]
+      })
+    },
+    [env, tool, transformOpen, guideControl, host, kitSession.doc],
   )
   // The Info panel reads the pointer on every move over the canvas, whatever the tool or the view is
   // doing; the brush outline follows it in the canvas's pixels.
@@ -874,8 +937,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     updateCrop(null, true)
   }
   /** Edit › Free Transform (Cmd+T), and Edit › Transform's Scale, Rotate, Skew and Distort (`mode`). */
-  const startTransform = (mode?: TransformMode) => {
-    if (!transformNow.current.start(mode)) return
+  const startTransform = async (mode?: TransformMode) => {
+    try { await holdTransform() } catch { releaseTransform(); return }
+    if (!transformNow.current.start(mode)) { releaseTransform(); return }
     workspace.current?.focus({ preventScroll: true })
   }
   // View's zoom rows, as upstream's (`menus.rs`, `view_cmds.rs`); Print Size assumes a 72 ppi screen.
@@ -1604,6 +1668,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               }}
             >
               {outline != null ? <BrushCursor pointer={canvasPointer} diameter={outline} hardness={toolFields(tool).includes('hardness') ? options.hardness : 100} /> : null}
+              {host.init.capabilities.some(c => ['presence','lease','history-authors'].includes(c)) && <PhotoCollaboration info={state} views={view} editing={typeSession} />}
               <TypeEditor session={typeSession} view={view} label={t('type.editing')} onAction={(kind) => void typeAction(kind)} />
               {textDraft ? <TextField key={textDraft.id} draft={textDraft} submitting={textPending} focusOnMount={focusText.current} size={(options.fontSize * (state?.resolution ?? 72)) / 72} font={options.font} fontStyle={options.fontStyle} view={view} color={fg} placeholder={t('typePlaceholder')} label={phrase(textDraft.orientation === 'vertical' ? 'Vertical Type Tool' : 'Horizontal Type Tool')} actions={textActions} onTextChange={(text) => setTextDirty(text.trim().length > 0)} onCommit={placeText} onCancel={cancelText} /> : null}
               {/* The scrollbars: there only while the picture and its margin are longer than the view. */}

@@ -1,0 +1,12 @@
+format: 1
+id: photo.collab.live/ordered-engines
+feature: photo.collab.live
+intent: Concurrent edits survive ordered delivery, personal undo and cold reopen. A received edit keeps a brush preview alive and a printed page reproducible.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/live_editing.rs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [cargo, test, -p, kition-photo-kit, --test, live_editing, live_editing] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-02"

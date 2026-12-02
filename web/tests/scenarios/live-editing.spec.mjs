@@ -21,7 +21,11 @@ async function openPair(page) {
   await page.evaluate(([name, bytes]) => window.devHost.open(name, new Uint8Array(bytes).buffer), [name, buffer(file)])
   await expect(page.locator('#status')).toContainText(name + ' open in')
   expect(await page.evaluate(() => window.devHost.connection().capabilities)).toContain('live-editing')
-  const remote = sdk.PhotoDocument.open(name, file)
+  const [snapshot, blobs] = await page.evaluate(async () => {
+    const batch = await window.devHost.connection().replica.exportChanges(new ArrayBuffer(0))
+    return [batch.changes, batch.blobs].map(b => Array.from(new Uint8Array(b)))
+  })
+  const remote = sdk.PhotoDocument.openWithReplica(name, file, Uint8Array.from(snapshot), Uint8Array.from(blobs))
   remote.startLive(0n)
   let seq = 0
   const deliver = async (command, params) => {
@@ -61,7 +65,7 @@ test('peer colours, personal presence and refused edits', async ({ page }) => {
     await expect.poll(() => page.evaluate(() => window.devHost.presences.at(-1)?.selection)).toContain(ids[ink])
     const history = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details.history)
     const before = await version(page), steps = await history()
-    const outputs = async () => [(await run(page, 'file.export', { format: 'png' })).base64, await page.evaluate(async () => (await window.devHost.connection().ai.preview(64)).png)]
+    const outputs = async () => [(await run(page, 'file.export', { format: 'png' })).data, await page.evaluate(async () => (await window.devHost.connection().ai.preview(64)).png)]
     const clean = await outputs()
     expect(clean.every(x => typeof x === 'string' && x.length > 0)).toBeTruthy()
     for (const theme of ['light', 'dark']) {
@@ -74,7 +78,7 @@ test('peer colours, personal presence and refused edits', async ({ page }) => {
       }
       expect(await outputs()).toEqual(clean)
     }
-    for (const [held, cmd, layer] of [[ink, 'layer.setProps', ink], [ink, 'layer.groupLayers', ink], [ink, 'layer.delete', ink], [ink, 'layer.delete', group], [group, 'layer.setProps', ink]]) {
+    for (const [held, cmd, layer] of [[ink, 'layer.setProps', ink], [ink, 'layer.groupLayers', ink], [ink, 'arrange.bringForward', ink], [ink, 'layer.delete', ink], [ink, 'layer.delete', group], [group, 'layer.setProps', ink]]) {
       await marks(page, {}, 'layer:' + ids[held])
       const error = await page.evaluate(async ([command, layer]) => {
         try { await window.devHost.connection().ai.run([{ command, params: command === 'layer.setProps' ? { layer, opacity: 0.4 } : { layer } }], false) }
@@ -107,8 +111,8 @@ test('a remote change during a stroke and an IME composition keeps the edit', as
     await kit.getByTestId('photo-layer-thumb-' + label).dblclick()
     const input = kit.getByTestId('photo-type-input')
     await expect(input).toBeFocused()
-    await input.dispatchEvent('compositionstart', { data: '' })
-    await input.dispatchEvent('compositionupdate', { data: '猫' })
+    await input.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' })))
+    await input.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: '猫' })))
     const edit = kit.getByTestId('photo-type-editor')
     await expect(edit).toHaveAttribute('data-text', /猫/)
     const range = await edit.getAttribute('data-selection')
@@ -117,10 +121,40 @@ test('a remote change during a stroke and an IME composition keeps the edit', as
     await expect(input).toBeFocused()
     await expect(edit).toHaveAttribute('data-selection', range)
     await expect(workspace).toHaveAttribute('data-view', view)
-    await input.dispatchEvent('compositionend', { data: '猫咪' })
+    await input.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '猫咪' })))
     await expect(edit).toHaveAttribute('data-text', /猫咪/)
     await deliver('layer.delete', { layer: label })
     await expect(edit).toHaveCount(0)
     await expect(kit.getByTestId('photo-layer-' + label)).toHaveCount(0)
+    expect((await page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)).activeLayer).not.toBe(label)
+  } finally { remote.free() }
+})
+
+test('opening the file with its saved snapshot sends no change', async ({page}) => {
+  await page.addInitScript(() => {
+    window.photoChanged = 0
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function(message, ...rest) {
+      if (message?.method === 'replica/changed') window.photoChanged++
+      return post.call(this, message, ...rest)
+    }
+  })
+  const {ink, remote} = await openPair(page)
+  try {
+    await run(page, 'layer.setProps', {layer:ink, name:'Checkpoint'})
+    await page.evaluate(async () => {
+      const session = window.devHost.connection()
+      const batch = await session.live.export()
+      await session.live.accept(1, batch.changes)
+      await session.save()
+    })
+    const before = await version(page)
+    expect(await page.evaluate(name => !!window.devHost.history.replica(name), name)).toBe(true)
+    await page.evaluate(() => window.devHost.reload())
+    await expect(page.locator('#status')).toContainText(name + ' open in')
+    expect(await version(page)).toEqual(before)
+    expect(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength)).toBe(0)
+    const frame = await (await page.locator('#kit').elementHandle()).contentFrame()
+    expect(await frame.evaluate(() => window.photoChanged)).toBe(0)
   } finally { remote.free() }
 })

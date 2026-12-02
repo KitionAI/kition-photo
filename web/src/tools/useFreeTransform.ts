@@ -36,7 +36,7 @@ export function previewEngine(command: string, run: Run, revision: () => number)
  * step for the whole box; Enter (or a double click inside, or choosing another tool) commits it,
  * Escape takes it back. An untouched box commits nothing.
  */
-export function useFreeTransform({ info, run, revision, say, redraw }: { info: () => PhotoInfo | null | undefined; run: Run; revision: () => number; say: (key: string) => void; redraw: () => void }) {
+export function useFreeTransform({ info, run, revision, say, redraw, release }: { release: () => void; info: () => PhotoInfo | null | undefined; run: Run; revision: () => number; say: (key: string) => void; redraw: () => void }) {
   const [box, setBox] = useState<TransformBox | null>(null)
   const boxNow = useRef<TransformBox | null>(null)
   const live = useRef<LivePreview | null>(null)
@@ -106,12 +106,14 @@ export function useFreeTransform({ info, run, revision, say, redraw }: { info: (
       const preview = live.current
       live.current = null
       set(null, true)
-      if (!open || !preview) return
-      if (ours.current !== null && revision() !== ours.current) return
-      if (keep && !sameQuad(open.quad, rectQuad(...open.rect))) await preview.finish(transformParams(open))
-      else await preview.cancel()
+      try {
+        if (!open || !preview) return
+        if (ours.current !== null && revision() !== ours.current) return
+        if (keep && !sameQuad(open.quad, rectQuad(...open.rect))) await preview.finish(transformParams(open))
+        else await preview.cancel()
+      } finally { release() }
     },
-    [revision, set],
+    [revision, set, release],
   )
   /** The options bar's numbers for the open box, and their setter. */
   const fields = box ? transformFields(box.quad, box.rect, box.reference) : null
@@ -129,6 +131,7 @@ export function useFreeTransform({ info, run, revision, say, redraw }: { info: (
   const forget = useCallback(() => {
     live.current = null
     set(null, true)
-  }, [set])
+    release()
+  }, [set, release])
   return { box, boxNow, start, update, commit: () => close(true), cancel: () => close(false), fields, setFields, forget }
 }

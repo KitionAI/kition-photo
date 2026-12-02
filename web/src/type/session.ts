@@ -283,6 +283,42 @@ export class TypeSession {
     })
   }
 
+  get endpoints(): Selection | null {
+    return this.state?.selection ?? null
+  }
+
+  /** Follow an ordered receive in the current text input, including its marked IME range. */
+  async remoteChange(): Promise<void> {
+    const s = this.state
+    if (!s) return
+    const revision = this.engine.revision()
+    this.ours = revision
+    const info = await this.engine.query<TypeInfo>('text.info', { layer: s.layer })
+    if (s !== this.state) return
+    if (!info || info.layer !== s.layer) {
+      this.end('external')
+      this.onDeleted?.()
+      return
+    }
+    const old = Array.from(s.text), next = Array.from(info.text)
+    let prefix = 0, suffix = 0
+    while (prefix < old.length && prefix < next.length && old[prefix] === next[prefix]) prefix++
+    while (suffix < old.length-prefix && suffix < next.length-prefix && old[old.length-1-suffix] === next[next.length-1-suffix]) suffix++
+    const map = (at: number) => at < prefix ? at : at >= old.length-suffix ? at + next.length-old.length : Math.min(at,next.length-suffix)
+    s.selection = {anchor:map(s.selection.anchor), focus:map(s.selection.focus)}
+    s.dragFrom = [map(s.dragFrom[0]), map(s.dragFrom[1])]
+    if (s.composing) {
+      const start = map(s.composing.start)
+      s.composing = { start, length: Math.max(0,map(s.composing.start+s.composing.length)-start) }
+    }
+    s.text = info.text
+    s.info = info
+    this.publishTarget()
+    await this.refresh()
+  }
+
+  onDeleted?: () => void
+
   /** Someone else changed the document (an undo, a panel, an agent): the session ends where it is. */
   checkExternal(): void {
     if (this.state && this.editing === 0 && this.queued === 0 && this.engine.revision() !== this.ours) this.end('external')

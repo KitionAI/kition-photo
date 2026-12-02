@@ -246,9 +246,12 @@ impl DocState {
     fn follow_kdm(&mut self) {
         let Some(kdm) = self.kdm.as_mut() else { return };
         let mut doc = kdm.document().clone();
-        if rebuild_caches(&mut doc) {
-            kdm.set_view(doc.clone());
+        if doc.size == self.doc.size {
+            doc.selection.clone_from(&self.doc.selection);
+            doc.quick_mask.clone_from(&self.doc.quick_mask);
         }
+        rebuild_caches(&mut doc);
+        kdm.set_view(doc.clone());
         let old = std::mem::replace(&mut self.doc, Arc::new(doc));
         self.synced = self.doc.clone();
         self.coalesce = None;
@@ -435,6 +438,17 @@ impl Session {
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
         st.sync_kdm_loose(&origin);
         st.ensure_kdm().ok_or_else(|| EngineError::Other("the document can't be held in a replica (layer groups nested too deep?)".into()))
+    }
+
+    /// The ordered port calls this for start, receive and accept. Only a receive replaces
+    /// the engine's screen. An acknowledgement changes the basis of the next submission.
+    pub fn apply_live(&mut self, request: kdm_model::kition_kit::kdm::live_port::LiveRequest) -> Result<Damage> {
+        let receive = matches!(request, kdm_model::kition_kit::kdm::live_port::LiveRequest::Receive(..));
+        let damage = self.active_kdm()?.apply_live(request).map_err(kdm_error)?;
+        if receive {
+            self.active_mut().ok_or(EngineError::NoDocument)?.follow_kdm();
+        }
+        Ok(damage)
     }
 
     /// Imports a collaborator's (or stored) changes into the active document's replica. Their

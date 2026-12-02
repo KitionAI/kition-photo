@@ -194,6 +194,19 @@ impl PhotoDocument {
         Ok(json!({ "stroke": id, "damage": damage, "seed": seed }))
     }
 
+    /// Repaint the pending points on the agreed image while retaining the pointer's stroke
+    /// handle. A stale preview's raster must never replace another layer's new pixels.
+    pub(crate) fn follow_live_stroke(&mut self) {
+        let Some(old) = self.strokes.live.take() else { return };
+        let mut params = old.params;
+        params["points"] = Value::Array(old.points);
+        if self.stroke_begin(&old.command, params).is_ok()
+            && let Some(live) = &mut self.strokes.live
+        {
+            live.id = old.id;
+        }
+    }
+
     /// The live stroke `stroke`, when it is the one under way and the document is still the one it
     /// began on; a stale one is dropped.
     fn live_mut(&mut self, stroke: u32) -> Result<&mut Live, String> {

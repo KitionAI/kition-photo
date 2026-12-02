@@ -125,3 +125,33 @@ fn live_editing_acknowledgement_preserves_view_and_group_undo_keeps_peer_pixels(
         assert_eq!(&doc.render_area(15, 15, 16, 16, 1, 1).unwrap()[..3], &[255, 0, 51]);
     }
 }
+
+#[test]
+fn live_editing_preview_survives_receive_and_prints_the_same_pdf() {
+    let mut seed = PhotoDocument::create(FILE, 64, 48).unwrap();
+    command(&mut seed, "layer.new.layer", json!({"name":"Ink"}));
+    let ink = active(&seed);
+    command(&mut seed, "layer.new.layer", json!({"name":"Sky"}));
+    let sky = active(&seed);
+    let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
+    command(&mut docs[0], "layer.select", json!({"layer":ink}));
+    let stroke = docs[0].stroke_begin("paint.stroke", json!({"layer":ink,"points":[[10,10,1]],"size":5,"color":"#ff0033"})).unwrap()["stroke"]
+        .as_u64()
+        .unwrap() as u32;
+    command(&mut docs[1], "layer.setProps", json!({"layer":sky,"name":"Cloud"}));
+    let mut seq = 0;
+    submit(&mut docs, 1, &mut seq);
+    docs[0].stroke_push(stroke, &[20., 20., 1.]).expect("remote properties leave the same preview drawing");
+    docs[0].stroke_end(stroke).unwrap();
+    submit(&mut docs, 0, &mut seq);
+    let mut solo = PhotoDocument::open(FILE, &docs[0].save(Some(FILE)).unwrap()).unwrap();
+    let pdf = |doc: &mut PhotoDocument, suffix: &str| {
+        let path = std::env::temp_dir().join(format!("photo-live-{}-{suffix}.pdf", std::process::id()));
+        doc.execute("file.print", json!({"output":path,"send":false})).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert!(bytes.starts_with(b"%PDF-"));
+        bytes
+    };
+    assert_eq!(pdf(&mut docs[1], "live"), pdf(&mut solo, "solo"));
+}
