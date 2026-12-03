@@ -5,13 +5,21 @@ import { mkdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 
-export async function openEditor(which) {
+/**
+ * dev.html in `which`, its sample open. `query` is added to the page's address (`role=viewer` opens
+ * the sample read-only, as a viewer's); `clipboard` lets Chromium's page read and write the system
+ * clipboard.
+ */
+export async function openEditor(which, { query = '', clipboard = false } = {}) {
   const shots = process.env.KITION_SHOTS ?? null
   if (shots) mkdirSync(shots, { recursive: true })
   const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
   await server.listen()
   const browser = await (which === 'webkit' ? webkit : chromium).launch()
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  if (clipboard && which === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
+  const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   let failures = 0
@@ -29,7 +37,7 @@ export async function openEditor(which) {
   const shot = async (name) => {
     if (shots) await page.screenshot({ path: `${shots}/${name}.png` })
   }
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US`)
+  await page.goto(`${origin}/dev.html?locale=en-US${query ? `&${query}` : ''}`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60_000 })
   await page.waitForTimeout(800)
   const kit = page.frameLocator('#kit')

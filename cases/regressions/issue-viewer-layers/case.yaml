@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-viewer-layers
+feature: photo.editor.viewer
+intent: "In a read-only image the Layers panel lists and selects layers but has no blend mode, opacity, fill, locks, eyes or footer buttons, and a double click, a right click, F2 and Alt+arrows rename, open, move or change nothing: a viewer's panel used to show them all, greyed or live."
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, layers]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

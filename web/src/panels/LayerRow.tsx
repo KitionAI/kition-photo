@@ -7,6 +7,7 @@ import { ADJUSTMENTS } from './AdjustmentsPanel'
 const Brush = TesseraIcons.BrushIcon
 const ChevronDown = TesseraIcons.ChevronDownIcon
 const ChevronRight = TesseraIcons.ChevronRightIcon
+const Eye = TesseraIcons.EyeIcon
 const Contrast = TesseraIcons.ContrastIcon
 const Folder = TesseraIcons.FolderIcon
 const Link = TesseraIcons.LinkIcon
@@ -55,6 +56,8 @@ export type LayerRowProps = {
   renaming: string | null
   /** Only the active row is in the tab order (the list moves the focus with the arrow keys). */
   focusable: boolean
+  /** A viewer's row (a read-only document): the eyes show visibility and do not change it. */
+  readOnly?: boolean
   /** Someone else is painting this layer (holds its lease, `layerLeases.ts`): their name, and the mark's tip. */
   leasedBy?: { name: string; title: string } | null
   label: (english: string) => string
@@ -79,7 +82,7 @@ export type LayerRowProps = {
  * one framed), the name (renamed in place; the Background's in italics) over its kind, the blend mode, link, fx, and lock marks, then the
  * layer's effects rows while they are open.
  */
-export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, drop, effectsOpen, renaming, focusable, leasedBy, label, on }: LayerRowProps) {
+export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, drop, effectsOpen, renaming, focusable, readOnly = false, leasedBy, label, on }: LayerRowProps) {
   const id = layer.id!
   const Icon = ICON_KINDS[layer.kind]
   const showBlend = layer.blend && layer.blend !== 'Normal' && layer.blend !== 'Pass Through'
@@ -100,9 +103,14 @@ export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, d
         onContextMenu={on.menu}
       >
         <span className="photo-layer-eye" data-part="eye">
-          <KitElement id="control:layers.visibility">
-            <EyeButton visible={layer.visible} label={label('Toggle visibility')} onPress={on.eye} tabIndex={-1} sweep={{ id: String(id), group: 'layers', onOver: (over) => on.sweep(Number(over)) }} testId={`photo-layer-visibility-${id}`} />
-          </KitElement>
+          {/* A layer's visibility is the document's: a viewer sees it, and has no eye to change it. */}
+          {readOnly ? (
+            layer.visible ? <Eye size={14} aria-hidden="true" data-testid={`photo-layer-shown-${id}`} /> : null
+          ) : (
+            <KitElement id="control:layers.visibility">
+              <EyeButton visible={layer.visible} label={label('Toggle visibility')} onPress={on.eye} tabIndex={-1} sweep={{ id: String(id), group: 'layers', onOver: (over) => on.sweep(Number(over)) }} testId={`photo-layer-visibility-${id}`} />
+            </KitElement>
+          )}
         </span>
         <span className="photo-layer-indent" style={{ width: layer.depth * 14 }} />
         {layer.kind === 'Group' ? (
@@ -189,9 +197,11 @@ export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, d
           {[{ name: label('Effects'), on: layer.effects.enabled, index: null as number | null }, ...layer.effects.items.map((item, index) => ({ name: label(item.kind), on: item.enabled, index }))].map((row) => (
             <li key={row.index ?? 'all'} className="photo-effect" data-off={!row.on}>
               <span className="photo-layer-eye photo-effect-eye">
-                <KitElement id="control:layers.visibility">
-                  <EyeButton visible={row.on} label={label('Toggle visibility')} onPress={() => on.effectEye(row.index, !row.on)} tabIndex={-1} testId={`photo-effect-visibility-${id}-${row.index ?? 'all'}`} />
-                </KitElement>
+                {readOnly ? null : (
+                  <KitElement id="control:layers.visibility">
+                    <EyeButton visible={row.on} label={label('Toggle visibility')} onPress={() => on.effectEye(row.index, !row.on)} tabIndex={-1} testId={`photo-effect-visibility-${id}-${row.index ?? 'all'}`} />
+                  </KitElement>
+                )}
               </span>
               {row.index == null ? <Sparkles size={11} aria-hidden="true" /> : null}
               <span className="photo-effect-name">{row.name}</span>

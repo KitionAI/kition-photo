@@ -88,6 +88,20 @@ function panelRow(command: string): { group: DockGroupId; tab: string; always: b
   return group ? { group, tab, always } : null
 }
 
+/**
+ * The dock tabs a viewer (a read-only document) has: the ones that only show the image. The
+ * others edit it or the tools (Color, Swatches, Properties, Adjustments, Character, Paragraph,
+ * History, Channels, Paths), so a viewer has neither them nor their Window rows.
+ */
+export const VIEWER_TABS: ReadonlySet<string> = new Set(['layers', 'navigator', 'histogram', 'info'])
+
+/** Whether Kition's own row `command` is only an editor's: the toolbar, the options bar, Free Transform, and the Window rows of tabs a viewer lacks. */
+export function editorOnlyRow(command: string): boolean {
+  if (command === 'kit:window.toolbar' || command === 'kit:window.options' || command === 'kit:edit.freeTransform') return true
+  const panel = panelRow(command)
+  return panel != null && !VIEWER_TABS.has(panel.tab)
+}
+
 /** The tab a dock group shows and whether it is collapsed (`DockAreaHandle.activeTab`); null when the dock cannot say. */
 export type DockTabs = (group: DockGroupId) => { tab: string; collapsed: boolean } | null
 

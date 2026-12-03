@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-viewer-menus
+feature: photo.editor.viewer
+intent: "In a read-only image the Window menu has no row for a panel or bar that edits (Color, Properties, Brush Settings, Tools, Options…) while Window › Navigator still shows the Navigator, and the View menu has no row that edits guides or slices."
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, menus]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

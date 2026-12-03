@@ -18,7 +18,7 @@ type Side = 'top' | 'left'
  * (Alt the other way, Shift to the ruler's ticks): `onDraft` shows it while it is dragged, `onDrop`
  * adds it where it is let go over the canvas; let go over a ruler, it is not made.
  */
-export function Rulers({ view, pointer, surface, onDraft, onDrop, label }: { view: Live<KitCanvasView | null>; pointer: Live<CanvasPoint>; surface: () => DOMRect | null; onDraft: (draft: GuideDraft | null) => void; onDrop: (orientation: 'horizontal' | 'vertical', position: number) => void; label: (side: Side) => string }) {
+export function Rulers({ view, pointer, surface, onDraft, onDrop, label, editable = true }: { view: Live<KitCanvasView | null>; pointer: Live<CanvasPoint>; surface: () => DOMRect | null; onDraft: (draft: GuideDraft | null) => void; onDrop: (orientation: 'horizontal' | 'vertical', position: number) => void; label: (side: Side) => string; editable?: boolean }) {
   const shownView = useLive(view)
   const at = useLive(pointer)
   const top = useRef<HTMLCanvasElement>(null)
@@ -44,7 +44,8 @@ export function Rulers({ view, pointer, surface, onDraft, onDrop, label }: { vie
   )
   const handlers = (side: Side) => ({
     onPointerDown: (event: ReactPointerEvent<HTMLCanvasElement>) => {
-      if (event.button !== 0) return
+      // A viewer's rulers (`editable` false) measure only: guides are the document's.
+      if (event.button !== 0 || !editable) return
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
       const orientation = (side === 'top') !== event.altKey ? 'horizontal' : 'vertical'

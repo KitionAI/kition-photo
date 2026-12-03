@@ -139,7 +139,9 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
     if (!dialogs.open(command)) ask(command)
   }
   const ui = useUi()
-  // A viewer's document: the panel's own editing controls are greyed (the engine refuses edits).
+  // A viewer's document: the panel shows the layers and lets them be selected; its editing controls
+  // (blend mode, opacity, locks, fill, the eyes, the footer's buttons, the row menu, renaming,
+  // dragging, Alt+arrows) are not there.
   const readOnly = useReadOnly()
   const [kinds, setKinds] = useState<readonly string[]>([])
   const [search, setSearch] = useState('')
@@ -217,7 +219,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
     if (command && part === 'thumb') return void run('select.loadSelection', { channel: 'transparency', layer: layer.id, operation: loadOperation(event) })
     if (command && part === 'mask') return void run('select.loadSelection', { channel: 'mask', layer: layer.id, operation: loadOperation(event) })
     // Shift-click a mask disables or enables it; Alt-click views it.
-    if (part === 'mask' && event.shiftKey) return void run('layer.layerMask.enabled', { layer: layer.id })
+    if (part === 'mask' && event.shiftKey && !readOnly) return void run('layer.layerMask.enabled', { layer: layer.id })
     if (part === 'mask' && event.altKey) return void run('view.layerMask', { layer: layer.id, mode: 'toggleGray' })
     // Clicking a thumbnail picks what painting targets; adjustment and fill layers target their mask.
     // The target changes once the selection has (a host that refuses it leaves both as they were).
@@ -229,7 +231,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
   }
 
   const doubleClickRow = (event: ReactMouseEvent<HTMLElement>, layer: PhotoLayer) => {
-    if (listDisabled) return
+    if (listDisabled || readOnly) return
     const part = partOf(event)
     if (part === 'mask' || part === 'eye') return
     // A type layer's thumbnail edits its text on the canvas, all of it selected.
@@ -271,7 +273,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
   /** The row menu acts on the selection: a row outside it is selected first (as upstream's), so the menu's states are that row's. */
   const openMenu = (event: ReactMouseEvent<HTMLElement>, layer: PhotoLayer) => {
     event.preventDefault()
-    if (listDisabled) return
+    if (listDisabled || readOnly) return
     if (!layer.selected && layer.id !== info.activeLayer) void run('layer.select', { layer: layer.id, mode: 'replace' })
     setMenu({ at: { x: event.clientX, y: event.clientY }, layer })
   }
@@ -284,6 +286,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
       event.preventDefault()
       event.stopPropagation()
       if (event.altKey) {
+        if (readOnly) return
         if (active) void run(event.key === 'ArrowUp' ? 'arrange.bringForward' : 'arrange.sendBackward', {})
         focusActive.current = true
         return
@@ -292,7 +295,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
       if (!next || next.id === info.activeLayer) return
       focusActive.current = true
       void run('layer.select', { layer: next.id, mode: event.shiftKey ? 'range' : 'replace' })
-    } else if ((event.key === 'F2' || event.key === 'Enter') && (event.target as HTMLElement).matches('[data-layer-focus]') && active && !active.background) {
+    } else if ((event.key === 'F2' || event.key === 'Enter') && (event.target as HTMLElement).matches('[data-layer-focus]') && active && !active.background && !readOnly) {
       event.preventDefault()
       event.stopPropagation()
       setRenaming({ key: active.id!, text: active.name })
@@ -360,7 +363,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
           </span>
         </KitElement>
       </div>
-      {active ? (
+      {active && !readOnly ? (
         <div className="photo-layers-props">
           <div className="photo-layers-line">
             <KitElement id="control:layers.blend">
@@ -419,6 +422,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
                 effectsOpen={!info.effectsCollapsed.includes(id)}
                 renaming={renaming?.key === id ? renaming.text : null}
                 focusable={id === focusable}
+                readOnly={readOnly}
                 leasedBy={leased.has(id) ? { name: leased.get(id)!, title: t('lease.layer', { name: leased.get(id)! }) } : null}
                 label={label}
                 on={{
@@ -441,7 +445,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
           })}
         </ul>
       </KitElement>
-      <PanelFooter
+      {readOnly ? null : <PanelFooter
         end={
           <>
             <KitElement id="control:layers.link">
@@ -500,7 +504,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
             </KitElement>
           </>
         }
-      />
+      />}
       <KitElement id="control:layers.menu">
         <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)} label={label('Layers')} testId="photo-layers-menu">
           {menu

@@ -62,7 +62,7 @@ import { TypeSession, sessionKey } from './type/session'
 import { TypeEditor } from './type/TypeEditor'
 import { TypeEditingContext, type TypeEditing } from './type/context'
 import { dragBox, isBoxDrag, type Range as TextRange } from './type/text'
-import { DEFAULT_WINDOWS, windowCommand, zoomStep, type DockTabs } from './menus/kitMenus'
+import { DEFAULT_WINDOWS, editorOnlyRow, windowCommand, zoomStep, type DockTabs } from './menus/kitMenus'
 import { isHiddenCommand } from './menus/hidden'
 import { PhotoStatus } from './PhotoStatus'
 import { PaintLease, layerScope, useLayerObjectIds, withPaintLease } from './layerLeases'
@@ -147,6 +147,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }
   }, [host, phrase])
   const engine = useMemo(engineManifest, [])
+  // A viewer's document (read-only, fixed for the session, UI-K7): the Hand tool only, no key that
+  // edits, and menus, panels and rulers without their editing rows and controls.
+  const readOnly = host.readOnly === true
   // The person's view (selection, collapsed groups, …), kept by the host after each save (see `viewState.ts`).
   const keptView = useRef<KitViewState | undefined>(undefined)
   const sessionOptions = useMemo(() => ({ viewState: () => keptView.current }), [])
@@ -218,7 +221,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const dock = useRef<DockAreaHandle>(null)
   // Which tab each dock group shows, read when the Window menu opens or runs a row.
   const dockTabs = useCallback<DockTabs>((group) => dock.current?.activeTab(dockGroupId(group)) ?? null, [])
-  const [tool, setTool] = useState<PhotoToolId>('Brush')
+  const [tool, setTool] = useState<PhotoToolId>(readOnly ? 'Hand' : 'Brush')
   const [toolGeneration, setToolGeneration] = useState(0)
   const toolGenerationNow = useRef(0)
   const [optionsState, setToolOptions] = useToolOptions()
@@ -898,6 +901,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
 
   /** Makes `next` the tool; `PhotoToolRail` has checked that the host allows it. */
   const chooseTool = async (next: PhotoToolId) => {
+    // A viewer keeps the Hand tool: the others draw, select or edit.
+    if (readOnly) return
     const navigation = ++textNavigation.current
     if (next !== tool) {
       // Choosing another tool commits text edited on the canvas.
@@ -938,6 +943,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   }
   /** Edit › Free Transform (Cmd+T), and Edit › Transform's Scale, Rotate, Skew and Distort (`mode`). */
   const startTransform = async (mode?: TransformMode) => {
+    if (readOnly) return
     try { await holdTransform() } catch { releaseTransform(); return }
     if (!transformNow.current.start(mode)) { releaseTransform(); return }
     workspace.current?.focus({ preventScroll: true })
@@ -958,6 +964,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Kition's own menu rows: Help's dialogs, View's zoom rows, and the Window and Type › Panels rows
   // (a panel row may bring its tab forward, expanding its group).
   const kitCommand = (command: string) => {
+    // A viewer's keys (F6 Color, Cmd+T) reach no panel or box it does not have.
+    if (readOnly && editorOnlyRow(command)) return
     if (command === 'kit:edit.freeTransform') startTransform()
     else if (command === 'kit:help.about') setAbout(true)
     else if (command === 'kit:help.shortcuts') showShortcuts.current?.()
@@ -1042,24 +1050,27 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         ...(host.readOnly ? [] : [{ label: t('file.save'), onSelect: () => void saveNow.current(), testId: 'photo-file-save' }]),
         ...(abilities.saveAs ? [{ label: t('file.saveAs'), onSelect: () => void fileIo.current?.saveAs(), testId: 'photo-file-save-as' }] : []),
       ],
-      // Window › Brush Settings (F5) and Brushes: Kition's own floating windows.
-      Window: [
+      // Window › Brush Settings (F5) and Brushes: Kition's own floating windows (an editor's only).
+      Window: readOnly ? [] : [
         { label: phrase('Brush Settings'), onSelect: () => toggleFloating('brushSettings'), testId: 'photo-window-brush-settings' },
         { label: phrase('Brushes'), onSelect: () => toggleFloating('brushes'), testId: 'photo-window-brushes' },
       ],
     }),
-    [t, dialogs, phrase, toggleFloating, abilities, host],
+    [t, dialogs, phrase, toggleFloating, abilities, host, readOnly],
   )
   const viewCheck = useCallback((command: string) => viewChecked(viewSettings, command), [viewSettings])
   // The File menu is the SDK's (KitCommon CM-S1): its shared rows, Photo's own between them, and
   // the host's actions the editor offers at the top; the other menus are upstream's catalog.
   const { byId } = editor
+  // A viewer's menus leave out the rows that edit (View's guides and slices) and the Window rows of
+  // panels and bars it does not have.
+  const viewerHides = useMemo(() => (readOnly ? (command: string) => editorOnlyRow(command) || byId.get(command)?.mutates === true : undefined), [readOnly, byId])
   const menuTabs = useMemo(
     () =>
-      photoMenuTabs({ windows, dock: dockTabs, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions, phrase, viewChecked: viewCheck }).map((tab) =>
+      photoMenuTabs({ windows, dock: dockTabs, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions, phrase, viewChecked: viewCheck, viewerHides }).map((tab) =>
         tab.id === 'File' ? photoFileTab({ byId, host, t }, { phrase, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions.File }) : tab,
       ),
-    [windows, dockTabs, runKitCommand, dialogs, fileActions, phrase, viewCheck, byId, host, t],
+    [windows, dockTabs, runKitCommand, dialogs, fileActions, phrase, viewCheck, viewerHides, byId, host, t],
   )
   // Home's tool buttons choose as the rail does (the latest `chooseTool`); the tabs are built again when the tool changes, for its pressed state.
   const chooseToolNow = useRef(chooseTool)
@@ -1474,6 +1485,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       viewRowNow.current(viewKey.command)
       return true
     }
+    // A viewer's other keys: the menus' (F7 Layers) only. Delete and Backspace, the tools' letters
+    // and keys ([ and ], X, D, Q, digits) and Cmd+T reach nothing, so no editing key gets a refusal.
+    if (readOnly) {
+      if (event.target instanceof Element && event.target.closest(OWN_KEYS)) return false
+      if (!command && !event.altKey && (key === 'delete' || key === 'backspace' || (event.key.length === 1 && event.key !== ' ' && event.key !== '\\'))) return true
+      return menuKeys.current?.(event) ?? false
+    }
     const box = transformNow.current.boxNow.current
     const frame = cropNow.current
     if (box && key === 'enter') void transformNow.current.commit()
@@ -1643,7 +1661,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           <GradientEditorOutlet />
           <ColorPickerOutlet />
           <div className="kui-row photo-workspace" ref={workspace} tabIndex={-1} data-testid="photo-workspace" data-rulers={viewSettings.rulers ? '' : undefined} data-guides={JSON.stringify(guides)} data-ants={overlays.animated ? '' : undefined}>
-            {viewSettings.rulers ? <Rulers view={view} pointer={canvasPointer} surface={surfaceBox} onDraft={setGuideDraft} onDrop={dropGuide} label={rulerLabel} /> : null}
+            {viewSettings.rulers ? <Rulers view={view} pointer={canvasPointer} surface={surfaceBox} onDraft={setGuideDraft} onDrop={dropGuide} label={rulerLabel} editable={!readOnly} /> : null}
             <PhotoCanvas
               activeTool={tool}
               onDenied={denyTools}

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-viewer-open
+feature: photo.editor.viewer
+intent: "A read-only image (a viewer's, as an embedded viewer or an attachment preview opens it) opens with nothing popping up and nothing written or unsaved, with no tool rail, no tool options and no brush outline, and a dock with the Layers panel and no panel that edits the image or the tools (Color, Swatches, Gradients, Patterns, Properties, Adjustments, Character, Paragraph, History, Channels, Paths)."
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, open]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

@@ -1,6 +1,6 @@
 format: 1
 kit: photo
-updated: "2026-11-25"
+updated: "2026-12-02"
 gate_budget_s: 600
 protected: []
 features:
@@ -695,6 +695,15 @@ features:
     paths: [web/src/App.tsx, web/src/HomeTab.tsx, web/src/tools/canvas/common.ts, web/src/tools/canvas/index.ts, web/tests/modes.mjs, web/tests/focus.mjs]
     cases: [photo.editor.display-modes/mode-smoke, regressions/issue-focus-escape-drag]
     since: "2026-11-17"
+  - id: photo.editor.viewer
+    title: "An image opened read-only (a viewer's, as an embedded viewer or an attachment preview opens it) invites no editing: nothing pops up on opening; the canvas is the Hand tool's (no tool options, no brush outline), its right-click menu only zooms, the tools' letters choose nothing, a drag moves no layer and a double click on type edits no text; the dock has the Layers panel (Navigator, Histogram and Info from the Window menu) and none of the panels that edit the image or the tools; the Layers panel lists and selects layers, with no blend mode, opacity, fill, locks, eyes, footer buttons, row menu, renaming or reordering; the rulers measure and make no guide; the Window and View menus leave out the rows that edit; Delete, Backspace, the tools' keys, Cmd+T, Cmd+X and Cmd+V do nothing, while Cmd+A selects and Cmd+C copies"
+    dimension: [function]
+    priority: P1
+    status: partial
+    paths: [web/src/App.tsx, web/src/panels/dock.tsx, web/src/panels/LayersPanel.tsx, web/src/panels/LayerRow.tsx, web/src/menus/kitMenus.ts, web/src/menus/photoMenus.tsx, web/src/guides/Rulers.tsx, web/tests/viewer.mjs, web/tests/canvas-harness.mjs]
+    gap: "A viewer has no Properties panel (the active layer's values are in the Layers rows and the agent's inspect, not shown as text), no Channels or Paths panel, and no History panel. A layer's visibility is the image's, so a viewer cannot hide a layer to look under it. The Window menu keeps upstream's Arrange and Workspace rows, which the engine lacks and draws disabled. The tool rail, the options bar and the menus a viewer lacks (File, Edit, Image, Layer, Type, Select, Filter) are the shared editor's to hide. Checked with Playwright's mouse and keys in the development host (role=viewer)."
+    cases: [regressions/issue-viewer-open, regressions/issue-viewer-layers, regressions/issue-viewer-canvas, regressions/issue-viewer-menus, regressions/issue-viewer-keys]
+    since: "2026-12-02"
   - id: photo.editor.canvas-scroll
     title: "Scrolling the canvas stops a margin past the picture; a picture smaller than the view may be moved but stays whole inside it; a scrollbar is over the canvas's right or bottom edge only while the picture and its margin are longer than the view there"
     dimension: [function]

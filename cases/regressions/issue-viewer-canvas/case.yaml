@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-viewer-canvas
+feature: photo.editor.viewer
+intent: "In a read-only image the canvas is the Hand tool's: its right-click menu only zooms (it was a brush preset picker), the tools' letters choose no other tool, a drag moves no layer, a double click on type edits no text, a drag out of a ruler makes no guide and Cmd+T opens no transform box."
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, canvas]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

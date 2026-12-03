@@ -24,6 +24,7 @@
     "test:layer-style": "node tests/layer-style.mjs chromium && node tests/layer-style.mjs webkit",
     "test:io": "node tests/io.mjs chromium && node tests/io.mjs webkit",
     "test:context-menu": "node tests/context-menu.mjs chromium && node tests/context-menu.mjs webkit",
+    "test:viewer": "node tests/viewer.mjs chromium && node tests/viewer.mjs webkit",
     "test:guides": "node tests/guides.mjs chromium && node tests/guides.mjs webkit",
     "test:paths": "node tests/paths.mjs chromium && node tests/paths.mjs webkit",
     "test:added-tools": "node tests/added-tools.mjs chromium && node tests/added-tools.mjs webkit",

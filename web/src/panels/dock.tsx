@@ -1,9 +1,9 @@
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { DockArea, useKitEditor, useKitStore, type DockAreaHandle, type DockGroup, type KitCanvasHandle, type KitCanvasView, type KitUiItem } from '@kition/sdk/editor'
+import { DockArea, useKitEditor, useKitStore, useReadOnly, type DockAreaHandle, type DockGroup, type KitCanvasHandle, type KitCanvasView, type KitUiItem } from '@kition/sdk/editor'
 import type { PhotoInfo } from '../photo'
 import type { PhotoColorStore } from '../colors'
 import type { ToolOptions } from '../tools/options'
-import { DOCK_GROUPS, type DockGroupId, type WindowState } from '../menus/kitMenus'
+import { DOCK_GROUPS, VIEWER_TABS, type DockGroupId, type WindowState } from '../menus/kitMenus'
 import { LayersPanel } from './LayersPanel'
 import { ChannelsPanel } from './ChannelsPanel'
 import { PathsPanel } from './PathsPanel'
@@ -309,15 +309,23 @@ export function PhotoDock({ state, windows, dock }: { state: DockState; windows:
     character: () => <CharacterPanel target={typeTarget} />,
     paragraph: () => <ParagraphPanel target={typeTarget} />,
   }
-  const groups: DockGroup[] = DOCK.map(({ group, tabs, defaultHeight, compactHeight, minHeight, preferredFill }) => ({
-    id: dockGroupId(group),
-    defaultHeight,
-    compactHeight,
-    minHeight,
-    preferredFill,
-    tabs: tabs.map((tab) => ({ id: tab.id, label: phrase(tab.label), render: content[tab.id] ?? (() => <Later tab={tab.id} />) })),
-  }))
-  const shown = useMemo(() => new Set<string>(DOCK_GROUPS.filter((group) => windows.panels[group]).map(dockGroupId)), [windows.panels])
+  // A viewer's dock (a read-only document) has only the tabs that show the image (`VIEWER_TABS`),
+  // and no group left without a tab.
+  const readOnly = useReadOnly()
+  const groups: DockGroup[] = DOCK.flatMap(({ group, tabs, defaultHeight, compactHeight, minHeight, preferredFill }) => {
+    const kept = readOnly ? tabs.filter((tab) => VIEWER_TABS.has(tab.id)) : tabs
+    if (!kept.length) return []
+    return [{
+      id: dockGroupId(group),
+      defaultHeight,
+      compactHeight,
+      minHeight,
+      preferredFill,
+      tabs: kept.map((tab) => ({ id: tab.id, label: phrase(tab.label), render: content[tab.id] ?? (() => <Later tab={tab.id} />) })),
+    }]
+  })
+  const present = groups.map((group) => group.id).join(' ')
+  const shown = useMemo(() => new Set<string>(DOCK_GROUPS.filter((group) => windows.panels[group]).map(dockGroupId).filter((id) => present.split(' ').includes(id))), [windows.panels, present])
   const column = useDockWidth()
   if (shown.size === 0) return null
   return (

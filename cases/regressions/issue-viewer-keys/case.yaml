@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-viewer-keys
+feature: photo.editor.viewer
+intent: "In a read-only image Delete, Backspace, the tools' keys ([, ], X, D, Q, digits), Cmd+X and Cmd+V change nothing and say nothing, while Cmd+A still selects the image and Cmd+C copies it: Delete used to reach the engine's Delete, which the read-only image refused."
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/viewer.mjs, chromium, keys]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"
