@@ -158,3 +158,58 @@ test('opening the file with its saved snapshot sends no change', async ({page}) 
     expect(await frame.evaluate(() => window.photoChanged)).toBe(0)
   } finally { remote.free() }
 })
+
+test('typing in a type layer takes no lease while its properties stay leased', async ({ page }) => {
+  const { kit, ids, label, remote } = await openPair(page)
+  try {
+    const info = async () => (await run(page, 'text.info', { layer: label })).text
+    const refused = (command, params) => page.evaluate(async ([command, params]) => {
+      try { await window.devHost.connection().ai.run([{ command, params }], false); return null }
+      catch (error) { return error.data }
+    }, [command, params])
+    // Ada holds the layer (she is moving its frame).
+    await marks(page, {}, 'layer:' + ids[label])
+    for (const [command, params] of [['layer.setProps', { layer: label, opacity: 0.4 }], ['text.edit', { layer: label, move: [3, 0] }], ['text.setStyle', { layer: label, size: 30 }]]) {
+      expect(await refused(command, params)).toMatchObject({ reason: 'held', holder: { name: peer.name, color: peer.color } })
+    }
+    // Character edits take no lease: an agent's range replace and an inserted glyph go in.
+    await run(page, 'text.edit', { layer: label, range: [9, 9], replace: { start: 9, end: 9, text: '!' } })
+    await run(page, 'text.insertText', { layer: label, at: 0, text: '>' })
+    expect(await info()).toBe('>Type here!')
+
+    // The type tool: double-click the layer and type while Ada holds it.
+    await kit.getByTestId('photo-layer-thumb-' + label).dblclick()
+    const input = kit.getByTestId('photo-type-input')
+    await expect(input).toBeFocused()
+    await page.keyboard.type('QR')
+    const edit = kit.getByTestId('photo-type-editor')
+    await expect(edit).toHaveAttribute('data-text', '>Type here!QR')
+    await expect(page.locator('#status')).not.toContainText(peer.name + ' is editing')
+    expect(await info()).toBe('>Type here!QR')
+    // Ada types at the same place before she hears of these keys; then both sides exchange in order.
+    const seqAt = { n: 0 }
+    execute(remote, 'text.edit', { layer: label, replace: { start: 9, end: 9, text: 'ä' } })
+    const theirs = remote.exportLive()
+    const mine = await page.evaluate(async () => {
+      const batch = await window.devHost.connection().live.export()
+      return [Array.from(new Uint8Array(batch.changes)), Array.from(new Uint8Array(batch.blobs ?? new ArrayBuffer(0)))]
+    })
+    remote.acceptLive(BigInt(++seqAt.n), theirs)
+    await page.evaluate(([n, data, blobs]) => window.devHost.connection().live.receive(n, Uint8Array.from(data).buffer, Uint8Array.from(blobs).buffer), [seqAt.n, buffer(theirs), buffer(remote.blobs())])
+    if (mine[1].length) remote.addBlobs(Uint8Array.from(mine[1]))
+    remote.receiveLive(BigInt(++seqAt.n), Uint8Array.from(mine[0]))
+    await page.evaluate(([n, data]) => window.devHost.connection().live.accept(n, Uint8Array.from(data).buffer), [seqAt.n, mine[0]])
+    await expect(edit).toHaveAttribute('data-text', /ä/)
+    const local = await info()
+    expect(local).toContain('QR')
+    expect(local).toContain('ä')
+    expect(local).toContain('>')
+    expect(local).toContain('!')
+    expect(JSON.parse(remote.execute('text.info', JSON.stringify({ layer: label }))).text).toBe(local)
+    // Typing after the merge still goes in, and Ada's lease still refuses a property change.
+    await expect(input).toBeFocused()
+    await page.keyboard.type('S')
+    await expect.poll(info).toContain('S')
+    expect(await refused('layer.setProps', { layer: label, name: 'Renamed' })).toMatchObject({ reason: 'held', holder: { name: peer.name } })
+  } finally { remote.free() }
+})

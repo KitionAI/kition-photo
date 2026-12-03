@@ -155,3 +155,59 @@ fn live_editing_preview_survives_receive_and_prints_the_same_pdf() {
     };
     assert_eq!(pdf(&mut docs[1], "live"), pdf(&mut solo, "solo"));
 }
+
+#[test]
+fn live_editing_two_people_type_in_one_type_layer() {
+    let mut seed = PhotoDocument::create(FILE, 120, 60).unwrap();
+    command(&mut seed, "text.add", json!({"text":"[seed]","x":4,"y":30,"size":12}));
+    let label = active(&seed);
+    let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
+    let mut seq = 0;
+    let text = |doc: &mut PhotoDocument| command(doc, "text.info", json!({"layer":label}))["text"].as_str().unwrap().to_owned();
+    let replace = |at: u64, text: &str| json!({"layer":label,"range":[at,at],"replace":{"start":at,"end":at,"text":text}});
+
+    // Both type at the same caret before either hears of the other.
+    command(&mut docs[0], "text.edit", replace(6, "AB"));
+    command(&mut docs[1], "text.edit", replace(6, "猫"));
+    submit(&mut docs, 1, &mut seq);
+    submit(&mut docs, 0, &mut seq);
+    let same = text(&mut docs[0]);
+    assert!(same.starts_with("[seed]") && same.contains("AB") && same.contains('猫') && same.chars().count() == 9, "{same}");
+    assert_eq!(text(&mut docs[1]), same);
+
+    // Different places: a replace at the start, a glyph inserted in the middle, a deletion at the end.
+    command(&mut docs[0], "text.edit", json!({"layer":label,"replace":{"start":0,"end":1,"text":"("}}));
+    command(&mut docs[1], "text.insertText", json!({"layer":label,"at":3,"text":"🌿"}));
+    submit(&mut docs, 0, &mut seq);
+    submit(&mut docs, 1, &mut seq);
+    let apart = text(&mut docs[0]);
+    assert!(apart.starts_with('(') && apart.contains('🌿') && apart.contains("AB") && apart.contains('猫'), "{apart}");
+    assert_eq!(text(&mut docs[1]), apart);
+
+    // One moves the layer's frame while the other types in it: both kept.
+    let before = command(&mut docs[0], "text.info", json!({"layer":label}))["transform"].clone();
+    command(&mut docs[0], "text.edit", json!({"layer":label,"move":[5,0]}));
+    command(&mut docs[1], "text.edit", json!({"layer":label,"replace":{"start":2,"end":2,"text":"z"}}));
+    submit(&mut docs, 1, &mut seq);
+    submit(&mut docs, 0, &mut seq);
+    for doc in &mut docs {
+        let info = command(doc, "text.info", json!({"layer":label}));
+        assert!(info["text"].as_str().unwrap().contains('z'));
+        assert_eq!(info["transform"][4].as_f64().unwrap(), before[4].as_f64().unwrap() + 5.0);
+    }
+
+    // A `replace` that is not `{start, end, text}` is refused and changes nothing.
+    let kept = text(&mut docs[0]);
+    let version = docs[0].version().unwrap();
+    assert!(docs[0].execute("text.edit", json!({"layer":label,"range":[6,6],"replace":"x"})).is_err());
+    assert!(docs[0].execute("text.edit", json!({"layer":label,"replace":{"start":1,"end":1}})).is_err());
+    assert_eq!(text(&mut docs[0]), kept);
+    assert_eq!(docs[0].version().unwrap(), version);
+    assert!(export(&mut docs[0]).is_empty());
+
+    let snapshot = docs[0].snapshot().unwrap();
+    for doc in &mut docs {
+        assert_eq!(doc.snapshot().unwrap(), snapshot);
+        assert_eq!(reopen(doc, seq).snapshot().unwrap(), snapshot);
+    }
+}
