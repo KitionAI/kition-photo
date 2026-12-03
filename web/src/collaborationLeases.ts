@@ -34,7 +34,14 @@ function scopesFor(scene: PhotoScene, command: string, p: Params, info: PhotoInf
   const ids = supplied.length ? supplied : selected.length ? selected : [active]
   let layers = scene.layers.filter(l => ids.includes(l.local) || ids.includes(l.id) || ids.includes(String(l.local)))
   const primary = scene.layers.find(l => l.local === active)
-  const onlyText = (command === 'text.edit' && ('text' in p || 'replace' in p) && Object.keys(p).every(k => ['text','replace','coalesce','layer'].includes(k))) || (command === 'note.set' && Object.keys(p).every(k => ['index', 'text', 'coalesce'].includes(k)))
+  // Characters typed into a type layer merge through its text field: no lease. Its frame, styles,
+  // kerning and name stay leased by the layer (`range` alone only narrows `kerning`).
+  const only = (...keys: string[]) => Object.keys(p).every(k => keys.includes(k))
+  const onlyText = (command === 'text.edit' && ('text' in p || 'replace' in p) && only('text', 'replace', 'range', 'coalesce', 'layer'))
+    || (command === 'text.insertText' && only('layer', 'text', 'at', 'range', 'label'))
+    || (command === 'text.pasteLoremIpsum' && p.new !== true && only('layer', 'at', 'new'))
+    || (command === 'edit.checkSpelling' && ['change', 'changeAll'].includes(p.action as string))
+    || (command === 'note.set' && only('index', 'text', 'coalesce'))
   if (onlyText || p.target === 'quickMask') return []
   if (command.startsWith('timeline.') || ['layerComp.apply', 'layerComp.restoreLastDocumentState','channel.merge','channel.split'].includes(command)) return ['*']
   if (/^(image\.(?!adjustments\.)|canvas\.|file\.(?!place)|action\.|history\.|edit\.(undo|redo))/.test(command)) return ['*']

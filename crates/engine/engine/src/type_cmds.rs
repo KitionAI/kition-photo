@@ -644,6 +644,15 @@ pub fn specs() -> Vec<CommandSpec> {
                         check_size_tracking(r).map_err(|m| bad("text.edit", m))?;
                     }
                 }
+                // Checked before anything changes: a `replace` that is not `{start, end, text}`
+                // would otherwise read as "replace everything with nothing".
+                if let Some(r) = p.get("replace") {
+                    let text = r.get("text").is_some_and(Value::is_string);
+                    let index = |k: &str| r.get(k).is_none_or(|v| v.as_u64().is_some());
+                    if !r.is_object() || !text || !index("start") || !index("end") {
+                        return Err(bad("text.edit", "replace must be {\"start\":char,\"end\":char,\"text\":str}"));
+                    }
+                }
                 let kern_pair = match p.get("kernPair") {
                     None => None,
                     Some(k) => {

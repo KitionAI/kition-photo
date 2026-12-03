@@ -473,7 +473,7 @@ The editor negotiates `live-editing` when the host offers it and the engine open
 | --- | --- |
 | Brush, filter, move, frame or layer appearance | `layer:<Layer ID>` during the gesture or command. A linked move includes the linked layers. |
 | Mask, alpha channel or video pixels | `surface:<Surface ID>` for the target mask, channel surface or current video frame. Composite colour channels address their layer. |
-| Text | Typing addresses `TextBody.content` and merges by Unicode scalar offset. Editing the containing layer's box or style takes its layer lease. |
+| Text | Character edits take no lease: the type tool's typing, `text.edit` with only `text` or `replace` (and `range`, `layer`, `coalesce`), `text.insertText`, `text.pasteLoremIpsum` into an existing layer and the spelling check's `change`/`changeAll`. They address `TextBody.content` and merge by Unicode scalar offset. The layer's box, move, transform, kerning, styles, name and deletion take its layer lease, which does not stop others typing. |
 | Layer tree or frame sequence | `order:<parent ID>:layers` or `order:<Layer ID>:frames` protects the affected container. Moving between parents covers both orders. Deletion covers the removed object. Group operations cover descendant objects and surfaces. |
 | Independent list objects | `object:<ID>` identifies an existing note, comp, path, pattern or channel. Channel structure uses the image's channel order. A newly allocated standalone object needs no existing object lease. |
 | Crop, canvas dimensions and colour mode | `*` for the image-wide operation. |

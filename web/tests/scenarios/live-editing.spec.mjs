@@ -186,19 +186,22 @@ test('typing in a type layer takes no lease while its properties stay leased', a
     await expect(edit).toHaveAttribute('data-text', '>Type here!QR')
     await expect(page.locator('#status')).not.toContainText(peer.name + ' is editing')
     expect(await info()).toBe('>Type here!QR')
-    // Ada types at the same place before she hears of these keys; then both sides exchange in order.
-    const seqAt = { n: 0 }
+    // Ada types at the same place before she hears of these keys. The host orders the keys first;
+    // Ada's editor exports her pending edit after it has received them, as the protocol asks.
+    let seq = 0
     execute(remote, 'text.edit', { layer: label, replace: { start: 9, end: 9, text: 'ä' } })
-    const theirs = remote.exportLive()
     const mine = await page.evaluate(async () => {
       const batch = await window.devHost.connection().live.export()
       return [Array.from(new Uint8Array(batch.changes)), Array.from(new Uint8Array(batch.blobs ?? new ArrayBuffer(0)))]
     })
-    remote.acceptLive(BigInt(++seqAt.n), theirs)
-    await page.evaluate(([n, data, blobs]) => window.devHost.connection().live.receive(n, Uint8Array.from(data).buffer, Uint8Array.from(blobs).buffer), [seqAt.n, buffer(theirs), buffer(remote.blobs())])
+    expect(mine[0].length).toBeGreaterThan(0)
+    await page.evaluate(([n, data]) => window.devHost.connection().live.accept(n, Uint8Array.from(data).buffer), [++seq, mine[0]])
     if (mine[1].length) remote.addBlobs(Uint8Array.from(mine[1]))
-    remote.receiveLive(BigInt(++seqAt.n), Uint8Array.from(mine[0]))
-    await page.evaluate(([n, data]) => window.devHost.connection().live.accept(n, Uint8Array.from(data).buffer), [seqAt.n, mine[0]])
+    remote.receiveLive(BigInt(seq), Uint8Array.from(mine[0]))
+    const theirs = remote.exportLive()
+    expect(theirs.length).toBeGreaterThan(0)
+    remote.acceptLive(BigInt(++seq), theirs)
+    await page.evaluate(([n, data, blobs]) => window.devHost.connection().live.receive(n, Uint8Array.from(data).buffer, Uint8Array.from(blobs).buffer), [seq, buffer(theirs), buffer(remote.blobs())])
     await expect(edit).toHaveAttribute('data-text', /ä/)
     const local = await info()
     expect(local).toContain('QR')
@@ -206,6 +209,10 @@ test('typing in a type layer takes no lease while its properties stay leased', a
     expect(local).toContain('>')
     expect(local).toContain('!')
     expect(JSON.parse(remote.execute('text.info', JSON.stringify({ layer: label }))).text).toBe(local)
+    // Both replicas hold the same changes, byte for byte.
+    expect(await version(page)).toEqual(Array.from(remote.version()))
+    const full = await page.evaluate(async () => Array.from(new Uint8Array((await window.devHost.connection().replica.exportChanges(new ArrayBuffer(0))).changes)))
+    expect(full).toEqual(Array.from(remote.exportChanges(new Uint8Array())))
     // Typing after the merge still goes in, and Ada's lease still refuses a property change.
     await expect(input).toBeFocused()
     await page.keyboard.type('S')
