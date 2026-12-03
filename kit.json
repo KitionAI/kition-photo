@@ -226,7 +226,8 @@
       "layer:{objectId}",
       "surface:{objectId}",
       "object:{objectId}",
-      "order:{objectId}:{field}",
+      "order:{objectId}:layers",
+      "order:{objectId}:frames",
       "*"
     ],
     "serverValidation": false
