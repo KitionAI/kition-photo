@@ -73,7 +73,7 @@ fn resolved(id: &str) -> Vec<Typed> {
             names.push(("path", stored))
         }
         "paint.symmetryFromPath" => names.push(("name", stored)),
-        "file.export.pathsToIllustrator" => names.push(("paths", stored)),
+        "path.export" => names.push(("paths", stored)),
         _ => {}
     }
     match id {
@@ -174,7 +174,7 @@ pub fn stored_fields(id: &str, params: &serde_json::Value) -> Vec<&'static str> 
                     if id.starts_with("path.")
                         || id.starts_with("layer.vectorMask.")
                         || id == "paint.symmetryFromPath"
-                        || id == "file.export.pathsToIllustrator"
+                        || id == "path.export"
                         || param == "path" =>
                 {
                     fields.push("docState.work_path");

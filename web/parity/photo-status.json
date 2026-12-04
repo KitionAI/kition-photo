@@ -551,7 +551,7 @@
     "wave": 2,
     "reason": "Writes one file per layer to a local folder."
   },
-  "menu:File/Export/file.export.pathsToIllustrator": {
+  "menu:File/Export/path.export": {
     "status": "todo",
     "wave": 2
   },

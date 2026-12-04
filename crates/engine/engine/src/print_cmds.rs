@@ -1,4 +1,4 @@
-//! File › Print…, Print One Copy, File › Package… and File › Export › Paths to Illustrator….
+//! File › Print…, Print One Copy, File › Package… and File › Export › Export Paths… (`path.export`).
 //!
 //! Printing renders the flattened document into a PDF page (paper size, orientation, position,
 //! scale, colour handling with printer profile / intent / black-point compensation, corner and
@@ -7,7 +7,7 @@
 //! hands it to the system spooler with `lp` (CUPS, macOS and Linux). `"dryRun": true` stops
 //! before spooling and reports the command line, which is how the tests exercise the path.
 //!
-//! Paths to Illustrator writes the document's paths as an Adobe Illustrator 3 compatible
+//! Export Paths (`path.export`) writes the document's paths as an Adobe Illustrator 3 compatible
 //! PostScript file (`m`/`L`/`C` path construction, `n`/`N` unpainted closed/open paths, `*u`/`*U`
 //! compound paths), following the public PostScript Language Reference and the AI3 format notes.
 
@@ -468,7 +468,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
     )
 }
 
-// ---------- Paths to Illustrator ----------
+// ---------- Export Paths ----------
 
 /// The document's paths as an Illustrator 3 PostScript file. `which`: "all", "work" or a path
 /// name. Coordinates are points (pixels at the document resolution), y up.
@@ -535,8 +535,8 @@ pub fn paths_to_ai(doc: &Document, which: &str) -> Result<(String, usize)> {
     Ok((s, n))
 }
 
-fn paths_to_illustrator(s: &mut Session, p: &Value) -> Result<Value> {
-    let cmd = "file.export.pathsToIllustrator";
+fn export_paths(s: &mut Session, p: &Value) -> Result<Value> {
+    let cmd = "path.export";
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let which = p.get("paths").and_then(Value::as_str).unwrap_or("all");
     let (text, n) = paths_to_ai(&d.doc, which)?;
@@ -585,13 +585,13 @@ pub fn specs() -> Vec<CommandSpec> {
             package
         ),
         spec!(
-            "file.export.pathsToIllustrator",
-            "Paths to Illustrator…",
+            "path.export",
+            "Export Paths…",
             &["File", "Export"],
             None,
             r##"{"path":str? (.ai; omit to return the text),"paths":"all|work|<path name>"="all"} → {path, paths}"##,
             has_paths,
-            paths_to_illustrator
+            export_paths
         ),
     ]
 }

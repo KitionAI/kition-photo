@@ -94,7 +94,7 @@ fn every_resolved_name_parameter_is_declared() {
             | "filter.render.flame"
             | "shape.presets.new" => names.push("path"),
             "paint.symmetryFromPath" => names.push("name"),
-            "file.export.pathsToIllustrator" => names.push("paths"),
+            "path.export" => names.push("paths"),
             _ => {}
         }
         let mut hinted = Vec::new();

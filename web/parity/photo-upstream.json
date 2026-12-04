@@ -234,9 +234,9 @@
         "File",
         "Export"
       ],
-      "label": "Paths to Illustrator…",
+      "label": "Export Paths…",
       "shortcut": null,
-      "command": "file.export.pathsToIllustrator"
+      "command": "path.export"
     },
     {
       "path": [

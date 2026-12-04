@@ -112,7 +112,7 @@ try {
   const fileRows = (await fileMenu.locator('[role="menuitem"]').allInnerTexts()).map((text) => text.split('\n')[0].trim())
   step('File › New Image…', (await kit.getByTestId('photo-file-new-document').innerText()).includes('新建图像…'))
   step('File has one Export submenu', fileRows.filter((text) => text === '导出').length === 1, JSON.stringify(fileRows))
-  step('File › Export Color Lookup Tables… and Export Paths…', (await kit.getByTestId('photo-cmd-file.export.colorLookupTables').innerText()).includes('导出颜色查找表…') && (await kit.getByTestId('photo-cmd-file.export.pathsToIllustrator').innerText()).includes('导出路径…'))
+  step('File › Export Color Lookup Tables… and Export Paths…', (await kit.getByTestId('photo-cmd-file.export.colorLookupTables').innerText()).includes('导出颜色查找表…') && (await kit.getByTestId('photo-cmd-path.export').innerText()).includes('导出路径…'))
   await closeMenus()
 
   // P-UI6: an edit saves itself; the top bar says Saved again and offers no Save button.

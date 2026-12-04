@@ -5,7 +5,7 @@
 /// Journaled commands that change only this person's own state, never the document: the
 /// selection, quick mask, layer and channel targets (the KDM bridge never writes them), the
 /// clipboard, tool colors and sizes, the application's settings, and file commands that only
-/// close the document or produce bytes.
+/// close the document or produce bytes (`path.export` writes the paths to a file).
 const PERSONAL_COMMANDS: &[&str] = &[
     "file.close",
     "file.closeAll",
@@ -14,6 +14,7 @@ const PERSONAL_COMMANDS: &[&str] = &[
     "file.printOneCopy",
     "file.saveCopy",
     "file.revealInFinder",
+    "path.export",
     "edit.selectAll",
     "edit.deselectAll",
     "edit.copy",

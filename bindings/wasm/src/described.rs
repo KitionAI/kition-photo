@@ -1601,8 +1601,8 @@ fn describe(id: &str) -> &'static str {
         "file.package" => {
             "The File › Package command (changes the document); takes `dir`, `format` (copies the document and its linked files into <dir>/<name>/, relinked to Links/)."
         }
-        "file.export.pathsToIllustrator" => {
-            "The File › Export › Paths to Illustrator command (reads, or changes only the view or selection); takes `path`, `paths`; answers {path, paths}."
+        "path.export" => {
+            "The File › Export › Export Paths… command (reads, or changes only the view or selection); takes `path`, `paths`; answers {path, paths}."
         }
         "layer.pickAt" => {
             "Finds the topmost layer (or group, `target`) with pixels at `x`,`y` px and selects it with `select`; `list: true` answers every layer there, topmost first."
@@ -2158,7 +2158,7 @@ fn output(id: &str) -> Option<Value> {
         "file.presets.get" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
-        "file.export.pathsToIllustrator" => {
+        "path.export" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
         "layer.pickAt" => {

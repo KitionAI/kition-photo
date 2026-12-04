@@ -34,7 +34,7 @@ registerCommandIcons({
   "file.export.colorLookupTables": TesseraIcons.Table2Icon,
   "file.export.layerCompsToFiles": TesseraIcons.FileOutputIcon,
   "file.export.layersToFiles": TesseraIcons.FileOutputIcon,
-  "file.export.pathsToIllustrator": TesseraIcons.SplinePointerIcon,
+  "path.export": TesseraIcons.SplinePointerIcon,
   "file.export.quickExportAsPng": TesseraIcons.ImageDownIcon,
   "file.properties": TesseraIcons.InfoIcon,
   "file.generate.imageAssets": TesseraIcons.ImageUpIcon,

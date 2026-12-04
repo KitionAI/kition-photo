@@ -149,7 +149,7 @@ fn package_copies_links_and_relinks() {
 #[test]
 fn paths_export_as_illustrator_postscript() {
     let mut s = session("rgb", 8);
-    assert!(!s.is_enabled("file.export.pathsToIllustrator"));
+    assert!(!s.is_enabled("path.export"));
     s.edit("paths", |d, _| {
         let tri = Subpath::polygon(&[(10.0, 10.0), (100.0, 10.0), (50.0, 90.0)]);
         let mut curve = Subpath::polyline(&[(0.0, 0.0), (300.0, 150.0)]);
@@ -159,7 +159,7 @@ fn paths_export_as_illustrator_postscript() {
         Ok(())
     })
     .unwrap();
-    let r = s.execute("file.export.pathsToIllustrator", json!({})).unwrap();
+    let r = s.execute("path.export", json!({})).unwrap();
     let ai = r["ai"].as_str().unwrap();
     assert!(ai.starts_with("%!PS-Adobe-2.0 EPSF-1.2"));
     assert!(ai.contains("%%BoundingBox: 0 0 300 150"));
@@ -167,7 +167,7 @@ fn paths_export_as_illustrator_postscript() {
     assert!(ai.contains("\nn\n") && ai.contains("\nN\n*U\n"));
     assert!(ai.contains(" C\n"), "curve segment");
     let dir = tmp("ai");
-    let r = s.execute("file.export.pathsToIllustrator", json!({"path": format!("{dir}/p.ai"), "paths": "Shapes"})).unwrap();
+    let r = s.execute("path.export", json!({"path": format!("{dir}/p.ai"), "paths": "Shapes"})).unwrap();
     assert_eq!(r["paths"], 1);
-    assert!(s.execute("file.export.pathsToIllustrator", json!({"paths": "Nope"})).is_err());
+    assert!(s.execute("path.export", json!({"paths": "Nope"})).is_err());
 }

@@ -277,7 +277,7 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.export.layersToFiles, file.export.colorLookupTables, file.export.layerCompsToFiles, file.export.artboardsToFiles, file.export.artboardsToPdf, file.export.saveForWebLegacy, file.export.exportPreferences, file.generate.imageAssets, file.package, file.export.pathsToIllustrator, file.export.renderVideo, file.export.dataSetsAsFiles, file.export]
+    commands: [file.export.layersToFiles, file.export.colorLookupTables, file.export.layerCompsToFiles, file.export.artboardsToFiles, file.export.artboardsToPdf, file.export.saveForWebLegacy, file.export.exportPreferences, file.generate.imageAssets, file.package, path.export, file.export.renderVideo, file.export.dataSetsAsFiles, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/web_cmds.rs, crates/engine/engine/src/artboard_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."

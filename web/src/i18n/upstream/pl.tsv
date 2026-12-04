@@ -58,7 +58,7 @@
 	Layer Comps to Files…	Kompozycje warstw do plików…
 	Color Lookup Tables…	Tablice wyszukiwania kolorów…
 	Data Sets as Files…	Zestawy danych jako pliki…
-	Paths to Illustrator…	Ścieżki do Illustratora…
+	Export Paths…	Eksportuj ścieżki…
 	Render Video…	Renderuj wideo…
 	Generate	Generuj
 	Image Assets	Zasoby obrazów
@@ -2215,7 +2215,6 @@
 	Symbols	Symbole
 	Punctuation	Interpunkcja
 	Path:	Ścieżka:
-	Path to Illustrator…	Ścieżka do Illustratora…
 	Make Work Path	Utwórz ścieżkę roboczą
 	Make Selection	Utwórz zaznaczenie
 	Fill Path	Wypełnij ścieżkę
@@ -2853,7 +2852,6 @@ rawDevelop	Roughness	Chropowatość
 	Layer Comps to Files	Kompozycje warstw do plików
 	Color Lookup Tables	Tablice wyszukiwania kolorów
 	Data Sets as Files	Zestawy danych jako pliki
-	Paths to Illustrator	Ścieżki do Illustratora
 	Render Video	Renderuj wideo
 	Place Embedded	Umieść osadzony
 	Place Linked	Umieść połączony

@@ -1075,7 +1075,6 @@
 	Path	Контур
 	Path:	Контур:
 	Work Path	Робочий контур
-	Path to Illustrator…	Контур до Illustrator…
 	Make Work Path	Створити робочий контур
 	Make Selection	Створити виділення
 	Fill Path	Залити контур
@@ -1812,7 +1811,7 @@
 	Other	Інше
 	Other…	Інше…
 	Paragraph Styles Panel	Панель стилів абзаців
-	Paths to Illustrator…	Контури до Illustrator…
+	Export Paths…	Експорт контурів…
 	Pattern Preview	Перегляд візерунка
 	Pattern…	Візерунок…
 	Pixel Art	Піксельна графіка
@@ -3016,7 +3015,6 @@ rawDevelop	Masking	Маскування
 	Layer Comps to Files	Композиції шарів у файли
 	Color Lookup Tables	Таблиці перетворення кольорів
 	Data Sets as Files	Набори даних як файли
-	Paths to Illustrator	Контури до Illustrator
 	Render Video	Рендерити відео
 	Place Embedded	Розмістити вбудований
 	Place Linked	Розмістити пов'язаний

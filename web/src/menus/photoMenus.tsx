@@ -50,7 +50,7 @@ const SHARED_FILE = new Set(['file.newFromTemplate', 'file.import', 'file.place'
  * The rows of upstream's File › Export submenu that Photo keeps, as rows of their own: the shared
  * Export ▸ holds the image formats, and a second "Export ▸" beside it could not be told apart.
  */
-const OWN_EXPORTS: Readonly<Record<string, string>> = { 'file.export.colorLookupTables': 'file.exportLookupTables', 'file.export.pathsToIllustrator': 'file.exportPaths' }
+const OWN_EXPORTS: Readonly<Record<string, string>> = { 'file.export.colorLookupTables': 'file.exportLookupTables', 'path.export': 'file.exportPaths' }
 
 /** The icons of Photo's own File submenus, by upstream's name (the menu path is the shown label). */
 const FILE_SUBMENU_ICONS = { Generate: TesseraIcons.ImageUpIcon, Automate: TesseraIcons.WorkflowIcon, Scripts: TesseraIcons.SquareTerminalIcon } as const

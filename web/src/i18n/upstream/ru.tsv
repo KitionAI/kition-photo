@@ -1084,7 +1084,6 @@
 	Path	Контур
 	Path:	Контур:
 	Work Path	Рабочий контур
-	Path to Illustrator…	Контур в Illustrator…
 	Make Work Path	Создать рабочий контур
 	Make Selection	Создать выделение
 	Fill Path	Залить контур
@@ -1820,7 +1819,7 @@
 	Other	Другое
 	Other…	Другой…
 	Paragraph Styles Panel	Панель «Стили абзацев»
-	Paths to Illustrator…	Контуры в Illustrator…
+	Export Paths…	Экспорт контуров…
 	Pattern Preview	Предпросмотр паттерна
 	Pattern…	Паттерн…
 	Pixel Art	Пиксель-арт
