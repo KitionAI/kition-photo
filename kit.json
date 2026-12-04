@@ -50,6 +50,15 @@
   "creates": [
     {
       "id": "photo",
+      "extension": "psd",
+      "baseName": "Untitled photo",
+      "size": {
+        "width": 1920,
+        "height": 1080
+      }
+    },
+    {
+      "id": "photo",
       "extension": "kphoto",
       "baseName": "Untitled photo",
       "size": {

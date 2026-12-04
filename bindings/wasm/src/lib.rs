@@ -459,6 +459,10 @@ impl KitDocument for PhotoDocument {
         session
             .execute("file.new", json!({ "width": width, "height": height, "background": "white", "name": name }))
             .map_err(|error| error.to_string())?;
+        // A new document is a document from the start: its identity is in its first save.
+        if let Some(state) = session.active_mut() {
+            state.name_new_document();
+        }
         Ok(Self::saved_as(session, name))
     }
 

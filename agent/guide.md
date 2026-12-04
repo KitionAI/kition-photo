@@ -23,6 +23,9 @@ the commands of a professional raster editor. An agent can add, select, show and
 paint, set type, apply adjustments, filters and transforms, check the image for empty, hidden or
 off-canvas layers and missing object-layer sources, and export a flat PNG, JPEG, TIFF or WebP.
 
+A new image is a `.psd` (`photo_create` with a `.psd` path). Make a `.kphoto` only when the person asks
+for Kition's own format; it is also the format of Kition One.
+
 ## Tools
 
 The kit's prefix is `photo`. Its tools are:

@@ -52,3 +52,31 @@ fn a_psd_without_the_block_or_with_a_damaged_one_is_a_new_document() {
     b.version().unwrap();
     assert_ne!(b.doc_id(), a.doc_id());
 }
+
+/// New makes a PSD (the format Kition Desktop creates, kit.json `creates`): the new document has
+/// its identity before any edit or replica, its first save carries it, the file opens again as the
+/// same document, its replica takes that id, and later saves keep it.
+#[test]
+fn a_new_psd_saves_and_reopens_as_the_same_document() {
+    let new = PhotoDocument::create("Untitled photo.psd", 1920, 1080).unwrap();
+    let id = new.doc_id().expect("a new document has its identity from the start");
+    let bytes = new.save(None).unwrap();
+    assert!(bytes.starts_with(b"8BPS"), "New writes a PSD");
+    assert!(has_block(&bytes), "the first save holds the identity block");
+    assert_eq!(new.save(None).unwrap(), bytes, "an unchanged new document saves the same bytes");
+
+    let mut opened = PhotoDocument::open("Untitled photo.psd", &bytes).unwrap();
+    assert_eq!(opened.doc_id().as_deref(), Some(id.as_str()), "the same document");
+    opened.version().unwrap();
+    assert_eq!(opened.doc_id().as_deref(), Some(id.as_str()), "its replica takes the id");
+    opened.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap();
+    let again = PhotoDocument::open("Untitled photo.psd", &opened.save(None).unwrap()).unwrap();
+    assert_eq!(again.doc_id().as_deref(), Some(id.as_str()), "an edit and a save keep it");
+
+    let mut edited = PhotoDocument::create("Untitled photo.psd", 64, 64).unwrap();
+    let first = edited.doc_id();
+    edited.execute("layer.new.layer", json!({})).unwrap();
+    edited.version().unwrap();
+    assert_eq!(edited.doc_id(), first, "the replica made on the first edit takes the new document's id");
+    assert_ne!(first.as_deref(), Some(id.as_str()), "each new document is its own");
+}

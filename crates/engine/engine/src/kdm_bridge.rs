@@ -720,6 +720,15 @@ impl DocState {
         }
     }
 
+    /// Gives a new document its identity before it has a replica, so its first save already
+    /// carries it (a PSD's [`DOC_ID_BLOCK`]) and the replica made later takes the same `docId`:
+    /// a new file saved and opened again is the same document. Keeps an identity it already has.
+    pub fn name_new_document(&mut self) {
+        if self.doc_id().is_none() {
+            self.file_doc_id = Some(kdm_model::kition_kit::kdm::DocId::new().to_string());
+        }
+    }
+
     /// The document as a PSD or PSB (`target` names which), with its identity in Kition's private
     /// block ([`DOC_ID_BLOCK`]) when it has one.
     pub fn psd_bytes(&self, target: &str) -> Result<Vec<u8>> {
