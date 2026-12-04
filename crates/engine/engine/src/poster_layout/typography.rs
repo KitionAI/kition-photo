@@ -107,6 +107,7 @@ struct Typesetter<'a> {
     align: TextAlign,
     cover: bool,
     minimal: bool,
+    band_height: Option<i32>,
 }
 
 impl Typesetter<'_> {
@@ -183,12 +184,32 @@ impl Typesetter<'_> {
         } else {
             0.43
         };
-        let dy = area.y0 + (spare as f32 * anchor).round() as i32;
-        for row in &mut rows {
-            if row.role.key != "tagline" || tagline.is_none() {
-                row.ink = row.ink.translate(0, dy);
-                row.text.transform.m[5] += f64::from(dy);
+        let mut dy = area.y0 + (spare as f32 * anchor).round() as i32;
+        let mut tagline_shift = 0;
+        if let Some(canvas_height) = self.band_height {
+            if let Some(upper) = tagline {
+                // Equalise the visible outside margins, sharing any adjustment between
+                // the upper tagline and lower block within their subject-free fields.
+                let top_row = rows.iter().find(|row| row.role.key == "tagline");
+                let top = top_row.map_or(upper.y1, |row| row.ink.y0);
+                let bottom_ink = rows.iter().filter(|row| row.role.key != "tagline").map(|row| row.ink.y1).max()?;
+                let bottom = canvas_height - dy - bottom_ink;
+                let desired = (top + bottom) / 2;
+                let top_goal = top_row.map_or(top, |row| desired.clamp(upper.y0, upper.y1 - row.ink.height() as i32));
+                dy = (canvas_height - bottom_ink - top_goal).clamp(area.y0, area.y0 + spare);
+                if let Some(row) = top_row {
+                    let achieved = canvas_height - bottom_ink - dy;
+                    tagline_shift = achieved.clamp(upper.y0, upper.y1 - row.ink.height() as i32) - top;
+                }
+            } else {
+                // On a side band the photo is vertically centred beside the type.
+                dy = area.y0 + spare / 2;
             }
+        }
+        for row in &mut rows {
+            let shift = if row.role.key == "tagline" && tagline.is_some() { tagline_shift } else { dy };
+            row.ink = row.ink.translate(0, shift);
+            row.text.transform.m[5] += f64::from(shift);
         }
         Some(rows)
     }
@@ -240,6 +261,7 @@ pub(super) fn place(doc: &Document, poster: &Poster, layout: &str, areas: &[Rect
         align,
         cover: layout == "full-bleed" && doc.size.width > doc.size.height,
         minimal: layout == "minimal",
+        band_height: (layout == "band").then_some(doc.bounds().y1),
     };
     let min_px = poster.settings.min_title_pt.unwrap_or_default() * doc.resolution_dpi / 72.0;
     // At 320 px wide, a cover title needs enough pixels per glyph to retain its strokes.

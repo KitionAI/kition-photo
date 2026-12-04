@@ -1,5 +1,6 @@
 use super::*;
-use kition_photo_color::{ColorMode, SampleType};
+use kition_photo_color::{Color, ColorMode, SampleType};
+use kition_photo_doc::{Fill, LayerMask};
 
 fn document(size: Size) -> Document {
     Document::new("Field study", size, ColorMode::Rgb, SampleType::U8)
@@ -58,13 +59,24 @@ fn band_keeps_the_source_and_editable_field_through_native_and_psd_reflow() {
         assert_eq!(source_name, "coastal.png");
         assert_eq!(*embedded, bytes);
         assert_eq!(smart(&back).transform, transform);
-        assert!(matches!(back.layers[0].content, LayerContent::Fill(Fill::Solid(_))));
+        let overlay = band::field(&back, photo_layer(&back).unwrap().id).unwrap();
+        assert!(matches!(overlay.content, LayerContent::Fill(Fill::Gradient { .. })));
+        let mask = overlay.mask.as_ref().unwrap();
+        let x = photo.x1 / 2;
+        for (edge, direction) in [(photo.y0, 1), (photo.y1 - 1, -1)] {
+            assert_eq!(mask.value(x, edge), 1.);
+            assert!((0.05..0.95).contains(&mask.value(x, edge + 3 * direction)));
+            assert_eq!(mask.value(x, edge + 8 * direction), 0.);
+        }
         assert_eq!(areas(&back).unwrap().free, frame.free);
-        let field_id = back.layers[0].id;
-        back.layers[0].name = "Blue-black paper".into();
+        let field_id = overlay.id;
+        let field = back.layer_mut(field_id).unwrap();
+        field.name = "Blue-black paper".into();
+        field.mask.as_mut().unwrap().density = 0.8;
         assert_eq!(prepare(&mut back, None).unwrap().subject, frame.subject);
-        assert_eq!(back.layers[0].id, field_id);
-        assert_eq!(back.layers[0].name, "Blue-black paper");
+        let field = back.layer(field_id).unwrap();
+        assert_eq!(field.name, "Blue-black paper");
+        assert_eq!(field.mask.as_ref().unwrap().density, 0.8);
         assert_eq!(prepare(&mut back, Some("full-bleed")).unwrap().layout, "full-bleed");
         assert_eq!(back.layers.len(), 1);
         assert_eq!(prepare(&mut back, None).unwrap().layout, "full-bleed");
@@ -126,4 +138,51 @@ fn poster_layout_uses_the_saved_preview_of_an_offline_linked_photo() {
     assert_eq!(reply["layout"], "full-bleed");
     assert_eq!(*smart(&s.active().unwrap().doc), linked);
     assert!(reply["layers"].as_array().unwrap().iter().any(|l| l["role"] == "title"));
+}
+
+#[test]
+fn legacy_band_migrates_in_place_and_keeps_the_photographs_mask() {
+    let (_, mut doc) = synthetic_photo(Size::new(192, 108));
+    doc.size = Size::new(108, 144);
+    let id = doc.layers[0].id;
+    let mut source_mask = LayerMask::reveal_all();
+    source_mask.surface.fill_rect(Rect::new(11, 15, 14, 20), &[0.25]);
+    doc.layer_mut(id).unwrap().mask = Some(source_mask.clone());
+    let mut legacy = Layer::new("Custom paper", LayerContent::Fill(Fill::Solid(Color::BLACK)));
+    set_tag(&mut legacy, *b"kFld", "horizontal");
+    doc.layers.insert(0, legacy);
+    let bytes = kition_photo_io::export(&doc, "legacy.psd", &Default::default()).unwrap().bytes;
+    let mut back = kition_photo_io::import("legacy.psd", &bytes).unwrap().document;
+    let field_id = band::field(&back, photo_layer(&back).unwrap().id).unwrap().id;
+    let result = prepare(&mut back, Some("band")).unwrap();
+    assert_eq!(result.layout, "band");
+    assert_eq!(back.layers.len(), 2);
+    let photo = photo_layer(&back).unwrap();
+    assert_eq!(photo.mask.as_ref().unwrap().value(12, 16), source_mask.value(12, 16));
+    let field = band::field(&back, photo.id).unwrap();
+    assert_eq!((field.id, field.name.as_str()), (field_id, "Custom paper"));
+    assert!(matches!(field.content, LayerContent::Fill(Fill::Gradient { .. })));
+    assert!(field.mask.is_some());
+}
+
+#[test]
+fn band_gradient_extends_each_photo_edge_into_its_field() {
+    let mut doc = document(Size::new(128, 192));
+    let mut photo = Layer::raster("Two-colour study", doc.pixel_format());
+    let pixels = photo.surface_mut().unwrap();
+    pixels.fill_rect(Rect::new(0, 32, 128, 64), &[0.80, 0.24, 0.06, 1.]);
+    pixels.fill_rect(Rect::new(0, 64, 128, 96), &[0.06, 0.24, 0.80, 1.]);
+    let id = photo.id;
+    doc.layers.push(photo);
+    band::update(&mut doc, id, Some("horizontal")).unwrap();
+    let render = kition_photo_compose::flatten(&doc);
+    let top = render.get(64, 0);
+    let lower = render.get(64, 191);
+    assert!(top[0] > top[2] * 4. && lower[2] > lower[0] * 4.);
+    assert!(render.get(64, 31)[0] > top[0] + 0.3);
+    assert!(render.get(64, 96)[2] > lower[2] + 0.3);
+    for edge in [32, 96] {
+        let jump = render.get(64, edge).into_iter().zip(render.get(64, edge - 1)).map(|(a, b)| (a - b).abs()).fold(0., f32::max);
+        assert!(jump < 0.04, "hard seam at y={edge}: {jump}");
+    }
 }

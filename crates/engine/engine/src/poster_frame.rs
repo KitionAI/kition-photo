@@ -1,14 +1,14 @@
 //! Editable poster framing. Always plan against the source photograph, including after PSD import.
 use std::sync::Arc;
 
-use kition_photo_color::Color;
-use kition_photo_doc::{Affine, Document, Fill, Layer, LayerContent, LayerId, ObjectLayer, Size, SmartSource};
+use kition_photo_doc::{Affine, Document, Layer, LayerContent, LayerId, ObjectLayer, Size, SmartSource};
 use kition_photo_geom::Rect;
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
 use crate::{EngineError, Result, Session, commands, inspect::xywh, object_layer_cmds};
 
+mod band;
 mod measure;
 mod placement;
 #[cfg(test)]
@@ -50,38 +50,10 @@ pub(crate) fn photo_layer(doc: &Document) -> Result<&Layer> {
     best.map(|(_, l)| l).ok_or_else(|| EngineError::Other("Place a photo on the canvas first".into()))
 }
 
-fn field_below(doc: &Document, photo: LayerId) -> Option<&Layer> {
-    let mut path = doc.path_of(photo)?;
-    let index = path.last_mut()?;
-    *index = index.checked_sub(1)?;
-    doc.layer_at(&path).filter(|l| tag(l, b"kFld").is_some())
-}
-
-fn update_field(doc: &mut Document, photo: LayerId, kind: Option<&str>) {
-    let current = field_below(doc, photo).map(|l| l.id);
-    match (current, kind) {
-        (Some(id), None) => {
-            doc.remove(id);
-        }
-        (Some(id), Some(kind)) => {
-            if let Some(l) = doc.layer_mut(id) {
-                set_tag(l, *b"kFld", kind);
-            }
-        }
-        (None, Some(kind)) => {
-            let mut l = Layer::new("Poster background", LayerContent::Fill(Fill::Solid(Color::rgb(0.043, 0.067, 0.094))));
-            set_tag(&mut l, *b"kFld", kind);
-            let id = doc.insert_above(Some(photo), l);
-            doc.shift(id, -1);
-        }
-        (None, None) => {}
-    }
-}
-
 fn measured(doc: &Document, l: &Layer, placed_subjects: Option<Vec<Rect>>) -> Result<Frame> {
     let surface = l.surface().ok_or_else(|| EngineError::Other("Photo has no rendered pixels".into()))?;
     let canvas = doc.bounds();
-    let field = field_below(doc, l.id).and_then(|l| tag(l, b"kFld"));
+    let field = band::field(doc, l.id).and_then(|l| tag(l, b"kFld"));
     let photo = if field.is_some() { surface.content_bounds().intersect(&canvas) } else { canvas };
     let mut subjects = placed_subjects.unwrap_or_else(|| source_subjects(surface, photo));
     for rect in &mut subjects {
@@ -203,7 +175,7 @@ fn apply(doc: &mut Document, id: LayerId, requested: &str, size_changed: bool, a
         doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.content = LayerContent::Smart(sm);
     }
     let side = placement::side_field(bounds.size(), doc.size);
-    update_field(doc, id, placement.band.then_some(if side { "side" } else { "horizontal" }));
+    band::update(doc, id, placement.band.then_some(if side { "side" } else { "horizontal" }))?;
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     set_tag(l, *b"kFrm", requested);
     let placed = subjects.into_iter().map(|r| placement::mapped(r, transform)).collect();

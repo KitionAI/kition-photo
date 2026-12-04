@@ -63,6 +63,21 @@ const REFERENCES: [(&str, &str); 3] = [
     ("minimal", "coastal-minimal.COMPOSITE.KITION.png"),
 ];
 
+fn assert_balanced_band(doc: &Document) {
+    let photo = crate::poster_frame::photo_layer(doc).unwrap().surface().unwrap().content_bounds();
+    let bounds = group(doc)
+        .children()
+        .unwrap()
+        .iter()
+        .filter_map(|layer| match &layer.content {
+            LayerContent::Text(text) => Some(text.cache.as_ref().unwrap().content_bounds()),
+            _ => None,
+        })
+        .fold(photo, |bounds, ink| bounds.union(&ink));
+    let (top, bottom) = (bounds.y0, doc.bounds().y1 - bounds.y1);
+    assert!(top.min(bottom) > 0 && top.max(bottom) * 10 <= top.min(bottom) * 16, "band margins {top}px / {bottom}px");
+}
+
 fn coastal_export(template: &str) -> Vec<u8> {
     let mut s = coastal_session(template);
     let mut args = json!({"title":"星光海岸","subtitle":"Studies from the coast","date":"12   /   03","credits":"NORTH STUDIO"});
@@ -71,6 +86,9 @@ fn coastal_export(template: &str) -> Vec<u8> {
     }
     let result = s.execute("text.posterLayout", args).unwrap();
     assert_eq!(result["layout"], template);
+    if template == "band" {
+        assert_balanced_band(&s.active().unwrap().doc);
+    }
     let size = ty(&s.active().unwrap().doc, "title").size_pt;
     let revised = s.execute("text.posterLayout", json!({"emphasis":1.25,"tagline":"灯火初明，潮声将至"})).unwrap();
     assert_eq!(revised["layout"], template);
@@ -78,6 +96,9 @@ fn coastal_export(template: &str) -> Vec<u8> {
     assert!(ty(doc, "title").size_pt >= size * 1.20);
     let psd = kition_photo_io::export(doc, "atlas.psd", &Default::default()).unwrap().bytes;
     let reopened = kition_photo_io::import("atlas.psd", &psd).unwrap().document;
+    if template == "band" {
+        assert_balanced_band(&reopened);
+    }
     let frame = crate::poster_frame::areas(&reopened).unwrap();
     let obstacle = frame.subject.inflate(16);
     for r in ROLES {
