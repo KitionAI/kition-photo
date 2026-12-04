@@ -17,10 +17,12 @@ import {
   SplineIcon as Spline,
   CloudIcon as Cloud,
   CropIcon as Crop,
+  DiamondIcon as Diamond,
   DropletIcon as Droplet,
   EraserIcon as Eraser,
   FlameIcon as Flame,
   HandIcon as Hand,
+  HexagonIcon as Hexagon,
   RotateCcwClockIcon as History,
   LassoIcon as Lasso,
   LassoSelectIcon as LassoSelect,
@@ -48,8 +50,10 @@ import {
   SquareDashedMousePointerIcon as SquareDashedMousePointer,
   SquareMousePointerIcon as SquareMousePointer,
   StampIcon as Stamp,
+  TargetIcon as Target,
   TriangleIcon as Triangle,
   TypeIcon as Type,
+  TypeOutlineIcon as TypeOutline,
   WandSparklesIcon as WandSparkles,
   ZoomInIcon as ZoomIn,
   type IconComponent,
@@ -79,7 +83,11 @@ export type PhotoTool = {
 
 type Entry = readonly [id: string, key: string | null, icon: IconComponent, command: string, brush?: 'brush']
 
-/** Upstream's sections of slots of tools, in its order. */
+/**
+ * Upstream's sections of slots of tools, in its order. Every tool has an icon no other tool has, so
+ * the tools of one flyout (the healing tools, the type tools) and look-alikes across the rail (the
+ * Polygonal Lasso and the Polygon tool, Sharpen and the Triangle tool) can be told apart.
+ */
 const SECTIONS = [
   [[['Move', 'V', Move, 'layer.translate']]],
   [
@@ -111,7 +119,7 @@ const SECTIONS = [
   ],
   [
     [
-      ['SpotHealing', 'J', Bandage, 'paint.spotHealing', 'brush'],
+      ['SpotHealing', 'J', Target, 'paint.spotHealing', 'brush'],
       ['Healing', 'J', Bandage, 'paint.healingBrush', 'brush'],
       ['Patch', 'J', LassoSelect, 'paint.patch'],
       ['SmartMove', 'J', ArrowLeftRight, 'paint.smartMove'],
@@ -134,7 +142,7 @@ const SECTIONS = [
     ],
     [
       ['Blur', null, Droplet, 'paint.blur', 'brush'],
-      ['Sharpen', null, Triangle, 'paint.sharpen', 'brush'],
+      ['Sharpen', null, Diamond, 'paint.sharpen', 'brush'],
       ['Smudge', null, Pointer, 'paint.smudge', 'brush'],
     ],
     [
@@ -147,7 +155,7 @@ const SECTIONS = [
     [['Pen', 'P', PenTool, 'path.set']],
     [
       ['Type', 'T', Type, 'text.add'],
-      ['VerticalType', 'T', Type, 'text.add'],
+      ['VerticalType', 'T', TypeOutline, 'text.add'],
     ],
     [
       ['PathSelection', 'A', MousePointer2, 'path.transform'],
@@ -157,7 +165,7 @@ const SECTIONS = [
       ['Rectangle', 'U', RectangleHorizontal, 'shape.add'],
       ['EllipseShape', 'U', Circle, 'shape.add'],
       ['Triangle', 'U', Triangle, 'shape.add'],
-      ['Polygon', 'U', Pentagon, 'shape.add'],
+      ['Polygon', 'U', Hexagon, 'shape.add'],
       ['Line', 'U', Slash, 'shape.add'],
       ['CustomShape', 'U', Shapes, 'shape.presets.place'],
     ],

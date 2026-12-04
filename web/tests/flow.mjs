@@ -20,6 +20,8 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 900 
 await context.tracing.start({ screenshots: true, snapshots: true })
 if (which === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
 const page = await context.newPage()
+// The editor's autosave off: this test saves with File › Save and reads the saved version.
+await page.addInitScript(() => window.localStorage.setItem('kit.photo.autosave', 'off'))
 // The editor takes Cmd or Ctrl from navigator.platform (kit-editor's isMac); Playwright's
 // ControlOrMeta follows the operating system running the test, and the two can disagree.
 const primaryKey = async () => (await page.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform))) ? 'Meta' : 'Control'
@@ -271,11 +273,12 @@ try {
     return null
   }
   const runAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])
-  // The person's Undo (the editor's button): an agent's edit.undo takes back only the agent's own
+  // The person's Undo (Edit › Undo): an agent's edit.undo takes back only the agent's own
   // steps (KitAgent A7), so it would undo the agent's last layer.new.layer, not the person's edit.
   const undo = async () => {
     const before = (await inspect()).revision
-    await kit.getByTestId('photo-undo').click()
+    await kit.getByTestId('photo-menu-Edit').click()
+    await kit.getByTestId('photo-cmd-edit.undo').click()
     await until(async () => (await inspect()).revision !== before, 40)
   }
   const activeBounds = async () => {

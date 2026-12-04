@@ -327,7 +327,8 @@ try {
   await settle()
   step('Escape in a field puts it back, the next Escape cancels; after Tab one Escape cancels', reverted && (await tool()) === 'Move' && JSON.stringify((await layerById(ellipse.id)).bounds) === JSON.stringify(fieldCommitted) && (await history()) === fieldHistory + 1, `${reverted} ${JSON.stringify((await layerById(ellipse.id)).bounds)}`)
   // Back to the halved layer the next steps start from.
-  await kit.getByTestId('photo-undo').click()
+  await kit.getByTestId('photo-menu-Edit').click()
+  await kit.getByTestId('photo-cmd-edit.undo').click()
   await until(async () => JSON.stringify((await layerById(ellipse.id)).bounds) === JSON.stringify(halved), 40)
   await workspace.focus()
 
@@ -414,7 +415,8 @@ try {
     const kept = (await history()) === distortHistory + 1
     step('Edit › Transform › Distort: greyed on a shape layer; on pixels a corner handle moves that corner alone (one step)', shapeRefused && kept && pb[2] - distorted[2] < 30 && pb[3] - distorted[3] < 30, `shape refused ${shapeRefused}, ${JSON.stringify(pb)} -> ${JSON.stringify(distorted)}, history +${(await history()) - distortHistory}`)
     // Undo takes the distortion back; the helper layer goes (an agent's edits are not the person's history).
-    await kit.getByTestId('photo-undo').click()
+    await kit.getByTestId('photo-menu-Edit').click()
+    await kit.getByTestId('photo-cmd-edit.undo').click()
     await until(async () => (await history()) === distortHistory, 40)
     const undone = JSON.stringify((await layerById(pixelsId)).bounds) === JSON.stringify(pb)
     await runAgent('layer.delete', { layer: pixelsId })
@@ -464,7 +466,8 @@ try {
   await until(async () => (await details()).width !== size.width, 40)
   const cropped = await details()
   step('a crop handle resizes the frame; Enter crops to it', applyOn && Math.abs(cropped.width - (size.width - 200)) <= 2 && cropped.height === size.height, `${size.width}x${size.height} -> ${cropped.width}x${cropped.height}`)
-  await kit.getByTestId('photo-undo').click()
+  await kit.getByTestId('photo-menu-Edit').click()
+  await kit.getByTestId('photo-cmd-edit.undo').click()
   await until(async () => (await details()).width === size.width, 40)
   await fitView()
   // A drag outside the frame turns it; a double click inside crops (the canvas turns to fit).
@@ -480,7 +483,8 @@ try {
   await until(async () => (await details()).width !== size.width, 40)
   const turned = await details()
   step('a drag outside turns the frame (Shift: 15° steps) and a double click inside crops', turned.width !== size.width && Math.abs(turned.width - 1000) <= 3 && Math.abs(turned.height - 400) <= 3, `${turned.width}x${turned.height}`)
-  await kit.getByTestId('photo-undo').click()
+  await kit.getByTestId('photo-menu-Edit').click()
+  await kit.getByTestId('photo-cmd-edit.undo').click()
   await until(async () => (await details()).width === size.width, 40)
 
   // The frame's edges are grabbed anywhere along them (with a resize
@@ -506,7 +510,8 @@ try {
   await until(async () => (await details()).width !== size.width, 40)
   const edged = await details()
   step('a crop edge drags anywhere along it (resize cursor); Cmd+Z takes back the frame’s last change, not a document step', edgeCursor === 'ew-resize' && sameDocument && Math.abs(edged.width - (size.width - 150)) <= 2 && edged.height === size.height, `${edgeCursor}, ${edged.width}x${edged.height}, document untouched ${sameDocument}`)
-  await kit.getByTestId('photo-undo').click()
+  await kit.getByTestId('photo-menu-Edit').click()
+  await kit.getByTestId('photo-cmd-edit.undo').click()
   await until(async () => (await details()).width === size.width, 40)
   await kit.getByTestId('photo-tool-Move').click()
   await kit.getByTestId('photo-tool-Crop').click()

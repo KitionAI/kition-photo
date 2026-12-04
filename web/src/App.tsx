@@ -25,7 +25,6 @@ import {
   type Strings,
   type RasterRect,
   type RasterView,
-  type RasterViewportStats,
 } from '@kition/sdk/editor'
 import { leasedGesture, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
@@ -279,7 +278,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   }, [textDraft, textPending])
   const [cloneSource, setCloneSource] = useState<{ x: number; y: number } | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
-  const [stats, setStats] = useState<RasterViewportStats | null>(null)
   // Scrolling stops a margin past the picture: the view never leaves it for empty canvas.
   const [shown, setShown] = useState<{ zoom: number; width: number; height: number } | null>(null)
   const panBounds = useMemo(() => picturePanBounds(state?.width ?? 0, state?.height ?? 0, shown), [state?.width, state?.height, shown])
@@ -1035,7 +1033,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }
     requestAnimationFrame(reveal)
   }
-  // File › New… (the engine's row is the host's): Kition's own action, at the top of the File menu.
+  // File › New Image… (the engine's row is the host's): Kition's own action, at the top of the File menu.
   // Edit › Free Transform (Cmd+T) is Kition's own row in upstream's place (`kit:edit.freeTransform`).
   const startTransformNow = useRef(startTransform)
   startTransformNow.current = startTransform
@@ -1045,15 +1043,16 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const fileActions = useMemo(
     () => ({
       File: [
-        { label: t('dialog.newDocumentMenu'), onSelect: dialogs.newDocument, testId: 'photo-file-new-document' },
-        ...(abilities.open ? [{ label: t('file.open'), onSelect: () => void fileIo.current?.open(), testId: 'photo-file-open' }] : []),
-        ...(host.readOnly ? [] : [{ label: t('file.save'), onSelect: () => void saveNow.current(), testId: 'photo-file-save' }]),
-        ...(abilities.saveAs ? [{ label: t('file.saveAs'), onSelect: () => void fileIo.current?.saveAs(), testId: 'photo-file-save-as' }] : []),
+        // New Image… (Photo's New dialog: size, resolution, background) beside the host's New.
+        { label: t('dialog.newDocumentMenu'), icon: TesseraIcons.ImagePlusIcon, onSelect: dialogs.newDocument, testId: 'photo-file-new-document' },
+        ...(abilities.open ? [{ label: t('file.open'), icon: TesseraIcons.FolderOpenIcon, onSelect: () => void fileIo.current?.open(), testId: 'photo-file-open' }] : []),
+        ...(host.readOnly ? [] : [{ label: t('file.save'), icon: TesseraIcons.SaveIcon, onSelect: () => void saveNow.current(), testId: 'photo-file-save' }]),
+        ...(abilities.saveAs ? [{ label: t('file.saveAs'), icon: TesseraIcons.FilePenLineIcon, onSelect: () => void fileIo.current?.saveAs(), testId: 'photo-file-save-as' }] : []),
       ],
       // Window › Brush Settings (F5) and Brushes: Kition's own floating windows (an editor's only).
       Window: readOnly ? [] : [
-        { label: phrase('Brush Settings'), onSelect: () => toggleFloating('brushSettings'), testId: 'photo-window-brush-settings' },
-        { label: phrase('Brushes'), onSelect: () => toggleFloating('brushes'), testId: 'photo-window-brushes' },
+        { label: phrase('Brush Settings'), icon: TesseraIcons.SlidersVerticalIcon, onSelect: () => toggleFloating('brushSettings'), testId: 'photo-window-brush-settings' },
+        { label: phrase('Brushes'), icon: TesseraIcons.BrushIcon, onSelect: () => toggleFloating('brushes'), testId: 'photo-window-brushes' },
       ],
     }),
     [t, dialogs, phrase, toggleFloating, abilities, host, readOnly],
@@ -1068,7 +1067,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const menuTabs = useMemo(
     () =>
       photoMenuTabs({ windows, dock: dockTabs, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions, phrase, viewChecked: viewCheck, viewerHides }).map((tab) =>
-        tab.id === 'File' ? photoFileTab({ byId, host, t }, { phrase, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions.File }) : tab,
+        tab.id === 'File' ? photoFileTab({ byId, host, t }, { phrase, t, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions.File }) : tab,
       ),
     [windows, dockTabs, runKitCommand, dialogs, fileActions, phrase, viewCheck, viewerHides, byId, host, t],
   )
@@ -1565,6 +1564,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       <ColorPickerProvider sample={sampleAt}>
       <GradientEditorProvider colors={colors}>
         <PhotoFrame
+          // An edit saves itself a moment later (KitCommon CM-S11): the top bar says Saved, and Save
+          // shows only while an edit waits. A read-only document has nothing to save.
+          autosave={!readOnly}
           tabs={tabs}
           defaultTab="home"
           options={
@@ -1601,11 +1603,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           zoomControl={ZOOM_CONTROL}
           exportOptions={exportOptions}
           ownKeys={manifest.ui.keys}
-          statusEnd={
-            <span className="tabular-nums" data-testid="photo-web-stats">
-              {[session.openMs != null ? t('stats.open', { ms: session.openMs }) : null, stats ? t('stats.render', { ms: stats.renderMs }) : null].filter(Boolean).join(' · ')}
-            </span>
-          }
           rail={
             <PhotoToolRail active={tool} onChoose={chooseTool} shown={windows.toolbar} keys={toolKeys} onView={(fit) => (fit ? canvas.current?.fit() : canvas.current?.zoomTo(1))}>
               <KitElement id="control:colors">
@@ -1676,13 +1673,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               tool={trackedTool}
               decorate={overlays.decorate}
               animated={overlays.animated}
-              onView={(next, nextStats) => {
+              onView={(next) => {
                 setZoom(next.zoom)
                 setShown((before) => (before && before.zoom === next.zoom && before.width === next.width && before.height === next.height ? before : { zoom: next.zoom, width: next.width, height: next.height }))
                 view.set(next)
                 // The view, for the scroll test's checks (zoom and the document point at the top left).
                 workspace.current?.setAttribute('data-view', `${next.zoom} ${next.x} ${next.y}`)
-                if (nextStats) setStats(nextStats)
               }}
             >
               {outline != null ? <BrushCursor pointer={canvasPointer} diameter={outline} hardness={toolFields(tool).includes('hardness') ? options.hardness : 100} /> : null}

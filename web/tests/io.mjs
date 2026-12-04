@@ -70,16 +70,17 @@ try {
   const size = { width: (await inspect()).details.width, height: (await inspect()).details.height }
 
   // The File menu shows what the development host can do: New, Save, Export… and Place; it cannot
-  // open a second document (no `open-file`), so Open is not there. Export… is the one export row
+  // open a second document (no `open-file`), so Open is not there. Export ▸ is the one export entry
   // (KitCommon CM-F9): the dialog keeps the last values, so there is no Quick Export row.
   await kit.getByTestId('photo-menu-File').click()
-  const fileRows = { exportRow: await count('photo-cmd-file.export'), quick: await count('photo-file-quick-export'), save: await count('photo-file-save'), open: await count('photo-file-open'), placeRow: await count('photo-cmd-file.placeEmbedded'), upstreamExport: await count('photo-cmd-file.export.exportAs') }
+  const fileRows = { exportRow: await count('photo-file-export-menu'), quick: await count('photo-file-quick-export'), save: await count('photo-file-save'), open: await count('photo-file-open'), placeRow: await count('photo-cmd-file.placeEmbedded'), upstreamExport: await count('photo-cmd-file.export.exportAs') }
   step('the File menu has New, Save, Export… and Place, and no Open where the host opens nothing', fileRows.exportRow === 1 && fileRows.quick === 0 && fileRows.save === 1 && fileRows.open === 0 && fileRows.placeRow === 1 && fileRows.upstreamExport === 0, JSON.stringify(fileRows))
   await shot('file-menu')
 
   // Export…: PNG at full size by default, with a preview of the result and its file size.
   const exporting = kit.getByTestId('photo-export-dialog')
-  await kit.getByTestId('photo-cmd-file.export').click()
+  await kit.getByTestId('photo-file-export-menu').hover()
+  await kit.getByTestId('photo-file-export-more').click()
   await exporting.waitFor()
   const fileName = kit.getByTestId('photo-export-dialog-file-name')
   step('the suggested export name is the open document’s stem', await fileName.inputValue() === 'Sample')
@@ -128,7 +129,8 @@ try {
 
   // The dialog keeps the last values (KitCommon CM-F10): File › Export… opens on WebP at 2×.
   await kit.getByTestId('photo-menu-File').click()
-  await kit.getByTestId('photo-cmd-file.export').click()
+  await kit.getByTestId('photo-file-export-menu').hover()
+  await kit.getByTestId('photo-file-export-more').click()
   await exporting.waitFor({ timeout: 10000 })
   const again = (await pressed('webp')) === 'true' && (await scalePressed('2')) === 'true'
   await kit.getByTestId('photo-export-dialog-cancel').click()
@@ -138,7 +140,8 @@ try {
   // Pixel dimensions and scale are alternative inputs to the same export command.
   const openExport = async () => {
     await kit.getByTestId('photo-menu-File').click()
-    await kit.getByTestId('photo-cmd-file.export').click()
+    await kit.getByTestId('photo-file-export-menu').hover()
+    await kit.getByTestId('photo-file-export-more').click()
     await exporting.waitFor()
   }
   const saveExport = async (pattern) => {
@@ -388,7 +391,7 @@ try {
   await shot('busy')
   // The editor answers while the engine works: the File menu opens.
   await kit.getByTestId('photo-menu-File').click()
-  const answering = (await count('photo-cmd-file.export')) === 1
+  const answering = (await count('photo-file-export-menu')) === 1
   await page.keyboard.press('Escape')
   if (shown) await kit.getByTestId('photo-busy-cancel').click()
   const gone = await until(async () => (await count('photo-busy')) === 0, 50)

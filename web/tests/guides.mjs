@@ -143,7 +143,8 @@ try {
   await page.waitForTimeout(400)
   step('Lock Guides keeps the guides where they are', Math.abs((await guides()).vertical[0] - 340) <= 1, JSON.stringify(await guides()))
   if ((await details()).history.at(-1) === 'Move') {
-    await kit.getByTestId('photo-undo').click()
+    await kit.getByTestId('photo-menu-Edit').click()
+    await kit.getByTestId('photo-cmd-edit.undo').click()
     await e.settle()
   }
   await page.keyboard.press(`${primary}+Alt+Semicolon`)

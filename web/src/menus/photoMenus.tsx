@@ -1,5 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, type KeyboardEvent, type RefObject } from 'react'
-import { catalogTabs, fileTab, shortcutMatches, useFrameShortcuts, useKitEditor, useUi, type FileMenuRow, type FrameTab, type KitCommand, type KitEditor, type MenuAction, type MenuRow, type Phrases } from '@kition/sdk/editor'
+import { catalogTabs, fileTab, registerCommandIcons, shortcutMatches, TesseraIcons, useFrameShortcuts, useKitEditor, useUi, type FileMenuRow, type FrameTab, type KitCommand, type KitEditor, type MenuAction, type MenuRow, type Phrases, type Strings } from '@kition/sdk/editor'
 import { PHOTO_MENUS } from './catalog'
 import { PhotoMenuRibbon } from './PhotoMenuRibbon'
 import { isHiddenCommand, isHiddenInMenus } from './hidden'
@@ -47,17 +47,26 @@ export function photoMenuTabs({ windows, dock, onKitCommand, onCommand, before, 
 const SHARED_FILE = new Set(['file.newFromTemplate', 'file.import', 'file.place', 'file.saveCopy', 'file.export', 'file.print', 'file.properties'])
 
 /**
- * Photo's own File rows, in upstream's order, for the File menu's group of the kit's own (CM-S1):
- * the catalog's File rows a browser runs, without the shared ones, a submenu (Export, Automate,
- * Scripts, Generate) as a submenu of its rows.
+ * The rows of upstream's File › Export submenu that Photo keeps, as rows of their own: the shared
+ * Export ▸ holds the image formats, and a second "Export ▸" beside it could not be told apart.
  */
-export function photoFileRows(phrase: Phrases): FileMenuRow[] {
+const OWN_EXPORTS: Readonly<Record<string, string>> = { 'file.export.colorLookupTables': 'file.exportLookupTables', 'file.export.pathsToIllustrator': 'file.exportPaths' }
+
+/** The icons of Photo's own File submenus, by upstream's name (the menu path is the shown label). */
+const FILE_SUBMENU_ICONS = { Generate: TesseraIcons.ImageUpIcon, Automate: TesseraIcons.WorkflowIcon, Scripts: TesseraIcons.SquareTerminalIcon } as const
+
+/**
+ * Photo's own File rows, in upstream's order, for the File menu's group of the kit's own (CM-S1):
+ * the catalog's File rows a browser runs, without the shared ones; Export's rows as rows of their
+ * own (`OWN_EXPORTS`), and another submenu (Automate, Scripts, Generate) as a submenu of its rows.
+ */
+export function photoFileRows(phrase: Phrases, t: Strings): FileMenuRow[] {
   const own: Array<FileMenuRow & { path?: string }> = []
   const submenus = new Map<string, Array<{ label: string; command: string; shortcut?: string | null }>>()
   for (const row of PHOTO_MENUS) {
     if (row.path[0] !== 'File' || row.command === '---' || SHARED_FILE.has(row.command) || isHiddenInMenus(row)) continue
-    const item = { label: phrase(row.label), command: row.command, ...(row.shortcut ? { shortcut: row.shortcut } : {}) }
-    if (row.path.length < 2) {
+    const item = { label: OWN_EXPORTS[row.command] ? t(OWN_EXPORTS[row.command]) : phrase(row.label), command: row.command, ...(row.shortcut ? { shortcut: row.shortcut } : {}) }
+    if (row.path.length < 2 || OWN_EXPORTS[row.command]) {
       own.push(item)
       continue
     }
@@ -67,6 +76,10 @@ export function photoFileRows(phrase: Phrases): FileMenuRow[] {
       rows = []
       submenus.set(name, rows)
       own.push({ label: phrase(name), rows })
+      // The SDK names a kit's own File submenu by its shown label (`File/<label>`), so its icon is
+      // registered under that label, in the editor's language.
+      const icon = FILE_SUBMENU_ICONS[name as keyof typeof FILE_SUBMENU_ICONS]
+      if (icon) registerCommandIcons({ [`File/${phrase(name)}`]: icon })
     }
     rows.push(item)
   }
@@ -76,10 +89,10 @@ export function photoFileRows(phrase: Phrases): FileMenuRow[] {
 /**
  * The File menu (KitCommon CM-S1), the SDK's: Export… and Properties… in their places with the
  * shared labels, Photo's own rows in the group between them, and `before`, the host's actions the
- * editor offers (New…, Open…, Save, Save As…), at the top.
+ * editor offers (New Image…, Open…, Save, Save As…), at the top.
  */
-export function photoFileTab(editor: Pick<KitEditor, 'byId' | 'host' | 't'>, { phrase, onKitCommand, onCommand, before }: { phrase: Phrases; onKitCommand: (command: string) => void; onCommand: (command: string) => void; before?: readonly MenuAction[] }): FrameTab {
-  return fileTab(editor, { own: photoFileRows(phrase), hidden: (row: string | MenuRow) => isHiddenCommand(typeof row === 'string' ? row : row.command), onKitCommand, onCommand, ...(before ? { before } : {}) })
+export function photoFileTab(editor: Pick<KitEditor, 'byId' | 'host' | 't'>, { phrase, t, onKitCommand, onCommand, before }: { phrase: Phrases; t: Strings; onKitCommand: (command: string) => void; onCommand: (command: string) => void; before?: readonly MenuAction[] }): FrameTab {
+  return fileTab(editor, { own: photoFileRows(phrase, t), hidden: (row: string | MenuRow) => isHiddenCommand(typeof row === 'string' ? row : row.command), onKitCommand, onCommand, ...(before ? { before } : {}) })
 }
 
 /**

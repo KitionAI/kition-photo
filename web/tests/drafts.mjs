@@ -12,6 +12,8 @@ const server = await createServer({ configFile: new URL('../vite.config.ts', imp
 await server.listen()
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+// The editor's autosave off: this test saves with File › Save and reads the saved version.
+await page.addInitScript(() => window.localStorage.setItem('kit.photo.autosave', 'off'))
 const kit = page.frameLocator('#kit')
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
@@ -38,9 +40,15 @@ const groupByHand = async () => {
   await kit.getByTestId('photo-layers-group').click()
   await until(async () => (await groups()) === before + 1, `the person's group shows (${before} before: ${await names()})`)
 }
+// The person's Undo is Edit › Undo (the top bar no longer holds it).
 const undo = async () => {
-  await until(() => kit.getByTestId('photo-undo').isEnabled(), 'Undo is enabled')
-  await kit.getByTestId('photo-undo').click()
+  await until(async () => {
+    await kit.getByTestId('photo-menu-Edit').click()
+    if (await kit.getByTestId('photo-cmd-edit.undo').isEnabled({ timeout: 2000 })) return true
+    await page.keyboard.press('Escape')
+    return false
+  }, 'Undo is enabled')
+  await kit.getByTestId('photo-cmd-edit.undo').click()
 }
 const path = () => page.evaluate(() => [...window.devHost.files.keys()].find((name) => /\.psd$/i.test(name)))
 let failures = 0

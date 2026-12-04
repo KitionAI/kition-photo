@@ -51,6 +51,8 @@ function makeEditor(page) {
     // The cases' gestures were written without snapping to layers and the document's bounds and
     // without Smart Guides, which are on by default.
     await snapOff(page)
+    // The editor's autosave off: the cases save by hand and check unsaved edits.
+    await page.addInitScript(() => window.localStorage.setItem('kit.photo.autosave', 'off'))
     await page.goto(`/dev.html?locale=${locale}${mode ? `&modes=${mode}` : ''}`)
     await ready('Sample.psd')
     const bytes = createFixture(name, commands)

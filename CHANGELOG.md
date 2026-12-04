@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The editor follows the shared frame: an edit saves itself (not in a read-only image); every
+  menu row has an icon and a menu's submenus differ; tools that looked alike on the rail (the
+  healing tools, the type tools, Polygonal Lasso and Polygon, Sharpen and Triangle) each have
+  their own icon; File › New… is New Image…, and File's colour lookup table and path exports are
+  rows of their own beside the one Export ▸; Classic keeps the Layer and Filter ribbons at 1280 px
+  (submenus are drop-down buttons) and draws Undo once; the status bar no longer shows open and
+  render times.
+
 ## 0.1.1
 
 - A PSD changed on disk without an embedded Kition bundle is reread.
