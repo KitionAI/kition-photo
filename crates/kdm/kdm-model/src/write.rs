@@ -117,7 +117,7 @@ fn write_layer(tx: &mut Tx<'_>, layer: &Layer, blobs: &mut Sink<'_>) -> KdmResul
     let extra = serde_json::to_value(LayerExtra::from_layer(layer, width, height, blobs)?).map_err(kdm_err)?;
     let settings = serde_json::to_value(StyleSettings::of(&layer.effects, blobs)).map_err(kdm_err)?;
     let layer_fields = fields(json!({
-        "name": layer.name,
+        "name": crate::stored_name(layer),
         "visible": layer.visible,
         "locks": serde_json::to_value(layer.locks).map_err(kdm_err)?,
         "blend": serde_json::to_value(layer.blend).map_err(kdm_err)?,
@@ -476,7 +476,7 @@ fn reconcile_children(
 /// [`reconcile_children`]'s job, not this one's.
 fn diff_layer(tx: &mut Tx<'_>, object: &ObjectId, before: &Layer, after: &Layer, blobs: &mut Sink<'_>) -> KdmResult<bool> {
     let mut wrote = false;
-    wrote |= set_if_changed(tx, object, "name", json!(before.name), json!(after.name))?;
+    wrote |= set_if_changed(tx, object, "name", json!(crate::stored_name(before)), json!(crate::stored_name(after)))?;
     wrote |= set_if_changed(tx, object, "visible", json!(before.visible), json!(after.visible))?;
     if before.locks != after.locks {
         tx.set(object, "locks", serde_json::to_value(after.locks).map_err(kdm_err)?)?;

@@ -71,7 +71,7 @@ import { PaintLease, layerScope, useLayerObjectIds, withPaintLease } from './lay
 import { PhotoMenuKeys, photoFileTab, photoMenuTabs, type MenuKeys } from './menus/photoMenus'
 import { AboutDialog } from './menus/HelpDialog'
 import { HomeTab } from './HomeTab'
-import { usePhotoViewState } from './viewState'
+import { usePhotoViewState, type Camera } from './viewState'
 import { PhotoCanvas } from './PhotoCanvas'
 import { DialogsProvider, PhotoDialogs, type Dialogs } from './dialogs/DialogHost'
 import { ColorPickerOutlet, ColorPickerProvider, type SampleAt } from './color/ColorPickerHost'
@@ -153,10 +153,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // edits, and menus, panels and rulers without their editing rows and controls.
   const readOnly = host.readOnly === true
   // The person's view (selection, collapsed groups, …), kept by the host after each save (see `viewState.ts`).
-  const keptView = useRef<KitViewState | undefined>(undefined)
-  const sessionOptions = useMemo(() => ({ viewState: () => keptView.current }), [])
+  const keptView = useRef<() => KitViewState | undefined>(() => undefined)
+  const sessionOptions = useMemo(() => ({ viewState: () => keptView.current() }), [])
   const kitSession = useKitSession(host, engine, describe, sessionOptions)
-  usePhotoViewState(host, kitSession, keptView)
+  // The camera the view state keeps: the canvas's, shown again on open (set below, once they exist).
+  const viewCamera = useRef<{ get: () => Camera | null; show: (camera: Camera) => boolean; subscribe: (listener: () => void) => () => void }>({ get: () => null, show: () => false, subscribe: () => () => {} })
+  const cameraPort = useMemo(() => ({ get: () => viewCamera.current.get(), show: (c: Camera) => viewCamera.current.show(c), subscribe: (l: () => void) => viewCamera.current.subscribe(l) }), [])
+  keptView.current = usePhotoViewState(host, kitSession, cameraPort)
   // The editor runs every command through the mask target's session (see `useMaskTarget`).
   const { session: photoSession, maskTarget, setMaskTarget, aim } = useMaskTarget(kitSession)
   const commandSequence = useRef(0)
@@ -380,6 +383,20 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // read them (Info, Navigator) subscribe, the editor does not redraw.
   const pointer = useMemo(() => createLive<DocPoint>(null), [])
   const view = useMemo(() => createLive<KitCanvasView | null>(null), [])
+  viewCamera.current = {
+    get: () => {
+      const shown = canvas.current?.view()
+      return shown ? { x: shown.x, y: shown.y, zoom: shown.zoom } : null
+    },
+    show: (camera) => {
+      const handle = canvas.current
+      if (!handle?.view()) return false
+      handle.zoomTo(camera.zoom)
+      handle.panTo(camera.x, camera.y)
+      return true
+    },
+    subscribe: (listener) => view.subscribe(listener),
+  }
   const options = optionsFor(optionsState, tool)
   // The canvas tools read the options when they act, so a scrubbed field rebuilds no tool.
   const optionsNow = useRef(options)

@@ -1,7 +1,8 @@
 //! A person's view of an image, kept apart from the `.kphoto` (Kit UI protocol section 7n, the
-//! host's `view-state` capability): the selection, the quick mask, which groups are collapsed,
-//! which notes are open, the timeline's playhead, and the last applied layer comp with the Last
-//! Document State it saved. None of it is in the file or the replica, so two people who open the
+//! host's `view-state` capability): which groups are collapsed, which notes are open, the
+//! timeline's playhead, and the last applied layer comp with the Last Document State it saved;
+//! the editor adds the camera. Never the selection or the quick mask (H9): an image opens with
+//! none, and a view stays small. None of it is in the file or the replica, so two people who open the
 //! same file and save it write the same bytes; each person's view travels through their host.
 //!
 //! [`view_state`] answers it as the host keeps it: `state`, a JSON object (versioned by its `v`,
@@ -23,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::convert::{self, Fetch, Loader, Sink};
-use crate::manifest::{ChannelM, Hash, LayerCompM, SurfaceM};
+use crate::manifest::{Hash, LayerCompM};
 use crate::store::{decompress, hash_bytes};
 use crate::{FormatError, Result};
 
@@ -59,10 +60,6 @@ struct ViewM {
     last_applied_comp: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_document_state: Option<LayerCompM>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    selection: Option<SurfaceM>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    quick_mask: Option<ChannelM>,
     /// Where each tile and blob named above lies in the bytes: `[offset, length]`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     objects: BTreeMap<Hash, [u64; 2]>,
@@ -75,8 +72,6 @@ impl ViewM {
             && self.frame.is_none()
             && self.last_applied_comp.is_none()
             && self.last_document_state.is_none()
-            && self.selection.is_none()
-            && self.quick_mask.is_none()
     }
 }
 
@@ -158,10 +153,6 @@ fn build(doc: &Document, keep: Keep) -> (ViewM, Vec<u8>) {
     if keep != Keep::Small {
         m.last_document_state = doc.last_document_state.as_ref().map(|comp| convert::comp_m(comp, &mut objects));
     }
-    if keep == Keep::All {
-        m.selection = doc.selection.as_ref().map(|surface| convert::surface_m(surface, &mut objects));
-        m.quick_mask = doc.quick_mask.as_ref().map(|channel| convert::channel_m(channel, &mut objects));
-    }
     let mut bytes = Vec::new();
     for (hash, data) in objects.0 {
         m.objects.insert(hash, [bytes.len() as u64, data.len() as u64]);
@@ -237,8 +228,6 @@ pub fn put_view_state(doc: &mut Document, state: &Value, bytes: &[u8]) -> Result
     let ids: HashMap<u64, LayerId> = doc.walk().into_iter().map(|(_, _, layer)| (layer.id.0, layer.id)).collect();
     let mut loader = Loader { fetch: &mut stored, preserve_ids: true, max_id: 0, id_map: ids };
     // Everything is read before anything is set, so a damaged value changes nothing.
-    let selection = m.selection.as_ref().map(|surface| loader.surface(surface)).transpose()?;
-    let quick_mask = m.quick_mask.as_ref().map(|channel| loader.channel(channel)).transpose()?;
     let last_document_state = m.last_document_state.as_ref().map(|comp| loader.comp(comp)).transpose()?;
     let collapsed: BTreeSet<u64> = m.collapsed.iter().copied().collect();
     set_expanded(&mut doc.layers, &collapsed, 0);
@@ -261,8 +250,6 @@ pub fn put_view_state(doc: &mut Document, state: &Value, bytes: &[u8]) -> Result
     }
     doc.last_applied_comp = m.last_applied_comp.filter(|id| doc.layer_comps.iter().any(|comp| comp.id == *id));
     doc.last_document_state = last_document_state;
-    doc.selection = selection;
-    doc.quick_mask = quick_mask;
     Ok(())
 }
 

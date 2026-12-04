@@ -219,3 +219,39 @@ fn live_editing_two_people_type_in_one_type_layer() {
         assert_eq!(reopen(doc, seq).snapshot().unwrap(), snapshot);
     }
 }
+
+/// An auto-named type layer's name is its text's (H12): two people typing in it at once both see
+/// the name of the merged text, not the one the later writer typed; a name someone gives it stays.
+#[test]
+fn live_editing_two_people_typing_see_the_merged_texts_name() {
+    let mut seed = PhotoDocument::create(FILE, 120, 60).unwrap();
+    command(&mut seed, "text.add", json!({"text":"seed","x":4,"y":30,"size":12}));
+    let label = active(&seed);
+    let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
+    let mut seq = 0;
+    let name = |doc: &PhotoDocument| {
+        doc.inspect().unwrap()["layers"].as_array().unwrap().iter().find(|layer| layer["id"].as_u64() == Some(label)).unwrap()["name"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let text = |doc: &mut PhotoDocument| command(doc, "text.info", json!({"layer":label}))["text"].as_str().unwrap().to_owned();
+    let at_end = |text: &str| json!({"layer":label,"range":[4,4],"replace":{"start":4,"end":4,"text":text}});
+    command(&mut docs[0], "text.edit", at_end("A"));
+    command(&mut docs[1], "text.edit", at_end("B"));
+    submit(&mut docs, 1, &mut seq);
+    submit(&mut docs, 0, &mut seq);
+    let merged = text(&mut docs[0]);
+    assert!(merged.contains('A') && merged.contains('B'), "{merged}");
+    for doc in &docs {
+        assert_eq!(name(doc), merged, "the name follows the merged text");
+    }
+
+    command(&mut docs[0], "layer.setProps", json!({"layer":label,"name":"Headline"}));
+    submit(&mut docs, 0, &mut seq);
+    command(&mut docs[1], "text.edit", json!({"layer":label,"replace":{"start":0,"end":0,"text":"x"}}));
+    submit(&mut docs, 1, &mut seq);
+    for doc in &docs {
+        assert_eq!(name(doc), "Headline", "a given name stays");
+    }
+}

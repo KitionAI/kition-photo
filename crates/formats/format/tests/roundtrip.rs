@@ -267,7 +267,16 @@ fn viewed_doc(depth: SampleType) -> Document {
     };
     doc.layer_comps.push(comp.clone());
     doc.last_applied_comp = Some(7);
-    doc.last_document_state = Some(LayerComp { id: 0, name: "Last Document State".into(), ..comp });
+    // The Last Document State holds a layer's look with its effects' kept PSD block: the bytes a
+    // view state carries now that it keeps no selection (H9).
+    let mut look = comp.clone();
+    look.states[0].appearance = Some(kition_photo_doc::CompAppearance {
+        blend: doc.layers[0].blend,
+        opacity: 0.5,
+        fill_opacity: 1.0,
+        effects: kition_photo_doc::Effects { psd_raw: Some(std::sync::Arc::new((0..64u8).collect())), ..doc.layers[0].effects.clone() },
+    });
+    doc.last_document_state = Some(LayerComp { id: 0, name: "Last Document State".into(), ..look });
     doc
 }
 
@@ -299,7 +308,12 @@ fn the_file_keeps_no_view_and_the_view_state_keeps_it() {
         put_view_state(&mut back, state, &view.bytes).unwrap();
         back.id = doc.id;
         back.name.clone_from(&doc.name);
-        assert_eq!(back, doc, "{depth:?}: the file and the view state make the whole document");
+        // The view state keeps no selection and no quick mask (H9): an image opens with none.
+        let mut kept = doc.clone();
+        kept.selection = None;
+        kept.quick_mask = None;
+        assert_eq!(back, kept, "{depth:?}: the file and the view state make the whole document but its selection");
+        assert!(state.get("selection").is_none() && state.get("quickMask").is_none(), "{depth:?}: {state}");
     }
 }
 

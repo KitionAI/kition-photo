@@ -21,6 +21,9 @@
 - A new image is a `.kphoto`. With a PSD open, File › Save as Kition Image… writes a `.kphoto`
   beside it and goes on in it; with a `.kphoto` open, File › Export as PSD… writes a PSD. Layer,
   channel and Navigator thumbnails refresh when a collaborator's tiles arrive.
+- The kept view is the camera plus collapsed groups, open notes and the playhead, written a second
+  after the view rests; it no longer keeps the selection. An auto-named type layer's name follows
+  its text for everyone typing in it.
 
 ## 0.1.1
 

@@ -86,7 +86,9 @@ fn the_view_travels_through_the_view_state_and_putting_it_back_is_no_edit() {
     let view = first.view_state().unwrap();
     let (state, bytes) = unpack(&view);
     assert_eq!(state["v"], 1, "{state}");
-    assert!(state.get("selection").is_some() && !bytes.is_empty(), "{state}");
+    // No selection and no quick mask (H9): an image opens with none.
+    assert!(state.get("selection").is_none() && state.get("quickMask").is_none(), "{state}");
+    let _ = bytes;
     assert_eq!(state["frame"], 5);
     assert!(serde_json::to_vec(&state).unwrap().len() <= kition_photo_format::view_state::JSON_LIMIT);
 
@@ -98,7 +100,7 @@ fn the_view_travels_through_the_view_state_and_putting_it_back_is_no_edit() {
     assert_eq!(again.view_state().unwrap(), view, "the same view");
     assert_eq!((again.revision(), again.dirty(), again.inspect().unwrap()["canUndo"].clone()), before, "no edit, no undo step");
     let inspected = again.inspect().unwrap();
-    assert!(inspected["hasSelection"].as_bool().unwrap());
+    assert!(!inspected["hasSelection"].as_bool().unwrap(), "the selection is not kept");
     assert_eq!(inspected["timeline"]["current"], 5);
     assert_eq!(host_save(&mut again), saved, "and the file is the same");
 
@@ -107,11 +109,8 @@ fn the_view_travels_through_the_view_state_and_putting_it_back_is_no_edit() {
     let (nothing, none) = unpack(&plain.view_state().unwrap());
     assert!(nothing.is_null() && none.is_empty(), "{nothing}");
     plain.execute(RESTORE_VIEW_STATE, json!({ "state": null })).unwrap();
-    // A damaged value is refused and changes nothing.
-    let (state, mut bytes) = unpack(&view);
-    bytes[0] ^= 1;
-    let refused = plain.execute(RESTORE_VIEW_STATE, json!({ "state": state, "bytes": base64::engine::general_purpose::STANDARD.encode(&bytes) }));
-    assert!(refused.is_err());
-    assert!(unpack(&plain.view_state().unwrap()).0.is_null());
+    // A damaged value is refused and changes nothing (damaged bytes: the format's tests, now
+    // that this view keeps no pixels, H9).
+    let (state, _) = unpack(&view);
     assert!(plain.execute(RESTORE_VIEW_STATE, json!({ "state": state, "bytes": "not base64!" })).is_err());
 }

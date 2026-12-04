@@ -1,0 +1,13 @@
+format: 1
+id: photo.view.state/camera-no-selection
+feature: photo.view.state
+intent: The kept view is { v 1, camera } with Photo's own fields beside it, written a second after the view rests and at once when the page goes away; it keeps no selection and no quick mask, so an image opens with none.
+layer: gate
+source: { kind: synthetic, from: web/src/viewStateShape.test.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/viewStateShape.test.mjs] }
+  - cargo-test: { package: kition-photo-kit, test: view_state, filter: the_view_travels_through_the_view_state_and_putting_it_back_is_no_edit }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-03"

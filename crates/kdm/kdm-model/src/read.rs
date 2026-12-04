@@ -449,6 +449,11 @@ pub(crate) fn read_layer(replica: &Replica, object: &ObjectId, mode: ColorMode, 
         }
     }
 
+    // An auto-named type layer stores no name: it is its text's (H12).
+    let name = match &content {
+        LayerContent::Text(text) if name.is_empty() => crate::type_layer_name(&text.text),
+        _ => name,
+    };
     let mut layer = Layer::new(name, content);
     layer.visible = visible;
     layer.locks = locks;

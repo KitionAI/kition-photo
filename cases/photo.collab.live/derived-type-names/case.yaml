@@ -1,0 +1,12 @@
+format: 1
+id: photo.collab.live/derived-type-names
+feature: photo.collab.live
+intent: An auto-named type layer's name is derived from its text, not stored, so two people typing in it at once both see the merged text's name; a name someone gives the layer stays.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/live_editing.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: live_editing, filter: live_editing_two_people_typing_see_the_merged_texts_name }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-03"

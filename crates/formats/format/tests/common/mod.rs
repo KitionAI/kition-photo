@@ -283,6 +283,9 @@ pub fn viewed(mut back: Document, doc: &Document) -> Document {
     }
     back.id = doc.id;
     back.name.clone_from(&doc.name);
+    // The selection and the quick mask are the session's alone, in no file and no view state (H9).
+    back.selection.clone_from(&doc.selection);
+    back.quick_mask.clone_from(&doc.quick_mask);
     back
 }
 

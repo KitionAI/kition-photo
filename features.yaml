@@ -44,7 +44,7 @@ features:
     dimension: [collab]
     priority: P0
     status: has
-    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts, photo.collab.live/no-bytes-in-batches]
+    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts, photo.collab.live/no-bytes-in-batches, photo.collab.live/derived-type-names]
     since: "2026-12-02"
   - id: photo.agent.observe
     title: An agent reads the layer stack and acts on what it finds
@@ -156,7 +156,7 @@ features:
     priority: P1
     status: has
     paths: [crates/formats/format/src/view_state.rs, crates/engine/engine/src/kition_photo_bridge.rs, bindings/wasm/src/lib.rs, web/src/viewState.ts, bindings/wasm/tests/view_state.rs]
-    cases: [photo.view.state/kept-by-the-host]
+    cases: [photo.view.state/kept-by-the-host, photo.view.state/camera-no-selection]
     since: "2026-11-23"
   - id: photo.layer.new-layer
     title: "A new layer survives saving to PSD and reopening"

@@ -488,9 +488,7 @@ pub(crate) fn is_auto_named(l: &Layer) -> bool {
 /// The name a type layer gets from its text: its first non-empty line, at most 40 characters.
 /// The Type tool names new layers with this too, so `is_auto_named` recognises them.
 pub fn layer_name(text: &str) -> String {
-    let first = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
-    let name: String = first.chars().take(40).collect();
-    if name.is_empty() { "Type Layer".into() } else { name }
+    kdm_model::type_layer_name(text)
 }
 
 fn info(s: &Session, p: &Value) -> Result<Value> {

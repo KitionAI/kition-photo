@@ -54,6 +54,25 @@ use kition_photo_geom::TileCoord;
 use kition_photo_raster::Surface;
 
 pub use kition_kit;
+
+/// The name a type layer gets from its text: its first non-empty line, at most 40 characters
+/// ("Type Layer" for none). A type layer named so is auto-named (H12): the replica stores its name
+/// as empty and every read derives it from the text, so two people typing in one layer never
+/// leave a name only one of them typed; a name the person gave is stored.
+pub fn type_layer_name(text: &str) -> String {
+    let first = text.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("");
+    let name: String = first.chars().take(40).collect();
+    if name.is_empty() { "Type Layer".into() } else { name }
+}
+
+/// The name the replica stores for `layer`: empty for an auto-named type layer
+/// ([`type_layer_name`]), else its own.
+pub(crate) fn stored_name(layer: &kition_photo_doc::Layer) -> String {
+    match &layer.content {
+        kition_photo_doc::LayerContent::Text(text) if layer.name == type_layer_name(&text.text) => String::new(),
+        _ => layer.name.clone(),
+    }
+}
 pub use read::{Read, Reuse, read_document, read_document_reusing};
 pub use session::{Content, ImportError, PhotoSession};
 pub use settle::settle as settle_batch;

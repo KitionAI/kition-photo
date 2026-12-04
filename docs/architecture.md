@@ -1,6 +1,6 @@
 # Kition Photo Architecture
 
-> **Last reviewed:** 2026-11-17 · **Last updated:** 2026-11-17 · **Target:** the parity list in `docs/parity/`
+> **Last reviewed:** 2026-12-03 · **Last updated:** 2026-12-03 · **Target:** the parity list in `docs/parity/`
 
 This document describes the kit as built (engine, `bindings/`, React editor in `web/`); sections 5, 6, 8 and 9 are design sketches.
 
@@ -231,7 +231,16 @@ pub struct Document {
     pub paths: Vec<NamedPath>, pub guides: Guides, pub slices: .., pub metadata: Metadata /* XMP, EXIF */,
     pub selection: Option<Mask>,     // current selection (a raster mask + optional vector outline)
 }
+```
 
+The session's own parts of `Document` are in no replica, no file and no view state: `id` and
+`name` (this view's handle and title), the selection and the quick mask (`crates/kdm/kdm-model/src/lib.rs`).
+The replica holds the rest: an auto-named type layer stores an empty name, which every read
+derives from its text (`kdm_model::type_layer_name`, H12), so two people typing in one layer both
+see the merged text's name; a name a person gives is stored. Every binary is a `kition-asset:`
+reference (see Live co-editing, Assets).
+
+```rust
 pub struct Layer { pub id: LayerId, pub name: String, pub visible: bool, pub locks: Locks,
                    pub blend: BlendMode, pub opacity: f32, pub fill_opacity: f32, pub clipped: bool,
                    pub mask: Option<RasterMask>, pub vector_mask: Option<VectorMask>,
@@ -365,10 +374,14 @@ psd/src/
 - **Content only.** Neither the manifest nor the replica holds a person's view (the selection, the
   quick mask, collapsed groups, open notes, the timeline's playhead, the last applied layer comp)
   or the session's document handle and title: two people who open the same file and save it write
-  the same bytes. The view goes to the host's `view-state` store
-  (`kition_photo_format::view_state`, the editor's `web/src/viewState.ts`).
+  the same bytes. The view goes to the host's `view-state` store in the shape every kit keeps,
+  `{v: 1, camera: {x, y, zoom}, …}` with Photo's own fields beside the camera (collapsed groups,
+  open notes, the playhead, the last applied comp and its Last Document State;
+  `kition_photo_format::view_state`, the editor's `web/src/viewState.ts`), written a second after
+  the view rests, when the page goes away and after each save. The selection and the quick mask
+  are kept nowhere: an image opens with none.
 - **Saving is incremental.** Tiles are content-addressed, so a save writes only new tiles plus the manifest, and garbage-collects unreferenced ones.
-- **Autosave and crash recovery** reuse the same writer into a recovery directory, reading from a snapshot on a background thread.
+- **Autosave** is the editor frame's (it saves after each edit through the host) and recovery is the host's history; the format crate's `Autosaver` and recovery directory are not used by the editor or the headless kit.
 - **PSD is the interchange format,** and `.kphoto` is the lossless native one. A new image is a `.kphoto` (`kit.json` `creates`; `formats` lists it first). An image opened from a PSD or PSB is saved in that format; File › Save as Kition Image… writes a `.kphoto` beside it and the host opens it in the same tab (`host/open`, `placement: tab`), and with a `.kphoto` open File › Export as PSD… writes a PSD beside it and stays (`bytesAs`, `web/src/io/copyFormat.ts`).
 - **A PSD carries the document's identity** in Kition's private global block `kDId` (`{"docId": …}`, `crates/engine/engine/src/kdm_bridge.rs` `DOC_ID_BLOCK`), apart from `kRId`'s keys, which another program's rewrite invalidates: it is written on every PSD save and read on open, so the replica made for the file takes that `docId`; the block is never part of the image's content. It lasts as long as the program that last saved the file kept private blocks. A second copy of the same document opened beside it gets a new identity.
 
@@ -479,7 +492,7 @@ The editor negotiates `live-editing` when the host offers it and the engine open
 | Document state | `state:<Image ID>:<part>` for one part of `Image.docState` (a map, one register per part): `global_light`, `work_path`, `clipping_path`, `measurement` (counts), `text_styles`, `slices`; `state:<Image ID>:guides` for the guides. Two people changing two parts both keep their change. |
 | Independent list objects | `object:<ID>` identifies an existing note, comp, path, pattern or channel. Channel structure uses the image's channel order. A newly allocated standalone object needs no existing object lease. |
 | Crop, canvas dimensions and colour mode | `*` for the image-wide operation. |
-| Pixel selection, quick mask and viewport | Personal view state. The selected layer IDs and type selection travel as presence. |
+| Pixel selection, quick mask and viewport | Personal. The selection and quick mask are kept nowhere; the camera is in the host's view state. The selected layer IDs and type selection travel as presence. |
 
 The editor (`web/src/leaseScopes.ts`, `web/src/leaseDispatch.ts`) obtains the applicable grants before running a command and releases the grants on completion or refusal. Compound grants use sorted scope strings. Operations on a group also request its members, allowing an equality-based host to arbitrate a race between a group operation and a descendant edit. Every writing command names its scopes or is one that needs none (typed characters, the quick mask, a new note, comp, path or pattern, the application's presets); a writing command for which no scope can be named (no layer to act on) is refused, never run unleased (`tests/scenarios/engine.test.mjs` SC-L4 checks every command the engine lists). A drag takes its grants at the press and a dialog at its first preview; the release and Apply first reconfirm every grant (`reconfirm`), and a command reusing a grant a drag or dialog holds reconfirms it too: when one was lost (it expired while the connection was down and someone else took it), the drag is cancelled or the preview taken away and nothing is written. Every refusal is told: the holder in their colour, that the other editors cannot be reached (`unavailable`), or that the change names nothing to act on.
 
