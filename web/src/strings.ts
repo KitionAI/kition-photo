@@ -919,6 +919,7 @@ export const CATALOGS: Record<string, Catalog> = { 'en-US': enUS, 'zh-CN': zhCN 
 export const PHRASES: Record<string, Record<string, string>> = {
   'zh-CN': {
     'Status Bar': '状态栏',
+    'Comments': '批注',
     'Masks': '蒙版',
     'Gradient Fill': '渐变填充',
     '{mode} Color · {bits} bit': '{mode} 颜色 · {bits} 位',
