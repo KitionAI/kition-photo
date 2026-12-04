@@ -1,15 +1,14 @@
 # Photo kit
 
-## Make a poster or cover from a photo
+## Make a poster, video cover or thumbnail from a photo
 
-Start with the person's workspace PNG or JPEG and the requested canvas size. Use Photo to decide the crop, grade and type placement. Keep the title, supporting copy and date editable in the PSD.
-
-1. Create the document with `photo_create`, for example `{"path":"Poster.psd","size":{"width":1080,"height":1440},"source":"landscape.png"}`. The source is embedded and scaled to cover. For an existing canvas, use `file.placeEmbedded` with `{"path":"landscape.png","cover":true}`. Use the created path and revision as your next write's basis.
-2. In `photo_run`, use `image.reframe` with `{"aspect":"3:4"}` to frame the embedded photo. Read its chosen layout and its subject and free rectangles, given in canvas pixels as [x,y,width,height]. Other aspects are 4:5, 9:16, 1:1 and 16:9. Omit `aspect` to keep the canvas size. Let Photo choose the layout unless the person requests a particular composition. A wide still on a tall poster usually gets a `band`, with the photo across the canvas and the title on a separate field. For `full-bleed`, the photo fills the canvas and the type sits in a calm area with a soft gradient where needed. Use `minimal` for small type near an edge. Both `image.reframe` and `text.posterLayout` accept an optional `layout` with those three values.
-3. Grade the photo with `image.applyLook`, for example `{"style":"japanese-film","amount":0.8}`. Choose cinematic for cool shadows and warm highlights, night-neon for city lights, japanese-film for softer colour, golden-hour for warmth, or mono for a tonal study. The grade stays editable.
-4. Compose editable type with `text.posterLayout`, for example `{"title":"The Crossing","subtitle":"A summer film","date":"August 16","style":"cinematic"}`. Enter a short title as one line. Let Photo fit its display type, set the subtitle below it in the type scale, accent the date and keep credits small.
-5. For “make the title bigger,” use one `photo_run` call with the latest revision as `basis` and the single step `{"command":"text.posterLayout","params":{"emphasis":1.25}}`. Include any requested copy changes in the same step, for example `"tagline":"Meet me at dawn"`. Emphasis is an absolute multiplier from the default of 1. The component retains omitted copy and reflows the supporting lines.
-6. Read `photo_check`, apply the indicated fixes, then `photo_export` with `{"path":"Poster.psd","format":"png","to":"Poster.png"}`. Deliver the exported file. Inspect with `preview:false` when you only need structure or measurements.
+1. Embed the workspace PNG or JPEG at the requested size with `photo_create`, for example `{"path":"Poster.psd","source":"landscape.png","size":{"width":1080,"height":1440}}`. For a 16:9 video cover, use 1920 × 1080. On an existing canvas use `file.placeEmbedded` with `{"path":"landscape.png","cover":true}`.
+2. Send one `photo_run` with the created path, its revision as `basis`, `"save":true` and the following three `steps` in order. The saved PSD is the editable deliverable.
+   - Frame with `image.reframe`. For a portrait poster use `{"aspect":"3:4"}` and let Photo choose. A wide still can sit in a `band` with an editable mask blending its edges into a gradient sampled from the photo. For a full-bleed video thumbnail use `{"aspect":"16:9","layout":"full-bleed"}`. The `full-bleed` layout fills the frame. Use `minimal` for small type near an edge. Both framing and type accept `layout`. The frame result gives each detected subject in `subjects` and their union in `subject`, in canvas pixels as [x,y,width,height].
+   - Grade with `image.applyLook`, for example `{"style":"japanese-film","amount":0.8}`. Other editable looks include cinematic, golden-hour, night-neon and mono.
+   - Set editable type with `text.posterLayout`, for example `{"title":"The Crossing","subtitle":"A summer film","date":"August 16"}`. For a cover, keep the title big enough to read at 320 px wide. Use a short title on one line and a smaller supporting line. Photo uses subject clearance and background contrast to choose placement and light or dark type.
+3. To revise, send just the changed settings in one saved `photo_run` using the latest revision. For “move the title to the top-right sky” use `{"command":"text.posterLayout","params":{"position":"top-right"}}`. The top-right anchor uses full-bleed. If the subjects leave too little room there, report the placement error. Use `"position":"auto"` when another placement is acceptable. For “make the title bigger” use `{"command":"text.posterLayout","params":{"emphasis":1.25}}`. Emphasis is absolute from a default of 1. Include a new `tagline` in the same step if requested. Omitted copy stays editable and reflows with the title.
+4. Run `photo_check` and follow any indicated fix. Use `photo_export` for the requested image, e.g. `{"path":"Cover.psd","format":"jpg","to":"Cover.jpg"}` or `{"path":"Poster.psd","format":"png","to":"Poster.png"}`. Present the returned path. Inspect with `preview:false` when you only need measurements.
 
 <!-- extended-guide -->
 
@@ -215,7 +214,7 @@ Agents cannot replay Last Filter, Transform Again or snapshot-based undo from un
 2. Find the command: `photo_commands { "query": "new layer" }`. Use specific words
    (`"rectangular selection"`, `"fill"`, `"text"`, `"hue saturation"`). Use the exact id it returns
    and follow its parameter schema; never guess a command id.
-3. `photo_run` a few steps at a time: select, act, deselect. A run saves when it succeeds.
+3. In `photo_run`, group related steps such as select, act and deselect. To save the PSD, set `"save":true` on the run.
 4. `photo_check`, then fix what it reports; most diagnostics carry a `fix` with the layer id.
 5. `photo_inspect` again to confirm the layers and the preview.
 
