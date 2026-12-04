@@ -1073,6 +1073,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The dialog host (`PhotoDialogs`, inside the editor's provider) answers through `dialogApi`; the
   // menus, built out here, reach it through `dialogs`. A "…" row opens its dialog instead of running.
   const dialogApi = useRef<Dialogs | null>(null)
+  // A dialog of `PhotoDialogs` is open (autosave waits).
+  const [dialogShown, setDialogShown] = useState(false)
   const runNow = useRef(run)
   runNow.current = run
   // Files in and out: Place Embedded picks through the host, Copy also
@@ -1681,8 +1683,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       <GradientEditorProvider colors={colors}>
         <PhotoFrame
           // An edit saves itself a moment later (KitCommon CM-S11): the top bar says Saved, and Save
-          // shows only while an edit waits. A read-only document has nothing to save.
-          autosave={!readOnly}
+          // shows only while an edit waits. A read-only document has nothing to save. While a
+          // dialog is open its preview is on the canvas, not yet an edit: nothing saves until it
+          // closes (OK keeps the step, Cancel takes it away).
+          autosave={readOnly ? false : { waiting: dialogShown }}
           tabs={tabs}
           defaultTab="home"
           options={
@@ -1770,7 +1774,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           }
         >
           <PhotoMenuKeys showShortcuts={showShortcuts} onKitCommand={runKitCommand} keys={menuKeys} dialogs={dialogs} />
-          <PhotoDialogs api={dialogApi} info={state} colors={colors} prefs={{ value: prefs, save: savePrefs }} onPlace={() => void fileIo.current?.place()} />
+          <PhotoDialogs api={dialogApi} onShown={setDialogShown} info={state} colors={colors} prefs={{ value: prefs, save: savePrefs }} onPlace={() => void fileIo.current?.place()} />
           <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} />
           <GradientEditorOutlet />
           <ColorPickerOutlet />

@@ -197,6 +197,8 @@ pub fn authorize_engine_command(id: &str, params: &Value) -> Result<(), Automati
                 | "pattern.export"
                 | "edit.presets.migratePresets"
                 | "measurementLog.export"
+                // File › Export › Export Paths… writes an .ai file at a host path.
+                | "path.export"
                 | "layer.videoLayers.newVideoLayerFromFile"
                 | "layer.videoLayers.replaceFootage"
                 | "layer.videoLayers.reloadFrame"

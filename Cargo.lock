@@ -299,7 +299,7 @@ dependencies = [
  "maybe-owned",
  "rustix",
  "rustix-linux-procfs",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
  "winx",
 ]
 
@@ -600,7 +600,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1176,7 +1176,7 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1426,7 +1426,7 @@ dependencies = [
 [[package]]
 name = "kition-headless"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
 dependencies = [
  "kition-kit",
  "kition-kit-host",
@@ -1439,7 +1439,7 @@ dependencies = [
 [[package]]
 name = "kition-kdm"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1451,7 +1451,7 @@ dependencies = [
 [[package]]
 name = "kition-kit"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
 dependencies = [
  "js-sys",
  "kition-kdm",
@@ -1465,7 +1465,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-host"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
 dependencies = [
  "hex",
  "kition-kit-process-protocol",
@@ -1482,7 +1482,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-process-protocol"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1493,7 +1493,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-server"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
 dependencies = [
  "kition-kdm",
  "kition-kit-process-protocol",
@@ -1506,7 +1506,7 @@ dependencies = [
 [[package]]
 name = "kition-kits"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
 dependencies = [
  "base64",
  "hex",
@@ -1517,6 +1517,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
@@ -2569,7 +2570,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2789,7 +2790,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -2882,7 +2883,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3372,7 +3373,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

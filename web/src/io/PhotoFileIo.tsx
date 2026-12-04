@@ -335,9 +335,6 @@ export function PhotoFileIo({
     }
   }, [zone, t, workspace])
 
-  return (
-    <>
-      <textarea ref={catcher} className="photo-paste-catcher" aria-hidden="true" tabIndex={-1} data-testid="photo-paste-catcher" />
-    </>
-  )
+  // A viewer pastes nothing, so it has no catcher.
+  return host.readOnly ? null : <textarea ref={catcher} className="photo-paste-catcher" aria-hidden="true" tabIndex={-1} data-testid="photo-paste-catcher" />
 }

@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useKitEditor, useUi, type KitCommand } from '@kition/sdk/editor'
 import type { PhotoInfo } from '../photo'
 import { BrightnessContrastDialog, ColorBalanceDialog, CurvesDialog, HueSaturationDialog, LevelsDialog } from './AdjustmentDialogs'
@@ -54,7 +54,7 @@ type Open = { serial: number; command: KitCommand | null; kind: DialogKind | 'ne
  * editor's provider). Levels and Curves read the image's histograms before they open, so the
  * histogram shows the image before the preview changes it.
  */
-export function PhotoDialogs({ api, info, colors, prefs, onPlace }: { api: RefObject<Dialogs | null>; info: PhotoInfo | null; colors: { foreground: string; background: string }; prefs: { value: PhotoPrefs; save: (next: PhotoPrefs) => void }; onPlace?: () => void }) {
+export function PhotoDialogs({ api, onShown, info, colors, prefs, onPlace }: { api: RefObject<Dialogs | null>; onShown?: (shown: boolean) => void; info: PhotoInfo | null; colors: { foreground: string; background: string }; prefs: { value: PhotoPrefs; save: (next: PhotoPrefs) => void }; onPlace?: () => void }) {
   const editor = useKitEditor()
   const ui = useUi()
   const [open, setOpen] = useState<Open | null>(null)
@@ -62,6 +62,10 @@ export function PhotoDialogs({ api, info, colors, prefs, onPlace }: { api: RefOb
   const busy = useRef(false)
   const latest = useRef({ editor, ui, open, onPlace })
   latest.current = { editor, ui, open, onPlace }
+  const shown = open != null && info != null
+  useEffect(() => {
+    onShown?.(shown)
+  }, [onShown, shown])
 
   useLayoutEffect(() => {
     const show = (next: Omit<Open, 'serial'>) => {

@@ -88,7 +88,7 @@ impl PhotoSession {
     /// [`PhotoSession::create`] with the document's identity a file carried (`doc_id`, a PSD's,
     /// H5); a new one when it is `None` or not a valid id.
     pub fn create_with_id(document: &Document, doc_id: Option<&str>) -> Result<Self> {
-        let doc_id = doc_id.and_then(|id| DocId::parse(id).ok()).unwrap_or_else(DocId::new);
+        let doc_id = doc_id.and_then(|id| DocId::parse(id).ok()).unwrap_or_default();
         let mut blobs = MemoryBlobs::default();
         let mut tiles = TileCache::default();
         let mut ids = kition_kit::session::IdMap::default();
