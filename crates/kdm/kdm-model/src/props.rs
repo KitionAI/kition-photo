@@ -18,7 +18,9 @@
 use std::sync::Arc;
 
 use kition_kit::kdm::KdmError;
-use kition_kit::session::{BlobRef, BlobSink, BlobSource};
+use kition_kit::session::{BlobSink, BlobSource};
+
+use crate::asset::AssetRef;
 use kition_photo_color::PixelFormat;
 use kition_photo_doc::text::{AntiAlias, Orientation, TextShape, TextWarp};
 use kition_photo_doc::{
@@ -36,15 +38,15 @@ use crate::tiles::Sink;
 
 type KdmResult<T> = Result<T, KdmError>;
 
-/// Stores `bytes` through `blobs`, tagged as opaque binary data (never a tile).
-pub(crate) fn embed(blobs: &mut dyn BlobSink, bytes: &[u8]) -> BlobRef {
-    blobs.put(bytes, "application/octet-stream")
+/// Keeps `bytes` (opaque binary data, never a tile) as an asset and answers its reference.
+pub(crate) fn embed(blobs: &mut dyn BlobSink, bytes: &[u8]) -> AssetRef {
+    crate::asset::embed(blobs, bytes, "application/octet-stream")
 }
 
-/// The bytes behind a [`BlobRef`] written by [`embed`], or [`KdmError`] if the blob store no
-/// longer has them (a corrupt or incomplete snapshot).
-pub(crate) fn fetch(blobs: &dyn BlobSource, blob: &BlobRef) -> KdmResult<Arc<[u8]>> {
-    blobs.get(&blob.hash).ok_or_else(|| KdmError::Engine(format!("missing blob {}", blob.hash)))
+/// The bytes behind an [`AssetRef`] written by [`embed`]; a placeholder that stands for it while
+/// they have not arrived ([`crate::asset::fetch`]).
+pub(crate) fn fetch(blobs: &dyn BlobSource, blob: &AssetRef) -> KdmResult<Arc<[u8]>> {
+    crate::asset::fetch(blobs, blob)
 }
 
 fn hex4(key: [u8; 4]) -> String {
@@ -102,7 +104,7 @@ pub(crate) struct LayerExtra {
     pub blend_if: BlendIf,
     pub advanced: AdvancedBlending,
     /// Preserved PSD additional-layer-info blocks: (hex-encoded 4-byte key, the block's bytes).
-    pub psd_blocks: Vec<(String, BlobRef)>,
+    pub psd_blocks: Vec<(String, AssetRef)>,
     /// A video layer's (Layer › Video Layers) source and frame rate; its frames are the layer's
     /// `frames` list.
     pub video: Option<VideoMeta>,
@@ -213,7 +215,7 @@ struct TextData {
     #[serde(default)]
     warp: Option<TextWarp>,
     #[serde(default)]
-    psd_raw: Option<BlobRef>,
+    psd_raw: Option<AssetRef>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -226,12 +228,12 @@ struct ShapeData {
     #[serde(default)]
     live: Option<LiveShape>,
     #[serde(default)]
-    psd_raw: Option<BlobRef>,
+    psd_raw: Option<AssetRef>,
 }
 
 #[derive(Serialize, Deserialize)]
 enum SmartSourceData {
-    Embedded { file_name: String, blob: BlobRef },
+    Embedded { file_name: String, blob: AssetRef },
     Linked { path: String },
 }
 
@@ -242,7 +244,7 @@ struct SmartData {
     #[serde(default)]
     editable_filters: Vec<EditableFilter>,
     #[serde(default)]
-    psd_raw: Option<BlobRef>,
+    psd_raw: Option<AssetRef>,
     filters_enabled: bool,
     #[serde(default)]
     warp: Option<Warp>,
@@ -509,7 +511,7 @@ impl SurfaceMeta {
 pub(crate) struct EffectsData {
     pub enabled: bool,
     pub items: Vec<Effect>,
-    pub psd_raw: Option<BlobRef>,
+    pub psd_raw: Option<AssetRef>,
     pub reference: Option<(f64, f64)>,
 }
 
@@ -539,7 +541,7 @@ impl EffectsData {
 #[serde(default)]
 pub(crate) struct StyleSettings {
     pub enabled: bool,
-    pub psd_raw: Option<BlobRef>,
+    pub psd_raw: Option<AssetRef>,
     pub reference: Option<(f64, f64)>,
 }
 

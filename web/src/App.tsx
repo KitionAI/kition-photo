@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
+import { TesseraIcons, getAsset, hostKeepsAssets, putAsset } from '@kition/sdk/editor'
 import {
   IconButton,
   KitElement,
@@ -28,6 +28,7 @@ import {
 } from '@kition/sdk/editor'
 import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
+import { PhotoAssets, assetBundle, type AssetStore } from './assets'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
 import { describe, pictureArea, picturePanBounds } from './photo'
@@ -499,6 +500,26 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The canvas tools read the colours when they act, so a colour field's drag rebuilds no tool.
   const colorsNow = useRef(colors)
   colorsNow.current = colors
+  // The image's tiles and kept parts in the host's asset store (assets.ts): the new ones kept there
+  // after every change, and the engine handed the bytes of those it shows and lacks (a
+  // collaborator's new tiles, an image opened from its content); the canvas redraws when they come.
+  const assetStore = useMemo<AssetStore>(() => ({ keeps: () => hostKeepsAssets(host), put: (bytes, mime) => putAsset(host, bytes, mime), get: (ref) => getAsset(host, ref) }), [host])
+  const photoAssets = useMemo(() => {
+    const open = kitSession.doc
+    if (!open) return null
+    const redraw = () => void viewport.current?.render()
+    return new PhotoAssets(assetStore, {
+      fresh: async () => JSON.parse(await open.invoke<string>('newAssets')) as Array<{ ref: string; mime: string }>,
+      unkept: (refs) => open.invoke<void>('assetsNotKept', JSON.stringify(refs)),
+      bytes: (ref) => open.invoke<Uint8Array>('assetBytes', ref),
+      wanted: async () => JSON.parse(await open.invoke<string>('wantedAssets')) as string[],
+      give: async (assets) => JSON.parse(await open.invoke<string>('addAssets', assetBundle(assets))) != null,
+    }, redraw)
+  }, [assetStore, kitSession.doc])
+  useEffect(() => () => photoAssets?.close(), [photoAssets])
+  useEffect(() => {
+    if (photoAssets) void photoAssets.sync().then((took) => took && void viewport.current?.render())
+  }, [change.revision, photoAssets])
   // The tools read the document's state and the mask target when they act, so neither rebuilds a tool.
   const stateNow = useRef(state)
   stateNow.current = state

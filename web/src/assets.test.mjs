@@ -1,0 +1,111 @@
+// The image's assets in the host's store (assets.ts): new tiles kept once, a few at a time; one
+// the host could not keep tried again; the engine handed the tiles it shows and lacks; one not in
+// the host's store yet asked for again a moment later.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { CONCURRENCY, GIVE_BATCH, PhotoAssets, assetBundle, pool } from './assets.ts'
+
+const ref = (n) => 'kition-asset:' + String(n).padStart(64, '0')
+
+function fakes({ fresh = [], wanted = [], store = new Map(), failPut = new Set() } = {}) {
+  const calls = { put: [], get: [], give: [], unkept: [], inFlight: 0, most: 0 }
+  const host = {
+    keeps: () => true,
+    put: async (bytes, mime) => {
+      calls.inFlight++
+      calls.most = Math.max(calls.most, calls.inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      calls.inFlight--
+      const name = 'kition-asset:' + new TextDecoder().decode(bytes)
+      calls.put.push([name, mime])
+      if (failPut.has(name)) return null
+      store.set(name, bytes)
+      return name
+    },
+    get: async (name) => {
+      calls.get.push(name)
+      return store.has(name) ? { bytes: store.get(name).buffer, mime: 'x' } : null
+    },
+  }
+  let listed = fresh.slice()
+  const shown = new Set()
+  const engine = {
+    fresh: async () => { const out = listed.map((r) => ({ ref: r, mime: 'application/x-kition-photo-tile+zstd' })); listed = []; return out },
+    unkept: async (refs) => { calls.unkept.push(...refs); listed.push(...refs) },
+    bytes: async (r) => new TextEncoder().encode(r.slice('kition-asset:'.length)),
+    wanted: async () => wanted.filter((r) => !shown.has(r)),
+    give: async (assets) => { calls.gives = (calls.gives ?? 0) + 1; for (const { ref: r } of assets) { calls.give.push(r); shown.add(r) } return assets.some(({ bytes }) => bytes.byteLength > 0) },
+  }
+  return { host, engine, calls, store, shown }
+}
+
+function timers() {
+  const queued = []
+  return { queued, setTimeout: (run, ms) => queued.push({ run, ms }), clearTimeout: () => undefined, fire: () => { for (const t of queued.splice(0)) t.run() } }
+}
+
+test('new tiles are kept in the host\'s store once, a few at a time', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => ref(i))
+  const f = fakes({ fresh: many })
+  const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
+  await assets.sync()
+  assert.equal(f.calls.put.length, 40)
+  assert.ok(f.calls.most <= CONCURRENCY, `at most ${CONCURRENCY} at once (${f.calls.most})`)
+  await assets.sync()
+  assert.equal(f.calls.put.length, 40, 'nothing kept twice')
+})
+
+test('a tile the host could not keep is tried again at the next sync', async () => {
+  const f = fakes({ fresh: [ref(1), ref(2)], failPut: new Set([ref(2)]) })
+  const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
+  await assets.sync()
+  assert.deepEqual(f.calls.unkept, [ref(2)])
+  f.store.clear()
+  await assets.sync()
+  assert.deepEqual(f.calls.put.map(([name]) => name), [ref(1), ref(2), ref(2)])
+})
+
+test('the engine is handed the tiles it lacks; one not in the store yet is asked for again', async () => {
+  const store = new Map([[ref(7), new TextEncoder().encode('7')]])
+  const f = fakes({ wanted: [ref(7), ref(8)], store })
+  const clock = timers()
+  let redrawn = 0
+  const assets = new PhotoAssets(f.host, f.engine, () => redrawn++, clock)
+  assert.equal(await assets.sync(), true, 'what the engine shows changed')
+  assert.deepEqual(f.calls.give, [ref(7)])
+  assert.equal(clock.queued.length, 1, 'the missing one is asked for again later')
+  store.set(ref(8), new TextEncoder().encode('8'))
+  clock.fire()
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual(f.calls.give, [ref(7), ref(8)])
+  assert.equal(redrawn, 1, 'the canvas redraws when it comes')
+})
+
+test('a host that keeps no assets is never asked', async () => {
+  const f = fakes({ fresh: [ref(1)], wanted: [ref(2)] })
+  f.host.keeps = () => false
+  const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
+  assert.equal(await assets.sync(), false)
+  assert.deepEqual([f.calls.put, f.calls.get], [[], []])
+})
+
+test('pool keeps the order of its results', async () => {
+  assert.deepEqual(await pool([3, 1, 2], 2, async (n) => { await new Promise((r) => setTimeout(r, n)); return n * 10 }), [30, 10, 20])
+})
+
+test('the tiles found go to the engine together, a batch at a time', async () => {
+  const many = Array.from({ length: GIVE_BATCH + 3 }, (_, i) => ref(i))
+  const store = new Map(many.map((r) => [r, new TextEncoder().encode('x')]))
+  const f = fakes({ wanted: many, store })
+  await new PhotoAssets(f.host, f.engine, undefined, timers()).sync()
+  assert.equal(f.calls.give.length, many.length)
+  assert.equal(f.calls.gives, 2, 'two hand-overs, not one per tile')
+})
+
+test('a bundle is hash, length and bytes per asset', () => {
+  const bundle = assetBundle([{ ref: ref(1), bytes: new Uint8Array([7, 8]) }])
+  assert.equal(bundle.byteLength, 64 + 8 + 2)
+  assert.equal(new TextDecoder().decode(bundle.slice(0, 64)), ref(1).slice('kition-asset:'.length))
+  assert.equal(new DataView(bundle.buffer).getBigUint64(64, true), 2n)
+  assert.deepEqual([...bundle.slice(72)], [7, 8])
+})

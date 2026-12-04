@@ -610,6 +610,41 @@ impl Session {
         Ok(MemoryBlobs(self.active_kdm()?.blobs_since(since).into_iter().collect()))
     }
 
+    /// The assets the active document's replica names whose bytes it has, with their types
+    /// (`kdm_model::PhotoSession::assets`): the editor keeps each in the host's store. None
+    /// before the document has made a replica (this never forces one).
+    pub fn assets(&self) -> Vec<(String, &'static str)> {
+        self.active().and_then(DocState::kdm).map(PhotoSession::assets).unwrap_or_default()
+    }
+
+    /// The bytes of the asset `hash`, when the active document has them.
+    pub fn asset_bytes(&self, hash: &str) -> Option<Arc<[u8]>> {
+        self.active()?.kdm()?.asset_bytes(hash)
+    }
+
+    /// The hashes of the assets the active document shows without their bytes (the editor reads
+    /// them from the host's store, [`Session::add_asset`]).
+    pub fn wanted_assets(&self) -> Vec<String> {
+        self.active().and_then(DocState::kdm).map(PhotoSession::wanted_assets).unwrap_or_default()
+    }
+
+    /// Gives the active document an asset's bytes read from the host's store (not an edit): what
+    /// showed without them is read again and the document follows. Answers the damage.
+    pub fn add_asset(&mut self, hash: &str, bytes: Arc<[u8]>) -> Result<Damage> {
+        self.add_assets(vec![(hash.to_owned(), bytes)])
+    }
+
+    /// [`Session::add_asset`] for many at once, read again once.
+    pub fn add_assets(&mut self, assets: Vec<(String, Arc<[u8]>)>) -> Result<Damage> {
+        let st = self.active_mut().ok_or(EngineError::NoDocument)?;
+        let Some(kdm) = st.kdm.as_mut() else { return Ok(Damage::None) };
+        let damage = kdm.add_assets(assets).map_err(kdm_error)?;
+        if damage != Damage::None {
+            st.follow_kdm();
+        }
+        Ok(damage)
+    }
+
     /// The active document's KDM identity, `None` before it has made a replica (it makes one
     /// lazily; this never forces that, unlike [`Session::version`] and the rest).
     pub fn doc_id(&self) -> Option<String> {

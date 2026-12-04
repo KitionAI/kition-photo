@@ -67,6 +67,9 @@ pub struct PhotoSession {
     /// [`PhotoSession::retain_steps`] drops an entry left with no hash still in the store, so the
     /// log never grows past what the live store can still answer for.
     blob_log: Vec<(Version, Vec<String>)>,
+    /// The assets the view read without their bytes (a peer's new tiles, a document opened from
+    /// its content): the editor reads them from the host ([`PhotoSession::wanted_assets`]).
+    missing: BTreeSet<String>,
 }
 
 impl std::fmt::Debug for PhotoSession {
@@ -90,7 +93,16 @@ impl PhotoSession {
         .map_err(kit_err)?;
         replica.take_changed();
         let index = BlobIndex::build(&replica);
-        Ok(Self { replica, model: PhotoModel::from_parts(document.clone(), ids, nodes), blobs, group: None, tiles, index, blob_log: Vec::new() })
+        Ok(Self {
+            replica,
+            model: PhotoModel::from_parts(document.clone(), ids, nodes),
+            blobs,
+            group: None,
+            tiles,
+            index,
+            blob_log: Vec::new(),
+            missing: BTreeSet::new(),
+        })
     }
 
     /// Opens a snapshot (or a full change export) of another replica as a new replica of a fresh
@@ -108,8 +120,10 @@ impl PhotoSession {
         replica.take_changed();
         let model = PhotoModel::load(&replica, &blobs)?;
         let index = BlobIndex::build(&replica);
-        let mut session = Self { replica, model, blobs, group: None, tiles: TileCache::default(), index, blob_log: Vec::new() };
+        let mut session =
+            Self { replica, model, blobs, group: None, tiles: TileCache::default(), index, blob_log: Vec::new(), missing: BTreeSet::new() };
         session.index.collect_garbage(&mut session.blobs);
+        session.harvest();
         Ok(session)
     }
 
@@ -129,8 +143,10 @@ impl PhotoSession {
         replica.take_changed();
         let model = PhotoModel::load(&replica, &blobs)?;
         let index = BlobIndex::build(&replica);
-        let mut session = Self { replica, model, blobs, group: None, tiles: TileCache::default(), index, blob_log: Vec::new() };
+        let mut session =
+            Self { replica, model, blobs, group: None, tiles: TileCache::default(), index, blob_log: Vec::new(), missing: BTreeSet::new() };
         session.index.collect_garbage(&mut session.blobs);
+        session.harvest();
         Ok(session)
     }
 
@@ -541,13 +557,76 @@ impl PhotoSession {
             return Ok(Damage::None);
         }
         let blobs: &dyn BlobSource = &self.blobs;
-        match self.model.apply(&self.replica, changed, blobs) {
+        let damage = match self.model.apply(&self.replica, changed, blobs) {
             Ok(damage) => Ok(damage),
-            Err(_) => {
-                self.model.reload(&self.replica, blobs)?;
-                Ok(Damage::Full)
+            Err(_) => self.model.reload(&self.replica, blobs).map(|()| Damage::Full),
+        };
+        self.harvest();
+        damage
+    }
+
+    /// Takes what the reads since the last call found no bytes for into [`PhotoSession::missing`].
+    fn harvest(&mut self) {
+        self.missing.extend(crate::asset::take_missing());
+        let blobs = &self.blobs;
+        self.missing.retain(|hash| !blobs.0.contains_key(hash));
+    }
+
+    /// The hashes of the assets the current state names whose bytes the session was not given
+    /// (a collaborator's new tiles, a document opened from its content): the editor reads them
+    /// from the host's store and hands them over ([`PhotoSession::add_asset`]).
+    pub fn wanted_assets(&self) -> Vec<String> {
+        self.missing.iter().filter(|hash| self.index.is_referenced(hash)).cloned().collect()
+    }
+
+    /// Every asset the current state names whose bytes the session has, with its type (a tile's
+    /// codec, or opaque bytes), sorted by hash: the editor keeps each in the host's store.
+    pub fn assets(&self) -> Vec<(String, &'static str)> {
+        let mut out: Vec<(String, &'static str)> = self
+            .index
+            .referenced()
+            .into_iter()
+            .filter_map(|hash| {
+                let bytes = self.blobs.0.get(&hash)?;
+                // A tile is zstd-encoded samples; nothing else the image keeps starts with zstd's magic.
+                let mime = if bytes.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) { crate::asset::TILE_MIME } else { "application/octet-stream" };
+                Some((hash, mime))
+            })
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// The bytes of the asset `hash`, when the session has them.
+    pub fn asset_bytes(&self, hash: &str) -> Option<Arc<[u8]>> {
+        self.blobs.0.get(hash).cloned()
+    }
+
+    /// Gives the session an asset's bytes, read from the host's store (not an edit): the objects
+    /// the view read without them are read again. Answers what changed on screen.
+    pub fn add_asset(&mut self, hash: &str, bytes: Arc<[u8]>) -> Result<Damage> {
+        self.add_assets(vec![(hash.to_owned(), bytes)])
+    }
+
+    /// [`PhotoSession::add_asset`] for many at once: what showed without them is read again once,
+    /// not once per asset (a layer's tiles arrive together).
+    pub fn add_assets(&mut self, assets: Vec<(String, Arc<[u8]>)>) -> Result<Damage> {
+        let mut arrived = BTreeSet::new();
+        for (hash, bytes) in assets {
+            self.blobs.0.entry(hash.clone()).or_insert(bytes);
+            if self.missing.remove(&hash) {
+                arrived.insert(hash);
+            } else {
+                // Bytes that come before the change naming them (the host's store answered
+                // first): kept until the next import takes it.
+                self.index.protect([hash]);
             }
         }
+        if arrived.is_empty() {
+            return Ok(Damage::None);
+        }
+        let objects = self.index.objects_naming(&arrived);
+        self.refresh(&objects)
     }
 }
 

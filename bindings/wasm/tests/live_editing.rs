@@ -29,14 +29,22 @@ fn reopen(doc: &mut PhotoDocument, seq: u64) -> PhotoDocument {
 fn submit(docs: &mut [PhotoDocument], author: usize, seq: &mut u64) {
     let bytes = export(&mut docs[author]);
     assert!(!bytes.is_empty());
-    let blobs = docs[author].blobs().unwrap();
+    assert!(docs[author].blobs().unwrap().is_empty(), "a batch carries no bytes");
     *seq += 1;
     for (i, doc) in docs.iter_mut().enumerate() {
         if i == author {
             apply(doc, LiveRequest::Accept(*seq, bytes.clone()));
         } else {
-            doc.add_blobs(&blobs).unwrap();
             apply(doc, LiveRequest::Receive(*seq, bytes.clone(), None));
+        }
+    }
+    // The host's asset store: each peer reads the tiles it lacks (the author kept them there).
+    for i in 0..docs.len() {
+        for reference in docs[i].wanted_assets() {
+            let held = (0..docs.len()).map(|j| docs[j].asset_bytes(&reference)).find(|bytes| !bytes.is_empty());
+            if let Some(bytes) = held {
+                docs[i].add_asset(&reference, &bytes).unwrap();
+            }
         }
     }
 }

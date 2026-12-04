@@ -252,3 +252,37 @@ fn deleting_a_layer_deletes_its_mask() {
     session.record(&me(), &after).unwrap();
     assert_eq!(surfaces(&session), 0, "no surface is left behind");
 }
+
+/// A change names a new tile by its reference and carries none of its bytes (H3, H4): the peer
+/// that takes it reads the tile as wanted (the default pixel meanwhile, and writing over it is
+/// refused), and shows it once the editor hands the bytes over from the host's store.
+#[test]
+fn a_change_carries_tile_references_and_the_peer_shows_them_once_given_the_bytes() {
+    let doc = document();
+    let mut a = PhotoSession::create(&doc).unwrap();
+    let mut b = PhotoSession::open_snapshot(&a.snapshot().unwrap(), a.blobs().clone()).unwrap();
+    let v = b.version();
+    assert!(b.wanted_assets().is_empty());
+
+    let mut after = doc.clone();
+    after.layers[0].surface_mut().unwrap().fill_rect(Rect::new(0, 0, 10, 10), &[1.0, 0.0, 0.0, 1.0]);
+    a.record(&me(), &after).unwrap();
+    let changes = a.export_changes(&v).unwrap();
+    let new: Vec<String> = a.assets().into_iter().map(|(hash, _)| hash).filter(|hash| b.asset_bytes(hash).is_none()).collect();
+    assert_eq!(new.len(), 1, "one new tile");
+    let bytes = a.asset_bytes(&new[0]).unwrap();
+    assert!(!changes.windows(bytes.len()).any(|window| window == &*bytes), "the change does not carry the tile's bytes");
+    assert!(String::from_utf8_lossy(&changes).contains(&kdm_model::asset::asset_ref(&new[0])), "it names the tile");
+
+    b.import_changes(&changes).unwrap();
+    assert_eq!(b.wanted_assets(), new, "the peer wants the tile");
+    assert_ne!(b.document().layers[0].surface().unwrap().pixel(5, 5), a.document().layers[0].surface().unwrap().pixel(5, 5));
+    let mut over = b.document().clone();
+    over.layers[0].surface_mut().unwrap().fill_rect(Rect::new(0, 0, 4, 4), &[0.0, 1.0, 0.0, 1.0]);
+    assert!(b.record(&me(), &over).is_err(), "painting over a tile not arrived yet is refused");
+
+    b.add_asset(&new[0], bytes).unwrap();
+    assert!(b.wanted_assets().is_empty());
+    assert_eq!(b.document().layers[0].surface().unwrap().pixel(5, 5), a.document().layers[0].surface().unwrap().pixel(5, 5));
+    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap());
+}

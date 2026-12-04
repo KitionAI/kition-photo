@@ -10,7 +10,9 @@
 //! by both is last-writer-wins. A part with no value (`null`) has no entry.
 
 use kition_kit::kdm::{KdmError, ObjectId, Tx};
-use kition_kit::session::{BlobRef, BlobSource};
+use kition_kit::session::BlobSource;
+
+use crate::asset::AssetRef;
 use kition_photo_color::PixelFormat;
 use kition_photo_doc::{
     ClippingPath, ColorTable, Document, Duotone, GlobalLight, Measurement, Metadata, Path, Slices, TextStyles, Timeline, Variables,
@@ -34,14 +36,15 @@ type KdmResult<T> = Result<T, KdmError>;
 pub(crate) struct EmbeddedSurface {
     format: PixelFormat,
     default_pixel: Vec<f32>,
-    tiles: Vec<(String, BlobRef)>,
+    /// Each tile's key and its reference.
+    tiles: Vec<(String, AssetRef)>,
 }
 
 pub(crate) fn embed_surface(surface: &Surface, blobs: &mut Sink<'_>) -> KdmResult<EmbeddedSurface> {
     let format = surface.format();
     let mut tiles = Vec::with_capacity(surface.tile_count());
     for (coord, tile) in surface.tiles() {
-        tiles.push((format!("{},{}", coord.tx, coord.ty), blobs.cache.blob(format, tile, blobs.blobs)));
+        tiles.push((format!("{},{}", coord.tx, coord.ty), blobs.cache.reference(format, tile, blobs.blobs)));
     }
     Ok(EmbeddedSurface { format, default_pixel: surface.default_pixel(), tiles })
 }
@@ -51,7 +54,8 @@ pub(crate) fn extract_surface(embedded: &EmbeddedSurface, blobs: &dyn BlobSource
     for (key, blob) in &embedded.tiles {
         let (tx, ty) = key.split_once(',').ok_or_else(|| KdmError::Engine(format!("bad embedded tile key `{key}`")))?;
         let coord = TileCoord { tx: tx.parse().map_err(kdm_err)?, ty: ty.parse().map_err(kdm_err)? };
-        let bytes = blobs.get(&blob.hash).ok_or_else(|| KdmError::Engine(format!("missing embedded tile blob {}", blob.hash)))?;
+        // A tile whose bytes have not arrived reads as the default pixel (it is wanted).
+        let Some(bytes) = crate::asset::fetch_tile(blobs, blob)? else { continue };
         let decoded = kition_photo_format::decode_tile(embedded.format, &bytes).map_err(kdm_err)?;
         surface.tile_mut(coord).bytes_mut().copy_from_slice(&decoded);
     }
@@ -63,11 +67,11 @@ pub(crate) fn extract_surface(embedded: &EmbeddedSurface, blobs: &dyn BlobSource
 #[serde(default)]
 struct DocState {
     xmp: Option<String>,
-    exif: Option<BlobRef>,
+    exif: Option<AssetRef>,
     text: Vec<(String, String)>,
-    psd_resources: Vec<(u16, String, BlobRef)>,
+    psd_resources: Vec<(u16, String, AssetRef)>,
     /// `(hex signature, hex key, data)`.
-    psd_global_blocks: Vec<(String, String, BlobRef)>,
+    psd_global_blocks: Vec<(String, String, AssetRef)>,
     global_light: GlobalLight,
     work_path: Option<Path>,
     clipping_path: Option<ClippingPath>,

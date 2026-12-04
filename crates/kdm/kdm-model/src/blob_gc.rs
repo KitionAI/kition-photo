@@ -60,20 +60,9 @@ fn slot(scope: UndoScope) -> usize {
     }
 }
 
-/// Every `{"hash": …, "mime": …}` (a blob reference) inside `value`.
+/// Every asset hash `value` names (a tile's reference, an [`crate::asset::AssetRef`]).
 fn collect(value: &Value, out: &mut Vec<String>) {
-    match value {
-        Value::Object(map) => {
-            if let (Some(Value::String(hash)), Some(Value::String(_))) = (map.get("hash"), map.get("mime")) {
-                out.push(hash.clone());
-            }
-            for item in map.values() {
-                collect(item, out);
-            }
-        }
-        Value::Array(items) => items.iter().for_each(|item| collect(item, out)),
-        _ => {}
-    }
+    crate::asset::collect(value, out);
 }
 
 /// The blobs object `id` references (none if it no longer exists).
@@ -246,6 +235,16 @@ impl BlobIndex {
             let extra = steps.redo.len() - redo;
             steps.redo.drain(..extra);
         }
+    }
+
+    /// Whether the current state references `hash`.
+    pub fn is_referenced(&self, hash: &str) -> bool {
+        self.refs.contains_key(hash)
+    }
+
+    /// The objects whose current fields name any of `hashes`.
+    pub fn objects_naming(&self, hashes: &BTreeSet<String>) -> BTreeSet<ObjectId> {
+        self.by_object.iter().filter(|(_, named)| named.iter().any(|hash| hashes.contains(hash))).map(|(id, _)| id.clone()).collect()
     }
 
     pub fn protect(&mut self, hashes: impl IntoIterator<Item = String>) {

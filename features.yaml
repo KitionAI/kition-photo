@@ -44,7 +44,7 @@ features:
     dimension: [collab]
     priority: P0
     status: has
-    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts]
+    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts, photo.collab.live/no-bytes-in-batches]
     since: "2026-12-02"
   - id: photo.agent.observe
     title: An agent reads the layer stack and acts on what it finds

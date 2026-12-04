@@ -1,0 +1,14 @@
+format: 1
+id: photo.collab.live/no-bytes-in-batches
+feature: photo.collab.live
+intent: A change names the tiles it made by kition-asset reference and carries none of their bytes; the peer shows them once the host's asset store hands them over, and painting over a tile not arrived yet is refused.
+layer: gate
+source: { kind: synthetic, from: crates/kdm/kdm-model/tests/session.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kdm-model, test: session, filter: a_change_carries_tile_references_and_the_peer_shows_them_once_given_the_bytes }
+  - cargo-test: { package: kition-photo-kit, filter: a_change_carries_tile_references_and_the_peer_reads_their_bytes_from_the_store }
+  - exec: { cmd: [node, --test, web/src/assets.test.mjs] }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-03"

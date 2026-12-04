@@ -91,6 +91,8 @@ pub struct PhotoDocument {
     received_view: Option<Value>,
     /// The stroke being drawn and the layer a drag leaves out ([`stroke`]).
     strokes: stroke::LiveState,
+    /// The assets [`PhotoDocument::new_assets`] has listed (the editor keeps them in the host's store).
+    listed_assets: std::cell::RefCell<std::collections::HashSet<String>>,
 }
 
 impl PhotoDocument {
@@ -109,6 +111,7 @@ impl PhotoDocument {
             kept: Default::default(),
             pick_snapshots: Default::default(),
             strokes: Default::default(),
+            listed_assets: Default::default(),
         }
     }
 
@@ -1082,23 +1085,63 @@ pub mod web {
             self.0.model_batch(request).map(|answer| answer.to_string()).map_err(error)
         }
 
-        /// Every blob the replica references or can still bring back, for a peer's `addBlobs`.
+        /// The blobs a change needs: none (an empty bundle); the image's tiles are the host's assets.
         pub fn blobs(&mut self) -> Result<Vec<u8>, JsError> {
             self.0.blobs().map_err(error)
         }
 
-        /// Adds a peer's blobs (from their `blobs()`): kept until the next `importChanges`.
+        /// Takes asset bytes a host hands over beside changes (an agent's draft, a checkpoint),
+        /// each checked against its hash; changes themselves carry none.
         #[wasm_bindgen(js_name = addBlobs)]
         pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<(), JsError> {
             self.0.add_blobs(bytes).map_err(error)
         }
 
-        /// The blobs newly needed since `since` (empty bytes: everything the current state
-        /// references), encoded like `blobs()`: for live sync, so a change ships only the blobs
-        /// it needs.
+        /// The blobs newly needed since `since`: none, an empty bundle.
         #[wasm_bindgen(js_name = blobsSince)]
         pub fn blobs_since(&mut self, since: &[u8]) -> Result<Vec<u8>, JsError> {
             self.0.blobs_since(since).map_err(error)
+        }
+
+        /// The assets the image names that this call has not listed before, as JSON
+        /// `[{"ref", "mime"}]`: the editor keeps each in the host's store.
+        #[wasm_bindgen(js_name = newAssets)]
+        pub fn new_assets(&self) -> String {
+            self.0.new_assets().to_string()
+        }
+
+        /// Puts assets the editor could not keep (JSON list of references) back on `newAssets`.
+        #[wasm_bindgen(js_name = assetsNotKept)]
+        pub fn assets_not_kept(&self, references: &str) {
+            let references: Vec<String> = serde_json::from_str(references).unwrap_or_default();
+            self.0.assets_not_kept(&references);
+        }
+
+        /// The bytes of the asset `reference` names, when the engine has them (else empty).
+        #[wasm_bindgen(js_name = assetBytes)]
+        pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
+            self.0.asset_bytes(reference)
+        }
+
+        /// The references of the assets the image shows without their bytes, as JSON: the
+        /// editor reads them from the host's store.
+        #[wasm_bindgen(js_name = wantedAssets)]
+        pub fn wanted_assets(&self) -> String {
+            serde_json::to_string(&self.0.wanted_assets()).unwrap_or_else(|_| "[]".into())
+        }
+
+        /// Gives the engine many assets' bytes at once (`(hex hash, u64 LE length, bytes) * N`),
+        /// read from the host's store; not an edit. Answers the damage as JSON.
+        #[wasm_bindgen(js_name = addAssets)]
+        pub fn add_assets(&mut self, bundle: &[u8]) -> Result<String, JsError> {
+            self.0.add_assets(bundle).map(|damage| serde_json::to_string(&damage).unwrap_or_else(|_| "null".to_owned())).map_err(error)
+        }
+
+        /// Gives the engine one asset's bytes read from the host's store; not an edit. Answers the
+        /// damage as JSON (`null` when nothing on screen changed).
+        #[wasm_bindgen(js_name = addAsset)]
+        pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<String, JsError> {
+            self.0.add_asset(reference, bytes).map(|damage| serde_json::to_string(&damage).unwrap_or_else(|_| "null".to_owned())).map_err(error)
         }
 
         /// The document's KDM identity (`undefined` before it has made a replica).

@@ -13,6 +13,9 @@
   why; a new or deleted layer no longer holds its sibling layers; a drag and a dialog confirm their
   leases before they write; the document state's parts (slices, text styles, the work path, …)
   are each their own register and their own lease.
+- An image's tiles and kept parts are assets the host keeps (`kition-asset:` references): a
+  change, a live batch and a snapshot carry references, never pixel bytes; the editor keeps new
+  tiles in the host's store and reads the ones it lacks from there.
 
 ## 0.1.1
 

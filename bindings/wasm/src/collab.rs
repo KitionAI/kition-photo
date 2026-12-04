@@ -6,8 +6,14 @@
 //! not apply here; these members are added by hand with the exact JS names and shapes
 //! `kition-sdk`'s `session::web` gives (`crates/kition-kit/src/session/web.rs`), so Kition's
 //! host code is the same for every kit. The wasm bindings live in [`crate::web`].
+//!
+//! A change carries no bytes (H3, H4): every tile and every other binary the image names is an
+//! asset the host keeps (`kition-asset:<sha256>`, the kit asset standard), so the blob bundles of
+//! the SDK's contract (`blobs`, `blobsSince`, `addBlobs`) are always empty. The editor keeps the
+//! image's new assets in the host's store ([`PhotoDocument::new_assets`],
+//! [`PhotoDocument::asset_bytes`]) and hands the engine the bytes it lacks
+//! ([`PhotoDocument::wanted_assets`], [`PhotoDocument::add_asset`]).
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use kition_kit::kdm::Schema;
@@ -34,20 +40,22 @@ impl PhotoDocument {
     /// not open (damaged, another schema) is ignored and the file opens as [`KitDocument::open`]
     /// opens it.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        let restored = decode_blobs(blobs).and_then(|mut blobs| {
+        let restored = decode_assets(blobs).and_then(|handed| {
             let mut session = crate::new_session();
             // The new document is the active one, as after `open`, and is saved to `name`.
             let file = kition_photo_engine::kition_photo_bridge::embedded_bundle(bytes).ok().flatten();
             let carried = file.is_some();
             match file {
-                Some((content, file_blobs)) => {
-                    for (hash, data) in file_blobs.0 {
-                        blobs.0.entry(hash).or_insert(data);
-                    }
-                    session.open_stored_with_file(snapshot, &content, blobs, name).map_err(|error| error.to_string())?;
+                Some((content, mut file_blobs)) => {
+                    file_blobs.0.extend(handed.0);
+                    session.open_stored_with_file(snapshot, &content, file_blobs, name).map_err(|error| error.to_string())?;
                 }
                 None => {
-                    session.open_snapshot(snapshot, blobs, name).map_err(|error| error.to_string())?;
+                    // A PSD brings its own pixels: the bytes of the tiles it decodes to, so the
+                    // stored replica shows what the file holds before the host's store answers.
+                    let mut assets = file_assets(name, bytes);
+                    assets.0.extend(handed.0);
+                    session.open_snapshot(snapshot, assets, name).map_err(|error| error.to_string())?;
                 }
             }
             if let Some(state) = session.active_mut() {
@@ -236,28 +244,89 @@ impl PhotoDocument {
         Exchange::new().batch(self, &request, false).map_err(|failure| failure.to_json().to_string())
     }
 
-    /// Every blob the active document's replica references or can still bring back, as one
-    /// buffer a peer feeds straight into [`PhotoDocument::add_blobs`].
+    /// The blobs a change needs: none, an empty bundle. Every tile and binary the image names is
+    /// an asset the host keeps (`kition-asset:<sha256>`), and every replica reads the bytes by hash
+    /// from the host ([`PhotoDocument::add_asset`]).
     pub fn blobs(&mut self) -> Result<Vec<u8>, String> {
-        let blobs = self.session.blobs().map_err(|error| error.to_string())?;
-        Ok(encode_blobs(blobs))
+        Ok(Vec::new())
     }
 
-    /// Adds a peer's blobs (from their [`PhotoDocument::blobs`]): kept until the next
-    /// [`PhotoDocument::import_changes`], which a host calls right after.
+    /// Takes asset bytes a host hands over beside changes it passes on (an agent's draft made by
+    /// the headless kit, a stored checkpoint): `(hash, length, bytes) * N`, each checked against
+    /// its hash. They are assets, as [`PhotoDocument::add_asset`] takes them; this engine never
+    /// sends any ([`PhotoDocument::blobs_since`] answers none).
     pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let blobs = decode_blobs(bytes)?;
-        self.session.add_blobs(&blobs).map_err(|error| error.to_string())
+        self.add_assets(bytes).map(|_| ())
     }
 
-    /// The blobs the active document's replica has newly needed since `since` (empty bytes:
-    /// every blob the current state references), encoded the same way as
-    /// [`PhotoDocument::blobs`]: for live sync, so one change ships only the blobs it needs
-    /// rather than the whole store.
-    pub fn blobs_since(&mut self, since: &[u8]) -> Result<Vec<u8>, String> {
-        let since = if since.is_empty() { Version::empty() } else { Version::decode(since).map_err(|error| error.to_string())? };
-        let blobs = self.session.blobs_since(&since).map_err(|error| error.to_string())?;
-        Ok(encode_blobs(&blobs))
+    /// Gives the engine the bytes of many assets at once, read from the host's store (not an
+    /// edit): `(64-byte hex hash, u64 LE length, bytes) * N`, each checked against its hash. What
+    /// showed without them is read again once. Answers what went stale on screen.
+    pub fn add_assets(&mut self, bundle: &[u8]) -> Result<Damage, String> {
+        let assets: Vec<(String, Arc<[u8]>)> = decode_assets(bundle)?.0.into_iter().collect();
+        self.listed_assets.borrow_mut().extend(assets.iter().map(|(hash, _)| hash.clone()));
+        self.session.add_assets(assets).map_err(|error| error.to_string())
+    }
+
+    /// The blobs newly needed since `since`: none, an empty bundle (see [`PhotoDocument::blobs`]),
+    /// so a live batch carries references only.
+    pub fn blobs_since(&mut self, _since: &[u8]) -> Result<Vec<u8>, String> {
+        Ok(Vec::new())
+    }
+
+    /// The assets the image names whose bytes the engine has and that this call has not listed
+    /// before, `[{"ref", "mime"}]` sorted by reference: the editor keeps each in the host's store
+    /// (`asset.put`, with [`PhotoDocument::asset_bytes`]) so other replicas and later sessions read
+    /// them from there. One the editor could not keep goes back on the list
+    /// ([`PhotoDocument::assets_not_kept`]).
+    pub fn new_assets(&self) -> Value {
+        let mut listed = self.listed_assets.borrow_mut();
+        let mut out = Vec::new();
+        for (hash, mime) in self.session.assets() {
+            if listed.insert(hash.clone()) {
+                out.push(json!({ "ref": kition_photo_engine::kdm_model::asset::asset_ref(&hash), "mime": mime }));
+            }
+        }
+        Value::Array(out)
+    }
+
+    /// Puts assets the editor could not keep back on [`PhotoDocument::new_assets`]' list.
+    pub fn assets_not_kept(&self, references: &[String]) {
+        let mut listed = self.listed_assets.borrow_mut();
+        for reference in references {
+            if let Some(hash) = kition_photo_engine::kdm_model::asset::asset_hash_of(reference) {
+                listed.remove(hash);
+            }
+        }
+    }
+
+    /// The bytes of the asset `reference` names, when the engine has them (empty otherwise).
+    pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
+        kition_photo_engine::kdm_model::asset::asset_hash_of(reference)
+            .and_then(|hash| self.session.asset_bytes(hash))
+            .map(|bytes| bytes.to_vec())
+            .unwrap_or_default()
+    }
+
+    /// The references of the assets the image shows without their bytes (a collaborator's new
+    /// tiles, an image opened from its content): the editor reads them from the host's store and
+    /// hands them over ([`PhotoDocument::add_asset`]).
+    pub fn wanted_assets(&self) -> Vec<String> {
+        self.session.wanted_assets().iter().map(|hash| kition_photo_engine::kdm_model::asset::asset_ref(hash)).collect()
+    }
+
+    /// Gives the engine the bytes of the asset `reference` names, read from the host's store; not
+    /// an edit. Bytes that do not hash to the reference are refused. Answers what went stale on
+    /// screen.
+    pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<Damage, String> {
+        let hash = kition_photo_engine::kdm_model::asset::asset_hash_of(reference)
+            .ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?
+            .to_owned();
+        if kition_kit::session::sha256_hex(bytes) != hash {
+            return Err(format!("invalid-params: the bytes do not hash to {hash}"));
+        }
+        self.listed_assets.borrow_mut().insert(hash.clone());
+        self.session.add_asset(&hash, Arc::from(bytes)).map_err(|error| error.to_string())
     }
 
     /// Each layer's KDM object id by its local id (as `inspect()` lists layers), as JSON
@@ -352,12 +421,19 @@ impl ReplicaPort for PhotoDocument {
         self.import_changes(bytes).map(|_| ())
     }
 
+    /// The headless kit has no asset service of its host yet: its host hands it the bytes of the
+    /// assets a change names here, as a bundle (`(hash, length, bytes) * N`), and takes the bytes
+    /// of the ones it made from [`ReplicaPort::model_blobs_since`]. The changes themselves carry
+    /// references only, as everywhere.
     fn model_add_blobs(&mut self, blobs: &[u8]) -> Result<(), String> {
-        self.add_blobs(blobs)
+        let blobs = decode_assets(blobs)?;
+        self.session.add_blobs(&blobs).map_err(|error| error.to_string())
     }
 
     fn model_blobs_since(&mut self, since: &[u8]) -> Result<Vec<u8>, String> {
-        self.blobs_since(since)
+        let since = if since.is_empty() { Version::empty() } else { Version::decode(since).map_err(|error| error.to_string())? };
+        let blobs = self.session.blobs_since(&since).map_err(|error| error.to_string())?;
+        Ok(encode_assets(&blobs))
     }
 
     fn model_command(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
@@ -371,7 +447,7 @@ impl ReplicaPort for PhotoDocument {
     /// A sync room's document from its snapshot and blobs: strictly, so a replica that does not
     /// open is an error, never an empty image (a server checks changes against what this opens).
     fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        let blobs = decode_blobs(blobs)?;
+        let blobs = decode_assets(blobs)?;
         let mut session = crate::new_session();
         session.open_snapshot(snapshot, blobs, name).map_err(|error| error.to_string())?;
         if let Some(state) = session.active_mut() {
@@ -381,11 +457,9 @@ impl ReplicaPort for PhotoDocument {
     }
 }
 
-/// Encodes blobs for one wasm call's worth of blob transfer
-/// ([`PhotoDocument::blobs`]/[`PhotoDocument::add_blobs`]): `(64-byte ASCII-hex hash, u64 LE
-/// length, bytes) * N`. Every hash this crate produces is a 64-char hex SHA-256, so the hash
-/// field needs no length prefix of its own.
-fn encode_blobs(blobs: &MemoryBlobs) -> Vec<u8> {
+/// Encodes asset bytes for the headless kit's host ([`ReplicaPort::model_blobs_since`]):
+/// `(64-byte ASCII-hex hash, u64 LE length, bytes) * N`.
+fn encode_assets(blobs: &MemoryBlobs) -> Vec<u8> {
     let mut out = Vec::new();
     for (hash, data) in &blobs.0 {
         out.extend_from_slice(hash.as_bytes());
@@ -395,24 +469,38 @@ fn encode_blobs(blobs: &MemoryBlobs) -> Vec<u8> {
     out
 }
 
-/// Reverses [`encode_blobs`]; truncated or malformed input is an error, never a panic.
-fn decode_blobs(bytes: &[u8]) -> Result<MemoryBlobs, String> {
-    let mut map = HashMap::new();
+/// Reverses [`encode_assets`], checking every hash against its bytes; truncated, malformed or
+/// mislabelled input is an error, never a panic.
+fn decode_assets(bytes: &[u8]) -> Result<MemoryBlobs, String> {
+    let mut map = std::collections::HashMap::new();
     let mut i = 0usize;
     while i < bytes.len() {
-        let hash_end = i.checked_add(64).ok_or("blob bundle: overflow")?;
-        let hash = bytes.get(i..hash_end).ok_or("truncated blob bundle: hash")?;
-        let hash = std::str::from_utf8(hash).map_err(|_| "blob bundle: hash is not ASCII".to_owned())?.to_owned();
-        let len_end = hash_end.checked_add(8).ok_or("blob bundle: overflow")?;
+        let hash_end = i.checked_add(64).ok_or("asset bundle: overflow")?;
+        let hash = bytes.get(i..hash_end).ok_or("truncated asset bundle: hash")?;
+        let hash = std::str::from_utf8(hash).map_err(|_| "asset bundle: hash is not ASCII".to_owned())?.to_owned();
+        let len_end = hash_end.checked_add(8).ok_or("asset bundle: overflow")?;
         let len_bytes: [u8; 8] =
-            bytes.get(hash_end..len_end).ok_or("truncated blob bundle: length")?.try_into().map_err(|_| "blob bundle: length".to_owned())?;
-        let len = usize::try_from(u64::from_le_bytes(len_bytes)).map_err(|_| "blob bundle: length too large".to_owned())?;
-        let data_end = len_end.checked_add(len).ok_or("blob bundle: overflow")?;
-        let data = bytes.get(len_end..data_end).ok_or("truncated blob bundle: data")?;
+            bytes.get(hash_end..len_end).ok_or("truncated asset bundle: length")?.try_into().map_err(|_| "asset bundle: length".to_owned())?;
+        let len = usize::try_from(u64::from_le_bytes(len_bytes)).map_err(|_| "asset bundle: length too large".to_owned())?;
+        let data_end = len_end.checked_add(len).ok_or("asset bundle: overflow")?;
+        let data = bytes.get(len_end..data_end).ok_or("truncated asset bundle: data")?;
+        if kition_kit::session::sha256_hex(data) != hash {
+            return Err(format!("asset bundle: the bytes do not hash to {hash}"));
+        }
         map.insert(hash, Arc::from(data));
         i = data_end;
     }
     Ok(MemoryBlobs(map))
+}
+
+/// The bytes of the assets a file decodes to (a PSD's tiles and kept parts): what it brings of
+/// its own when it opens on a stored replica. Empty when it does not open.
+fn file_assets(name: &str, bytes: &[u8]) -> MemoryBlobs {
+    let Ok(mut file) = PhotoDocument::open(name, bytes) else { return MemoryBlobs::default() };
+    if file.version().is_err() {
+        return MemoryBlobs::default();
+    }
+    file.session.blobs().map(Clone::clone).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -496,25 +584,39 @@ mod tests {
         assert_eq!(objects(ids_a), objects(b.layer_object_ids().as_object().unwrap()), "painting keeps the layer's object");
     }
 
+    /// The asset bundle a host hands the engine (and the headless kit hands its host) round-trips,
+    /// and truncated input is an error, never a panic.
     #[test]
-    fn blobs_round_trip_through_encode_and_decode() {
+    fn asset_bundles_round_trip_and_reject_truncated_input() {
         let mut a = MemoryBlobs::default();
-        a.0.insert("a".repeat(64), Arc::from(b"hello".as_slice()));
-        a.0.insert("b".repeat(64), Arc::from(b"".as_slice()));
-        let bytes = encode_blobs(&a);
-        let b = decode_blobs(&bytes).unwrap();
+        a.0.insert(kition_kit::session::sha256_hex(b"hello"), Arc::from(b"hello".as_slice()));
+        a.0.insert(kition_kit::session::sha256_hex(b""), Arc::from(b"".as_slice()));
+        let b = decode_assets(&encode_assets(&a)).unwrap();
         assert_eq!(b.0.len(), 2);
-        assert_eq!(b.0.get(&"a".repeat(64)).map(|v| v.as_ref()), Some(b"hello".as_ref()));
-        assert_eq!(b.0.get(&"b".repeat(64)).map(|v| v.as_ref()), Some(b"".as_ref()));
-    }
-
-    #[test]
-    fn decode_blobs_rejects_truncated_input_without_panicking() {
-        assert!(decode_blobs(&[1, 2, 3]).is_err());
-        assert!(decode_blobs(&"a".repeat(64).into_bytes()).is_err(), "hash with no length");
+        assert_eq!(b.0.get(&kition_kit::session::sha256_hex(b"hello")).map(|v| v.as_ref()), Some(b"hello".as_ref()));
+        assert!(decode_assets(&[1, 2, 3]).is_err());
+        assert!(decode_assets(&"a".repeat(64).into_bytes()).is_err(), "hash with no length");
         let mut malformed = "a".repeat(64).into_bytes();
         malformed.extend_from_slice(&u64::MAX.to_le_bytes());
-        assert!(decode_blobs(&malformed).is_err(), "a length claiming more data than exists");
+        assert!(decode_assets(&malformed).is_err(), "a length claiming more data than exists");
+    }
+
+    /// Changes carry no blobs: the bundles this engine answers are empty, and bytes handed to it
+    /// are taken only as assets that hash right.
+    #[test]
+    fn the_blob_bundles_are_empty_and_bytes_are_refused() {
+        let mut a = PhotoDocument::open("fixture.psd", &fixture()).unwrap();
+        stroke(&mut a);
+        assert!(a.blobs().unwrap().is_empty());
+        assert!(a.blobs_since(&[]).unwrap().is_empty());
+        assert!(a.add_blobs(&[]).is_ok());
+        assert!(a.add_blobs(&[1, 2, 3]).is_err());
+        let mut handed = MemoryBlobs::default();
+        handed.0.insert("0".repeat(64), Arc::from(&b"not these bytes"[..]));
+        assert!(a.add_blobs(&encode_assets(&handed)).is_err(), "bytes that do not hash to their name");
+        let kept = a.session.blobs().unwrap().clone();
+        assert!(a.add_blobs(&encode_assets(&kept)).is_ok(), "asset bytes handed over");
+        assert!(!PhotoDocument::open_with_replica("fixture.psd", &fixture(), &a.snapshot().unwrap(), &[1]).unwrap().has_replica());
     }
 
     /// A PSD saved with its replica reopens as that replica: same version, same state, the same
@@ -541,19 +643,34 @@ mod tests {
         assert_eq!(b.save(None).unwrap()[..4], *b"8BPS", "it still saves as PSD");
     }
 
-    /// A damaged replica, or blobs that are damaged or missing, never stop the file from opening:
-    /// it opens plainly, never as a blank image.
+    /// A damaged replica, or a blob bundle that is not empty (changes carry none), never stop the
+    /// file from opening: it opens plainly, never as a blank image. A stored replica without bytes
+    /// opens with the pixels the file brings.
     #[test]
     fn a_damaged_stored_replica_opens_the_file_plainly() {
         let bytes = fixture();
         let mut a = PhotoDocument::open("art.psd", &bytes).unwrap();
         let snapshot = a.snapshot().unwrap();
-        for (snapshot, blobs) in [(&b"not a snapshot"[..], &[][..]), (&snapshot[..], &[1u8, 2, 3][..]), (&snapshot[..], &[][..])] {
+        for (snapshot, blobs) in [(&b"not a snapshot"[..], &[][..]), (&snapshot[..], &[1u8, 2, 3][..])] {
             let doc = PhotoDocument::open_with_replica("art.psd", &bytes, snapshot, blobs).unwrap();
             assert_eq!((doc.width(), doc.height()), (48, 32));
             assert!(!doc.has_replica(), "the file opened plainly");
         }
+        let doc = PhotoDocument::open_with_replica("art.psd", &bytes, &snapshot, &[]).unwrap();
+        assert!(doc.wanted_assets().is_empty(), "the file brought every tile");
+        assert_eq!(doc.render(0.0, 0.0, 1.0, 48, 32).unwrap(), a.render(0.0, 0.0, 1.0, 48, 32).unwrap(), "never a blank image");
         assert!(PhotoDocument::open_with_replica("art.psd", b"not a psd", b"not a snapshot", &[]).is_err());
+    }
+
+    /// What the host's asset store does between two documents: `to` is handed, from `from`, the
+    /// bytes of the assets it shows without them.
+    fn hand_over(from: &PhotoDocument, to: &mut PhotoDocument) {
+        for reference in to.wanted_assets() {
+            let bytes = from.asset_bytes(&reference);
+            if !bytes.is_empty() {
+                to.add_asset(&reference, &bytes).unwrap();
+            }
+        }
     }
 
     /// B opens A's `.kphoto` with the replica A's host stored for it (`openWithReplica`), so both
@@ -582,46 +699,47 @@ mod tests {
         assert_eq!(a.version().unwrap(), b.version().unwrap());
     }
 
-    /// `blobsSince` ships only a change's own blobs (fewer than the whole `blobs()` store, which
-    /// also holds undo history), and that alone is enough for the document behind to take them.
+    /// A live change names the tiles it made and carries none of their bytes (H4): the peer that
+    /// takes it shows them once the host's store hands them over, and then holds what the author
+    /// holds.
     #[test]
-    fn blobs_since_ships_only_what_the_changes_need() {
+    fn a_change_carries_tile_references_and_the_peer_reads_their_bytes_from_the_store() {
         let mut a = PhotoDocument::create("shared.kphoto", 48, 32).unwrap();
         a.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
         stroke(&mut a);
         let bytes = a.save(None).unwrap();
 
-        let mut b = PhotoDocument::open_with_replica("shared.kphoto", &bytes, &a.snapshot().unwrap(), &a.blobs_since(&[]).unwrap()).unwrap();
+        let mut b = PhotoDocument::open_with_replica("shared.kphoto", &bytes, &a.snapshot().unwrap(), &[]).unwrap();
         assert_eq!(b.version().unwrap(), a.version().unwrap());
+        assert!(b.wanted_assets().is_empty(), "the file brought its tiles");
 
         for (x, color) in [(5, "#ff0000"), (10, "#00ff00"), (15, "#0000ff")] {
             a.execute("paint.stroke", json!({"points": [[x, 5, 1], [x + 2, 8, 1]], "size": 3, "color": color})).unwrap();
         }
-
         let since = b.version().unwrap();
         let changes = a.export_changes(&since).unwrap();
-        let new_blobs = a.blobs_since(&since).unwrap();
-        assert!(!new_blobs.is_empty(), "the changes need at least their own tiles");
-        assert!(new_blobs.len() < a.blobs().unwrap().len(), "fewer bytes than the whole blob store");
-        b.add_blobs(&new_blobs).unwrap();
+        assert!(a.blobs_since(&since).unwrap().is_empty(), "the change carries no bytes");
+        let fresh = a.new_assets();
+        assert!(fresh.as_array().is_some_and(|list| !list.is_empty()), "the author has new tiles to keep in the host's store");
         b.import_changes(&changes).unwrap();
-
+        assert!(!b.wanted_assets().is_empty(), "the peer wants the new tiles");
+        hand_over(&a, &mut b);
+        assert!(b.wanted_assets().is_empty());
         assert_eq!(a.session.state_hash().unwrap(), b.session.state_hash().unwrap());
-        assert_eq!(a.version().unwrap(), b.version().unwrap());
+        assert_eq!(a.render(0.0, 0.0, 1.0, 48, 32).unwrap(), b.render(0.0, 0.0, 1.0, 48, 32).unwrap());
     }
 
-    /// `blobsSince` with an empty `since` (every blob the current state references) is on its
-    /// own enough to open a peer from a snapshot, without `exportChanges` first.
+    /// A peer opened from a snapshot alone (a sync room's document) reads every tile from the
+    /// host's store, and then draws what the author draws.
     #[test]
-    fn blobs_since_empty_opens_a_fresh_peer_from_a_snapshot() {
+    fn a_peer_from_a_snapshot_reads_every_tile_from_the_store() {
         let mut a = PhotoDocument::create("shared.kphoto", 48, 32).unwrap();
         a.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
         stroke(&mut a);
-        let snapshot = a.snapshot().unwrap();
-        let blobs = a.blobs_since(&[]).unwrap();
-
-        let b = PhotoDocument::open_with_replica("peer.kphoto", &a.save(None).unwrap(), &snapshot, &blobs).unwrap();
+        let mut b = <PhotoDocument as ReplicaPort>::model_open_replica("peer.kphoto", &a.snapshot().unwrap(), &[]).unwrap();
         assert!(b.has_replica());
+        assert!(!b.wanted_assets().is_empty());
+        hand_over(&a, &mut b);
         assert_eq!(a.render(0.0, 0.0, 1.0, 48, 32).unwrap(), b.render(0.0, 0.0, 1.0, 48, 32).unwrap());
     }
 
@@ -683,13 +801,16 @@ mod tests {
     /// makes one), and the version it was made at.
     fn draft_of(doc: &mut PhotoDocument) -> (PhotoDocument, Vec<u8>) {
         let since = doc.version().unwrap();
-        let draft = <PhotoDocument as ReplicaPort>::model_open_replica("art.kphoto", &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
+        let mut draft = <PhotoDocument as ReplicaPort>::model_open_replica("art.kphoto", &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
+        hand_over(doc, &mut draft);
         (draft, since)
     }
 
-    /// The draft's changes since `since`, its blobs added to `doc` first.
+    /// The draft's changes since `since`; `doc` holds the draft's new tiles first, as the host's
+    /// store does once the draft's editor kept them.
     fn changes_of(doc: &mut PhotoDocument, draft: &mut PhotoDocument, since: &[u8]) -> Vec<u8> {
-        doc.add_blobs(&draft.blobs_since(since).unwrap()).unwrap();
+        let kept = draft.session.blobs().unwrap().clone();
+        doc.session.add_blobs(&kept).unwrap();
         draft.export_changes(since).unwrap()
     }
 

@@ -137,7 +137,13 @@ fn paint(session: &mut Session, layer: &ObjectId, origin: &Origin, key: &str, by
     let key = key.to_owned();
     session
         .execute(origin, move |_, tx| -> KResult<()> {
-            tx.map_set(&layer, "tiles", &key, serde_json::to_value(&blob).map_err(|error| kition_kit::session::KitError::new(error.to_string()))?)?;
+            tx.map_set(
+                &layer,
+                "tiles",
+                &key,
+                serde_json::to_value(kdm_model::asset::AssetRef::new(&blob.hash, &blob.mime, blob.size))
+                    .map_err(|error| kition_kit::session::KitError::new(error.to_string()))?,
+            )?;
             Ok(())
         })
         .unwrap_or_else(|error| panic!("paint: {error}"));
@@ -430,7 +436,13 @@ fn deleting_a_layer_whose_mask_a_draft_paints_merges_without_crashing() {
     let blob = b.blobs_mut().put(&bytes, "application/x-kition-photo-tile+zstd");
     let for_b = surface.clone();
     b.execute(&agent(), move |_, tx| -> KResult<()> {
-        tx.map_set(&for_b, "tiles", &key, serde_json::to_value(&blob).map_err(|error| kition_kit::session::KitError::new(error.to_string()))?)?;
+        tx.map_set(
+            &for_b,
+            "tiles",
+            &key,
+            serde_json::to_value(kdm_model::asset::AssetRef::new(&blob.hash, &blob.mime, blob.size))
+                .map_err(|error| kition_kit::session::KitError::new(error.to_string()))?,
+        )?;
         Ok(())
     })
     .unwrap_or_else(|error| panic!("b: {error}"));

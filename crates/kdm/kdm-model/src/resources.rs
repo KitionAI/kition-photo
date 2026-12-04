@@ -8,7 +8,9 @@
 //! layer a new local id.
 
 use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
-use kition_kit::session::{BlobRef, BlobSource, IdMap};
+use kition_kit::session::{BlobSource, IdMap};
+
+use crate::asset::AssetRef;
 use kition_photo_doc::{Color, CompAppearance, CompLayerState, Document, LayerComp, LayerId, NamedPath, Note, Path, Pattern};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -237,7 +239,7 @@ fn read_path(replica: &Replica, object: &ObjectId, blobs: &dyn BlobSource) -> Kd
         psd_raw: if psd_raw.is_null() {
             None
         } else {
-            let blob: BlobRef = serde_json::from_value(psd_raw).map_err(kdm_err)?;
+            let blob: AssetRef = serde_json::from_value(psd_raw).map_err(kdm_err)?;
             Some(std::sync::Arc::new(props::fetch(blobs, &blob)?.to_vec()))
         },
     })

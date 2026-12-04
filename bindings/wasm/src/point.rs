@@ -108,11 +108,9 @@ fn sample(doc: &PhotoDocument, value: &Value, x: i32, y: i32, alpha: bool, histo
     let coord = TileCoord::containing(x, y);
     let key = format!("{},{}", coord.tx, coord.ty);
     let pixel = if let Some(blob) = value.get("tiles")?.get(&key) {
-        let bytes = blob
-            .get("hash")
-            .and_then(Value::as_str)
+        let bytes = crate::content::hash_of(blob)
             .and_then(|hash| doc.blob_source()?.get(hash))
-            .filter(|bytes| bytes.len() <= 16 * 1024 * 1024 && Some(bytes.len() as u64) == blob.get("size").and_then(Value::as_u64))
+            .filter(|bytes| bytes.len() <= 16 * 1024 * 1024 && blob.get("size").and_then(Value::as_u64).is_none_or(|size| size == bytes.len() as u64))
             .map(|bytes| bytes.to_vec())
             .or_else(|| crate::content::read_blob(blob, history))?;
         let pixels = kition_photo_format::decode_tile(format, &bytes).ok()?;

@@ -339,9 +339,36 @@ fn peer() -> PhotoDocument {
     peer
 }
 
-/// A sync room's state, as `model.open` takes it.
+/// A sync room's state, as `model.open` takes it: the snapshot, and the bytes of the assets it
+/// names, which the room's host hands the headless kit.
 fn room(peer: &mut PhotoDocument) -> Value {
-    json!({ "name": "art.psd", "snapshot": base64::encode(&peer.snapshot().unwrap()), "blobs": base64::encode(&peer.blobs().unwrap()) })
+    json!({ "name": "art.psd", "snapshot": base64::encode(&peer.snapshot().unwrap()), "blobs": base64::encode(&assets_of(peer)) })
+}
+
+/// The bytes of the assets `peer` came to hold since the last call, as the host hands them to the
+/// headless kit (`(hash, length, bytes) * N`): the peer's editor kept them in the host's store.
+fn assets_of(peer: &PhotoDocument) -> Vec<u8> {
+    let mut out = Vec::new();
+    for asset in peer.new_assets().as_array().unwrap() {
+        let reference = asset["ref"].as_str().unwrap();
+        let bytes = peer.asset_bytes(reference);
+        out.extend_from_slice(reference.trim_start_matches("kition-asset:").as_bytes());
+        out.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+        out.extend_from_slice(&bytes);
+    }
+    out
+}
+
+/// Hands `peer` the asset bytes the headless kit gave its host (as `assets_of` encodes them): what
+/// the peer's editor reads from the host's store.
+fn give_assets(peer: &mut PhotoDocument, mut bundle: &[u8]) {
+    while !bundle.is_empty() {
+        let (hash, rest) = bundle.split_at(64);
+        let (length, rest) = rest.split_at(8);
+        let (bytes, rest) = rest.split_at(usize::try_from(u64::from_le_bytes(length.try_into().unwrap())).unwrap());
+        peer.add_asset(&format!("kition-asset:{}", std::str::from_utf8(hash).unwrap()), bytes).unwrap();
+        bundle = rest;
+    }
 }
 
 /// The composite colour at (`x`, `y`).
@@ -398,9 +425,10 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
     assert_eq!(kit.model("model.save", json!({ "documentId": id, "format": "png" })).unwrap_err().reason(), Some(ErrorReason::UnsupportedFormat));
 }
 
-/// Painted pixels are blobs beside the changes that reference them: `model.import` takes a
-/// collaborator's (`blobs`) before its changes, and `model.export` answers the ones its changes
-/// need, so each side shows the other's strokes.
+/// Painted pixels are assets beside the changes that name them: `model.import` takes the bytes of
+/// a collaborator's (`blobs`, which the host's store hands the headless kit) before its changes,
+/// and `model.export` answers the bytes of the ones the kit made (for the host's store), so each
+/// side shows the other's strokes.
 #[test]
 fn imports_and_exports_the_blobs_their_changes_need() {
     let mut peer = peer();
@@ -413,7 +441,7 @@ fn imports_and_exports_the_blobs_their_changes_need() {
     let since = peer.version().unwrap();
     peer.execute("paint.stroke", json!({ "points": [[8, 14], [56, 14]], "size": 8, "color": "#ff0000" })).unwrap();
     let change = base64::encode(&peer.export_changes(&since).unwrap());
-    let needed = peer.blobs_since(&since).unwrap();
+    let needed = assets_of(&peer);
     assert!(!needed.is_empty(), "the stroke's tiles are blobs");
     let painted = color_at(&peer, 30.0, 14.0);
     assert_ne!(painted, blank);
@@ -434,7 +462,7 @@ fn imports_and_exports_the_blobs_their_changes_need() {
     assert_ne!(kits, blank);
     let exported = kit.model("model.export", json!({ "documentId": id, "since": base64::encode(&since) })).unwrap();
     let shipped = base64::decode(exported["blobs"].as_str().expect("the kit's stroke ships its tiles"));
-    peer.add_blobs(&shipped).unwrap();
+    give_assets(&mut peer, &shipped);
     peer.import_changes(&base64::decode(exported["changes"].as_str().unwrap())).unwrap();
     assert_eq!(color_at(&peer, 30.0, 34.0), kits, "the kit's stroke shows");
 
