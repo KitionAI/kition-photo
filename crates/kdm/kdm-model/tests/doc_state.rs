@@ -83,3 +83,29 @@ fn doc_state_round_trips_patterns_comps_notes_and_paths() {
     assert_eq!(named_layer.name, "Layer 1");
     assert_eq!(comp.states[0].appearance.as_ref().unwrap().opacity, 0.75);
 }
+
+/// A draft changing one part of the document state (the slices' group name) while the person
+/// changes another (the global light) merges with both kept: `docState` is a map with one register
+/// per part (H11), not one register both sides changed (which refuses the merge, or in a live
+/// session lets the later writer overwrite the other's part).
+#[test]
+fn a_draft_and_the_person_changing_two_parts_of_the_document_state_both_keep_their_change() {
+    use kdm_model::PhotoSession;
+    use kition_kit::kdm::Origin;
+
+    let document = sample_document();
+    let mut a = PhotoSession::create(&document).unwrap();
+    let mut b = PhotoSession::open_snapshot(&a.snapshot().unwrap(), a.blobs().clone()).unwrap();
+    let since = b.version();
+
+    let mut sliced = document.clone();
+    sliced.slices.group_name = "web".into();
+    b.record(&Origin::agent("agent:test"), &sliced).unwrap();
+    let mut lit = document.clone();
+    lit.global_light.angle = 45.0;
+    a.record(&Origin::person("a"), &lit).unwrap();
+
+    a.merge_changes(&b.export_changes(&since).unwrap(), &Origin::agent("agent:test")).unwrap();
+    assert_eq!(a.document().global_light.angle, 45.0, "the person's global light");
+    assert_eq!(a.document().slices.group_name, "web", "the draft's slices");
+}

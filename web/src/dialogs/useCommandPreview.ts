@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useKitEditor, type PreviewDialogPreview } from '@kition/sdk/editor'
-import { editLeases } from '../collaborationLeases'
+import { editLeases, photoLeaseKit } from '../collaborationLeases'
 import type { PhotoInfo } from '../photo'
 import { createPreview, PREVIEW_DEBOUNCE_MS } from './preview'
 
@@ -57,7 +57,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
           const list = stepsNow.current(values)
           const doc = sessionNow.current.doc
           if (doc && host.init.capabilities.includes('lease')) {
-            held.current ??= editLeases(host, doc, () => sessionNow.current.state as PhotoInfo | null)
+            held.current ??= editLeases(photoLeaseKit(t), host, doc, () => sessionNow.current.state as PhotoInfo | null)
             try {
               for (const step of list) await held.current.hold(step.command,step.params)
             } catch (error) {
@@ -100,7 +100,16 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
     : undefined
   return {
     preview: dialogPreview,
-    ok: () => preview.commit(paramsNow.current).finally(release),
+    // Apply first confirms the previews' leases are still this session's (L2): when one was lost
+    // (it expired while the connection was down and someone else took it), the preview is taken
+    // away, nothing is written, and the dialog stays open with why.
+    ok: async () => {
+      if (held.current && !(await held.current.confirm())) {
+        await preview.drop().finally(release)
+        throw new Error(t('lease.dialogLost'))
+      }
+      return preview.commit(paramsNow.current).finally(release)
+    },
     cancel: () => void preview.drop().finally(release),
   }
 }

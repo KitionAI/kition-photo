@@ -1,0 +1,13 @@
+format: 1
+id: photo.collab.live/lease-scopes
+feature: photo.collab.live
+intent: Every writing command takes the leases it needs or is refused; a new or deleted layer leaves its siblings free, a drag's release and a dialog's Apply confirm their leases first and write nothing when one was lost, and every refusal, unavailable included, is told.
+layer: gate
+source: { kind: synthetic, from: web/src/leaseDispatch.test.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/leaseDispatch.test.mjs] }
+  - exec: { cmd: [node, --test, --test-name-pattern, SC-L4, web/tests/scenarios/engine.test.mjs] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-03"

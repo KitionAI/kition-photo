@@ -26,7 +26,7 @@ import {
   type RasterRect,
   type RasterView,
 } from '@kition/sdk/editor'
-import { leasedGesture, reserve, usePhotoCommandLeases } from './collaborationLeases'
+import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
@@ -455,6 +455,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The box's drags recompute the marks (`syncMarks`, defined below) and redraw them.
   const syncMarksNow = useRef<() => void>(() => undefined)
   const remark = useCallback(() => syncMarksNow.current(), [])
+  const leaseKit = useMemo(() => photoLeaseKit(t), [t])
   const transformLease = useRef<Promise<() => Promise<void>> | null>(null)
   const releaseTransform = useCallback(() => {
     const grant = transformLease.current
@@ -466,10 +467,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (transformLease.current) return transformLease.current
     const open = kitSession.doc
     if (!open || !host.init.capabilities.includes('lease')) return null
-    const grant = reserve(host, open, 'edit.transform', {}, stateNow.current)
+    const grant = reserve(leaseKit, host, open, 'edit.transform', {}, stateNow.current).then((hold) => hold.release)
     transformLease.current = grant
     return grant
-  }, [host, kitSession.doc])
+  }, [leaseKit, host, kitSession.doc])
   const transform = useFreeTransform({ release: releaseTransform, info: () => stateNow.current, run: (command, params) => sessionRunNow.current(command, params), revision: revisionNow, say, redraw: remark })
   const transformNow = useRef(transform)
   transformNow.current = transform
@@ -501,7 +502,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The tools read the document's state and the mask target when they act, so neither rebuilds a tool.
   const stateNow = useRef(state)
   stateNow.current = state
-  usePhotoCommandLeases(host, kitSession.doc, stateNow)
+  usePhotoCommandLeases(leaseKit, host, kitSession.doc, stateNow)
   sessionRunNow.current = (command, params) => session.run(command, params)
   const maskTargetNow = useRef(maskTarget)
   maskTargetNow.current = maskTarget
@@ -803,7 +804,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     // Alt-click with the Clone Stamp or Healing Brush only sets the source: it paints nothing.
     const paints = (pointer: { alt: boolean; meta: boolean }) => paintsPixels(tool, optionsNow.current.gradientClassic) && !((tool === 'CloneStamp' || tool === 'Healing' || ALT_PICKS.has(tool)) && pointer.alt && !pointer.meta)
     const live = host.init.capabilities.includes('live-editing')
-    const guarded = live ? leasedGesture(made, host, kitSession.doc, () => stateNow.current, async p => {
+    const guarded = live ? leasedGesture(leaseKit, made, host, kitSession.doc, () => stateNow.current, async p => {
       if (paints(p)) {
         const command = toolFor(tool)!.command
         return [command, await aim(command, {}) ?? {}]
@@ -839,7 +840,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       },
     }
     return toolNow
-  }, [env, paintLease, tool, toolGeneration, boxTool, guideControl, host, kitSession.doc, aim])
+  }, [env, paintLease, tool, toolGeneration, boxTool, guideControl, host, kitSession.doc, aim, leaseKit])
   // Cmd held turns a press into the Move tool's (a temporary Move), except for tools whose Cmd is their own.
   const moveOptionsNow = useRef(optionsFor(optionsState, 'Move'))
   moveOptionsNow.current = optionsFor(optionsState, 'Move')
@@ -847,13 +848,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     () => {
       if (CMD_IS_OWN.has(tool) || transformOpen) return null
       const move = withGuides(photoCanvasTool('Move', Object.create(env, { options: { get: () => moveOptionsNow.current } }) as PhotoToolEnv), guideControl)
-      return leasedGesture(move, host, kitSession.doc, () => stateNow.current, async p => {
+      return leasedGesture(leaseKit, move, host, kitSession.doc, () => stateNow.current, async p => {
         const hit = !stateNow.current?.hasSelection && moveOptionsNow.current.autoSelect !== p.meta
           ? await env.query<{layer: number | null}>('layer.pickAt', {x:p.x, y:p.y, target:moveOptionsNow.current.autoSelectTarget, select:false}) : null
         return ['layer.translate', hit?.layer != null ? {layer:hit.layer} : {}]
       })
     },
-    [env, tool, transformOpen, guideControl, host, kitSession.doc],
+    [env, tool, transformOpen, guideControl, host, kitSession.doc, leaseKit],
   )
   // The Info panel reads the pointer on every move over the canvas, whatever the tool or the view is
   // doing; the brush outline follows it in the canvas's pixels.

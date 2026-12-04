@@ -82,24 +82,26 @@ fn object_blobs(replica: &Replica, id: &ObjectId) -> Vec<String> {
     if !replica.exists(id) {
         return out;
     }
-    let (registers, tiles): (&[&str], bool) = match replica.object_type(id).as_deref() {
-        Ok("Image") => (&["icc", "docState"], false),
-        Ok("Layer") => (&["data", "extra", "styleSettings"], true),
-        Ok("Surface") => (&["props"], true),
-        Ok("Style") => (&["effect"], false),
-        Ok("Comp") => (&["states"], false),
-        Ok("Path") => (&["psdRaw"], false),
-        Ok("Pattern") => (&["pixels"], false),
-        _ => (&[], false),
+    let (registers, maps): (&[&str], &[&str]) = match replica.object_type(id).as_deref() {
+        Ok("Image") => (&["icc"], &["docState"]),
+        Ok("Layer") => (&["data", "extra", "styleSettings"], &["tiles"]),
+        Ok("Surface") => (&["props"], &["tiles"]),
+        Ok("Style") => (&["effect"], &[]),
+        Ok("Comp") => (&["states"], &[]),
+        Ok("Path") => (&["psdRaw"], &[]),
+        Ok("Pattern") => (&["pixels"], &[]),
+        _ => (&[], &[]),
     };
     for field in registers {
         if let Ok(value) = replica.get(id, field) {
             collect(&value, &mut out);
         }
     }
-    if tiles && let Ok(entries) = replica.map_entries(id, "tiles") {
-        for (_, value) in entries {
-            collect(&value, &mut out);
+    for map in maps {
+        if let Ok(entries) = replica.map_entries(id, map) {
+            for (_, value) in entries {
+                collect(&value, &mut out);
+            }
         }
     }
     out

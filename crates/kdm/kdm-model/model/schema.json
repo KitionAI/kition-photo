@@ -13,7 +13,7 @@
         "mode": { "kind": "enum", "values": ["Bitmap", "Grayscale", "Indexed", "Rgb", "Cmyk", "Lab", "Multichannel", "Duotone"] },
         "depth": { "kind": "enum", "values": ["U8", "U16", "F32"] },
         "icc": { "kind": "blob", "optional": true },
-        "docState": { "kind": "json", "optional": true },
+        "docState": { "kind": "map" },
         "layers": { "kind": "tree", "of": "Layer" },
         "channels": { "kind": "list", "of": "Channel" },
         "notes": { "kind": "list", "of": "Note" },

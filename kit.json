@@ -229,6 +229,13 @@
       "object:{objectId}",
       "order:{objectId}:layers",
       "order:{objectId}:frames",
+      "state:{objectId}:global_light",
+      "state:{objectId}:work_path",
+      "state:{objectId}:clipping_path",
+      "state:{objectId}:measurement",
+      "state:{objectId}:text_styles",
+      "state:{objectId}:slices",
+      "state:{objectId}:guides",
       "*"
     ],
     "serverValidation": false

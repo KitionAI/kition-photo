@@ -134,7 +134,7 @@ pub fn read_document_reusing(replica: &Replica, blobs: &dyn BlobSource, reuse: O
         }
     }
 
-    doc_state::apply(&mut document, replica.get(&image, "docState")?, blobs)?;
+    doc_state::apply(&mut document, replica.map_entries(&image, "docState")?, blobs)?;
     // After `ids`: a layer comp's states name layers by their KDM object id.
     resources::read(replica, &mut document, &ids, blobs)?;
 

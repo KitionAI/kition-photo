@@ -9,6 +9,10 @@
   rows of their own beside the one Export ▸; Classic keeps the Layer and Filter ribbons at 1280 px
   (submenus are drop-down buttons) and draws Undo once; the status bar no longer shows open and
   render times.
+- Co-editing: every command that changes the image takes the leases it needs or is refused with
+  why; a new or deleted layer no longer holds its sibling layers; a drag and a dialog confirm their
+  leases before they write; the document state's parts (slices, text styles, the work path, …)
+  are each their own register and their own lease.
 
 ## 0.1.1
 

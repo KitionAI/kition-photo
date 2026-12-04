@@ -16,8 +16,8 @@
 //! `Document::name` (this view's own identity and file title), nor each person's view
 //! ([`private`]: a group's expanded state, an open note, the timeline's playhead, the last applied
 //! comp). The rest of the document-level state (metadata, measurement, slices, the timeline, …)
-//! round-trips through one `Image.docState` register ([`doc_state`]), last-writer-wins as a
-//! whole. Rendered-pixel caches (`Layer::fill_cache`, every kind's `cache`) are dropped; the
+//! round-trips through the `Image.docState` map ([`doc_state`]), one register per part, so two
+//! people changing two parts both keep their change. Rendered-pixel caches (`Layer::fill_cache`, every kind's `cache`) are dropped; the
 //! compositor rebuilds them on demand.
 //!
 //! **Canvas size.** The image is at most 25,600 pixels a side (the schema's `width` and

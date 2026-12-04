@@ -76,3 +76,18 @@ for (const orientation of ['horizontal', 'vertical']) {
     } finally { doc.free() }
   })
 }
+
+// Every command that changes the image names the leases it takes while others edit it, or is one
+// that needs none (leaseScopes.ts): none runs unleased for want of a rule (H11, L4).
+test('SC-L4 [P0] Every writing command names its leases', async () => {
+  const { scopesFor } = await import('../../src/leaseScopes.ts')
+  const doc = sdk.PhotoDocument.create('Leases.psd', 64, 48)
+  try {
+    const scene = JSON.parse(doc.collaborationScene())
+    for (const [list, entry] of Object.entries({ channels: { id: 'C', name: 'Alpha 1', surface: 'S' }, notes: { id: 'N', key: 'n1' }, comps: { id: 'K', name: 'Comp 1', number: 1 }, paths: { id: 'P', name: 'Path 1', key: 'p1' }, patterns: { id: 'T', name: 'Pattern 1', key: 't1' } })) scene.lists[list] = [entry]
+    const writing = JSON.parse(doc.commands()).filter((command) => command.mutates)
+    assert.ok(writing.length > 500, `the engine lists its commands (${writing.length})`)
+    const unnamed = writing.filter((command) => scopesFor(scene, command.id, {}, null) === null).map((command) => command.id)
+    assert.deepEqual(unnamed, [])
+  } finally { doc.free() }
+})

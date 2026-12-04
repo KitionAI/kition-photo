@@ -2,11 +2,14 @@
 //! ([`crate::resources`], [`crate::guides`]) cover: metadata, global light, the work and clipping
 //! paths, the colour table and duotone inks, measurement, text styles, slices, variables and the
 //! timeline. Not per-person state (`selection`, the quick mask, the timeline's playhead, the last
-//! applied comp and the Last Document State), nor rendered-pixel caches. One JSON register,
-//! last-writer-wins as a whole (a concurrent edit of two of these rarely used features picks one
-//! side, same as any other register).
+//! applied comp and the Last Document State), nor rendered-pixel caches.
+//!
+//! A KDM map, one entry per part ([`PARTS`], keyed as the parts are named: `global_light`,
+//! `slices`, `text_styles`, …): each part is its own register, so two people changing two parts at
+//! once (one the slices, the other the text styles) both keep their change; the same part changed
+//! by both is last-writer-wins. A part with no value (`null`) has no entry.
 
-use kition_kit::kdm::KdmError;
+use kition_kit::kdm::{KdmError, ObjectId, Tx};
 use kition_kit::session::{BlobRef, BlobSource};
 use kition_photo_color::PixelFormat;
 use kition_photo_doc::{
@@ -118,21 +121,61 @@ fn build(document: &Document, blobs: &mut Sink<'_>) -> DocState {
     }
 }
 
-/// `Image.docState`'s value for `document`, for a full write or to compare against the stored
-/// value in [`diff`].
-pub(crate) fn to_value(document: &Document, blobs: &mut Sink<'_>) -> KdmResult<Value> {
-    serde_json::to_value(build(document, blobs)).map_err(kdm_err)
+/// The parts of `docState`, as its map's keys (the lease scopes `state:image:<part>` name them too).
+pub const PARTS: [&str; 15] = [
+    "xmp",
+    "exif",
+    "text",
+    "psd_resources",
+    "psd_global_blocks",
+    "global_light",
+    "work_path",
+    "clipping_path",
+    "color_table",
+    "duotone",
+    "measurement",
+    "text_styles",
+    "slices",
+    "variables",
+    "timeline",
+];
+
+/// `docState`'s entries for `document`: each part with a value, by its key.
+fn entries(document: &Document, blobs: &mut Sink<'_>) -> KdmResult<serde_json::Map<String, Value>> {
+    match serde_json::to_value(build(document, blobs)).map_err(kdm_err)? {
+        Value::Object(map) => Ok(map.into_iter().filter(|(_, value)| !value.is_null()).collect()),
+        _ => Err(KdmError::Engine("docState is not an object".into())),
+    }
 }
 
-/// Whether `before` and `after` would write different `docState` values; if so, `after`'s value.
-/// The whole register is last-writer-wins, so there is nothing finer to diff.
-pub(crate) fn diff(before: &Document, after: &Document, blobs: &mut Sink<'_>) -> KdmResult<Option<Value>> {
-    if same_fields(before, after) {
-        return Ok(None);
+/// Writes every part of `document`'s `docState` (a full write).
+pub(crate) fn write_all(tx: &mut Tx<'_>, image: &ObjectId, document: &Document, blobs: &mut Sink<'_>) -> KdmResult<()> {
+    for (key, value) in entries(document, blobs)? {
+        tx.map_set(image, "docState", &key, value)?;
     }
-    let before_value = to_value(before, blobs)?;
-    let after_value = to_value(after, blobs)?;
-    Ok((before_value != after_value).then_some(after_value))
+    Ok(())
+}
+
+/// Writes the parts that differ between `before` and `after`, and removes those `after` has no
+/// value for. Answers whether it wrote anything.
+pub(crate) fn write_diff(tx: &mut Tx<'_>, image: &ObjectId, before: &Document, after: &Document, blobs: &mut Sink<'_>) -> KdmResult<bool> {
+    if same_fields(before, after) {
+        return Ok(false);
+    }
+    let old = entries(before, blobs)?;
+    let new = entries(after, blobs)?;
+    let mut wrote = false;
+    for (key, value) in &new {
+        if old.get(key) != Some(value) {
+            tx.map_set(image, "docState", key, value.clone())?;
+            wrote = true;
+        }
+    }
+    for key in old.keys().filter(|key| !new.contains_key(*key)) {
+        tx.map_delete(image, "docState", key)?;
+        wrote = true;
+    }
+    Ok(wrote)
 }
 
 /// Whether every field [`build`] reads is equal.
@@ -150,13 +193,13 @@ fn same_fields(a: &Document, b: &Document) -> bool {
         && shared_timeline(&a.timeline) == shared_timeline(&b.timeline)
 }
 
-/// Applies a stored `docState` value onto `document` (freshly built: its own state for every
-/// field here is still the default).
-pub(crate) fn apply(document: &mut Document, value: Value, blobs: &dyn BlobSource) -> KdmResult<()> {
-    if value.is_null() {
-        return Ok(());
+/// Applies the stored `docState` entries onto `document` (freshly built: its own state for every
+/// field here is still the default). A part without an entry keeps its default.
+pub(crate) fn apply(document: &mut Document, entries: Vec<(String, Value)>, blobs: &dyn BlobSource) -> KdmResult<()> {
+    if let Some((key, _)) = entries.iter().find(|(key, _)| !PARTS.contains(&key.as_str())) {
+        return Err(KdmError::Engine(format!("docState has no part `{key}`")));
     }
-    let state: DocState = serde_json::from_value(value).map_err(kdm_err)?;
+    let state: DocState = serde_json::from_value(Value::Object(entries.into_iter().collect())).map_err(kdm_err)?;
     document.metadata = Metadata {
         xmp: state.xmp,
         exif: state.exif.map(|blob| props::fetch(blobs, &blob).map(|bytes| std::sync::Arc::new(bytes.to_vec()))).transpose()?,

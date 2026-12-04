@@ -71,7 +71,7 @@ pub fn write_document_with(
     for channel in &document.channels {
         write_channel(tx, &image, channel, blobs)?;
     }
-    tx.set(&image, "docState", doc_state::to_value(document, blobs)?)?;
+    doc_state::write_all(tx, &image, document, blobs)?;
     // Needs `ids` fully built first: a layer comp's states name layers by their KDM object id.
     resources::write_all(tx, document, ids, blobs)?;
     Ok(image)
@@ -315,10 +315,7 @@ pub fn write_changes_with(
         }
     }
 
-    if let Some(value) = doc_state::diff(before, after, blobs)? {
-        tx.set(&image, "docState", value)?;
-        wrote = true;
-    }
+    wrote |= doc_state::write_diff(tx, &image, before, after, blobs)?;
     // Layer comps name layers by object id, so the resources go after every layer change.
     wrote |= resources::write_changes(tx, before, after, ids, blobs)?;
 
