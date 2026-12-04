@@ -1,0 +1,20 @@
+format: 1
+id: photo.document.identity/names-its-document
+feature: photo.document.identity
+intent: >-
+  Through the real kition-photo process: a PSD Kition saved carries its document id in its kDId
+  block, so file.identity answers that id for the file and for a byte copy of it, and file.fork
+  writes the copy under a new id with every other byte of the file unchanged.
+layer: gate
+tags: [headless]
+source:
+  kind: synthetic
+  from: bindings/headless/tests/identity.rs (a_psd_naming_its_document_is_that_document_and_forks_under_a_new_id)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: identity, filter: a_psd_naming_its_document_is_that_document_and_forks_under_a_new_id }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-04"

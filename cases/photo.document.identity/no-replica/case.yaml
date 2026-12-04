@@ -2,11 +2,12 @@ format: 1
 id: photo.document.identity/no-replica
 feature: photo.document.identity
 intent: >-
-  Through the real kition-photo process: a PSD (the format embeds no replica; the kit
-  makes one under a new id each time it opens one), a .kphoto saved without a replica and an
-  empty file carry no identity, and each forks as the same bytes with no docId; bytes that are no
-  picture of this kit are refused as unsupported_format by both file.identity and
-  file.fork, never answered with no identity, and the fork writes nothing.
+  Through the real kition-photo process: a PSD another program wrote (no Kition kDId block; the
+  kit makes a replica under a new id each time it opens one), a .kphoto saved without a replica
+  and an empty file carry no identity, and each forks as the same bytes with no docId; bytes that
+  are no picture of this kit are refused as unsupported_format by both file.identity and
+  file.fork, never answered with no identity, and the fork writes nothing. A PSD Kition saved
+  names its document (owner approved 2026-12-04; see names-its-document).
 layer: gate
 tags: [headless]
 source:

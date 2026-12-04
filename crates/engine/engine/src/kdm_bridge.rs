@@ -705,10 +705,46 @@ pub fn take_doc_id(doc: &mut Document) -> Option<String> {
     let at = blocks.iter().position(|(_, key, _)| *key == DOC_ID_BLOCK)?;
     let (_, _, data) = blocks.remove(at);
     blocks.retain(|(_, key, _)| *key != DOC_ID_BLOCK);
-    let text = std::str::from_utf8(&data).ok()?.trim_end_matches('\0');
+    doc_id_in_block(&data)
+}
+
+/// The `docId` an identity block's data names, when valid.
+fn doc_id_in_block(data: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(data).ok()?.trim_end_matches('\0');
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let id = value.get("docId")?.as_str()?;
     kdm_model::kition_kit::kdm::DocId::parse(id).ok().map(|id| id.to_string())
+}
+
+/// An identity block's data naming `id`, padded to four bytes.
+fn doc_id_block_data(id: &str) -> Result<Vec<u8>> {
+    let mut data = serde_json::to_vec(&serde_json::json!({ "docId": id })).map_err(kdm_error)?;
+    data.resize(data.len().div_ceil(4) * 4, b' ');
+    Ok(data)
+}
+
+/// The document id a PSD or PSB names in its identity block ([`DOC_ID_BLOCK`]), read from the
+/// file's structure without decoding the image; `None` when it names none (a file another program
+/// wrote) or is not a PSD.
+pub fn psd_doc_id(bytes: &[u8]) -> Option<String> {
+    let file = kition_photo_psd::PsdFile::from_bytes(bytes).ok()?;
+    doc_id_in_block(&file.global_block(&DOC_ID_BLOCK)?.data)
+}
+
+/// `bytes` (a PSD or PSB naming a document) naming `id` instead: only the identity block's data
+/// changes; every other block, resource, layer and the image are written back as they were read.
+/// Errs when the file names no document (such a file is its own fork) or is not a PSD.
+pub fn psd_with_doc_id(bytes: &[u8], id: &str) -> Result<Vec<u8>> {
+    let mut file = kition_photo_psd::PsdFile::from_bytes(bytes).map_err(|error| EngineError::Other(format!("not a PSD: {error}")))?;
+    let block = file
+        .global_blocks
+        .iter_mut()
+        .find(|block| block.key == DOC_ID_BLOCK)
+        .filter(|block| doc_id_in_block(&block.data).is_some())
+        .ok_or_else(|| EngineError::Other("the PSD names no document".into()))?;
+    block.data = doc_id_block_data(id)?;
+    block.padding = None;
+    file.to_bytes().map_err(|error| EngineError::Other(format!("PSD: {error}")))
 }
 
 impl DocState {
@@ -735,9 +771,7 @@ impl DocState {
         let mut doc = (*self.doc).clone();
         doc.metadata.psd_global_blocks.retain(|(_, key, _)| *key != DOC_ID_BLOCK);
         if let Some(id) = self.doc_id() {
-            let mut data = serde_json::to_vec(&serde_json::json!({ "docId": id })).map_err(kdm_error)?;
-            data.resize(data.len().div_ceil(4) * 4, b' ');
-            doc.metadata.psd_global_blocks.push((*b"8BIM", DOC_ID_BLOCK, Arc::new(data)));
+            doc.metadata.psd_global_blocks.push((*b"8BIM", DOC_ID_BLOCK, Arc::new(doc_id_block_data(&id)?)));
         }
         kition_photo_io::export(&doc, target, &kition_photo_io::ExportOptions::default())
             .map(|exported| exported.bytes)

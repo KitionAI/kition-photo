@@ -22,14 +22,24 @@ pub fn is_kition_photo_name(name: &str) -> bool {
 
 /// The replica a file of this kit embeds, as its KDM content (`file.identity`, KitModel M7a):
 /// a `.kphoto` bundle's `content.json`, which [`Session::open_file`] opens the document from, so a byte
-/// copy of the bundle is the same document. `None` for a bundle saved without a replica or with
-/// a replica of another schema version (opened from its manifest as a new document), a PSD or
-/// PSB (the format embeds none: the kit makes a replica under a new id each time it opens
-/// one), and an empty file (one made for the kit before it saved there). Other bytes are not one
-/// of the kit's files and are refused; never writes.
+/// copy of the bundle is the same document. A PSD or PSB embeds no replica, only the id its
+/// identity block names (H5, [`crate::kdm_bridge::DOC_ID_BLOCK`]): its replica is one that holds
+/// only that id (no content: the file is the content; opening it makes the replica under that id).
+/// `None` for a bundle saved without a replica or with a replica of another schema version (opened
+/// from its manifest as a new document), a PSD naming no document (another program's), and an
+/// empty file (one made for the kit before it saved there). Other bytes are not one of the kit's
+/// files and are refused; never writes.
 pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
-    if bytes.is_empty() || bytes.starts_with(b"8BPS") {
+    if bytes.is_empty() {
         return Ok(None);
+    }
+    if bytes.starts_with(b"8BPS") {
+        use kdm_model::kition_kit::kdm::{ActorId, DocId, Replica};
+        use kdm_model::kition_kit::session::KitModel;
+        let Some(id) = crate::kdm_bridge::psd_doc_id(bytes) else { return Ok(None) };
+        let doc_id = DocId::parse(&id).map_err(kdm_error)?;
+        let replica = Replica::create(kdm_model::PhotoModel::schema(), doc_id, ActorId::random()).map_err(kdm_error)?;
+        return replica.content_snapshot().map(Some).map_err(kdm_error);
     }
     if !kition_photo_format::is_kphoto(bytes) {
         return Err(EngineError::Other("not a Kition Photo document (.kphoto) or a PSD document (.psd, .psb)".into()));
@@ -55,11 +65,16 @@ pub fn embedded_bundle(bytes: &[u8]) -> Result<Option<(Vec<u8>, MemoryBlobs)>> {
 /// (`file.fork`, KitModel M7a): `content.json` is that document's content (no history),
 /// and the replica's blobs are only the ones its current state references, so no earlier identity
 /// or history (a deleted layer's tiles, what an undo step kept) stays in the file. The manifest,
-/// tiles, previews and entries this build does not know are kept: they hold the same image.
+/// tiles, previews and entries this build does not know are kept: they hold the same image. A PSD
+/// or PSB naming a document: its identity block names the snapshot's document instead, everything
+/// else as it was.
 pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     use kdm_model::kition_kit::kdm::{ActorId, Replica};
     use kdm_model::kition_kit::session::KitModel;
     let replica = Replica::load(kdm_model::PhotoModel::schema(), snapshot, ActorId::random()).map_err(kdm_error)?;
+    if bytes.starts_with(b"8BPS") {
+        return crate::kdm_bridge::psd_with_doc_id(bytes, &replica.doc_id().to_string());
+    }
     let content = replica.content_snapshot().map_err(kdm_error)?;
     let keep = kdm_model::state_blobs(&replica);
     kition_photo_format::replace_kdm(bytes, &content, &|hash| keep.contains(hash)).map_err(kdm_error)

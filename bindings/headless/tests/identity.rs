@@ -184,9 +184,12 @@ async fn files_without_a_replica_have_no_identity_and_bytes_of_no_picture_are_re
     let mut doc = PhotoDocument::create("Plain.psd", 128, 128).unwrap();
     doc.version().unwrap();
     filled(&mut doc, "Ink", "#d02020", 0);
-    let psd = doc.save(Some("Plain.psd")).unwrap();
+    // A PSD another program wrote: no identity block.
+    let mut picture = kition_photo_io::import("Plain.psd", &doc.save(Some("Plain.psd")).unwrap()).unwrap().document;
+    picture.metadata.psd_global_blocks.retain(|(_, key, _)| *key != *b"kDId");
+    let psd = kition_photo_io::export(&picture, "Plain.psd", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
+    assert!(!holds(&psd, "kDId"), "no identity block");
     // A bundle written without a replica, as another tool (or an export) writes one.
-    let picture = kition_photo_io::import("Plain.psd", &psd).unwrap().document;
     let bundle = kition_photo_io::export(&picture, "Plain.kphoto", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
     assert!(kition_photo_format::read_kdm(&bundle).unwrap().is_none());
     std::fs::write(dir.join("Plain.psd"), &psd).unwrap();
@@ -209,6 +212,42 @@ async fn files_without_a_replica_have_no_identity_and_bytes_of_no_picture_are_re
         assert_eq!(refused.reason(), Some("unsupported_format"), "{refused}: {}", detail(&refused));
     }
     assert!(!dir.join("TextCopy.kphoto").exists());
+    kit.shutdown(Duration::from_secs(5)).await;
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A PSD Kition saved names its document in its identity block (H5) though it embeds no replica:
+/// it and a byte copy are that document; its fork is a PSD naming a new id, with the same layers
+/// and pixels and every other block as it was, that opens as the fork's document.
+#[tokio::test]
+async fn a_psd_naming_its_document_is_that_document_and_forks_under_a_new_id() {
+    let dir = workspace("psd");
+    let mut doc = PhotoDocument::create("Plan.psd", 128, 128).unwrap();
+    let id = doc.doc_id().expect("a new picture names its document");
+    filled(&mut doc, "Ink", "#d02020", 0);
+    let psd = doc.save(Some("Plan.psd")).unwrap();
+    std::fs::write(dir.join("Plan.psd"), &psd).unwrap();
+    std::fs::copy(dir.join("Plan.psd"), dir.join("Copy.psd")).unwrap();
+    let kit = launch(&dir).await;
+    for name in ["Plan.psd", "Copy.psd"] {
+        assert_eq!(kit.identity(name, LIMIT).await.unwrap().doc_id.as_deref(), Some(id.as_str()), "{name}");
+    }
+
+    let fork = kit.fork("Plan.psd", "Fork.psd", LIMIT).await.unwrap();
+    let fork_id = fork.doc_id.clone().expect("the fork's identity");
+    assert_ne!(fork_id, id);
+    assert_eq!(kit.identity("Fork.psd", LIMIT).await.unwrap().doc_id.as_deref(), Some(fork_id.as_str()), "the forked file names the new id");
+    assert_eq!(std::fs::read(dir.join("Plan.psd")).unwrap(), psd, "the source is unchanged");
+    let forked = std::fs::read(dir.join("Fork.psd")).unwrap();
+    assert!(forked.starts_with(b"8BPS"), "a fork of a PSD is a PSD");
+    assert_eq!(forked.len(), psd.len(), "only the identity block's id changed");
+    let differing: Vec<usize> = psd.iter().zip(&forked).enumerate().filter(|(_, (a, b))| a != b).map(|(at, _)| at).collect();
+    let block = psd.windows(4).position(|window| window == b"kDId").expect("the identity block");
+    assert!(differing.iter().all(|&at| at > block && at < block + 64), "every other byte as it was: {differing:?}");
+    let opened = PhotoDocument::open("Fork.psd", &forked).unwrap();
+    assert_eq!(opened.doc_id().as_deref(), Some(fork_id.as_str()), "opened, it is the fork's document");
+    let opened_source = PhotoDocument::open("Plan.psd", &psd).unwrap();
+    assert_eq!(opened.save(Some("Fork.psd")).unwrap().len(), opened_source.save(Some("Plan.psd")).unwrap().len(), "the same picture");
     kit.shutdown(Duration::from_secs(5)).await;
     let _ = std::fs::remove_dir_all(dir);
 }
