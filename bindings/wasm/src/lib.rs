@@ -767,6 +767,7 @@ const FALLBACK_SCRIPTS: [&str; 4] = ["Hans", "Hant", "Jpan", "Kore"];
 pub fn add_font(bytes: &[u8]) -> usize {
     let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let families = text.fonts.register_font_data(bytes.to_vec());
+    given_faces().insert(face_key(bytes), families.clone());
     if let Some(family) = families.first() {
         kition_photo_text::served::add_fonts(&[kition_photo_text::served::ServedFont {
             family: family.clone(),
@@ -786,8 +787,36 @@ pub fn add_font(bytes: &[u8]) -> usize {
 /// without making it a script's fallback. Every open document of this engine can use them at
 /// once. Returns the families added (none for bytes that are not a font).
 pub fn add_face(bytes: &[u8]) -> Vec<String> {
+    add_new_face(bytes).0
+}
+
+/// [`add_face`], and whether the engine lacked these bytes. A file the engine already has (the
+/// editor's eager fonts are also served by family) is not registered again, and type drawn in it
+/// needs no redraw: a redraw would change the image's revision under a save in progress.
+pub fn add_new_face(bytes: &[u8]) -> (Vec<String>, bool) {
+    let key = face_key(bytes);
+    if let Some(families) = given_faces().get(&key) {
+        return (families.clone(), false);
+    }
     let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    text.fonts.register_font_data(bytes.to_vec())
+    let families = text.fonts.register_font_data(bytes.to_vec());
+    given_faces().insert(key, families.clone());
+    (families, true)
+}
+
+/// The font files given to the engine, by content ([`face_key`]), with the families each added.
+type GivenFaces = std::collections::HashMap<(usize, u64), Vec<String>>;
+
+fn given_faces() -> std::sync::MutexGuard<'static, GivenFaces> {
+    static GIVEN: std::sync::OnceLock<std::sync::Mutex<GivenFaces>> = std::sync::OnceLock::new();
+    GIVEN.get_or_init(Default::default).lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn face_key(bytes: &[u8]) -> (usize, u64) {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    (bytes.len(), hasher.finish())
 }
 
 impl PhotoDocument {
@@ -892,8 +921,8 @@ pub mod web {
         /// answers `{families, refreshed}` as JSON (no families for bytes that are not a font).
         #[wasm_bindgen(js_name = addFace)]
         pub fn add_face(&mut self, bytes: &[u8]) -> String {
-            let families = crate::add_face(bytes);
-            let refreshed = self.0.refresh_type_in(&families);
+            let (families, new) = crate::add_new_face(bytes);
+            let refreshed = if new { self.0.refresh_type_in(&families) } else { 0 };
             json!({ "families": families, "refreshed": refreshed }).to_string()
         }
 
