@@ -99,9 +99,8 @@ impl Palette {
 
 // Seek the minimum opacity meeting 4.5:1, allowing a little room for 8-bit PSD
 // quantization. Composite channel bounds give a conservative limit on saturated pixels.
-fn opacity(sample: &Sample, light: bool, ink: Color) -> f32 {
+fn opacity(sample: &Sample, light: bool, ink: Color, target: f32) -> f32 {
     let y = luminance(ink.to_rgb());
-    let target = 4.6;
     let passes = |bg| if light { (y + 0.05) / (bg + 0.05) >= target } else { (bg + 0.05) / (y + 0.05) >= target };
     if passes(if light { sample.high_y } else { sample.low_y }) {
         return 0.0;
@@ -143,7 +142,7 @@ fn photo_tint(doc: &Document) -> [f32; 3] {
     if total > 0.0 { sum.map(|v| (v / total).clamp(0.0, 1.0)) } else { [0.5; 3] }
 }
 
-pub(super) fn choose(doc: &Document, rows: &[Row]) -> Palette {
+pub(super) fn choose(doc: &Document, rows: &[Row], cover: bool) -> Palette {
     let samples: Vec<_> = rows.iter().map(|r| sample(doc, r.ink)).collect();
     let hue = photo_tint(doc);
     let low = hue.into_iter().fold(1.0, f32::min);
@@ -153,6 +152,8 @@ pub(super) fn choose(doc: &Document, rows: &[Row]) -> Palette {
         let [r, g, b] = hue.map(|v| base + tint * v);
         Color::rgb(r, g, b)
     };
+    // Extra contrast helps preserve fine strokes when a landscape cover is reduced to a thumbnail.
+    let target = if cover { 7.0 } else { 4.6 };
     let candidate = |light| {
         let (main, rgb) = if light {
             (tinted(0.944, 0.05), accent_hue.map(|v| 0.64 + 0.34 * v))
@@ -161,7 +162,7 @@ pub(super) fn choose(doc: &Document, rows: &[Row]) -> Palette {
         };
         let accent = Color::rgb(rgb[0], rgb[1], rgb[2]);
         let mut palette = Palette { main, accent, light, opacity: Vec::new() };
-        palette.opacity = rows.iter().zip(&samples).map(|(r, s)| opacity(s, light, palette.ink(r.role.key))).collect();
+        palette.opacity = rows.iter().zip(&samples).map(|(r, s)| opacity(s, light, palette.ink(r.role.key), target)).collect();
         palette
     };
     let paper = candidate(true);

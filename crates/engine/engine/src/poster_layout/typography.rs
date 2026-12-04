@@ -1,4 +1,4 @@
-use super::{Document, Poster, Rect, Result, Role, Style, TextLayer, bad, short_title};
+use super::{Document, Position, Poster, Rect, Result, Role, Style, TextLayer, bad, short_title};
 use kition_photo_doc::text::{CharStyle, ParagraphRun, ParagraphStyle, TextAlign, TextRun, TextShape};
 use kition_photo_geom::Affine;
 use kition_photo_text::{FontDb, TextEngine, TextLayout, cjk, render::ink_rect};
@@ -104,7 +104,8 @@ struct Typesetter<'a> {
     engine: &'a mut TextEngine,
     dpi: f32,
     edge: f32,
-    centered: bool,
+    align: TextAlign,
+    cover: bool,
     minimal: bool,
 }
 
@@ -136,6 +137,7 @@ impl Typesetter<'_> {
             let field = separate.unwrap_or(area);
             let px = match role.key {
                 "title" => title_px,
+                "subtitle" | "tagline" if self.cover => unit * 0.055,
                 "subtitle" => unit * 0.040,
                 "date" => unit * 0.031,
                 "tagline" => unit * 0.027,
@@ -144,7 +146,13 @@ impl Typesetter<'_> {
             let mut text = template.clone();
             size(&mut text, px, self.dpi);
             let (ink, frame) = measure(self.engine, &mut text, self.dpi, field, *role)?;
-            let dx = field.x0 - frame.x0 + if self.centered { (field.width() - frame.width()) as i32 / 2 } else { 0 };
+            let spare_width = (field.width() - frame.width()) as i32;
+            let dx = field.x0 - frame.x0
+                + match self.align {
+                    TextAlign::Center => spare_width / 2,
+                    TextAlign::Right => spare_width,
+                    _ => 0,
+                };
             let dy = if separate.is_some() {
                 field.y0 + (field.height() - frame.height()) as i32 / 2 - frame.y0
             } else {
@@ -168,7 +176,13 @@ impl Typesetter<'_> {
             rows.push(Row { role: *role, text, ink: ink.translate(dx, dy) });
         }
         let spare = area.height() as i32 - height;
-        let anchor = if self.minimal { if area.y0 as f32 <= self.edge * 0.07 { 0.0 } else { 1.0 } } else { 0.43 };
+        let anchor = if self.align == TextAlign::Right {
+            0.0
+        } else if self.minimal {
+            if area.y0 as f32 <= self.edge * 0.07 { 0.0 } else { 1.0 }
+        } else {
+            0.43
+        };
         let dy = area.y0 + (spare as f32 * anchor).round() as i32;
         for row in &mut rows {
             if row.role.key != "tagline" || tagline.is_none() {
@@ -185,8 +199,13 @@ pub(super) fn place(doc: &Document, poster: &Poster, layout: &str, areas: &[Rect
         return Err(bad("invalid document resolution"));
     }
     let mut engine = kition_photo_text::shared().lock().unwrap_or_else(|e| e.into_inner());
-    let centered = layout != "minimal" && poster.settings.style == Style::Cinematic;
-    let align = if centered { TextAlign::Center } else { TextAlign::Left };
+    let align = if poster.settings.position == Position::TopRight {
+        TextAlign::Right
+    } else if layout != "minimal" && poster.settings.style == Style::Cinematic {
+        TextAlign::Center
+    } else {
+        TextAlign::Left
+    };
     let templates: Vec<_> = poster
         .copy
         .iter()
@@ -218,10 +237,13 @@ pub(super) fn place(doc: &Document, poster: &Poster, layout: &str, areas: &[Rect
         engine: &mut engine,
         dpi: doc.resolution_dpi,
         edge: doc.size.width.min(doc.size.height) as f32,
-        centered,
+        align,
+        cover: layout == "full-bleed" && doc.size.width > doc.size.height,
         minimal: layout == "minimal",
     };
     let min_px = poster.settings.min_title_pt.unwrap_or_default() * doc.resolution_dpi / 72.0;
+    // At 320 px wide, a cover title needs enough pixels per glyph to retain its strokes.
+    let min_px = if typesetter.cover { min_px.max(doc.size.width as f32 * 16.0 / 320.0) } else { min_px };
     for area in areas.iter().copied().filter(|r| !r.is_empty()) {
         let desired = typesetter.title_size(title, area, poster.settings.emphasis).max(min_px);
         // Tighten supporting copy and spacing before giving up display size.
@@ -236,6 +258,9 @@ pub(super) fn place(doc: &Document, poster: &Poster, layout: &str, areas: &[Rect
                 break;
             }
         }
+    }
+    if poster.settings.position == Position::TopRight {
+        return Err(bad("The copy cannot fit in the safe top-right quadrant with subject clearance. Shorten the copy or set position to auto."));
     }
     Err(bad("poster copy does not fit in the subject-free area; shorten the copy or reframe the photo"))
 }

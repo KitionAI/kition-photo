@@ -24,6 +24,14 @@ enum Style {
     Minimal,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Position {
+    #[default]
+    Auto,
+    TopRight,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Settings {
     style: Style,
@@ -32,11 +40,13 @@ struct Settings {
     layout: Option<String>,
     #[serde(default, rename = "minTitlePt", skip_serializing_if = "Option::is_none")]
     min_title_pt: Option<f32>,
+    #[serde(default)]
+    position: Position,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { style: Style::Cinematic, emphasis: 1.0, layout: None, min_title_pt: None }
+        Self { style: Style::Cinematic, emphasis: 1.0, layout: None, min_title_pt: None, position: Position::Auto }
     }
 }
 
@@ -85,6 +95,17 @@ fn settings(group: Option<&Layer>, params: &Value) -> Result<(Settings, f32)> {
             Some(layout @ ("band" | "full-bleed" | "minimal")) => Some(layout.to_owned()),
             _ => return Err(bad("layout must be auto, band, full-bleed or minimal")),
         };
+    }
+    if let Some(value) = params.get("position") {
+        settings.position = serde_json::from_value(value.clone()).map_err(|_| bad("position must be auto or top-right"))?;
+        if settings.position == Position::TopRight {
+            if matches!(params.get("layout").and_then(Value::as_str), Some("band" | "minimal")) {
+                return Err(bad("top-right placement requires the full-bleed layout"));
+            }
+            settings.layout = Some("full-bleed".into());
+        }
+    } else if params.get("layout").is_some() && settings.layout.as_deref() != Some("full-bleed") {
+        settings.position = Position::Auto;
     }
     Ok((settings, prior_emphasis))
 }
@@ -159,23 +180,35 @@ fn copy(group: Option<&Layer>, params: &Value) -> Result<Vec<(Role, String)>> {
     Ok(result)
 }
 
-// The frame finder can return a free rectangle touching the subject. Clip to safe canvas
-// margins, then offer only rectangles with guaranteed subject clearance.
-fn available(safe: Rect, free: Rect, subject: Rect) -> Vec<Rect> {
-    let area = free.intersect(&safe);
-    let obstacle = subject.intersect(&area);
-    if obstacle.is_empty() {
-        return vec![area];
+// Split at each padded subject and discard contained rectangles after every split.
+// The space between two separated subjects can hold a full block of editable type.
+fn available(field: Rect, subjects: &[Rect], gap: i32) -> Vec<Rect> {
+    let mut areas = vec![field];
+    for subject in subjects.iter().filter(|r| !r.is_empty()) {
+        let obstacle = subject.inflate(gap);
+        let mut choices = Vec::new();
+        for area in areas {
+            let cut = area.intersect(&obstacle);
+            if cut.is_empty() {
+                choices.push(area);
+            } else {
+                choices.extend([
+                    Rect::new(area.x0, area.y0, area.x1, cut.y0),
+                    Rect::new(area.x0, cut.y1, area.x1, area.y1),
+                    Rect::new(area.x0, area.y0, cut.x0, area.y1),
+                    Rect::new(cut.x1, area.y0, area.x1, area.y1),
+                ]);
+            }
+        }
+        choices.sort_by_key(|r| std::cmp::Reverse(r.size().area()));
+        areas = Vec::new();
+        for choice in choices {
+            if !choice.is_empty() && !areas.iter().any(|r: &Rect| r.contains_rect(&choice)) {
+                areas.push(choice);
+            }
+        }
     }
-    let mut choices = vec![
-        Rect::new(area.x0, area.y0, area.x1, obstacle.y0),
-        Rect::new(area.x0, obstacle.y1, area.x1, area.y1),
-        Rect::new(area.x0, area.y0, obstacle.x0, area.y1),
-        Rect::new(obstacle.x1, area.y0, area.x1, area.y1),
-    ];
-    choices.retain(|r| !r.is_empty());
-    choices.sort_by_key(|r| std::cmp::Reverse(r.size().area()));
-    choices
+    areas
 }
 
 fn upsert(children: &mut Vec<Layer>, r: Role, content: LayerContent) -> &mut Layer {
@@ -218,13 +251,17 @@ impl Poster {
     }
 
     fn place(&self, doc: &Document, frame: &Frame) -> Result<Vec<typography::Row>> {
-        let Frame { layout, subject, free, tagline } = *frame;
         let gap = (doc.size.width.min(doc.size.height) as f32 * 0.04).ceil() as i32;
-        let obstacle = if subject.is_empty() { subject } else { subject.inflate(gap) };
         let safe = safe_area(doc);
-        let areas = available(safe, free, obstacle);
-        let tagline = tagline.and_then(|r| available(safe, r, obstacle).into_iter().find(|r| !r.is_empty()));
-        typography::place(doc, self, layout, &areas, tagline)
+        let field = if self.settings.position == Position::TopRight {
+            let canvas = doc.bounds();
+            Rect::new((canvas.x1 + 1) / 2, canvas.y0, canvas.x1, canvas.y1 / 2)
+        } else {
+            frame.free
+        };
+        let areas = available(safe.intersect(&field), &frame.subjects, gap);
+        let tagline = frame.tagline.and_then(|r| available(safe.intersect(&r), &frame.subjects, gap).into_iter().find(|r| !r.is_empty()));
+        typography::place(doc, self, frame.layout, &areas, tagline)
     }
 }
 
@@ -236,7 +273,7 @@ fn apply(doc: &mut Document, settings: &Settings, layout: &str, subject: Rect, m
     if let Some(i) = index {
         backdrop.layers.truncate(i);
     }
-    let palette = palette::choose(&backdrop, &rows);
+    let palette = palette::choose(&backdrop, &rows, layout == "full-bleed" && doc.size.width > doc.size.height);
     let scrim = palette.scrim(doc, subject, &rows);
     for row in &mut rows {
         row.text.runs[0].style.color = palette.ink(row.role.key);
@@ -265,6 +302,7 @@ fn apply(doc: &mut Document, settings: &Settings, layout: &str, subject: Rect, m
         Some(key) if ROLES.iter().any(|r| r.key == key) => rows.iter().any(|r| r.role.key == key),
         _ => true,
     });
+    let has_scrim = scrim.is_some();
     if let Some((fill, mask)) = scrim {
         let l = upsert(children, SCRIM, LayerContent::Fill(fill));
         l.mask = Some(mask);
@@ -275,13 +313,15 @@ fn apply(doc: &mut Document, settings: &Settings, layout: &str, subject: Rect, m
         let layer = upsert(children, row.role, LayerContent::Text(row.text));
         layers.push(json!({"role":row.role.key,"layer":layer.id.0,"size":size,"bounds":row.ink}));
     }
-    Ok(json!({"group":group_id.0,"layout":layout,"style":settings.style,"emphasis":settings.emphasis,"layers":layers}))
+    Ok(
+        json!({"group":group_id.0,"layout":layout,"position":settings.position,"softScrim":has_scrim,"style":settings.style,"emphasis":settings.emphasis,"layers":layers}),
+    )
 }
 
 pub(crate) fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit("Poster layout", |doc, selected| {
         let poster = Poster::read(doc, p)?;
-        let requested = p.get("layout").and_then(Value::as_str).or(poster.settings.layout.as_deref());
+        let requested = poster.settings.layout.as_deref().or_else(|| p.get("layout").and_then(Value::as_str));
         let mut frame = crate::poster_frame::prepare(doc, requested)?;
         let rows = match poster.place(doc, &frame) {
             Ok(rows) => rows,

@@ -905,7 +905,7 @@ fn describe(id: &str) -> &'static str {
         }
         "image.applyLook" => "Apply a named photographic grade as editable layers. The amount ranges from zero to one.",
         "text.posterLayout" => {
-            "Compose editable poster type in the band, full-bleed or minimal layout. Give a title on the first call. To enlarge the default title, set emphasis to 1.25 and include any revised copy in the same call."
+            "Compose editable poster type in the band, full-bleed or minimal layout. Give a title on the first call. To enlarge the default title, set emphasis to 1.25. Set position to top-right to move a full-bleed title and its supporting copy into the safe upper-right quadrant. Omitted copy is retained."
         }
         "file.closeAll" => "Closes every open document; unsaved changes are lost unless saved first.",
         "file.closeOthers" => "Closes every document except `document` (index from 0; default the active one).",

@@ -22,6 +22,8 @@ reference:
     how: >-
       With the headless poster fonts bundled, run the ignored write_poster_exports test with
       KITION_POSTER_EXPORT_DIR set to an empty directory. It exports one PNG per template
-      after the emphasis revision and PSD reopen.
+      after the emphasis revision and PSD reopen. The write_cover_thumbnail test uses
+      the same directory to export a 320 px wide balloon scene from tests/cover.rs after
+      moving the editable title to the top-right and reopening the PSD.
     kind: self
 since: "2026-12-03"

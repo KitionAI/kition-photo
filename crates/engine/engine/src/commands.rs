@@ -1185,7 +1185,7 @@ fn build() -> Vec<CommandSpec> {
         "Compose Poster Typography",
         [],
         None,
-        r#"{"title":str?,"subtitle":str?,"tagline":str?,"credits":str?,"date":str?,"style":str?,"emphasis":number?,"layout":"band|full-bleed|minimal"?}"#,
+        r#"{"title":str?,"subtitle":str?,"tagline":str?,"credits":str?,"date":str?,"style":str?,"emphasis":number?,"layout":"band|full-bleed|minimal"?,"position":"auto|top-right"?}"#,
         has_doc,
         crate::poster_layout::layout
     ));
