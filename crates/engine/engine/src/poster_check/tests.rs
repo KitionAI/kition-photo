@@ -22,7 +22,7 @@ fn add(s: &mut Session, x: i32, y: i32, color: &str) -> LayerId {
 
 fn report(s: &Session) -> Vec<Diagnostic> {
     let mut found = Found::default();
-    inspect(&s.active().unwrap().doc, || Some((Rect::new(60, 42, 140, 95), Rect::new(10, 105, 190, 150))), &mut found);
+    inspect(&s.active().unwrap().doc, || Some((vec![Rect::new(60, 42, 140, 95)], Rect::new(10, 105, 190, 150))), &mut found);
     found.finish()
 }
 
@@ -322,4 +322,37 @@ fn painted_rectangles_are_reported_only_when_they_reach_the_composite() {
     let findings = report(&reopen(&s));
     warning(&findings, "photo.hard-edged-scrim", visible);
     assert!(!findings.iter().any(|d| d.code == "photo.hard-edged-scrim" && d.target == on(covered.0)));
+}
+
+#[test]
+fn both_subjects_survive_full_bleed_and_text_can_use_the_space_between_them() {
+    let mut s = image();
+    for (x, color) in [(20, "#2e3658"), (154, "#574763")] {
+        s.execute("select.rect", json!({"x":x,"y":38,"width":26,"height":122})).unwrap();
+        s.execute("edit.fill", json!({"color":color})).unwrap();
+    }
+    s.execute("edit.deselectAll", json!({})).unwrap();
+    let frame = s.execute("image.reframe", json!({"layout":"full-bleed"})).unwrap();
+    assert_eq!(frame["layout"], "full-bleed");
+    assert_eq!(frame["scale"], 100.);
+    assert_eq!(frame["subjects"].as_array().unwrap().len(), 2);
+    // The corresponding portrait crop cannot retain both subjects.
+    assert!(s.execute("image.reframe", json!({"layout":"full-bleed","aspect":"9:16"})).is_err());
+    // An empty poster group opts the document into design diagnostics.
+    let mut group = Layer::group("Layout", vec![]);
+    group.psd_blocks.push((*b"kPst", std::sync::Arc::new(b"{}".to_vec())));
+    std::sync::Arc::make_mut(&mut s.active_mut().unwrap().doc).layers.push(group);
+    let left = add(&mut s, 22, 81, "#ffffff");
+    let right = add(&mut s, 151, 81, "#ffffff");
+    let middle = add(&mut s, 75, 81, "#333333");
+    let s = reopen(&s);
+    let doc = &s.active().unwrap().doc;
+    let regions = poster_frame::areas(doc).unwrap().subjects;
+    assert!(regions.iter().any(|r| r.contains(30, 152)));
+    assert!(regions.iter().any(|r| r.contains(164, 152)));
+    let ds = crate::check::check_document(doc);
+    for id in [left, right] {
+        warning(&ds, "photo.text-over-subject", id);
+    }
+    assert!(ds.iter().all(|d| d.target != on(middle.0) || !matches!(d.code.as_str(), "photo.text-over-subject" | "photo.text-subject-gap")));
 }

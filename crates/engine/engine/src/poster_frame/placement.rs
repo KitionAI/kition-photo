@@ -58,7 +58,9 @@ pub(super) fn choose(source: Rect, target: Size, subject: Rect, layout: &str) ->
     let canvas = Rect::from_size(target);
     let margin = (tw.min(th) * 0.04).ceil() as i32;
     let covered_subject = mapped(subject, transform);
-    let safe = canvas.inflate(-margin).contains_rect(&covered_subject);
+    // At matching aspect ratios cover retains the original framing, including subjects
+    // already touching a source edge. Apply the crop margin only when pixels are lost.
+    let safe = canvas.contains_rect(&mapped(source, transform)) || canvas.inflate(-margin).contains_rect(&covered_subject);
     let band = match layout {
         "band" => true,
         "auto" | "minimal" => cover_scale > 1.3 * contain_scale || !safe,

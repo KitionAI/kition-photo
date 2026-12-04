@@ -12,10 +12,10 @@ mod titles;
 pub(super) use glyphs::missing_glyphs;
 
 pub(super) fn check(doc: &Document, found: &mut Found) {
-    inspect(doc, || poster_frame::areas(doc).ok().map(|a| (a.subject, a.free)), found);
+    inspect(doc, || poster_frame::areas(doc).ok().map(|a| (a.subjects, a.free)), found);
 }
 
-fn inspect(doc: &Document, areas: impl FnOnce() -> Option<(Rect, Rect)>, found: &mut Found) {
+fn inspect(doc: &Document, areas: impl FnOnce() -> Option<(Vec<Rect>, Rect)>, found: &mut Found) {
     let areas = LazyCell::new(areas);
     let canvas = doc.bounds();
     if canvas.is_empty() {
@@ -57,7 +57,7 @@ fn inspect(doc: &Document, areas: impl FnOnce() -> Option<(Rect, Rect)>, found: 
                     }
                     true
                 });
-                let subject_areas = if poster || managed { *areas } else { None };
+                let subject_areas = if poster || managed { areas.as_ref().map(|(subjects, free)| (subjects.as_slice(), *free)) } else { None };
                 geometry::check(layer, text, bounds, safe, canvas, subject_areas, managed, found);
                 if let Some(d) = contrast::check(doc, layer, ink, bounds.intersect(&canvas), managed) {
                     found.push(d);

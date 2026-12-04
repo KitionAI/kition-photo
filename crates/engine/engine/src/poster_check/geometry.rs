@@ -33,11 +33,12 @@ fn text_region(text: &TextLayer, ink: Rect) -> Rect {
     })
 }
 
-fn clear_area(safe: Rect, free: Rect, obstacle: Rect) -> Rect {
+fn clear_area(safe: Rect, free: Rect, obstacles: &[Rect]) -> Rect {
     let free = free.intersect(&safe);
-    if !free.is_empty() && free.intersect(&obstacle).is_empty() {
+    if !free.is_empty() && obstacles.iter().all(|r| free.intersect(r).is_empty()) {
         return free;
     }
+    let obstacle = obstacles.iter().fold(Rect::EMPTY, |total, r| total.union(r));
     [
         Rect::new(safe.x0, safe.y0, obstacle.x0, safe.y1),
         Rect::new(obstacle.x1, safe.y0, safe.x1, safe.y1),
@@ -57,29 +58,33 @@ pub(super) fn check(
     bounds: Rect,
     safe: Rect,
     canvas: Rect,
-    areas: Option<(Rect, Rect)>,
+    areas: Option<(&[Rect], Rect)>,
     managed: bool,
     found: &mut Found,
 ) {
-    let subject = areas.map_or(Rect::EMPTY, |(subject, _)| subject.intersect(&canvas));
-    let overlap = bounds.intersect(&subject);
-    let on_subject = !overlap.is_empty()
-        && text.cache.as_ref().is_some_and(|ink| {
-            let alpha = ink.channels() - 1;
-            let step_x = overlap.width().div_ceil(128) as usize;
-            let step_y = overlap.height().div_ceil(128) as usize;
-            (overlap.y0..overlap.y1).step_by(step_y).any(|y| (overlap.x0..overlap.x1).step_by(step_x).any(|x| ink.sample_channel(x, y, alpha) >= 0.5))
-        });
+    let (subjects, free) = areas.unwrap_or((&[], Rect::EMPTY));
+    let on_subject = subjects.iter().find(|s| {
+        let overlap = bounds.intersect(s);
+        !overlap.is_empty()
+            && text.cache.as_ref().is_some_and(|ink| {
+                let alpha = ink.channels() - 1;
+                let step_x = overlap.width().div_ceil(128) as usize;
+                let step_y = overlap.height().div_ceil(128) as usize;
+                (overlap.y0..overlap.y1)
+                    .step_by(step_y)
+                    .any(|y| (overlap.x0..overlap.x1).step_by(step_x).any(|x| ink.sample_channel(x, y, alpha) >= 0.5))
+            })
+    });
     let gap = canvas.width().min(canvas.height()).div_ceil(25) as i32;
     let region = text_region(text, bounds);
-    let obstacle = if subject.is_empty() { subject } else { subject.inflate(gap) };
-    let too_close = !region.intersect(&obstacle).is_empty();
+    let obstacles: Vec<_> = subjects.iter().map(|r| r.inflate(gap)).collect();
+    let too_close = obstacles.iter().any(|r| !region.intersect(r).is_empty());
     let emit = |code, message: String, found: &mut Found| {
         let d = Diagnostic::new(code, Severity::Warning, message).on(on(layer.id.0));
         let d = if managed {
             reflow(d)
         } else if too_close {
-            place(d, layer, text, region, clear_area(safe, areas.map_or(Rect::EMPTY, |(_, free)| free), obstacle))
+            place(d, layer, text, region, clear_area(safe, free, &obstacles))
         } else {
             place(d, layer, text, bounds, safe)
         };
@@ -101,7 +106,7 @@ pub(super) fn check(
             found,
         );
     }
-    if on_subject {
+    if let Some(subject) = on_subject {
         emit(
             "photo.text-over-subject",
             format!(
