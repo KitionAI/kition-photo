@@ -1,0 +1,34 @@
+format: 1
+id: photo.image.split/synthetic-scene
+feature: photo.image.split
+intent: >-
+  One image.splitLayers call turns a flat cel-shaded scene into a named group: a hidden
+  Original, Sky, Buildings and Ground masks over one completed plate, the boxed figure on its
+  own masked layer with the drawn outline kept and no background fringe, and the embers on an
+  overlay layer. Moving the figure aside shows the facade continued behind it (window grid and
+  roof line), the stack composites back to the input, and the group survives a PSD reopen with
+  no split diagnostics.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: crates/engine/algo/src/layer_split/fixture.rs (generated cel-shaded scene)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-algo, filter: layer_split::tests }
+  - cargo-test: { package: kition-photo-engine, filter: split_layers::tests }
+expected:
+  - { actual: 'out:exit', compare: exit }
+reference:
+  - id: kition-export
+    tool: KITION
+    version: "0.1.1"
+    platform: macOS
+    made: "2026-12-04"
+    how: >-
+      Run the moving_the_figure_shows_the_completed_facade test with KITION_SPLIT_WRITE_GOLDEN
+      set. It splits the 240 x 300 synthetic scene with the figure's box, moves the figure
+      70 px to the right and exports the composite PNG.
+    kind: self
+since: "2026-12-04"

@@ -1745,6 +1745,7 @@ dependencies = [
  "image",
  "kdm-model",
  "kition-kit",
+ "kition-photo-algo",
  "kition-photo-automation",
  "kition-photo-codecs",
  "kition-photo-color",

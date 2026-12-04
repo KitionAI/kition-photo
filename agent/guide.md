@@ -10,6 +10,12 @@
 3. To revise, send just the changed settings in one saved `photo_run` using the latest revision. For “move the title to the top-right sky” use `{"command":"text.posterLayout","params":{"position":"top-right"}}`. The top-right anchor uses full-bleed. If the subjects leave too little room there, report the placement error. Use `"position":"auto"` when another placement is acceptable. For “make the title bigger” use `{"command":"text.posterLayout","params":{"emphasis":1.25}}`. Emphasis is absolute from a default of 1. Include a new `tagline` in the same step if requested. Omitted copy stays editable and reflows with the title.
 4. Run `photo_check` and follow any indicated fix. Use `photo_export` for the requested image, e.g. `{"path":"Cover.psd","format":"jpg","to":"Cover.jpg"}` or `{"path":"Poster.psd","format":"png","to":"Poster.png"}`. Present the returned path. Inspect with `preview:false` when you only need measurements.
 
+## Split a picture into layers
+
+1. `photo_create` with the workspace picture as `source` at its own size, then one saved `photo_run` with `image.splitLayers` on the picture's layer (`photo_inspect` gives its id). It replaces the layer with a group: a hidden `Original`, `Sky`, background and foreground layers (each an editable mask over one completed plate), one masked layer per subject and an overlay of small bright marks (embers, sparkles).
+2. Box each subject you can see, front or back, in canvas pixels: `{"subjects":[{"name":"Girl","rect":[x,y,w,h]}],"names":{"background":"Buildings","foreground":"Rubble"}}`. Add `include` points on parts that share the background's colour (dark hair against a night sky, a dark sleeve) and `exclude` points on background inside the box. Without `subjects` Photo boxes the salient parts itself, which merges touching subjects.
+3. The answer lists each layer's id, name, role and bounds, `edge` scores per subject and any warning codes. Run `photo_check`; for `photo.split-matte-halo` or `photo.split-matte-uncertain` run the split again (undo first) with points on that edge. The fill is classical: plausible for walls, windows and sky, not for faces or text hidden behind a subject.
+
 <!-- extended-guide -->
 
 The Photo kit opens, edits and checks layered images (`.psd`, `.psb`, and its own `.kphoto`) with
@@ -318,3 +324,8 @@ what the person asked for. Every code the kit reports is on the [checks page](/k
 - `photo.short-title-wrapped`, `photo.insufficient-title-growth` and `photo.weak-title-hierarchy`
   (warnings) flag a short title split across lines, a title below its requested growth target,
   and a title smaller than 1.5 times the largest supporting type, respectively.
+- `photo.split-matte-halo` (warning) flags a subject layer of a layer split whose edge carries the
+  background's colour; `photo.split-matte-uncertain` (warning) one that is half transparent over
+  much of its matte. Split again with `include`/`exclude` points on that edge, or paint the mask.
+- `photo.split-fill-seam` (warning) flags a visible seam around the background a split completed
+  behind its subjects. Retouch it, or keep the subjects over it.

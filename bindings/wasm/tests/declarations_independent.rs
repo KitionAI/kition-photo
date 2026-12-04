@@ -212,7 +212,7 @@ fn every_write_rests_on_what_its_handler_reads() {
     for gone in rows.difference(&writes) {
         wrong.push(format!("{gone}: a reading of no write command"));
     }
-    assert_eq!(writes.len(), 673, "the write commands read");
+    assert_eq!(writes.len(), 674, "the write commands read");
     // The path comparison above retains the frozen rows and checks the source-backed
     // refinements at field leaves, including content and historical coverage callbacks.
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -3790,6 +3790,8 @@ const ROWS: &[Row] = &[
     r("layer.fill.setSolidColor", r##"{"layer": "$FILL", "color": "#ff0000"}"##, "active", &[("$FILL", "kind,locks,data,text", false)]),
     // layer.removeBackground: layer id-else-active; editor -; reads T.effects,T.locks,T.mask,T.pixels,image.size
     r("layer.removeBackground", r##"{"layer": "$P"}"##, "active", &[("$P", "*", true)]),
+    // image.splitLayers: layer id-else-active; editor -; reads the layer's pixels, image.size
+    r("image.splitLayers", r##"{"layer": "$P"}"##, "active", &[("$P", "*", true)]),
     // layer.new.layerViaCopy: layer ignored; editor active,area; reads T.effects,T.mask,T.pixels,image.size,others
     // was held less: $P not held
     r("layer.new.layerViaCopy", r##"{}"##, "active,area", &[("$P", "*", true)]),

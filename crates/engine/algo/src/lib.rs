@@ -35,6 +35,7 @@ pub mod hdr;
 pub mod histogram;
 mod image;
 pub mod inpaint;
+pub mod layer_split;
 pub mod lens;
 pub mod liquify;
 pub mod magnetic;

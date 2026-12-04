@@ -32,6 +32,13 @@ features:
     status: has
     cases: [photo.poster.frame/cover]
     since: "2026-12-03"
+  - id: photo.image.split
+    title: Split a flat picture into editable subject, overlay, sky, background and foreground layers with a completed background
+    dimension: [ai, function, fidelity]
+    priority: P1
+    status: has
+    cases: [photo.image.split/synthetic-scene]
+    since: "2026-12-04"
   - id: photo.collab.live
     title: Ordered co-editing of a layered image
     dimension: [collab]

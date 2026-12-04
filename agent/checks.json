@@ -106,5 +106,23 @@
     "severity": "warning",
     "summary": "The poster title is less than 1.5 times the size of the largest supporting type.",
     "fixture": "check-weak-title-hierarchy.psd"
+  },
+  {
+    "code": "photo.split-matte-halo",
+    "severity": "warning",
+    "summary": "A subject layer of a layer split carries background colour along part of its edge (a fringe around the cut-out).",
+    "fixture": "check-split-matte-halo.psd"
+  },
+  {
+    "code": "photo.split-matte-uncertain",
+    "severity": "warning",
+    "summary": "A subject layer of a layer split is partly transparent over a large share of its matte, so the cut-out looks washed out.",
+    "fixture": "check-split-matte-uncertain.psd"
+  },
+  {
+    "code": "photo.split-fill-seam",
+    "severity": "warning",
+    "summary": "The background a layer split completed behind its subjects shows a visible seam along the edge of the filled area.",
+    "fixture": "check-split-fill-seam.psd"
   }
 ]

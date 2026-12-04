@@ -903,6 +903,9 @@ fn describe(id: &str) -> &'static str {
         "image.reframe" => {
             "Frame an embedded photo for a poster, preserving the subject. Choose layout automatically or set band, full-bleed or minimal. Returns the chosen layout and the subject and free rectangles in canvas pixels."
         }
+        "image.splitLayers" => {
+            "Split a flat picture layer (`layer`, else the active one) into an editable group: a hidden Original, sky, background and foreground masks over one completed plate, one masked layer per subject (box each with `subjects` rect, optional include/exclude points) and an overlay of small bright marks. Returns layer ids, names, roles, bounds and quality warnings."
+        }
         "image.applyLook" => "Apply a named photographic grade as editable layers. The amount ranges from zero to one.",
         "text.posterLayout" => {
             "Compose editable poster type in the band, full-bleed or minimal layout. Give a title on the first call. To enlarge the default title, set emphasis to 1.25. Set position to top-right to move a full-bleed title and its supporting copy into the safe upper-right quadrant. Omitted copy is retained."

@@ -1,10 +1,13 @@
 //! Structural and design diagnostics for Photo documents. Each layer target uses the same
 //! `layer:<id>` as the command APIs. Poster findings measure type contrast, subject overlap,
-//! clipping, safe margins and enlargement of placed photos. Fixes are suggested commands.
+//! clipping, safe margins and enlargement of placed photos. Layer-split findings measure subject
+//! mattes and the completed background. Fixes are suggested commands.
 //! [`PER_CODE`] bounds the number of findings per code, with a count in `photo.truncated`.
 
 #[path = "poster_check/mod.rs"]
 mod poster_check;
+#[path = "split_check.rs"]
+mod split_check;
 
 use std::collections::BTreeMap;
 
@@ -59,6 +62,7 @@ pub fn check_document(doc: &Document) -> Vec<Diagnostic> {
         structural(doc, &mut text.fonts)
     };
     poster_check::check(doc, &mut found);
+    split_check::check(doc, &mut found);
     found.finish()
 }
 
@@ -73,6 +77,7 @@ pub fn check(doc: &Document, has_font: &mut dyn FnMut(&str) -> bool) -> Vec<Diag
 pub fn check_fonts(doc: &Document, fonts: &mut dyn Fonts) -> Vec<Diagnostic> {
     let mut found = structural(doc, fonts);
     poster_check::check(doc, &mut found);
+    split_check::check(doc, &mut found);
     found.finish()
 }
 

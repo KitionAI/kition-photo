@@ -100,6 +100,97 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
     Ok(())
 }
 
+/// The layer split of the synthetic cel-shaded scene (`image.splitLayers` with the figure's box).
+fn split_scene() -> Result<(Session, u64), String> {
+    use kition_photo_geom::Rect;
+    let scene = kition_photo_algo::layer_split::fixture::scene(160, 200);
+    let mut s = Session::new();
+    run(&mut s, "file.new", json!({ "width": 160, "height": 200, "name": "Scene" }))?;
+    s.edit("paint", |doc, _| {
+        let surface = doc.layers[0].surface_mut().ok_or(kition_photo_engine::EngineError::Other("no pixels".into()))?;
+        let n = surface.channels();
+        let data: Vec<f32> = scene.img.px.iter().flat_map(|p| [p[0], p[1], p[2], 1.0].into_iter().take(n)).collect();
+        surface.write_region(Rect::new(0, 0, 160, 200), &data);
+        Ok(())
+    })
+    .map_err(|error| error.to_string())?;
+    let r = scene.figure_rect;
+    let made = run(&mut s, "image.splitLayers", json!({ "subjects": [{ "name": "Figure", "rect": [r.x0, r.y0, r.width(), r.height()] }] }))?;
+    let figure = made["layers"]
+        .as_array()
+        .and_then(|layers| layers.iter().find(|l| l["role"] == "subject"))
+        .and_then(|l| l["layer"].as_u64())
+        .ok_or("the split made no subject layer")?;
+    Ok((s, figure))
+}
+
+/// Rewrites a layer's mask values with `f(value, x, y)` over the canvas.
+fn remask(session: &mut Session, layer: u64, f: impl Fn(&[f32], usize, usize, usize) -> f32) -> Result<(), String> {
+    use kition_photo_geom::Rect;
+    let doc = doc(session)?;
+    let canvas = Rect::new(0, 0, doc.size.width as i32, doc.size.height as i32);
+    let (w, h) = (doc.size.width as usize, doc.size.height as usize);
+    let l = doc.layer_mut(kition_photo_engine::doc::LayerId(layer)).ok_or("no subject layer")?;
+    let mask = l.mask.as_mut().ok_or("the subject has no mask")?;
+    let values = mask.surface.read_region(canvas);
+    let new: Vec<f32> = (0..w * h).map(|i| f(&values, i % w, i / w, w)).collect();
+    mask.surface.write_region(canvas, &new);
+    let _ = h;
+    Ok(())
+}
+
+fn split_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String> {
+    // A fringe: the subject's mask grown by three pixels shows the background around the figure.
+    let (mut halo, figure) = split_scene()?;
+    remask(&mut halo, figure, |v, x, y, w| {
+        let h = v.len() / w;
+        let mut m = 0.0f32;
+        for yy in y.saturating_sub(3)..(y + 4).min(h) {
+            for xx in x.saturating_sub(3)..(x + 4).min(w) {
+                m = m.max(v[yy * w + xx]);
+            }
+        }
+        m
+    })?;
+    out.push(("check-split-matte-halo.psd", halo));
+
+    // A washed-out matte: every covered pixel half transparent.
+    let (mut washed, figure) = split_scene()?;
+    remask(&mut washed, figure, |v, x, y, w| v[y * w + x] * 0.5)?;
+    out.push(("check-split-matte-uncertain.psd", washed));
+
+    // A seam: the completed area of the plate brightened in every stratum layer.
+    let (mut seam, _) = split_scene()?;
+    {
+        use kition_photo_engine::doc::LayerContent;
+        use kition_photo_geom::Rect;
+        let doc = doc(&mut seam)?;
+        let canvas = Rect::new(0, 0, doc.size.width as i32, doc.size.height as i32);
+        let children = doc.layers[0].children_mut().ok_or("no split group")?;
+        let (original, on) = match &children[0].content {
+            LayerContent::Raster(surface) => (surface.read_region(canvas), surface.channels()),
+            _ => return Err("no original layer".into()),
+        };
+        for layer in children.iter_mut().skip(1).take(3) {
+            if let LayerContent::Raster(surface) = &mut layer.content {
+                let n = surface.channels();
+                let mut px = surface.read_region(canvas);
+                for (i, p) in px.chunks_exact_mut(n).enumerate() {
+                    let o = &original[i * on..i * on + 3];
+                    if (0..3).any(|c| (p[c] - o[c]).abs() > 3.0 / 255.0) {
+                        for v in &mut p[..3] {
+                            *v = (*v + 0.35).min(1.0);
+                        }
+                    }
+                }
+                surface.write_region(canvas, &px);
+            }
+        }
+    }
+    out.push(("check-split-fill-seam.psd", seam));
+    Ok(())
+}
+
 fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     let mut out = vec![("basic.psd", image()?)];
 
@@ -157,6 +248,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     }
     out.push(("check-truncated.psd", truncated));
     design_fixtures(&mut out)?;
+    split_fixtures(&mut out)?;
     Ok(out)
 }
 

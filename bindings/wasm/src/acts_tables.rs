@@ -201,6 +201,7 @@ pub const ACTIVE: &[&str] = &[
     "image.autoColor",
     "image.autoContrast",
     "image.autoTone",
+    "image.splitLayers",
     "image.trap",
     "layer.addAboveToSelection",
     "layer.artboard.set",
