@@ -1564,7 +1564,9 @@ for (const latest of ['tool switch', 'new canvas draft']) {
 for (const tool of ['Type', 'VerticalType']) {
   for (const trigger of ['Enter', 'save shortcut', 'tool switch', 'new canvas draft']) {
     test(`UI33: ${tool} retains a rejected draft from ${trigger} and can retry saving it`, async ({ editor: e }) => {
-      await e.open()
+      // Classic: the Home ribbon's Redo shows the host's configuration arrived without a menu
+      // taking the draft's focus (owner approved 2026-12-04).
+      await e.open('Scenario.psd', [], 'en-US', 'classic')
       if (tool === 'VerticalType') await e.kit.getByTestId('photo-tool-Type').click({ button: 'right' })
       await e.kit.getByTestId(`photo-tool-${tool}`).click()
       const size = e.kit.getByTestId('photo-option-fontSize').locator('input')
