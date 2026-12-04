@@ -900,6 +900,11 @@ fn describe(id: &str) -> &'static str {
         "filter.render.differenceClouds" => {
             "Generates cloud noise and blends it with Difference over (active pixel layer, inside the selection if any); repeating it builds marble-like veins."
         }
+        "image.reframe" => {
+            "Scale and crop an embedded photo to cover the canvas, retaining its salient subject. Answers subject and free rectangles in canvas pixels."
+        }
+        "image.applyLook" => "Apply a named photographic grade as editable layers. The amount ranges from zero to one.",
+        "text.posterLayout" => "Compose or revise an editable poster title, subtitle, tagline, credits and date in the calm area of a photo.",
         "file.closeAll" => "Closes every open document; unsaved changes are lost unless saved first.",
         "file.closeOthers" => "Closes every document except `document` (index from 0; default the active one).",
         "file.revealInFinder" => "The Reveal in Finder command (reads, or changes only the view or selection); takes `document`, `dryRun`.",
@@ -909,7 +914,7 @@ fn describe(id: &str) -> &'static str {
         }
         "file.openAs" => "The File › Open As command (changes the document); takes `path`, `as`.",
         "file.placeEmbedded" => {
-            "The File › Place Embedded command (changes the document); takes `path`, or the file itself as base64 `data` with its `name`, and `scale`, `fit`, `center`."
+            "The File › Place Embedded command (changes the document); takes `path`, or the file itself as base64 `data` with its `name`, and `scale`, `fit`, `center` or `cover: true` for subject-aware cover placement."
         }
         "file.placeLinked" => "The File › Place Linked command (changes the document); takes `path`, `scale`, `fit`, `center`.",
         "file.properties" => {

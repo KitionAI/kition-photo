@@ -152,9 +152,10 @@ fn file_error(operation: &str, path: &str, error: std::io::Error) -> AutomationE
 /// directory capabilities. Automation must use `doc.open`, `doc.save` and
 /// `doc.render` for file effects until those commands are migrated.
 pub fn authorize_engine_command(id: &str, params: &Value) -> Result<(), AutomationError> {
-    let safe_file_command = matches!(
-        id,
-        "file.new"
+    let safe_file_command = (id == "file.placeEmbedded" && kition_photo_format::host_files::host_files_only())
+        || matches!(
+            id,
+            "file.new"
             | "file.newFromClipboard"
             | "file.close"
             | "file.closeAll"
@@ -176,7 +177,7 @@ pub fn authorize_engine_command(id: &str, params: &Value) -> Result<(), Automati
             | "file.presets.get"
             | "file.presets.save"
             | "file.presets.delete"
-    );
+        );
     if id.starts_with("file.") && !safe_file_command {
         return Err(command_error(id));
     }

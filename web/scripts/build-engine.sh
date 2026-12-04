@@ -28,7 +28,7 @@ fi
 # beside them), and their lines of kition-fonts' manifest become public/fonts/manifest.txt, which
 # the editor reads (web/src/fonts/). Latin sans, serif, mono and display, Chinese Kai and a Mincho
 # (Song-style) face, Japanese, Korean and Arabic; NOTICE names them all.
-served="arimo carlito bricolage-grotesque lora tinos caladea cousine ma-shan-zheng shippori-mincho biz-udmincho biz-udpgothic nanum-gothic noto-sans-arabic"
+served="smiley-sans arimo carlito bricolage-grotesque lora tinos caladea cousine ma-shan-zheng shippori-mincho biz-udmincho biz-udpgothic nanum-gothic noto-sans-arabic"
 if [ -f "$kition_fonts/fonts/manifest.txt" ]; then
   mkdir -p "$web/public/fonts"
   {
@@ -41,5 +41,9 @@ if [ -f "$kition_fonts/fonts/manifest.txt" ]; then
         echo "warning: kition-fonts has no fonts/$family; the Type tool's list leaves it out" >&2
       fi
     done
+    if [ -f "$kition_fonts/photo/fonts/manifest.txt" ]; then
+      cp -R "$kition_fonts/photo/fonts/noto-sans-sc" "$web/public/fonts/"
+      sed -n '/ | photo\/fonts\/noto-sans-sc\//s,photo/fonts/,fonts/,gp' "$kition_fonts/photo/fonts/manifest.txt"
+    fi
   } > "$web/public/fonts/manifest.txt"
 fi

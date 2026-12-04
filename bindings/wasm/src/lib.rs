@@ -43,7 +43,7 @@ use serde_json::{Value, json};
 /// Commands a headless kit (`kition-photo`'s SANDBOXED) lists for the agent although a parameter
 /// names a file: `file.export`, whose `path` the binding itself refuses to anyone but a person in an
 /// ungated native session ([`EXPORT`]); without `path` the bytes come back in the answer.
-pub const SANDBOXED: &[&str] = &[EXPORT];
+pub const SANDBOXED: &[&str] = &[EXPORT, "file.placeEmbedded"];
 
 pub use context::EDITOR_STATE;
 

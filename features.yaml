@@ -4,6 +4,34 @@ updated: "2026-12-02"
 gate_budget_s: 600
 protected: []
 features:
+  - id: photo.poster.layout
+    title: Editable poster typography and revisions
+    dimension: [ai, function, fidelity]
+    priority: P1
+    status: has
+    cases: [photo.poster.layout/editable-poster]
+    since: "2026-12-03"
+  - id: photo.poster.check
+    title: Poster design checks and repair commands
+    dimension: [ai, function, fidelity]
+    priority: P1
+    status: has
+    cases: [photo.poster.check/design-diagnostics]
+    since: "2026-12-03"
+  - id: photo.poster.look
+    title: Editable photographic grades
+    dimension: [ai, function, fidelity]
+    priority: P1
+    status: has
+    cases: [photo.poster.look/editable-grades]
+    since: "2026-12-03"
+  - id: photo.poster.frame
+    title: Subject-aware cover placement and reframing of an embedded photograph
+    dimension: [ai, function]
+    priority: P1
+    status: has
+    cases: [photo.poster.frame/cover]
+    since: "2026-12-03"
   - id: photo.collab.live
     title: Ordered co-editing of a layered image
     dimension: [collab]

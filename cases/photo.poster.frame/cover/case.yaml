@@ -1,0 +1,12 @@
+format: 1
+id: photo.poster.frame/cover
+feature: photo.poster.frame
+intent: An embedded landscape covers a portrait canvas and can be reframed from its original pixels.
+layer: gate
+source: { kind: synthetic, from: engine-generated PNG, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: poster_cover_and_reframe }
+expected:
+  - { actual: 'out:exit', compare: exit }
+since: "2026-12-03"

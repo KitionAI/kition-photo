@@ -10,7 +10,7 @@ import { createServer } from 'vite'
  * the sample read-only, as a viewer's); `clipboard` lets Chromium's page read and write the system
  * clipboard.
  */
-export async function openEditor(which, { query = '', clipboard = false } = {}) {
+export async function openEditor(which, { query: search = '', clipboard = false } = {}) {
   const shots = process.env.KITION_SHOTS ?? null
   if (shots) mkdirSync(shots, { recursive: true })
   const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -37,7 +37,7 @@ export async function openEditor(which, { query = '', clipboard = false } = {}) 
   const shot = async (name) => {
     if (shots) await page.screenshot({ path: `${shots}/${name}.png` })
   }
-  await page.goto(`${origin}/dev.html?locale=en-US${query ? `&${query}` : ''}`)
+  await page.goto(`${origin}/dev.html?locale=en-US${search ? `&${search}` : ''}`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60_000 })
   await page.waitForTimeout(800)
   const kit = page.frameLocator('#kit')

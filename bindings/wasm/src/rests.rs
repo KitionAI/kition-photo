@@ -272,6 +272,9 @@ fn samples_composite(command: &str, params: &Value) -> bool {
     matches!(
         command,
         "layer.flattenImage"
+            | "text.posterLayout"
+            | "image.applyLook"
+            | "image.reframe"
             | "layer.mergeVisible"
             | "layer.stampVisible"
             | "image.trim"

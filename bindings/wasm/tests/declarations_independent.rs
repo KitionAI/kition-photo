@@ -212,7 +212,7 @@ fn every_write_rests_on_what_its_handler_reads() {
     for gone in rows.difference(&writes) {
         wrong.push(format!("{gone}: a reading of no write command"));
     }
-    assert_eq!(writes.len(), 670, "the write commands read");
+    assert_eq!(writes.len(), 673, "the write commands read");
     // The path comparison above retains the frozen rows and checks the source-backed
     // refinements at field leaves, including content and historical coverage callbacks.
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -2896,6 +2896,9 @@ const ROWS: &[Row] = &[
     r("image.crop", r##"{"x": 10, "y": 10, "width": 200, "height": 150, "angle": 5}"##, "area,colors", &[("image", "height,width", false)]),
     // image.trim: layer none; editor quickmask; reads composite,docState.notes,image.channels,image.paths,image.size,others
     // was held less: image not held
+    r("image.reframe", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("image.applyLook", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("text.posterLayout", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
     r("image.trim", r##"{"basedOn": "transparent"}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
     // image.mode.rgb: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held

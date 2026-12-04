@@ -634,3 +634,42 @@ fn reveal_in_finder_reveals_the_documents_saved_path() {
     assert_eq!(r["program"], json!(program));
     assert_eq!(r["args"], json!(args));
 }
+
+#[test]
+fn poster_cover_and_reframe() {
+    let dir = tmp("cover");
+    let path = png(&dir, "Landscape.png", 120, 60, "#385071");
+    let mut s = session(45, 60, 8);
+    let placed = s.execute("file.placeEmbedded", json!({"path": path, "cover": true})).unwrap();
+    assert_eq!(placed["scale"], 100.0);
+    let layer = placed["layer"].clone();
+    let framed = s.execute("image.reframe", json!({"layer": layer, "aspect": "1:1"})).unwrap();
+    assert_eq!((doc(&s).size.width, doc(&s).size.height), (45, 45));
+    assert_eq!(framed["layer"], layer);
+    assert_eq!(framed["free"].as_array().unwrap().len(), 4);
+    assert!(s.execute("image.reframe", json!({"aspect": "invalid"})).is_err());
+    let psd = kition_photo_io::export(doc(&s), "poster.psd", &Default::default()).unwrap().bytes;
+    let mut reopened = kition_photo_io::import("poster.psd", &psd).unwrap().document;
+    let target = crate::check::check_document(&reopened);
+    assert!(target.iter().all(|d| d.code != "photo.linked-object-layer" && d.code != "photo.missing-object-source"));
+    // The same UUID without its embedded file is a genuine link with a saved preview.
+    reopened.metadata.psd_global_blocks.retain(|(_, key, _)| !matches!(key, b"lnk2" | b"lnk3" | b"lnkD"));
+    assert!(crate::check::check_document(&reopened).iter().any(|d| d.code == "photo.linked-object-layer"));
+}
+
+#[test]
+fn cover_follows_an_off_centre_subject() {
+    let mut scene = session(200, 100, 16);
+    scene.execute("edit.fill", json!({"color":"#223744"})).unwrap();
+    scene.execute("select.rect", json!({"x":145,"y":40,"width":30,"height":40})).unwrap();
+    scene.execute("edit.fill", json!({"color":"#f29a35"})).unwrap();
+    let source = doc(&scene);
+    let transform =
+        crate::poster_frame::cover(&flattened(source, source.pixel_format()), source.bounds(), kition_photo_doc::Size { width: 75, height: 100 })
+            .unwrap();
+    let center = 160.0 * transform.m[0] + transform.m[4];
+    assert!((14.0..61.0).contains(&center), "subject center after cover: {center}");
+    let a = crate::poster_frame::areas(source).unwrap();
+    assert!(a.subject.contains(160, 60));
+    assert!(!a.free.is_empty() && a.free.intersect(&a.subject).is_empty());
+}

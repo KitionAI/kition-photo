@@ -420,13 +420,15 @@ fn probe() -> Found {
         }
         let notation = command.params.clone().unwrap_or_default();
         let text = command.description.to_lowercase();
-        // These implementations address a clone slot or the document, not an active layer.
+        // These implementations address a clone slot or the document. Reframe finds the
+        // visible photo when no layer is given, as exercised below with different active layers.
         let document_or_slot = matches!(
             command.id.as_str(),
             "cloneSource.select"
                 | "color.profileMismatch"
                 | "file.activate"
                 | "image.measure"
+                | "image.reframe"
                 | "paint.setSymmetry"
                 | "paint.symmetryDisable"
                 | "layer.selectTop"
@@ -466,6 +468,20 @@ fn print(name: &str, doc: &str, set: &BTreeSet<String>) {
         println!("    \"{id}\",");
     }
     println!("];");
+}
+
+#[test]
+fn reframe_uses_the_visible_photo_with_different_active_layers() {
+    let (bytes, pairs) = fixture();
+    let [first_object, top_object] = pairs[3];
+    for active in [pairs[0][0], first_object] {
+        let mut doc = PhotoDocument::open(FILE, &bytes).unwrap();
+        doc.set_context(&CallContext { on: vec![json!(active)], part: None, time: None }).unwrap();
+        let framed = doc.execute("image.reframe", json!({})).unwrap();
+        assert_eq!(framed["layer"], top_object);
+        let explicit = doc.execute("image.reframe", json!({ "layer": first_object })).unwrap();
+        assert_eq!(explicit["layer"], first_object);
+    }
 }
 
 #[test]

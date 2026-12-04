@@ -1,5 +1,17 @@
 # Photo kit
 
+## Make a poster or cover from a photo
+
+Start with the person's workspace PNG or JPEG and the requested canvas size. Use Photo to decide the crop, grade and type placement. Keep the title, supporting copy and date editable in the PSD.
+
+1. Create the document with `photo_create`, for example `{"path":"Poster.psd","size":{"width":1080,"height":1440},"source":"landscape.png"}`. The source is embedded and scaled to cover. For an existing canvas, use `file.placeEmbedded` with `{"path":"landscape.png","cover":true}`. Use the created path and revision as your next write's basis.
+2. Use `photo_run` for the design commands. `image.reframe` with `{"aspect":"3:4"}` frames the original embedded pixels and returns the subject and free rectangles as [x,y,width,height]. It also accepts 4:5, 9:16, 1:1 and 16:9. Omit aspect to keep the canvas size.
+3. Grade the photo with `image.applyLook`, for example `{"style":"japanese-film","amount":0.8}`. Choose cinematic for cool shadows and warm highlights, night-neon for city lights, japanese-film for softer colour, golden-hour for warmth, or mono for a tonal study. The grade stays editable.
+4. Compose the requested copy with `text.posterLayout`, for example `{"title":"The Crossing","subtitle":"A summer film","date":"August 16","style":"cinematic"}`. Use one short subtitle, keep release information quiet, and give the main subject space. The component chooses a type scale, measures the copy and adds contrast where needed. For a revision, pass only changed fields, for example `{"emphasis":1.25,"tagline":"Meet me at dawn"}`. Emphasis is an absolute multiplier (default 1). Omitted copy stays in place.
+5. Read `photo_check`, apply the indicated fixes, then `photo_export` with `{"path":"Poster.psd","format":"png","to":"Poster.png"}`. Deliver the exported file. Inspect with `preview:false` when you only need structure or measurements.
+
+<!-- extended-guide -->
+
 The Photo kit opens, edits and checks layered images (`.psd`, `.psb`, and its own `.kphoto`) with
 the commands of a professional raster editor. An agent can add, select, show and delete layers, make selections, fill and
 paint, set type, apply adjustments, filters and transforms, check the image for empty, hidden or

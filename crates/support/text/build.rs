@@ -40,7 +40,13 @@ fn main() {
 fn kition_fonts(dir: &std::path::Path) -> Result<String, String> {
     let manifest = dir.join("fonts/manifest.txt");
     println!("cargo::rerun-if-changed={}", manifest.display());
-    let text = std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let mut text = std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let poster = dir.join("photo/fonts/manifest.txt");
+    println!("cargo::rerun-if-changed={}", poster.display());
+    if poster.is_file() {
+        text.push('\n');
+        text.push_str(&std::fs::read_to_string(&poster).map_err(|e| format!("{}: {e}", poster.display()))?);
+    }
     let mut out = String::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         let f: Vec<&str> = line.split(" | ").map(str::trim).collect();

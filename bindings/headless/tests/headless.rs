@@ -143,8 +143,8 @@ fn layered_formats_only_and_the_document_keeps_its_file() {
     assert_eq!(b.document(&created.id).unwrap().name, "art.psd");
 }
 
-/// The agent sees schemas for every command, never a command the gate always refuses (they reach
-/// the file system on their own) or one whose parameters are typed files; a refused call names why.
+/// The agent sees schemas for every offered command, including placement from a lent file.
+/// Commands that require unrestricted file access stay hidden.
 #[test]
 fn the_agent_sees_schemas_and_no_file_commands() {
     let root = temp_root("listed");
@@ -155,7 +155,8 @@ fn the_agent_sees_schemas_and_no_file_commands() {
     assert!(commands.iter().any(|c| c.id == "layer.new.layer" && c.mutates));
     let without: Vec<&str> = commands.iter().filter(|c| c.params["type"] != "object").map(|c| c.id.as_str()).collect();
     assert!(without.is_empty(), "every command has a parameter schema: {without:?}");
-    for hidden in ["file.open", "file.saveCopy", "file.placeEmbedded", "plugin.reload", "pattern.import"] {
+    assert!(commands.iter().any(|c| c.id == "file.placeEmbedded" && c.mutates));
+    for hidden in ["file.open", "file.saveCopy", "file.placeLinked", "plugin.reload", "pattern.import"] {
         assert!(!commands.iter().any(|c| c.id == hidden), "{hidden} is not offered");
     }
     let error = b.execute(&created.id, "file.open", Map::new(), Origin::Agent).unwrap_err();

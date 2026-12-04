@@ -1,0 +1,21 @@
+format: 1
+id: photo.poster.check/design-diagnostics
+feature: photo.poster.check
+intent: >-
+  Check the contrast of visible type on its composited backdrop, detect text on the subject,
+  outside the safe margin or clipped at export, and flag an enlarged placed photo and
+  unsupported characters. Suggested repairs preserve editable layers and existing copy.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/poster_check/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-engine, --lib, poster_check::tests]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-03"

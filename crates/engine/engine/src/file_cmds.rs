@@ -421,24 +421,29 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
     let vector = kition_photo_io::svg::is_svg(&bytes);
     let src = import(name, &bytes)?;
     let (w, h) = (src.size.width as f64, src.size.height as f64);
-    let scale = match f64_param(p, "scale") {
-        Some(k) => (k / 100.0).max(1e-4),
-        None if p.get("fit").and_then(Value::as_bool) != Some(false) && (w > cw || h > ch) => (cw / w).min(ch / h),
-        None => 1.0,
+    let pixels = linked.is_none() && p.get("pixels").and_then(Value::as_bool) == Some(true);
+    let target = if pixels { PixelFormat::new(fmt.mode, fmt.sample, true) } else { fmt };
+    let mut px = flattened(&src, target);
+    let (scale, dx, dy) = if p.get("cover").and_then(Value::as_bool) == Some(true) {
+        let transform = crate::poster_frame::cover(&px, src.bounds(), d.doc.size)?;
+        (transform.m[0], transform.m[4], transform.m[5])
+    } else {
+        let scale = match f64_param(p, "scale") {
+            Some(k) => (k / 100.0).max(1e-4),
+            None if p.get("fit").and_then(Value::as_bool) != Some(false) && (w > cw || h > ch) => (cw / w).min(ch / h),
+            None => 1.0,
+        };
+        let center = match p.get("center").and_then(Value::as_array) {
+            Some(c) if c.len() == 2 => (c[0].as_f64().unwrap_or(cw / 2.0), c[1].as_f64().unwrap_or(ch / 2.0)),
+            _ => (cw / 2.0, ch / 2.0),
+        };
+        (scale, (center.0 - w * scale / 2.0).round(), (center.1 - h * scale / 2.0).round())
     };
-    let center = match p.get("center").and_then(Value::as_array) {
-        Some(c) if c.len() == 2 => (c[0].as_f64().unwrap_or(cw / 2.0), c[1].as_f64().unwrap_or(ch / 2.0)),
-        _ => (cw / 2.0, ch / 2.0),
-    };
-    let (dx, dy) = ((center.0 - w * scale / 2.0).round(), (center.1 - h * scale / 2.0).round());
-    if linked.is_none() && p.get("pixels").and_then(Value::as_bool) == Some(true) {
-        // A pixel layer, as Paste makes from an image another app copied.
-        let target = PixelFormat::new(fmt.mode, fmt.sample, true);
-        let mut px = flattened(&src, target);
-        if (scale - 1.0).abs() > 1e-9 {
-            px = resize_surface(&px, scale, scale, Resample::Bicubic);
-        }
-        let px = translate_surface(&px, dx as i32, dy as i32);
+    if (scale - 1.0).abs() > 1e-9 {
+        px = resize_surface(&px, scale, scale, Resample::Bicubic);
+    }
+    let px = translate_surface(&px, dx as i32, dy as i32);
+    if pixels {
         let layer_name = stem(name);
         let id = s.edit("Paste", |doc, active| {
             let id = doc.insert_new(*active, Layer::new(layer_name, LayerContent::Raster(px)));
@@ -447,11 +452,6 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
         })?;
         return Ok(json!({"layer": id.0, "scale": scale * 100.0, "bounds": [dx, dy, w * scale, h * scale]}));
     }
-    let mut px = flattened(&src, fmt);
-    if (scale - 1.0).abs() > 1e-9 {
-        px = resize_surface(&px, scale, scale, Resample::Bicubic);
-    }
-    let px = translate_surface(&px, dx as i32, dy as i32);
     let source = match linked {
         Some(path) => SmartSource::Linked { path },
         None => SmartSource::Embedded { file_name: file_name(name), bytes: Arc::new(bytes) },
@@ -487,10 +487,19 @@ fn place(s: &mut Session, p: &Value, linked: bool) -> Result<Value> {
         let name = p.get("name").and_then(Value::as_str).map(str::trim).filter(|name| !name.is_empty()).unwrap_or(PLACED_NAME).to_owned();
         return place_bytes(s, &name, bytes, None, p);
     }
-    native(s).map_err(EngineError::Other)?;
     let path = str_param(p, "path", cmd)?.to_string();
-    let bytes = read_file(&path)?;
-    place_bytes(s, &path, bytes, linked.then(|| path.clone()), p)
+    let hosted = !linked && (cfg!(target_arch = "wasm32") || kition_photo_format::host_files::host_files_only());
+    let bytes = if hosted && (cfg!(target_arch = "wasm32") || kdm_model::kition_kit::host::is_handle(&path)) {
+        kdm_model::kition_kit::host::read(&path).map_err(EngineError::Other)?
+    } else if hosted {
+        kition_photo_format::host_files::read_linked(&path)
+            .ok_or_else(|| EngineError::Other(format!("The host could not lend {path} from this workspace")))?
+    } else {
+        native(s).map_err(EngineError::Other)?;
+        read_file(&path)?
+    };
+    let name = if hosted { p.get("name").and_then(Value::as_str).unwrap_or(&path) } else { &path };
+    place_bytes(s, name, bytes, linked.then(|| path.clone()), p)
 }
 
 // ---------- File Info (XMP) ----------
@@ -1432,7 +1441,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Place Embedded…",
             &["File"],
             None,
-            r##"{"path":str?,"data":base64 bytes? (the file instead of a path, with its "name"),"name":str?,"pixels":bool=false (a pixel layer, as Paste makes, not an object layer),"scale":%? (default: fit when larger than the canvas),"fit":bool=true,"center":[x,y]?}"##,
+            r##"{"path":str?,"data":base64 bytes? (the file instead of a path, with its "name"),"name":str?,"pixels":bool=false (a pixel layer, as Paste makes, not an object layer),"scale":%? (default: fit when larger than the canvas),"fit":bool=true,"cover":bool=false,"center":[x,y]?}"##,
             has_doc,
             |s, p| place(s, p, false)
         ),

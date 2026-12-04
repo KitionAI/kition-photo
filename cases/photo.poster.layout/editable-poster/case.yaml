@@ -1,0 +1,12 @@
+format: 1
+id: photo.poster.layout/editable-poster
+feature: photo.poster.layout
+intent: Type remains editable after a poster layout revision and a layered document round trip.
+layer: gate
+source: { kind: synthetic, from: engine-generated PNG, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: poster_layout::tests }
+expected:
+  - { actual: 'out:exit', compare: exit }
+since: "2026-12-03"

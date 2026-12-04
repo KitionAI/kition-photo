@@ -1179,6 +1179,17 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::paint_cmds::specs());
     v.extend(crate::extra_cmds::specs());
     v.extend(crate::file_cmds::specs());
+    v.push(cmd!("image.applyLook", "Apply Photo Look", [], None, r#"{"style":str?,"amount":number?}"#, has_doc, crate::poster_look::apply));
+    v.push(cmd!(
+        "text.posterLayout",
+        "Compose Poster Typography",
+        [],
+        None,
+        r#"{"title":str?,"subtitle":str?,"tagline":str?,"credits":str?,"date":str?,"style":str?,"emphasis":number?}"#,
+        has_doc,
+        crate::poster_layout::layout
+    ));
+    v.push(cmd!("image.reframe", "Reframe Photo", [], None, r#"{"layer":id?,"aspect":str?}"#, has_doc, crate::poster_frame::reframe));
     v.extend(crate::type_extra_cmds::specs());
     v.extend(crate::type_styles_cmds::specs());
     v.extend(crate::type_spell_cmds::specs());

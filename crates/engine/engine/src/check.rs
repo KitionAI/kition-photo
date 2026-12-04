@@ -1,13 +1,10 @@
-//! What a Photo kit's `check` (`KitDocument::check`, `file.check`) reports on an image (KHP
-//! A21): object layers whose source is missing or only linked, layers that lie entirely outside
-//! the canvas, pixel layers without pixels, hidden layers that hold content, empty type layers, and
-//! fonts drawn with a substitute or characters no font can draw. Layers are named as `layer:<id>` (the ids the engine's commands
-//! take in `layer`).
-//!
-//! Codes: `photo.empty-canvas`, `photo.missing-object-source`, `photo.linked-object-layer`,
-//! `photo.off-canvas`, `photo.font-substituted`, `photo.empty-layer`, `photo.empty-text`,
-//! `photo.hidden-layer`, and `photo.truncated` when a code is found more often than
-//! [`PER_CODE`].
+//! Structural and design diagnostics for Photo documents. Each layer target uses the same
+//! `layer:<id>` as the command APIs. Poster findings measure type contrast, subject overlap,
+//! clipping, safe margins and enlargement of placed photos. Fixes are suggested commands.
+//! [`PER_CODE`] bounds the number of findings per code, with a count in `photo.truncated`.
+
+#[path = "poster_check/mod.rs"]
+mod poster_check;
 
 use std::collections::BTreeMap;
 
@@ -57,8 +54,12 @@ impl Fonts for Families<'_> {
 
 /// [`check_fonts`] with the engine's own font database (bundled, served, and system fonts).
 pub fn check_document(doc: &Document) -> Vec<Diagnostic> {
-    let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    check_fonts(doc, &mut text.fonts)
+    let mut found = {
+        let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        structural(doc, &mut text.fonts)
+    };
+    poster_check::check(doc, &mut found);
+    found.finish()
 }
 
 /// [`check_fonts`] where `has_font` says whether a family can be drawn here, and every
@@ -67,12 +68,15 @@ pub fn check(doc: &Document, has_font: &mut dyn FnMut(&str) -> bool) -> Vec<Diag
     check_fonts(doc, &mut Families(has_font))
 }
 
-/// At most this many missing characters are named in one diagnostic.
-const NAMED_CHARS: usize = 8;
-
 /// Everything worth fixing in the image, errors first. `fonts` says which families and characters
 /// can be drawn here (the engine's font database).
 pub fn check_fonts(doc: &Document, fonts: &mut dyn Fonts) -> Vec<Diagnostic> {
+    let mut found = structural(doc, fonts);
+    poster_check::check(doc, &mut found);
+    found.finish()
+}
+
+fn structural(doc: &Document, fonts: &mut dyn Fonts) -> Found {
     let mut found = Found::default();
     if doc.size.width == 0 || doc.size.height == 0 {
         found.push(Diagnostic::new("photo.empty-canvas", Severity::Error, "The canvas has no area: nothing can be drawn or exported."));
@@ -111,34 +115,8 @@ pub fn check_fonts(doc: &Document, fonts: &mut dyn Fonts) -> Vec<Diagnostic> {
             );
         }
     }
-    // Characters no font has, per type layer (drawn as the missing-glyph box).
-    let mut missing: BTreeMap<u64, (String, std::collections::BTreeSet<char>)> = BTreeMap::new();
-    for piece in &pieces {
-        let chars = fonts.missing(&piece.family, &piece.text);
-        if !chars.is_empty() {
-            missing.entry(piece.layer).or_insert_with(|| (piece.name.clone(), Default::default())).1.extend(chars);
-        }
-    }
-    for (layer, (name, chars)) in missing {
-        let mut named: Vec<String> = chars.iter().take(NAMED_CHARS).map(|c| format!("\"{c}\" (U+{:04X})", u32::from(*c))).collect();
-        if chars.len() > NAMED_CHARS {
-            named.push(format!("{} more", chars.len() - NAMED_CHARS));
-        }
-        let (what, verb) = if chars.len() == 1 { ("a character", "it is") } else { ("characters", "they are") };
-        found.push(
-            Diagnostic::new(
-                "photo.font-substituted",
-                Severity::Info,
-                format!(
-                    "Type layer \"{name}\" has {what} that no available font can draw: {}, so {verb} drawn as a box. Use a font that has {}, or change the text.",
-                    named.join(", "),
-                    if chars.len() == 1 { "it" } else { "them" }
-                ),
-            )
-            .on(on(layer)),
-        );
-    }
-    found.finish()
+    poster_check::missing_glyphs(&pieces, fonts, &mut found);
+    found
 }
 
 /// A run of a type layer's text and the family and weight it asks for.
@@ -199,15 +177,6 @@ fn drawn(layer: &Layer) -> Option<Rect> {
     Some(surface.content_bounds())
 }
 
-/// Whether the source an object layer links to can be read here. While the host owns every file (a
-/// kit's documents, KHP A29, A42) that is only a file the host lends from the workspace (or one the
-/// PSD itself embeds): a link outside the workspace is the document's data, never read.
-fn lent(meta: &Metadata, path: &str) -> bool {
-    !kition_photo_format::host_files::host_files_only()
-        || kition_photo_io::linked::find_linked_file(meta, path).is_some()
-        || kition_photo_format::host_files::read_linked(path).is_some()
-}
-
 fn layers(list: &[Layer], meta: &Metadata, canvas: Rect, fonts: &mut BTreeMap<String, u64>, pieces: &mut Vec<Piece>, found: &mut Found) {
     for layer in list {
         let id = layer.id.0;
@@ -224,7 +193,11 @@ fn layers(list: &[Layer], meta: &Metadata, canvas: Rect, fonts: &mut BTreeMap<St
                     .on(on(id)),
                 ),
                 SmartSource::Embedded { .. } => {}
-                SmartSource::Linked { path } if !lent(meta, path) => {
+                // A reopened PSD can address its embedded liFD bytes by UUID.
+                SmartSource::Linked { path } if kition_photo_io::linked::find_linked_file(meta, path).is_some_and(|file| !file.bytes.is_empty()) => {}
+                SmartSource::Linked { path }
+                    if kition_photo_format::host_files::host_files_only() && kition_photo_format::host_files::read_linked(path).is_none() =>
+                {
                     let shows = if smart.cache.is_some() { "shows its saved preview" } else { "shows nothing" };
                     found.push(
                         Diagnostic::new(

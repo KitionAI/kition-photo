@@ -82,6 +82,7 @@
   ],
   "capabilities": [
     "selection-outline",
+    "lent-files",
     "kdm"
   ],
   "extras": {

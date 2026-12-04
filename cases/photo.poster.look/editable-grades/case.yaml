@@ -1,0 +1,29 @@
+format: 1
+id: photo.poster.look/editable-grades
+feature: photo.poster.look
+intent: >-
+  Each named look grades the photo beneath its editable group. Revisions keep a single
+  group, and PSD and native saves reopen with the same controls and exported pixels.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/poster_look/tests.rs (synthetic twilight landscape)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: poster_look::tests }
+expected:
+  - { actual: out:exit, compare: exit }
+reference:
+  - id: kition-export
+    tool: KITION
+    version: "0.1.1"
+    platform: macOS
+    made: "2026-12-03"
+    how: >-
+      Run the ignored write_look_exports test with KITION_LOOK_EXPORT_DIR set to an empty
+      output directory. It saves and reopens a PSD of the synthetic scene for each style
+      and exports the composite to PNG at full strength.
+    kind: self
+since: "2026-12-03"

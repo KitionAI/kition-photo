@@ -130,7 +130,7 @@ impl FontDb {
         }
         // The optional kition-fonts (empty unless built with KITION_FONTS_DIR; always empty on
         // wasm32), before any system font.
-        for f in crate::kition_fonts::KITION_FONTS.iter().filter(|f| f.is_japanese()) {
+        for f in crate::kition_fonts::KITION_FONTS.iter().filter(|f| f.is_japanese() || matches!(f.family, "Smiley Sans" | "Noto Sans SC")) {
             db.register_static_font(f.bytes);
         }
         db.refresh_generics();
