@@ -3,8 +3,10 @@ id: photo.poster.check/design-diagnostics
 feature: photo.poster.check
 intent: >-
   Check the contrast of visible type on its composited backdrop, detect text on the subject,
-  outside the safe margin or clipped at export, and flag an enlarged placed photo and
-  unsupported characters. Suggested repairs preserve editable layers and existing copy.
+  inside its clearance, outside the safe margin or clipped at export. Flag wrapped short
+  titles, weak hierarchy, insufficient recorded title growth, visible rectangular backdrops,
+  excessive crop, enlargement of original pixels
+  after PSD reopen, and unsupported characters. Suggested repairs preserve editable layers and existing copy.
 layer: gate
 source:
   kind: synthetic

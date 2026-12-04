@@ -5,10 +5,11 @@
 Start with the person's workspace PNG or JPEG and the requested canvas size. Use Photo to decide the crop, grade and type placement. Keep the title, supporting copy and date editable in the PSD.
 
 1. Create the document with `photo_create`, for example `{"path":"Poster.psd","size":{"width":1080,"height":1440},"source":"landscape.png"}`. The source is embedded and scaled to cover. For an existing canvas, use `file.placeEmbedded` with `{"path":"landscape.png","cover":true}`. Use the created path and revision as your next write's basis.
-2. Use `photo_run` for the design commands. `image.reframe` with `{"aspect":"3:4"}` frames the original embedded pixels and returns the subject and free rectangles as [x,y,width,height]. It also accepts 4:5, 9:16, 1:1 and 16:9. Omit aspect to keep the canvas size.
+2. In `photo_run`, use `image.reframe` with `{"aspect":"3:4"}` to frame the embedded photo. Read its chosen layout and its subject and free rectangles, given in canvas pixels as [x,y,width,height]. Other aspects are 4:5, 9:16, 1:1 and 16:9. Omit `aspect` to keep the canvas size. Let Photo choose the layout unless the person requests a particular composition. A wide still on a tall poster usually gets a `band`, with the photo across the canvas and the title on a separate field. For `full-bleed`, the photo fills the canvas and the type sits in a calm area with a soft gradient where needed. Use `minimal` for small type near an edge. Both `image.reframe` and `text.posterLayout` accept an optional `layout` with those three values.
 3. Grade the photo with `image.applyLook`, for example `{"style":"japanese-film","amount":0.8}`. Choose cinematic for cool shadows and warm highlights, night-neon for city lights, japanese-film for softer colour, golden-hour for warmth, or mono for a tonal study. The grade stays editable.
-4. Compose the requested copy with `text.posterLayout`, for example `{"title":"The Crossing","subtitle":"A summer film","date":"August 16","style":"cinematic"}`. Use one short subtitle, keep release information quiet, and give the main subject space. The component chooses a type scale, measures the copy and adds contrast where needed. For a revision, pass only changed fields, for example `{"emphasis":1.25,"tagline":"Meet me at dawn"}`. Emphasis is an absolute multiplier (default 1). Omitted copy stays in place.
-5. Read `photo_check`, apply the indicated fixes, then `photo_export` with `{"path":"Poster.psd","format":"png","to":"Poster.png"}`. Deliver the exported file. Inspect with `preview:false` when you only need structure or measurements.
+4. Compose editable type with `text.posterLayout`, for example `{"title":"The Crossing","subtitle":"A summer film","date":"August 16","style":"cinematic"}`. Enter a short title as one line. Let Photo fit its display type, set the subtitle below it in the type scale, accent the date and keep credits small.
+5. For “make the title bigger,” use one `photo_run` call with the latest revision as `basis` and the single step `{"command":"text.posterLayout","params":{"emphasis":1.25}}`. Include any requested copy changes in the same step, for example `"tagline":"Meet me at dawn"`. Emphasis is an absolute multiplier from the default of 1. The component retains omitted copy and reflows the supporting lines.
+6. Read `photo_check`, apply the indicated fixes, then `photo_export` with `{"path":"Poster.psd","format":"png","to":"Poster.png"}`. Deliver the exported file. Inspect with `preview:false` when you only need structure or measurements.
 
 <!-- extended-guide -->
 
@@ -307,3 +308,14 @@ what the person asked for. Every code the kit reports is on the [checks page](/k
 - `photo.font-substituted` (info): a font that isn't installed here is drawn with a substitute; the
   file keeps the font name. The same code names characters that no available font can draw (with
   their code points): they show as a box, so pick a font that has them or change the text.
+- `photo.text-low-contrast` (warning) flags lettering that blends into the rendered backdrop.
+- `photo.text-over-subject` and `photo.text-subject-gap` (warnings) flag poster lettering that
+  covers the estimated subject or leaves less than 4% of the shorter canvas edge as clearance.
+- `photo.text-outside-safe-area` and `photo.text-clipped` (warnings) distinguish lettering
+  inside the canvas margin from glyphs that extend past the canvas.
+- `photo.upscaled-photo` (warning) flags a photo enlarged beyond 1.5 times its source resolution.
+  `photo.severe-poster-crop` (warning) flags a poster crop that discards much of the source frame.
+- `photo.hard-edged-scrim` (warning) flags a visible, hard-edged rectangular backdrop behind type.
+- `photo.short-title-wrapped`, `photo.insufficient-title-growth` and `photo.weak-title-hierarchy`
+  (warnings) flag a short title split across lines, a title below its requested growth target,
+  and a title smaller than 1.5 times the largest supporting type, respectively.

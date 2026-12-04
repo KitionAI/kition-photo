@@ -901,10 +901,12 @@ fn describe(id: &str) -> &'static str {
             "Generates cloud noise and blends it with Difference over (active pixel layer, inside the selection if any); repeating it builds marble-like veins."
         }
         "image.reframe" => {
-            "Scale and crop an embedded photo to cover the canvas, retaining its salient subject. Answers subject and free rectangles in canvas pixels."
+            "Frame an embedded photo for a poster, preserving the subject. Choose layout automatically or set band, full-bleed or minimal. Returns the chosen layout and the subject and free rectangles in canvas pixels."
         }
         "image.applyLook" => "Apply a named photographic grade as editable layers. The amount ranges from zero to one.",
-        "text.posterLayout" => "Compose or revise an editable poster title, subtitle, tagline, credits and date in the calm area of a photo.",
+        "text.posterLayout" => {
+            "Compose editable poster type in the band, full-bleed or minimal layout. Give a title on the first call. To enlarge the default title, set emphasis to 1.25 and include any revised copy in the same call."
+        }
         "file.closeAll" => "Closes every open document; unsaved changes are lost unless saved first.",
         "file.closeOthers" => "Closes every document except `document` (index from 0; default the active one).",
         "file.revealInFinder" => "The Reveal in Finder command (reads, or changes only the view or selection); takes `document`, `dryRun`.",

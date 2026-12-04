@@ -7,7 +7,7 @@ use kition_photo_geom::Rect;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{EngineError, Result, Session};
+use crate::{EngineError, Result, Session, poster_frame::Frame};
 
 mod palette;
 mod typography;
@@ -28,11 +28,15 @@ enum Style {
 struct Settings {
     style: Style,
     emphasis: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layout: Option<String>,
+    #[serde(default, rename = "minTitlePt", skip_serializing_if = "Option::is_none")]
+    min_title_pt: Option<f32>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { style: Style::Cinematic, emphasis: 1.0 }
+        Self { style: Style::Cinematic, emphasis: 1.0, layout: None, min_title_pt: None }
     }
 }
 
@@ -48,6 +52,10 @@ fn block<'a>(layer: &'a Layer, key: &[u8; 4]) -> Option<&'a [u8]> {
 
 pub(crate) fn is_poster(layer: &Layer) -> bool {
     layer.is_group() && block(layer, b"kPst").is_some()
+}
+
+pub(crate) fn minimum_title_pt(group: &Layer) -> Option<f32> {
+    serde_json::from_slice::<Settings>(block(group, b"kPst")?).ok()?.min_title_pt.filter(|pt| pt.is_finite() && *pt > 0.0)
 }
 
 pub(crate) fn role(layer: &Layer) -> Option<&str> {
@@ -71,6 +79,13 @@ fn settings(group: Option<&Layer>, params: &Value) -> Result<(Settings, f32)> {
     if let Some(value) = params.get("emphasis") {
         settings.emphasis = value.as_f64().filter(|x| (0.75..=1.6).contains(x)).ok_or_else(|| bad("emphasis must be a number in 0.75..=1.6"))? as f32;
     }
+    if let Some(value) = params.get("layout") {
+        settings.layout = match value.as_str() {
+            Some("auto") => None,
+            Some(layout @ ("band" | "full-bleed" | "minimal")) => Some(layout.to_owned()),
+            _ => return Err(bad("layout must be auto, band, full-bleed or minimal")),
+        };
+    }
     Ok((settings, prior_emphasis))
 }
 
@@ -81,10 +96,10 @@ struct Role {
 }
 
 const ROLES: [Role; 5] = [
-    Role { key: "date", name: "Date" },
+    Role { key: "tagline", name: "Tagline" },
     Role { key: "title", name: "Title" },
     Role { key: "subtitle", name: "Subtitle" },
-    Role { key: "tagline", name: "Tagline" },
+    Role { key: "date", name: "Date" },
     Role { key: "credits", name: "Credits" },
 ];
 const SCRIM: Role = Role { key: "scrim", name: "Contrast scrim" };
@@ -95,6 +110,28 @@ fn current_text<'a>(group: Option<&'a Layer>, key: &str) -> Option<&'a TextLayer
         LayerContent::Text(t) => Some(t),
         _ => None,
     }
+}
+
+pub(crate) fn short_title(text: &str) -> bool {
+    if text.chars().any(|c| c.is_alphanumeric() && kition_photo_text::cjk::classify(c).is_some()) {
+        text.chars().filter(|c| c.is_alphanumeric()).count() <= 8
+    } else {
+        text.split_whitespace().count() <= 3
+    }
+}
+
+fn single_line(text: &str) -> String {
+    let mut result = String::new();
+    for line in text.lines().map(str::trim).filter(|s| !s.is_empty()) {
+        if !result.is_empty()
+            && !(result.ends_with(|c| kition_photo_text::cjk::classify(c).is_some())
+                && line.starts_with(|c| kition_photo_text::cjk::classify(c).is_some()))
+        {
+            result.push(' ');
+        }
+        result.push_str(line);
+    }
+    result
 }
 
 fn copy(group: Option<&Layer>, params: &Value) -> Result<Vec<(Role, String)>> {
@@ -112,7 +149,11 @@ fn copy(group: Option<&Layer>, params: &Value) -> Result<Vec<(Role, String)>> {
             if text.len() > 8192 {
                 return Err(bad("poster copy exceeds 8192 bytes in a role"));
             }
-            result.push((r, text.replace("\r\n", "\n").replace('\r', "\n")));
+            let mut text = text.replace("\r\n", "\n").replace('\r', "\n");
+            if text.contains('\n') && (r.key == "subtitle" || (r.key == "title" && short_title(&text))) {
+                text = single_line(&text);
+            }
+            result.push((r, text));
         }
     }
     Ok(result)
@@ -153,22 +194,42 @@ fn upsert(children: &mut Vec<Layer>, r: Role, content: LayerContent) -> &mut Lay
     &mut children[i]
 }
 
-fn compose(doc: &mut Document, p: &Value, subject: Rect, free: Rect) -> Result<Value> {
-    if !p.is_object() {
-        return Err(bad("expected poster layout parameters"));
+struct Poster {
+    settings: Settings,
+    copy: Vec<(Role, String)>,
+}
+
+impl Poster {
+    fn read(doc: &Document, p: &Value) -> Result<Self> {
+        if !p.is_object() {
+            return Err(bad("expected poster layout parameters"));
+        }
+        let group = doc.layers.iter().rfind(|l| is_poster(l));
+        let (mut settings, previous) = settings(group, p)?;
+        let copy = copy(group, p)?;
+        let same_title = current_text(group, "title").filter(|prior| copy.iter().any(|(role, text)| role.key == "title" && text == &prior.text));
+        if same_title.is_none() || settings.emphasis != previous {
+            // Leave fit tolerance for tight fields. A 1.25 revision must still grow at least 20%.
+            settings.min_title_pt = same_title
+                .filter(|_| settings.emphasis > previous)
+                .map(|prior| prior.size_pt * (1.0 + (0.8 * (settings.emphasis / previous - 1.0)).min(0.2)));
+        }
+        Ok(Self { settings, copy })
     }
+
+    fn place(&self, doc: &Document, frame: &Frame) -> Result<Vec<typography::Row>> {
+        let Frame { layout, subject, free, tagline } = *frame;
+        let gap = (doc.size.width.min(doc.size.height) as f32 * 0.04).ceil() as i32;
+        let obstacle = if subject.is_empty() { subject } else { subject.inflate(gap) };
+        let safe = safe_area(doc);
+        let areas = available(safe, free, obstacle);
+        let tagline = tagline.and_then(|r| available(safe, r, obstacle).into_iter().find(|r| !r.is_empty()));
+        typography::place(doc, self, layout, &areas, tagline)
+    }
+}
+
+fn apply(doc: &mut Document, settings: &Settings, layout: &str, subject: Rect, mut rows: Vec<typography::Row>) -> Result<Value> {
     let index = doc.layers.iter().rposition(is_poster);
-    let group = index.map(|i| &doc.layers[i]);
-    let (settings, prior_emphasis) = settings(group, p)?;
-    let copy = copy(group, p)?;
-    let areas = available(safe_area(doc), free, subject);
-    let mut rows = typography::place(doc, &copy, &settings, &areas)?;
-    if settings.emphasis > prior_emphasis
-        && let Some(prior) = current_text(group, "title")
-        && rows.iter().any(|r| r.role.key == "title" && r.text.text == prior.text && r.text.size_pt <= prior.size_pt)
-    {
-        return Err(bad("a larger title does not fit with this copy; shorten the supporting text or reframe the photo"));
-    }
     // Evaluate against the graded pixels before type. Revisions cannot accidentally sample
     // their previous glyphs or scrim. Only layers below the group are the actual backdrop.
     let mut backdrop = doc.clone();
@@ -187,7 +248,7 @@ fn compose(doc: &mut Document, p: &Value, subject: Rect, free: Rect) -> Result<V
         }
         row.ink = ink;
     }
-    let bytes = serde_json::to_vec(&settings).map_err(|e| EngineError::Other(e.to_string()))?;
+    let bytes = serde_json::to_vec(settings).map_err(|e| EngineError::Other(e.to_string()))?;
     let group = match index {
         Some(i) => &mut doc.layers[i],
         None => {
@@ -214,13 +275,23 @@ fn compose(doc: &mut Document, p: &Value, subject: Rect, free: Rect) -> Result<V
         let layer = upsert(children, row.role, LayerContent::Text(row.text));
         layers.push(json!({"role":row.role.key,"layer":layer.id.0,"size":size,"bounds":row.ink}));
     }
-    Ok(json!({"group":group_id.0,"style":settings.style,"emphasis":settings.emphasis,"layers":layers}))
+    Ok(json!({"group":group_id.0,"layout":layout,"style":settings.style,"emphasis":settings.emphasis,"layers":layers}))
 }
 
 pub(crate) fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit("Poster layout", |doc, selected| {
-        let a = crate::poster_frame::areas(doc)?;
-        let result = compose(doc, p, a.subject, a.free)?;
+        let poster = Poster::read(doc, p)?;
+        let requested = p.get("layout").and_then(Value::as_str).or(poster.settings.layout.as_deref());
+        let mut frame = crate::poster_frame::prepare(doc, requested)?;
+        let rows = match poster.place(doc, &frame) {
+            Ok(rows) => rows,
+            Err(_) if matches!(requested, None | Some("auto")) && frame.layout == "full-bleed" => {
+                frame = crate::poster_frame::prepare(doc, Some("band"))?;
+                poster.place(doc, &frame)?
+            }
+            Err(error) => return Err(error),
+        };
+        let result = apply(doc, &poster.settings, frame.layout, frame.subject, rows)?;
         *selected = result["group"].as_u64().map(kition_photo_doc::LayerId);
         Ok(result)
     })

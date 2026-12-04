@@ -72,6 +72,18 @@ fn every_schema_is_valid() {
     }
 }
 
+#[test]
+fn poster_commands_offer_the_same_optional_layouts() {
+    let commands = sample().commands();
+    for id in ["image.reframe", "text.posterLayout"] {
+        let command = commands.iter().find(|command| command.id == id).unwrap();
+        let layout = &command.schema.as_ref().unwrap()["layout"];
+        assert_eq!(layout["type"], "string", "{id}");
+        assert_eq!(layout["enum"], json!(["band", "full-bleed", "minimal"]), "{id}");
+        assert_ne!(layout["required"], true, "{id}");
+    }
+}
+
 /// Read commands answer what they declare on `basic.psd`; ones whose precondition it lacks (a
 /// selection, a type or shape layer, a path) are left out.
 #[test]

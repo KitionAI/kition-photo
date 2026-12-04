@@ -1,12 +1,27 @@
 format: 1
 id: photo.poster.layout/editable-poster
 feature: photo.poster.layout
-intent: Type remains editable after a poster layout revision and a layered document round trip.
+intent: Band, full-bleed and minimal posters keep display titles on one line, reserve subject clearance and visibly enlarge the title on revision.
 layer: gate
-source: { kind: synthetic, from: engine-generated PNG, license: Apache-2.0 }
+dimension: fidelity
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/poster_layout/tests/goldens.rs (synthetic coastal photographs)
+  license: Apache-2.0
 input: []
 steps:
   - cargo-test: { package: kition-photo-engine, filter: poster_layout::tests }
 expected:
   - { actual: 'out:exit', compare: exit }
+reference:
+  - id: kition-export
+    tool: KITION
+    version: "0.1.1"
+    platform: macOS
+    made: "2026-12-03"
+    how: >-
+      With the headless poster fonts bundled, run the ignored write_poster_exports test with
+      KITION_POSTER_EXPORT_DIR set to an empty directory. It exports one PNG per template
+      after the emphasis revision and PSD reopen.
+    kind: self
 since: "2026-12-03"

@@ -10,6 +10,12 @@ fn image() -> Session {
     s
 }
 
+fn poster() -> Session {
+    let mut s = image();
+    s.execute("text.posterLayout", json!({"title":"Sky"})).unwrap();
+    s
+}
+
 fn add(s: &mut Session, x: i32, y: i32, color: &str) -> LayerId {
     LayerId(s.execute("text.add", json!({"text": "Title", "x": x, "y": y, "size": 18, "color": color})).unwrap()["layer"].as_u64().unwrap())
 }
@@ -46,10 +52,10 @@ fn contrast_uses_the_rendered_backdrop_and_offers_a_working_recolor() {
 #[test]
 fn clipped_safe_and_subject_fixes_move_the_ink_and_preserve_copy() {
     for (x, y, code) in [(-12, 40, "photo.text-clipped"), (0, 40, "photo.text-outside-safe-area"), (65, 77, "photo.text-over-subject")] {
-        let mut s = image();
+        let mut s = poster();
         let id = add(&mut s, x, y, "#000000");
         apply(warning(&report(&s), code, id), &mut s);
-        assert!(report(&s).is_empty(), "{:?}", report(&s));
+        assert!(report(&s).iter().all(|d| d.target != on(id.0)), "{:?}", report(&s));
         let LayerContent::Text(t) = &s.active().unwrap().doc.layer(id).unwrap().content else { panic!() };
         assert_eq!(t.text, "Title");
     }
@@ -130,4 +136,190 @@ fn renamed_managed_type_reflows_existing_copy() {
         assert_eq!(fix.command, "text.posterLayout");
         assert_eq!(fix.params, Some(json!({})));
     }
+}
+
+fn reopen(s: &Session) -> Session {
+    let bytes = kition_photo_io::export(&s.active().unwrap().doc, "poster.psd", &Default::default()).unwrap().bytes;
+    let mut reopened = Session::new();
+    reopened.add_document(kition_photo_io::import("poster.psd", &bytes).unwrap().document, None);
+    reopened
+}
+
+#[test]
+fn reopened_psd_checks_source_pixels_even_when_addressed_by_uuid() {
+    let mut s = image();
+    let bytes = kition_photo_io::export(&s.active().unwrap().doc, "original.png", &Default::default()).unwrap().bytes;
+    let id = LayerId(
+        s.execute("file.placeEmbedded", json!({"name":"original.png","data":kition_photo_paint::tile::b64_encode(&bytes)})).unwrap()["layer"]
+            .as_u64()
+            .unwrap(),
+    );
+    s.execute("edit.transform", json!({"layer":id.0,"matrix":[2,0,0,2,-100,-80]})).unwrap();
+    let mut back = reopen(&s);
+    let LayerContent::Smart(obj) = &back.active().unwrap().doc.layer(id).unwrap().content else { panic!() };
+    assert!(matches!(&obj.source, SmartSource::Linked{path} if !path.contains('.')));
+    let d = warning(&crate::check::check_document(&back.active().unwrap().doc), "photo.upscaled-photo", id);
+    assert!(d.message.contains("2.00×"));
+    apply(d, &mut back);
+    assert!(report(&reopen(&back)).iter().all(|d| d.code != "photo.upscaled-photo"));
+}
+
+#[test]
+fn distinguishes_a_severe_poster_crop_from_upscaling() {
+    let mut source = Session::new();
+    source.execute("file.new", json!({"width":320,"height":180,"background":"black"})).unwrap();
+    let bytes = kition_photo_io::export(&source.active().unwrap().doc, "horizon.png", &Default::default()).unwrap().bytes;
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width":180,"height":240,"background":"black"})).unwrap();
+    let id = LayerId(
+        s.execute("file.placeEmbedded", json!({"name":"horizon.png","data":kition_photo_paint::tile::b64_encode(&bytes)})).unwrap()["layer"]
+            .as_u64()
+            .unwrap(),
+    );
+    s.execute("text.posterLayout", json!({"title":"Low tide", "layout":"full-bleed"})).unwrap();
+    let forced = crate::check::check_document(&s.active().unwrap().doc);
+    assert!(forced.iter().all(|d| d.code != "photo.severe-poster-crop"));
+    let doc = std::sync::Arc::make_mut(&mut s.active_mut().unwrap().doc);
+    doc.layer_mut(id).unwrap().psd_blocks.retain(|(k, _)| k != b"kFrm");
+    let mut back = reopen(&s);
+    let ds = crate::check::check_document(&back.active().unwrap().doc);
+    assert!(ds.iter().all(|d| d.code != "photo.upscaled-photo"));
+    apply(warning(&ds, "photo.severe-poster-crop", id), &mut back);
+    assert!(
+        crate::check::check_document(&back.active().unwrap().doc)
+            .iter()
+            .all(|d| d.code != "photo.severe-poster-crop" && d.code != "photo.hard-edged-scrim")
+    );
+}
+
+#[test]
+fn clearance_includes_the_transformed_paragraph_box_and_uses_the_short_edge() {
+    let mut s = poster();
+    let id = LayerId(s.execute("text.add", json!({"text":"I", "box":[14,48,42,20],"size":12,"color":"#111111"})).unwrap()["layer"].as_u64().unwrap());
+    let d = warning(&report(&s), "photo.text-subject-gap", id);
+    assert!(d.message.contains("7 px"));
+    apply(d, &mut s);
+    assert!(report(&s).iter().all(|d| d.code != "photo.text-subject-gap" || d.target != on(id.0)));
+    s.execute("text.edit", json!({"layer":id.0,"box":[14,48,39,20]})).unwrap();
+    assert!(report(&s).iter().all(|d| d.code != "photo.text-subject-gap" || d.target != on(id.0)));
+}
+
+#[test]
+fn ordinary_image_with_type_next_to_or_over_a_subject_skips_subject_checks() {
+    let mut s = image();
+    s.execute("select.rect", json!({"x":60,"y":42,"width":80,"height":53})).unwrap();
+    s.execute("edit.fill", json!({"color":"#1f4e8c"})).unwrap();
+    s.execute("edit.deselectAll", json!({})).unwrap();
+    s.execute("text.add", json!({"text":"I","box":[14,48,42,20],"size":12})).unwrap();
+    add(&mut s, 65, 77, "#ffffff");
+
+    let doc = &s.active().unwrap().doc;
+    assert!(!poster_frame::areas(doc).unwrap().subject.is_empty());
+    let ds = crate::check::check_document(doc);
+    assert!(ds.iter().all(|d| !matches!(d.code.as_str(), "photo.text-subject-gap" | "photo.text-over-subject")), "{ds:?}");
+}
+
+#[test]
+fn rectangular_backdrop_must_be_visible_and_behind_type() {
+    for (kind, rect, above, color, flagged) in [
+        ("rect", [15, 15, 130, 70], false, "#111111", true),
+        ("ellipse", [15, 15, 130, 70], false, "#111111", false),
+        ("rect", [0, 0, 200, 70], false, "#111111", false),
+        ("rect", [15, 15, 130, 70], true, "#111111", false),
+        ("rect", [15, 15, 130, 70], false, "#ffffff", false),
+        ("rect", [15, 90, 130, 50], false, "#111111", false),
+    ] {
+        let mut s = image();
+        if above {
+            add(&mut s, 38, 50, "#eeeeee");
+        }
+        let id = LayerId(s.execute("shape.add", json!({"kind":kind,"rect": rect,"fill":color})).unwrap()["layer"].as_u64().unwrap());
+        if !above {
+            add(&mut s, 38, 50, "#eeeeee");
+        }
+        let mut back = reopen(&s);
+        let ds = report(&back);
+        assert_eq!(ds.iter().any(|d| d.code == "photo.hard-edged-scrim"), flagged, "{kind} {rect:?}: {ds:?}");
+        if flagged {
+            apply(warning(&ds, "photo.hard-edged-scrim", id), &mut back);
+            assert!(report(&back).iter().all(|d| d.code != "photo.hard-edged-scrim"));
+        }
+    }
+}
+
+#[test]
+fn detects_a_local_mask_with_baked_short_fades_and_a_flat_core() {
+    use kition_photo_color::Color;
+    use kition_photo_doc::{Fill, LayerMask};
+    let mut s = image();
+    let mut mask = LayerMask::hide_all();
+    for i in 0..8 {
+        mask.surface.fill_rect(Rect::new(10 + i, 12 + i, 154 - i, 92 - i), &[0.6 * (i + 1) as f32 / 8.]);
+    }
+    let id = s
+        .edit("Add backing", |doc, active| {
+            let mut backing = Layer::new("Contrast", LayerContent::Fill(Fill::Solid(Color::BLACK)));
+            backing.mask = Some(mask);
+            let id = doc.insert_new(*active, backing);
+            *active = Some(id);
+            Ok(id)
+        })
+        .unwrap();
+    add(&mut s, 42, 48, "#ffffff");
+    let mut back = reopen(&s);
+    let d = warning(&report(&back), "photo.hard-edged-scrim", id);
+    apply(d, &mut back);
+    assert!(report(&back).iter().all(|d| d.code != "photo.hard-edged-scrim"));
+}
+
+#[test]
+fn reopening_wrapped_short_title_and_weak_hierarchy_offers_reflow() {
+    let mut s = image();
+    let poster = s.execute("text.posterLayout", json!({"title":"Red moon","subtitle":"A film"})).unwrap();
+    let id = LayerId(poster["layers"].as_array().unwrap().iter().find(|l| l["role"] == "title").unwrap()["layer"].as_u64().unwrap());
+    s.execute("text.edit", json!({"layer":id.0,"text":"Red\nmoon"})).unwrap();
+    s.execute("text.setStyle", json!({"layer":id.0,"size":3})).unwrap();
+    let mut back = reopen(&s);
+    let ds = crate::check::check_document(&back.active().unwrap().doc);
+    let w = warning(&ds, "photo.short-title-wrapped", id);
+    assert_eq!(warning(&ds, "photo.weak-title-hierarchy", id).fix, w.fix);
+    apply(w, &mut back);
+    let ds = crate::check::check_document(&back.active().unwrap().doc);
+    assert!(ds.iter().all(|d| d.code != "photo.short-title-wrapped" && d.code != "photo.weak-title-hierarchy"), "{ds:?}");
+}
+
+#[test]
+fn recorded_title_growth_survives_both_formats_and_has_a_reflow_fix() {
+    let mut s = image();
+    s.execute("text.posterLayout", json!({"title":"Sky", "layout":"band"})).unwrap();
+    let result = s.execute("text.posterLayout", json!({"emphasis":1.25})).unwrap();
+    let id = LayerId(result["layers"].as_array().unwrap().iter().find(|l| l["role"] == "title").unwrap()["layer"].as_u64().unwrap());
+    assert!(crate::check::check_document(&s.active().unwrap().doc).iter().all(|d| d.code != "photo.insufficient-title-growth"));
+    s.execute("text.setStyle", json!({"layer":id.0, "size":9})).unwrap();
+    let doc = &s.active().unwrap().doc;
+    let bundle = kition_photo_format::save_to_bytes(doc, &Default::default()).unwrap();
+    let mut from_bundle = Session::new();
+    from_bundle.add_document(kition_photo_format::load_from_bytes(&bundle).unwrap(), None);
+    for mut back in [from_bundle, reopen(&s)] {
+        apply(warning(&crate::check::check_document(&back.active().unwrap().doc), "photo.insufficient-title-growth", id), &mut back);
+        assert!(crate::check::check_document(&back.active().unwrap().doc).iter().all(|d| d.code != "photo.insufficient-title-growth"));
+    }
+}
+
+#[test]
+fn painted_rectangles_are_reported_only_when_they_reach_the_composite() {
+    let mut s = image();
+    let panel = |s: &mut Session, color| {
+        let id = LayerId(s.execute("layer.new.layer", json!({"name":"Painted panel"})).unwrap()["layer"].as_u64().unwrap());
+        s.execute("select.rect", json!({"x":15,"y":15,"width":125,"height":65})).unwrap();
+        s.execute("edit.fill", json!({"color":color})).unwrap();
+        s.execute("edit.deselectAll", json!({})).unwrap();
+        id
+    };
+    let covered = panel(&mut s, "#505050");
+    let visible = panel(&mut s, "#151515");
+    add(&mut s, 38, 50, "#eeeeee");
+    let findings = report(&reopen(&s));
+    warning(&findings, "photo.hard-edged-scrim", visible);
+    assert!(!findings.iter().any(|d| d.code == "photo.hard-edged-scrim" && d.target == on(covered.0)));
 }

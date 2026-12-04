@@ -40,5 +40,71 @@
     "severity": "info",
     "summary": "A code was found more than 100 times; the rest are counted, not listed.",
     "fixture": "check-truncated.psd"
+  },
+  {
+    "code": "photo.text-low-contrast",
+    "severity": "warning",
+    "summary": "Some lettering has too little contrast against the visible backdrop.",
+    "fixture": "check-text-low-contrast.psd"
+  },
+  {
+    "code": "photo.text-over-subject",
+    "severity": "warning",
+    "summary": "Lettering on a poster covers part of the estimated photo subject.",
+    "fixture": "check-text-over-subject.psd"
+  },
+  {
+    "code": "photo.text-subject-gap",
+    "severity": "warning",
+    "summary": "A poster type box leaves less than 4% of the shorter canvas edge between the text and the estimated subject.",
+    "fixture": "check-text-subject-gap.psd"
+  },
+  {
+    "code": "photo.text-outside-safe-area",
+    "severity": "warning",
+    "summary": "Lettering enters the safe margin at the edge of the canvas.",
+    "fixture": "check-text-outside-safe-area.psd"
+  },
+  {
+    "code": "photo.text-clipped",
+    "severity": "warning",
+    "summary": "Some glyph pixels lie outside the canvas.",
+    "fixture": "check-text-clipped.psd"
+  },
+  {
+    "code": "photo.upscaled-photo",
+    "severity": "warning",
+    "summary": "A placed photo enlarges its source pixels by more than 1.5 times.",
+    "fixture": "check-upscaled-photo.psd"
+  },
+  {
+    "code": "photo.severe-poster-crop",
+    "severity": "warning",
+    "summary": "The poster crops a full-canvas photo enough to lose a substantial part of its frame.",
+    "fixture": "check-severe-poster-crop.psd"
+  },
+  {
+    "code": "photo.hard-edged-scrim",
+    "severity": "warning",
+    "summary": "A visible rectangular backdrop has hard edges behind the lettering.",
+    "fixture": "check-hard-edged-scrim.psd"
+  },
+  {
+    "code": "photo.short-title-wrapped",
+    "severity": "warning",
+    "summary": "A short poster title does not fit on one line.",
+    "fixture": "check-short-title-wrapped.psd"
+  },
+  {
+    "code": "photo.insufficient-title-growth",
+    "severity": "warning",
+    "summary": "An emphasized poster title falls below its recorded minimum type size.",
+    "fixture": "check-insufficient-title-growth.psd"
+  },
+  {
+    "code": "photo.weak-title-hierarchy",
+    "severity": "warning",
+    "summary": "The poster title is less than 1.5 times the size of the largest supporting type.",
+    "fixture": "check-weak-title-hierarchy.psd"
   }
 ]

@@ -54,36 +54,43 @@ pub(super) struct Palette {
 
 impl Palette {
     pub(super) fn ink(&self, role: &str) -> Color {
-        if matches!(role, "date" | "credits") { self.accent } else { self.main }
+        if role == "date" { self.accent } else { self.main }
     }
 
     pub(super) fn scrim(&self, doc: &Document, subject: Rect, rows: &[Row]) -> Option<(Fill, LayerMask)> {
         if self.opacity.iter().all(|&v| v == 0.0) {
             return None;
         }
-        let fade = (doc.size.width.min(doc.size.height) as f32 * 0.085).ceil().max(3.0);
-        let boxes: Vec<_> = rows.iter().zip(&self.opacity).filter(|(_, a)| **a > 0.0).map(|(r, a)| (r.ink, *a)).collect();
-        let clip = boxes.iter().fold(Rect::EMPTY, |acc, (r, _)| acc.union(r)).inflate(fade as i32).intersect(&doc.bounds());
+        let block = rows.iter().fold(Rect::EMPTY, |bounds, row| bounds.union(&row.ink));
+        let strength = self.opacity.iter().copied().fold(0.0, f32::max);
+        let canvas = doc.bounds();
+        // Run one smooth ramp from the canvas edge past the entire type block. A
+        // separate mask around each row leaves conspicuous ledges between baselines.
+        let sideways = !subject.is_empty() && subject.y0 < block.y1 && subject.y1 > block.y0 && (subject.x0 >= block.x1 || subject.x1 <= block.x0);
+        let (start, end, extent) = if sideways { (block.x0, block.x1, canvas.x1) } else { (block.y0, block.y1, canvas.y1) };
+        let from_start = start < extent - end;
+        let fade = ((end - start) as f32 * 0.35).max(extent as f32 * 0.18).max(3.0);
+        let alpha = |position| {
+            let distance = if from_start { position - end } else { start - position };
+            let t = 1.0 - (distance as f32 / fade).clamp(0.0, 1.0);
+            strength * t * t * (3.0 - 2.0 * t)
+        };
         let mut mask = LayerMask::hide_all();
-        let mut line = vec![0.0; clip.width() as usize];
-        for y in clip.y0..clip.y1 {
-            for (i, out) in line.iter_mut().enumerate() {
-                let x = clip.x0 + i as i32;
-                *out = if subject.contains(x, y) {
-                    0.0
-                } else {
-                    boxes
-                        .iter()
-                        .map(|(r, a)| {
-                            let dx = (x - r.x1 + 1).max(r.x0 - x).max(0) as f32;
-                            let dy = (y - r.y1 + 1).max(r.y0 - y).max(0) as f32;
-                            let t = (1.0 - dx.hypot(dy) / fade).clamp(0., 1.);
-                            a * t * t * (3.0 - 2.0 * t)
-                        })
-                        .fold(0.0, f32::max)
-                };
+        let mut line = vec![0.0; canvas.width() as usize];
+        if sideways {
+            for (x, value) in line.iter_mut().enumerate() {
+                *value = alpha(x as i32);
             }
-            mask.surface.write_region(Rect::new(clip.x0, y, clip.x1, y + 1), &line);
+        }
+        for y in canvas.y0..canvas.y1 {
+            if !sideways {
+                let value = alpha(y);
+                if value == 0.0 {
+                    continue;
+                }
+                line.fill(value);
+            }
+            mask.surface.write_region(Rect::new(canvas.x0, y, canvas.x1, y + 1), &line);
         }
         let c = if self.light { Color::BLACK } else { Color::WHITE };
         Some((Fill::Solid(c.in_mode(doc.mode)), mask))
@@ -113,16 +120,46 @@ fn opacity(sample: &Sample, light: bool, ink: Color) -> f32 {
     hi
 }
 
+// Sample the placed pixels, including when all the type sits in a letterbox field.
+// Weight saturated pixels to retain the hue of a small coloured detail in a dark scene.
+fn photo_tint(doc: &Document) -> [f32; 3] {
+    let photo = crate::poster_frame::photo_layer(doc).ok();
+    let mut sum = [0.0; 3];
+    let mut total = 0.0;
+    if let Some(surface) = photo.and_then(|l| l.surface()) {
+        let rect = surface.content_bounds().intersect(&doc.bounds());
+        for y in (rect.y0..rect.y1).step_by(rect.height().div_ceil(48).max(1) as usize) {
+            for x in (rect.x0..rect.x1).step_by(rect.width().div_ceil(48).max(1) as usize) {
+                let [r, g, b, a] = surface.rgba(x, y);
+                let chroma = r.max(g).max(b) - r.min(g).min(b);
+                let weight = a * (0.025 + chroma * chroma);
+                for (channel, value) in sum.iter_mut().zip([r, g, b]) {
+                    *channel += value * weight;
+                }
+                total += weight;
+            }
+        }
+    }
+    if total > 0.0 { sum.map(|v| (v / total).clamp(0.0, 1.0)) } else { [0.5; 3] }
+}
+
 pub(super) fn choose(doc: &Document, rows: &[Row]) -> Palette {
     let samples: Vec<_> = rows.iter().map(|r| sample(doc, r.ink)).collect();
-    let n = samples.iter().map(|s| s.count).sum::<usize>().max(1) as f64;
-    let hue: [f32; 3] = std::array::from_fn(|i| (samples.iter().map(|s| s.mean[i]).sum::<f64>() / n) as f32);
+    let hue = photo_tint(doc);
+    let low = hue.into_iter().fold(1.0, f32::min);
+    let chroma = hue.into_iter().fold(0.0, f32::max) - low;
+    let accent_hue = hue.map(|c| (c - low) / chroma.max(0.12));
     let tinted = |base: f32, tint: f32| {
         let [r, g, b] = hue.map(|v| base + tint * v);
         Color::rgb(r, g, b)
     };
     let candidate = |light| {
-        let (main, accent) = if light { (tinted(0.944, 0.05), tinted(0.84, 0.15)) } else { (tinted(0.042, 0.065), tinted(0.055, 0.12)) };
+        let (main, rgb) = if light {
+            (tinted(0.944, 0.05), accent_hue.map(|v| 0.64 + 0.34 * v))
+        } else {
+            (tinted(0.042, 0.065), accent_hue.map(|v| 0.10 + 0.24 * v))
+        };
+        let accent = Color::rgb(rgb[0], rgb[1], rgb[2]);
         let mut palette = Palette { main, accent, light, opacity: Vec::new() };
         palette.opacity = rows.iter().zip(&samples).map(|(r, s)| opacity(s, light, palette.ink(r.role.key))).collect();
         palette
@@ -144,4 +181,33 @@ pub(super) fn choose(doc: &Document, rows: &[Row]) -> Palette {
             .sum::<f64>()
     };
     if cost(&paper) <= cost(&ink) { paper } else { ink }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::poster_layout::Role;
+    use kition_photo_color::{ColorMode, SampleType};
+    use kition_photo_doc::{Size, TextLayer};
+
+    #[test]
+    fn gradient_crosses_the_canvas_and_fades_past_the_block() {
+        let doc = Document::new("Gradient", Size::new(240, 320), ColorMode::Rgb, SampleType::U8);
+        let rows = [Row { role: Role { key: "title", name: "Title" }, text: TextLayer::default(), ink: Rect::new(30, 40, 200, 120) }];
+        let palette = Palette { main: Color::WHITE, accent: Color::WHITE, light: true, opacity: vec![0.8] };
+        let (_, mask) = palette.scrim(&doc, Rect::new(10, 220, 180, 295), &rows).unwrap();
+        let mut previous = mask.value(0, 0);
+        let mut feather_rows = 0;
+        for y in 0..320 {
+            let a = mask.value(0, y);
+            assert_eq!(a, mask.value(239, y));
+            assert!(a <= previous && previous - a < 0.035);
+            if a > 0.01 && a < 0.79 {
+                feather_rows += 1;
+            }
+            previous = a;
+        }
+        assert!(feather_rows >= 20);
+        assert_eq!(mask.value(23, 305), 0.0);
+    }
 }

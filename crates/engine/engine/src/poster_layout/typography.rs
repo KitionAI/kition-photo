@@ -1,4 +1,4 @@
-use super::{Document, Rect, Result, Role, Settings, Style, TextLayer, bad};
+use super::{Document, Poster, Rect, Result, Role, Style, TextLayer, bad, short_title};
 use kition_photo_doc::text::{CharStyle, ParagraphRun, ParagraphStyle, TextAlign, TextRun, TextShape};
 use kition_photo_geom::Affine;
 use kition_photo_text::{FontDb, TextEngine, TextLayout, cjk, render::ink_rect};
@@ -9,26 +9,16 @@ pub(super) struct Row {
     pub ink: Rect,
 }
 
-// The optional font manifest exposes native headless assets. Older font databases eagerly
-// register only its Japanese entries. Use the same shared database as text.edit and TySh.
-fn register_poster_fonts(db: &mut FontDb) {
-    for font in kition_photo_text::KITION_FONTS.iter().filter(|f| matches!(f.family, "Smiley Sans" | "Noto Sans SC" | "Source Han Sans SC")) {
-        if !db.has_family(font.family) {
-            db.register_font_data(font.bytes.to_vec());
-        }
-    }
-}
-
-fn face(db: &mut FontDb, text: &str, title: bool, style: Style) -> CharStyle {
+fn face(db: &mut FontDb, text: &str, title: bool) -> CharStyle {
     let cjk = text.chars().any(|c| cjk::classify(c).is_some());
-    let display = title && style != Style::Minimal;
-    let preferred: &[&str] = match (cjk, display) {
+    let preferred: &[&str] = match (title, cjk) {
         (true, true) => &["Smiley Sans", "Noto Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Droid Sans Fallback"],
-        (true, false) => &["Noto Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Droid Sans Fallback"],
-        (false, _) => &["Inter"],
+        (true, false) => &["Smiley Sans", "Inter"],
+        (false, true) => &["Noto Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Droid Sans Fallback"],
+        (false, false) => &["Inter"],
     };
     let family = preferred.iter().copied().find(|f| db.has_family(f)).unwrap_or("Inter");
-    let weight = if display { 600 } else { 400 };
+    let weight = if title { 600 } else { 400 };
     let face = db.faces(family).into_iter().min_by(|a, b| (a.weight - weight as f32).abs().total_cmp(&(b.weight - weight as f32).abs()));
     let mut run = CharStyle { font_family: family.into(), weight, ..Default::default() };
     if let Some(f) = face {
@@ -59,18 +49,29 @@ fn acceptable_breaks(layout: &TextLayout, text: &str) -> bool {
     true
 }
 
-// Prefer point text when the whole line fits. For a wrapped row the original copy remains
-// intact in a real paragraph box. Narrow the measure to move a second character to a short
-// final line, then try a smaller scale if no legal set of breaks fits.
-fn measure(engine: &mut TextEngine, text: &mut TextLayer, dpi: f32, area: Rect) -> Option<(Rect, Rect)> {
+fn balanced(layout: &TextLayout) -> bool {
+    let mut widths = layout.lines.iter().map(|line| line.x1 - line.x0);
+    let longest = widths.clone().fold(0.0_f32, f32::max);
+    widths.all(|w| w >= longest * 0.62)
+}
+
+fn measure(engine: &mut TextEngine, text: &mut TextLayer, dpi: f32, area: Rect, role: Role) -> Option<(Rect, Rect)> {
     text.shape = TextShape::Point;
     let layout = engine.layout(text, dpi);
     let width = area.width() as f32;
-    if layout.lines.iter().all(|line| line.x1 - line.x0 <= width) {
-        let ink = ink_rect(&layout, &Affine::IDENTITY);
-        if ink.width() <= area.width() && !ink.is_empty() {
-            return Some((ink, ink));
-        }
+    let single = role.key == "title" && short_title(&text.text);
+    // Point type is positioned by its visible outlines, including the narrower final CJK punctuation.
+    let ink = ink_rect(&layout, &Affine::IDENTITY);
+    if !ink.is_empty()
+        && ink.width() <= area.width()
+        && ink.height() <= area.height()
+        && (single || layout.lines.iter().all(|line| line.x1 - line.x0 <= width))
+        && (role.key != "subtitle" || balanced(&layout))
+    {
+        return Some((ink, ink));
+    }
+    if single {
+        return None;
     }
     for fraction in [1.0, 0.95, 0.90, 0.85, 0.80, 0.72, 0.66] {
         let measure = (width * fraction - 4.0).floor().max(1.0);
@@ -78,7 +79,7 @@ fn measure(engine: &mut TextEngine, text: &mut TextLayer, dpi: f32, area: Rect) 
         let layout = engine.layout(text, dpi);
         // The paragraph engine clips rows at the box bottom. Never commit an incomplete line set.
         let end = layout.lines.last()?.range.end;
-        if !text.text[end..].trim().is_empty() || !acceptable_breaks(&layout, &text.text) {
+        if !text.text[end..].trim().is_empty() || !acceptable_breaks(&layout, &text.text) || (role.key == "subtitle" && !balanced(&layout)) {
             continue;
         }
         let bottom = layout.bounds()?[3].ceil().max(1.0);
@@ -92,75 +93,115 @@ fn measure(engine: &mut TextEngine, text: &mut TextLayer, dpi: f32, area: Rect) 
     None
 }
 
-fn scale_for(key: &str, settings: &Settings) -> (f32, f32) {
-    match key {
-        "title" => {
-            let (scale, tracking) = match settings.style {
-                Style::Cinematic => (0.132, 32.0),
-                Style::Editorial => (0.15, -12.0),
-                Style::Minimal => (0.115, 55.0),
-            };
-            (scale * settings.emphasis, tracking)
-        }
-        "subtitle" => (0.039, 55.0),
-        "tagline" => (0.031, 45.0),
-        "date" => (0.024, 150.0),
-        _ => (0.021, 65.0),
-    }
+fn size(text: &mut TextLayer, px: f32, dpi: f32) {
+    let run = &mut text.runs[0].style;
+    run.size_pt = px * 72.0 / dpi;
+    run.leading_pt = Some(run.size_pt * 1.22);
+    text.sync_summary();
 }
 
-fn fit(engine: &mut TextEngine, doc: &Document, area: Rect, unit: f32, templates: &[(Role, TextLayer)], settings: &Settings) -> Option<Vec<Row>> {
-    let mut rows = Vec::new();
-    let mut height = 0;
-    for (role, template) in templates {
-        let mut text = template.clone();
-        let (scale, tracking) = scale_for(role.key, settings);
-        let run = &mut text.runs[0].style;
-        run.size_pt = (unit * scale).max(5.0) * 72.0 / doc.resolution_dpi;
-        run.tracking = tracking;
-        run.leading_pt = Some(run.size_pt * 1.22);
-        text.sync_summary();
-        let (ink, frame) = measure(engine, &mut text, doc.resolution_dpi, area)?;
-        let gap = match role.key {
-            "subtitle" => 0.015,
-            "credits" | "title" => 0.032,
-            _ => 0.023,
+struct Typesetter<'a> {
+    engine: &'a mut TextEngine,
+    dpi: f32,
+    edge: f32,
+    centered: bool,
+    minimal: bool,
+}
+
+impl Typesetter<'_> {
+    // Measure this face and this particular string. A nominal em count overestimates
+    // condensed display faces and counts terminal punctuation as a full visible glyph.
+    fn title_size(&mut self, template: &TextLayer, area: Rect, emphasis: f32) -> f32 {
+        let max = self.edge * if self.minimal { 0.084 } else { 0.30 };
+        let base = if short_title(&template.text) {
+            let mut probe = template.clone();
+            size(&mut probe, 96.0, self.dpi);
+            let ink = ink_rect(&self.engine.layout(&probe, self.dpi), &Affine::IDENTITY);
+            let width = area.width() as f32 * 0.77;
+            (96.0 * width / (ink.width() as f32 - 2.0).max(1.0)).min(max)
+        } else {
+            max * 0.59
         };
-        if !rows.is_empty() {
-            height += (unit * gap).round().max(2.0) as i32;
-        }
-        // Center the cinematic lockup. The other styles use a common left edge.
-        let inset = if settings.style == Style::Cinematic { (area.width() - frame.width()) as i32 / 2 } else { 0 };
-        let dx = area.x0 + inset - frame.x0;
-        let dy = height - frame.y0;
-        text.transform = Affine::translate(dx.into(), dy.into());
-        rows.push(Row { role: *role, text, ink: ink.translate(dx, dy) });
-        height += frame.height() as i32;
-        if height > area.height() as i32 {
-            return None;
-        }
+        // Leave room to grow on revision even in a shallow full-bleed field.
+        base.min(area.height() as f32 * 0.45) * emphasis
     }
-    let spare = area.height() as i32 - height;
-    // Optical centering leaves a little more breathing room below the last baseline.
-    let y = area.y0 + (spare as f32 * 0.43).round() as i32;
-    for row in &mut rows {
-        row.ink = row.ink.translate(0, y);
-        row.text.transform.m[5] += f64::from(y);
+
+    fn fit(&mut self, templates: &[(Role, TextLayer)], area: Rect, tagline: Option<Rect>, title_px: f32, secondary: f32) -> Option<Vec<Row>> {
+        let mut rows = Vec::new();
+        let mut height = 0;
+        // Constrain supporting type to the title scale even for very long one-line titles.
+        let unit = (self.edge * if self.minimal { 0.77 } else { 1.0 }).min(title_px * 13.0) * secondary;
+        for (role, template) in templates {
+            let separate = tagline.filter(|_| role.key == "tagline");
+            let field = separate.unwrap_or(area);
+            let px = match role.key {
+                "title" => title_px,
+                "subtitle" => unit * 0.040,
+                "date" => unit * 0.031,
+                "tagline" => unit * 0.027,
+                _ => unit * 0.020,
+            };
+            let mut text = template.clone();
+            size(&mut text, px, self.dpi);
+            let (ink, frame) = measure(self.engine, &mut text, self.dpi, field, *role)?;
+            let dx = field.x0 - frame.x0 + if self.centered { (field.width() - frame.width()) as i32 / 2 } else { 0 };
+            let dy = if separate.is_some() {
+                field.y0 + (field.height() - frame.height()) as i32 / 2 - frame.y0
+            } else {
+                if height > 0 {
+                    let gap = match role.key {
+                        "title" => 0.042,
+                        "date" => 0.032,
+                        "credits" => 0.020,
+                        _ => 0.024,
+                    };
+                    height += (unit * gap).round().max(2.0) as i32;
+                }
+                let y = height - frame.y0;
+                height += frame.height() as i32;
+                if height > area.height() as i32 {
+                    return None;
+                }
+                y
+            };
+            text.transform = Affine::translate(dx.into(), dy.into());
+            rows.push(Row { role: *role, text, ink: ink.translate(dx, dy) });
+        }
+        let spare = area.height() as i32 - height;
+        let anchor = if self.minimal { if area.y0 as f32 <= self.edge * 0.07 { 0.0 } else { 1.0 } } else { 0.43 };
+        let dy = area.y0 + (spare as f32 * anchor).round() as i32;
+        for row in &mut rows {
+            if row.role.key != "tagline" || tagline.is_none() {
+                row.ink = row.ink.translate(0, dy);
+                row.text.transform.m[5] += f64::from(dy);
+            }
+        }
+        Some(rows)
     }
-    Some(rows)
 }
 
-pub(super) fn place(doc: &Document, copy: &[(Role, String)], settings: &Settings, areas: &[Rect]) -> Result<Vec<Row>> {
+pub(super) fn place(doc: &Document, poster: &Poster, layout: &str, areas: &[Rect], tagline: Option<Rect>) -> Result<Vec<Row>> {
     if !(doc.resolution_dpi > 0.0 && doc.resolution_dpi.is_finite()) {
         return Err(bad("invalid document resolution"));
     }
     let mut engine = kition_photo_text::shared().lock().unwrap_or_else(|e| e.into_inner());
-    register_poster_fonts(&mut engine.fonts);
-    let align = if settings.style == Style::Cinematic { TextAlign::Center } else { TextAlign::Left };
-    let templates: Vec<_> = copy
+    let centered = layout != "minimal" && poster.settings.style == Style::Cinematic;
+    let align = if centered { TextAlign::Center } else { TextAlign::Left };
+    let templates: Vec<_> = poster
+        .copy
         .iter()
         .map(|(role, text)| {
-            let style = face(&mut engine.fonts, text, role.key == "title", settings.style);
+            let mut style = face(&mut engine.fonts, text, role.key == "title");
+            style.tracking = match role.key {
+                "title" => match poster.settings.style {
+                    Style::Cinematic => 15.0,
+                    Style::Editorial => -12.0,
+                    Style::Minimal => 48.0,
+                },
+                "date" => 120.0,
+                "tagline" => 90.0,
+                _ => 40.0,
+            };
             (
                 *role,
                 TextLayer {
@@ -172,12 +213,27 @@ pub(super) fn place(doc: &Document, copy: &[(Role, String)], settings: &Settings
             )
         })
         .collect();
-    let base = doc.size.width.min(doc.size.height) as f32;
-    for step in 0..23 {
-        let unit = base * 0.93f32.powi(step);
-        for area in areas.iter().filter(|r| !r.is_empty()) {
-            if let Some(rows) = fit(&mut engine, doc, *area, unit, &templates, settings) {
-                return Ok(rows);
+    let title = &templates.iter().find(|(r, _)| r.key == "title").ok_or_else(|| bad("missing poster title"))?.1;
+    let mut typesetter = Typesetter {
+        engine: &mut engine,
+        dpi: doc.resolution_dpi,
+        edge: doc.size.width.min(doc.size.height) as f32,
+        centered,
+        minimal: layout == "minimal",
+    };
+    let min_px = poster.settings.min_title_pt.unwrap_or_default() * doc.resolution_dpi / 72.0;
+    for area in areas.iter().copied().filter(|r| !r.is_empty()) {
+        let desired = typesetter.title_size(title, area, poster.settings.emphasis).max(min_px);
+        // Tighten supporting copy and spacing before giving up display size.
+        for step in 0..24 {
+            let px = (desired * 0.91_f32.powi(step)).max(min_px);
+            for secondary in [1.0, 0.85, 0.70, 0.56] {
+                if let Some(rows) = typesetter.fit(&templates, area, tagline, px, secondary) {
+                    return Ok(rows);
+                }
+            }
+            if px <= min_px {
+                break;
             }
         }
     }

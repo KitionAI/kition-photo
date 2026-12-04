@@ -2,6 +2,8 @@ use super::*;
 use kition_photo_color::{ColorMode, SampleType};
 use kition_photo_geom::Size;
 
+mod goldens;
+
 const FREE: Rect = Rect::new(0, 0, 400, 320);
 const SUBJECT: Rect = Rect::new(120, 330, 370, 530);
 
@@ -19,6 +21,12 @@ fn scene(striped: bool) -> Document {
     }
     doc.layers.push(layer);
     doc
+}
+
+fn compose(doc: &mut Document, p: &Value, subject: Rect, free: Rect) -> Result<Value> {
+    let poster = Poster::read(doc, p)?;
+    let rows = poster.place(doc, &Frame { layout: "full-bleed", subject, free, tagline: None })?;
+    apply(doc, &poster.settings, "full-bleed", subject, rows)
 }
 
 fn group(doc: &Document) -> &Layer {
@@ -49,7 +57,7 @@ fn revised_poster_after_psd_reopen_keeps_identity_copy_and_measured_bounds() {
     let mut back = kition_photo_io::import("scene.psd", &bytes).unwrap().document;
     compose(&mut back, &json!({"emphasis":1.3,"tagline":"等下一班列车"}), SUBJECT, FREE).unwrap();
     assert_eq!(ids, (group(&back).id, child(&back, "title").id, child(&back, "subtitle").id, child(&back, "date").id));
-    assert!(ty(&back, "title").size_pt > first_size);
+    assert!(ty(&back, "title").size_pt >= first_size * 1.2);
     assert_eq!(ty(&back, "title").text, "月光来信");
     assert_eq!(ty(&back, "subtitle").text, "Letters after dark");
     assert_eq!(ty(&back, "tagline").text, "等下一班列车");
@@ -60,7 +68,7 @@ fn revised_poster_after_psd_reopen_keeps_identity_copy_and_measured_bounds() {
         let t = ty(&back, key);
         let ink = t.cache.as_ref().unwrap().content_bounds();
         assert!(!ink.is_empty() && safe.contains_rect(&ink) && FREE.contains_rect(&ink));
-        assert!(ink.intersect(&SUBJECT).is_empty());
+        assert!(ink.intersect(&SUBJECT.inflate(16)).is_empty());
         assert!(occupied.iter().all(|r| ink.intersect(r).is_empty()));
         assert!(t.psd_raw.is_some());
         occupied.push(ink);
@@ -142,41 +150,6 @@ fn mixed_wrapped_title_keeps_words_punctuation_and_editable_copy() {
     assert!(rect.x1 <= 280 && safe_area(&doc).contains_rect(&rect));
 }
 
-// A synthetic coastal dusk. No external source pixels are needed to reproduce the export.
-#[test]
-fn coastal_poster_png() {
-    let mut doc = scene(false);
-    let raster = doc.layers[0].surface_mut().unwrap();
-    for y in 0..560 {
-        let distance = (y as f32 - 365.0).abs() / 365.0;
-        let glow = (1.0 - distance).clamp(0.0, 1.0).powi(3);
-        let c = if y < 365 {
-            [0.11 + 0.63 * glow, 0.20 + 0.26 * glow, 0.37 + 0.13 * glow, 1.0]
-        } else {
-            [0.10 + 0.12 * glow, 0.17 + 0.15 * glow, 0.26 + 0.17 * glow, 1.0]
-        };
-        raster.fill_rect(Rect::new(0, y, 400, y + 1), &c);
-    }
-    for x in 0..400 {
-        let ridge = 526 - x / 5 - (x - 210).max(0) / 3;
-        raster.fill_rect(Rect::new(x, ridge, x + 1, 560), &[0.065, 0.106, 0.15, 1.0]);
-    }
-    let args = json!({"title":"Tidal Atlas","date":"12   /   03","subtitle":"Studies from the coast","style":"cinematic"});
-    compose(&mut doc, &args, SUBJECT, FREE).unwrap();
-    let psd = kition_photo_io::export(&doc, "atlas.psd", &Default::default()).unwrap().bytes;
-    let reopened = kition_photo_io::import("atlas.psd", &psd).unwrap().document;
-    let png = kition_photo_io::export(&reopened, "atlas.png", &Default::default()).unwrap().bytes;
-    let actual = kition_photo_codecs::decode(&png).unwrap();
-    let expected =
-        kition_photo_codecs::decode(include_bytes!("../../../../../cases/photo.poster.layout/editable-poster/expected/coastal.COMPOSITE.KITION.png"))
-            .unwrap();
-    assert_eq!((actual.width(), actual.height()), (expected.width(), expected.height()));
-    let actual = actual.to_rgba8();
-    let expected = expected.to_rgba8();
-    let max_delta = actual.iter().zip(expected).map(|(a, b)| a.abs_diff(b)).max().unwrap();
-    assert!(max_delta <= 2, "largest channel difference from coastal.png: {max_delta}");
-}
-
 #[test]
 fn embedded_poster_faces_shape_cjk_without_missing_glyphs() {
     if !kition_photo_text::KITION_FONTS.iter().any(|f| f.family == "Noto Sans SC") {
@@ -188,7 +161,10 @@ fn embedded_poster_faces_shape_cjk_without_missing_glyphs() {
     for (key, family) in [("title", "Smiley Sans"), ("subtitle", "Noto Sans SC")] {
         let t = ty(&doc, key);
         assert_eq!(t.font_family, family);
-        assert!(engine.layout(t, doc.resolution_dpi).glyphs.iter().all(|g| g.id != 0));
+        let layout = engine.layout(t, doc.resolution_dpi);
+        let asset = kition_photo_text::KITION_FONTS.iter().find(|f| f.family == family).unwrap();
+        assert!(!layout.glyphs.is_empty());
+        assert!(layout.glyphs.iter().all(|g| g.id != 0 && layout.faces[g.face as usize].font.data.as_ref() == asset.bytes));
     }
 }
 
@@ -214,10 +190,61 @@ fn invalid_revisions_leave_the_existing_group_intact() {
     let mut doc = scene(false);
     compose(&mut doc, &json!({"title":"After midnight","style":"minimal"}), SUBJECT, FREE).unwrap();
     let before = doc.layers.clone();
-    for params in [json!({"emphasis":"big"}), json!({"title":""}), json!({"style":"unknown"}), json!({"subtitle":4})] {
+    for params in [json!({"emphasis":"big"}), json!({"title":""}), json!({"style":"unknown"}), json!({"subtitle":4}), json!({"layout":"other"})] {
         assert!(compose(&mut doc, &params, SUBJECT, FREE).is_err());
         assert_eq!(doc.layers, before);
     }
     assert!(compose(&mut doc, &json!({"credits":"All hands"}), FREE, FREE).is_err());
     assert_eq!(doc.layers, before);
+}
+
+#[test]
+fn short_titles_are_measured_by_script() {
+    assert!(short_title("Midnight at Sea"));
+    assert!(short_title("星光穿过静静海湾。"));
+    assert!(!short_title("The Lighthouse at Midnight"));
+    assert!(!short_title("星光穿过静静的海湾。"));
+}
+
+#[test]
+fn display_title_fills_safe_width_and_grows_with_supporting_copy() {
+    let mut doc = scene(false);
+    doc.size = Size::new(1080, 1440);
+    let free = Rect::new(0, 720, 1080, 1440);
+    let subject = Rect::new(760, 200, 1050, 710);
+    let args = json!({"title":"星光海岸。","subtitle":"穿过夜色，遇见温柔海风。","date":"12.03","credits":"Coastal Studio"});
+    let safe_width = safe_area(&doc).width() as f32;
+    compose(&mut doc, &args, subject, free).unwrap();
+    let title = ty(&doc, "title");
+    let first = title.size_pt;
+    let width = title.cache.as_ref().unwrap().content_bounds().width() as f32 / safe_width;
+    assert!((0.70..=0.85).contains(&width), "ink occupies {width:.3} of safe width");
+    compose(&mut doc, &json!({"emphasis":1.25,"tagline":"潮汐为你而来"}), subject, free).unwrap();
+    let title = ty(&doc, "title");
+    assert!(title.size_pt >= first * 1.20);
+    let mut engine = kition_photo_text::shared().lock().unwrap();
+    assert_eq!(engine.layout(title, doc.resolution_dpi).lines.len(), 1);
+    let mut previous = title;
+    for key in ["subtitle", "date", "credits"] {
+        let next = ty(&doc, key);
+        assert!(previous.size_pt > next.size_pt);
+        assert!(previous.cache.as_ref().unwrap().content_bounds().y1 <= next.cache.as_ref().unwrap().content_bounds().y0);
+        previous = next;
+    }
+}
+
+#[test]
+fn short_latin_and_cjk_titles_fit_one_line_in_a_narrow_field() {
+    let mut doc = scene(false);
+    for (text, single) in [("海岸的\n灯火", "海岸的灯火"), ("Waiting for\nMidnight", "Waiting for Midnight")] {
+        compose(&mut doc, &json!({"title":text,"subtitle":"A night at the northern lighthouse station"}), SUBJECT, Rect::new(0, 0, 196, 320))
+            .unwrap();
+        let mut engine = kition_photo_text::shared().lock().unwrap();
+        let t = ty(&doc, "title");
+        assert_eq!(t.text, single);
+        assert_eq!(engine.layout(t, doc.resolution_dpi).lines.len(), 1);
+        let sub = engine.layout(ty(&doc, "subtitle"), doc.resolution_dpi);
+        let longest = sub.lines.iter().map(|l| l.x1 - l.x0).fold(0., f32::max);
+        assert!(sub.lines.iter().all(|l| l.x1 - l.x0 >= 0.62 * longest));
+    }
 }

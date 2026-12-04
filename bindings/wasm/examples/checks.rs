@@ -34,6 +34,72 @@ fn top(session: &mut Session) -> Result<&mut Layer, String> {
     doc(session)?.layers.last_mut().ok_or_else(|| "no layer".to_owned())
 }
 
+fn title_layer(layout: &serde_json::Value) -> Result<u64, String> {
+    layout["layers"]
+        .as_array()
+        .and_then(|layers| layers.iter().find(|layer| layer["role"] == "title"))
+        .and_then(|title| title["layer"].as_u64())
+        .ok_or_else(|| "poster layout returned no title layer".to_owned())
+}
+
+fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String> {
+    for (name, x, y, color) in [
+        ("check-text-low-contrast.psd", 224, 80, "#ffffff"),
+        ("check-text-outside-safe-area.psd", 2, 80, "#000000"),
+        ("check-text-clipped.psd", -8, 80, "#000000"),
+    ] {
+        let mut s = image()?;
+        run(&mut s, "text.add", json!({"text":"Title","x":x,"y":y,"size":18,"color":color}))?;
+        out.push((name, s));
+    }
+
+    // The photograph's blue subject starts at (40, 40). Put lettering above it or inside it.
+    for (name, y, color) in [("check-text-subject-gap.psd", 30, "#000000"), ("check-text-over-subject.psd", 85, "#ffffff")] {
+        let mut s = image()?;
+        run(&mut s, "text.posterLayout", json!({"title":"Sky","layout":"full-bleed"}))?;
+        run(&mut s, "text.add", json!({"text":"Title","x":50,"y":y,"size":18,"color":color}))?;
+        out.push((name, s));
+    }
+
+    let mut scrim = image()?;
+    run(&mut scrim, "shape.add", json!({"kind":"rect","rect":[195,55,110,65],"fill":"#111111"}))?;
+    run(&mut scrim, "text.add", json!({"text":"Title","x":215,"y":90,"size":18,"color":"#ffffff"}))?;
+    out.push(("check-hard-edged-scrim.psd", scrim));
+
+    // Use the same embedded PNG for both placement checks. A 1.3x crop stays below
+    // the upscaling threshold, while the 2x placement on an ordinary image checks resolution alone.
+    use base64::Engine;
+    let png = kition_photo_io::export(doc(&mut image()?)?, "subject.png", &Default::default()).map_err(|e| e.to_string())?.bytes;
+    let data = base64::engine::general_purpose::STANDARD.encode(png);
+    for (name, scale, poster) in [("check-upscaled-photo.psd", 2., false), ("check-severe-poster-crop.psd", 1.3, true)] {
+        let mut s = image()?;
+        let photo = run(&mut s, "file.placeEmbedded", json!({"name":"subject.png","data":data}))?;
+        if poster {
+            run(&mut s, "text.posterLayout", json!({"title":"Sky"}))?;
+        }
+        let matrix = [scale, 0., 0., scale, 160. * (1. - scale), 100. * (1. - scale)];
+        run(&mut s, "edit.transform", json!({"layer":photo["layer"],"matrix":matrix}))?;
+        out.push((name, s));
+    }
+
+    let mut wrapped = image()?;
+    let layout = run(&mut wrapped, "text.posterLayout", json!({"title":"Red moon","layout":"band"}))?;
+    run(&mut wrapped, "text.edit", json!({"layer":title_layer(&layout)?,"text":"Red\nmoon"}))?;
+    out.push(("check-short-title-wrapped.psd", wrapped));
+
+    let mut growth = image()?;
+    run(&mut growth, "text.posterLayout", json!({"title":"Sky","layout":"band"}))?;
+    let layout = run(&mut growth, "text.posterLayout", json!({"emphasis":1.25}))?;
+    run(&mut growth, "text.setStyle", json!({"layer":title_layer(&layout)?,"size":9}))?;
+    out.push(("check-insufficient-title-growth.psd", growth));
+
+    let mut hierarchy = image()?;
+    let layout = run(&mut hierarchy, "text.posterLayout", json!({"title":"Sky","subtitle":"A film","layout":"band"}))?;
+    run(&mut hierarchy, "text.setStyle", json!({"layer":title_layer(&layout)?,"size":6}))?;
+    out.push(("check-weak-title-hierarchy.psd", hierarchy));
+    Ok(())
+}
+
 fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     let mut out = vec![("basic.psd", image()?)];
 
@@ -90,6 +156,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
         run(&mut truncated, "layer.new.layer", json!({}))?;
     }
     out.push(("check-truncated.psd", truncated));
+    design_fixtures(&mut out)?;
     Ok(out)
 }
 

@@ -22,6 +22,34 @@ pub(super) fn ink_bounds(ink: &kition_photo_raster::Surface) -> Rect {
     bounds
 }
 
+fn text_region(text: &TextLayer, ink: Rect) -> Rect {
+    use kition_photo_doc::text::TextShape;
+    use kition_photo_geom::Point;
+    let TextShape::Box { x, y, width, height } = text.shape else { return ink };
+    let corners =
+        [(x, y), (x + width, y), (x, y + height), (x + width, y + height)].map(|(x, y)| text.transform.apply(Point::new(f64::from(x), f64::from(y))));
+    corners.iter().fold(ink, |r, p| {
+        Rect::new(r.x0.min(p.x.floor() as i32), r.y0.min(p.y.floor() as i32), r.x1.max(p.x.ceil() as i32), r.y1.max(p.y.ceil() as i32))
+    })
+}
+
+fn clear_area(safe: Rect, free: Rect, obstacle: Rect) -> Rect {
+    let free = free.intersect(&safe);
+    if !free.is_empty() && free.intersect(&obstacle).is_empty() {
+        return free;
+    }
+    [
+        Rect::new(safe.x0, safe.y0, obstacle.x0, safe.y1),
+        Rect::new(obstacle.x1, safe.y0, safe.x1, safe.y1),
+        Rect::new(safe.x0, safe.y0, safe.x1, obstacle.y0),
+        Rect::new(safe.x0, obstacle.y1, safe.x1, safe.y1),
+    ]
+    .into_iter()
+    .map(|r| r.intersect(&safe))
+    .max_by_key(|r| r.size().area())
+    .unwrap_or_default()
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn check(
     layer: &Layer,
@@ -42,18 +70,18 @@ pub(super) fn check(
             let step_y = overlap.height().div_ceil(128) as usize;
             (overlap.y0..overlap.y1).step_by(step_y).any(|y| (overlap.x0..overlap.x1).step_by(step_x).any(|x| ink.sample_channel(x, y, alpha) >= 0.5))
         });
-    let dest = areas
-        .map(|(_, free)| free.intersect(&safe))
-        .filter(|free| on_subject && !free.is_empty() && free.intersect(&subject).is_empty())
-        .unwrap_or(safe);
+    let gap = canvas.width().min(canvas.height()).div_ceil(25) as i32;
+    let region = text_region(text, bounds);
+    let obstacle = if subject.is_empty() { subject } else { subject.inflate(gap) };
+    let too_close = !region.intersect(&obstacle).is_empty();
     let emit = |code, message: String, found: &mut Found| {
         let d = Diagnostic::new(code, Severity::Warning, message).on(on(layer.id.0));
         let d = if managed {
             reflow(d)
-        } else if code == "photo.text-over-subject" && dest == safe && !safe.intersect(&subject).is_empty() {
-            d
+        } else if too_close {
+            place(d, layer, text, region, clear_area(safe, areas.map_or(Rect::EMPTY, |(_, free)| free), obstacle))
         } else {
-            place(d, layer, text, bounds, dest)
+            place(d, layer, text, bounds, safe)
         };
         found.push(d);
     };
@@ -80,6 +108,12 @@ pub(super) fn check(
                 "Glyphs in \"{}\" cover the estimated subject at [{}, {}, {}, {}]. Move the type into clear space.",
                 layer.name, subject.x0, subject.y0, subject.x1, subject.y1
             ),
+            found,
+        );
+    } else if too_close {
+        emit(
+            "photo.text-subject-gap",
+            format!("Type box \"{}\" is within {gap} px of the estimated subject. Move the type into clear space or reflow the poster.", layer.name),
             found,
         );
     }

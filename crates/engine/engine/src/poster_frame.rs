@@ -1,128 +1,218 @@
-//! Cover framing and negative space, measured on a bounded preview of the photograph.
-use kition_photo_algo::segment::{ImageSampler, RgbImage, subject::select_subject};
-use kition_photo_doc::{Affine, Document, Layer, LayerContent, ObjectLayer, Size};
+//! Editable poster framing. Always plan against the source photograph, including after PSD import.
+use std::sync::Arc;
+
+use kition_photo_color::Color;
+use kition_photo_doc::{Affine, Document, Fill, Layer, LayerContent, LayerId, ObjectLayer, Size, SmartSource};
 use kition_photo_geom::Rect;
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
 use crate::{EngineError, Result, Session, commands, inspect::xywh, object_layer_cmds};
 
-pub(crate) struct Areas {
+mod measure;
+mod placement;
+#[cfg(test)]
+mod tests;
+
+use measure::{project, quiet_block, subject_box, thumbnail};
+
+pub(crate) struct Frame {
+    pub layout: &'static str,
     pub subject: Rect,
     pub free: Rect,
+    pub tagline: Option<Rect>,
 }
 
-fn thumbnail(surface: &Surface, rect: Rect) -> RgbImage {
-    let step = rect.width().max(rect.height()).div_ceil(96).max(1);
-    let w = rect.width().div_ceil(step).max(1) as usize;
-    let h = rect.height().div_ceil(step).max(1) as usize;
-    RgbImage::from_fn(w, h, |x, y| {
-        let x = rect.x0 + ((x as f64 + 0.5) * f64::from(rect.width()) / w as f64) as i32;
-        let y = rect.y0 + ((y as f64 + 0.5) * f64::from(rect.height()) / h as f64) as i32;
-        let [r, g, b, a] = surface.rgba(x, y);
-        [r, g, b].map(|v| v * a + 0.5 * (1.0 - a))
-    })
+fn tag<'a>(layer: &'a Layer, key: &[u8; 4]) -> Option<&'a str> {
+    let bytes = &layer.psd_blocks.iter().find(|(k, _)| k == key)?.1;
+    std::str::from_utf8(bytes).ok().map(|s| s.trim_end_matches('\0'))
 }
 
-fn subject_box(img: &RgbImage) -> Rect {
-    let bounds = Rect::new(0, 0, img.w as i32, img.h as i32);
-    select_subject(&ImageSampler { img, origin: (0, 0) }, bounds).map_or(Rect::EMPTY, |region| region.bbox)
+fn set_tag(layer: &mut Layer, key: [u8; 4], value: &str) {
+    layer.psd_blocks.retain(|(k, _)| *k != key);
+    layer.psd_blocks.push((key, Arc::new(value.as_bytes().into())));
 }
 
-fn project(r: Rect, img: &RgbImage, target: Rect) -> Rect {
-    if r.is_empty() {
-        return Rect::EMPTY;
-    }
-    let x = |v| target.x0 + (f64::from(v) * f64::from(target.width()) / img.w as f64).round() as i32;
-    let y = |v| target.y0 + (f64::from(v) * f64::from(target.height()) / img.h as f64).round() as i32;
-    Rect::new(x(r.x0), y(r.y0), x(r.x1), y(r.y1))
-}
-
-fn quiet_block(img: &RgbImage, subject: Rect) -> Rect {
-    let (w, h) = (img.w as i32, img.h as i32);
-    let mut best = (f64::NEG_INFINITY, Rect::EMPTY);
-    for wf in [1.0, 0.84, 0.64, 0.46] {
-        for hf in [0.48, 0.4, 0.32, 0.24] {
-            let bw = (f64::from(w) * wf).round().max(1.0) as i32;
-            let bh = (f64::from(h) * hf).round().max(1.0) as i32;
-            for row in 0..=6 {
-                for col in 0..=4 {
-                    let x = (w - bw) * col / 4;
-                    let y = (h - bh) * row / 6;
-                    let r = Rect::new(x, y, x + bw, y + bh);
-                    if !r.intersect(&subject).is_empty() {
-                        continue;
-                    }
-                    let mut sum = 0.0;
-                    let mut squares = 0.0;
-                    for iy in (r.y0..r.y1).step_by(3) {
-                        for ix in (r.x0..r.x1).step_by(3) {
-                            let [r, g, b] = img.at(ix as usize, iy as usize);
-                            let lum = f64::from(0.2126 * r + 0.7152 * g + 0.0722 * b);
-                            sum += lum;
-                            squares += lum * lum;
-                        }
-                    }
-                    let n = f64::from((bw + 2) / 3 * ((bh + 2) / 3));
-                    let deviation = (squares / n - (sum / n).powi(2)).max(0.0).sqrt();
-                    let score = wf * hf - deviation * 0.9;
-                    if score > best.0 {
-                        best = (score, r)
-                    }
-                }
-            }
+pub(crate) fn photo_layer(doc: &Document) -> Result<&Layer> {
+    let mut best = None;
+    for (path, _, l) in doc.walk() {
+        if !matches!(l.content, LayerContent::Smart(_) | LayerContent::Raster(_))
+            || (1..=path.len()).any(|i| path.get(..i).and_then(|p| doc.layer_at(p)).is_some_and(|p| !p.visible))
+        {
+            continue;
+        }
+        let rank = (tag(l, b"kFrm").is_some(), matches!(l.content, LayerContent::Smart(_)));
+        if best.is_none_or(|(r, _)| rank >= r) {
+            best = Some((rank, l));
         }
     }
-    best.1
+    best.map(|(_, l)| l).ok_or_else(|| EngineError::Other("Place a photo on the canvas first".into()))
 }
 
-fn photo_layer(doc: &Document) -> Option<&Layer> {
-    let candidates = doc.layers.iter().rev().filter(|l| l.visible && l.surface().is_some());
-    candidates
-        .clone()
-        .find(|l| matches!(l.content, LayerContent::Smart(_)))
-        .or_else(|| candidates.into_iter().find(|l| matches!(l.content, LayerContent::Raster(_))))
+fn field_below(doc: &Document, photo: LayerId) -> Option<&Layer> {
+    let mut path = doc.path_of(photo)?;
+    let index = path.last_mut()?;
+    *index = index.checked_sub(1)?;
+    doc.layer_at(&path).filter(|l| tag(l, b"kFld").is_some())
 }
 
-pub(crate) fn areas(doc: &Document) -> Result<Areas> {
-    let surface = photo_layer(doc).and_then(Layer::surface).ok_or_else(|| EngineError::Other("Place a photo on the canvas first".into()))?;
+fn update_field(doc: &mut Document, photo: LayerId, kind: Option<&str>) {
+    let current = field_below(doc, photo).map(|l| l.id);
+    match (current, kind) {
+        (Some(id), None) => {
+            doc.remove(id);
+        }
+        (Some(id), Some(kind)) => {
+            if let Some(l) = doc.layer_mut(id) {
+                set_tag(l, *b"kFld", kind);
+            }
+        }
+        (None, Some(kind)) => {
+            let mut l = Layer::new("Poster background", LayerContent::Fill(Fill::Solid(Color::rgb(0.043, 0.067, 0.094))));
+            set_tag(&mut l, *b"kFld", kind);
+            let id = doc.insert_above(Some(photo), l);
+            doc.shift(id, -1);
+        }
+        (None, None) => {}
+    }
+}
+
+fn measured(doc: &Document, l: &Layer, placed_subject: Option<Rect>) -> Result<Frame> {
+    let surface = l.surface().ok_or_else(|| EngineError::Other("Photo has no rendered pixels".into()))?;
     let canvas = doc.bounds();
-    let img = thumbnail(surface, canvas);
-    let subject = subject_box(&img);
-    Ok(Areas { subject: project(subject, &img, canvas), free: project(quiet_block(&img, subject), &img, canvas) })
+    let field = field_below(doc, l.id).and_then(|l| tag(l, b"kFld"));
+    let photo = if field.is_some() { surface.content_bounds().intersect(&canvas) } else { canvas };
+    let img = thumbnail(surface, photo);
+    let subject = placed_subject.unwrap_or_else(|| project(subject_box(&img), &img, photo)).intersect(&canvas);
+    let (layout, free, tagline) = match field {
+        Some("side") => ("band", Rect::new(photo.x1, 0, canvas.x1, canvas.y1), None),
+        Some(_) => ("band", Rect::new(0, photo.y1, canvas.x1, canvas.y1), Some(Rect::new(0, 0, canvas.x1, photo.y0))),
+        None => {
+            let gap = canvas.width().min(canvas.height()).div_ceil(25) as i32;
+            let preview = Affine { m: [img.w as f64 / f64::from(canvas.width()), 0., 0., img.h as f64 / f64::from(canvas.height()), 0., 0.] };
+            let obstacle = if subject.is_empty() { subject } else { placement::mapped(subject.inflate(gap), preview) };
+            ("full-bleed", project(quiet_block(&img, obstacle), &img, canvas), None)
+        }
+    };
+    let layout = if tag(l, b"kFrm") == Some("minimal") { "minimal" } else { layout };
+    Ok(Frame { layout, subject, free, tagline })
+}
+
+pub(crate) fn areas(doc: &Document) -> Result<Frame> {
+    let layer = photo_layer(doc)?;
+    // Analyze the same original source as reframe. Analyzing a cropped cache can select a
+    // different subject, especially on a busy background. For freely distorted or unavailable
+    // sources, measure the actual visible rendering instead.
+    let subject = match &layer.content {
+        LayerContent::Smart(sm)
+            if sm.perspective.is_none()
+                && sm.warp.is_none()
+                && matches!(sm.transform.m, [a, 0., 0., d, _, _] if a > 0. && d > 0.)
+                && tag(layer, b"kFrm").is_some() =>
+        {
+            object_layer_cmds::embedded_source_bytes(&doc.metadata, &sm.source)
+                .and_then(|(name, bytes)| object_layer_cmds::source_image(&name, &bytes, doc.pixel_format()).ok())
+                .map(|img| placement::mapped(source_subject(&img.surface, img.bounds), sm.transform))
+        }
+        _ => None,
+    };
+    measured(doc, layer, subject)
+}
+
+fn source_subject(surface: &Surface, source: Rect) -> Rect {
+    let preview = thumbnail(surface, source);
+    project(subject_box(&preview), &preview, source)
 }
 
 pub(crate) fn cover(surface: &Surface, source: Rect, target: Size) -> Result<Affine> {
-    let img = thumbnail(surface, source);
-    let subject = project(subject_box(&img), &img, source);
-    let sw = f64::from(source.width());
-    let sh = f64::from(source.height());
-    let tw = f64::from(target.width);
-    let th = f64::from(target.height);
-    let k = (tw / sw).max(th / sh);
-    // Object-layer caches include off-canvas pixels. Reject pathological panoramas before resampling.
-    if !k.is_finite() || (sw * k).ceil() * (sh * k).ceil() > 64.0 * 1024.0 * 1024.0 {
-        return Err(EngineError::Other("Cover placement exceeds the 64 megapixel resampling budget".into()));
-    }
-    let focus = if subject.is_empty() { source } else { subject };
-    let offset = |lo, hi, source: f64, target: f64| {
-        (target / 2.0 - (f64::from(lo) + f64::from(hi)) * 0.5 * k).round().clamp((target - source * k).min(0.0), 0.0)
+    placement::cover(source, target, source_subject(surface, source))
+}
+
+// Keep raster photos at native resolution for future reflow. Only embed when their placement changes.
+fn embedded_raster(doc: &Document, l: &Layer, surface: &Surface, bounds: Rect) -> Result<ObjectLayer> {
+    let mut source = Document::new(&l.name, bounds.size(), doc.mode, doc.depth);
+    source.icc_profile.clone_from(&doc.icc_profile);
+    source.resolution_dpi = doc.resolution_dpi;
+    source.color_table.clone_from(&doc.color_table);
+    let local = kition_photo_algo::resample::translate_surface(surface, -bounds.x0, -bounds.y0);
+    source.layers.push(Layer::new(&l.name, LayerContent::Raster(local)));
+    let bytes = Arc::new(object_layer_cmds::encode_source(&source)?);
+    Ok(ObjectLayer::new(SmartSource::Embedded { file_name: format!("{}.kphoto", l.name), bytes }, Affine::IDENTITY, None))
+}
+
+fn apply(doc: &mut Document, id: LayerId, requested: &str, size_changed: bool, allow_preview: bool) -> Result<(Frame, f64)> {
+    let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
+    let embedded;
+    let (surface, bounds) = match &l.content {
+        LayerContent::Smart(sm) => {
+            let Some((name, bytes)) = object_layer_cmds::embedded_source_bytes(&doc.metadata, &sm.source) else {
+                // Typography can use the saved placement of an offline linked photo.
+                if allow_preview && sm.cache.is_some() {
+                    let mut frame = measured(doc, l, None)?;
+                    match requested {
+                        "auto" => {}
+                        "minimal" => frame.layout = "minimal",
+                        "full-bleed"
+                            if frame.layout == "full-bleed"
+                                && doc.bounds().inflate(-(doc.size.width.min(doc.size.height).div_ceil(25) as i32)).contains_rect(&frame.subject) => {
+                        }
+                        "band" if frame.layout == "band" => {}
+                        _ => return Err(EngineError::Other("Embed the linked photo to change its framing.".into())),
+                    }
+                    return Ok((frame, sm.transform.m[0]));
+                }
+                return Err(EngineError::Other("Reframing requires an embedded source".into()));
+            };
+            embedded = object_layer_cmds::source_image(&name, &bytes, doc.pixel_format())?;
+            (embedded.surface.as_ref(), embedded.bounds)
+        }
+        LayerContent::Raster(s) => (s, s.content_bounds()),
+        _ => return Err(EngineError::Other("Reframing requires a photo layer".into())),
     };
-    Ok(Affine { m: [k, 0.0, 0.0, k, offset(focus.x0, focus.x1, sw, tw), offset(focus.y0, focus.y1, sh, th)] })
+    if bounds.is_empty() {
+        return Err(EngineError::Other("The photo contains no pixels".into()));
+    }
+    let subject = source_subject(surface, bounds);
+    let subject = if subject.is_empty() { subject } else { subject.translate(-bounds.x0, -bounds.y0) };
+    let placement = placement::choose(Rect::from_size(bounds.size()), doc.size, subject, requested)?;
+    let transform = placement.transform;
+    let obj = match &l.content {
+        LayerContent::Smart(sm)
+            if sm.transform != transform || sm.warp.is_some() || sm.perspective.is_some() || sm.cache.is_none() || size_changed =>
+        {
+            Some(sm.clone())
+        }
+        LayerContent::Raster(s) if transform != Affine::translate(f64::from(bounds.x0), f64::from(bounds.y0)) => {
+            Some(embedded_raster(doc, l, s, bounds)?)
+        }
+        _ => None,
+    };
+    if let Some(mut sm) = obj {
+        commands::check_pixels_unlocked(doc, id)?;
+        sm.transform = transform;
+        sm.warp = None;
+        sm.perspective = None;
+        sm.cache = object_layer_cmds::render(doc, &sm)?;
+        doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.content = LayerContent::Smart(sm);
+    }
+    let side = placement::side_field(bounds.size(), doc.size);
+    update_field(doc, id, placement.band.then_some(if side { "side" } else { "horizontal" }));
+    let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+    set_tag(l, *b"kFrm", requested);
+    Ok((measured(doc, doc.layer(id).ok_or(EngineError::NoLayer(id))?, Some(placement::mapped(subject, transform)))?, transform.m[0]))
+}
+
+pub(crate) fn prepare(doc: &mut Document, layout: Option<&str>) -> Result<Frame> {
+    let photo = photo_layer(doc)?;
+    let id = photo.id;
+    let requested = layout.or_else(|| tag(photo, b"kFrm")).unwrap_or("auto").to_string();
+    apply(doc, id, &requested, false, true).map(|(frame, _)| frame)
 }
 
 pub(crate) fn reframe(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let id = if p.get("layer").is_some() {
-        commands::layer_param(s, p)?
-    } else {
-        photo_layer(&d.doc).ok_or_else(|| EngineError::Other("Place a photo first".into()))?.id
-    };
+    let id = if p.get("layer").is_some() { commands::layer_param(s, p)? } else { photo_layer(&d.doc)?.id };
     commands::check_pixels_unlocked(&d.doc, id)?;
-    let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    let LayerContent::Smart(sm) = &l.content else { return Err(EngineError::Other("Reframing requires an embedded photo".into())) };
-    let (name, bytes) = object_layer_cmds::embedded_source_bytes(&d.doc.metadata, &sm.source)
-        .ok_or_else(|| EngineError::Other("Reframing requires an embedded source".into()))?;
     let mut size = d.doc.size;
     if let Some(aspect) = p.get("aspect") {
         let (w, h) = match aspect.as_str() {
@@ -135,18 +225,13 @@ pub(crate) fn reframe(s: &mut Session, p: &Value) -> Result<Value> {
         };
         size.height = (f64::from(size.width) * f64::from(h) / f64::from(w)).round().max(1.0) as u32;
     }
-    let img = object_layer_cmds::source_image(&name, &bytes, d.doc.pixel_format())?;
-    let mut framed: ObjectLayer = sm.clone();
-    framed.transform = cover(&img.surface, img.bounds, size)?;
-    framed.perspective = None;
-    framed.warp = None;
-    framed.cache = object_layer_cmds::render(&d.doc, &framed)?;
-    let scale = framed.transform.m[0];
+    let requested =
+        p.get("layout").map(|v| v.as_str().ok_or_else(|| EngineError::Other("layout must be a string".into()))).transpose()?.unwrap_or("auto");
     s.edit("Reframe photo", |doc, _| {
+        let size_changed = doc.size != size;
         doc.size = size;
-        doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.content = LayerContent::Smart(framed);
-        Ok(())
-    })?;
-    let a = areas(&s.active().ok_or(EngineError::NoDocument)?.doc)?;
-    Ok(json!({"layer":id.0,"width":size.width,"height":size.height,"scale":scale*100.0,"subject":xywh(a.subject),"free":xywh(a.free)}))
+        let (a, scale) = apply(doc, id, requested, size_changed, false)?;
+        Ok(json!({"layer":id.0,"width":size.width,"height":size.height,"scale":scale*100.0,
+            "layout":a.layout,"subject":xywh(a.subject),"free":xywh(a.free),"tagline":a.tagline.map(xywh)}))
+    })
 }

@@ -1185,11 +1185,19 @@ fn build() -> Vec<CommandSpec> {
         "Compose Poster Typography",
         [],
         None,
-        r#"{"title":str?,"subtitle":str?,"tagline":str?,"credits":str?,"date":str?,"style":str?,"emphasis":number?}"#,
+        r#"{"title":str?,"subtitle":str?,"tagline":str?,"credits":str?,"date":str?,"style":str?,"emphasis":number?,"layout":"band|full-bleed|minimal"?}"#,
         has_doc,
         crate::poster_layout::layout
     ));
-    v.push(cmd!("image.reframe", "Reframe Photo", [], None, r#"{"layer":id?,"aspect":str?}"#, has_doc, crate::poster_frame::reframe));
+    v.push(cmd!(
+        "image.reframe",
+        "Reframe Photo",
+        [],
+        None,
+        r#"{"layer":id?,"aspect":str?,"layout":"band|full-bleed|minimal"?}"#,
+        has_doc,
+        crate::poster_frame::reframe
+    ));
     v.extend(crate::type_extra_cmds::specs());
     v.extend(crate::type_styles_cmds::specs());
     v.extend(crate::type_spell_cmds::specs());

@@ -7,7 +7,12 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_photo_kit',
     documentClass: 'PhotoDocument',
-    // The web build embeds no CJK face (build-engine.sh copies this one from kition-fonts).
-    fonts: [new URL('./fonts/DroidSansFallbackFull.ttf', document.baseURI).href],
+    // Layout measures poster type during the agent command, before a type layer
+    // exists that could trigger the document's on-demand font loader.
+    fonts: [
+      './fonts/DroidSansFallbackFull.ttf',
+      './fonts/smiley-sans/SmileySans-Oblique.otf',
+      './fonts/noto-sans-sc/NotoSansSC-Regular.otf',
+    ].map((file) => new URL(file, document.baseURI).href),
   }
 }
