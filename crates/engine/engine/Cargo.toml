@@ -39,6 +39,10 @@ kition-photo-codecs = { workspace = true }
 kdm-model = { path = "../../kdm/kdm-model" }
 flate2 = { workspace = true }
 
+# The page's clock, for when a comment is written (WebAssembly has no system clock).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+
 [dev-dependencies]
 kition-photo-affinity = { workspace = true, features = ["synth"] }
 # Synthetic raw camera files for the open tests.

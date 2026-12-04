@@ -1163,7 +1163,7 @@ fn analysis_info(s: &mut Session, _p: &Value) -> Result<Value> {
         "scale": scale_json(&m.scale),
         "ruler": m.ruler.map(|r| json!({"start": r.start, "end": r.end, "protractor": r.protractor, "info": ruler_info(&r, &m.scale)})),
         "count": count_json(&d),
-        "notes": d.notes.len(),
+        "comments": d.comments.len(),
         "logRows": s.analysis.log.len(),
     }))
 }

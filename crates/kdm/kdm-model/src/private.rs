@@ -1,5 +1,5 @@
 //! Each person's own view of a document, which the replica does not hold: whether a group is
-//! expanded in the Layers panel, whether a note's popup is open, the timeline's playhead, and
+//! expanded in the Layers panel, the timeline's playhead, and
 //! which layer comp was applied last (with the Last Document State it saved). A read of the
 //! replica keeps the view's own; a fresh read starts them as a new document would.
 
@@ -39,15 +39,6 @@ pub(crate) fn carry(previous: &Document, document: &mut Document) {
     let mut expanded = HashMap::new();
     groups(&previous.layers, &mut expanded, 0);
     set_groups(&mut document.layers, &|id| expanded.get(&id).copied(), 0);
-    for (index, note) in document.notes.iter_mut().enumerate() {
-        let before = match &note.key {
-            Some(key) => previous.notes.iter().find(|other| other.key.as_ref() == Some(key)),
-            None => previous.notes.get(index).filter(|other| other.key.is_none()),
-        };
-        if let Some(before) = before {
-            note.open = before.open;
-        }
-    }
     if let (Some(timeline), Some(before)) = (document.timeline.as_mut(), previous.timeline.as_ref()) {
         timeline.current = before.current.min(timeline.duration.saturating_sub(1));
     }
@@ -61,9 +52,6 @@ pub(crate) fn shared(document: &Document) -> Document {
     let mut document = document.clone();
     document.name = String::new();
     set_groups(&mut document.layers, &|_| Some(true), 0);
-    for note in &mut document.notes {
-        note.open = false;
-    }
     if let Some(timeline) = document.timeline.as_mut() {
         timeline.current = 0;
     }

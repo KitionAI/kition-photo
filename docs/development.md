@@ -166,7 +166,7 @@ KITION_FONTS_DIR="$PWD/../kition-fonts" cargo test --workspace
   content-addressed by the SHA-256 of the bytes they hold, which is how the replica names its blobs
   too: each tile is stored once, for the manifest and the replica alike.
 
-A person's view of the image (selection, quick mask, collapsed groups, open notes, playhead, last
+A person's view of the image (selection, quick mask, collapsed groups, playhead, last
 applied comp) is kept by the host's `view-state` store, never in the file
 (`format/src/view_state.rs`).
 

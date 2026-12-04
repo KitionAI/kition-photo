@@ -1,8 +1,8 @@
-//! Object lists (`Image.notes`, `Image.comps`, `Image.paths`, `Image.patterns`, `Layer.styles`,
+//! Object lists (`Image.comps`, `Image.paths`, `Image.patterns`, `Layer.styles`,
 //! `Layer.frames`): each item is an object of its own, so concurrent edits of different items,
 //! and concurrent inserts, all survive a merge.
 //!
-//! An item is matched to its object by an identity: its key (a note's, a path's, a pattern's id, a
+//! An item is matched to its object by an identity: its key (a path’s or a pattern’s id, a
 //! comp's number), or its position when it has none (`#<index>`). [`sync`] makes the list hold
 //! exactly the items given, in their order, editing the objects whose items persist, creating
 //! the new ones and deleting the ones gone.

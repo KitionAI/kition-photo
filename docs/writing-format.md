@@ -36,6 +36,7 @@ Commands by namespace (the part of the id before the first dot):
 | `cloneSource` | 5 | 4 | 5 | `cloneSource.list`, `cloneSource.select`, `cloneSource.set` |
 | `color` | 1 | 1 | 1 | `color.profileMismatch` |
 | `command` | 1 | 0 | 1 | `command.list` |
+| `comment` | 7 | 6 | 7 | `comment.list`, `comment.add`, `comment.reply` |
 | `count` | 7 | 7 | 7 | `count.add`, `count.remove`, `count.move` |
 | `edit` | 78 | 46 | 78 | `edit.undo`, `edit.redo`, `edit.fill` |
 | `file` | 59 | 32 | 59 | `file.new`, `file.close`, `file.inspect` |
@@ -47,7 +48,6 @@ Commands by namespace (the part of the id before the first dot):
 | `layer` | 198 | 182 | 198 | `layer.new.layer`, `layer.new.group`, `layer.groupLayers` |
 | `layerComp` | 13 | 12 | 13 | `layerComp.new`, `layerComp.update`, `layerComp.apply` |
 | `measurementLog` | 3 | 2 | 3 | `measurementLog.list`, `measurementLog.delete`, `measurementLog.export` |
-| `note` | 4 | 3 | 4 | `note.add`, `note.set`, `note.delete` |
 | `paint` | 25 | 25 | 25 | `paint.stroke`, `paint.setSymmetry`, `paint.symmetryFromPath` |
 | `path` | 19 | 17 | 19 | `path.list`, `path.info`, `path.set` |
 | `pattern` | 10 | 8 | 10 | `pattern.list`, `pattern.rename`, `pattern.delete` |
@@ -177,7 +177,7 @@ What `photo_inspect` reports for a new document made at that size (generated fro
   },
   "mode": "Rgb",
   "name": "Untitled photo.psd",
-  "notes": [],
+  "comments": [],
   "quickMask": false,
   "resolution": 72,
   "revision": 1,

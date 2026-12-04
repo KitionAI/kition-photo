@@ -8,7 +8,7 @@
 //! document's KDM replica names its blobs by, so the file holds each tile once.
 //!
 //! The manifest holds the image's content, never one person's view of it: no selection, no
-//! quick mask, no group's expanded state, no open note, no timeline playhead, no last applied
+//! quick mask, no group’s expanded state, no timeline playhead, no last applied
 //! layer comp, no document handle and no title (the file's name is its title). Those are kept
 //! apart, per person ([`crate::view_state`]).
 
@@ -87,9 +87,9 @@ pub struct DocM {
     /// Image › Analysis: measurement scale, count groups, ruler.
     #[serde(default)]
     pub measurement: kition_photo_doc::Measurement,
-    /// Note tool annotations (`open` is always false: an open popup is each person's).
+    /// The comment threads on the image.
     #[serde(default)]
-    pub notes: Vec<kition_photo_doc::Note>,
+    pub comments: Vec<kition_photo_doc::CommentThread>,
     /// Character and paragraph styles.
     #[serde(default)]
     pub text_styles: kition_photo_doc::TextStyles,

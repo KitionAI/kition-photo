@@ -32,7 +32,7 @@ pub const FILES: &[FileParam] = &[
     FileParam::folder("file.export.artboardsToFiles", "dir"),
     FileParam::create("file.export.artboardsToPdf", "path", &["pdf"]),
     FileParam::create("measurementLog.export", "path", &["csv"]),
-    FileParam::read("file.import.notes", "path", &["psd", "psb", "kphoto"]),
+    FileParam::read("file.import.comments", "path", &["psd", "psb", "kphoto"]),
     FileParam::folder("file.export.saveForWebLegacy", "dir"),
     FileParam::create("file.export.saveForWebLegacy", "path", &[]),
     FileParam::folder("file.generate.imageAssets", "dir"),

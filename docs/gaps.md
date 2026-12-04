@@ -10,7 +10,7 @@ land work, then this list. The comparison with the target application is in
 ## Features not done
 
 - `photo.file.documents` (P1, partial): Create, open as, close, revert and save a copy of documents. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
-- `photo.file.place` (P1, partial): Place embedded and linked files; import notes, video frames and data sets. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
+- `photo.file.place` (P1, partial): Place embedded and linked files; import comments, video frames and data sets. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.file.export` (P1, partial): Export layers, artboards, comps, paths and images, and image assets. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.file.print` (P1, partial): Print, print one copy and file properties. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.file.automate` (P1, partial): Automate, scripts, actions and background jobs. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
@@ -53,10 +53,10 @@ land work, then this list. The comparison with the target application is in
 - `photo.view.guides` (P1, partial): Guides, guide layouts and slices. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.app.preferences` (P2, partial): Preferences, keyboard shortcuts, menus, toolbar, preset migration and plug-ins. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `photo.assets.presets` (P2, partial): Brush, gradient, pattern, style, shape, tool and document presets. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
-- `photo.notes.annotate` (P2, partial): Notes. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 
 ## Differences on working features
 
+- `photo.review.comments`: A PSD note holds no replies: a thread saved as a PSD keeps its replies as paragraphs of its one note's text, and opens again as one comment. A pin is not dragged to another point (comment.move does it); pins on one spot step aside rather than gather into a count.
 - `photo.layer.basics`: PSD stores opacity and fill in one byte each; a reopened file numbers its layers afresh.
 - `photo.type.point-text`: EngineData stores numbers with five decimals; a run without a PostScript name gets the one its family and weight give.
 - `photo.layer.object-layer-basics`: A reopened placed layer is linked to the uuid of the file the PSD carries for it, embedded or not; it should show as embedded.

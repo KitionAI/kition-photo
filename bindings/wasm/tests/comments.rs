@@ -1,0 +1,200 @@
+//! Comment threads on an image (KitModel M23, KitCommon CM-C; cases `photo.review.comments/*`):
+//! a thread at a point of the image or about a layer, replies, edits by the author only, resolve,
+//! move, delete; a thread about a deleted layer is `orphaned` until an undo brings the layer back;
+//! a comment is written as its caller; the threads are kept in the saved `.kphoto`, and a PSD keeps
+//! them as its notes (`Anno`) and opens them as threads again; the frame learns the commands'
+//! parameters from their schemas.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+
+use kition_kit::KitDocument;
+use kition_photo_engine::Origin;
+use kition_photo_kit::PhotoDocument;
+use serde_json::{Value, json};
+
+fn image() -> PhotoDocument {
+    PhotoDocument::create("Review.kphoto", 200, 120).unwrap()
+}
+
+fn run(doc: &mut PhotoDocument, command: &str, params: Value) -> Value {
+    doc.execute(command, params.clone()).unwrap_or_else(|error| panic!("{command} {params}: {error}"))
+}
+
+fn threads(doc: &mut PhotoDocument) -> Vec<Value> {
+    run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().clone()
+}
+
+fn bodies(thread: &Value) -> Vec<String> {
+    thread["comments"].as_array().unwrap().iter().map(|comment| comment["body"].as_str().unwrap().to_owned()).collect()
+}
+
+/// A new layer and its object id.
+fn layer(doc: &mut PhotoDocument, name: &str) -> (u64, String) {
+    let id = run(doc, "layer.new.layer", json!({ "name": name }))["layer"].as_u64().unwrap();
+    let object = doc.layer_object_ids()[id.to_string()].as_str().unwrap().to_owned();
+    (id, object)
+}
+
+#[test]
+fn a_thread_on_the_image_takes_replies_edits_resolve_move_and_delete() {
+    let mut doc = image();
+    let layers = doc.inspect().unwrap()["layers"].clone();
+    let added = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "point": [40, 30], "label": "Sky" }, "body": "Too bright?", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z" }),
+    );
+    let thread = added["thread"].as_str().unwrap().to_owned();
+    let first = added["comment"].as_str().unwrap().to_owned();
+    let listed = threads(&mut doc);
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["id"], json!(thread));
+    assert_eq!(listed[0]["anchor"], json!({ "ids": ["image"], "point": { "x": 40.0, "y": 30.0 }, "label": "Sky" }));
+    assert_eq!(listed[0]["resolved"], false);
+    assert_eq!(
+        listed[0]["comments"][0],
+        json!({ "id": first, "author": "person:ann", "name": "Ann", "body": "Too bright?", "created": "2026-12-03T09:00:00Z" })
+    );
+
+    let second =
+        run(&mut doc, "comment.reply", json!({ "id": thread, "body": "A little.", "author": "person:bob" }))["comment"].as_str().unwrap().to_owned();
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Too bright?", "A little."]);
+    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": first, "body": "Is the sky too bright?", "author": "person:ann" }));
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Is the sky too bright?", "A little."]);
+    run(&mut doc, "comment.resolve", json!({ "id": thread }));
+    assert_eq!(threads(&mut doc)[0]["resolved"], true);
+    assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"], json!([]));
+    run(&mut doc, "comment.resolve", json!({ "id": thread, "resolved": false }));
+    run(&mut doc, "comment.move", json!({ "id": thread, "anchor": { "point": { "x": 150, "y": 90 } } }));
+    assert_eq!(threads(&mut doc)[0]["anchor"]["point"], json!({ "x": 150.0, "y": 90.0 }));
+
+    run(&mut doc, "comment.delete", json!({ "id": thread, "comment": second }));
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Is the sky too bright?"]);
+    run(&mut doc, "comment.delete", json!({ "id": thread }));
+    assert!(threads(&mut doc).is_empty());
+    assert!(doc.execute("comment.reply", json!({ "id": thread, "body": "Late" })).is_err());
+    // The image was never touched.
+    assert_eq!(doc.inspect().unwrap()["layers"], layers);
+}
+
+#[test]
+fn a_thread_about_a_layer_is_orphaned_when_the_layer_goes() {
+    let mut doc = image();
+    let (id, object) = layer(&mut doc, "Sky");
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [10, 10] }, "body": "Warmer" }))["thread"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(threads(&mut doc)[0].get("orphaned").is_none());
+    run(&mut doc, "layer.delete", json!({ "layer": id }));
+    let gone = threads(&mut doc);
+    assert_eq!(gone[0]["id"], json!(thread));
+    assert_eq!(gone[0]["orphaned"], true, "{gone:?}");
+    // Undo brings the layer back, and the thread is about it again.
+    assert!(doc.undo().unwrap().0);
+    assert!(threads(&mut doc)[0].get("orphaned").is_none());
+    // A layer that is not there, or another place than the image, is refused.
+    assert!(doc.execute("comment.add", json!({ "anchor": { "ids": ["missing"], "point": [1, 1] }, "body": "?" })).is_err());
+    assert!(doc.execute("comment.add", json!({ "anchor": { "page": "p", "point": [1, 1] }, "body": "?" })).is_err());
+    assert!(doc.execute("comment.add", json!({ "anchor": { "point": [1, 1] }, "body": "  " })).is_err());
+    assert_eq!(threads(&mut doc).len(), 1, "the refused calls wrote nothing");
+}
+
+#[test]
+fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
+    let mut doc = image();
+    let carol = Origin::person("person:carol");
+    let added = doc.execute_as("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "From Carol" }), &carol).unwrap();
+    let thread = added["thread"].as_str().unwrap().to_owned();
+    let first = added["comment"].as_str().unwrap().to_owned();
+    assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], "person:carol");
+    let error = doc.execute_as("comment.reply", json!({ "id": thread, "body": "As Dave", "author": "person:dave" }), &carol).unwrap_err();
+    assert!(error.contains("caller"), "{error}");
+    let dave = Origin::person("person:dave");
+    let error = doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Dave's words" }), &dave).unwrap_err();
+    assert!(error.contains("only its author"), "{error}");
+    doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Carol's words" }), &carol).unwrap();
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Carol's words"]);
+    let agent = Origin::agent("agent:helper");
+    doc.execute_as("comment.reply", json!({ "id": thread, "body": "Noted" }), &agent).unwrap();
+    assert_eq!(threads(&mut doc)[0]["comments"][1]["author"], "agent:helper");
+}
+
+#[test]
+fn threads_are_saved_with_the_image_and_undone_as_one_step() {
+    let mut doc = image();
+    run(&mut doc, "comment.add", json!({ "anchor": { "point": [20, 20] }, "body": "Keep me", "created": "2026-12-03T10:00:00Z" }));
+    let listed = threads(&mut doc);
+    let mut reopened = PhotoDocument::open("Review.kphoto", &doc.save(None).unwrap()).unwrap();
+    assert_eq!(threads(&mut reopened), listed, "the saved image keeps its threads, ids and all");
+    assert!(doc.undo().unwrap().0);
+    assert!(threads(&mut doc).is_empty());
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["Keep me"]);
+}
+
+/// The data of a PSD's `Anno` block.
+fn anno_of(bytes: &[u8]) -> Vec<u8> {
+    let at = bytes.windows(8).position(|w| w == b"8BIMAnno").expect("an Anno block");
+    let len = u32::from_be_bytes(bytes[at + 8..at + 12].try_into().unwrap()) as usize;
+    bytes[at + 12..at + 12 + len].to_vec()
+}
+
+/// A PSD keeps each thread as a note at its point (its first comment, the replies as paragraphs
+/// naming their authors) and opens it as a thread again, under the same id.
+#[test]
+fn a_psd_keeps_threads_as_notes_and_opens_them_as_threads() {
+    let mut doc = PhotoDocument::create("Review.psd", 200, 120).unwrap();
+    let added = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "point": [12, 34] }, "body": "Crop tighter", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z" }),
+    );
+    let thread = added["thread"].as_str().unwrap().to_owned();
+    run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Done", "author": "person:bob", "name": "Bob", "created": "2026-12-03T09:30:00Z" }));
+    run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "point": [100, 60] }, "body": "Second", "author": "person:bob", "name": "Bob", "created": "2026-12-03T11:00:00Z" }),
+    );
+    let bytes = doc.save(Some("Review.psd")).unwrap();
+    let notes = kition_photo_io::annotations_map::parse_anno(&anno_of(&bytes)).unwrap();
+    assert_eq!(notes.len(), 2);
+    assert_eq!((notes[0].author.as_str(), notes[0].text.as_str(), notes[0].position), ("Ann", "Crop tighter\n\nBob: Done", [12.0, 34.0]));
+    assert_eq!(notes[0].modified, "D:20261203090000Z");
+
+    let mut back = PhotoDocument::open("Review.psd", &bytes).unwrap();
+    let read = threads(&mut back);
+    assert_eq!(read.len(), 2);
+    assert_eq!(read[0]["id"], json!(thread), "the thread keeps its id");
+    assert_eq!(read[0]["anchor"]["point"], json!({ "x": 12.0, "y": 34.0 }));
+    assert_eq!(bodies(&read[0]), ["Crop tighter\n\nBob: Done"]);
+    assert_eq!(read[0]["comments"][0]["name"], "Ann");
+    assert_eq!(read[0]["comments"][0]["author"], "person:ann", "the comment is still its author's");
+    assert_eq!(read[0]["comments"][0]["created"], "2026-12-03T09:00:00Z");
+    assert_eq!(bodies(&read[1]), ["Second"]);
+    // Saved again unchanged, the notes are the same bytes.
+    let again = back.save(Some("Review.psd")).unwrap();
+    assert_eq!(anno_of(&again), anno_of(&bytes));
+}
+
+/// The frame passes the host's identity where a comment command's schema takes it (`author`,
+/// `name`), and needs a place for a new thread (`anchor`, required).
+#[test]
+fn the_comment_commands_declare_their_parameters() {
+    let doc = image();
+    let commands = doc.commands();
+    let find = |id: &str| commands.iter().find(|command| command.id == id).unwrap_or_else(|| panic!("{id} is not listed"));
+    for id in ["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"] {
+        assert!(find(id).mutates, "{id} changes the document");
+    }
+    assert!(!find("comment.list").mutates);
+    let add = find("comment.add").schema.clone().unwrap();
+    assert_eq!(add["anchor"]["required"], true);
+    assert_eq!(add["body"]["required"], true);
+    assert!(add.get("author").is_some() && add.get("name").is_some());
+    assert!(find("comment.reply").schema.clone().unwrap().get("author").is_some());
+    assert_eq!(find("comment.reply").objects, ["id"]);
+    assert_eq!(find("comment.edit").objects, ["id", "comment"]);
+    assert!(find("comment.list").output_schema.is_some());
+    assert!(commands.iter().all(|command| !command.id.starts_with("note.")), "no note commands are left");
+}

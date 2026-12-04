@@ -372,7 +372,7 @@ impl PhotoDocument {
             parents.push(id.clone());
         }
         let mut lists = serde_json::Map::new();
-        for field in ["channels", "notes", "comps", "paths", "patterns"] {
+        for field in ["channels", "comps", "paths", "patterns"] {
             let mut entries = Vec::new();
             for id in replica.list(&root, field).map_err(|e| e.to_string())? {
                 entries.push(json!({

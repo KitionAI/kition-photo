@@ -1,11 +1,13 @@
 //! `Image.docState`: document-level state the named schema fields do not cover (patterns, layer
-//! comps, notes, paths, …) survives a round trip through the replica.
+//! comps, comment threads, paths, …) survives a round trip through the replica.
 
 use kdm_model::{Nodes, write_document};
 use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
 use kition_kit::session::{IdMap, KitModel, MemoryBlobs};
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
-use kition_photo_doc::{Color, CompAppearance, CompLayerState, Document, Layer, LayerComp, NamedPath, Note, Path, Pattern, Size, Subpath};
+use kition_photo_doc::{
+    Color, Comment, CommentThread, CompAppearance, CompLayerState, Document, Layer, LayerComp, NamedPath, Path, Pattern, Size, Subpath, ThreadAnchor,
+};
 use kition_photo_geom::Rect;
 
 fn sample_document() -> Document {
@@ -16,7 +18,17 @@ fn sample_document() -> Document {
     pattern_surface.fill_rect(Rect::new(0, 0, 4, 4), &[1.0, 0.0, 0.0, 1.0]);
     doc.patterns.push(Pattern::new("Red", pattern_surface, 4, 4));
 
-    doc.notes.push(Note { author: "Agent".into(), color: Color::rgb(1.0, 1.0, 0.0), text: "Check the horizon".into(), ..Default::default() });
+    let id = || kition_photo_doc::comments::fresh_object_id().unwrap();
+    let first = Comment {
+        id: id(),
+        author: "Agent".into(),
+        name: Some("Helper".into()),
+        body: "Check the horizon".into(),
+        created: "2026-12-03T09:00:00Z".into(),
+    };
+    let mut thread = CommentThread::new(id(), ThreadAnchor::on_image([12.0, 30.0]), first);
+    thread.color = Color::rgb(1.0, 1.0, 0.0);
+    doc.comments.push(thread);
 
     doc.paths.push(NamedPath {
         name: "Outline".into(),
@@ -44,7 +56,7 @@ fn sample_document() -> Document {
 }
 
 #[test]
-fn doc_state_round_trips_patterns_comps_notes_and_paths() {
+fn doc_state_round_trips_patterns_comps_comments_and_paths() {
     let document = sample_document();
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
@@ -63,9 +75,7 @@ fn doc_state_round_trips_patterns_comps_notes_and_paths() {
     assert_eq!(loaded.patterns[0].width, 4);
     assert_eq!(loaded.patterns[0].surface.read_region(Rect::new(0, 0, 4, 4)), document.patterns[0].surface.read_region(Rect::new(0, 0, 4, 4)));
 
-    assert_eq!(loaded.notes.len(), 1);
-    assert_eq!(loaded.notes[0].author, "Agent");
-    assert_eq!(loaded.notes[0].text, "Check the horizon");
+    assert_eq!(loaded.comments, document.comments);
 
     assert_eq!(loaded.paths.len(), 1);
     assert_eq!(loaded.paths[0].name, "Outline");

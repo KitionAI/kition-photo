@@ -125,7 +125,7 @@ test('fills, crop, eyedropper, notes, and type send their options', () => {
   assert.deepEqual(toolParams('Crop', withPatch({ deleteCropped: false })), { deleteCroppedPixels: false })
   assert.deepEqual(toolParams('Eyedropper', defaults), { size: 'point', sampleLayer: 'all' })
   assert.deepEqual(toolParams('Eyedropper', withPatch({ sampleSize: '5' })).size, 5)
-  assert.deepEqual(toolParams('Note', withPatch({ noteAuthor: 'QA' })), { author: 'QA', color: '#ffff82' })
+  assert.deepEqual(toolParams('Note', withPatch({ noteColor: '#ff0000' })), { color: '#ff0000' })
   // Upstream's rule: font, style, size, and alignment (and the colour) only; the rest of new type's
   // style comes from Type › Save Default Type Styles.
   assert.deepEqual(toolParams('Type', withPatch({ fontSize: 24, textAlign: 'center' })), { font: 'Inter', fontStyle: 'Regular', size: 24, align: 'center', antialias: 'sharp' })
@@ -168,7 +168,7 @@ test('crop ratios: presets, the original, typed numbers', () => {
 
 test('stored options merge: unknown keys dropped, numbers clamped, invalid and missing values at their defaults', () => {
   const merged = mergeOptions({
-    values: { size: 80000, opacity: 'half', hardness: Number.NaN, legacy: true, mode: 'multiply', gradientMode: 'no-such-mode', cropRatio: '3:2', tolerance: -4, noteColor: 'red', noteAuthor: 'x'.repeat(500) },
+    values: { size: 80000, opacity: 'half', hardness: Number.NaN, legacy: true, mode: 'multiply', gradientMode: 'no-such-mode', cropRatio: '3:2', tolerance: -4, noteColor: 'red', font: 'x'.repeat(500) },
     smoothing: { Brush: 30, Pencil: 'none', Dodge: 50 },
     Brush: { size: 12 },
   })
@@ -180,7 +180,7 @@ test('stored options merge: unknown keys dropped, numbers clamped, invalid and m
   assert.equal(merged.values.gradientMode, 'normal')
   assert.equal(merged.values.cropRatio, '3:2')
   assert.equal(merged.values.noteColor, '#ffff82')
-  assert.equal(merged.values.noteAuthor.length, 200)
+  assert.equal(merged.values.font.length, 200)
   assert.equal('legacy' in merged.values, false)
   assert.deepEqual(merged.smoothing, { Brush: 30, Pencil: 10, Eraser: 10 })
   assert.deepEqual(Object.keys(merged), ['values', 'smoothing'])

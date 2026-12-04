@@ -12,9 +12,13 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
     const NONE: [&str; 0] = [];
     let one = |premise: Premise| Some(Under { premises: vec![premise], ..Default::default() });
     match command {
-        // A comp, a saved path and a note are items of the image's lists, addressed by id, name
-        // or index: the premise is the item the address named at basis, followed through the
-        // image's `~compContents`, `~pathContents` and `~noteContents` ([`resource_covered`]).
+        // A comp and a saved path are items of the image's lists, addressed by id or name: the
+        // premise is the item the address named at basis, followed through the image's
+        // `~compContents` and `~pathContents` ([`resource_covered`]).
+        // A comment command writes only comment threads, never the image: an anchor's layers
+        // must be there, and a thread command holds what of the thread (and the comment) it
+        // reads or writes.
+        "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => Some(thread_under(command, p)),
         "layerComp.rename" => {
             p.get("comp")?;
             Some(contents_under(&["~compContents"], NONE.to_vec()))
@@ -26,10 +30,6 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
             }
             // The clipping path follows the rename.
             Some(contents_under(&["~pathContents"], vec!["docState.clipping_path"]))
-        }
-        "note.set" => {
-            p.get("index")?.as_u64()?;
-            Some(contents_under(&["~noteContents"], NONE.to_vec()))
         }
         "view.moveGuide" => {
             p.get("index")?.as_u64()?;
@@ -152,19 +152,12 @@ pub(crate) fn resource_covered(
     })
 }
 
-/// The place an address command (`note.set`, `layerComp.rename`, `path.rename`,
+/// The place an address command (`layerComp.rename`, `path.rename`,
 /// `view.moveGuide`) names, told from the image's stored lists now (`contents`: the derived
 /// contents by name, and `guides`, the guides as a list per axis).
 pub(crate) fn address_covered(command: &str, p: &Value, asks: &[CoveredAsk], contents: &Value) -> Option<CoveredAt> {
     let index = || p.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok());
     match command {
-        "note.set" => {
-            let mut assigned: Vec<&str> = ["text", "author", "color"].into_iter().filter(|field| p.get(*field).is_some()).collect();
-            if p.get("x").is_some() || p.get("y").is_some() {
-                assigned.extend(["position", "popup"]);
-            }
-            resource_covered(&Address::Index(index()?), "key", &assigned, "~noteContents", asks, contents.get("noteContents")?)
-        }
         "layerComp.rename" => {
             let comp = p.get("comp")?;
             let address = if comp.is_u64() { Address::Member("id", comp) } else { Address::Member("name", comp) };
@@ -198,13 +191,46 @@ pub(crate) fn address_covered(command: &str, p: &Value, asks: &[CoveredAsk], con
     }
 }
 
-/// The answer when others changed nothing of the image (only objects it does not hold, a note
+/// The answer when others changed nothing of the image (only objects it does not hold, a thread
 /// they made): the place is as it was, and none of what was asked is in it.
 fn image_untouched(asks: &[CoveredAsk]) -> CoveredAt {
     CoveredAt {
         under: vec![json!(crate::place::IMAGE)],
         covered: asks.iter().map(|a| Covered { id: a.id.clone(), covered: Some(false), ..Default::default() }).collect(),
     }
+}
+
+/// What a comment command holds: the layers its anchor names (they must be there; nothing of them
+/// is read), and of its thread: a reply the thread being there, a resolve its `resolved`, a move
+/// its `anchor` (and the note's `popup`, which travels with it), an edit the thread's list and the
+/// comment's author and text, a delete of one comment the list and the comment whole, a delete of
+/// the thread the thread whole. None moves: no position is read.
+fn thread_under(command: &str, p: &Value) -> Under {
+    const NONE: [&str; 0] = [];
+    let on = |id: &str| Premise::on(json!(id)).positions(NONE);
+    let mut premises: Vec<Premise> = p
+        .get("anchor")
+        .and_then(|anchor| anchor.get("ids"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|id| *id != crate::place::IMAGE)
+        .map(|id| on(id).fields(NONE))
+        .collect();
+    if let Some(thread) = p.get("id").and_then(Value::as_str) {
+        let comment = p.get("comment").and_then(Value::as_str);
+        match (command, comment) {
+            ("comment.reply", _) => premises.push(on(thread).fields(NONE)),
+            ("comment.resolve", _) => premises.push(on(thread).fields(["resolved"])),
+            ("comment.move", _) => premises.push(on(thread).fields(["anchor", "popup"])),
+            ("comment.edit", Some(comment)) => premises.extend([on(thread).fields(["comments"]), on(comment).fields(["author", "body"])]),
+            ("comment.delete", Some(comment)) => premises.extend([on(thread).fields(["comments"]), on(comment)]),
+            ("comment.delete", None) => premises.push(on(thread)),
+            _ => {}
+        }
+    }
+    Under { premises, ..Default::default() }
 }
 
 pub(crate) fn alpha_address(value: &Value) -> bool {

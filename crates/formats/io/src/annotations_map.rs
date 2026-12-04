@@ -1,6 +1,6 @@
-//! Notes and Image › Analysis data ⇄ PSD.
+//! Comment threads and Image › Analysis data ⇄ PSD.
 //!
-//! * Notes: the global additional-info block `Anno` ("Annotations (Photoshop 6.0)" in the Adobe
+//! * Comment threads as notes: the global additional-info block `Anno` ("Annotations (Photoshop 6.0)" in the Adobe
 //!   PSD spec): `u16` major version 2, `u16` minor version 1, `u32` count, then per annotation a
 //!   `u32` length (including itself), type `txtA` (text) or `sndA` (sound), open flag `u8`,
 //!   flags `u8`, optional blocks `u16`, icon rect and popup rect (four `i32` each: top, left,
@@ -9,6 +9,10 @@
 //!   `txtC`/`sndM`, `u32` size and the data. Text is UTF-16BE with a byte-order mark, lines
 //!   separated by CR. Layout checked against `corpus/psd/ag-psd/read-write/annotations`.
 //!   Sound annotations are not modelled; they are carried over verbatim when notes are rewritten.
+//!   A text note opens as a comment thread of one comment at the note's icon corner (its author's
+//!   name as the comment's author and name, its date as `created`, its colour and popup kept with
+//!   the thread); a thread is written as one note: its first comment, each reply after it as a
+//!   paragraph `<name>: <text>` (a note holds no replies), dated when it was opened.
 //! * Measurement scale: image resource 1074 (a version-16 descriptor). The key names
 //!   (`pixelLength`, `logicalLength`, `logicalUnits`) follow the scripting names for the
 //!   measurement scale; no sample file was available, so parsing is lenient and the raw resource
@@ -18,7 +22,8 @@
 
 use std::sync::Arc;
 
-use kition_photo_doc::{Color, Document, MeasurementScale, Note};
+use kition_photo_doc::comments::{DEFAULT_THREAD_COLOR, ThreadAnchor, fresh_object_id};
+use kition_photo_doc::{Color, Comment, CommentThread, Document, MeasurementScale};
 use kition_photo_psd::descriptor::{Descriptor, Value, VersionedDescriptor};
 
 pub const MEASUREMENT_SCALE: u16 = 1074;
@@ -119,9 +124,39 @@ fn encode_text(s: &str) -> Vec<u8> {
     out
 }
 
+/// One text note of an `Anno` block, as the file stores it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Annotation {
+    pub author: String,
+    pub color: Color,
+    pub text: String,
+    /// Icon position (top-left, document pixels).
+    pub position: [f64; 2],
+    /// Popup rectangle [left, top, right, bottom] (document pixels); all zero for the default.
+    pub popup: [f64; 4],
+    /// Popup shown open.
+    pub open: bool,
+    /// Modification date as PDF date text (`D:YYYYMMDDhhmmss…`); empty when unknown.
+    pub modified: String,
+}
+
+impl Default for Annotation {
+    fn default() -> Self {
+        Self {
+            author: String::new(),
+            color: DEFAULT_THREAD_COLOR,
+            text: String::new(),
+            position: [0.0, 0.0],
+            popup: [0.0; 4],
+            open: false,
+            modified: String::new(),
+        }
+    }
+}
+
 /// One parsed `Anno` entry: a note, or a raw entry we keep (sound annotations).
 enum Entry {
-    Text(Note),
+    Text(Annotation),
     Raw(Vec<u8>),
 }
 
@@ -154,8 +189,7 @@ fn parse_entries(data: &[u8]) -> Option<Vec<Entry>> {
         let _key = r.take(4)?;
         let n = r.u32()? as usize;
         let text = decode_text(r.take(n)?);
-        out.push(Entry::Text(Note {
-            key: None,
+        out.push(Entry::Text(Annotation {
             author,
             color: color_from(space, c),
             text,
@@ -170,11 +204,11 @@ fn parse_entries(data: &[u8]) -> Option<Vec<Entry>> {
 }
 
 /// Notes in an `Anno` block (None when it doesn't parse).
-pub fn parse_anno(data: &[u8]) -> Option<Vec<Note>> {
+pub fn parse_anno(data: &[u8]) -> Option<Vec<Annotation>> {
     Some(parse_entries(data)?.into_iter().filter_map(|e| if let Entry::Text(n) = e { Some(n) } else { None }).collect())
 }
 
-fn write_note(n: &Note) -> Vec<u8> {
+fn write_note(n: &Annotation) -> Vec<u8> {
     let mut b = Vec::new();
     b.extend_from_slice(b"txtA");
     b.push(u8::from(n.open));
@@ -211,7 +245,7 @@ fn write_note(n: &Note) -> Vec<u8> {
 }
 
 /// An `Anno` block holding `notes` (plus raw sound entries carried over).
-pub fn write_anno(notes: &[Note], raw_extra: &[Vec<u8>]) -> Vec<u8> {
+pub fn write_anno(notes: &[Annotation], raw_extra: &[Vec<u8>]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(&2u16.to_be_bytes());
     out.extend_from_slice(&1u16.to_be_bytes());
@@ -225,9 +259,162 @@ pub fn write_anno(notes: &[Note], raw_extra: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-/// The document's notes from its raw global blocks (empty when there is no `Anno` block).
-pub fn notes_from_blocks(doc: &Document) -> Vec<Note> {
-    doc.metadata.psd_global_blocks.iter().find(|(_, k, _)| *k == ANNO).and_then(|(_, _, d)| parse_anno(d)).unwrap_or_default()
+/// The date a PDF date text names (`D:YYYYMMDDHHmmSS` with an optional `Z` or `+HH'mm'` offset,
+/// trailing parts optional), as ISO 8601 UTC to the second; empty when it is not one.
+pub fn iso_of_pdf_date(text: &str) -> String {
+    let body = text.strip_prefix("D:").unwrap_or(text);
+    let digits: String = body.chars().take_while(char::is_ascii_digit).collect();
+    if digits.len() < 4 || digits.len() > 14 || !digits.len().is_multiple_of(2) {
+        return String::new();
+    }
+    let part = |at: usize, default: i64| digits.get(at..at + 2).and_then(|d| d.parse::<i64>().ok()).unwrap_or(default);
+    let Ok(year) = digits[..4].parse::<i64>() else { return String::new() };
+    let (month, day, hour, minute, second) = (part(4, 1), part(6, 1), part(8, 0), part(10, 0), part(12, 0));
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 || second > 59 {
+        return String::new();
+    }
+    let rest = &body[digits.len()..];
+    let offset = match rest.chars().next() {
+        Some(sign @ ('+' | '-')) => {
+            let numbers: Vec<i64> = rest[1..].split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()).filter_map(|n| n.parse().ok()).collect();
+            let minutes = numbers.first().copied().unwrap_or(0) * 60 + numbers.get(1).copied().unwrap_or(0);
+            if sign == '+' { minutes } else { -minutes }
+        }
+        _ => 0,
+    };
+    let seconds = days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second - offset * 60;
+    iso(seconds)
+}
+
+/// The PDF date text a note stores for an ISO 8601 UTC time (`D:YYYYMMDDHHmmSSZ`); empty for one
+/// that is not one.
+pub fn pdf_date_of_iso(text: &str) -> String {
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    if digits.len() < 14 || !text.ends_with('Z') {
+        return String::new();
+    }
+    format!("D:{}Z", &digits[..14])
+}
+
+/// Days from 1970-01-01 to a civil date (Howard Hinnant's algorithm).
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let yoe = year - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// `seconds` after 1970-01-01T00:00Z as `YYYY-MM-DDTHH:MM:SSZ`.
+fn iso(seconds: i64) -> String {
+    let days = seconds.div_euclid(86_400);
+    let of_day = seconds.rem_euclid(86_400);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", of_day / 3600, of_day % 3600 / 60, of_day % 60)
+}
+
+/// The thread a note opens as: one comment by the note's author at its icon corner. `id` gives
+/// each new object its id.
+pub fn thread_of(note: &Annotation, id: &mut impl FnMut() -> String) -> CommentThread {
+    let name = Some(note.author.clone()).filter(|author| !author.trim().is_empty());
+    let first = Comment { id: id(), author: note.author.clone(), name, body: note.text.clone(), created: iso_of_pdf_date(&note.modified) };
+    CommentThread { color: note.color, popup: note.popup, ..CommentThread::new(id(), ThreadAnchor::on_image(note.position), first) }
+}
+
+/// The note a thread is written as (see the module).
+pub fn annotation_of(thread: &CommentThread) -> Annotation {
+    let who = |comment: &Comment| comment.name.clone().filter(|name| !name.trim().is_empty()).unwrap_or_else(|| comment.author.clone());
+    let mut text = String::new();
+    for (index, comment) in thread.comments.iter().enumerate() {
+        if index == 0 {
+            text.push_str(&comment.body);
+        } else {
+            text.push_str(&format!("\n\n{}: {}", who(comment), comment.body));
+        }
+    }
+    Annotation {
+        author: thread.comments.first().map(who).unwrap_or_default(),
+        color: thread.color,
+        text,
+        position: thread.anchor.point,
+        popup: thread.popup,
+        open: false,
+        modified: pdf_date_of_iso(thread.opened()),
+    }
+}
+
+/// New ids for the objects of threads read from a file: random, else counted from `anno-`.
+fn file_ids() -> impl FnMut() -> String {
+    let mut counted = 0usize;
+    move || {
+        fresh_object_id().unwrap_or_else(|| {
+            counted += 1;
+            format!("anno-{counted}")
+        })
+    }
+}
+
+/// The document's comment threads from its raw global blocks' `Anno` (empty when there is none),
+/// in the block's order (the importer sorts them once their ids are known).
+pub fn threads_from_blocks(doc: &Document) -> Vec<CommentThread> {
+    let notes = doc.metadata.psd_global_blocks.iter().find(|(_, k, _)| *k == ANNO).and_then(|(_, _, d)| parse_anno(d)).unwrap_or_default();
+    let mut ids = file_ids();
+    notes.iter().map(|note| thread_of(note, &mut ids)).collect()
+}
+
+/// What of a note is compared to tell whether it is still a thread's (stored precision; the colour
+/// apart, see [`same_color`]).
+fn note_key(n: &Annotation) -> (String, String, [u64; 2], [u64; 4], String) {
+    (n.author.clone(), n.text.clone(), n.position.map(f64::to_bits), n.popup.map(f64::to_bits), iso_of_pdf_date(&n.modified))
+}
+
+fn same_color(a: &Annotation, b: &Annotation) -> bool {
+    a.color.to_rgb().iter().zip(b.color.to_rgb()).all(|(p, q)| (p - q).abs() < 1.0 / 512.0)
+}
+
+/// What of a thread a note cannot hold: its id, and its first comment's id and author (a
+/// principal; the note keeps only a name).
+pub(crate) type WrittenIds = (Option<String>, Option<String>, Option<String>);
+
+/// For each text note of the written `Anno` block `data`, what of the thread of `doc` it was
+/// written from the note cannot hold (`None`s for a note no thread wrote), so a reader gives the
+/// threads their ids and their first comments' authors back.
+pub(crate) fn written_ids(doc: &Document, data: &[u8]) -> Vec<WrittenIds> {
+    let Some(notes) = parse_anno(data) else { return Vec::new() };
+    // Each thread as the block stores it.
+    let stored: Vec<Option<Annotation>> =
+        doc.comments.iter().map(|thread| parse_anno(&write_anno(&[annotation_of(thread)], &[])).and_then(|mut n| n.pop())).collect();
+    let mut used = vec![false; doc.comments.len()];
+    notes
+        .iter()
+        .map(|note| {
+            let found = stored
+                .iter()
+                .enumerate()
+                .position(|(i, s)| !used[i] && s.as_ref().is_some_and(|s| note_key(s) == note_key(note) && same_color(s, note)));
+            found.map_or((None, None, None), |i| {
+                used[i] = true;
+                let thread = &doc.comments[i];
+                let first = thread.comments.first();
+                (Some(thread.id.clone()), first.map(|c| c.id.clone()), first.map(|c| c.author.clone()))
+            })
+        })
+        .collect()
+}
+
+/// [`threads_from_blocks`] for notes another file holds (File › Import › Comments): new ids.
+pub fn threads_of_notes(notes: &[Annotation]) -> Vec<CommentThread> {
+    let mut ids = file_ids();
+    notes.iter().map(|note| thread_of(note, &mut ids)).collect()
 }
 
 /// Whether the document holds an `Anno` block that doesn't parse (its notes can't be shown).
@@ -235,32 +422,34 @@ pub fn anno_unreadable(doc: &Document) -> bool {
     doc.metadata.psd_global_blocks.iter().find(|(_, k, _)| *k == ANNO).is_some_and(|(_, _, d)| parse_entries(d).is_none())
 }
 
-/// Global blocks to write: the raw `Anno` block while it still describes `doc.notes` (or doesn't
-/// parse and no note was added), else a regenerated one in its place (appended when new, dropped
-/// when the last note is deleted).
+/// Global blocks to write: the raw `Anno` block while it still describes `doc.comments` (or
+/// doesn't parse and no thread was added), else a regenerated one in its place (appended when new,
+/// dropped when the last thread is deleted).
 pub fn export_blocks(doc: &Document, mut blocks: Vec<kition_photo_doc::PsdGlobalBlock>) -> Vec<kition_photo_doc::PsdGlobalBlock> {
     let at = blocks.iter().position(|(_, k, _)| *k == ANNO);
     let raw = at.map(|i| blocks[i].2.clone());
     let entries = raw.as_deref().and_then(|d| parse_entries(d));
-    let parsed: Option<Vec<Note>> =
+    let parsed: Option<Vec<Annotation>> =
         entries.as_ref().map(|e| e.iter().filter_map(|e| if let Entry::Text(n) = e { Some(n.clone()) } else { None }).collect());
+    let notes: Vec<Annotation> = doc.comments.iter().map(annotation_of).collect();
     // Compare in stored precision (colours are 16-bit, positions whole pixels, empty popups get a
-    // default rectangle).
-    let want = parse_anno(&write_anno(&doc.notes, &[]));
-    let same = |a: &[Note], b: &[Note]| {
-        a.len() == b.len()
-            && a.iter().zip(b).all(|(x, y)| {
-                let (cx, cy) = (x.color.to_rgb(), y.color.to_rgb());
-                Note { color: y.color, ..x.clone() } == *y && cx.iter().zip(cy).all(|(p, q)| (p - q).abs() < 1.0 / 512.0)
-            })
+    // default rectangle, dates as the times they name), in any order, whether a popup shows open
+    // aside (that is each person's own).
+    let want = parse_anno(&write_anno(&notes, &[]));
+    let same = |a: &[Annotation], b: &[Annotation]| {
+        let mut left: Vec<&Annotation> = a.iter().collect();
+        let mut right: Vec<&Annotation> = b.iter().collect();
+        left.sort_by_key(|n| note_key(n));
+        right.sort_by_key(|n| note_key(n));
+        left.len() == right.len() && left.iter().zip(&right).all(|(x, y)| note_key(x) == note_key(y) && same_color(x, y))
     };
-    // With no notes, a block we can't read is kept as is: it isn't "the last note deleted", and
+    // With no threads, a block we can't read is kept as is: it isn't "the last thread deleted", and
     // dropping it would delete the annotations it holds.
-    if parsed.as_deref().zip(want.as_deref()).is_some_and(|(p, w)| same(p, w)) || (entries.is_none() && doc.notes.is_empty()) {
+    if parsed.as_deref().zip(want.as_deref()).is_some_and(|(p, w)| same(p, w)) || (entries.is_none() && doc.comments.is_empty()) {
         return blocks;
     }
     let extra: Vec<Vec<u8>> = entries.unwrap_or_default().into_iter().filter_map(|e| if let Entry::Raw(r) = e { Some(r) } else { None }).collect();
-    let fresh = (!doc.notes.is_empty() || !extra.is_empty()).then(|| Arc::new(write_anno(&doc.notes, &extra)));
+    let fresh = (!notes.is_empty() || !extra.is_empty()).then(|| Arc::new(write_anno(&notes, &extra)));
     match (at, fresh) {
         (Some(i), Some(f)) => blocks[i].2 = f,
         (Some(i), None) => {
@@ -389,18 +578,24 @@ mod tests {
         assert_eq!(&again[8..], &raw[8..n0]);
     }
 
+    /// A thread of one comment by `author` saying `text` at `position`.
+    fn thread(author: &str, text: &str, position: [f64; 2]) -> CommentThread {
+        let note = Annotation { author: author.into(), text: text.into(), position, ..Default::default() };
+        threads_of_notes(&[note]).remove(0)
+    }
+
     #[test]
     fn export_blocks_keeps_replaces_and_drops() {
         let mut d = Document::new("n", kition_photo_doc::Size::new(10, 10), kition_photo_doc::ColorMode::Rgb, kition_photo_doc::SampleType::U8);
         assert!(export_blocks(&d, vec![]).is_empty());
-        d.notes.push(Note { text: "héllo ✓".into(), author: "me".into(), position: [3.0, 4.0], ..Default::default() });
+        d.comments.push(thread("me", "héllo ✓", [3.0, 4.0]));
         let out = export_blocks(&d, vec![]);
         assert_eq!(out.len(), 1);
         assert_eq!(parse_anno(&out[0].2).unwrap()[0].text, "héllo ✓");
         // Unchanged → the very same bytes.
         d.metadata.psd_global_blocks = out.clone();
         assert!(Arc::ptr_eq(&export_blocks(&d, out.clone())[0].2, &out[0].2));
-        d.notes.clear();
+        d.comments.clear();
         assert!(export_blocks(&d, out).is_empty());
         assert!(parse_anno(&[0, 2, 0, 1, 0, 0, 0, 9]).is_none());
     }
@@ -411,17 +606,57 @@ mod tests {
         let mut d = Document::new("n", kition_photo_doc::Size::new(10, 10), kition_photo_doc::ColorMode::Rgb, kition_photo_doc::SampleType::U8);
         let bad: Vec<kition_photo_doc::PsdGlobalBlock> = vec![(*b"8BIM", ANNO, Arc::new(vec![0, 2, 0, 1, 0, 0, 0, 9]))];
         d.metadata.psd_global_blocks = bad.clone();
-        assert!(anno_unreadable(&d) && notes_from_blocks(&d).is_empty());
+        assert!(anno_unreadable(&d) && threads_from_blocks(&d).is_empty());
         let out = export_blocks(&d, bad.clone());
         assert_eq!(out.len(), 1);
         assert!(Arc::ptr_eq(&out[0].2, &bad[0].2));
-        // A note added by the user still writes a fresh block in its place.
-        d.notes.push(Note { text: "new".into(), ..Default::default() });
+        // A thread added by the user still writes a fresh block in its place.
+        d.comments.push(thread("", "new", [0.0, 0.0]));
         let out = export_blocks(&d, bad);
         assert_eq!(parse_anno(&out[0].2).unwrap()[0].text, "new");
         // A readable block is not reported.
         d.metadata.psd_global_blocks = out;
         assert!(!anno_unreadable(&d));
+    }
+
+    #[test]
+    fn a_thread_is_one_note_and_a_note_one_thread() {
+        let note = Annotation {
+            author: "Ann".into(),
+            text: "Fix this".into(),
+            position: [12.0, 30.0],
+            popup: [32.0, 50.0, 272.0, 190.0],
+            modified: "D:20210521231029+01'00'".into(),
+            ..Default::default()
+        };
+        let mut ids = (0..).map(|n| format!("id-{n}"));
+        let mut thread = thread_of(&note, &mut || ids.next().unwrap());
+        assert_eq!(thread.anchor, ThreadAnchor::on_image([12.0, 30.0]));
+        assert_eq!(thread.popup, note.popup);
+        let first = &thread.comments[0];
+        assert_eq!((first.author.as_str(), first.name.as_deref(), first.body.as_str()), ("Ann", Some("Ann"), "Fix this"));
+        // The note's local time, in UTC.
+        assert_eq!(first.created, "2021-05-21T22:10:29Z");
+        let back = annotation_of(&thread);
+        assert_eq!((back.author.as_str(), back.text.as_str(), back.position, back.popup), ("Ann", "Fix this", [12.0, 30.0], note.popup));
+        assert_eq!(back.modified, "D:20210521221029Z");
+        assert_eq!(iso_of_pdf_date(&back.modified), first.created);
+        // A reply is written after the first comment, as a paragraph naming its author.
+        thread.comments.push(Comment {
+            id: "r".into(),
+            author: "person:bob".into(),
+            name: Some("Bob".into()),
+            body: "Done.".into(),
+            created: "2026-12-03T09:00:00Z".into(),
+        });
+        assert_eq!(annotation_of(&thread).text, "Fix this\n\nBob: Done.");
+        // Dates a file may hold.
+        assert_eq!(iso_of_pdf_date("D:2026"), "2026-01-01T00:00:00Z");
+        assert_eq!(iso_of_pdf_date("D:20261203090000Z"), "2026-12-03T09:00:00Z");
+        assert_eq!(iso_of_pdf_date("D:20260101003000-02'30'"), "2026-01-01T03:00:00Z");
+        assert_eq!(iso_of_pdf_date(""), "");
+        assert_eq!(iso_of_pdf_date("yesterday"), "");
+        assert_eq!(pdf_date_of_iso(""), "");
     }
 
     #[test]

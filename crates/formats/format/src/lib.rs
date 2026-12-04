@@ -24,7 +24,7 @@
 //! version).
 //!
 //! **Content only.** Neither the manifest nor the replica holds one person's view (the
-//! selection, the quick mask, expanded groups, open notes, the timeline's playhead, the last
+//! selection, the quick mask, expanded groups, the timeline's playhead, the last
 //! applied layer comp), the document's handle or its title, so two people who open the same file
 //! and save it write the same bytes; [`view_state`] keeps a person's view apart, for the host's
 //! `view-state` store. Nor does the file hold a thumbnail or a flattened preview: it is not a

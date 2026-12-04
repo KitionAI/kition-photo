@@ -752,18 +752,11 @@ impl PhotoDocument {
         }
         // The image's stored lists as their items' identities and the members a call addressing
         // one assigns or reads (a pattern's pixels by digest).
-        for name in ["noteContents", "compContents", "pathContents", "patternContents"] {
+        for name in ["compContents", "pathContents", "patternContents"] {
             if !((ids.is_empty() || ids.iter().any(|id| id == IMAGE)) && (names.is_empty() || names.iter().any(|wanted| wanted == name))) {
                 continue;
             }
             let value = match name {
-                "noteContents" => json!(
-                    st.doc
-                        .notes
-                        .iter()
-                        .map(|n| json!({ "key": n.key, "author": n.author, "color": n.color, "text": n.text, "position": n.position, "popup": n.popup, "modified": n.modified }))
-                        .collect::<Vec<_>>()
-                ),
                 "compContents" => json!(st.doc.layer_comps.iter().map(|c| json!({ "id": c.id, "name": c.name, "comment": c.comment })).collect::<Vec<_>>()),
                 "pathContents" => json!(st.doc.paths.iter().map(|p| json!({ "key": p.key, "name": p.name })).collect::<Vec<_>>()),
                 _ => json!(

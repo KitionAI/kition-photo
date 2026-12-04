@@ -17,6 +17,7 @@ import {
   type FrameTab,
   type HostConnection,
   type KitViewState,
+  type CommentsOptions,
   type KitCanvasHandle,
   type KitCanvasView,
   type KitPointer,
@@ -28,6 +29,7 @@ import {
 } from '@kition/sdk/editor'
 import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
+import { CommentPins } from './CommentPins'
 import { PhotoAssets, assetBundle, type AssetStore } from './assets'
 import { copyFormat, copyPath } from './io/copyFormat'
 import { TileArrivals } from './panels/tileArrivals'
@@ -168,10 +170,19 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // cancelled one's step is taken away when it ends (`io/busy.ts`).
   const busy = useMemo(() => new Busy(), [])
   const titleOf = useRef<(command: string) => string>((command) => command)
+  // A thread the Note tool started (its point, and the colour its PSD note gets): the frame's New
+  // Comment writes it as `comment.add` at that point, which then takes the colour.
+  const noteThread = useRef<{ x: number; y: number; color: string } | null>(null)
   const photoRun = useRef(photoSession)
   photoRun.current = photoSession
   const runSession = useCallback((...args: Parameters<typeof photoSession.run>) => {
     commandSequence.current += 1
+    const note = noteThread.current
+    const at = (args[1]?.anchor as { point?: { x?: number; y?: number } } | undefined)?.point
+    if (args[0] === 'comment.add' && note && at?.x === note.x && at?.y === note.y) {
+      noteThread.current = null
+      args[1] = { ...args[1], color: note.color }
+    }
     const [id, params] = args
     // A dialog shows its own progress (its preview), and History's own steps are not ones to cancel.
     const tracked = !document.querySelector('.kui-dialog') && !id.startsWith('history.') && !(typeof params?.coalesce === 'string' && params.coalesce.startsWith('photo-dialog'))
@@ -400,6 +411,32 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const options = optionsFor(optionsState, tool)
   // The canvas tools read the options when they act, so a scrubbed field rebuilds no tool.
   const optionsNow = useRef(options)
+  // The frame's New Comment, for the Note tool (set by CommentPins inside the frame).
+  const commentStart = useRef<(() => void) | null>(null)
+  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`. A new
+  // thread is at the Note tool's click, else at the middle of what the canvas shows of the image;
+  // its pin is the canvas's (CommentPins).
+  const commentOptions = useMemo<CommentsOptions>(
+    () => ({
+      markerVariant: () => 'pin',
+      selectionAnchor: () => {
+        const image = stateNow.current
+        if (!image) return null
+        const note = noteThread.current
+        const shown = view.get()
+        const clamp = (value: number, size: number) => Math.round(Math.min(Math.max(value, 0), Math.max(size - 1, 0)))
+        const point = note
+          ? { x: note.x, y: note.y }
+          : shown
+            ? { x: clamp(shown.x + shown.width / shown.zoom / 2, image.width), y: clamp(shown.y + shown.height / shown.zoom / 2, image.height) }
+            : { x: clamp(image.width / 2, image.width), y: clamp(image.height / 2, image.height) }
+        return { ids: ['image'], point, label: t('comment.point', { x: String(point.x), y: String(point.y) }) }
+      },
+    }),
+    // `stateNow` and `noteThread` are refs, read when a thread starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, view],
+  )
   optionsNow.current = options
   const activeLayer = state?.layers.find((layer) => layer.id === state.activeLayer)
   const quickMask = state?.channels?.quickMask != null
@@ -727,6 +764,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The session's `run` takes a repaint area, which tells the canvas what to redraw; a failed tool
   // command says why. A tool that paints pixels asks first to rasterize a layer that has none.
   const env = useMemo<PhotoToolEnv>(() => ({
+        // The Note tool: a new thread at its click, in the comments panel (CommentPins lends it the
+        // frame's New Comment).
+        comment: (point) => {
+          noteThread.current = { ...point, color: optionsNow.current.noteColor }
+          commentStart.current?.()
+        },
         get options() {
           return optionsNow.current
         },
@@ -1675,6 +1718,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           zoom={zoom}
           zoomControl={ZOOM_CONTROL}
           exportOptions={exportOptions}
+          commentOptions={commentOptions}
           ownKeys={manifest.ui.keys}
           rail={
             <PhotoToolRail active={tool} onChoose={chooseTool} shown={windows.toolbar} keys={toolKeys} onView={(fit) => (fit ? canvas.current?.fit() : canvas.current?.zoomTo(1))}>
@@ -1756,6 +1800,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             >
               {outline != null ? <BrushCursor pointer={canvasPointer} diameter={outline} hardness={toolFields(tool).includes('hardness') ? options.hardness : 100} /> : null}
               {host.init.capabilities.some(c => ['presence','lease','history-authors'].includes(c)) && <PhotoCollaboration info={state} views={view} editing={typeSession} />}
+              <CommentPins views={view} start={commentStart} />
               <TypeEditor session={typeSession} view={view} label={t('type.editing')} onAction={(kind) => void typeAction(kind)} />
               {textDraft ? <TextField key={textDraft.id} draft={textDraft} submitting={textPending} focusOnMount={focusText.current} size={(options.fontSize * (state?.resolution ?? 72)) / 72} font={options.font} fontStyle={options.fontStyle} view={view} color={fg} placeholder={t('typePlaceholder')} label={phrase(textDraft.orientation === 'vertical' ? 'Vertical Type Tool' : 'Horizontal Type Tool')} actions={textActions} onTextChange={(text) => setTextDirty(text.trim().length > 0)} onCommit={placeText} onCancel={cancelText} /> : null}
               {/* The scrollbars: there only while the picture and its margin are longer than the view. */}

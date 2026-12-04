@@ -79,7 +79,8 @@ async function take(kit: LeaseKit, host: HostConnection, scope: string, command:
   const entry: Held = { count: 1, lease: false, ready: Promise.resolve() }
   entry.ready = (async () => {
     const known = leases.heldByOther(scope)
-    const outcome: LeaseOutcome = known ? { granted: false, reason: 'held', holder: known.holder } : await leases.acquire(scope)
+    // A thread is taken with the comment permission, which a person who may only comment has.
+    const outcome: LeaseOutcome = known ? { granted: false, reason: 'held', holder: known.holder } : await leases.acquire(scope, scope.startsWith('thread:') ? { permission: 'comment' } : undefined)
     if (!outcome.granted) {
       kit.refused(host, outcome, false)
       throw refusalError(outcome, command, scope)
@@ -110,7 +111,9 @@ async function drop(kit: LeaseKit, host: HostConnection, table: Map<string, Held
 export async function reserve(kit: LeaseKit, host: HostConnection, doc: Pick<KitEngine, 'invoke'>, command: string, params: Params, info: ScopeInfo, agent?: ScopeAgent): Promise<Hold> {
   const leases = kit.kitLeases(host)
   if (!leases.available) return NOTHING
-  const scene = await sceneOf(doc)
+  // A comment command's scope is its thread: it reads nothing of the image (which a person who may
+  // only comment cannot ask for).
+  const scene = command.startsWith('comment.') ? { root: '', layers: [], lists: {}, active: null, selected: [], frame: 0 } : await sceneOf(doc)
   const planned = scopesFor(scene, command, params, info, agent)
   if (planned === null) {
     const refusal: Refusal = { granted: false, reason: 'unscoped', holder: null }

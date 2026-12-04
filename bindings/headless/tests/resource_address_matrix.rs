@@ -18,7 +18,6 @@ enum Form {
     PathName,
     CompId,
     CompName,
-    NoteIndex,
     SliceId,
     GuideIndex,
 }
@@ -50,7 +49,6 @@ fn fixture() -> Vec<u8> {
         for (command, p) in [
             ("channel.new", json!({"name":format!("C{i}")})),
             ("layerComp.new", json!({"name":format!("C{i}")})),
-            ("note.add", json!({"x":i*24,"y":8,"author":format!("C{i}"),"text":"Before","open":false})),
             ("slice.new", json!({"rect":[i*24,8,16,16],"name":format!("C{i}")})),
             ("view.newGuide", json!({"orientation":"vertical","position":i*24})),
         ] {
@@ -65,7 +63,7 @@ fn fixture() -> Vec<u8> {
 }
 
 fn positional(form: Form) -> bool {
-    matches!(form, Form::ChannelIndex | Form::NoteIndex | Form::GuideIndex)
+    matches!(form, Form::ChannelIndex | Form::GuideIndex)
 }
 
 // The addressed member starts at index 1. Names and ids survive other members' list moves;
@@ -76,8 +74,7 @@ fn necessity(form: Form, change: Change, scope: usize) -> Option<&'static str> {
         return Some("deleted");
     }
     // same-field decision: Same (and the five duplicate Rename cases) assigns the
-    // very field the agent assigns. This includes a note's color on both sides (whether a
-    // note is open is each person's own view, not the note's).
+    // very field the agent assigns.
     if target
         && (change == Change::Same
             || change == Change::Rename && matches!(form, Form::ChannelName | Form::ChannelIndex | Form::PathName | Form::CompId | Form::CompName))
@@ -148,16 +145,6 @@ fn change(doc: &mut Document, form: Form, edit: Change, scope: usize) {
                 _ => structure!(doc.layer_comps, new),
             }
         }
-        Form::NoteIndex => {
-            let mut new = doc.notes[i].clone();
-            new.key = kition_photo_engine::doc::fresh_resource_key();
-            new.author = "Inserted".into();
-            match edit {
-                Change::Same => doc.notes[i].color = kition_photo_engine::doc::Color::rgb(0.0, 1.0, 0.0),
-                Change::Other | Change::Rename => doc.notes[i].text = "Colleague".into(),
-                _ => structure!(doc.notes, new),
-            }
-        }
         Form::SliceId => {
             let mut new = doc.slices.list[i].clone();
             new.id = 99;
@@ -193,11 +180,6 @@ fn indexed_or_identity_cases(form: Form, edit: Change, scope: usize) -> bool {
                 || edit == Change::After && scope != 1
         }
         Form::PathName | Form::CompId | Form::CompName | Form::SliceId => edit == Change::Swap && scope < 2,
-        Form::NoteIndex => {
-            matches!(edit, Change::Other | Change::Rename) && scope == 0
-                || matches!(edit, Change::Delete | Change::Before) && scope == 2
-                || edit == Change::After && scope != 1
-        }
         Form::GuideIndex => matches!(edit, Change::Delete | Change::Before) && scope == 2 || edit == Change::After && scope != 1,
     }
 }
@@ -211,16 +193,13 @@ async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usi
     let mut merges = vec![];
     let mut reasons = vec![];
     let (mut cells, mut applied, mut necessary) = (0, 0, 0);
-    for form in
-        [Form::ChannelName, Form::ChannelIndex, Form::PathName, Form::CompId, Form::CompName, Form::NoteIndex, Form::SliceId, Form::GuideIndex]
-    {
+    for form in [Form::ChannelName, Form::ChannelIndex, Form::PathName, Form::CompId, Form::CompName, Form::SliceId, Form::GuideIndex] {
         let (command, params) = match form {
             Form::ChannelName => ("channel.rename", json!({"channel":"C1","name":"Mine"})),
             Form::ChannelIndex => ("channel.rename", json!({"channel":1,"name":"Mine"})),
             Form::PathName => ("path.rename", json!({"name":"C1","to":"Mine"})),
             Form::CompId => ("layerComp.rename", json!({"comp":engine.layer_comps[1].id,"name":"Mine"})),
             Form::CompName => ("layerComp.rename", json!({"comp":"C1","name":"Mine"})),
-            Form::NoteIndex => ("note.set", json!({"index":1,"color":"#ff0000"})),
             Form::SliceId => ("slice.set", json!({"slice":engine.slices.list[1].id,"url":"Mine"})),
             Form::GuideIndex => ("view.moveGuide", json!({"orientation":"vertical","index":1,"position":32})),
         };
@@ -279,11 +258,14 @@ async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usi
 
 #[tokio::test(flavor = "multi_thread")]
 async fn resource_address_matrix() {
-    assert_eq!(matrix(false).await, (108, 95, 13, 0, 0, 0, 0, 0));
+    // Without the notes addressed by index (comment threads are addressed by id, H8): 9 cells,
+    // 8 applied and 1 refused fewer.
+    assert_eq!(matrix(false).await, (99, 87, 12, 0, 0, 0, 0, 0));
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn resource_array_addresses() {
     // Indexed continuity and resource reasons use persistent member identities.
-    assert_eq!(matrix(true).await, (68, 42, 26, 0, 0, 0, 0, 0));
+    // Without the notes addressed by index (H8): 13 cells, 6 applied and 7 refused fewer.
+    assert_eq!(matrix(true).await, (55, 36, 19, 0, 0, 0, 0, 0));
 }

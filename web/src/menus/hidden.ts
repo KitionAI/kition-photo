@@ -24,7 +24,7 @@ const HIDDEN: Readonly<Record<string, string>> = {
   'file.placeLinked': 'Links a local file that stays on disk.',
   'file.scripts.browse': 'Runs a script from a local file.',
   'file.import.videoFramesToLayers': 'Imports frames from a local video file.',
-  'file.import.notes': 'Imports notes from a local file.',
+  'file.import.comments': 'Imports comments from a local file.',
   'file.import.variableDataSets': 'Imports data sets from a local file.',
   'file.import.wiaSupport': 'Imports from a scanner or camera through the operating system.',
   'file.export.renderVideo': 'Renders a video file to a local folder.',

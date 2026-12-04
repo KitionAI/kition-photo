@@ -279,19 +279,32 @@ fn reading(row: &Row, p: &Value, objects: &BTreeMap<String, Value>) -> Holds {
     out
 }
 
+/// `value` with `$THREAD` and `$COMMENT` as the fixture's thread's and comment's ids.
+fn with_thread(value: &Value, thread: &(String, String)) -> Value {
+    match value {
+        Value::String(text) if text == "$THREAD" => json!(thread.0),
+        Value::String(text) if text == "$COMMENT" => json!(thread.1),
+        Value::Array(items) => Value::Array(items.iter().map(|item| with_thread(item, thread)).collect()),
+        Value::Object(fields) => Value::Object(fields.iter().map(|(key, item)| (key.clone(), with_thread(item, thread))).collect()),
+        _ => value.clone(),
+    }
+}
+
 pub(super) fn compare(doc: &mut PhotoDocument, roles: &[(&str, u64)], rows: &[Row]) {
     let mut exchange = Exchange::new();
     let replica = exchange.replica(doc).unwrap();
     let state = replica.state_json().unwrap();
     let names: BTreeMap<u64, &str> = roles.iter().map(|(r, id)| (*id, *r)).collect();
     let mut objects: BTreeMap<String, Value> = state["objects"].as_object().unwrap().iter().map(|(id, v)| (id.clone(), v.clone())).collect();
-    // Layers by their roles; the image's notes, saved paths, comps and patterns by their tool ids
-    // (`comp:1`), the fixture's one note and one saved path as `$NOTE` and `$PATH`.
+    // Layers by their roles; the image's saved paths, comps and patterns by their tool ids
+    // (`comp:1`), the fixture's one saved path as `$PATH`, its one comment thread and its comment
+    // as `$THREAD` and `$COMMENT`.
     let mut aliases = BTreeMap::<String, String>::new();
     for (id, value) in objects.clone() {
         let text = |field: &str| value.get(field).map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned));
         let tool = match value.get("$type").and_then(Value::as_str) {
-            Some("Note") => text("key").map(|key| (format!("note:{key}"), "$NOTE".to_owned())),
+            Some("CommentThread") => Some((id.clone(), "$THREAD".to_owned())),
+            Some("Comment") => Some((id.clone(), "$COMMENT".to_owned())),
             Some("Path") => text("key").map(|key| (format!("path:{key}"), "$PATH".to_owned())),
             Some("Comp") => text("number").map(|n| (format!("comp:{n}"), format!("comp:{n}"))),
             Some("Pattern") => text("key").map(|key| (format!("pattern:{key}"), format!("pattern:{key}"))),
@@ -313,13 +326,16 @@ pub(super) fn compare(doc: &mut PhotoDocument, roles: &[(&str, u64)], rows: &[Ro
             }
         }
     }
+    // The fixture's thread and its comment, for the rows' `$THREAD` and `$COMMENT`.
+    let listed = doc.execute("comment.list", json!({})).unwrap();
+    let thread = (listed["threads"][0]["id"].as_str().unwrap().to_owned(), listed["threads"][0]["comments"][0]["id"].as_str().unwrap().to_owned());
     let commands = doc.commands();
     let mut totals = BTreeMap::<String, (usize, usize, usize, usize)>::new();
     let mut precision = BTreeMap::<&str, usize>::new();
     let mut details = Vec::new();
     for row in rows {
         let command = commands.iter().find(|c| c.id == row.command).unwrap();
-        let params = with_roles(&serde_json::from_str(row.params).unwrap(), roles);
+        let params = with_thread(&with_roles(&serde_json::from_str(row.params).unwrap(), roles), &thread);
         let (editor, holds) = held(doc, command, &params, &names);
         let mut holds: Holds = holds.into_iter().map(|(id, held)| (aliases.get(&id).cloned().unwrap_or(id), held)).collect();
         let under = doc.under(row.command, &params).unwrap();
@@ -348,22 +364,6 @@ pub(super) fn compare(doc: &mut PhotoDocument, roles: &[(&str, u64)], rows: &[Ro
                 }
                 "path.rename" if under.covers.as_ref().is_some_and(|c| c.fields.iter().any(|f| f == "~pathContents")) => {
                     add(&mut holds, "image", &format!("~pathContents[name={}].name", params["name"]));
-                }
-                "note.set" => {
-                    let index = &params["index"];
-                    for (param, fields) in [
-                        ("text", &["text"][..]),
-                        ("author", &["author"]),
-                        ("color", &["color"]),
-                        ("x", &["position", "popup"]),
-                        ("y", &["position", "popup"]),
-                    ] {
-                        if params.get(param).is_some() {
-                            for field in fields {
-                                add(&mut holds, "image", &format!("~noteContents.{index}.{field}"));
-                            }
-                        }
-                    }
                 }
                 "view.moveGuide" => add(&mut holds, "image", &format!("guides.{}.position", first_vertical_guide(&objects))),
                 _ => {}

@@ -236,9 +236,13 @@
       "state:{objectId}:text_styles",
       "state:{objectId}:slices",
       "state:{objectId}:guides",
+      "thread:{objectId}",
       "*"
     ],
-    "serverValidation": false
+    "serverValidation": false,
+    "comments": {
+      "commands": ["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"]
+    }
   },
   "model": {
     "schema": "crates/kdm/kdm-model/model/schema.json",

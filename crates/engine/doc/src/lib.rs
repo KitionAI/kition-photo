@@ -12,6 +12,7 @@ pub mod adjust;
 pub mod advanced;
 pub mod analysis;
 pub mod blend_if;
+pub mod comments;
 pub mod comps;
 pub mod effects;
 pub mod mode;
@@ -28,8 +29,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use adjust::Adjustment;
 pub use advanced::{AdvancedBlending, Knockout};
-pub use analysis::{CountGroup, Measurement, MeasurementScale, Note, Ruler};
+pub use analysis::{CountGroup, Measurement, MeasurementScale, Ruler};
 pub use blend_if::{BlendIf, BlendRange};
+pub use comments::{Comment, CommentThread, ThreadAnchor};
 pub use comps::{Artboard, ArtboardBackground, CompAppearance, CompLayerState, LayerComp};
 pub use effects::{
     Bevel, BevelContour, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, GlobalLight, Glow, GlowSource, GlowTechnique,
@@ -932,8 +934,9 @@ pub struct Document {
     pub last_document_state: Option<LayerComp>,
     /// Image › Analysis: measurement scale, Count tool groups and the Ruler line.
     pub measurement: Measurement,
-    /// Note tool annotations (PSD `Anno`).
-    pub notes: Vec<Note>,
+    /// Comment threads on the image (the replica's `CommentThread`s; a PSD's notes, `Anno`), in
+    /// the order the replica lists them ([`comments::sort_threads`]).
+    pub comments: Vec<CommentThread>,
     /// Character and paragraph styles (Window › Character Styles / Paragraph Styles).
     pub text_styles: TextStyles,
     /// Web slices (Slice tool, layer-based slices; PSD resource 1050). Auto slices are derived.
@@ -974,7 +977,7 @@ impl Document {
             last_applied_comp: None,
             last_document_state: None,
             measurement: Measurement::default(),
-            notes: Vec::new(),
+            comments: Vec::new(),
             text_styles: TextStyles::default(),
             slices: Slices::default(),
             variables: Variables::default(),

@@ -19,7 +19,8 @@ export function PhotoCollaboration({ info, views, editing }: { info: PhotoInfo |
   const [scene, setScene] = useState<PhotoScene | null>(null)
   useEffect(() => {
     let current = true
-    if (doc) void sceneOf(doc).then(s => { if (current) setScene(s) })
+    // A read-only document (a viewer's, a commenter's) answers no scene: no one's place is drawn.
+    if (doc) void sceneOf(doc).then(s => { if (current) setScene(s) }, () => { if (current) setScene(null) })
     return () => { current = false }
   }, [doc, revision])
   const liveLayers = scene?.layers ?? []

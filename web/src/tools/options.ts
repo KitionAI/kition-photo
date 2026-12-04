@@ -88,8 +88,8 @@ export const DEFAULT_OPTIONS = {
   autoErase: false,
   sampleSize: 'point',
   eyedropperSample: 'all',
-  // Upstream's Note tool (`AnalysisUi`): the author and colour new notes get.
-  noteAuthor: '',
+  // The Note tool: the colour of the note icon a PSD shows its new threads with (the author is
+  // the person writing, as for every comment).
   noteColor: '#ffff82',
 }
 
@@ -246,7 +246,7 @@ export const TOOL_FIELDS: Record<UpstreamToolId, readonly OptionKey[]> = {
   SliceSelect: [],
   Eyedropper: ['sampleSize', 'eyedropperSample'],
   Ruler: [],
-  Note: ['noteAuthor', 'noteColor'],
+  Note: ['noteColor'],
   Count: [],
   SpotHealing: [...TIP, 'spotType', 'sampleAllLayers'],
   Healing: CLONE,
@@ -425,7 +425,7 @@ const PARAMS: Partial<Record<PhotoToolId, (o: ToolOptions) => Record<string, unk
   SmartMove: (o) => ({ mode: o.camMode, structure: o.structure, color: o.colorAdapt, sampleAllLayers: o.sampleAllLayers }),
   Crop: (o) => ({ deleteCroppedPixels: o.deleteCropped }),
   Eyedropper: (o) => ({ size: o.sampleSize === 'point' ? 'point' : Number(o.sampleSize), sampleLayer: o.eyedropperSample }),
-  Note: (o) => ({ author: o.noteAuthor, color: o.noteColor }),
+  Note: (o) => ({ color: o.noteColor }),
   Type: type,
   VerticalType: type,
 }

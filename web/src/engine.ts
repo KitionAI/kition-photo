@@ -1,5 +1,8 @@
 import type { KitModuleManifest } from '@kition/sdk/editor'
 
+/** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
+export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'] as const
+
 /** The engine, from this package's own folder. */
 export function engineManifest(): KitModuleManifest {
   return {
@@ -14,5 +17,6 @@ export function engineManifest(): KitModuleManifest {
       './fonts/smiley-sans/SmileySans-Oblique.otf',
       './fonts/noto-sans-sc/NotoSansSC-Regular.otf',
     ].map((file) => new URL(file, document.baseURI).href),
+    commentCommands: COMMENT_COMMANDS,
   }
 }

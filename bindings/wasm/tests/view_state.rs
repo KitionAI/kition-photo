@@ -1,7 +1,7 @@
 //! A `.kphoto` holds the image's content and nobody's view of it (feature
 //! `photo.file.content-only`, case `same-bytes-across-sessions`; feature `photo.view.state`): two
 //! sessions that open the same file and save it without editing it write the same bytes, the
-//! whole file, whatever each one's selection, quick mask, collapsed groups, open notes and frame;
+//! whole file, whatever each one's selection, quick mask, collapsed groups and frame;
 //! each person's view travels through the host's `view-state` store instead
 //! (`PhotoDocument::view_state`, the editor's `photo.restoreViewState`), and putting it back is no
 //! edit.
@@ -23,7 +23,7 @@ fn host_save(doc: &mut PhotoDocument) -> Vec<u8> {
     doc.save(Some(FILE)).unwrap()
 }
 
-/// A picture with a group, a painted layer, a note and a timeline, saved by its maker with a view
+/// A picture with a group, a painted layer, a comment thread and a timeline, saved by its maker with a view
 /// of their own (the group collapsed); answers the file and the group's id.
 fn picture() -> (Vec<u8>, u64) {
     let mut doc = PhotoDocument::create(FILE, 300, 200).unwrap();
@@ -32,7 +32,7 @@ fn picture() -> (Vec<u8>, u64) {
     doc.execute("select.rect", json!({ "x": 20, "y": 30, "width": 120, "height": 80 })).unwrap();
     doc.execute("edit.fill", json!({ "color": "#c04020" })).unwrap();
     doc.execute("edit.deselectAll", json!({})).unwrap();
-    doc.execute("note.add", json!({ "x": 4, "y": 4, "text": "a note", "open": false })).unwrap();
+    doc.execute("comment.add", json!({ "anchor": { "point": [4, 4] }, "body": "a comment" })).unwrap();
     doc.execute("timeline.add", json!({ "duration": 12 })).unwrap();
     doc.execute("layer.setExpanded", json!({ "layer": group, "expanded": false })).unwrap();
     doc.execute("select.rect", json!({ "x": 1, "y": 1, "width": 9, "height": 9 })).unwrap();
@@ -51,11 +51,10 @@ fn restore(doc: &mut PhotoDocument, view: &[u8]) {
     doc.execute(RESTORE_VIEW_STATE, json!({ "state": state, "bytes": base64::engine::general_purpose::STANDARD.encode(bytes) })).unwrap();
 }
 
-/// A person's own view: a selection, the group expanded again, the note's popup open, frame 5.
+/// A person's own view: a selection, the group expanded again, frame 5.
 fn look_around(doc: &mut PhotoDocument, group: u64) {
     doc.execute("select.rect", json!({ "x": 40, "y": 20, "width": 200, "height": 150, "ellipse": true })).unwrap();
     doc.execute("layer.setExpanded", json!({ "layer": group, "expanded": true })).unwrap();
-    doc.execute("note.set", json!({ "index": 0, "open": true })).unwrap();
     doc.execute("timeline.setFrame", json!({ "frame": 5 })).unwrap();
 }
 

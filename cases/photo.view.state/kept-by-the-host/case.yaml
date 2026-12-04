@@ -2,7 +2,7 @@ format: 1
 id: photo.view.state/kept-by-the-host
 feature: photo.view.state
 intent: >-
-  A person's view of an image (the selection, the quick mask, collapsed groups, open notes, the
+  A person's view of an image (the selection, the quick mask, collapsed groups, the
   timeline's frame, the last applied layer comp and its Last Document State) is kept by the host's
   view-state store, not in the file: the engine answers it (viewState, at most 256 KB of JSON and
   16 MB of bytes, the pixels as compressed tiles; pixels too large are dropped and the rest kept),

@@ -1,7 +1,7 @@
-//! The image's stored resources as object lists: notes (`Image.notes`, the body a text),
-//! layer comps (`Image.comps`), saved paths (`Image.paths`) and patterns (`Image.patterns`).
-//! Each item is an object of its own (see [`crate::lists`]): two people editing two notes, or
-//! adding a path each, both keep their edit.
+//! The image's stored resources as object lists: layer comps (`Image.comps`), saved paths
+//! (`Image.paths`) and patterns (`Image.patterns`), and its comment threads beside them
+//! ([`crate::comments`]). Each item is an object of its own (see [`crate::lists`]): two people
+//! editing two comps, or adding a path each, both keep their edit.
 //!
 //! A comp names layers by their KDM object ids, resolved back through the [`IdMap`]
 //! [`crate::read_document`] builds, so it still names the right layer after a reload mints that
@@ -11,12 +11,12 @@ use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
 use kition_kit::session::{BlobSource, IdMap};
 
 use crate::asset::AssetRef;
-use kition_photo_doc::{Color, CompAppearance, CompLayerState, Document, LayerComp, LayerId, NamedPath, Note, Path, Pattern};
+use kition_photo_doc::{CommentThread, CompAppearance, CompLayerState, Document, LayerComp, LayerId, NamedPath, Path, Pattern};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::doc_state::{EmbeddedSurface, embed_surface, extract_surface};
-use crate::lists::{self, Items, identity, set_if, splice_text, unique};
+use crate::lists::{self, Items, identity, set_if, unique};
 use crate::props::{self, EffectsData};
 use crate::tiles::Sink;
 use crate::{image_id, kdm_err};
@@ -34,62 +34,6 @@ fn string(replica: &Replica, object: &ObjectId, field: &str) -> KdmResult<String
 fn parsed<T: serde::de::DeserializeOwned + Default>(replica: &Replica, object: &ObjectId, field: &str) -> KdmResult<T> {
     let value = replica.get(object, field)?;
     if value.is_null() { Ok(T::default()) } else { serde_json::from_value(value).map_err(kdm_err) }
-}
-
-// ---------- notes ----------
-
-/// A note's register fields (its body is the `text` container).
-fn note_fields(note: &Note) -> KdmResult<Map<String, Value>> {
-    Ok(fields(json!({
-        "key": note.key,
-        "author": note.author,
-        "color": serde_json::to_value(note.color).map_err(kdm_err)?,
-        "position": note.position,
-        "popup": note.popup,
-        "modified": note.modified,
-    })))
-}
-
-struct Notes;
-
-impl Items for Notes {
-    type Item = Note;
-
-    fn create(&mut self, tx: &mut Tx<'_>, note: &Note) -> KdmResult<ObjectId> {
-        let object = tx.create("Note", note_fields(note)?)?;
-        if !note.text.is_empty() {
-            tx.text_insert(&object, "text", 0, &note.text)?;
-        }
-        Ok(object)
-    }
-
-    fn update(&mut self, tx: &mut Tx<'_>, object: &ObjectId, before: &Note, after: &Note) -> KdmResult<bool> {
-        let (old, new) = (note_fields(before)?, note_fields(after)?);
-        let mut wrote = false;
-        for (field, value) in new {
-            if field != "key" {
-                wrote |= set_if(tx, object, &field, old.get(&field).unwrap_or(&Value::Null), value)?;
-            }
-        }
-        wrote |= splice_text(tx, object, "text", &before.text, &after.text)?;
-        Ok(wrote)
-    }
-}
-
-fn read_note(replica: &Replica, object: &ObjectId) -> KdmResult<Note> {
-    let mut note = Note { key: replica.get(object, "key")?.as_str().map(str::to_owned), ..Note::default() };
-    note.author = string(replica, object, "author")?;
-    let color = replica.get(object, "color")?;
-    if !color.is_null() {
-        note.color = serde_json::from_value::<Color>(color).map_err(kdm_err)?;
-    }
-    note.text = replica.text(object, "text")?;
-    note.position = parsed(replica, object, "position")?;
-    note.popup = parsed(replica, object, "popup")?;
-    note.modified = string(replica, object, "modified")?;
-    // Whether its popup is open is each person's own view.
-    note.open = false;
-    Ok(note)
 }
 
 // ---------- layer comps ----------
@@ -295,11 +239,7 @@ fn read_pattern(replica: &Replica, object: &ObjectId, blobs: &dyn BlobSource) ->
     })
 }
 
-// ---------- the four lists ----------
-
-fn note_ids(notes: &[Note]) -> Vec<String> {
-    unique(notes.iter().enumerate().map(|(index, note)| identity(note.key.clone(), index)).collect())
-}
+// ---------- the three lists and the threads ----------
 
 fn comp_ids(comps: &[LayerComp]) -> Vec<String> {
     unique(comps.iter().map(|comp| comp.id.to_string()).collect())
@@ -313,9 +253,9 @@ fn pattern_ids(patterns: &[Pattern]) -> Vec<String> {
     unique(patterns.iter().enumerate().map(|(index, pattern)| identity(Some(pattern.id.clone()), index)).collect())
 }
 
-/// The four lists of one document.
+/// The three lists and the threads of one document.
 struct Lists<'a> {
-    notes: &'a [Note],
+    comments: &'a [CommentThread],
     comps: &'a [LayerComp],
     paths: &'a [NamedPath],
     patterns: &'a [Pattern],
@@ -323,13 +263,13 @@ struct Lists<'a> {
 
 impl<'a> Lists<'a> {
     fn of(document: &'a Document) -> Self {
-        Self { notes: &document.notes, comps: &document.layer_comps, paths: &document.paths, patterns: &document.patterns }
+        Self { comments: &document.comments, comps: &document.layer_comps, paths: &document.paths, patterns: &document.patterns }
     }
 }
 
 /// Writes every resource of a new document. Needs `ids` fully built: comps name layers.
 pub(crate) fn write_all(tx: &mut Tx<'_>, document: &Document, ids: &IdMap<LayerId>, blobs: &mut Sink<'_>) -> KdmResult<()> {
-    let none = Lists { notes: &[], comps: &[], paths: &[], patterns: &[] };
+    let none = Lists { comments: &[], comps: &[], paths: &[], patterns: &[] };
     sync_all(tx, &none, &Lists::of(document), ids, blobs).map(|_| ())
 }
 
@@ -341,10 +281,7 @@ pub(crate) fn write_changes(tx: &mut Tx<'_>, before: &Document, after: &Document
 fn sync_all(tx: &mut Tx<'_>, before: &Lists<'_>, after: &Lists<'_>, ids: &IdMap<LayerId>, blobs: &mut Sink<'_>) -> KdmResult<bool> {
     let image = image_id();
     let mut wrote = false;
-    if before.notes != after.notes {
-        wrote |=
-            lists::sync(tx, &image, "notes", Some("key"), before.notes, &note_ids(before.notes), after.notes, &note_ids(after.notes), &mut Notes)?;
-    }
+    wrote |= crate::comments::write_changes(tx, before.comments, after.comments)?;
     // Comps name layers through `ids`, which the same edit can change (a new layer, a delete):
     // they always take the full comparison when there are any.
     if !before.comps.is_empty() || !after.comps.is_empty() {
@@ -389,12 +326,12 @@ fn sync_all(tx: &mut Tx<'_>, before: &Lists<'_>, after: &Lists<'_>, ids: &IdMap<
     Ok(wrote)
 }
 
-/// Reads the four lists onto `document`. After `ids`: a comp names layers by object id.
+/// Reads the three lists and the threads onto `document`. After `ids`: a comp names layers by object id.
 pub(crate) fn read(replica: &Replica, document: &mut Document, ids: &IdMap<LayerId>, blobs: &dyn BlobSource) -> KdmResult<()> {
     let image = image_id();
     let live =
         |field: &str| -> KdmResult<Vec<ObjectId>> { Ok(replica.list(&image, field)?.into_iter().filter(|object| replica.exists(object)).collect()) };
-    document.notes = live("notes")?.iter().map(|object| read_note(replica, object)).collect::<KdmResult<_>>()?;
+    document.comments = crate::comments::read(replica)?;
     document.layer_comps = live("comps")?.iter().map(|object| read_comp(replica, object, ids, blobs)).collect::<KdmResult<_>>()?;
     document.paths = live("paths")?.iter().map(|object| read_path(replica, object, blobs)).collect::<KdmResult<_>>()?;
     document.patterns = live("patterns")?.iter().map(|object| read_pattern(replica, object, blobs)).collect::<KdmResult<_>>()?;

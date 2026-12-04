@@ -1454,7 +1454,7 @@ fn describe(id: &str) -> &'static str {
         "image.analysis.straightenLayer" => {
             "Rotates the active layer (or, with `crop`, the canvas) so the ruler line becomes level; set the ruler first with image.analysis.rulerTool."
         }
-        "image.analysis.info" => "Answers the measurement scale, ruler readout, count groups, and note and log counts.",
+        "image.analysis.info" => "Answers the measurement scale, ruler readout, count groups, and comment thread and log counts.",
         "count.add" => "Adds a count marker at `x`,`y` px to the active (or `group`) count group, for counting objects.",
         "count.remove" => "Removes count marker `index`, or the marker nearest `x`,`y` within `radius`.",
         "count.move" => "Moves a count marker (by `index` or position) to `to`.",
@@ -1465,11 +1465,22 @@ fn describe(id: &str) -> &'static str {
         "measurementLog.list" => "Answers the Measurement Log rows and columns recorded by image.analysis.recordMeasurements.",
         "measurementLog.delete" => "Deletes Measurement Log `rows` by id, or all rows.",
         "measurementLog.export" => "The Export Measurements command (changes the document); takes `path`, `rows`.",
-        "note.add" => "Adds an annotation note at `x`,`y` px with `text`, `author` and `color`; notes are saved with the document but not rendered.",
-        "note.set" => "Changes note `index`: text, author, color, position or whether it is open.",
-        "note.delete" => "Deletes note `index`, or every note (`all`).",
-        "note.list" => "Answers the document's notes: index, author, text, color, position, open state and modified time.",
-        "file.import.notes" => "The File › Import › Notes command (changes the document); takes `path`.",
+        "comment.list" => {
+            "Lists the comment threads with their comments, resolved state and anchor (a point of the image in pixels, on the image or about layers by object id); a thread whose layers are all gone is `orphaned`. Use it to get the thread ids the other comment commands take."
+        }
+        "comment.add" => {
+            "Starts a comment thread at `anchor.point` [x, y] px of the image (about the layers `anchor.ids` names by object id, the image by default) and answers the thread's and the comment's ids. Comments sit beside the image; a PSD saves them as notes."
+        }
+        "comment.reply" => "Adds a reply to the comment thread `id` and answers the new comment's id.",
+        "comment.edit" => "Changes the text of the comment `comment` of the thread `id`; a comment is changed by its author only.",
+        "comment.resolve" => "Marks the comment thread `id` resolved, or open again with `resolved: false`.",
+        "comment.move" => "Moves the comment thread `id` to another point of the image, or about other layers.",
+        "comment.delete" => {
+            "Deletes the comment `comment` of the thread `id` (deleting its last one removes the thread), or the whole thread without `comment`."
+        }
+        "file.import.comments" => {
+            "The File › Import › Comments command (changes the document): the comment threads, or a PSD's notes, of the file at `path`."
+        }
         "history.goTo" => "Undoes or redoes to History state `state` (0 = oldest) in one command; answers {current}.",
         "history.deleteState" => "Deletes History state `state` (default current) and every later one; answers {states, current}.",
         "history.newDocument" => "Creates a new document from History state `state` (default current); answers {document, name}.",
@@ -1723,7 +1734,7 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"active":{"type":"integer"},"background":{"type":"array","items":{"type":"number"}},"documents":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"dirty":{"type":"boolean"},"height":{"type":"integer"},"index":{"type":"integer"},"name":{"type":"string"},"path":{"type":"string"},"revision":{"type":"integer"},"width":{"type":"integer"}}}},"foreground":{"type":"array","items":{"type":"number"}}}}"#
         }
         "file.inspect" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"activeLayer":{"type":"integer"},"canRedo":{"type":"boolean"},"canUndo":{"type":"boolean"},"channels":{"type":"object","additionalProperties":true,"properties":{"alpha":{"type":"array"},"colors":{"type":"array","items":{"type":"json"}},"composite":{"type":"string"},"compositeVisible":{"type":"boolean"},"layerMaskView":{"type":"json"},"quickMask":{"type":"json"},"target":{"type":"object","additionalProperties":true,"properties":{"kind":{"type":"string"}}}}},"depth":{"type":"integer"},"effectsCollapsed":{"type":"array"},"hasSelection":{"type":"boolean"},"height":{"type":"integer"},"history":{"type":"array","items":{"type":"string"}},"historyIndex":{"type":"integer"},"historyRedo":{"type":"array"},"isolatedLayers":{"type":"array"},"lastAppliedComp":{"type":"json"},"layerComps":{"type":"array"},"layerMaskView":{"type":"json"},"layers":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"blend":{"type":"string"},"bounds":{"type":"json"},"clipped":{"type":"boolean"},"fill":{"type":"number"},"hasMask":{"type":"boolean"},"id":{"type":"integer"},"kind":{"type":"string"},"labelColor":{"type":"string"},"linkGroup":{"type":"json"},"locks":{"type":"json"},"maskEnabled":{"type":"json"},"maskLinked":{"type":"json"},"name":{"type":"string"},"opacity":{"type":"number"},"selected":{"type":"boolean"},"visible":{"type":"boolean"}}}},"measurement":{"type":"object","additionalProperties":true,"properties":{"count":{"type":"integer"},"countGroups":{"type":"integer"},"ruler":{"type":"json"},"scale":{"type":"string"}}},"mode":{"type":"string"},"name":{"type":"string"},"notes":{"type":"array"},"quickMask":{"type":"boolean"},"resolution":{"type":"number"},"revision":{"type":"integer"},"selectedLayers":{"type":"array","items":{"type":"integer"}},"selectionBounds":{"type":"json"},"symmetry":{"type":"json"},"timeline":{"type":"json"},"variables":{"type":"json"},"width":{"type":"integer"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"activeLayer":{"type":"integer"},"canRedo":{"type":"boolean"},"canUndo":{"type":"boolean"},"channels":{"type":"object","additionalProperties":true,"properties":{"alpha":{"type":"array"},"colors":{"type":"array","items":{"type":"json"}},"composite":{"type":"string"},"compositeVisible":{"type":"boolean"},"layerMaskView":{"type":"json"},"quickMask":{"type":"json"},"target":{"type":"object","additionalProperties":true,"properties":{"kind":{"type":"string"}}}}},"depth":{"type":"integer"},"effectsCollapsed":{"type":"array"},"hasSelection":{"type":"boolean"},"height":{"type":"integer"},"history":{"type":"array","items":{"type":"string"}},"historyIndex":{"type":"integer"},"historyRedo":{"type":"array"},"isolatedLayers":{"type":"array"},"lastAppliedComp":{"type":"json"},"layerComps":{"type":"array"},"layerMaskView":{"type":"json"},"layers":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"blend":{"type":"string"},"bounds":{"type":"json"},"clipped":{"type":"boolean"},"fill":{"type":"number"},"hasMask":{"type":"boolean"},"id":{"type":"integer"},"kind":{"type":"string"},"labelColor":{"type":"string"},"linkGroup":{"type":"json"},"locks":{"type":"json"},"maskEnabled":{"type":"json"},"maskLinked":{"type":"json"},"name":{"type":"string"},"opacity":{"type":"number"},"selected":{"type":"boolean"},"visible":{"type":"boolean"}}}},"measurement":{"type":"object","additionalProperties":true,"properties":{"count":{"type":"integer"},"countGroups":{"type":"integer"},"ruler":{"type":"json"},"scale":{"type":"string"}}},"mode":{"type":"string"},"name":{"type":"string"},"comments":{"type":"array"},"quickMask":{"type":"boolean"},"resolution":{"type":"number"},"revision":{"type":"integer"},"selectedLayers":{"type":"array","items":{"type":"integer"}},"selectionBounds":{"type":"json"},"symmetry":{"type":"json"},"timeline":{"type":"json"},"variables":{"type":"json"},"width":{"type":"integer"}}}"#
         }
         "command.list" => {
             r#"{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"enabled":{"type":"boolean"},"id":{"type":"string"},"label":{"type":"string"},"menu":{"type":"array","items":{"type":"string"}},"params":{"type":"string"},"shortcut":{"type":"json"}}}}"#
@@ -1904,10 +1915,12 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"activeGroup":{"type":"integer"},"groups":{"type":"array"},"total":{"type":"integer"}}}"#
         }
         "image.analysis.info" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"count":{"type":"object","additionalProperties":true,"properties":{"activeGroup":{"type":"integer"},"groups":{"type":"array"},"total":{"type":"integer"}}},"logRows":{"type":"integer"},"notes":{"type":"integer"},"ruler":{"type":"json"},"scale":{"type":"object","additionalProperties":true,"properties":{"default":{"type":"boolean"},"factor":{"type":"number"},"logicalLength":{"type":"number"},"pixelLength":{"type":"number"},"text":{"type":"string"},"units":{"type":"string"}}}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"count":{"type":"object","additionalProperties":true,"properties":{"activeGroup":{"type":"integer"},"groups":{"type":"array"},"total":{"type":"integer"}}},"logRows":{"type":"integer"},"comments":{"type":"integer"},"ruler":{"type":"json"},"scale":{"type":"object","additionalProperties":true,"properties":{"default":{"type":"boolean"},"factor":{"type":"number"},"logicalLength":{"type":"number"},"pixelLength":{"type":"number"},"text":{"type":"string"},"units":{"type":"string"}}}}}"#
         }
         "measurementLog.list" => r#"{"type":"object","additionalProperties":true,"properties":{"columns":{"type":"array"},"rows":{"type":"array"}}}"#,
-        "note.list" => r#"{"type":"object","additionalProperties":true,"properties":{"notes":{"type":"array"}}}"#,
+        "comment.list" => {
+            r#"{"type":"object","additionalProperties":false,"properties":{"threads":{"type":"array","required":true,"description":"The threads, oldest first","items":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","required":true,"description":"The thread's id: what the other comment commands take"},"anchor":{"type":"json","required":true,"description":"Where it is: { ids, point: { x, y }, label? }"},"resolved":{"type":"boolean","required":true},"orphaned":{"type":"boolean","description":"true when every layer it names is gone"},"comments":{"type":"array","required":true,"description":"Its comments in order; the first opened it","items":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","required":true},"author":{"type":"string","required":true,"description":"The principal who wrote it, or a file's author name"},"name":{"type":"string","description":"Their display name then"},"body":{"type":"string","required":true},"created":{"type":"string","required":true,"description":"ISO 8601 UTC; empty when a file did not say"}}}}}}}}}"#
+        }
         "view.proofSetup.workingCyanPlate" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"profile":{"type":"string"},"proof":{"type":"string"},"proofColors":{"type":"boolean"}}}"#
         }

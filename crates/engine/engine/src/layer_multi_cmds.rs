@@ -554,7 +554,7 @@ fn doc_pixels_equal(a: &Document, b: &Document) -> bool {
         last_applied_comp: _,
         last_document_state: _,
         measurement: _,
-        notes: _,
+        comments: _,
         text_styles: _,
         slices: _,
         variables: _,

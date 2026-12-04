@@ -2,7 +2,7 @@
 //! Trim and Image Size move everything in the document, not only pixels. Pixels are remapped by
 //! the callers; this module moves the rest: type, shape and object-layer transforms, vector masks,
 //! gradient fill angles, effect reference points, artboards, and document-level paths, guides,
-//! slices, notes and measurement marks. Layer effect angles are left alone (the
+//! slices, comment threads and measurement marks. Layer effect angles are left alone (the
 //! Global Light stays when the canvas rotates).
 
 use std::sync::Arc;
@@ -117,7 +117,7 @@ pub(crate) fn transform_layer_geometry(l: &mut Layer, a: &Affine, content: bool,
     }
 }
 
-/// Document-level geometry: paths, notes, Count/Ruler marks, slices and guides. Guides survive
+/// Document-level geometry: paths, comment threads, Count/Ruler marks, slices and guides. Guides survive
 /// axis-aligned maps (and swap orientation under 90° turns); any other map clears them.
 pub(crate) fn transform_doc_marks(doc: &mut Document, a: &Affine) {
     for p in &mut doc.paths {
@@ -126,9 +126,11 @@ pub(crate) fn transform_doc_marks(doc: &mut Document, a: &Affine) {
     if let Some(wp) = &mut doc.work_path {
         *wp = wp.transform(a);
     }
-    for n in &mut doc.notes {
-        n.position = map_pt(a, n.position);
-        n.popup = map_box(a, n.popup);
+    for thread in &mut doc.comments {
+        thread.anchor.point = map_pt(a, thread.anchor.point);
+        if thread.popup != [0.0; 4] {
+            thread.popup = map_box(a, thread.popup);
+        }
     }
     for g in &mut doc.measurement.count_groups {
         for p in &mut g.points {

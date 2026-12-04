@@ -9,15 +9,15 @@ fn reread_keeps_active_selection_and_agent_history() {
     live.execute("layer.select", json!({"layer":layer})).unwrap();
     live.mark_saved();
     let mut fresh = PhotoDocument::open("reread.kphoto", &live.save(None).unwrap()).unwrap();
-    fresh.execute("note.add", json!({"text":"outside","x":1,"y":2})).unwrap();
+    fresh.execute("comment.add", json!({"body":"outside","anchor":{"point":[1,2]}})).unwrap();
     fresh.carry_replica_objects(&live).unwrap();
     fresh.restore_editor_state(&live.editor_state()).unwrap();
     assert!(live.reconcile_reread(&fresh).unwrap());
     assert_eq!(live.inspect().unwrap()["activeLayer"], layer);
-    assert_eq!(live.inspect().unwrap()["notes"][0]["text"], "outside");
+    assert_eq!(live.inspect().unwrap()["comments"][0]["body"], "outside");
     assert!(live.can_undo());
     assert!(live.undo().unwrap().0);
-    assert_eq!(live.inspect().unwrap()["notes"][0]["text"], "outside");
+    assert_eq!(live.inspect().unwrap()["comments"][0]["body"], "outside");
     assert!(!live.inspect().unwrap()["layers"].as_array().unwrap().iter().any(|l| l["id"] == layer));
 }
 

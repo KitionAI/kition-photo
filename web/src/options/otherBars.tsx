@@ -1,5 +1,5 @@
 import { TesseraIcons } from '@kition/sdk/editor'
-import { Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Segmented, TextInput, useEngineQuery, useKitEditor, useUi } from '@kition/sdk/editor'
+import { Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Segmented, useEngineQuery, useKitEditor, useUi } from '@kition/sdk/editor'
 import { MenuGroup, SwatchButton } from '@kition/tessera/ui'
 import { CROP_RATIOS, cropRatioKey, cropRatioSize } from '../tools/options'
 import { useFontChoices } from './typeLayer'
@@ -389,7 +389,7 @@ export function ViewBar() {
 export function MeasureBar() {
   const { phrase, run, enabled } = useKitEditor()
   const { tool, o, set } = useBar()
-  const button = (field: 'straightenLayer' | 'clear' | 'clearAll' | 'slicesFromGuides', label: string, command: string, params: Record<string, unknown> = {}) => (
+  const button = (field: 'straightenLayer' | 'clear' | 'slicesFromGuides', label: string, command: string, params: Record<string, unknown> = {}) => (
     <Act field={field} label={label} disabled={!enabled(command)} onClick={() => void run(command, params)} />
   )
   switch (tool) {
@@ -403,18 +403,12 @@ export function MeasureBar() {
     case 'Count':
       return button('clear', phrase('Clear'), 'count.clear')
     case 'Note':
+      // A click starts a comment thread; its note in a PSD shows this colour.
       return (
-        <>
-          <Opt field="noteAuthor" option="noteAuthor">
-            <span className="photo-options-label">{phrase('Author:')}</span>
-            <TextInput size="xs" inline className="photo-note-author" value={o.noteAuthor} onChange={(event) => set({ noteAuthor: event.target.value })} aria-label={bare(phrase('Author:'))} data-testid="photo-option-noteAuthor" />
-          </Opt>
-          <Opt field="noteColor" option="noteColor">
-            <span className="photo-options-label">{phrase('Color:')}</span>
-            <ColorWell value={o.noteColor} label={bare(phrase('Color:'))} onChange={(noteColor) => set({ noteColor })} testId="photo-option-noteColor" />
-          </Opt>
-          {button('clearAll', phrase('Clear All'), 'note.delete', { all: true })}
-        </>
+        <Opt field="noteColor" option="noteColor">
+          <span className="photo-options-label">{phrase('Color:')}</span>
+          <ColorWell value={o.noteColor} label={bare(phrase('Color:'))} onChange={(noteColor) => set({ noteColor })} testId="photo-option-noteColor" />
+        </Opt>
       )
     case 'Slice':
       return (

@@ -33,6 +33,7 @@
     "test:drafts": "node tests/drafts.mjs chromium && node tests/drafts.mjs webkit",
     "test:common": "node tests/common.mjs chromium && node tests/common.mjs webkit",
     "test:frame-ui": "node tests/frame-ui.mjs chromium && node tests/frame-ui.mjs webkit",
+    "test:comments": "node tests/comments.mjs chromium && node tests/comments.mjs webkit",
     "test:parity": "node --test parity/check.test.mjs src/menus/menus.test.mjs src/tools/catalog.test.mjs src/tools/options.test.mjs src/options/controls.test.mjs src/panels/thumbnails.test.mjs src/panels/maskTarget.test.mjs src/panels/properties.test.mjs src/panels/readouts.test.mjs src/tools/rasterize.test.mjs src/layerLeases.test.mjs src/leaseDispatch.test.mjs src/assets.test.mjs src/viewStateShape.test.mjs src/dialogs/dialogs.test.mjs src/dialogs/menuRows.test.mjs src/tools/canvas/geometry.test.mjs src/tools/canvas/stroke.test.mjs src/type/text.test.mjs src/type/session.test.mjs src/color/colorMath.test.mjs src/dialogs/layerStyle.test.mjs src/gradient/gradient.test.mjs src/brushes/brushes.test.mjs src/io/io.test.mjs src/io/copyFormat.test.mjs src/canvasMenu/rows.test.mjs src/guides/guides.test.mjs src/paths/bezier.test.mjs src/fonts/fonts.test.mjs",
     "test:contract": "node ../../kition-sdk/tools/check-manifest.mjs ../kit.json --module public/engine",
     "test:scenarios:engine": "node --test tests/scenarios/engine.test.mjs",

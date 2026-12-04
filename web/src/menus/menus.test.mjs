@@ -123,7 +123,7 @@ test('hides commands that need a local file system or the host', () => {
     'file.automate.batch',
     'file.automate.photomerge',
     'file.scripts.browse',
-    'file.import.notes',
+    'file.import.comments',
     'file.export.layersToFiles',
     'file.revealInFinder',
     'layer.objectLayers.revealInFinder',

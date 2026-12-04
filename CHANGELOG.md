@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Notes are comments: the image's comment threads are the shared `CommentThread` and `Comment`,
+  each at a point of the image (on the image or about layers). The frame's comments button and
+  panel list them, the Note tool's click starts one there, and a pin on the canvas marks each open
+  thread. A PSD's notes open as threads and threads are saved as its notes (a thread's replies as
+  paragraphs of its note); the ids and the first comment's author come back with the file. The
+  `note.*` commands are `comment.list`, `comment.add`, `comment.reply`, `comment.edit`,
+  `comment.resolve`, `comment.move` and `comment.delete`; File › Import › Notes… is
+  `file.import.comments`. A person who may only comment comments on a read-only image. The view
+  state no longer keeps open notes.
 - The editor follows the shared frame: an edit saves itself (not in a read-only image); every
   menu row has an icon and a menu's submenus differ; tools that looked alike on the rail (the
   healing tools, the type tools, Polygonal Lasso and Polygon, Sharpen and Triangle) each have

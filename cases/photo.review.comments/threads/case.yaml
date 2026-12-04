@@ -1,0 +1,25 @@
+format: 1
+id: photo.review.comments/threads
+feature: photo.review.comments
+intent: >-
+  Comment threads are the shared CommentThread and Comment objects beside the image's content: a
+  thread at a point of the image (on the image, or about layers by object id) takes replies, edits
+  by its author only, resolve and reopen, a move to another point and deletes (its last comment
+  takes the thread with it). A thread about a deleted layer is `orphaned` until an undo brings the
+  layer back. A comment is written as its caller (a commenter or an agent cannot write as someone
+  else), each write is one undo step, the saved .kphoto keeps the threads with their ids, and a PSD
+  keeps each thread as a note at its point (its replies as paragraphs naming their authors) and
+  opens it as a thread again under the same id, its notes the same bytes when saved unchanged.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: comments }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-03"

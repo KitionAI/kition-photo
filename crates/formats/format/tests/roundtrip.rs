@@ -244,14 +244,11 @@ fn the_bundle_holds_no_preview() {
 }
 
 /// A rich image with every part of one person's view set: a collapsed group, a selection and a
-/// quick mask ([`rich_doc`]), an open note, the timeline at frame 4, and a layer comp applied
-/// with its Last Document State.
+/// quick mask ([`rich_doc`]), the timeline at frame 4, and a layer comp applied with its Last
+/// Document State.
 fn viewed_doc(depth: SampleType) -> Document {
-    use kition_photo_doc::{CompLayerState, LayerComp, Note, Timeline};
+    use kition_photo_doc::{CompLayerState, LayerComp, Timeline};
     let mut doc = rich_doc(ColorMode::Rgb, depth);
-    doc.notes.push(Note { key: Some("n1".into()), text: "open".into(), open: true, ..Default::default() });
-    doc.notes.push(Note { text: "closed".into(), ..Default::default() });
-    doc.notes.push(Note { text: "open, no key".into(), open: true, ..Default::default() });
     let mut timeline = Timeline::new(10, 24.0);
     timeline.current = 4;
     doc.timeline = Some(timeline);

@@ -113,7 +113,7 @@ const SECTIONS = [
     [
       ['Eyedropper', 'I', Pipette, 'file.sampleColor'],
       ['Ruler', 'I', Ruler, 'image.analysis.rulerTool'],
-      ['Note', 'I', MessageSquare, 'note.add'],
+      ['Note', 'I', MessageSquare, 'comment.add'],
       ['Count', 'I', CircleDot, 'count.add'],
     ],
   ],

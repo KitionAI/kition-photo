@@ -110,7 +110,7 @@ impl DocState {
     }
 
     /// This person's view of the image, which the file does not hold (the selection, the quick
-    /// mask, collapsed groups, open notes, the timeline's playhead, the last applied comp), as the
+    /// mask, collapsed groups, the timeline's playhead, the last applied comp), as the
     /// host's `view-state` store keeps it ([`kition_photo_format::view_state`]).
     pub fn view_state(&self) -> kition_photo_format::view_state::ViewState {
         kition_photo_format::view_state::view_state(&self.doc)

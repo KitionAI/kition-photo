@@ -1533,6 +1533,23 @@
 
 /* Type edited on the canvas: the caret, the selection, an input
    method's composition and a paragraph box over the engine's rendering of the text. */
+/* Comment pins (CommentPins.tsx): Tessera's CommentMarker, its bottom-left corner on the thread's
+   point; above the image, below the type editor and the menus. */
+.photo-comment-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.photo-comment-pin {
+  position: absolute;
+  line-height: 0;
+  pointer-events: auto;
+  transform: translateY(-100%);
+}
+
 .photo-type-editor {
   position: absolute;
   inset: 0;

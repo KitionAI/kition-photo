@@ -6,16 +6,17 @@
 //! blob per 256×256 tile ([`tiles`]), keyed `"x,y"` in its `tiles` map, so concurrent edits to
 //! different tiles both survive and edits to the same tile resolve last-writer-wins (each map key
 //! is its own register). A type layer's characters are a text ([`text_body`]), its style runs
-//! marks on them; a layer's effects, the image's notes, layer comps, saved paths and patterns are
-//! object lists ([`lists`], [`resources`]); the guides are a map keyed by guide ([`guides`]).
+//! marks on them; a layer's effects, the image's layer comps, saved paths and patterns are
+//! object lists ([`lists`], [`resources`]); the guides are a map keyed by guide ([`guides`]); the
+//! comment threads are the shared `CommentThread` and `Comment` objects beside the content
+//! ([`comments`]).
 //! [`write_document`] and [`write_changes`] are the engine command bridge's entry points:
 //! writing a whole document in one creating transaction, or only what a command changed.
 //!
 //! `Document.selection` and `Document.quick_mask` (the selection, edited as a channel) are
 //! per-person state and are never written to the replica; nor are `Document::id` and
 //! `Document::name` (this view's own identity and file title), nor each person's view
-//! ([`private`]: a group's expanded state, an open note, the timeline's playhead, the last applied
-//! comp). The rest of the document-level state (metadata, measurement, slices, the timeline, …)
+//! ([`private`]: a group's expanded state, the timeline's playhead, the last applied comp). The rest of the document-level state (metadata, measurement, slices, the timeline, …)
 //! round-trips through the `Image.docState` map ([`doc_state`]), one register per part, so two
 //! people changing two parts both keep their change. Rendered-pixel caches (`Layer::fill_cache`, every kind's `cache`) are dropped; the
 //! compositor rebuilds them on demand.
@@ -31,6 +32,7 @@
 
 pub mod asset;
 mod blob_gc;
+pub mod comments;
 mod doc_state;
 mod guides;
 mod lists;
@@ -96,7 +98,7 @@ pub fn same_schema(replica: &Replica) -> bool {
     // An older shape can carry this version too (a schema numbered again from 1): its
     // containers are not the ones this schema declares.
     let shaped = replica.map_entries(&image, "guides").is_ok()
-        && ["notes", "comps", "paths", "patterns"].iter().all(|field| replica.list(&image, field).is_ok())
+        && ["comps", "paths", "patterns"].iter().all(|field| replica.list(&image, field).is_ok())
         && replica.objects_of_type("Layer").iter().all(|layer| ["styles", "frames"].iter().all(|field| replica.list(layer, field).is_ok()));
     replica.min_schema_version() == version && replica.author_schema_version().is_none_or(|author| author == version) && shaped
 }
@@ -259,6 +261,13 @@ impl KitModel for PhotoModel {
 
     fn apply(&mut self, replica: &Replica, changed: &BTreeSet<ObjectId>, blobs: &dyn BlobSource) -> Result<Damage> {
         let image = image_id();
+        // Threads and comments draw nothing: read them again, and the rest as it changed.
+        let (talk, changed): (BTreeSet<ObjectId>, BTreeSet<ObjectId>) =
+            changed.iter().cloned().partition(|id| comments::is_comment_object(replica, &self.document.comments, id));
+        if !talk.is_empty() {
+            self.document.comments = comments::read(replica).map_err(kit_err)?;
+        }
+        let changed = &changed;
         if changed.contains(&image) {
             self.reload_changed(replica, blobs, Some(changed))?;
             return Ok(Damage::Full);

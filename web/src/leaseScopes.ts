@@ -61,6 +61,12 @@ function statePart(command: string, p: Params): string | null {
   return null
 }
 
+/** Comment commands on a thread: they hold `thread:<id>`. */
+const THREAD_COMMANDS = new Set(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
+
+/** The scope of a comment thread (kit.json `collaboration.leases` `thread:{objectId}`). */
+export const thread = (id: string) => `thread:${id}`
+
 /** Commands that insert a new layer at the active one (into it, when it is a group). */
 const INSERTS = /^(text\.add|layer\.new(?!\.(groupFromLayers|artboardFromGroup|artboardFromLayers|frameFromLayers|layerFromBackground)$|LayerBasedSlice$)[.A-Z]|layer\.stampVisible$|shape\.(add|presets\.place)$|file\.(placeEmbedded|placeLinked|import\.videoFramesToLayers)$|gradient\.(fill\.add|presets\.apply)$|pattern\.presets\.apply$|layer\.videoLayers\.new|edit\.paste)/
 
@@ -83,8 +89,10 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
     || (command === 'text.insertText' && only('layer', 'text', 'at', 'range', 'label'))
     || (command === 'text.pasteLoremIpsum' && p.new !== true && only('layer', 'at', 'new'))
     || (command === 'edit.checkSpelling' && ['change', 'changeAll'].includes(p.action as string))
-    || (command === 'note.set' && only('index', 'text', 'coalesce'))
   if (onlyText || p.target === 'quickMask' || APPLICATION.test(command)) return []
+  // A thread's commands hold the thread (taken with the comment permission), never the image; a
+  // new thread is new: no lease.
+  if (command.startsWith('comment.')) return THREAD_COMMANDS.has(command) && typeof p.id === 'string' ? [thread(p.id)] : []
   if (command.startsWith('timeline.') || ['layerComp.apply', 'layerComp.previous', 'layerComp.next', 'layerComp.restoreLastDocumentState', 'channel.merge', 'channel.split'].includes(command)) return ['*']
   if (/^(image\.(?!adjustments\.)|canvas\.|file\.(?!place|import\.videoFramesToLayers)|action\.|history\.|edit\.(undo|redo|assignProfile|convertToProfile)$)/.test(command)) return ['*']
 
@@ -92,12 +100,12 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
   const withPart = (scopes: string[] | null) => (part ? [...(scopes ?? []), state(scene.root, part)] : scopes)
 
   const list = command.startsWith('channel.') || command === 'select.saveSelection' ? 'channels'
-    : command.startsWith('note.') ? 'notes' : command.startsWith('path.') && !['path.fill', 'path.stroke', 'path.toSelection', 'path.clippingPath.set', 'path.clippingPath.clear'].includes(command) ? 'paths'
+    : command.startsWith('path.') && !['path.fill', 'path.stroke', 'path.toSelection', 'path.clippingPath.set', 'path.clippingPath.clear'].includes(command) ? 'paths'
     : command.startsWith('comp.') || command.startsWith('layerComp.') ? 'comps' : command.startsWith('pattern.') && command !== 'pattern.presets.apply' ? 'patterns' : null
   if (list) {
     const entries = scene.lists[list] ?? []
     if (/\.(new|add|create|import)/i.test(command) && list !== 'channels') return withPart([])
-    const ref = p.channel ?? p.index ?? p.note ?? p.path ?? p.comp ?? p.pattern ?? p.id ?? (list === 'channels' && info?.channels?.target.kind === 'alpha' ? info.channels.target.index : undefined)
+    const ref = p.channel ?? p.index ?? p.path ?? p.comp ?? p.pattern ?? p.id ?? (list === 'channels' && info?.channels?.target.kind === 'alpha' ? info.channels.target.index : undefined)
     // The work path is not in the list: a path command without `path` acts on it.
     if (list === 'paths' && (ref == null || ref === 'work')) return withPart([])
     const row = entries.find(r => r.id === ref || r.name === ref || r.number === ref || r.key === ref) ?? entries[Number(ref)]

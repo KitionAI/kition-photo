@@ -17,6 +17,7 @@
 
 pub mod acts;
 mod collab;
+mod comments;
 mod content;
 mod context;
 pub mod described;
@@ -632,13 +633,13 @@ impl KitDocument for PhotoDocument {
                 .and_then(|v| v.values.get("channelContents"))
                 .and_then(|now| resource_rests::channel_covered(params.get("channel").unwrap_or(&Value::Null), true, objects, now)));
         }
-        if matches!(command, "note.set" | "layerComp.rename" | "path.rename" | "view.moveGuide") {
+        if matches!(command, "layerComp.rename" | "path.rename" | "view.moveGuide") {
             let state = self.state()?;
             let Some(kdm) = state.kdm() else { return Ok(None) };
             let id = kition_kit::kdm::ObjectId::from_string(place::IMAGE.to_owned());
             let guides: serde_json::Map<String, Value> = kdm.replica().map_entries(&id, "guides").map_err(|e| e.to_string())?.into_iter().collect();
             let mut contents = self
-                .derived_values(&[json!(place::IMAGE)], &["noteContents".to_owned(), "compContents".to_owned(), "pathContents".to_owned()])?
+                .derived_values(&[json!(place::IMAGE)], &["compContents".to_owned(), "pathContents".to_owned()])?
                 .into_iter()
                 .next()
                 .map(|values| values.values)
@@ -693,6 +694,7 @@ impl KitDocument for PhotoDocument {
             ..Default::default()
         });
         commands.extend(render::commands(self.state().is_ok()));
+        comments::declare(&mut commands);
         described::fill(&mut commands);
         kition_kit::files::declare(&mut commands, files::FILES);
         params::declare(&mut commands);

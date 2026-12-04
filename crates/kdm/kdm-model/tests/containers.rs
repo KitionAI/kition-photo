@@ -5,7 +5,7 @@
 //! each its own way, merges the draft, and checks that both edits stay, that the view reads what a
 //! fresh read gives, and that one undo of the person gives back the exact state before the merge.
 //! Both sides changing one text is refused. What is each person's own view (a group's expanded
-//! state, an open note, the timeline's playhead) is not replicated at all.
+//! state, the timeline's playhead) is not replicated at all.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::sync::Arc;
@@ -17,7 +17,8 @@ use kition_photo_color::{BlendMode, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::effects::{Effect, FxCommon};
 use kition_photo_doc::text::{CharStyle, TextRun};
 use kition_photo_doc::{
-    Color, Document, Group, Guide, Layer, LayerComp, LayerContent, NamedPath, Note, Path, Pattern, Size, Subpath, TextLayer, Timeline, VideoData,
+    Color, Comment, CommentThread, Document, Group, Guide, Layer, LayerComp, LayerContent, NamedPath, Path, Pattern, Size, Subpath, TextLayer,
+    ThreadAnchor, Timeline, VideoData,
 };
 use kition_photo_geom::Rect;
 use kition_photo_raster::Surface;
@@ -30,6 +31,13 @@ fn base() -> Document {
     let mut doc = Document::new("t", Size { width: 300, height: 300 }, ColorMode::Rgb, SampleType::U8);
     doc.layers.push(Layer::raster("Layer 1", PixelFormat::RGBA8));
     doc
+}
+
+/// A thread of one comment by `author` saying `body`, opened at `created`.
+fn thread(author: &str, body: &str, created: &str) -> CommentThread {
+    let id = || kition_photo_doc::comments::fresh_object_id().unwrap();
+    let first = Comment { id: id(), author: author.into(), name: None, body: body.into(), created: created.into() };
+    CommentThread::new(id(), ThreadAnchor::on_image([10.0, 10.0]), first)
 }
 
 fn agent() -> Origin {
@@ -79,45 +87,54 @@ fn concurrently(a: &mut PhotoSession, b: &mut PhotoSession, edit_a: impl FnOnce(
     assert_eq!(a.model(), fresh.model(), "and the view with it");
 }
 
-/// Both sides changing one text (a note's) collide: the merge is refused and changes nothing.
+/// Both sides changing one text (a comment's) collide: the merge is refused and changes nothing.
 #[test]
-fn a_draft_and_the_person_typing_in_one_note_is_refused() {
+fn a_draft_and_the_person_typing_in_one_comment_is_refused() {
     let mut doc = base();
-    doc.notes.push(Note { author: "Ann".into(), text: "Check the horizon".into(), ..Default::default() });
+    doc.comments.push(thread("Ann", "Check the horizon", "2026-12-01T09:00:00Z"));
     let (mut a, mut b) = pair(&doc);
     let since = b.version();
     let mut doc_b = b.document().clone();
-    doc_b.notes[0].text = "Check the horizon line".into();
+    doc_b.comments[0].comments[0].body = "Check the horizon line".into();
     b.record(&agent(), &doc_b).unwrap();
     let mut doc_a = a.document().clone();
-    doc_a.notes[0].text = "Please check the horizon".into();
+    doc_a.comments[0].comments[0].body = "Please check the horizon".into();
     a.record(&me(), &doc_a).unwrap();
     let (before, version) = (a.state_hash().unwrap(), a.version());
     assert!(merge(&mut a, &b, &since).is_err(), "one text changed on both sides");
     assert_eq!(a.state_hash().unwrap(), before, "a refused merge changes nothing");
     assert_eq!(a.version(), version);
-    assert_eq!(a.document().notes[0].text, "Please check the horizon");
+    assert_eq!(a.document().comments[0].comments[0].body, "Please check the horizon");
 }
 
 #[test]
-fn notes_added_at_once_are_both_kept() {
+fn threads_added_at_once_are_both_kept() {
     let mut doc = base();
-    doc.notes.push(Note { author: "Ann".into(), text: "first".into(), ..Default::default() });
+    doc.comments.push(thread("Ann", "first", "2026-12-01T09:00:00Z"));
     let (mut a, mut b) = pair(&doc);
     concurrently(
         &mut a,
         &mut b,
-        |d| d.notes.push(Note { author: "Ann".into(), text: "from a".into(), ..Default::default() }),
+        |d| d.comments.push(thread("Ann", "from a", "2026-12-01T10:00:00Z")),
         |d| {
-            d.notes[0].author = "Bob".into();
-            d.notes.push(Note { author: "Bob".into(), text: "from b".into(), ..Default::default() });
+            d.comments[0].resolved = true;
+            let reply = Comment {
+                id: kition_photo_doc::comments::fresh_object_id().unwrap(),
+                author: "Bob".into(),
+                name: None,
+                body: "seen".into(),
+                created: "2026-12-01T10:30:00Z".into(),
+            };
+            d.comments[0].comments.push(reply);
+            d.comments.push(thread("Bob", "from b", "2026-12-01T11:00:00Z"));
         },
     );
-    let notes = &a.document().notes;
-    assert_eq!(notes.len(), 3, "{notes:?}");
-    assert_eq!(notes[0].author, "Bob", "b's edit of the first note survives");
-    let texts: Vec<&str> = notes.iter().map(|note| note.text.as_str()).collect();
-    assert!(texts.contains(&"from a") && texts.contains(&"from b"), "{texts:?}");
+    let threads = &a.document().comments;
+    assert_eq!(threads.len(), 3, "{threads:?}");
+    assert!(threads[0].resolved, "b's edit of the first thread survives");
+    assert_eq!(threads[0].comments.len(), 2, "and b's reply to it");
+    let texts: Vec<&str> = threads.iter().map(|thread| thread.comments[0].body.as_str()).collect();
+    assert_eq!(texts, ["first", "from a", "from b"]);
 }
 
 fn comp(id: u32, name: &str) -> LayerComp {
@@ -285,7 +302,6 @@ fn each_persons_view_is_not_replicated() {
         "Group",
         LayerContent::Group(Group { children: vec![Layer::raster("Inside", PixelFormat::RGBA8)], expanded: true, artboard: None }),
     ));
-    doc.notes.push(Note { text: "n".into(), ..Default::default() });
     doc.timeline = Some(Timeline::new(10, 24.0));
     let (mut a, mut b) = pair(&doc);
     let version = a.version();
@@ -293,7 +309,6 @@ fn each_persons_view_is_not_replicated() {
     if let LayerContent::Group(group) = &mut view.layers[1].content {
         group.expanded = false;
     }
-    view.notes[0].open = true;
     view.timeline.as_mut().unwrap().current = 7;
     assert_eq!(a.record(&me(), &view).unwrap(), 0, "a view change is no step");
     assert_eq!(a.version(), version, "nothing was written");
@@ -305,7 +320,6 @@ fn each_persons_view_is_not_replicated() {
     let now = a.document();
     assert_eq!(now.layers[0].name, "Renamed");
     assert!(matches!(&now.layers[1].content, LayerContent::Group(group) if !group.expanded), "the group stays collapsed here");
-    assert!(now.notes[0].open, "the note stays open here");
     assert_eq!(now.timeline.as_ref().unwrap().current, 7, "the playhead stays");
     assert_eq!(a.model(), b.model(), "the shared document is the same");
 }

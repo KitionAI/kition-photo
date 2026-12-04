@@ -1,5 +1,5 @@
-//! Image › Analysis data stored with a document (measurement scale, count groups, the ruler line)
-//! and annotations (Notes). Pure data; the measuring itself lives in the engine.
+//! Image › Analysis data stored with a document (measurement scale, count groups, the ruler line).
+//! Pure data; the measuring itself lives in the engine.
 
 use kition_photo_color::Color;
 use serde::{Deserialize, Serialize};
@@ -88,41 +88,6 @@ impl Measurement {
     }
 }
 
-/// A Note tool annotation (PSD `Anno` text annotation).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Note {
-    #[serde(default)]
-    pub key: Option<String>,
-    pub author: String,
-    pub color: Color,
-    pub text: String,
-    /// Icon position (top-left, document pixels).
-    pub position: [f64; 2],
-    /// Popup rectangle [left, top, right, bottom] (document pixels), as stored in PSD.
-    pub popup: [f64; 4],
-    /// Popup shown open.
-    pub open: bool,
-    /// Modification date as PDF date text (`D:YYYYMMDDhhmmss…`); empty when unknown.
-    pub modified: String,
-}
-
-impl Default for Note {
-    fn default() -> Self {
-        // The default note colour (pale yellow).
-        Self {
-            key: crate::fresh_resource_key(),
-            author: String::new(),
-            color: Color::rgb(1.0, 1.0, 0.51),
-            text: String::new(),
-            position: [0.0, 0.0],
-            popup: [0.0, 0.0, 0.0, 0.0],
-            open: false,
-            modified: String::new(),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,8 +105,6 @@ mod tests {
     fn serde_defaults_fill_missing_fields() {
         let m: Measurement = serde_json::from_str("{}").unwrap();
         assert!(m.is_empty());
-        let n: Note = serde_json::from_str(r#"{"text":"hi"}"#).unwrap();
-        assert_eq!(n.text, "hi");
         let g = CountGroup { points: vec![[1.0, 2.0], [3.0, 4.0]], ..Default::default() };
         let m = Measurement { count_groups: vec![g.clone(), g], ..Default::default() };
         assert_eq!(m.count_total(), 4);

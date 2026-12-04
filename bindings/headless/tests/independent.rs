@@ -91,26 +91,25 @@ async fn a_crop_rests_on_the_canvas() {
     f.shutdown().await;
 }
 
-/// Class "a read that is not held": a note named by its place in the list; another writer's note
-/// before it names another note there.
+/// Class "a read that is not held": a comment thread named by its id; another writer deleted it.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_note_by_index_rests_on_the_notes() {
+async fn a_reply_rests_on_its_thread() {
     let mut doc = image_doc(FILE, LAYERS);
-    doc.execute("note.add", json!({ "x": 10, "y": 10, "text": "first" })).unwrap();
+    let thread = doc.execute("comment.add", json!({ "anchor": { "point": [10, 10] }, "body": "first" })).unwrap()["thread"].clone();
     let bytes = doc.save(Some(FILE)).unwrap();
     for relevant in [true, false] {
         let f = Fixture::from_bytes(FILE, &bytes, kition_kits::tools::CallOptions::default());
         let (details, basis) = f.inspect().await;
         let ids = ids_by_name(&details);
         if relevant {
-            // Their note 0 goes and a note of theirs comes: index 0 names their note now.
-            f.colleague(&[("note.delete", json!({ "index": 0 })), ("note.add", json!({ "x": 90, "y": 90, "text": "theirs" }))]);
+            // Their delete of the thread: the reply has nothing to go into.
+            f.colleague(&[("comment.delete", json!({ "id": thread }))]);
         } else {
             f.colleague(&[("layer.setProps", json!({ "layer": ids["L0"], "opacity": 0.5 }))]);
         }
-        let result = f.call("run", json!({ "basis": basis, "steps": [step("note.set", json!({ "index": 0, "text": "edited" }))] })).await;
+        let result = f.call("run", json!({ "basis": basis, "steps": [step("comment.reply", json!({ "id": thread, "body": "edited" }))] })).await;
         if relevant {
-            conflict(&result, "the note at index 0 is another note now");
+            conflict(&result, "the thread is deleted");
         } else {
             applied(&result, "a layer's opacity");
         }

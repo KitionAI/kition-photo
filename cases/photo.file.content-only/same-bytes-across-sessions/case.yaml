@@ -4,7 +4,7 @@ feature: photo.file.content-only
 intent: >-
   A .kphoto holds the image's content and nobody's view of it: two sessions that open the same file
   and save it without editing it write the same bytes, the whole file, though each has its own
-  selection, quick mask, collapsed and expanded groups, open notes and timeline frame, and its own
+  selection, quick mask, collapsed and expanded groups and timeline frame, and its own
   document handle and title. The manifest names no selection, quick mask, expanded state, open
   popup, playhead, last applied comp, document id or title; the same image saved with another view
   is the same bytes.

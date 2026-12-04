@@ -15,7 +15,7 @@
 //! Where the declarations before this card differed, the row says so (`was`). Of the 672
 //! commands, 369 differed (55%): 274 held less than the handler reads (a write that can land on
 //! what the agent did not observe), 128 held more (a refusal no change needs), 33 both. By class:
-//! - a read that is not held, of the image (its canvas, mode, stored notes, counts, slices,
+//! - a read that is not held, of the image (its canvas, mode, stored comments, counts, slices,
 //!   timeline, variables, guides, channels, metadata, or the composite): 148 commands;
 //! - a read that is not held, of the layer it acts on (the active layer, unnamed, held nothing
 //!   outside the pixel families; the selected layers; the layer below a merge): 115;
@@ -46,7 +46,8 @@ fn id(answer: &Value) -> u64 {
 /// An 8-bit RGB 400 x 300 image, top first: `$T` type "Title", `$ADJ` Curves, `$SH` shape, `$G`
 /// group holding `$C` (with a mask) and `$C2`, `$SO` object layer, `$P2` clipped to `$P`, `$P`
 /// "Paint" (active, and the only selected layer), `$FILL` a solid color fill, `$BG` Background;
-/// a saved channel "Alpha 1", a saved path "Path 1", a layer comp, a guide, a note and a slice.
+/// a saved channel "Alpha 1", a saved path "Path 1", a layer comp, a guide, a comment thread
+/// (`$THREAD`, its one comment `$COMMENT`) and a slice.
 pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     let mut d = PhotoDocument::create("fx.psd", 400, 300).unwrap();
     let bg = d.inspect().unwrap()["layers"][0]["id"].as_u64().unwrap();
@@ -84,7 +85,7 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     ex("path.set", json!({ "name": "Path 1", "path": { "subpaths": [{ "closed": true, "knots": [[10, 10], [90, 10], [90, 90], [10, 90]] }] } }));
     ex("layerComp.new", json!({ "name": "Comp 1" }));
     ex("view.newGuide", json!({ "orientation": "vertical", "position": 100 }));
-    ex("note.add", json!({ "x": 5, "y": 5, "text": "n" }));
+    ex("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "n" }));
     ex("slice.new", json!({ "rect": [0, 0, 50, 50] }));
     let bytes = d.save(None).unwrap();
     let mut d = PhotoDocument::open("fx.psd", &bytes).unwrap();
@@ -212,7 +213,7 @@ fn every_write_rests_on_what_its_handler_reads() {
     for gone in rows.difference(&writes) {
         wrong.push(format!("{gone}: a reading of no write command"));
     }
-    assert_eq!(writes.len(), 674, "the write commands read");
+    assert_eq!(writes.len(), 677, "the write commands read");
     // The path comparison above retains the frozen rows and checks the source-backed
     // refinements at field leaves, including content and historical coverage callbacks.
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -5093,24 +5094,26 @@ const ROWS: &[Row] = &[
     // measurementLog.export: layer none; editor -; reads -
     r("measurementLog.export", r##"{"path": "/tmp/m.csv"}"##, "", &[]),
     r("measurementLog.export", r##"{}"##, "", &[]),
-    // note.add: layer none; editor -; reads docState.notes
-    // was held less: image not held
-    r("note.add", r##"{"x": 10, "y": 12, "text": "fix this", "author": "QA", "color": "#ff0000"}"##, "", &[("image", "notes", false)]),
-    // note.set: layer none; editor -; reads docState.notes
-    // was held less: image not held
+    // comment.add: layer none; editor -; reads the layers anchor.ids names (none here); writes a new thread
+    r("comment.add", r##"{"anchor": {"point": [10, 12]}, "body": "fix this", "color": "#ff0000"}"##, "", &[]),
+    // comment.reply: layer none; editor -; reads the thread (that it is there); writes a new comment into its list
+    r("comment.reply", r##"{"id": "$THREAD", "body": "done"}"##, "", &[("$THREAD", "-", false)]),
+    // comment.edit: layer none; editor -; reads the thread's comments and the comment's author and body
     r(
-        "note.set",
-        r##"{"index": 0, "text": "fixed", "x": 20}"##,
+        "comment.edit",
+        r##"{"id": "$THREAD", "comment": "$COMMENT", "body": "fixed"}"##,
         "",
-        &[("image", "~noteContents.0.popup,~noteContents.0.position,~noteContents.0.text", false)],
+        &[("$COMMENT", "author,body", false), ("$THREAD", "comments", false)],
     ),
-    // note.delete: layer none; editor -; reads docState.notes
-    // was held less: image not held
-    r("note.delete", r##"{"index": 1}"##, "", &[("image", "notes", false)]),
-    // was held less: image not held
-    r("note.delete", r##"{"all": true}"##, "", &[("image", "notes", false)]),
-    // file.import.notes: layer none; editor -; reads image.size
-    r("file.import.notes", r##"{"path": "/tmp/other.psd"}"##, "", &[]),
+    // comment.resolve: layer none; editor -; reads the thread's resolved
+    r("comment.resolve", r##"{"id": "$THREAD"}"##, "", &[("$THREAD", "resolved", false)]),
+    // comment.move: layer none; editor -; reads the thread's anchor and popup
+    r("comment.move", r##"{"id": "$THREAD", "anchor": {"point": [20, 20]}}"##, "", &[("$THREAD", "anchor,popup", false)]),
+    // comment.delete: layer none; editor -; reads the thread's comments and the comment whole, or the thread whole
+    r("comment.delete", r##"{"id": "$THREAD", "comment": "$COMMENT"}"##, "", &[("$COMMENT", "*", false), ("$THREAD", "comments", false)]),
+    r("comment.delete", r##"{"id": "$THREAD"}"##, "", &[("$THREAD", "*", false)]),
+    // file.import.comments: layer none; editor -; reads image.size
+    r("file.import.comments", r##"{"path": "/tmp/other.psd"}"##, "", &[]),
     // history.goTo: layer none; editor -; reads -
     r("history.goTo", r##"{"state": 1}"##, "", &[]),
     // history.deleteState: layer none; editor -; reads -

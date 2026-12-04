@@ -223,7 +223,7 @@ pub(crate) fn channel_m(c: &AlphaChannel, sink: &mut dyn Sink) -> ChannelM {
 }
 
 /// The manifest of `d`'s content. Its view (the selection, the quick mask, which groups are
-/// expanded, open notes, the timeline's playhead, the last applied comp) and its handle and title
+/// expanded, the timeline's playhead, the last applied comp) and its handle and title
 /// are left out: two people's saves of the same image write the same manifest.
 pub(crate) fn doc_m(d: &Document, sink: &mut dyn Sink) -> DocM {
     DocM {
@@ -266,7 +266,7 @@ pub(crate) fn doc_m(d: &Document, sink: &mut dyn Sink) -> DocM {
         timeline: d.timeline.clone().map(|timeline| kition_photo_doc::Timeline { current: 0, ..timeline }),
         layer_comps: d.layer_comps.iter().map(|c| comp_m(c, sink)).collect(),
         measurement: d.measurement.clone(),
-        notes: d.notes.iter().map(|note| kition_photo_doc::Note { open: false, ..note.clone() }).collect(),
+        comments: d.comments.clone(),
         text_styles: d.text_styles.clone(),
         slices: d.slices.clone(),
     }
@@ -620,7 +620,7 @@ impl Loader<'_> {
             last_applied_comp: None,
             last_document_state: None,
             measurement: m.measurement.clone(),
-            notes: m.notes.clone(),
+            comments: m.comments.clone(),
             text_styles: m.text_styles.clone(),
             slices,
         })

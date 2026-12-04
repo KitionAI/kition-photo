@@ -8,7 +8,7 @@ import { editLeases, leasedGesture, reserve } from './leaseDispatch.ts'
 import { scopesFor } from './leaseScopes.ts'
 
 const layer = (local, id, parent = 'image', extra = {}) => ({ local, id, parent, group: false, text: null, mask: null, frames: [], styles: [], link: null, ...extra })
-const scene = (layers, active = layers[0]?.local ?? null) => ({ root: 'image', layers, lists: { channels: [], notes: [], comps: [], paths: [], patterns: [] }, active, selected: [], frame: 0 })
+const scene = (layers, active = layers[0]?.local ?? null) => ({ root: 'image', layers, lists: { channels: [], comps: [], paths: [], patterns: [] }, active, selected: [], frame: 0 })
 const three = scene([layer(1, 'L1'), layer(2, 'L2'), layer(3, 'L3')], 2)
 
 const me = { principalId: 'p2', name: 'Bob', self: true }
@@ -19,13 +19,15 @@ function host({ refuse = {}, available = true, others = [] } = {}) {
   const held = new Set()
   const calls = []
   const told = []
+  const permissions = []
   const leases = {
     available,
     list: () => [...others, ...[...held].map(scope => ({ scope, holder: me }))],
     subscribe: () => () => undefined,
     heldByOther: scope => others.find(lease => lease.scope === scope || lease.scope === '*') ?? null,
-    acquire: async scope => {
+    acquire: async (scope, options) => {
       calls.push(['acquire', scope])
+      if (options?.permission) permissions.push([scope, options.permission])
       if (refuse[scope]) return refuse[scope]
       held.add(scope)
       return { granted: true, lease: { scope, holder: me } }
@@ -39,7 +41,7 @@ function host({ refuse = {}, available = true, others = [] } = {}) {
   }
   const connection = {}
   const kit = { kitLeases: () => leases, refused: (_host, refusal, lost) => told.push([refusal.reason, refusal.holder?.name ?? null, lost]) }
-  return { connection, kit, calls, told, held, leases }
+  return { connection, kit, calls, told, held, leases, permissions }
 }
 
 const engine = (s) => ({ invoke: async name => { assert.equal(name, 'collaborationScene'); return JSON.stringify(s) } })
@@ -66,11 +68,31 @@ test('a new layer takes only its container\'s order, a deleted one itself and th
   assert.deepEqual(scopesFor(three, 'layer.mergeDown', {}, null), ['order:image:layers', 'layer:L1', 'layer:L2', 'layer:L3'])
 })
 
+test("a comment thread's commands hold the thread and nothing of the image; a new thread holds nothing", () => {
+  const three = scene([layer(1, 'L1'), layer(2, 'L2')], 2)
+  for (const command of ['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete']) {
+    assert.deepEqual(scopesFor(three, command, { id: 'T1', comment: 'C1', body: 'x' }, null), ['thread:T1'], command)
+  }
+  assert.deepEqual(scopesFor(three, 'comment.add', { body: 'x', anchor: { point: [1, 2] } }, null), [])
+})
+
+test('a thread is taken with the comment permission, which a person who may only comment has', async () => {
+  const h = host()
+  const hold = await reserve(h.kit, h.connection, engine(three), 'comment.reply', { id: 'T1', body: 'x' }, null)
+  assert.deepEqual(hold.scopes, ['thread:T1'])
+  assert.deepEqual(h.permissions, [['thread:T1', 'comment']])
+  await hold.release()
+  // An edit of the image asks for no such permission.
+  const edit = await reserve(h.kit, h.connection, engine(three), 'layer.setProps', { layer: 2, opacity: 0.5 }, null)
+  assert.deepEqual(h.permissions, [['thread:T1', 'comment']])
+  await edit.release()
+})
+
 test('a writing command naming nothing is refused, one that needs nothing takes nothing (L4)', async () => {
   const empty = scene([], null)
   assert.equal(scopesFor(empty, 'layer.setProps', { opacity: 0.5 }, null), null)
   assert.equal(scopesFor(empty, 'filter.blur.gaussianBlur', { radius: 2 }, null), null)
-  assert.deepEqual(scopesFor(empty, 'note.add', { text: 'x' }, null), [])
+  assert.deepEqual(scopesFor(empty, 'comment.add', { body: 'x', anchor: { point: [1, 2] } }, null), [])
   assert.deepEqual(scopesFor(empty, 'swatch.add', {}, null), [])
   assert.deepEqual(scopesFor(empty, 'text.edit', { layer: 4, text: 'x' }, null), [])
   const h = host()

@@ -1,6 +1,5 @@
 //! A person's view of an image, kept apart from the `.kphoto` (Kit UI protocol section 7n, the
-//! host's `view-state` capability): which groups are collapsed, which notes are open, the
-//! timeline's playhead, and the last applied layer comp with the Last Document State it saved;
+//! host's `view-state` capability): which groups are collapsed, the timeline's playhead, and the last applied layer comp with the Last Document State it saved;
 //! the editor adds the camera. Never the selection or the quick mask (H9): an image opens with
 //! none, and a view stays small. None of it is in the file or the replica, so two people who open the
 //! same file and save it write the same bytes; each person's view travels through their host.
@@ -50,9 +49,6 @@ struct ViewM {
     /// The groups shown collapsed in the Layers panel, by layer id (the others are expanded).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     collapsed: Vec<u64>,
-    /// The notes whose popup is open: by key, or by place for a note without one.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    open_notes: Vec<NoteM>,
     /// The timeline's current frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     frame: Option<usize>,
@@ -67,19 +63,8 @@ struct ViewM {
 
 impl ViewM {
     fn is_empty(&self) -> bool {
-        self.collapsed.is_empty()
-            && self.open_notes.is_empty()
-            && self.frame.is_none()
-            && self.last_applied_comp.is_none()
-            && self.last_document_state.is_none()
+        self.collapsed.is_empty() && self.frame.is_none() && self.last_applied_comp.is_none() && self.last_document_state.is_none()
     }
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(untagged)]
-enum NoteM {
-    Key(String),
-    Index(usize),
 }
 
 /// The tiles (encoded) and blobs the view names, by hash.
@@ -139,14 +124,6 @@ enum Keep {
 fn build(doc: &Document, keep: Keep) -> (ViewM, Vec<u8>) {
     let mut m = ViewM { v: VERSION, ..Default::default() };
     collapsed(&doc.layers, &mut m.collapsed, 0);
-    for (index, note) in doc.notes.iter().enumerate() {
-        if note.open {
-            m.open_notes.push(match &note.key {
-                Some(key) => NoteM::Key(key.clone()),
-                None => NoteM::Index(index),
-            });
-        }
-    }
     m.frame = doc.timeline.as_ref().map(|timeline| timeline.current).filter(|frame| *frame > 0);
     m.last_applied_comp = doc.last_applied_comp;
     let mut objects = Objects::default();
@@ -215,10 +192,10 @@ impl Fetch for Stored<'_> {
 }
 
 /// Puts a view a host kept ([`view_state`]'s) on `doc`, an image opened from its file: every part
-/// of the view is set (what the value does not name is the default: groups expanded, notes
-/// closed, the first frame, no selection). A value of another version, or one that is not this
-/// kit's, is ignored; a damaged one is an error and changes nothing. Layers and notes the value
-/// names that the image no longer has are skipped.
+/// of the view is set (what the value does not name is the default: groups expanded, the first
+/// frame, no selection). A value of another version, or one that is not this kit's, is ignored; a
+/// damaged one is an error and changes nothing. Layers the value names that the image no longer
+/// has are skipped.
 pub fn put_view_state(doc: &mut Document, state: &Value, bytes: &[u8]) -> Result<()> {
     let Ok(m) = serde_json::from_value::<ViewM>(state.clone()) else { return Ok(()) };
     if m.v != VERSION {
@@ -231,20 +208,6 @@ pub fn put_view_state(doc: &mut Document, state: &Value, bytes: &[u8]) -> Result
     let last_document_state = m.last_document_state.as_ref().map(|comp| loader.comp(comp)).transpose()?;
     let collapsed: BTreeSet<u64> = m.collapsed.iter().copied().collect();
     set_expanded(&mut doc.layers, &collapsed, 0);
-    let mut keys = BTreeSet::new();
-    let mut places = BTreeSet::new();
-    for note in &m.open_notes {
-        match note {
-            NoteM::Key(key) => keys.insert(key.as_str()),
-            NoteM::Index(index) => places.insert(*index),
-        };
-    }
-    for (index, note) in doc.notes.iter_mut().enumerate() {
-        note.open = match &note.key {
-            Some(key) => keys.contains(key.as_str()),
-            None => places.contains(&index),
-        };
-    }
     if let Some(timeline) = doc.timeline.as_mut() {
         timeline.current = m.frame.unwrap_or(0).min(timeline.duration.saturating_sub(1));
     }
@@ -258,9 +221,6 @@ pub fn put_view_state(doc: &mut Document, state: &Value, bytes: &[u8]) -> Result
 pub fn without_view(doc: &Document) -> Document {
     let mut doc = doc.clone();
     set_expanded(&mut doc.layers, &BTreeSet::new(), 0);
-    for note in &mut doc.notes {
-        note.open = false;
-    }
     if let Some(timeline) = doc.timeline.as_mut() {
         timeline.current = 0;
     }

@@ -84,12 +84,18 @@ export function rulerTool(env: PhotoToolEnv): KitTool {
   })
 }
 
-/** The Note and Count tools: a click adds a note (with the bar's author and colour) or a count mark there. */
+/**
+ * The Note and Count tools: a click starts a comment thread there (in the comments panel, its icon
+ * the bar's colour in a PSD) or adds a count mark there.
+ */
 export function markTool(id: 'Note' | 'Count', env: PhotoToolEnv): KitTool {
-  const command = id === 'Note' ? 'note.add' : 'count.add'
   return {
     id,
     cursor: 'crosshair',
-    begin: (pointer) => void env.run(command, { x: Math.round(pointer.x), y: Math.round(pointer.y), ...toolParams(id, env.options) }, NO_REPAINT),
+    begin: (pointer) => {
+      const at = { x: Math.round(pointer.x), y: Math.round(pointer.y) }
+      if (id === 'Note') env.comment?.(at)
+      else void env.run('count.add', { ...at, ...toolParams(id, env.options) }, NO_REPAINT)
+    },
   }
 }

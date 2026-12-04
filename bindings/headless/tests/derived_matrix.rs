@@ -47,7 +47,7 @@ async fn derived_resource_matrix() {
             for relevant in [true, false] {
                 let label = format!("{command}/{} /{relevant}", if pattern { "pattern" } else { "global light" });
                 // Necessity is fixed before the first run: baking uses the changed resource;
-                // a note does not affect its result or its destination.
+                // a comment does not affect its result or its destination.
                 let expected_refusal = relevant;
                 let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
                 let (details, basis) = f.inspect().await;
@@ -60,7 +60,7 @@ async fn derived_resource_matrix() {
                 } else if relevant {
                     f.colleague(&[("layer.layerStyle.globalLight", json!({"angle":0,"altitude":60}))]);
                 } else {
-                    f.colleague(&[("note.add", json!({"x":10,"y":10,"text":"Colleague"}))]);
+                    f.colleague(&[("comment.add", json!({"anchor":{"point":[10,10]},"body":"Colleague"}))]);
                 }
                 let before = std::fs::read(f.file()).unwrap();
                 let params = if command.starts_with("layer.") { json!({"layer":id}) } else { json!({}) };

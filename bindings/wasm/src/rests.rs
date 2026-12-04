@@ -9,7 +9,7 @@
 //!   clipping base passes its clip on).
 //! - **The selected layers** a command acts on without `layer` ([`selected_fields`]).
 //! - **The image's own fields and stored members** a command reads ([`image_fields`]): the canvas
-//!   a geometry's coordinates are in, the mode a conversion converts from, the notes, counts,
+//!   a geometry's coordinates are in, the mode a conversion converts from, the counts,
 //!   slices, timeline, variables, guides, channels, paths and metadata a command addresses by
 //!   index or name, and the composite (every layer and what they draw with) for one that
 //!   samples or flattens it.
@@ -223,9 +223,6 @@ pub fn image_fields(command: &str, params: &Value) -> Vec<&'static str> {
             out.extend(["paths", "docState.work_path", "docState.clipping_path"]);
         }
         _ => {}
-    }
-    if family("note.") {
-        out.push("notes");
     }
     if family("count.")
         || matches!(

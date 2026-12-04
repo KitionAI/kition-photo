@@ -1,0 +1,28 @@
+format: 1
+id: photo.review.comments/editor
+feature: photo.review.comments
+intent: >-
+  In the editor, through the development host: the Note tool's click starts a thread at that point
+  in the frame's comments panel; its pin sits on the point and stays on it as the view zooms. A
+  reply joins it; resolve takes the pin away and reopen brings it back; saved (as the PSD's notes)
+  and opened again, the image shows the thread under its id in the panel and its pin on the point;
+  a reply deleted, then the thread with its last comment, and the image's layers stay as they were.
+  A person who may only comment (`?role=commenter`) starts a thread on the read-only image, written
+  as them, and the image stays as it was.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/comments.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/comments.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-03"
+timeout_s: 300
+requires: [chromium, webkit]

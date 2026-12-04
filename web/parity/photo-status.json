@@ -576,7 +576,7 @@
   "menu:File/Import/file.import.notes": {
     "status": "hidden",
     "wave": 2,
-    "reason": "Imports notes from a local file."
+    "reason": "Imports comments from a local file."
   },
   "menu:File/Import/file.import.variableDataSets": {
     "status": "hidden",

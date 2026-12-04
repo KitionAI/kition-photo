@@ -135,6 +135,8 @@ export type PhotoToolEnv = {
   layerKind?: (layer: number) => string | null
   /** Snapping: absent or off, points and boxes stay where they are. */
   snap?: Snapper
+  /** The Note tool's click: a new comment thread at this point of the image (document pixels). */
+  comment?: (point: { x: number; y: number }) => void
 }
 
 export function rectArea(area: Area, margin = 0): RasterRect {
