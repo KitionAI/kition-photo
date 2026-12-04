@@ -38,7 +38,16 @@ function makeEditor(page) {
   }
   const ready = async (name) => {
     await expect(page.locator('#status')).toContainText(`${name} open in`, { timeout: 60_000 })
-    await expect(kit.getByTestId('photo-save')).toBeVisible()
+    await expect(kit.getByTestId('photo-save-state')).toBeVisible()
+  }
+  // Undo and Redo are no longer in the top bar: Edit's rows in the menu bar, the Home ribbon's
+  // history buttons otherwise.
+  const menu = async (command) => {
+    const bar = kit.getByTestId('photo-menu-Edit')
+    if (await bar.count()) {
+      await bar.click()
+      await kit.getByTestId(`photo-cmd-${command}`).click()
+    } else await kit.getByTestId(command === 'edit.undo' ? 'photo-undo' : 'photo-redo').click()
   }
   // Pixel assertions use document coordinates at 100%; every host reopen starts at fit zoom.
   const actualSize = async () => {
@@ -130,7 +139,7 @@ function makeEditor(page) {
   }
   const undo = async () => page.keyboard.press(await shortcut(page, 'ControlOrMeta+z'))
   const redo = async () => page.keyboard.press(await shortcut(page, 'ControlOrMeta+Shift+z'))
-  return { page, kit, state, run, open, point, drag, sparseDrag, click, sample, color, saved, reopen, undo, redo }
+  return { menu, page, kit, state, run, open, point, drag, sparseDrag, click, sample, color, saved, reopen, undo, redo }
 }
 
 const layer = (name = 'Artwork') => ({ command: 'layer.new.layer', params: { name } })
@@ -266,7 +275,7 @@ test('UI07 / SC11: two open tabs keep documents and undo histories isolated', as
   await b.kit.getByTestId('photo-layer-rename').press('Enter')
   await expect.poll(async () => (await b.state()).layers[0].name).toBe('B saved')
   await b.reopen('B.psd')
-  await a.kit.getByRole('button', { name: 'Redo', exact: true }).click()
+  await a.menu('edit.redo')
   await a.color(64, 48, [255, 0, 0, 255])
   await a.reopen('A.psd')
   await pageB.close()
@@ -826,11 +835,11 @@ for (const nextAction of ['undo', 'edit another option']) {
     if (nextAction === 'edit another option') {
       // A later user focus choice must survive command completion and view fitting.
       await expect(e.kit.getByTestId('photo-option-ratio')).toBeFocused()
-      await e.kit.getByTestId('photo-undo').click()
+      await e.menu('edit.undo')
     } else await e.undo()
     await expect.poll(async () => (await e.state()).width).toBe(128)
     expect((await e.state()).height).toBe(96)
-    if (nextAction === 'edit another option') await e.kit.getByTestId('photo-redo').click()
+    if (nextAction === 'edit another option') await e.menu('edit.redo')
     else await e.redo()
     await expect.poll(async () => (await e.state()).width).toBe(48)
     await e.reopen()
@@ -906,10 +915,10 @@ for (const commit of ['Enter', 'toolbar']) {
         await zoom.fill('75')
         await zoom.press('Enter')
         await expect(zoom).toHaveValue('75%')
-        await e.kit.getByTestId('photo-undo').click()
+        await e.menu('edit.undo')
       } else await e.undo()
       await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(0)
-      if (nextAction === 'edit another field') await e.kit.getByTestId('photo-redo').click()
+      if (nextAction === 'edit another field') await e.menu('edit.redo')
       else await e.redo()
       await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
       expect(await e.run('text.info')).toMatchObject({ text: 'One pending title' })
@@ -1018,10 +1027,10 @@ for (const tool of ['Type', 'VerticalType']) {
     const content = { text: 'Pending title', orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', transform: [1, 0, 0, 1, 24, 50], runs: [{ style: { size_pt: 30 } }] }
     expect(await e.run('text.info', { layer: pendingId })).toMatchObject(content)
     // The option change must not add a hidden history step to the older layer.
-    await e.kit.getByTestId('photo-undo').click()
+    await e.menu('edit.undo')
     await expect.poll(async () => (await texts()).length).toBe(1)
     expect(await e.run('text.info', { layer: originalId })).toEqual(original)
-    await e.kit.getByTestId('photo-redo').click()
+    await e.menu('edit.redo')
     await expect.poll(async () => (await texts()).length).toBe(2)
     await e.click(70, 80)
     await field.fill('Next title')
@@ -1092,7 +1101,7 @@ for (const cancel of ['Escape', 'toolbar']) {
     await field.fill('Save after cancellation')
     await field.press(await shortcut(e.page, 'ControlOrMeta+s'))
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 3)
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
     const bytes = await checkStored(['Keep this title', 'Save after cancellation'])
     await e.undo()
@@ -1226,7 +1235,7 @@ for (const tool of ['Type', 'VerticalType']) {
       } finally { await e.page.evaluate(() => window.failedWrite.restore()) }
       await e.kit.getByTestId('photo-save').click()
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(original.version + 1)
-      await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+      await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
@@ -1234,9 +1243,9 @@ for (const tool of ['Type', 'VerticalType']) {
         expect(texts).toHaveLength(1)
         expect(engineExecute(saved, 'text.info', { layer: texts[0].id }).text).toBe('Keep after write failure')
       } finally { saved.free() }
-      await e.kit.getByTestId('photo-undo').click()
+      await e.menu('edit.undo')
       await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(0)
-      await e.kit.getByTestId('photo-redo').click()
+      await e.menu('edit.redo')
       await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
       await e.reopen('Scenario.psd', bytes)
     })
@@ -1270,7 +1279,7 @@ for (const next of ['draft save', 'committed save', 'committed without save']) {
     try {
       await field.press(await shortcut(e.page, 'ControlOrMeta+s'))
       await expect.poll(() => e.page.evaluate(() => window.hostWriteGate.held)).toBe(true)
-      await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+      await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       // Requests for the already captured content must not themselves queue another write.
       await e.page.keyboard.press(await shortcut(e.page, 'ControlOrMeta+s'))
       await e.page.keyboard.press(await shortcut(e.page, 'ControlOrMeta+s'))
@@ -1300,7 +1309,7 @@ for (const next of ['draft save', 'committed save', 'committed without save']) {
     }
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version), { message: 'A save requested for newer edits must run after the first write' }).toBe(version + 2)
     await expect(field).toHaveCount(0)
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
@@ -1343,12 +1352,12 @@ for (const tool of ['Type', 'VerticalType']) {
         expect(engineExecute(saved, 'text.info', { layer: texts[0].id })).toMatchObject(content)
       } finally { saved.free() }
       await expect(field).toHaveCount(0)
-      await expect(save).toBeDisabled()
+      await expect(save).toHaveCount(0)
       await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
-      await e.kit.getByTestId('photo-undo').click()
+      await e.menu('edit.undo')
       await expect.poll(async () => (await texts()).length).toBe(0)
-      await e.kit.getByTestId('photo-redo').click()
+      await e.menu('edit.redo')
       await expect.poll(async () => (await texts()).length).toBe(1)
       await e.reopen('Scenario.psd', bytes)
       expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject(content)
@@ -1382,7 +1391,7 @@ for (const tool of ['Type', 'VerticalType']) {
     await save.click()
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 1)
     await expect(field).toHaveCount(0)
-    await expect(save).toBeDisabled()
+    await expect(save).toHaveCount(0)
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
     try {
@@ -1398,21 +1407,21 @@ test('UI34: Save availability tracks nonblank draft text without editing the doc
   await e.open()
   const before = await e.state()
   const save = e.kit.getByTestId('photo-save')
-  await expect(save).toBeDisabled()
+  await expect(save).toHaveCount(0)
   await e.kit.getByTestId('photo-tool-Type').click()
   await e.click(24, 50)
   const field = e.kit.getByTestId('photo-text-field')
-  await expect(save).toBeDisabled()
+  await expect(save).toHaveCount(0)
   await field.fill('Unsaved title')
   await expect(save).toBeEnabled()
   expect((await e.state()).revision).toBe(before.revision)
   await field.fill('   ')
-  await expect(save).toBeDisabled()
+  await expect(save).toHaveCount(0)
   await field.fill('Cancelled title')
   await expect(save).toBeEnabled()
   await field.press('Escape')
   await expect(field).toHaveCount(0)
-  await expect(save).toBeDisabled()
+  await expect(save).toHaveCount(0)
   expect(await e.state()).toEqual(before)
 })
 
@@ -1453,7 +1462,7 @@ test('UI34: toolbar Save waits for text and shares repeated save shortcuts', asy
     expect(await e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version)
   } finally { await surface.evaluate(() => window.toolbarSaveGate.release()) }
   await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 1)
-  await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+  await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
   const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
   try {
@@ -1888,7 +1897,7 @@ for (const policy of ['disable', 'hide']) {
       await e.click(64, 48)
       expect(await e.sample(64, 48), 'A denied custom tool must not paint through the canvas').toEqual([255, 255, 255, 255])
       expect((await e.state()).revision).toBe(before.revision)
-      await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+      await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       await e.page.evaluate(() => window.devHost.configure({}))
       await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
       await homeBrush.click()
@@ -1926,7 +1935,7 @@ for (const tool of ['Brush', 'RectMarquee']) {
       expect((await e.state()).revision, 'Revoking a tool must discard its uncommitted drag').toBe(before.revision)
       expect((await e.state()).selectionBounds).toBeNull()
       await e.color(60, 48, [255, 255, 255, 255])
-      await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+      await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       await e.page.evaluate(() => window.devHost.configure({}))
       await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
       await e.kit.getByTestId(`photo-home-tool-${tool}`).click()
@@ -1970,7 +1979,7 @@ for (const tool of ['PolygonLasso', 'MagneticLasso', 'Pen']) {
       await e.page.keyboard.press('Enter')
       expect((await e.state()).revision, 'Revoked pending points must never be submitted by Enter').toBe(before.revision)
       expect((await e.state()).selectionBounds).toBeNull()
-      await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+      await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       await e.page.evaluate(() => window.devHost.configure({}))
       await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
       // Enter after restoration must not revive old points, either.
@@ -2203,7 +2212,7 @@ for (const restoreFirst of [false, true]) {
     await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     expect(await bounds()).toEqual(originalBounds)
     expect((await e.state()).revision).toBe(before.revision)
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     await e.page.evaluate(() => window.devHost.configure({}))
     await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
     await e.drag([32, 32], [56, 40])
@@ -2246,7 +2255,7 @@ for (const nextField of ['zoom', 'opacity']) {
     await next.press('Enter')
     // The zoom control's percentage reads "50%"; the opacity field "50".
     await expect(next).toHaveValue(nextField === 'zoom' ? '50%' : '50')
-    await e.kit.getByTestId('photo-undo').click()
+    await e.menu('edit.undo')
     await expect.poll(async () => await e.sample(64, 48)).toEqual([255, 0, 0, 255])
   })
 }
@@ -2284,7 +2293,7 @@ for (const draft of ['crop', 'rasterize']) {
       await expect(e.kit.getByTestId('photo-crop-apply')).toBeDisabled()
     }
     expect((await e.state()).revision).toBe(fresh.revision)
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   })
 }
 
@@ -2329,9 +2338,9 @@ for (const controls of ['options', 'properties', 'cross controls']) {
     expect((await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('Droid Sans Fallback')
     await expect(options).toHaveValue('Droid Sans Fallback')
     await expect(properties).toHaveValue('Droid Sans Fallback')
-    await e.kit.getByTestId('photo-undo').click()
+    await e.menu('edit.undo')
     await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('Inter')
-    await e.kit.getByTestId('photo-redo').click()
+    await e.menu('edit.redo')
     await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('Droid Sans Fallback')
     await e.reopen()
     expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('Droid Sans Fallback')
@@ -2370,7 +2379,7 @@ for (const control of ['options', 'properties']) {
     await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('Inter')
     await expect(select).toHaveValue('Inter')
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     await select.selectOption('JetBrains Mono')
     await expect.poll(async () => (await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('JetBrains Mono')
     await e.reopen()
@@ -2398,7 +2407,7 @@ test('UI54: external reload clears Clone Stamp source before a new stroke', asyn
   await replaceExternal(e, [layer('Replacement'), patch], 'Replacement')
   await e.click(96, 48)
   await e.color(96, 48, [255, 255, 255, 255])
-  await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+  await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   await e.page.keyboard.down('Alt')
   try { await e.click(32, 48) } finally { await e.page.keyboard.up('Alt') }
   await e.click(96, 48)
@@ -2455,12 +2464,12 @@ test('UI56: a brush waiting for mask metadata cannot edit an externally replaced
     await expect.poll(() => surface.evaluate(() => window.maskGate.held)).toBe(true)
     await e.kit.getByTestId('photo-foreground').fill('#000000')
     await e.click(64, 48)
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     await replaceExternal(e, [layer('Replacement')], 'Replacement')
   } finally { await surface.evaluate(() => window.maskGate.restore()) }
   await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await e.color(64, 48, [255, 255, 255, 255])
-  await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+  await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   await e.click(64, 48)
   await e.color(64, 48, [0, 0, 0, 255])
   await e.undo()
@@ -2519,7 +2528,7 @@ for (const target of ['foreground', 'background']) {
     await expect(e.kit.getByTestId(`photo-${target}`)).toHaveValue('#0000ff')
     const colors = await e.run('session.inspect')
     expect(colors[target].slice(0, 3)).toEqual([0, 0, 1])
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   })
 }
 
@@ -2546,7 +2555,7 @@ for (const restoreFirst of [false, true]) {
     await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
     await e.click(96, 48)
     await expect(e.kit.getByTestId('photo-foreground')).toHaveValue('#0000ff')
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   })
 }
 
@@ -2571,7 +2580,7 @@ for (const panel of ['navigator', 'histogram', 'info']) {
     await replaceExternal(e, [layer('Replacement'), fill('#0000ff')], 'Replacement')
     expect((await e.state()).revision).toBe(revision)
     await expect.poll(shown).toEqual(panel === 'histogram' ? '0.00' : [0, 0, 255])
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   })
 }
 
@@ -2605,15 +2614,15 @@ for (const policy of ['disable', 'hide']) {
       await e.kit.getByTestId('kit-canvas-surface').evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       expect((await e.state()).layers.map((item) => item.name)).toEqual(before.layers.map((item) => item.name))
       expect((await e.state()).revision).toBe(before.revision)
-      await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+      await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       await e.page.evaluate(() => window.devHost.configure({}))
       await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
       await startLayerReorder(e)
       await e.page.mouse.up()
       await expect.poll(async () => (await e.state()).layers.map((item) => item.name)).toEqual(['Bottom', 'Top', 'Background'])
-      await e.kit.getByTestId('photo-undo').click()
+      await e.menu('edit.undo')
       await expect.poll(async () => (await e.state()).layers.map((item) => item.name)).toEqual(['Top', 'Bottom', 'Background'])
-      await e.kit.getByTestId('photo-redo').click()
+      await e.menu('edit.redo')
       await e.reopen()
     })
   }
@@ -2627,13 +2636,13 @@ test('UI61: an active layer drag cannot reorder an externally replaced document'
   } finally { await e.page.mouse.up() }
   await e.kit.getByTestId('kit-canvas-surface').evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   expect((await e.state()).layers.map((item) => item.name)).toEqual(['Replacement Top', 'Replacement Bottom', 'Background'])
-  await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+  await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   await startLayerReorder(e)
   await e.page.mouse.up()
   await expect.poll(async () => (await e.state()).layers.map((item) => item.name)).toEqual(['Replacement Bottom', 'Replacement Top', 'Background'])
-  await e.kit.getByTestId('photo-undo').click()
+  await e.menu('edit.undo')
   await expect.poll(async () => (await e.state()).layers.map((item) => item.name)).toEqual(['Replacement Top', 'Replacement Bottom', 'Background'])
-  await e.kit.getByTestId('photo-redo').click()
+  await e.menu('edit.redo')
   await e.reopen()
 })
 
@@ -2673,11 +2682,11 @@ for (const tool of ['Type', 'VerticalType']) {
       expect(info).toMatchObject({ text: 'Pending font', orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', runs: [{ style: { font_family: 'JetBrains Mono' } }] })
       if (route === 'Save') {
         await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBeGreaterThan(version)
-        await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+        await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       }
-      await e.kit.getByTestId('photo-undo').click()
+      await e.menu('edit.undo')
       await expect.poll(async () => (await titles()).length).toBe(0)
-      await e.kit.getByTestId('photo-redo').click()
+      await e.menu('edit.redo')
       await expect.poll(async () => (await titles()).length).toBe(1)
       await e.reopen()
       expect((await e.run('text.info', { layer: (await titles())[0].id })).runs[0].style.font_family).toBe('JetBrains Mono')
@@ -2729,7 +2738,7 @@ for (const interruption of ['permission restoration', 'document replacement']) {
     await expect(e.kit.getByTestId('photo-option-font')).toHaveValue('JetBrains Mono')
     await field.press(await shortcut(e.page, 'ControlOrMeta+s'))
     await expect(field).toHaveCount(0)
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     const titles = (await e.state()).layers.filter((item) => item.kind === 'Type')
     expect(titles).toHaveLength(1)
     expect(await e.run('text.info', { layer: titles[0].id })).toMatchObject({ text: 'Retained font draft', runs: [{ style: { font_family: 'JetBrains Mono' } }] })
@@ -2768,7 +2777,7 @@ for (const control of ['options', 'properties']) {
     } finally { await surface.evaluate(() => window.savedFontGate.release()) }
     await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('JetBrains Mono')
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBeGreaterThan(version)
-    await expect(e.kit.getByTestId('photo-save')).toBeDisabled()
+    await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     await e.reopen('Scenario.psd', bytes)
     expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('JetBrains Mono')
