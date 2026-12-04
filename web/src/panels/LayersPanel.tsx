@@ -1,3 +1,4 @@
+import { useThumbnailRevision } from './tileArrivals'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, Choice, ContextMenu, IconButton, KitElement, MenuButton, TextInput, MenuItem, MenuSeparator, NumberField, PanelFooter, deviceScale, useKitEditor, useLeases, useReadOnly, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
@@ -176,7 +177,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
       ]),
     [rows],
   )
-  const thumbnail = useThumbnails(session.doc, session.change.revision, sources, THUMB * deviceScale())
+  const thumbnail = useThumbnails(session.doc, useThumbnailRevision(session.change.revision), sources, THUMB * deviceScale())
   // The layers someone else is painting right now (they hold its lease), marked on their rows.
   const { leases, available: leasing } = useLeases()
   const leased = layersLeasedByOthers(useLayerObjectIds(session.doc, session.change.revision, leasing), leases)

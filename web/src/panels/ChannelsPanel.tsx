@@ -1,3 +1,4 @@
+import { useThumbnailRevision } from './tileArrivals'
 import { useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { ContextMenu, EyeButton, IconButton, KitElement, MenuItem, MenuSeparator, PanelFooter, RenameField, Thumbnail, deviceScale, useKitEditor, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
@@ -67,9 +68,10 @@ export function ChannelsPanel({ info, maskTarget, onMaskTarget }: { info: PhotoI
     return out
   }, [channels, colors, masked, multichannel, quick])
   // The engine's channel thumbnails come together (one render of the composite); the layer mask's is its own.
-  const channelImages = useChannelThumbnails(session.doc, session.change.revision, true, THUMB * deviceScale())
+  const thumbnailRevision = useThumbnailRevision(session.change.revision)
+  const channelImages = useChannelThumbnails(session.doc, thumbnailRevision, true, THUMB * deviceScale())
   const maskSources = useMemo(() => (masked?.id != null ? [{ kind: 'mask' as const, layer: masked.id }] : []), [masked?.id])
-  const maskImage = useThumbnails(session.doc, session.change.revision, maskSources, THUMB * deviceScale())
+  const maskImage = useThumbnails(session.doc, thumbnailRevision, maskSources, THUMB * deviceScale())
   /** A row's image: `channelThumbnails` answers the composite, each color channel, each alpha channel, then the Quick Mask. */
   const imageOf = (row: Row): ImageBitmap | null => {
     const count = channels?.colors.length ?? 0

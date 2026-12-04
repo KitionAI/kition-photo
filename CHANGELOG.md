@@ -18,6 +18,9 @@
   tiles in the host's store and reads the ones it lacks from there.
 - A PSD keeps the document's identity in a private block, so a PSD sent away and brought back
   is the same document.
+- A new image is a `.kphoto`. With a PSD open, File › Save as Kition Image… writes a `.kphoto`
+  beside it and goes on in it; with a `.kphoto` open, File › Export as PSD… writes a PSD. Layer,
+  channel and Navigator thumbnails refresh when a collaborator's tiles arrive.
 
 ## 0.1.1
 

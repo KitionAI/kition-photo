@@ -1107,6 +1107,14 @@ pub mod web {
             self.0.blobs_since(since).map_err(error)
         }
 
+        /// The image as a file named `name` in that name's format (a `.kphoto` beside an open PSD,
+        /// a PSD beside an open `.kphoto`), for File's Save as Kition Image and Export as PSD; the
+        /// document and its name are unchanged.
+        #[wasm_bindgen(js_name = bytesAs)]
+        pub fn bytes_as(&self, name: &str) -> Result<Vec<u8>, JsError> {
+            kition_kit::KitDocument::save(&self.0, Some(name)).map_err(error)
+        }
+
         /// The assets the image names that this call has not listed before, as JSON
         /// `[{"ref", "mime"}]`: the editor keeps each in the host's store.
         #[wasm_bindgen(js_name = newAssets)]

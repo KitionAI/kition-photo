@@ -113,6 +113,12 @@ try {
   step('File › New Image…', (await kit.getByTestId('photo-file-new-document').innerText()).includes('新建图像…'))
   step('File has one Export submenu', fileRows.filter((text) => text === '导出').length === 1, JSON.stringify(fileRows))
   step('File › Export Color Lookup Tables… and Export Paths…', (await kit.getByTestId('photo-cmd-file.export.colorLookupTables').innerText()).includes('导出颜色查找表…') && (await kit.getByTestId('photo-cmd-path.export').innerText()).includes('导出路径…'))
+  // H6: a PSD open saves as Kition's own image; it offers no PSD export of itself.
+  step('File › Save as Kition Image… with a PSD open', (await kit.getByTestId('photo-file-save-as-kphoto').innerText()).includes('另存为 Kition 图像…') && (await kit.getByTestId('photo-file-export-psd').count()) === 0)
+  await kit.getByTestId('photo-file-save-as-kphoto').click()
+  step('it writes Sample.kphoto beside the PSD', await until(() => page.evaluate(() => window.devHost.files.has('Sample.kphoto')), 100))
+  await closeMenus()
+  await kit.getByTestId('photo-menu-File').click()
   await closeMenus()
 
   // P-UI6: an edit saves itself; the top bar says Saved again and offers no Save button.

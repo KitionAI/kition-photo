@@ -29,6 +29,8 @@ import {
 import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
 import { PhotoAssets, assetBundle, type AssetStore } from './assets'
+import { copyFormat, copyPath } from './io/copyFormat'
+import { TileArrivals } from './panels/tileArrivals'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
 import { describe, pictureArea, picturePanBounds } from './photo'
@@ -503,11 +505,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The image's tiles and kept parts in the host's asset store (assets.ts): the new ones kept there
   // after every change, and the engine handed the bytes of those it shows and lacks (a
   // collaborator's new tiles, an image opened from its content); the canvas redraws when they come.
+  const [tileArrivals, setTileArrivals] = useState(0)
   const assetStore = useMemo<AssetStore>(() => ({ keeps: () => hostKeepsAssets(host), put: (bytes, mime) => putAsset(host, bytes, mime), get: (ref) => getAsset(host, ref) }), [host])
   const photoAssets = useMemo(() => {
     const open = kitSession.doc
     if (!open) return null
-    const redraw = () => void viewport.current?.render()
+    const redraw = () => {
+      void viewport.current?.render()
+      setTileArrivals((n) => n + 1)
+    }
     return new PhotoAssets(assetStore, {
       fresh: async () => JSON.parse(await open.invoke<string>('newAssets')) as Array<{ ref: string; mime: string }>,
       unkept: (refs) => open.invoke<void>('assetsNotKept', JSON.stringify(refs)),
@@ -518,7 +524,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   }, [assetStore, kitSession.doc])
   useEffect(() => () => photoAssets?.close(), [photoAssets])
   useEffect(() => {
-    if (photoAssets) void photoAssets.sync().then((took) => took && void viewport.current?.render())
+    if (photoAssets) void photoAssets.sync().then((took) => {
+      if (!took) return
+      void viewport.current?.render()
+      setTileArrivals((n) => n + 1)
+    })
   }, [change.revision, photoAssets])
   // The tools read the document's state and the mask target when they act, so neither rebuilds a tool.
   const stateNow = useRef(state)
@@ -1062,6 +1072,25 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // File's own rows: what the host can do, and nothing it cannot.
   const saveNow = useRef<() => unknown>(() => undefined)
   const abilities = useMemo(() => fileAbilities(host), [host])
+  const otherFormat = host.readOnly || !host.permissions.export ? null : copyFormat(host.init.document.path || host.init.document.name)
+  /** Writes the image in `extension`'s format beside it, through the host, and says where. */
+  const writeCopyNow = useRef(async (_extension: 'kphoto' | 'psd') => undefined as void)
+  writeCopyNow.current = async (extension) => {
+    const open = kitSession.doc
+    if (!open) return
+    try {
+      const { path, name } = host.init.document
+      const target = copyPath(path || name, extension)
+      const bytes = await open.invoke<Uint8Array>('bytesAs', target.slice(target.lastIndexOf('/') + 1))
+      const written = await host.exportFile(target, bytes)
+      toast('success', t('file.copyWritten', { name: written.slice(written.lastIndexOf('/') + 1) }))
+      // Saved as Kition's own format: the person goes on in the new file, in this tab (the host
+      // replaces the tab only for a file this frame just wrote; the PSD stays as last saved).
+      if (extension === 'kphoto') void host.peer.request('host/open', { link: { path: `/${written}` }, placement: 'tab' }).catch(() => undefined)
+    } catch (error) {
+      toast('error', t('file.copyFailed'), error instanceof Error ? error.message : String(error))
+    }
+  }
   const fileActions = useMemo(
     () => ({
       File: [
@@ -1070,6 +1099,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         ...(abilities.open ? [{ label: t('file.open'), icon: TesseraIcons.FolderOpenIcon, onSelect: () => void fileIo.current?.open(), testId: 'photo-file-open' }] : []),
         ...(host.readOnly ? [] : [{ label: t('file.save'), icon: TesseraIcons.SaveIcon, onSelect: () => void saveNow.current(), testId: 'photo-file-save' }]),
         ...(abilities.saveAs ? [{ label: t('file.saveAs'), icon: TesseraIcons.FilePenLineIcon, onSelect: () => void fileIo.current?.saveAs(), testId: 'photo-file-save-as' }] : []),
+        // The image's other format (H6): a PSD open saves as Kition's own `.kphoto` beside it, and
+        // the person goes on in it, in this tab; a `.kphoto` open exports a PSD and stays.
+        ...(otherFormat === 'kphoto' ? [{ label: t('file.saveAsKphoto'), icon: TesseraIcons.FilePenLineIcon, onSelect: () => void writeCopyNow.current('kphoto'), testId: 'photo-file-save-as-kphoto' }] : []),
+        ...(otherFormat === 'psd' ? [{ label: t('file.exportPsd'), icon: TesseraIcons.FileOutputIcon, onSelect: () => void writeCopyNow.current('psd'), testId: 'photo-file-export-psd' }] : []),
       ],
       // Window › Brush Settings (F5) and Brushes: Kition's own floating windows (an editor's only).
       Window: readOnly ? [] : [
@@ -1077,7 +1110,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         { label: phrase('Brushes'), icon: TesseraIcons.BrushIcon, onSelect: () => toggleFloating('brushes'), testId: 'photo-window-brushes' },
       ],
     }),
-    [t, dialogs, phrase, toggleFloating, abilities, host, readOnly],
+    [t, dialogs, phrase, toggleFloating, abilities, host, readOnly, otherFormat],
   )
   const viewCheck = useCallback((command: string) => viewChecked(viewSettings, command), [viewSettings])
   // The File menu is the SDK's (KitCommon CM-S1): its shared rows, Photo's own between them, and
@@ -1581,6 +1614,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
 
   return (
     <KitEditorProvider editor={{ ...editor, enabled: photoEnabled, save: saveWithText, session: { ...session, dirty: session.dirty || textDirty } }}>
+      <TileArrivals.Provider value={tileArrivals}>
       <TypeEditingContext.Provider value={typeEditingApi}>
       <DialogsProvider value={dialogs}>
       <ColorPickerProvider sample={sampleAt}>
@@ -1740,6 +1774,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       </ColorPickerProvider>
       </DialogsProvider>
       </TypeEditingContext.Provider>
+      </TileArrivals.Provider>
     </KitEditorProvider>
   )
 }

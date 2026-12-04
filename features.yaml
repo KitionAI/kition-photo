@@ -140,7 +140,7 @@ features:
     priority: P1
     status: has
     paths: [crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kition_photo_bridge.rs, crates/engine/engine/src/kdm_bridge.rs, crates/formats/format/src/store.rs, crates/formats/format/src/convert.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/wasm/tests/content_file.rs, bindings/wasm/tests/view_state.rs, bindings/headless/tests/content_file.rs]
-    cases: [photo.file.content-only/no-history, photo.file.content-only/content-entry, photo.file.content-only/reopen-and-converge, photo.file.content-only/same-bytes-across-sessions, photo.file.content-only/pixels-stored-once]
+    cases: [photo.file.content-only/no-history, photo.file.content-only/content-entry, photo.file.content-only/reopen-and-converge, photo.file.content-only/same-bytes-across-sessions, photo.file.content-only/pixels-stored-once, photo.file.content-only/native-by-default]
     since: "2026-11-22"
   - id: photo.document.drafts
     title: "An agent's draft merges as one undo step of the person (two tiles of one layer both stay, one tile on both sides is refused naming it), its preview runs the repair, a saved version restores as one exact undo step, and a merge that changes nothing records nothing (engine contract K3a: mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelDescribe, modelBatch)"

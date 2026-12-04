@@ -369,7 +369,7 @@ psd/src/
   (`kition_photo_format::view_state`, the editor's `web/src/viewState.ts`).
 - **Saving is incremental.** Tiles are content-addressed, so a save writes only new tiles plus the manifest, and garbage-collects unreferenced ones.
 - **Autosave and crash recovery** reuse the same writer into a recovery directory, reading from a snapshot on a background thread.
-- **PSD is the interchange format,** and `.kphoto` is the lossless native one.
+- **PSD is the interchange format,** and `.kphoto` is the lossless native one. A new image is a `.kphoto` (`kit.json` `creates`; `formats` lists it first). An image opened from a PSD or PSB is saved in that format; File › Save as Kition Image… writes a `.kphoto` beside it and the host opens it in the same tab (`host/open`, `placement: tab`), and with a `.kphoto` open File › Export as PSD… writes a PSD beside it and stays (`bytesAs`, `web/src/io/copyFormat.ts`).
 - **A PSD carries the document's identity** in Kition's private global block `kDId` (`{"docId": …}`, `crates/engine/engine/src/kdm_bridge.rs` `DOC_ID_BLOCK`), apart from `kRId`'s keys, which another program's rewrite invalidates: it is written on every PSD save and read on open, so the replica made for the file takes that `docId`; the block is never part of the image's content. It lasts as long as the program that last saved the file kept private blocks. A second copy of the same document opened beside it gets a new identity.
 
 ---

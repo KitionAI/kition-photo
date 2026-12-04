@@ -30,6 +30,14 @@
   },
   "formats": [
     {
+      "id": "photo",
+      "extensions": [
+        "kphoto"
+      ],
+      "mime": "application/vnd.kition.photo+zip",
+      "role": "edit"
+    },
+    {
       "id": "psd",
       "extensions": [
         "psd",
@@ -37,20 +45,12 @@
       ],
       "mime": "image/vnd.adobe.photoshop",
       "role": "edit"
-    },
-    {
-      "id": "photo",
-      "extensions": [
-        "kphoto"
-      ],
-      "mime": "application/vnd.kition.photo+zip",
-      "role": "edit"
     }
   ],
   "creates": [
     {
       "id": "photo",
-      "extension": "psd",
+      "extension": "kphoto",
       "baseName": "Untitled photo",
       "size": {
         "width": 1920,

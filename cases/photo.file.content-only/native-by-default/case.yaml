@@ -1,0 +1,13 @@
+format: 1
+id: photo.file.content-only/native-by-default
+feature: photo.file.content-only
+intent: With a PSD open, File offers Save as Kition Image and writes a .kphoto beside it (the host then opens it in the tab); a .kphoto open offers Export as PSD instead; the copy is named after the image.
+layer: gate
+source: { kind: synthetic, from: web/src/io/copyFormat.test.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/io/copyFormat.test.mjs] }
+  - exec: { cmd: [node, web/tests/frame-ui.mjs, chromium] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-03"

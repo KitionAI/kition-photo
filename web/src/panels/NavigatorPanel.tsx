@@ -1,3 +1,4 @@
+import { useThumbnailRevision } from './tileArrivals'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { Button, KitElement, deviceScale, useKitEditor, type KitCanvasHandle, type KitCanvasView } from '@kition/sdk/editor'
 import { Slider } from '@kition/tessera/ui'
@@ -35,7 +36,7 @@ export function NavigatorPanel({ info, view, canvas }: { info: PhotoInfo; view: 
   const scaleDevice = deviceScale()
   // The image's longer side in device pixels (the engine draws no more than the image's own).
   const side = Math.max(1, Math.round(Math.min(MAX_SIDE, Math.max(image.width, image.height) * scaleDevice)))
-  const revision = session.info?.revision ?? 0
+  const revision = useThumbnailRevision(session.info?.revision ?? 0)
   const key = `${revision}:${side}`
   const doc = session.doc
   const documentNow = useRef(doc)
