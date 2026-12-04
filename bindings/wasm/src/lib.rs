@@ -717,6 +717,10 @@ impl KitDocument for PhotoDocument {
         if kition_photo_engine::kition_photo_bridge::is_kition_photo_name(target) {
             return state.save_kphoto().map_err(|error| error.to_string());
         }
+        let lower = target.to_ascii_lowercase();
+        if lower.ends_with(".psd") || lower.ends_with(".psb") {
+            return state.psd_bytes(target).map_err(|error| error.to_string());
+        }
         let exported = kition_photo_io::export(&state.doc, target, &kition_photo_io::ExportOptions::default()).map_err(|error| error.to_string())?;
         Ok(exported.bytes)
     }

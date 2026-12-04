@@ -200,6 +200,9 @@ pub struct DocState {
     pub(crate) kdm_blocked: bool,
     /// How many times the document left its replica (see [`DocState::kdm_resets`]).
     pub(crate) kdm_resets: u64,
+    /// The document's identity a PSD carried (H5, [`kdm_bridge::DOC_ID_BLOCK`]): the replica
+    /// made for it takes this `docId`.
+    pub(crate) file_doc_id: Option<String>,
     /// `doc` as last written to (or read from) `kdm`: a different pointer means there is
     /// something to write.
     pub(crate) synced: Arc<Document>,
@@ -258,6 +261,7 @@ impl Clone for DocState {
             kdm_snapshot_steps: false,
             kdm_blocked: self.kdm_blocked,
             kdm_resets: self.kdm_resets,
+            file_doc_id: self.file_doc_id.clone(),
             doc: self.doc.clone(),
             history: self.history.clone(),
             other_history: self.other_history.clone(),
@@ -308,6 +312,7 @@ impl DocState {
             kdm_snapshot_steps: false,
             kdm_blocked: false,
             kdm_resets: 0,
+            file_doc_id: None,
             kdm_steps: 0,
             active_layer,
             selected_layers: active_layer.into_iter().collect(),
@@ -620,6 +625,9 @@ impl Session {
                 doc.number_layers_keeping(1, |_| true);
             }
         }
+        // A PSD's identity block is the document's, not its content (H5); a second open copy of
+        // the same document gets an identity of its own.
+        let file_doc_id = kdm_bridge::take_doc_id(&mut doc).filter(|id| !self.docs.iter().any(|st| st.doc_id().as_deref() == Some(id.as_str())));
         let mut st = match kdm {
             Some(mut kdm) => {
                 kdm.set_view(doc.clone());
@@ -630,6 +638,9 @@ impl Session {
         for history in [&mut st.history, &mut st.other_history] {
             history.max_states = self.prefs.get().performance.history_states.max(1) as usize;
             history.max_bytes = self.prefs.get().performance.history_budget_bytes();
+        }
+        if st.kdm.is_none() {
+            st.file_doc_id = file_doc_id;
         }
         // A document made while an agent's command runs starts in the agent's scope.
         st.history_scope = kdm_bridge::scope_of(&self.origin());

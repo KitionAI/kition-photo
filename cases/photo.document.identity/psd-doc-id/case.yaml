@@ -1,0 +1,12 @@
+format: 1
+id: photo.document.identity/psd-doc-id
+feature: photo.document.identity
+intent: A PSD carries the document's id in Kition's private kDId block, written on every save and read on open, so the file brought back is the same document; the block is not content (a resave writes the same bytes) and a damaged block names no document.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/psd_identity.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: psd_identity }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-03"

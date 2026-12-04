@@ -107,7 +107,7 @@ impl DocState {
         if self.kdm_blocked || too_deep(base) {
             return false;
         }
-        match PhotoSession::create(base) {
+        match PhotoSession::create_with_id(base, self.file_doc_id.as_deref()) {
             Ok(kdm) => {
                 if self.kdm_unbacked {
                     // Steps taken without a replica (after a reset) undo from their snapshots.
@@ -645,10 +645,11 @@ impl Session {
         Ok(damage)
     }
 
-    /// The active document's KDM identity, `None` before it has made a replica (it makes one
+    /// The active document's KDM identity, the one its PSD carried before it has made a replica,
+    /// else `None` before it has made one (it makes one
     /// lazily; this never forces that, unlike [`Session::version`] and the rest).
     pub fn doc_id(&self) -> Option<String> {
-        Some(self.active()?.kdm()?.replica().doc_id().to_string())
+        self.active()?.doc_id()
     }
 
     /// Opens the replica a host stored for a `.kphoto` (`stored`, its history) with the file's
@@ -688,5 +689,49 @@ fn other_scope(scope: UndoScope) -> UndoScope {
     match scope {
         UndoScope::Person => UndoScope::Agent,
         UndoScope::Agent => UndoScope::Person,
+    }
+}
+
+/// The PSD global block (signature `8BIM`) that carries the document's identity, its KDM `docId`
+/// (H5): `{"docId": "<uuid>"}`. Kition's own and hidden; it is not part of the image (a fingerprint
+/// would drop it when another program rewrites the file, the identity stays as long as the file
+/// keeps its private blocks). Read on open ([`take_doc_id`]), written on every PSD save
+/// ([`DocState::psd_bytes`]).
+pub const DOC_ID_BLOCK: [u8; 4] = *b"kDId";
+
+/// Takes the identity block out of `doc`'s kept PSD blocks: the `docId` it names, when valid.
+pub fn take_doc_id(doc: &mut Document) -> Option<String> {
+    let blocks = &mut doc.metadata.psd_global_blocks;
+    let at = blocks.iter().position(|(_, key, _)| *key == DOC_ID_BLOCK)?;
+    let (_, _, data) = blocks.remove(at);
+    blocks.retain(|(_, key, _)| *key != DOC_ID_BLOCK);
+    let text = std::str::from_utf8(&data).ok()?.trim_end_matches('\0');
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    let id = value.get("docId")?.as_str()?;
+    kdm_model::kition_kit::kdm::DocId::parse(id).ok().map(|id| id.to_string())
+}
+
+impl DocState {
+    /// The document's KDM identity: its replica's, else the one its PSD carried.
+    pub fn doc_id(&self) -> Option<String> {
+        match self.kdm() {
+            Some(kdm) => Some(kdm.replica().doc_id().to_string()),
+            None => self.file_doc_id.clone(),
+        }
+    }
+
+    /// The document as a PSD or PSB (`target` names which), with its identity in Kition's private
+    /// block ([`DOC_ID_BLOCK`]) when it has one.
+    pub fn psd_bytes(&self, target: &str) -> Result<Vec<u8>> {
+        let mut doc = (*self.doc).clone();
+        doc.metadata.psd_global_blocks.retain(|(_, key, _)| *key != DOC_ID_BLOCK);
+        if let Some(id) = self.doc_id() {
+            let mut data = serde_json::to_vec(&serde_json::json!({ "docId": id })).map_err(kdm_error)?;
+            data.resize(data.len().div_ceil(4) * 4, b' ');
+            doc.metadata.psd_global_blocks.push((*b"8BIM", DOC_ID_BLOCK, Arc::new(data)));
+        }
+        kition_photo_io::export(&doc, target, &kition_photo_io::ExportOptions::default())
+            .map(|exported| exported.bytes)
+            .map_err(|error| EngineError::Other(format!("{target}: {error}")))
     }
 }

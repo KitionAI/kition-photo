@@ -82,11 +82,18 @@ impl PhotoSession {
     /// A new replica holding `document`, written in its creating transaction (not an undo step).
     /// The view is `document` itself, with its own local layer ids.
     pub fn create(document: &Document) -> Result<Self> {
+        Self::create_with_id(document, None)
+    }
+
+    /// [`PhotoSession::create`] with the document's identity a file carried (`doc_id`, a PSD's,
+    /// H5); a new one when it is `None` or not a valid id.
+    pub fn create_with_id(document: &Document, doc_id: Option<&str>) -> Result<Self> {
+        let doc_id = doc_id.and_then(|id| DocId::parse(id).ok()).unwrap_or_else(DocId::new);
         let mut blobs = MemoryBlobs::default();
         let mut tiles = TileCache::default();
         let mut ids = kition_kit::session::IdMap::default();
         let mut nodes = Nodes::default();
-        let (mut replica, ()) = Replica::create_with(PhotoModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+        let (mut replica, ()) = Replica::create_with(PhotoModel::schema(), doc_id, ActorId::random(), &Origin::system("create"), |tx| {
             write_document_with(tx, document, &mut ids, &mut nodes, &mut Sink::new(&mut blobs, &mut tiles))?;
             Ok(())
         })

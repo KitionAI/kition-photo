@@ -16,6 +16,8 @@
 - An image's tiles and kept parts are assets the host keeps (`kition-asset:` references): a
   change, a live batch and a snapshot carry references, never pixel bytes; the editor keeps new
   tiles in the host's store and reads the ones it lacks from there.
+- A PSD keeps the document's identity in a private block, so a PSD sent away and brought back
+  is the same document.
 
 ## 0.1.1
 

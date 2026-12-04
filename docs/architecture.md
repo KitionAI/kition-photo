@@ -370,6 +370,7 @@ psd/src/
 - **Saving is incremental.** Tiles are content-addressed, so a save writes only new tiles plus the manifest, and garbage-collects unreferenced ones.
 - **Autosave and crash recovery** reuse the same writer into a recovery directory, reading from a snapshot on a background thread.
 - **PSD is the interchange format,** and `.kphoto` is the lossless native one.
+- **A PSD carries the document's identity** in Kition's private global block `kDId` (`{"docId": …}`, `crates/engine/engine/src/kdm_bridge.rs` `DOC_ID_BLOCK`), apart from `kRId`'s keys, which another program's rewrite invalidates: it is written on every PSD save and read on open, so the replica made for the file takes that `docId`; the block is never part of the image's content. It lasts as long as the program that last saved the file kept private blocks. A second copy of the same document opened beside it gets a new identity.
 
 ---
 

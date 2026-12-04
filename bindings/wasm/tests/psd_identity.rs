@@ -1,0 +1,54 @@
+//! A PSD carries the document's identity (H5): Kition's private global block `kDId` holds the KDM
+//! `docId`, written on every PSD save and read on open, so a PSD sent away and brought back, or
+//! opened in another workspace, is the same document. The block is not the image's content: a
+//! save after a reopen writes the same bytes, and the replica's kept PSD blocks never hold it.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+
+use kition_kit::KitDocument;
+use kition_photo_kit::PhotoDocument;
+use serde_json::json;
+
+const FILE: &str = "Identity.psd";
+
+fn edited() -> PhotoDocument {
+    let mut doc = PhotoDocument::create(FILE, 96, 64).unwrap();
+    doc.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap();
+    doc
+}
+
+fn has_block(bytes: &[u8]) -> bool {
+    bytes.windows(4).any(|window| window == b"kDId")
+}
+
+#[test]
+fn a_psd_keeps_the_document_id_across_save_and_open() {
+    let mut a = edited();
+    a.version().unwrap();
+    let id = a.doc_id().expect("the replica's identity");
+    let bytes = a.save(None).unwrap();
+    assert!(has_block(&bytes), "the PSD holds the identity block");
+
+    let mut b = PhotoDocument::open(FILE, &bytes).unwrap();
+    assert_eq!(b.doc_id().as_deref(), Some(id.as_str()), "read on open, before any replica");
+    b.version().unwrap();
+    assert_eq!(b.doc_id().as_deref(), Some(id.as_str()), "the replica takes it");
+    assert_eq!(b.save(None).unwrap(), bytes, "the block is not content: the same bytes again");
+    b.execute("layer.new.layer", json!({ "name": "More" })).unwrap();
+    let again = PhotoDocument::open(FILE, &b.save(None).unwrap()).unwrap();
+    assert_eq!(again.doc_id().as_deref(), Some(id.as_str()), "an edit keeps it");
+}
+
+#[test]
+fn a_psd_without_the_block_or_with_a_damaged_one_is_a_new_document() {
+    let mut a = edited();
+    a.version().unwrap();
+    let bytes = a.save(None).unwrap();
+    let at = bytes.windows(4).position(|window| window == b"kDId").unwrap();
+    let mut damaged = bytes.clone();
+    // The block's data follows its key and length: spoil the JSON.
+    damaged[at + 8] = b'#';
+    let mut b = PhotoDocument::open(FILE, &damaged).unwrap();
+    assert_eq!(b.doc_id(), None, "a damaged block names no document");
+    b.version().unwrap();
+    assert_ne!(b.doc_id(), a.doc_id());
+}
