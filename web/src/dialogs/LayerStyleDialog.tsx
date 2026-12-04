@@ -157,12 +157,12 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
       onMove={place.onMove}
       preview={run.preview}
       onOk={async () => {
-        if (unchanged) run.cancel()
+        if (unchanged) await run.cancel()
         else await run.ok()
         onClose()
       }}
-      onCancel={() => {
-        run.cancel()
+      onCancel={async () => {
+        await run.cancel()
         onClose()
       }}
       ids={DIALOG_BUTTONS}

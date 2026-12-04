@@ -64,12 +64,12 @@ export function DialogFrame({
       okLabel={okLabel}
       okDisabled={okDisabled}
       onOk={async () => {
-        if (unchanged) run.cancel()
+        if (unchanged) await run.cancel()
         else await run.ok()
         onClose(!unchanged)
       }}
-      onCancel={() => {
-        run.cancel()
+      onCancel={async () => {
+        await run.cancel()
         onClose(false)
       }}
       onReset={onReset}

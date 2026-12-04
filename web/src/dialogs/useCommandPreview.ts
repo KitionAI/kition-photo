@@ -110,6 +110,11 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
       }
       return preview.commit(paramsNow.current).finally(release)
     },
-    cancel: () => void preview.drop().finally(release),
+    // Cancel answers once the preview's step has left the history (a run still going finishes
+    // first), so the dialog closes on the history as it was.
+    cancel: async () => {
+      await preview.drop().catch(() => undefined)
+      await release()
+    },
   }
 }
