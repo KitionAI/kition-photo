@@ -500,7 +500,7 @@ fn file_assets(name: &str, bytes: &[u8]) -> MemoryBlobs {
     if file.version().is_err() {
         return MemoryBlobs::default();
     }
-    file.session.blobs().map(Clone::clone).unwrap_or_default()
+    file.session.blobs().cloned().unwrap_or_default()
 }
 
 #[cfg(test)]
