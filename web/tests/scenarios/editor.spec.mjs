@@ -139,7 +139,22 @@ function makeEditor(page) {
   }
   const undo = async () => page.keyboard.press(await shortcut(page, 'ControlOrMeta+z'))
   const redo = async () => page.keyboard.press(await shortcut(page, 'ControlOrMeta+Shift+z'))
-  return { menu, page, kit, state, run, open, point, drag, sparseDrag, click, sample, color, saved, reopen, undo, redo }
+  // Redo where the frame draws it: Edit's row in the menu bar (the top bar has none), the Home
+  // ribbon's history button otherwise; `check` gets the control while it is shown. The open menu
+  // takes the focus.
+  const redoControl = async (check) => {
+    const bar = kit.getByTestId('photo-menu-Edit')
+    if (!(await bar.count())) return check(kit.getByTestId('photo-redo'))
+    await bar.dispatchEvent('click')
+    await expect(kit.getByTestId('photo-cmd-edit.undo')).toBeVisible()
+    try {
+      await check(kit.getByTestId('photo-cmd-edit.redo'))
+    } finally {
+      await bar.dispatchEvent('click')
+      await expect(kit.getByTestId('photo-cmd-edit.undo')).toHaveCount(0)
+    }
+  }
+  return { menu, page, kit, state, run, open, point, drag, sparseDrag, click, sample, color, saved, reopen, undo, redo, redoControl }
 }
 
 const layer = (name = 'Artwork') => ({ command: 'layer.new.layer', params: { name } })
@@ -1377,7 +1392,7 @@ for (const tool of ['Type', 'VerticalType']) {
     const before = await e.state()
     const version = await e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)
     await e.page.evaluate(() => window.devHost.configure({ disable: ['command:text.add'], hide: ['action:redo'] }))
-    await expect(e.kit.getByTestId('photo-redo')).toHaveCount(0)
+    await e.redoControl((redo) => expect(redo).toHaveCount(0))
     const save = e.kit.getByTestId('photo-save')
     await expect(save).toBeEnabled()
     await save.click()
@@ -1387,7 +1402,7 @@ for (const tool of ['Type', 'VerticalType']) {
     expect(await e.state()).toEqual(before)
     expect(await e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version)
     await e.page.evaluate(() => window.devHost.configure({}))
-    await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
+    await e.redoControl((redo) => expect(redo).toBeVisible())
     await save.click()
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 1)
     await expect(field).toHaveCount(0)

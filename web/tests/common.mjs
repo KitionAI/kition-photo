@@ -1,7 +1,7 @@
 // KitCommon 1.0's shared editor test on Photo's sample, through the development host:
 // node tests/common.mjs [chromium|webkit]. kition-sdk's `checkCommonEditor`
 // (`@kition/sdk/dev-host/common-smoke`) checks what the editor frame draws for every kit: the status
-// bar, the export button and the export dialog with the manifest's formats and Cancel before Export
+// bar, File ▸ Export and the export dialog with the manifest's formats and Cancel before Export
 // (Mod+Shift+E is Photo's Merge Visible, so the key is not pressed: CM-T4), the File menu's shared
 // rows in their order, the command palette and the zoom control. It runs once the image is open and
 // the engine's commands (with file.export) are in. Prints PASS or FAIL per step. Run it with no HTTP
@@ -25,9 +25,11 @@ try {
   await page.goto(`${origin}/dev.html?locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   const kit = await (await page.waitForSelector('#kit')).contentFrame()
-  // The image is open and its commands are in: the canvas is drawn and the export button exists.
+  // The image is open and its commands are in: the canvas is drawn and File ▸ Export ▸ exists.
   await kit.getByTestId('photo-workspace').waitFor({ state: 'visible', timeout: 30000 })
-  await kit.locator('.kui-frame-top [data-kit-ui-id="command:file.export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  await kit.locator('.kui-frame-top [data-kit-ui-id="menu:File"]').first().click()
+  await kit.locator('.kui-popover [data-kit-ui-id="menu:File/Export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  await kit.locator('.kui-app').first().press('Escape')
   const results = await checkCommonEditor(kit, { exports: manifest.exports.length, zoom: true })
   for (const result of results) {
     if (!result.ok) failures += 1
