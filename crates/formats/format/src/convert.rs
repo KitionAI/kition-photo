@@ -136,8 +136,11 @@ fn layer_m(l: &Layer, sink: &mut dyn Sink) -> LayerM {
             transform: t.transform,
             cache: t.cache.as_ref().map(|s| surface_m(s, sink)),
             psd_raw: opt_blob(&t.psd_raw, sink),
-            runs: t.runs.clone(),
-            paragraphs: t.paragraphs.clone(),
+            // A run that covers no character (the one an emptied type layer keeps) styles nothing
+            // and the document's replica cannot hold it: written as none, so a document saves the
+            // same manifest before and after it is read back from its replica.
+            runs: t.runs.iter().filter(|run| run.len > 0).cloned().collect(),
+            paragraphs: t.paragraphs.iter().filter(|run| run.len > 0).cloned().collect(),
             shape: t.shape,
             orientation: t.orientation,
             antialias: t.antialias,
