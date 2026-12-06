@@ -1,14 +1,15 @@
 //! A surface's pixels as `tiles` map entries: one asset per 256×256 tile, keyed `"x,y"`, its value
-//! the reference to it ([`crate::asset::AssetRef`], `kition-asset:<sha256>`). The bytes are the
+//! the reference to it ([`AssetRef`], `kition-asset:<sha256>`). The bytes are the
 //! tile in `.kphoto`'s tile codec ([`kition_photo_format::encode_tile`]).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
+use kition_kit::kdm::asset::AssetRef;
 use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
-use kition_kit::session::{BlobRef, BlobSink, BlobSource};
+use kition_kit::session::{BlobSink, BlobSource};
 
-use crate::asset::{AssetRef, TILE_MIME};
+use crate::asset::TILE_MIME;
 use kition_photo_color::PixelFormat;
 use kition_photo_geom::TileCoord;
 use kition_photo_raster::{Surface, Tile};
@@ -45,13 +46,12 @@ impl TileCache {
         if let Some((weak, cached_format, asset)) = self.map.get(&key)
             && *cached_format == format
             && weak.upgrade().is_some_and(|alive| Arc::ptr_eq(&alive, tile))
-            && blobs.get(&asset.hash).is_some()
+            && asset.hash().is_some_and(|hash| blobs.get(hash).is_some())
         {
             return asset.clone();
         }
         let encoded = kition_photo_format::encode_tile(format, tile);
         let blob = blobs.put(&encoded, TILE_MIME);
-        let blob = AssetRef::new(&blob.hash, TILE_MIME, blob.size);
         self.map.insert(key, (Arc::downgrade(tile), format, blob.clone()));
         self.inserts += 1;
         if self.inserts >= 4096 {
@@ -85,7 +85,7 @@ impl BlobSource for Sink<'_> {
 }
 
 impl BlobSink for Sink<'_> {
-    fn put(&mut self, bytes: &[u8], mime: &str) -> BlobRef {
+    fn put(&mut self, bytes: &[u8], mime: &str) -> AssetRef {
         self.blobs.put(bytes, mime)
     }
 }
@@ -117,7 +117,7 @@ pub(crate) fn write_diff(tx: &mut Tx<'_>, owner: &ObjectId, before: &Surface, af
         if before.tile(*coord).is_none()
             && let Ok(current) = tx.map_get(owner, "tiles", &key)
             && let Ok(current) = serde_json::from_value::<AssetRef>(current)
-            && blobs.get(&current.hash).is_none()
+            && current.hash().is_some_and(|hash| blobs.get(hash).is_none())
         {
             return Err(KdmError::Engine("the image's pixels are still loading: try again in a moment".into()));
         }
@@ -150,7 +150,7 @@ pub(crate) fn read_all(
     for (key, value) in replica.map_entries(owner, "tiles")? {
         let coord = parse_key(&key)?;
         let reference: AssetRef = serde_json::from_value(value).map_err(|_| KdmError::Engine(format!("tile `{key}` is not an asset reference")))?;
-        let hash = reference.named().ok_or_else(|| KdmError::Engine(format!("tile `{key}` is not an asset reference")))?;
+        let hash = reference.hash().ok_or_else(|| KdmError::Engine(format!("tile `{key}` is not an asset reference")))?;
         let tile = match decoded.get(hash) {
             Some(tile) => tile.clone(),
             None => {

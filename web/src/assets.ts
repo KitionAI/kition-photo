@@ -2,8 +2,9 @@
  * The image's tiles and kept parts in the host's asset store (Kit UI protocol section 7k,
  * `asset.put` and `asset.get`; the kit asset standard). The replica names every tile of a layer,
  * mask, channel or video frame, and every other binary (the ICC profile, PSD parts kept verbatim,
- * an embedded object's source), `kition-asset:<sha256>`; a change carries only that reference,
- * never the bytes. The host keeps the bytes: on the person's machine in the workspace's
+ * an embedded object's source), by its asset reference (`KitModel` M30:
+ * `{ asset: "kition-asset:<sha256>", mime, size? }`); a change carries only that reference, never
+ * the bytes. The host keeps the bytes: on the person's machine in the workspace's
  * `.kition/objects/`, on Kition One in its object store.
  *
  * - Every asset the image comes to name is kept in the host's store once ([`PhotoAssets.sync`]):
@@ -17,6 +18,10 @@
  *
  * The host and the engine come in as plain functions, so this module runs without a browser.
  */
+import { assetHashOf } from '@kition/sdk/protocol'
+
+/** A reference to bytes the host keeps (`KitModel` M30), as the engine lists them. */
+export type AssetRef = { asset: string; mime: string; name?: string; size?: number }
 
 /** The host's asset services, as the SDK offers them (`hostKeepsAssets`, `putAsset`, `getAsset`). */
 export type AssetStore = {
@@ -27,8 +32,8 @@ export type AssetStore = {
 
 /** The engine's asset members. */
 export type AssetEngine = {
-  /** `[{ref, mime}]`: the assets it names that it has not listed before. */
-  fresh(): Promise<Array<{ ref: string; mime: string }>>
+  /** The assets it names that it has not listed before, as asset references. */
+  fresh(): Promise<AssetRef[]>
   /** Puts references it listed, which could not be kept, back on its list. */
   unkept(refs: string[]): Promise<void>
   /** The bytes of one, when the engine holds them (else empty). */
@@ -46,12 +51,16 @@ export const GIVE_BATCH = 128
 
 /** Asset bytes as the engine's `addAssets` takes them: `(64-byte hex hash, u64 LE length, bytes) * N`. */
 export function assetBundle(assets: ReadonlyArray<{ ref: string; bytes: Uint8Array }>): Uint8Array {
-  const size = assets.reduce((n, a) => n + 72 + a.bytes.byteLength, 0)
+  const kept = assets.flatMap(({ ref, bytes }) => {
+    const hash = assetHashOf(ref)
+    return hash ? [{ hash, bytes }] : []
+  })
+  const size = kept.reduce((n, a) => n + 72 + a.bytes.byteLength, 0)
   const out = new Uint8Array(size)
   const view = new DataView(out.buffer)
   let at = 0
-  for (const { ref, bytes } of assets) {
-    out.set(new TextEncoder().encode(ref.slice(ref.indexOf(':') + 1)), at)
+  for (const { hash, bytes } of kept) {
+    out.set(new TextEncoder().encode(hash), at)
     view.setBigUint64(at + 64, BigInt(bytes.byteLength), true)
     out.set(bytes, at + 72)
     at += 72 + bytes.byteLength
@@ -129,9 +138,9 @@ export class PhotoAssets {
 
   private async once(): Promise<boolean> {
     if (!this.store.keeps() || this.closed) return false
-    const fresh = await this.engine.fresh().catch(() => [] as Array<{ ref: string; mime: string }>)
+    const fresh = await this.engine.fresh().catch(() => [] as AssetRef[])
     const failed: string[] = []
-    await pool(fresh, CONCURRENCY, async ({ ref, mime }) => {
+    await pool(fresh, CONCURRENCY, async ({ asset: ref, mime }) => {
       const bytes = await this.engine.bytes(ref).catch(() => new Uint8Array())
       const kept = bytes.byteLength ? await this.store.put(bytes, mime).catch(() => null) : null
       if (kept !== ref) failed.push(ref)

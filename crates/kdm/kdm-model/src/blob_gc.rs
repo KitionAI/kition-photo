@@ -60,7 +60,7 @@ fn slot(scope: UndoScope) -> usize {
     }
 }
 
-/// Every asset hash `value` names (a tile's reference, an [`crate::asset::AssetRef`]).
+/// Every asset hash `value` names (a tile's reference, an [`kition_kit::kdm::asset::AssetRef`]).
 fn collect(value: &Value, out: &mut Vec<String>) {
     crate::asset::collect(value, out);
 }

@@ -17,6 +17,7 @@
 use std::sync::Arc;
 
 use kition_kit::kdm::Schema;
+use kition_kit::kdm::asset::{AssetRef, asset_hash_of, asset_ref};
 use kition_kit::kdm::tool_ids::ToolIds;
 use kition_kit::session::KitModel;
 use kition_kit::session::model::{Exchange, ReplicaPort};
@@ -275,7 +276,8 @@ impl PhotoDocument {
     }
 
     /// The assets the image names whose bytes the engine has and that this call has not listed
-    /// before, `[{"ref", "mime"}]` sorted by reference: the editor keeps each in the host's store
+    /// before, as asset references (`KitModel` M30, `[{"asset", "mime", "size"}]`) sorted by
+    /// reference: the editor keeps each in the host's store
     /// (`asset.put`, with [`PhotoDocument::asset_bytes`]) so other replicas and later sessions read
     /// them from there. One the editor could not keep goes back on the list
     /// ([`PhotoDocument::assets_not_kept`]).
@@ -284,7 +286,9 @@ impl PhotoDocument {
         let mut out = Vec::new();
         for (hash, mime) in self.session.assets() {
             if listed.insert(hash.clone()) {
-                out.push(json!({ "ref": kition_photo_engine::kdm_model::asset::asset_ref(&hash), "mime": mime }));
+                let size = self.session.asset_bytes(&hash).map(|bytes| bytes.len() as u64);
+                let asset = AssetRef { size, ..AssetRef::new(&hash, mime) };
+                out.push(serde_json::to_value(asset).unwrap_or(Value::Null));
             }
         }
         Value::Array(out)
@@ -294,7 +298,7 @@ impl PhotoDocument {
     pub fn assets_not_kept(&self, references: &[String]) {
         let mut listed = self.listed_assets.borrow_mut();
         for reference in references {
-            if let Some(hash) = kition_photo_engine::kdm_model::asset::asset_hash_of(reference) {
+            if let Some(hash) = asset_hash_of(reference) {
                 listed.remove(hash);
             }
         }
@@ -302,7 +306,7 @@ impl PhotoDocument {
 
     /// The bytes of the asset `reference` names, when the engine has them (empty otherwise).
     pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
-        kition_photo_engine::kdm_model::asset::asset_hash_of(reference)
+        asset_hash_of(reference)
             .and_then(|hash| self.session.asset_bytes(hash))
             .map(|bytes| bytes.to_vec())
             .unwrap_or_default()
@@ -312,14 +316,14 @@ impl PhotoDocument {
     /// tiles, an image opened from its content): the editor reads them from the host's store and
     /// hands them over ([`PhotoDocument::add_asset`]).
     pub fn wanted_assets(&self) -> Vec<String> {
-        self.session.wanted_assets().iter().map(|hash| kition_photo_engine::kdm_model::asset::asset_ref(hash)).collect()
+        self.session.wanted_assets().iter().map(|hash| asset_ref(hash)).collect()
     }
 
     /// Gives the engine the bytes of the asset `reference` names, read from the host's store; not
     /// an edit. Bytes that do not hash to the reference are refused. Answers what went stale on
     /// screen.
     pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<Damage, String> {
-        let hash = kition_photo_engine::kdm_model::asset::asset_hash_of(reference)
+        let hash = asset_hash_of(reference)
             .ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?
             .to_owned();
         if kition_kit::session::sha256_hex(bytes) != hash {

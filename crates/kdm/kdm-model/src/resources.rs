@@ -7,10 +7,10 @@
 //! [`crate::read_document`] builds, so it still names the right layer after a reload mints that
 //! layer a new local id.
 
+use kition_kit::kdm::asset::AssetRef;
 use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
 use kition_kit::session::{BlobSource, IdMap};
 
-use crate::asset::AssetRef;
 use kition_photo_doc::{CommentThread, CompAppearance, CompLayerState, Document, LayerComp, LayerId, NamedPath, Path, Pattern};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};

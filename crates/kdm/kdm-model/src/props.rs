@@ -18,9 +18,9 @@
 use std::sync::Arc;
 
 use kition_kit::kdm::KdmError;
+use kition_kit::kdm::asset::AssetRef;
 use kition_kit::session::{BlobSink, BlobSource};
 
-use crate::asset::AssetRef;
 use kition_photo_color::PixelFormat;
 use kition_photo_doc::text::{AntiAlias, Orientation, TextShape, TextWarp};
 use kition_photo_doc::{

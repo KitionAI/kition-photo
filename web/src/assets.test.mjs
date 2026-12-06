@@ -30,7 +30,7 @@ function fakes({ fresh = [], wanted = [], store = new Map(), failPut = new Set()
   let listed = fresh.slice()
   const shown = new Set()
   const engine = {
-    fresh: async () => { const out = listed.map((r) => ({ ref: r, mime: 'application/x-kition-photo-tile+zstd' })); listed = []; return out },
+    fresh: async () => { const out = listed.map((r) => ({ asset: r, mime: 'application/x-kition-photo-tile+zstd' })); listed = []; return out },
     unkept: async (refs) => { calls.unkept.push(...refs); listed.push(...refs) },
     bytes: async (r) => new TextEncoder().encode(r.slice('kition-asset:'.length)),
     wanted: async () => wanted.filter((r) => !shown.has(r)),

@@ -9,10 +9,10 @@
 //! once (one the slices, the other the text styles) both keep their change; the same part changed
 //! by both is last-writer-wins. A part with no value (`null`) has no entry.
 
+use kition_kit::kdm::asset::AssetRef;
 use kition_kit::kdm::{KdmError, ObjectId, Tx};
 use kition_kit::session::BlobSource;
 
-use crate::asset::AssetRef;
 use kition_photo_color::PixelFormat;
 use kition_photo_doc::{
     ClippingPath, ColorTable, Document, Duotone, GlobalLight, Measurement, Metadata, Path, Slices, TextStyles, Timeline, Variables,

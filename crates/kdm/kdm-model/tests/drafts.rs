@@ -12,8 +12,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use kdm_model::{Nodes, PhotoModel, write_document};
+use kition_kit::kdm::asset::{AssetRef, asset_ref};
 use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica, UndoScope};
-use kition_kit::session::{BlobRef, BlobSink, BlobSource, Damage, IdMap, KitModel, KitSession, sha256_hex};
+use kition_kit::session::{BlobSink, BlobSource, Damage, IdMap, KitModel, KitSession, sha256_hex};
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::{Document, Layer, Size};
 use kition_photo_geom::TileCoord;
@@ -34,10 +35,10 @@ impl BlobSource for SharedBlobs {
 }
 
 impl BlobSink for SharedBlobs {
-    fn put(&mut self, bytes: &[u8], mime: &str) -> BlobRef {
+    fn put(&mut self, bytes: &[u8], mime: &str) -> AssetRef {
         let hash = sha256_hex(bytes);
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).entry(hash.clone()).or_insert_with(|| Arc::from(bytes));
-        BlobRef { hash, mime: mime.to_owned(), size: bytes.len() as u64 }
+        AssetRef::new(&hash, mime).with_size(bytes.len() as u64)
     }
 }
 
@@ -141,7 +142,7 @@ fn paint(session: &mut Session, layer: &ObjectId, origin: &Origin, key: &str, by
                 &layer,
                 "tiles",
                 &key,
-                serde_json::to_value(kdm_model::asset::AssetRef::new(&blob.hash, &blob.mime, blob.size))
+                serde_json::to_value(&blob)
                     .map_err(|error| kition_kit::session::KitError::new(error.to_string()))?,
             )?;
             Ok(())
@@ -166,8 +167,8 @@ fn a_draft_and_the_person_painting_different_tiles_of_one_layer_both_stay() {
     assert_eq!(merge(&mut a, &b, &since).unwrap_or_else(|error| panic!("merge: {error}")), Some(UndoScope::Person));
     let tiles: Vec<String> = a.replica().map_entries(&layer, "tiles").unwrap().into_iter().map(|(key, _)| key).collect();
     assert_eq!(tiles, vec!["0,0".to_owned(), "5,5".to_owned()], "both tiles kept");
-    assert_eq!(a.replica().map_get(&layer, "tiles", "0,0").unwrap()["hash"], serde_json::json!(sha256_hex(&bytes_a)), "the person's tile");
-    assert_eq!(a.replica().map_get(&layer, "tiles", "5,5").unwrap()["hash"], serde_json::json!(sha256_hex(&bytes_b)), "the draft's tile");
+    assert_eq!(a.replica().map_get(&layer, "tiles", "0,0").unwrap()["asset"], serde_json::json!(asset_ref(&sha256_hex(&bytes_a))), "the person's tile");
+    assert_eq!(a.replica().map_get(&layer, "tiles", "5,5").unwrap()["asset"], serde_json::json!(asset_ref(&sha256_hex(&bytes_b))), "the draft's tile");
     let fresh = PhotoModel::load(a.replica(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
     assert_eq!(a.model(), &fresh, "the view follows the merge");
     let after = a.state_hash().unwrap();
@@ -192,7 +193,7 @@ fn the_same_tile_painted_in_the_draft_and_by_the_person_refuses_the_merge_naming
     assert!(refused.contains(&format!("{layer}.tiles[\"0,0\"]")), "the conflict names the layer and the tile: {refused}");
     assert_eq!(a.state_hash().unwrap(), before, "a refused merge changes nothing");
     assert_eq!(a.version(), version);
-    assert_eq!(a.replica().map_get(&layer, "tiles", "0,0").unwrap()["hash"], serde_json::json!(sha256_hex(&bytes_a)), "the person's tile stays");
+    assert_eq!(a.replica().map_get(&layer, "tiles", "0,0").unwrap()["asset"], serde_json::json!(asset_ref(&sha256_hex(&bytes_a))), "the person's tile stays");
 }
 
 #[test]
@@ -440,7 +441,7 @@ fn deleting_a_layer_whose_mask_a_draft_paints_merges_without_crashing() {
             &for_b,
             "tiles",
             &key,
-            serde_json::to_value(kdm_model::asset::AssetRef::new(&blob.hash, &blob.mime, blob.size))
+            serde_json::to_value(&blob)
                 .map_err(|error| kition_kit::session::KitError::new(error.to_string()))?,
         )?;
         Ok(())

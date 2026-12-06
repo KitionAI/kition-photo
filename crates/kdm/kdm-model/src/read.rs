@@ -99,7 +99,7 @@ pub fn read_document_reusing(replica: &Replica, blobs: &dyn BlobSource, reuse: O
 
     let icc = replica.get(&image, "icc")?;
     if !icc.is_null() {
-        let asset: crate::asset::AssetRef = serde_json::from_value(icc).map_err(kdm_err)?;
+        let asset: kition_kit::kdm::asset::AssetRef = serde_json::from_value(icc).map_err(kdm_err)?;
         let bytes = crate::asset::fetch(blobs, &asset)?;
         document.icc_profile = Some(std::sync::Arc::new(bytes.to_vec()));
     }

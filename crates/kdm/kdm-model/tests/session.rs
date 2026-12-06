@@ -272,7 +272,7 @@ fn a_change_carries_tile_references_and_the_peer_shows_them_once_given_the_bytes
     assert_eq!(new.len(), 1, "one new tile");
     let bytes = a.asset_bytes(&new[0]).unwrap();
     assert!(!changes.windows(bytes.len()).any(|window| window == &*bytes), "the change does not carry the tile's bytes");
-    assert!(String::from_utf8_lossy(&changes).contains(&kdm_model::asset::asset_ref(&new[0])), "it names the tile");
+    assert!(String::from_utf8_lossy(&changes).contains(&kition_kit::kdm::asset::asset_ref(&new[0])), "it names the tile");
 
     b.import_changes(&changes).unwrap();
     assert_eq!(b.wanted_assets(), new, "the peer wants the tile");

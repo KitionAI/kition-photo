@@ -1,5 +1,6 @@
 //! Historical pixel bytes and canvas clipping, scoped to a call's bounded destination.
 
+use kition_kit::kdm::asset::asset_hash_of;
 use kition_kit::{ContentAsk, HistoricalBlobs};
 use kition_photo_geom::{Rect, TILE_SIZE, TileCoord};
 use kition_photo_raster::Surface;
@@ -20,19 +21,20 @@ pub(crate) fn rectangle(value: &Value) -> Option<Rect> {
     ))
 }
 
-/// The hash a stored value names: an asset reference (`kition-asset:<sha256>`, a tile's or a kept
-/// part's) or a `{hash, size}` the engine keeps for itself.
+/// The hash a value names: a stored asset reference (`KitModel` M30, a tile's or a kept part's
+/// `{"asset": "kition-asset:<sha256>", "mime", "size"}`) or a `{hash, size}` the engine keeps for
+/// itself (a pick snapshot, [`crate::point`]).
 pub(crate) fn hash_of(value: &Value) -> Option<&str> {
-    match value {
-        Value::String(reference) => kition_photo_engine::kdm_model::asset::asset_hash_of(reference),
-        _ => value.get("hash")?.as_str(),
+    match value.get("asset") {
+        Some(reference) => asset_hash_of(reference.as_str()?),
+        None => value.get("hash")?.as_str(),
     }
 }
 
 pub(crate) fn read_blob(value: &Value, history: &dyn HistoricalBlobs) -> Option<Vec<u8>> {
     let hash = hash_of(value)?;
     let Some(size) = value.get("size").and_then(Value::as_u64) else {
-        // An asset reference names no size: read it in chunks to its end.
+        // A reference that names no size: read it in chunks to its end.
         let mut bytes = Vec::new();
         loop {
             let chunk = match history.read(hash, bytes.len(), 1024 * 1024) {

@@ -30,7 +30,7 @@ import {
 import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
 import { CommentPins } from './CommentPins'
-import { PhotoAssets, assetBundle, type AssetStore } from './assets'
+import { PhotoAssets, assetBundle, type AssetRef, type AssetStore } from './assets'
 import { copyFormat, copyPath } from './io/copyFormat'
 import { TileArrivals } from './panels/tileArrivals'
 import { engineManifest } from './engine'
@@ -569,7 +569,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       setTileArrivals((n) => n + 1)
     }
     return new PhotoAssets(assetStore, {
-      fresh: async () => JSON.parse(await open.invoke<string>('newAssets')) as Array<{ ref: string; mime: string }>,
+      fresh: async () => JSON.parse(await open.invoke<string>('newAssets')) as AssetRef[],
       unkept: (refs) => open.invoke<void>('assetsNotKept', JSON.stringify(refs)),
       bytes: (ref) => open.invoke<Uint8Array>('assetBytes', ref),
       wanted: async () => JSON.parse(await open.invoke<string>('wantedAssets')) as string[],

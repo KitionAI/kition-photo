@@ -350,7 +350,7 @@ fn room(peer: &mut PhotoDocument) -> Value {
 fn assets_of(peer: &PhotoDocument) -> Vec<u8> {
     let mut out = Vec::new();
     for asset in peer.new_assets().as_array().unwrap() {
-        let reference = asset["ref"].as_str().unwrap();
+        let reference = asset["asset"].as_str().unwrap();
         let bytes = peer.asset_bytes(reference);
         out.extend_from_slice(reference.trim_start_matches("kition-asset:").as_bytes());
         out.extend_from_slice(&(bytes.len() as u64).to_le_bytes());

@@ -1121,8 +1121,8 @@ pub mod web {
             kition_kit::KitDocument::save(&self.0, Some(name)).map_err(error)
         }
 
-        /// The assets the image names that this call has not listed before, as JSON
-        /// `[{"ref", "mime"}]`: the editor keeps each in the host's store.
+        /// The assets the image names that this call has not listed before, as JSON asset
+        /// references `[{"asset", "mime", "size"}]`: the editor keeps each in the host's store.
         #[wasm_bindgen(js_name = newAssets)]
         pub fn new_assets(&self) -> String {
             self.0.new_assets().to_string()
