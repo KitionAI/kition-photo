@@ -22,13 +22,7 @@ const FILE: &str = "Image.kphoto";
 const LAYERS: usize = 8;
 
 fn saved(bytes: &[u8]) -> Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    for field in ["id", "selection"] {
-        doc.as_object_mut().unwrap().remove(field);
-    }
-    doc
+    common::saved(bytes)
 }
 
 fn opacity(layer: impl Into<Value>, value: f64) -> Value {

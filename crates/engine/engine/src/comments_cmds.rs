@@ -633,7 +633,7 @@ mod tests {
         let first = Comment { id: new_id(), author: "QA".into(), name: None, body: "from kphoto".into(), created: String::new() };
         src.comments.push(CommentThread::new(new_id(), ThreadAnchor::on_image([300.0, 300.0]), first));
         let pc = dir.join("a.kphoto");
-        std::fs::write(&pc, kition_photo_format::save_to_bytes(&src, &Default::default()).unwrap()).unwrap();
+        std::fs::write(&pc, kdm_model::kphoto::save(&src, None).unwrap()).unwrap();
         let mut s = session();
         let r = s.execute("file.import.comments", json!({"path": pc.to_str().unwrap()})).unwrap();
         assert_eq!(r["imported"], 1);
@@ -653,7 +653,7 @@ mod tests {
         // A file without comments is an error.
         let empty = dir.join("b.kphoto");
         src.comments.clear();
-        std::fs::write(&empty, kition_photo_format::save_to_bytes(&src, &Default::default()).unwrap()).unwrap();
+        std::fs::write(&empty, kdm_model::kphoto::save(&src, None).unwrap()).unwrap();
         assert!(s.execute("file.import.comments", json!({"path": empty.to_str().unwrap()})).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

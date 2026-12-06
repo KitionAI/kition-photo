@@ -5,19 +5,18 @@ intent: >-
   A .kphoto holds the image's content and nobody's view of it: two sessions that open the same file
   and save it without editing it write the same bytes, the whole file, though each has its own
   selection, quick mask, collapsed and expanded groups and timeline frame, and its own
-  document handle and title. The manifest names no selection, quick mask, expanded state, open
-  popup, playhead, last applied comp, document id or title; the same image saved with another view
-  is the same bytes.
+  document handle and title. The content names no selection, quick mask, expanded state, playhead,
+  last applied comp or title; the same image saved with another view opens as the same document.
 layer: gate
 source:
   kind: synthetic
-  from: bindings/wasm/tests/view_state.rs, crates/formats/format/tests/roundtrip.rs
+  from: bindings/wasm/tests/view_state.rs, crates/kdm/kdm-model/tests/file.rs
   license: Apache-2.0
 input: []
 steps:
   - cargo-test: { package: kition-photo-kit, test: view_state, filter: two_sessions_that_open_the_same_file_and_save_it_unedited_write_the_same_bytes }
-  - cargo-test: { package: kition-photo-format, test: roundtrip, filter: the_file_keeps_no_view_and_the_view_state_keeps_it }
-  - cargo-test: { package: kition-photo-format, test: roundtrip, filter: the_bundle_holds_no_preview }
+  - cargo-test: { package: kdm-model, test: file, filter: the_file_keeps_no_view_and_the_view_state_keeps_it }
+  - cargo-test: { package: kdm-model, test: file, filter: the_bundle_holds_no_preview }
 expected:
   - actual: out:exit
     compare: exit

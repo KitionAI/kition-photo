@@ -1,18 +1,49 @@
 //! `.kphoto` open and save with the document's KDM replica.
 //!
-//! The native bundle stores the replica's content (`content.json`, `Replica::content_snapshot`)
-//! and the blobs it references next to the usual manifest and tiles (`kition_photo_format`).
-//! Opening a bundle that has one opens the replica from it through [`Session::open_snapshot`], so
-//! the document keeps its KDM identity and object ids across saves (its history stays with the
-//! session and the host's store); a bundle without one (or any other format) opens and saves exactly
-//! as before, and the replica is then made lazily on the first shared edit (see [`crate::kdm_bridge`]).
+//! A `.kphoto` is the Kition document file whose `content.json` is the replica's content
+//! ([`kdm_model::kphoto`]): opening one opens the replica from it through [`Session::open_file`],
+//! so the document keeps its KDM identity and object ids across saves (its history stays with
+//! the session and the host's store). Every saved document has a replica: one that has made none
+//! yet saves through a fresh one, as a package. The file holds no bytes; a package carries them
+//! (`assets/<sha256>`), and a document opened from a package saves as one again.
 
 use std::sync::Arc;
 
 use crate::kdm_bridge::kdm_error;
 use crate::{DocState, EngineError, MemoryBlobs, Result, Session};
 
-/// Whether `name` names a `.kphoto` bundle by its extension, as `kition_photo_io::import` decides.
+/// The `.kphoto` reader and writer every import and export of this engine passes to
+/// `kition_photo_io`: [`kdm_model::kphoto`]'s, with the rendered appearance the replica does not
+/// hold (type, shape and object layers) rendered again on open, as [`Session::open_file`] does, so
+/// a nested `.kphoto` (an object layer's contents) draws as it was saved.
+pub const NATIVE: kition_photo_io::NativeFile = &EngineNative;
+
+#[derive(Debug)]
+struct EngineNative;
+
+impl kition_photo_io::Native for EngineNative {
+    fn open(&self, bytes: &[u8]) -> std::result::Result<kition_photo_doc::Document, String> {
+        let mut document = kdm_model::kphoto::open_document(bytes).map_err(|error| error.to_string())?;
+        crate::kdm_bridge::rebuild_caches(&mut document);
+        Ok(document)
+    }
+
+    fn save(&self, document: &kition_photo_doc::Document) -> std::result::Result<Vec<u8>, String> {
+        kition_photo_io::Native::save(&kdm_model::kphoto::NATIVE, document)
+    }
+}
+
+/// `kition_photo_io`'s export options with the `.kphoto` writer ([`NATIVE`]).
+pub fn export_options() -> kition_photo_io::ExportOptions {
+    kition_photo_io::ExportOptions { native: Some(NATIVE), ..Default::default() }
+}
+
+/// [`kition_photo_io::import`] that opens a `.kphoto` too, through [`NATIVE`].
+pub fn import(name: &str, bytes: &[u8]) -> std::result::Result<kition_photo_io::ImportResult, kition_photo_io::IoError> {
+    kition_photo_io::import_native(name, bytes, &kition_photo_raster::Interrupt::NONE, Some(NATIVE))
+}
+
+/// Whether `name` names a `.kphoto` by its extension, as `kition_photo_io::import` decides.
 pub fn is_kition_photo_name(name: &str) -> bool {
     name.rsplit(['/', '\\'])
         .next()
@@ -21,14 +52,13 @@ pub fn is_kition_photo_name(name: &str) -> bool {
 }
 
 /// The replica a file of this kit embeds, as its KDM content (`file.identity`, KitModel M7a):
-/// a `.kphoto` bundle's `content.json`, which [`Session::open_file`] opens the document from, so a byte
-/// copy of the bundle is the same document. A PSD or PSB embeds no replica, only the id its
+/// a `.kphoto`'s `content.json`, which [`Session::open_file`] opens the document from, so a byte
+/// copy of the file is the same document. A PSD or PSB embeds no replica, only the id its
 /// identity block names (H5, [`crate::kdm_bridge::DOC_ID_BLOCK`]): its replica is one that holds
 /// only that id (no content: the file is the content; opening it makes the replica under that id).
-/// `None` for a bundle saved without a replica or with a replica of another schema version (opened
-/// from its manifest as a new document), a PSD naming no document (another program's), and an
-/// empty file (one made for the kit before it saved there). Other bytes are not one of the kit's
-/// files and are refused; never writes.
+/// `None` for a PSD naming no document (another program's) and an empty file (one made for the
+/// kit before it saved there). Other bytes, and a `.kphoto` that does not open (damaged, of
+/// another schema version), are refused; never writes.
 pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if bytes.is_empty() {
         return Ok(None);
@@ -44,30 +74,45 @@ pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if !kition_photo_format::is_kphoto(bytes) {
         return Err(EngineError::Other("not a Kition Photo document (.kphoto) or a PSD document (.psd, .psb)".into()));
     }
-    Ok(kition_photo_format::read_kdm_content(bytes).map_err(kdm_error)?.filter(|content| kdm_model::replica_matches(content)))
+    let file = kition_photo_format::read(bytes).map_err(kdm_error)?;
+    if !kdm_model::replica_matches(&file.content) {
+        return Err(EngineError::Other("damaged: the file's content is not a replica this build reads".into()));
+    }
+    Ok(Some(file.content))
 }
 
-/// A `.kphoto` bundle's replica entry (its content) and the blobs it references, when it
-/// has one of this schema version; `None` for any other bytes.
+/// A `.kphoto`'s replica (its content) and the assets a package carries, with those a session of
+/// this process still holds ([`kdm_model::kphoto::recall`]); `None` for any other bytes, or a
+/// `.kphoto` whose content is not a replica this build reads.
 pub fn embedded_bundle(bytes: &[u8]) -> Result<Option<(Vec<u8>, MemoryBlobs)>> {
     if !kition_photo_format::is_kphoto(bytes) {
         return Ok(None);
     }
-    let Some(bundle) = kition_photo_format::read_kdm(bytes).map_err(kdm_error)? else { return Ok(None) };
-    if !kdm_model::replica_matches(&bundle.content) {
+    let file = kition_photo_format::read(bytes).map_err(kdm_error)?;
+    if !kdm_model::replica_matches(&file.content) {
         return Ok(None);
     }
-    let blobs = MemoryBlobs(bundle.blobs.into_iter().map(|(hash, data)| (hash, Arc::<[u8]>::from(data))).collect());
-    Ok(Some((bundle.content, blobs)))
+    let mut blobs =
+        MemoryBlobs(kition_photo_format::packed_assets(&file.extra).into_iter().map(|(hash, data)| (hash, Arc::<[u8]>::from(data))).collect());
+    use kdm_model::kition_kit::kdm::{ActorId, Replica};
+    use kdm_model::kition_kit::session::KitModel;
+    if let Ok(replica) = Replica::load(kdm_model::PhotoModel::schema(), &file.content, ActorId::random()) {
+        for hash in kdm_model::state_blobs(&replica) {
+            if !blobs.0.contains_key(&hash)
+                && let Some(data) = kdm_model::kphoto::recall(&hash)
+            {
+                blobs.0.insert(hash, data);
+            }
+        }
+    }
+    Ok(Some((file.content, blobs)))
 }
 
-/// `bytes` (a `.kphoto` bundle with a replica) holding the document `snapshot` instead of its own
-/// (`file.fork`, KitModel M7a): `content.json` is that document's content (no history),
-/// and the replica's blobs are only the ones its current state references, so no earlier identity
-/// or history (a deleted layer's tiles, what an undo step kept) stays in the file. The manifest,
-/// tiles, previews and entries this build does not know are kept: they hold the same image. A PSD
-/// or PSB naming a document: its identity block names the snapshot's document instead, everything
-/// else as it was.
+/// `bytes` (a `.kphoto`) holding the document `snapshot` instead of its own (`file.fork`,
+/// KitModel M7a): `content.json` is that document's content (no history) and `meta.json` names it,
+/// so no earlier identity or history stays in the file; a package keeps the assets the snapshot's
+/// state names, and the entries this build does not know are kept. A PSD or PSB naming a
+/// document: its identity block names the snapshot's document instead, everything else as it was.
 pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     use kdm_model::kition_kit::kdm::{ActorId, Replica};
     use kdm_model::kition_kit::session::KitModel;
@@ -75,53 +120,52 @@ pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     if bytes.starts_with(b"8BPS") {
         return crate::kdm_bridge::psd_with_doc_id(bytes, &replica.doc_id().to_string());
     }
-    let content = replica.content_snapshot().map_err(kdm_error)?;
-    let keep = kdm_model::state_blobs(&replica);
-    kition_photo_format::replace_kdm(bytes, &content, &|hash| keep.contains(hash)).map_err(kdm_error)
+    kdm_model::kphoto::with_replica(bytes, &replica).map_err(kdm_error)
 }
 
 impl Session {
-    /// Opens any file `kition_photo_io::import` supports as a new document; a `.kphoto` whose
-    /// bundle holds a KDM replica of this schema version opens it with [`Session::open_snapshot`]
-    /// instead (the file's content: the document's identity and object ids, no history).
-    /// A replica of another schema
-    /// version is not read: the document is rebuilt from the bundle's manifest, as one saved
-    /// without a replica. Answers the new document's index (made active).
+    /// Opens any file `kition_photo_io::import` supports as a new document; a `.kphoto` opens its
+    /// replica ([`kdm_model::kphoto::open`]: the file's content, the document's identity and
+    /// object ids, no history), and a damaged one, or one of another schema version, is refused.
+    /// Answers the new document's index (made active).
     pub fn open_file(&mut self, name: &str, bytes: &[u8]) -> Result<usize> {
-        if (is_kition_photo_name(name) || kition_photo_format::is_kphoto(bytes))
-            && let Some(bundle) = kition_photo_format::read_kdm(bytes).map_err(kdm_error)?
-            && kdm_model::replica_matches(&bundle.content)
-        {
-            let blobs = MemoryBlobs(bundle.blobs.into_iter().map(|(hash, data)| (hash, Arc::<[u8]>::from(data))).collect());
-            return self.open_snapshot(&bundle.content, blobs, name);
+        if is_kition_photo_name(name) || kition_photo_format::is_kphoto(bytes) {
+            let opened = kdm_model::kphoto::open(bytes).map_err(kdm_error)?;
+            let index = self.open_session(opened.session, name);
+            if let Some(state) = self.docs.get_mut(index) {
+                state.file_extra = opened.extra;
+                state.file_package = opened.package;
+            }
+            return Ok(index);
         }
-        let mut imported = kition_photo_io::import(name, bytes).map_err(|error| EngineError::Other(error.to_string()))?;
-        // A native bundle without a replica may omit rendered previews too. Resolve only
-        // missing caches, through the host's lender when files belong to the host.
-        if self.host_files_only && (is_kition_photo_name(name) || kition_photo_format::is_kphoto(bytes)) {
-            crate::kdm_bridge::rebuild_caches(&mut imported.document);
-        }
+        let imported = kition_photo_io::import(name, bytes).map_err(|error| EngineError::Other(error.to_string()))?;
         Ok(self.add_document(imported.document, Some(name.to_owned())))
     }
 }
 
 impl DocState {
-    /// Saves this document as a `.kphoto` bundle, with its KDM replica if it has made one yet
-    /// (see [`DocState::kdm`]); one that hasn't saves without it (and gets one lazily on its first
-    /// shared edit). The bundle holds the replica's content, not its history (kition-sdk data
-    /// model 7.4): `content.json` is the state alone, the same bytes for the same state, and of
-    /// its blobs only those the current state references. The history (undo steps, deleted
-    /// layers' tiles) stays in the session and with the host.
+    /// Saves this document as a `.kphoto` with its KDM replica: the replica's content, not its
+    /// history (kition-sdk data model 7.4), the same bytes for the same state; no asset bytes,
+    /// which the host keeps, unless the document was opened from a package. A document that has
+    /// made no replica yet (and so gave the host no assets) saves through a fresh one under the
+    /// identity its file carried, as a package. The history (undo steps, deleted layers' tiles)
+    /// stays in the session and with the host.
     pub fn save_kphoto(&self) -> Result<Vec<u8>> {
-        let doc = &self.doc;
-        let kdm = match self.kdm() {
-            Some(kdm) => {
-                let content = kdm.content().map_err(kdm_error)?;
-                Some(kition_photo_format::KdmSave { content: content.content, blobs: content.blobs })
-            }
-            None => None,
-        };
-        kition_photo_format::save_to_bytes(doc, &kition_photo_format::SaveOptions { kdm }).map_err(|error| EngineError::Other(error.to_string()))
+        self.save_kphoto_as(self.file_package)
+    }
+
+    /// [`DocState::save_kphoto`] as a package, carrying the bytes of every asset the image names:
+    /// for a process that has no host to keep them (a test's input, a sample).
+    pub fn save_kphoto_package(&self) -> Result<Vec<u8>> {
+        self.save_kphoto_as(true)
+    }
+
+    fn save_kphoto_as(&self, package: bool) -> Result<Vec<u8>> {
+        match self.kdm() {
+            Some(kdm) => kdm_model::kphoto::write(kdm, &self.file_extra, package),
+            None => kdm_model::kphoto::save(&self.doc, self.doc_id().as_deref()),
+        }
+        .map_err(kdm_error)
     }
 
     /// This person's view of the image, which the file does not hold (the selection, the quick
@@ -156,17 +200,26 @@ mod tests {
         session.execute("paint.stroke", json!({"points": [[4, 4, 1], [50, 30, 1]], "size": 6, "color": "#ff0000"})).unwrap();
     }
 
+    /// A document that has made no replica yet saves through a fresh one, so every saved file
+    /// names its document and its objects; no host holds its bytes, so the file is a package, and
+    /// it opens whole in another session as that document.
     #[test]
-    fn a_kition_photo_without_a_replica_round_trips_as_before() {
+    fn a_document_without_a_replica_saves_with_one_as_a_package() {
         let mut a = Session::new();
         a.execute("file.new", json!({"width": 64, "height": 40, "background": "white"})).unwrap();
+        assert!(a.active().unwrap().kdm().is_none(), "no replica was made yet");
         let bytes = a.active().unwrap().save_kphoto().unwrap();
-        assert!(kition_photo_format::read_kdm(&bytes).unwrap().is_none(), "no replica was ever made");
+        let file = kition_photo_format::read(&bytes).unwrap();
+        assert!(!file.meta.doc_id.is_empty() && kdm_model::replica_matches(&file.content), "the file holds a replica");
+        assert!(kition_photo_format::is_package(&file.extra), "a package: no host holds the bytes");
 
         let mut b = Session::new();
         let index = b.open_file("round.kphoto", &bytes).unwrap();
         assert!(b.set_active(index));
         assert_eq!(b.active().unwrap().doc.size, a.active().unwrap().doc.size);
+        assert_eq!(b.doc_id(), Some(file.meta.doc_id), "the document the file names");
+        assert!(b.active().unwrap().kdm().unwrap().wanted_assets().is_empty(), "every byte came with the package");
+        assert_eq!(b.active().unwrap().save_kphoto().unwrap(), bytes, "a document opened from a package saves as one, to its own bytes");
     }
 
     /// Edit, save, load: the reopened document is the same document (its `docId` and state), though
@@ -183,7 +236,9 @@ mod tests {
         painted(&mut a);
         let hash_before = a.state_hash().unwrap();
         let bytes = a.active().unwrap().save_kphoto().unwrap();
-        assert!(kition_photo_format::read_kdm(&bytes).unwrap().is_some());
+        let file = kition_photo_format::read(&bytes).unwrap();
+        assert_eq!(Some(file.meta.doc_id.clone()), a.doc_id());
+        assert!(!kition_photo_format::is_package(&file.extra), "the file holds no bytes: the host keeps them");
         assert_eq!(a.active().unwrap().save_kphoto().unwrap(), bytes, "saved again unchanged: the same bytes");
 
         let mut b = Session::new();
@@ -201,10 +256,10 @@ mod tests {
     }
 
     /// A `.kphoto` whose `content.json` was written with another schema version (an older build's)
-    /// is not read as a replica: the document opens from the bundle's manifest, as a new
-    /// replica, and the old one is not its identity.
+    /// is not read: no reader of an earlier form is kept, so the file is refused, as its identity
+    /// too.
     #[test]
-    fn a_kition_photo_with_a_replica_of_another_schema_version_opens_from_its_manifest() {
+    fn a_kition_photo_with_a_replica_of_another_schema_version_is_refused() {
         use kdm_model::kition_kit::kdm::{ActorId, DocId, Origin as KdmOrigin, Replica};
         use kdm_model::kition_kit::session::{IdMap, KitModel};
 
@@ -219,22 +274,12 @@ mod tests {
             kdm_model::write_document(tx, &doc, &mut IdMap::default(), &mut kdm_model::Nodes::default(), &mut blobs).map(|_| ())
         })
         .unwrap();
-        let kdm = kition_photo_format::KdmSave {
-            content: old.content_snapshot().unwrap(),
-            blobs: blobs.0.iter().map(|(hash, data)| (hash.clone(), data.clone())).collect(),
-        };
-        let bytes = kition_photo_format::save_to_bytes(&doc, &kition_photo_format::SaveOptions { kdm: Some(kdm) }).unwrap();
-        assert!(kition_photo_format::read_kdm(&bytes).unwrap().is_some(), "the bundle holds the old replica");
-        assert_eq!(embedded_replica(&bytes).unwrap(), None, "a replica of another schema version is not the document's identity");
-
-        let mut b = Session::new();
-        let index = b.open_file("old.kphoto", &bytes).unwrap();
-        assert!(b.set_active(index));
-        assert_eq!(b.active().unwrap().doc.size, doc.size);
-        assert_eq!(b.active().unwrap().doc.layers.len(), doc.layers.len());
-        assert_ne!(b.doc_id(), Some(old.doc_id().to_string()), "a new replica");
-        b.execute("layer.new.layer", json!({"name": "After"})).unwrap();
-        assert!(b.state_hash().is_ok(), "the new replica takes edits");
+        let meta = kition_photo_format::Meta { kdm: 1, schema_version: 3, doc_id: old.doc_id().to_string(), ..Default::default() };
+        let mut file = kition_photo_format::Container { meta, content: old.content_snapshot().unwrap(), extra: Vec::new() };
+        kition_photo_format::pack(&mut file, blobs.0.iter().map(|(hash, data)| (hash.clone(), &data[..])));
+        let bytes = kition_photo_format::write(&file).unwrap();
+        assert!(embedded_replica(&bytes).is_err(), "a replica of another schema version is not the document's identity");
+        assert!(Session::new().open_file("old.kphoto", &bytes).is_err(), "nor does it open");
     }
 
     #[test]

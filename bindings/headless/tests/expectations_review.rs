@@ -12,12 +12,7 @@ use serde_json::{Value, json};
 const FILE: &str = "SliceExpectations.kphoto";
 
 fn saved(bytes: &[u8]) -> Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    doc.as_object_mut().unwrap().remove("id");
-    doc.as_object_mut().unwrap().remove("selection");
-    doc
+    common::saved(bytes)
 }
 
 #[tokio::test(flavor = "multi_thread")]

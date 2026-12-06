@@ -78,9 +78,9 @@ pub enum IoError {
     /// The requested conversion is not possible.
     #[error("unsupported: {0}")]
     Unsupported(String),
-    /// Native `.kphoto` bundle failure.
+    /// A `.kphoto` that does not open or save ([`Native`]).
     #[error("kphoto: {0}")]
-    KitionPhoto(#[from] kition_photo_format::FormatError),
+    KitionPhoto(String),
     /// Raw camera file decode failure.
     #[error("{0}")]
     Raw(#[from] kition_photo_raw::RawError),
@@ -152,12 +152,34 @@ pub struct ExportOptions {
     /// PSD/PSB always keep XMP; `.kphoto` keeps both. Everything by default, as Save As does;
     /// Export As offers None.
     pub xmp: XmpEmbed,
+    /// The `.kphoto` writer, for a `.kphoto` export, and its reader, for a PSD whose object layer
+    /// holds a nested `.kphoto` ([`Native`]).
+    pub native: Option<NativeFile>,
 }
 
 impl Default for ExportOptions {
     fn default() -> Self {
-        ExportOptions { encode: EncodeOptions::default(), force_psb: false, tiff_layers: false, xmp: XmpEmbed::All }
+        ExportOptions { encode: EncodeOptions::default(), force_psb: false, tiff_layers: false, xmp: XmpEmbed::All, native: None }
     }
+}
+
+/// The reader and writer of the native `.kphoto` file. A `.kphoto` holds the image's content as
+/// its KDM replica holds it (`kition_photo_format`), which `kdm-model` reads and writes, a layer
+/// above this crate: the caller that has it passes it in ([`import_native`], [`ExportOptions::native`],
+/// [`PsdExportOptions::native`]); without it a `.kphoto` neither opens nor saves here.
+pub trait Native: Sync + std::fmt::Debug {
+    /// The document a `.kphoto` holds.
+    fn open(&self, bytes: &[u8]) -> Result<Document, String>;
+    /// `document` as a `.kphoto`.
+    fn save(&self, document: &Document) -> Result<Vec<u8>, String>;
+}
+
+/// The `.kphoto` reader and writer a caller passes in.
+pub type NativeFile = &'static dyn Native;
+
+/// Why a `.kphoto` did not open or save here: no reader or writer was passed in.
+fn no_native() -> IoError {
+    IoError::Unsupported("a .kphoto is read and written by the kit's document model (kdm_model::kphoto), which the caller passes in".into())
 }
 
 /// `true` if `bytes` start with the PSD/PSB signature.
@@ -174,13 +196,18 @@ pub fn import(name: &str, bytes: &[u8]) -> Result<ImportResult, IoError> {
 /// [`import`] for a background open: checks `ctl` between stages (and per layer for PSD/PSB) and
 /// reports progress. A cancelled import fails with [`IoError::Cancelled`].
 pub fn import_with(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt) -> Result<ImportResult, IoError> {
+    import_native(name, bytes, ctl, None)
+}
+
+/// [`import_with`] that also opens a `.kphoto`, through `native`.
+pub fn import_native(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt, native: Option<NativeFile>) -> Result<ImportResult, IoError> {
     ctl.check().map_err(|_| IoError::Cancelled)?;
     // Layers made while reading take no numbers of a document being edited around this.
     let detached = kition_photo_doc::detached();
-    let mut r = import_stages(name, bytes, ctl)?;
+    let mut r = import_stages(name, bytes, ctl, native)?;
     drop(detached);
     // Every layer gets its id the same way on every read (KHP A57): the id the file stores for it
-    // (a `.kphoto`'s manifest keeps its ids as they are; a PSD's layers take their `lyid`), else
+    // (a `.kphoto`'s replica keeps its numbers as they are; a PSD's layers take their `lyid`), else
     // numbers from 1 in walk order.
     if !is_native(name, bytes) {
         r.document.number_layers(1);
@@ -190,16 +217,16 @@ pub fn import_with(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrup
     Ok(r)
 }
 
-/// Whether `name` and `bytes` are a `.kphoto` bundle, which its own loader reads.
+/// Whether `name` and `bytes` are a `.kphoto`, which its own reader reads ([`Native`]).
 fn is_native(name: &str, bytes: &[u8]) -> bool {
     has_extension(name, kition_photo_format::EXTENSION) || kition_photo_format::is_kphoto(bytes)
 }
 
-fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt) -> Result<ImportResult, IoError> {
-    // A declared native extension must reach its loader so malformed bundles retain format errors.
+fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt, native: Option<NativeFile>) -> Result<ImportResult, IoError> {
+    // A declared native extension must reach its reader so a damaged file keeps its own error.
     if is_native(name, bytes) {
-        // The bundle keeps no title: the document is named after its file, as a PSD is.
-        let mut document = kition_photo_format::load_from_bytes(bytes)?;
+        // The file keeps no title: the document is named after its file, as a PSD is.
+        let mut document = native.ok_or_else(no_native)?.open(bytes).map_err(IoError::KitionPhoto)?;
         document.name = name.to_string();
         return Ok(ImportResult { document, warnings: Vec::new(), source_read_only: false, preview_only: false });
     }
@@ -248,13 +275,11 @@ pub fn export(doc: &Document, name_or_ext: &str, opts: &ExportOptions) -> Result
         return Err(IoError::Unsupported("Affinity export is not implemented; save a new PSD, PNG or .kphoto copy".into()));
     }
     if ext == kition_photo_format::EXTENSION {
-        return Ok(ExportResult {
-            bytes: kition_photo_format::save_to_bytes(doc, &kition_photo_format::SaveOptions::default())?,
-            warnings: Vec::new(),
-        });
+        let native = opts.native.ok_or_else(no_native)?;
+        return Ok(ExportResult { bytes: native.save(doc).map_err(IoError::KitionPhoto)?, warnings: Vec::new() });
     }
     if ext == "psd" || ext == "psb" {
-        let o = PsdExportOptions { force_psb: opts.force_psb || ext == "psb", ..Default::default() };
+        let o = PsdExportOptions { force_psb: opts.force_psb || ext == "psb", native: opts.native, ..Default::default() };
         let (mut file, mut warnings) = document_to_psd_with(doc, &o);
         if !doc.metadata.text.is_empty() {
             warnings.push("free-form text metadata is not supported by PSD/PSB; it will be dropped".into());

@@ -1,11 +1,12 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
-//! through the real `kition-photo` process. A `.kphoto` bundle embeds its replica's content (`content.json`, its
-//! blobs among the bundle's content-addressed `tiles/` and `blobs/` entries), and the kit opens the document from it, so a byte copy
-//! of a bundle is the same document. A host reads the identity a file carries without opening it,
-//! and forks a file into a new document: a new docId, the same layers, ids and pixels, and every
-//! other entry of the bundle as it was. Neither file holds history (deleted content, blobs only an
-//! undo step kept): a `.kphoto` holds its replica's content. A PSD or PSB embeds no
-//! replica: it carries no identity and forks unchanged.
+//! through the real `kition-photo` process. A `.kphoto` embeds its replica's content
+//! (`content.json`; a package carries the bytes it names under `assets/`), and the kit opens the
+//! document from it, so a byte copy of a file is the same document. A host reads the identity a
+//! file carries without opening it, and forks a file into a new document: a new docId, the same
+//! layers, ids and pixels, the package's assets the fork's state names, and every other entry of
+//! the file as it was. Neither file holds history (deleted content, bytes only an undo step kept):
+//! a `.kphoto` holds its replica's content. A PSD or PSB embeds no replica: it carries no identity
+//! and forks unchanged.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -15,7 +16,6 @@ use std::time::Duration;
 
 use kition_kit::KitDocument;
 use kition_kit_host::{ClientError, HeadlessKit, LaunchOptions};
-use kition_photo_format::zip::{ZipReader, ZipWriter};
 use kition_photo_kit::PhotoDocument;
 use serde_json::{Value, json};
 
@@ -44,25 +44,24 @@ fn filled(doc: &mut PhotoDocument, name: &str, color: &str, at: i32) {
     doc.execute("edit.deselectAll", json!({})).unwrap();
 }
 
-/// Every entry of a bundle, by name.
+/// Every entry of a file after `content.json`, by name.
 fn entries(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
-    let zip = ZipReader::new(bytes).unwrap();
-    zip.entries.iter().map(|entry| (entry.name.clone(), zip.read(entry, usize::MAX).unwrap())).collect()
+    kition_photo_format::read(bytes).unwrap().extra
 }
 
-/// Whether `name` is one of a bundle's content-addressed entries (`tiles/<sha256>`,
-/// `blobs/<sha256>.zst`), which the manifest and the replica share.
+/// Whether `name` is one of a package's assets (`assets/<sha256>`).
 fn content_addressed(name: &str) -> bool {
-    name.starts_with("tiles/") || name.starts_with("blobs/")
+    name.starts_with("assets/")
 }
 
-/// The content-addressed entries a bundle holds.
+/// The assets a package holds.
 fn replica_blobs(bytes: &[u8]) -> BTreeSet<String> {
     entries(bytes).into_iter().filter(|(name, _)| content_addressed(name)).map(|(name, _)| name).collect()
 }
 
 /// A picture with a replica: two filled layers, then a third (named [`SECRET`]) filled and
-/// deleted, saved as a `.kphoto`, with an entry another program wrote.
+/// deleted, saved as a `.kphoto` package (the kit's process has no store holding its bytes), with
+/// an entry another program wrote.
 fn picture() -> Vec<u8> {
     let mut doc = PhotoDocument::create("Plan.kphoto", 256, 256).unwrap();
     let began = doc.version().unwrap();
@@ -71,14 +70,11 @@ fn picture() -> Vec<u8> {
     filled(&mut doc, SECRET, "#20d020", 160);
     doc.execute("layer.delete", json!({})).unwrap();
     assert!(holds(&doc.export_changes(&began).unwrap(), SECRET), "the control: the session's changes hold the deleted layer");
-    let saved = doc.save(Some("Plan.kphoto")).unwrap();
-    assert!(kition_photo_format::read_kdm(&saved).unwrap().is_some(), "the bundle embeds the replica");
-    let mut out = ZipWriter::new();
-    for (name, data) in entries(&saved) {
-        out.add(&name, &data).unwrap();
-    }
-    out.add("notes/kept.txt", b"an entry another program wrote").unwrap();
-    out.finish().unwrap()
+    let saved = doc.save_package().unwrap();
+    let mut parts = kition_photo_format::read(&saved).unwrap();
+    assert_eq!(Some(parts.meta.doc_id.clone()), doc.doc_id(), "the file embeds the replica");
+    parts.extra.push(("notes/kept.txt".into(), b"an entry another program wrote".to_vec()));
+    kition_photo_format::write(&parts).unwrap()
 }
 
 /// Every object of the picture with its fields, by id: what must be equal in a fork.
@@ -142,8 +138,8 @@ async fn a_kphoto_tells_its_identity_and_forks_into_a_new_document_without_histo
     assert_ne!(draft["documentId"], state["documentId"], "{draft}");
     kit.request("file.close", json!({ "documentId": state["documentId"] }), LIMIT).await.unwrap();
 
-    // The fork's file: the tiles and blobs the manifest and the fork's state name and no others;
-    // every other entry (the manifest, the unknown entry) as it was.
+    // The fork's file: the assets the fork's state names and no others; every other entry (the
+    // unknown entry) as it was.
     let (source_bytes, fork_bytes) = (std::fs::read(dir.join("Plan.kphoto")).unwrap(), std::fs::read(dir.join("Fork.kphoto")).unwrap());
     let (source_blobs, fork_blobs) = (replica_blobs(&source_bytes), replica_blobs(&fork_bytes));
     assert!(
@@ -189,16 +185,19 @@ async fn files_without_a_replica_have_no_identity_and_bytes_of_no_picture_are_re
     picture.metadata.psd_global_blocks.retain(|(_, key, _)| *key != *b"kDId");
     let psd = kition_photo_io::export(&picture, "Plain.psd", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
     assert!(!holds(&psd, "kDId"), "no identity block");
-    // A bundle written without a replica, as another tool (or an export) writes one.
-    let bundle = kition_photo_io::export(&picture, "Plain.kphoto", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
-    assert!(kition_photo_format::read_kdm(&bundle).unwrap().is_none());
+    // A `.kphoto` written from the picture without a session's replica (an export): every saved
+    // `.kphoto` has a replica, a fresh one here, so it names a document.
+    let options = kition_photo_io::ExportOptions { native: Some(kition_photo_engine::kition_photo_bridge::NATIVE), ..Default::default() };
+    let bundle = kition_photo_io::export(&picture, "Plain.kphoto", &options).unwrap().bytes;
+    let named = kition_photo_format::read(&bundle).unwrap().meta.doc_id;
     std::fs::write(dir.join("Plain.psd"), &psd).unwrap();
     std::fs::write(dir.join("Plain.kphoto"), &bundle).unwrap();
     // An empty file (one made for the kit before it saved a picture there).
     std::fs::write(dir.join("New.psd"), b"").unwrap();
     let kit = launch(&dir).await;
 
-    for (name, bytes) in [("Plain.psd", psd.as_slice()), ("Plain.kphoto", bundle.as_slice()), ("New.psd", b"".as_slice())] {
+    assert_eq!(kit.identity("Plain.kphoto", LIMIT).await.unwrap().doc_id.as_deref(), Some(named.as_str()), "a .kphoto always holds a replica");
+    for (name, bytes) in [("Plain.psd", psd.as_slice()), ("New.psd", b"".as_slice())] {
         assert_eq!(kit.identity(name, LIMIT).await.unwrap().doc_id, None, "{name} holds no replica");
         let target = format!("Copy of {name}");
         let fork = kit.fork(name, &target, LIMIT).await.unwrap();

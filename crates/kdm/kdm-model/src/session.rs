@@ -116,7 +116,7 @@ impl PhotoSession {
     /// actor. `blobs` must hold the blobs it references. A replica of another schema version is
     /// refused ([`crate::same_schema`]).
     pub fn open_snapshot(bytes: &[u8], blobs: MemoryBlobs) -> Result<Self> {
-        let mut replica = Replica::load(PhotoModel::schema(), bytes, ActorId::random()).map_err(kit_err)?;
+        let replica = Replica::load(PhotoModel::schema(), bytes, ActorId::random()).map_err(kit_err)?;
         if !crate::same_schema(&replica) {
             return Err(KitError::new(format!(
                 "the replica was written with another schema version ({}); this build reads version {}",
@@ -124,6 +124,12 @@ impl PhotoSession {
                 replica.schema().schema_version
             )));
         }
+        Self::from_replica(replica, blobs)
+    }
+
+    /// [`PhotoSession::open_snapshot`] of a replica already loaded (and checked to be of this
+    /// schema version).
+    pub fn from_replica(mut replica: Replica, blobs: MemoryBlobs) -> Result<Self> {
         replica.take_changed();
         let model = PhotoModel::load(&replica, &blobs)?;
         let index = BlobIndex::build(&replica);
@@ -159,7 +165,8 @@ impl PhotoSession {
 
     /// What a `.kphoto` holds of the replica: its content (`Replica::content_snapshot`, kition-sdk
     /// data model 7.4: the state alone, no history, no version, no author), and the blobs that
-    /// state references. The same state gives the same bytes, whoever saves it.
+    /// state references, which a package carries ([`crate::kphoto`]). The same state gives the
+    /// same bytes, whoever saves it.
     pub fn content(&self) -> Result<Content> {
         let blobs =
             crate::state_blobs(&self.replica).into_iter().filter_map(|hash| self.blobs.0.get(&hash).cloned().map(|bytes| (hash, bytes))).collect();
@@ -641,7 +648,7 @@ impl PhotoSession {
 pub struct Content {
     /// The content (`content.json`).
     pub content: Vec<u8>,
-    /// The blobs its state references.
+    /// The blobs its state references (that the session holds).
     pub blobs: Vec<(String, Arc<[u8]>)>,
 }
 

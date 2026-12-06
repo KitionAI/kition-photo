@@ -136,8 +136,8 @@ fn linked(placed: &Path, link: &str, cached: bool, lut: Option<Value>) -> Vec<u8
             visible: true,
         });
     }
-    // The document itself, without the replica the session saves from.
-    kition_photo_format::save_to_bytes(doc, &Default::default()).unwrap()
+    // The document itself, without the replica the session saves from: a fresh one, as a package.
+    kition_photo_engine::kdm_model::kphoto::save(doc, None).unwrap()
 }
 
 /// The agent's session: the headless kit over the workspace, and every answer it gave.

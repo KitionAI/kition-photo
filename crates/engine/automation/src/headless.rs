@@ -1,11 +1,9 @@
 //! Headless backend: a `kition_photo_engine::Session` plus file I/O. Synchronous
 //! and UI-free; the headless kit (`bindings/headless`) drives it.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use kition_photo_engine::{Session, command_specs, file_cmds};
-use kition_photo_format::KitionPhotoWriter;
 use kition_photo_io::ExportOptions;
 use serde_json::{Value, json};
 
@@ -15,7 +13,7 @@ use crate::{AuthorizedWorkspace, AutomationError, files};
 fn untrusted(filesystem: Filesystem) -> Headless {
     let mut session = Session::new();
     session.authorize = Some(authorize_engine_step);
-    Headless { session, writers: HashMap::new(), filesystem }
+    Headless { session, filesystem }
 }
 
 enum Filesystem {
@@ -27,8 +25,6 @@ enum Filesystem {
 /// A headless editing session.
 pub struct Headless {
     pub session: Session,
-    /// Incremental `.kphoto` writers per document id.
-    writers: HashMap<u64, KitionPhotoWriter>,
     filesystem: Filesystem,
 }
 
@@ -48,7 +44,7 @@ impl Headless {
     /// not a remote automation client, supplies these host paths. Nested
     /// `action.play` steps are not re-checked: this caller is already trusted.
     pub fn trusted_local() -> Self {
-        Self { session: Session::new(), writers: HashMap::new(), filesystem: Filesystem::TrustedLocal }
+        Self { session: Session::new(), filesystem: Filesystem::TrustedLocal }
     }
 
     /// Create an automation session with capability-scoped file access.
@@ -139,10 +135,7 @@ impl Headless {
             Filesystem::Denied => {
                 return Err(AutomationError::BadRequest("automation filesystem access is not granted: write authority is absent".into()));
             }
-            Filesystem::TrustedLocal => {
-                let writer = self.writers.entry(doc.id.0).or_default();
-                files::save(&doc, &target, format, opts, Some(writer))?
-            }
+            Filesystem::TrustedLocal => files::save(&doc, &target, format, opts)?,
             Filesystem::Workspace(workspace) => {
                 let (bytes, warnings) = files::save_bytes(&doc, target_text, format, opts)?;
                 workspace.write(target_text, &bytes)?;
@@ -213,9 +206,7 @@ impl Headless {
 
     pub fn close(&mut self, index: Option<usize>) -> Result<Value, AutomationError> {
         let i = self.doc_index(index)?;
-        if let Some(d) = self.session.close(i) {
-            self.writers.remove(&d.doc.id.0);
-        }
+        self.session.close(i);
         Ok(self.session_list())
     }
 

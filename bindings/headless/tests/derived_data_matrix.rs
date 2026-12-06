@@ -24,32 +24,25 @@ impl Gate for Agent {
 }
 
 fn saved(bytes: &[u8]) -> Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    doc.as_object_mut().unwrap().remove("id");
-    doc.as_object_mut().unwrap().remove("selection");
-    doc
+    common::saved(bytes)
 }
 
 fn same_saved_merge(before: &[u8], actual: &[u8], reference: &[u8]) -> bool {
     let actual = saved(actual);
-    let mut reference = saved(reference);
-    let retained = saved(before)["channels"].as_array().unwrap().len();
-    let actual_channels = actual["channels"].as_array().unwrap();
-    let reference_channels = reference["channels"].as_array().unwrap();
+    let reference = saved(reference);
+    let retained = saved(before)["objects"]["image"]["channels"].as_array().unwrap().len();
+    let actual_channels = actual["objects"]["image"]["channels"].as_array().unwrap();
+    let reference_channels = reference["objects"]["image"]["channels"].as_array().unwrap();
     if actual_channels.len() != reference_channels.len() {
         return false;
     }
-    // A calculation allocates a fresh opaque resource key. Bind only newly created
-    // channel identities; retained identities and every other saved field still compare.
-    let keys: std::collections::BTreeSet<_> = actual_channels.iter().filter_map(|c| c["key"].as_str()).collect();
-    assert_eq!(keys.len(), actual_channels.len(), "channel keys must stay unique and present");
+    // A channel is its own object: a calculation's new channel is a new object, named in the
+    // compared content by where it sits (`saved`), not by the id each session minted for it, so
+    // retained and new channels and every other saved field compare as they are.
+    let keys: std::collections::BTreeSet<_> = actual_channels.iter().filter_map(Value::as_str).collect();
+    assert_eq!(keys.len(), actual_channels.len(), "channel identities must stay unique and present");
     for channel in reference_channels.iter().skip(retained) {
-        assert!(channel["key"].as_str().is_some_and(|s| !s.is_empty()));
-    }
-    for index in retained..actual_channels.len() {
-        reference["channels"][index]["key"] = actual_channels[index]["key"].clone();
+        assert!(channel.as_str().is_some_and(|id| reference["objects"].get(id).is_some()), "a new channel is an object of the image");
     }
     actual == reference
 }

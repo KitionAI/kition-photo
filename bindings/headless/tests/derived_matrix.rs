@@ -12,12 +12,7 @@ use serde_json::{Value, json};
 const FILE: &str = "Derived.kphoto";
 
 fn saved(bytes: &[u8]) -> Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    doc.as_object_mut().unwrap().remove("id");
-    doc.as_object_mut().unwrap().remove("selection");
-    doc
+    common::saved(bytes)
 }
 
 fn fixture(pattern: bool) -> Vec<u8> {
@@ -53,10 +48,11 @@ async fn derived_resource_matrix() {
                 let (details, basis) = f.inspect().await;
                 let id = ids_by_name(&details)["L2"];
                 if relevant && pattern {
-                    let mut other = kition_photo_format::load_from_bytes(&std::fs::read(f.file()).unwrap()).unwrap();
-                    let pattern = other.patterns.first_mut().unwrap();
-                    pattern.surface.fill_rect(kition_photo_engine::doc::Rect::from_xywh(0, 0, pattern.width, pattern.height), &[1.0, 0.0, 0.0]);
-                    std::fs::write(f.file(), kition_photo_format::save_to_bytes(&other, &Default::default()).unwrap()).unwrap();
+                    let changed = common::rewritten(&std::fs::read(f.file()).unwrap(), |other| {
+                        let pattern = other.patterns.first_mut().unwrap();
+                        pattern.surface.fill_rect(kition_photo_engine::doc::Rect::from_xywh(0, 0, pattern.width, pattern.height), &[1.0, 0.0, 0.0]);
+                    });
+                    std::fs::write(f.file(), changed).unwrap();
                 } else if relevant {
                     f.colleague(&[("layer.layerStyle.globalLight", json!({"angle":0,"altitude":60}))]);
                 } else {

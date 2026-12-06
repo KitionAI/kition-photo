@@ -387,7 +387,7 @@ pub fn render_video_with(
     }
 
     // Image sequence.
-    let opts = kition_photo_io::ExportOptions::default();
+    let opts = crate::kition_photo_bridge::export_options();
     let mut files = Vec::new();
     for f in 0..frames {
         let mut doc = base.clone();

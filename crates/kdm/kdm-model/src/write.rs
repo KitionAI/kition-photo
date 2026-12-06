@@ -48,6 +48,16 @@ pub fn write_document(
     write_document_with(tx, document, ids, nodes, &mut Sink::new(blobs, &mut cache))
 }
 
+/// Refuses a resolution that is NaN or infinite, which JSON cannot hold: stored, the image would
+/// never open again. Every other number is refused so by [`kition_photo_doc::stored`].
+fn finite_dpi(document: &Document) -> KdmResult<()> {
+    if document.resolution_dpi.is_finite() {
+        Ok(())
+    } else {
+        Err(KdmError::Engine("`dpi` is NaN or infinite, which a stored value cannot hold".into()))
+    }
+}
+
 /// [`write_document`] through a [`Sink`], whose tile cache later writes reuse.
 pub fn write_document_with(
     tx: &mut Tx<'_>,
@@ -56,6 +66,7 @@ pub fn write_document_with(
     nodes: &mut Nodes,
     blobs: &mut Sink<'_>,
 ) -> KdmResult<ObjectId> {
+    finite_dpi(document)?;
     let icc = document.icc_profile.as_ref().map(|data| props::embed(blobs, data));
     let image_fields = fields(json!({
         "width": document.size.width,
@@ -280,6 +291,7 @@ pub fn write_changes_with(
     let mut wrote = false;
     wrote |= set_if_changed(tx, &image, "width", json!(before.size.width), json!(after.size.width))?;
     wrote |= set_if_changed(tx, &image, "height", json!(before.size.height), json!(after.size.height))?;
+    finite_dpi(after)?;
     wrote |= set_if_changed(tx, &image, "dpi", json!(before.resolution_dpi), json!(after.resolution_dpi))?;
     wrote |= set_if_changed(tx, &image, "mode", json!(mode_str(before.mode)?), json!(mode_str(after.mode)?))?;
     wrote |= set_if_changed(tx, &image, "depth", json!(depth_str(before.depth)?), json!(depth_str(after.depth)?))?;

@@ -1,0 +1,176 @@
+//! Opening and saving a `.kphoto` (architecture §9): the Kition document file
+//! ([`kition_photo_format`]) whose `content.json` is the image's replica content, so every saved
+//! image has a replica and every file names its document and its objects.
+//!
+//! - [`write`] saves a session's replica: its content, `meta.json`'s copies of its identity, the
+//!   entries the file had that this build does not know, and, for a package, the bytes of every
+//!   asset the content names (`assets/<sha256>`). A plain file holds no bytes: the host keeps
+//!   them (the session's [`PhotoSession::assets`]).
+//! - [`save`] saves a document that has no replica yet: it makes a fresh one (under the identity
+//!   the document's file carried, if any) and writes it as a package, since no host holds its
+//!   bytes.
+//! - [`open`] opens a file as a session on a new line of changes, with the bytes a package
+//!   carries and those a session of this process still holds ([`recall`]): a file saved and opened
+//!   again in one process finds its bytes as it would in the host's store. What is still missing
+//!   the session reports as wanted ([`PhotoSession::wanted_assets`]).
+//! - [`package_every_file`] makes every file a package, for a process without a host store (the
+//!   headless kit).
+//! - [`NATIVE`] is the reader and writer `kition-photo-io` takes for a `.kphoto` (an import, an
+//!   export, a nested `.kphoto` in a PSD's object layer).
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+
+use kition_kit::kdm::{ActorId, KdmError, Replica};
+use kition_kit::session::{KitError, KitModel, MemoryBlobs};
+use kition_photo_doc::Document;
+use kition_photo_format::{Container, ContainerError, Meta};
+
+use crate::{PhotoModel, PhotoSession, Result};
+
+/// A `.kphoto` opened ([`open`]).
+pub struct Opened {
+    /// The image as a replica on a new line of changes.
+    pub session: PhotoSession,
+    /// The file's entries this build does not know, kept to be written back ([`write`]).
+    pub extra: Vec<(String, Vec<u8>)>,
+    /// The file was a package: it saves as one again.
+    pub package: bool,
+}
+
+/// Every `.kphoto` this process writes is a package ([`package_every_file`]).
+static EVERY_FILE_A_PACKAGE: AtomicBool = AtomicBool::new(false);
+
+/// Makes every `.kphoto` this process writes a package (`on`), or only those [`write`] is asked
+/// for: for a process that has no host to keep the assets, as the headless kit, whose files an
+/// agent reads, copies and opens elsewhere.
+pub fn package_every_file(on: bool) {
+    EVERY_FILE_A_PACKAGE.store(on, Ordering::Relaxed);
+}
+
+/// The asset bytes some session of this process holds, by hash, as long as one does.
+fn held() -> &'static Mutex<HashMap<String, Weak<[u8]>>> {
+    static HELD: OnceLock<Mutex<HashMap<String, Weak<[u8]>>>> = OnceLock::new();
+    HELD.get_or_init(Default::default)
+}
+
+/// Keeps `assets` findable by [`recall`] for as long as a session holds them.
+fn remember(assets: &[(String, Arc<[u8]>)]) {
+    let Ok(mut held) = held().lock() else { return };
+    held.retain(|_, known| known.strong_count() > 0);
+    for (hash, bytes) in assets {
+        held.insert(hash.clone(), Arc::downgrade(bytes));
+    }
+}
+
+/// The bytes of the asset `hash`, when some session of this process that saved or opened a file
+/// naming it still holds them.
+pub fn recall(hash: &str) -> Option<Arc<[u8]>> {
+    held().lock().ok()?.get(hash)?.upgrade()
+}
+
+fn file_error(error: ContainerError) -> KitError {
+    KitError::new(error.to_string())
+}
+
+/// `session`'s replica as a `.kphoto`: its content, `meta.json`'s copies of its identity, `extra`
+/// (a file's entries this build does not know, a package's `assets/` left out), and with
+/// `package` (or in a process where [`package_every_file`]) the bytes of every asset the content
+/// names. The same state gives the same bytes.
+pub fn write(session: &PhotoSession, extra: &[(String, Vec<u8>)], package: bool) -> Result<Vec<u8>> {
+    let package = package || EVERY_FILE_A_PACKAGE.load(Ordering::Relaxed);
+    let content = session.content()?;
+    remember(&content.blobs);
+    let replica = session.replica();
+    let meta = Meta {
+        kdm: kition_kit::kdm::KDM_VERSION,
+        schema_version: replica.schema().schema_version,
+        doc_id: replica.doc_id().to_string(),
+        ..Meta::default()
+    };
+    let mut container = Container { meta, content: content.content, extra: kition_photo_format::unpacked(extra) };
+    if package {
+        kition_photo_format::pack(&mut container, content.blobs.iter().map(|(hash, bytes)| (hash.clone(), &bytes[..])));
+    }
+    kition_photo_format::write(&container).map_err(file_error)
+}
+
+/// `document`, which has no replica yet, as a package: a fresh replica under `doc_id` (the
+/// identity its file carried; a new one when `None`) with the bytes of every asset it names.
+pub fn save(document: &Document, doc_id: Option<&str>) -> Result<Vec<u8>> {
+    write(&PhotoSession::create_with_id(document, doc_id)?, &[], true)
+}
+
+/// Opens a `.kphoto` (see the module docs). Refuses what [`kition_photo_format::read`] refuses,
+/// content of another schema version (`too-new` when newer) and a `meta.json` naming another
+/// document than the content.
+pub fn open(bytes: &[u8]) -> Result<Opened> {
+    let file = kition_photo_format::read(bytes).map_err(file_error)?;
+    let replica = Replica::load(PhotoModel::schema(), &file.content, ActorId::random()).map_err(|error| match error {
+        KdmError::NewerSchema { .. } => KitError::new(format!("too-new: {error}")),
+        other => KitError::new(format!("damaged: {other}")),
+    })?;
+    if !crate::same_schema(&replica) {
+        return Err(KitError::new(format!(
+            "damaged: the content was written with another schema version ({}); this build reads version {}",
+            replica.min_schema_version(),
+            replica.schema().schema_version
+        )));
+    }
+    let doc_id = replica.doc_id().to_string();
+    if file.meta.doc_id != doc_id {
+        return Err(KitError::new(format!("damaged: meta.json names document {}, the content {doc_id}", file.meta.doc_id)));
+    }
+    let package = kition_photo_format::is_package(&file.extra);
+    let mut blobs = MemoryBlobs::default();
+    for (hash, bytes) in kition_photo_format::packed_assets(&file.extra) {
+        blobs.0.insert(hash, Arc::from(bytes));
+    }
+    for hash in crate::state_blobs(&replica) {
+        if !blobs.0.contains_key(&hash)
+            && let Some(bytes) = recall(&hash)
+        {
+            blobs.0.insert(hash, bytes);
+        }
+    }
+    let session = PhotoSession::from_replica(replica, blobs)?;
+    remember(&session.content()?.blobs);
+    Ok(Opened { session, extra: kition_photo_format::unpacked(&file.extra), package })
+}
+
+/// The document a `.kphoto` holds ([`open`]).
+pub fn open_document(bytes: &[u8]) -> Result<Document> {
+    Ok(open(bytes)?.session.document().clone())
+}
+
+/// `bytes` (a `.kphoto`) holding `replica`'s content instead of its own (`file.fork`): `meta.json`
+/// names `replica`'s document, and of a package's assets only those `replica`'s state names stay;
+/// the other entries the file had stay as they were.
+pub fn with_replica(bytes: &[u8], replica: &Replica) -> Result<Vec<u8>> {
+    let mut file = kition_photo_format::read(bytes).map_err(file_error)?;
+    let keep = crate::state_blobs(replica);
+    file.extra.retain(|(name, _)| name.strip_prefix(kition_photo_format::PACKED).is_none_or(|hash| keep.contains(hash)));
+    file.meta.doc_id = replica.doc_id().to_string();
+    file.meta.schema_version = replica.schema().schema_version;
+    file.content = replica.content_snapshot().map_err(crate::kit_err)?;
+    kition_photo_format::write(&file).map_err(file_error)
+}
+
+/// The `.kphoto` reader and writer `kition-photo-io` takes ([`kition_photo_io::Native`]): it opens
+/// a file as [`open_document`] does and saves a document as [`save`] does, a package.
+#[derive(Debug)]
+pub struct Kphoto;
+
+/// [`Kphoto`], for `kition_photo_io`'s options.
+pub static NATIVE: Kphoto = Kphoto;
+
+impl kition_photo_io::Native for Kphoto {
+    fn open(&self, bytes: &[u8]) -> std::result::Result<Document, String> {
+        open_document(bytes).map_err(|error| error.to_string())
+    }
+
+    fn save(&self, document: &Document) -> std::result::Result<Vec<u8>, String> {
+        save(document, None).map_err(|error| error.to_string())
+    }
+}

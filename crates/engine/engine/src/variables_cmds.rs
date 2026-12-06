@@ -368,7 +368,7 @@ fn export_as_files(s: &mut Session, p: &Value) -> Result<Value> {
         let safe: String = set.name.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
         let stem = template.replace("{name}", &safe).replace("{index}", &format!("{:03}", n + 1)).replace("{document}", &doc_stem);
         let path = format!("{dir}/{stem}.{format}");
-        let opts = kition_photo_io::ExportOptions::default();
+        let opts = crate::kition_photo_bridge::export_options();
         let bytes =
             kition_photo_io::export(&doc, format, &opts).map(|r| r.bytes).map_err(|e| EngineError::Other(format!("export `{}`: {e}", set.name)))?;
         crate::file_cmds::write_file(&path, &bytes)?;

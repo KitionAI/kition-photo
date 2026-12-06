@@ -62,7 +62,20 @@ pub fn image_doc(name: &str, layers: usize) -> PhotoDocument {
 }
 
 pub fn image(name: &str, layers: usize) -> Vec<u8> {
-    image_doc(name, layers).save(Some(name)).unwrap()
+    let doc = image_doc(name, layers);
+    if name.ends_with(".kphoto") { doc.save_package().unwrap() } else { doc.save(Some(name)).unwrap() }
+}
+
+/// `bytes` as a file another process opens: a `.kphoto` as a package, carrying the bytes its
+/// content names (found in this process, where the session that saved it still holds them), for
+/// the kit's process has no store holding them; any other file as it is.
+pub fn packaged(name: &str, bytes: &[u8]) -> Vec<u8> {
+    if !name.ends_with(".kphoto") || !kition_photo_format::is_kphoto(bytes) {
+        return bytes.to_vec();
+    }
+    let opened = kition_photo_engine::kdm_model::kphoto::open(bytes).unwrap();
+    assert!(opened.session.wanted_assets().is_empty(), "{name}: the session that saved the file is gone, and its bytes with it");
+    kition_photo_engine::kdm_model::kphoto::write(&opened.session, &opened.extra, true).unwrap()
 }
 
 /// Sets the file's modification time an hour before its own, so that only its content tells the
@@ -81,7 +94,7 @@ pub fn colleague(file: &Path, steps: &[(&str, Value)]) -> Vec<Value> {
         .iter()
         .map(|(command, params)| doc.execute(command, params.clone()).unwrap_or_else(|error| panic!("colleague's {command}: {error}")))
         .collect();
-    std::fs::write(file, doc.save(Some(&name)).unwrap()).unwrap();
+    std::fs::write(file, packaged(&name, &doc.save(Some(&name)).unwrap())).unwrap();
     backdate(file, at);
     answers
 }
@@ -144,7 +157,7 @@ impl Fixture {
 
     pub fn from_bytes(name: &str, bytes: &[u8], options: CallOptions) -> Self {
         let workspace = workspace();
-        std::fs::write(workspace.join(name), bytes).unwrap();
+        std::fs::write(workspace.join(name), packaged(name, bytes)).unwrap();
         let kits = KitManager::new(Some(workspace.clone()), vec![(kit(), Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-photo"))))]);
         Self { kits, options, workspace, name: name.to_owned() }
     }
@@ -243,4 +256,68 @@ impl Rng {
     pub fn below(&mut self, n: usize) -> usize {
         usize::try_from(self.next() % u64::try_from(n.max(1)).unwrap()).unwrap()
     }
+}
+
+/// The image a `.kphoto` holds, as its content with every object id and the document id replaced
+/// by a name made from where the object sits (`image`, then `o1`, `o2`, … in the order a walk from
+/// the image through the objects' members in name order first reaches them): two files holding
+/// the same image, written by sessions that minted other ids for it, give the same value. Every
+/// member of every object, and every asset reference, is compared.
+pub fn saved(bytes: &[u8]) -> Value {
+    let file = kition_photo_format::read(bytes).unwrap();
+    let content: Value = serde_json::from_slice(&file.content).unwrap();
+    let objects = content["objects"].as_object().unwrap();
+    let mut names: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    names.insert("image".into(), "image".into());
+    let mut queue = std::collections::VecDeque::from(["image".to_owned()]);
+    fn reached(value: &Value, objects: &serde_json::Map<String, Value>, out: &mut Vec<String>) {
+        match value {
+            Value::String(text) if objects.contains_key(text) => out.push(text.clone()),
+            Value::Array(items) => items.iter().for_each(|item| reached(item, objects, out)),
+            Value::Object(members) => members.values().for_each(|member| reached(member, objects, out)),
+            _ => {}
+        }
+    }
+    while let Some(id) = queue.pop_front() {
+        let mut found = Vec::new();
+        reached(&objects[&id], objects, &mut found);
+        for next in found {
+            if !names.contains_key(&next) {
+                names.insert(next.clone(), format!("o{}", names.len()));
+                queue.push_back(next);
+            }
+        }
+    }
+    // Objects no walk reaches, named in the order of what they hold.
+    let mut rest: Vec<(String, String)> =
+        objects.iter().filter(|(id, _)| !names.contains_key(*id)).map(|(id, object)| (object.to_string(), id.clone())).collect();
+    rest.sort();
+    for (_, id) in rest {
+        names.insert(id.clone(), format!("o{}", names.len()));
+    }
+    fn renamed(value: &Value, names: &std::collections::BTreeMap<String, String>) -> Value {
+        match value {
+            Value::String(text) => Value::String(names.get(text).cloned().unwrap_or_else(|| text.clone())),
+            Value::Array(items) => Value::Array(items.iter().map(|item| renamed(item, names)).collect()),
+            Value::Object(members) => Value::Object(
+                members.iter().map(|(key, member)| (names.get(key).cloned().unwrap_or_else(|| key.clone()), renamed(member, names))).collect(),
+            ),
+            other => other.clone(),
+        }
+    }
+    let mut out = renamed(&content, &names);
+    out.as_object_mut().unwrap().remove("docId");
+    out
+}
+
+/// `bytes` (a `.kphoto` package) as another program changes it: its document opened, `edit` made
+/// to it as one step of that document's replica (so the file stays the same document), saved back
+/// as a package.
+pub fn rewritten(bytes: &[u8], edit: impl FnOnce(&mut kition_photo_engine::doc::Document)) -> Vec<u8> {
+    use kition_photo_engine::kdm_model::kphoto;
+    let mut opened = kphoto::open(bytes).unwrap();
+    let mut doc = opened.session.document().clone();
+    edit(&mut doc);
+    opened.session.record(&kition_photo_engine::kdm_bridge::local_person(), &doc).unwrap();
+    kphoto::write(&opened.session, &opened.extra, true).unwrap()
 }

@@ -157,36 +157,35 @@ KITION_FONTS_DIR="$PWD/../kition-fonts" cargo test --workspace
 
 ## Native format
 
-`crates/formats/format` defines the lossless native bundle. It is either a ZIP of STORE entries
-(`content.json` DEFLATE at a fixed level) or a directory with the same layout:
+A `.kphoto` is kition-sdk's Kition document file, read and written through `kition-container` for
+Photo's format (`crates/formats/format`, `PHOTO`): a ZIP of `mimetype`, `meta.json` and
+`content.json`, the image's KDM content (the state alone, no version), which holds the document's
+id and every object's id. The file holds no bytes: every tile and every other byte the image names
+is an asset reference whose bytes the host keeps. A package carries them beside the content as
+`assets/<sha256>` entries (a tile's encoded bytes, `encode_tile`; anything else as it is), for a
+process no host keeps assets for: the headless kit, an object layer's embedded contents, samples,
+fixtures and test inputs.
 
-- `manifest.json`: the versioned description of the image's content (no one's view of it).
-- `content.json`: the document's KDM content (the state alone, no version), when it has a replica.
-- `tiles/<sha256>` (a tile's zstd-encoded samples, `encode_tile`) and `blobs/<sha256>.zst`:
-  content-addressed by the SHA-256 of the bytes they hold, which is how the replica names its blobs
-  too: each tile is stored once, for the manifest and the replica alike.
+Open and save a `.kphoto` where the replica is made: `kdm_model::kphoto` (`open`, `write` for a
+session's replica, `save` for a document that has none yet, which makes a fresh replica and writes
+a package). The engine saves through `DocState::save_kphoto` (`save_kphoto_package` for a package)
+and opens through `Session::open_file`. `kition-photo-io` sits below `kdm-model`: it opens and saves a
+`.kphoto` only through the reader and writer its caller passes in (`kition_photo_io::Native`; the
+engine's `kition_photo_bridge::NATIVE`, `import`, `export_options`), and refuses one without them.
 
 A person's view of the image (selection, quick mask, collapsed groups, playhead, last
 applied comp) is kept by the host's `view-state` store, never in the file
 (`format/src/view_state.rs`).
 
-Keep one writer per open document: re-saving then only compresses and writes tiles that changed.
-Directory bundles verify objects on first encounter in a folder; later saves reuse them while
-their file size and modification time are unchanged, and re-verify changed objects, repair
-missing or damaged objects, and garbage-collect unreferenced ones.
-
-`kition-photo-io` routes the format through this crate in `import`/`export`, detecting it by magic
-or by extension.
-
-**Keeping the native format complete.** `kition-photo-format` deliberately fails to compile when a
-`kition-photo-doc` struct gains a field, so nothing is silently dropped from `.kphoto` saves. When
-you add a doc field, add it to `crates/formats/format/src/manifest.rs` and `convert.rs` with
-`#[serde(default)]` so older files still load. If the field has a PSD equivalent, map it in
-`crates/formats/io` too, and keep unknown PSD blocks verbatim. A `.kphoto` holds content, never
-history: no snapshot, change log, undo steps or blobs only history needs
-(`bindings/wasm/tests/content_file.rs`), and no one's view, document handle, title or preview; an
-unchanged image saves the same bytes, and every committed `.kphoto` loads and saves to its own bytes
-(`bindings/wasm/tests/samples.rs`).
+**Keeping the native format complete.** Every part of a document is stored in its replica
+(`crates/kdm/kdm-model`, in the stored form of `kition_photo_doc::stored`); a new doc field is
+written and read there (and mapped in `crates/formats/io` when it has a PSD equivalent, keeping
+unknown PSD blocks verbatim). A `.kphoto` holds content, never history: no snapshot, change log,
+undo steps or bytes only history needs (`bindings/wasm/tests/content_file.rs`), and no one's view,
+document handle, title or preview; an unchanged image saves the same bytes, and every committed
+`.kphoto` is a package that loads and saves to its own bytes (`bindings/wasm/tests/samples.rs`).
+Regenerate the conformance samples with `cargo run -p kition-photo-kit --example checks --
+conformance`; never edit one by hand.
 
 ## Colour management
 

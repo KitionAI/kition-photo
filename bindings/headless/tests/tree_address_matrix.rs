@@ -114,9 +114,9 @@ fn change(doc: &mut Document, form: Form, edit: Change, scope: usize, ids: &std:
         _ => None,
     };
     if let Some((command, params)) = global {
-        let mut engine = PhotoDocument::open(FILE, &kition_photo_format::save_to_bytes(doc, &Default::default()).unwrap()).unwrap();
+        let mut engine = PhotoDocument::open(FILE, &kition_photo_engine::kdm_model::kphoto::save(doc, None).unwrap()).unwrap();
         engine.execute(command, params).unwrap();
-        *doc = kition_photo_format::load_from_bytes(&engine.save(Some(FILE)).unwrap()).unwrap();
+        *doc = kition_photo_engine::kdm_model::kphoto::open_document(&engine.save(Some(FILE)).unwrap()).unwrap();
         return;
     }
     match edit {
@@ -199,12 +199,7 @@ fn change(doc: &mut Document, form: Form, edit: Change, scope: usize, ids: &std:
 }
 
 fn saved(bytes: &[u8]) -> Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    doc.as_object_mut().unwrap().remove("id");
-    doc.as_object_mut().unwrap().remove("selection");
-    doc
+    common::saved(bytes)
 }
 
 fn precision_cases(form: Form, edit: Change, scope: usize) -> bool {
@@ -265,9 +260,8 @@ async fn matrix(waiting: bool, forms: &[Form]) -> (usize, usize, usize, usize, u
                 let expected = necessity(form, edit, scope);
                 let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
                 let (_, basis) = f.inspect().await;
-                let mut colleague = kition_photo_format::load_from_bytes(&std::fs::read(f.file()).unwrap()).unwrap();
-                change(&mut colleague, form, edit, scope, &ids);
-                std::fs::write(f.file(), kition_photo_format::save_to_bytes(&colleague, &Default::default()).unwrap()).unwrap();
+                let changed = common::rewritten(&std::fs::read(f.file()).unwrap(), |colleague| change(colleague, form, edit, scope, &ids));
+                std::fs::write(f.file(), changed).unwrap();
                 let before = std::fs::read(f.file()).unwrap();
                 let command = if label_form(form) { "layer.setLabelColor" } else { "layer.setProps" };
                 let mut params = if label_form(form) { json!({"color":"red"}) } else { json!({"opacity":0.6}) };
@@ -373,8 +367,8 @@ async fn selection_steps_before_a_recursive_write_preserve_changed_child_labels(
     let error = result.expect_err("the recursive assignment must refuse the changed child label");
     assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");
     assert_eq!(after, before, "a refused recursive write must leave the saved file intact");
-    let before = kition_photo_format::load_from_bytes(&before).unwrap();
-    let after = kition_photo_format::load_from_bytes(&after).unwrap();
+    let before = kition_photo_engine::kdm_model::kphoto::open_document(&before).unwrap();
+    let after = kition_photo_engine::kdm_model::kphoto::open_document(&after).unwrap();
     let child = LayerId(ids["L3"]);
     assert_eq!(before.layer(child).unwrap().label, LabelColor::Green);
     assert_eq!(after.layer(child).unwrap().label, LabelColor::Green);

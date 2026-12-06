@@ -189,8 +189,8 @@ fn kition_photo_round_trip() {
     let mut s = session("rgb", 16);
     s.execute("image.mode.multichannel", json!({})).unwrap();
     let d = doc(&s).clone();
-    let bytes = kition_photo_format::save_to_bytes(&d, &Default::default()).unwrap();
-    let back = kition_photo_format::load_from_bytes(&bytes).unwrap();
+    let bytes = kdm_model::kphoto::save(&d, None).unwrap();
+    let back = kdm_model::kphoto::open_document(&bytes).unwrap();
     assert_eq!(back.mode, ColorMode::Multichannel);
     assert_eq!(back.channels, d.channels);
     assert_eq!(kition_photo_compose::flatten(&back), kition_photo_compose::flatten(&d));

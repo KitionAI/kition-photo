@@ -153,16 +153,8 @@ async fn point_addresses_compare_masks_with_raw_surface_changes() {
                     Ok(_) => {
                         let mut reference = PhotoDocument::open("PointMasks.kphoto", &before).unwrap();
                         reference.execute("layer.setProps", json!({"layer":target,"opacity":0.625})).unwrap();
-                        let stored = |bytes: &[u8]| {
-                            let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-                            let manifest: serde_json::Value =
-                                serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-                            let mut doc = manifest["document"].clone();
-                            // Session handles and per-person selection are not document content.
-                            doc.as_object_mut().unwrap().remove("id");
-                            doc.as_object_mut().unwrap().remove("selection");
-                            doc
-                        };
+                        // The image each file holds, apart from the ids each session minted.
+                        let stored = common::saved;
                         assert_eq!(
                             stored(&std::fs::read(f.file()).unwrap()),
                             stored(&reference.save(None).unwrap()),

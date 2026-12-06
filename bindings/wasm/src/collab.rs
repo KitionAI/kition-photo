@@ -958,7 +958,7 @@ mod tests {
         let mut doc = wide();
         paint(&mut doc, &kition_photo_engine::kdm_bridge::local_person(), [20, 20], "#ff0000");
         let (saved, saved_hash) = (doc.snapshot().unwrap(), hash(&mut doc));
-        let content = kition_photo_format::read_kdm_content(&doc.save(None).unwrap()).unwrap().unwrap();
+        let content = kition_photo_format::read(&doc.save(None).unwrap()).unwrap().content;
         paint(&mut doc, &kition_photo_engine::kdm_bridge::local_person(), [400, 200], "#0000ff");
         let before = hash(&mut doc);
 

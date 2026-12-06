@@ -1,11 +1,9 @@
 #![no_main]
-//! Load arbitrary bytes as a .kphoto bundle with tight limits.
+//! Opens arbitrary bytes as a .kphoto: the container's reader, then the replica its content holds.
 
 use libfuzzer_sys::fuzz_target;
-use kition_photo_format::{LoadOptions, load_from_bytes_with, read_manifest};
 
 fuzz_target!(|data: &[u8]| {
-    let opts = LoadOptions { max_manifest_bytes: 1 << 20, max_blob_bytes: 16 << 20, max_total_bytes: 64 << 20, preserve_ids: false };
-    let _ = load_from_bytes_with(data, &opts);
-    let _ = read_manifest(data);
+    let _ = kition_photo_format::read(data);
+    let _ = kdm_model::kphoto::open(data);
 });

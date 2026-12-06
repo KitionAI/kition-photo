@@ -169,6 +169,10 @@ fn kind(variant: &str) -> Map<String, Value> {
     map
 }
 
+/// Why a number is refused: JSON has no NaN or infinity, and a `null` in its place would make the
+/// stored value unreadable.
+const NOT_FINITE: &str = "NaN or infinite, which a stored value cannot hold";
+
 struct Ser;
 
 impl ser::Serializer for Ser {
@@ -210,9 +214,15 @@ impl ser::Serializer for Ser {
         Ok(Value::from(v))
     }
     fn serialize_f32(self, v: f32) -> Result<Value, Error> {
+        if !v.is_finite() {
+            return Err(ser::Error::custom(NOT_FINITE));
+        }
         ser::Serializer::serialize_f32(serde_json::value::Serializer, v)
     }
     fn serialize_f64(self, v: f64) -> Result<Value, Error> {
+        if !v.is_finite() {
+            return Err(ser::Error::custom(NOT_FINITE));
+        }
         ser::Serializer::serialize_f64(serde_json::value::Serializer, v)
     }
     fn serialize_char(self, v: char) -> Result<Value, Error> {
@@ -362,7 +372,7 @@ impl ser::SerializeStruct for StructSer {
     type Ok = Value;
     type Error = Error;
     fn serialize_field<T: Serialize + ?Sized>(&mut self, key: &'static str, value: &T) -> Result<(), Error> {
-        let value = value.serialize(Ser)?;
+        let value = value.serialize(Ser).map_err(|error| <Error as ser::Error>::custom(format!("`{}`: {error}", member(key))))?;
         if !value.is_null() {
             let name = member(key);
             let value = match pair_names(&name) {

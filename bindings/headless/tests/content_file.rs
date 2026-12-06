@@ -12,11 +12,18 @@ use serde_json::{Value, json};
 const OVERWRITTEN: &str = "Ug5Le1Fo0Dw4";
 
 fn content(file: &[u8]) -> Vec<u8> {
-    kition_photo_format::read_kdm_content(file).unwrap().expect("the file holds the replica's content")
+    kition_photo_format::read(file).unwrap().content
 }
 
-fn manifest(file: &[u8]) -> Vec<u8> {
-    kition_photo_format::zip::ZipReader::new(file).unwrap().read_by_name("manifest.json", 64 * 1024 * 1024).unwrap()
+/// Every other entry of the file (`meta.json` and a package's assets), decompressed.
+fn rest(file: &[u8]) -> Vec<u8> {
+    let parts = kition_photo_format::read(file).unwrap();
+    let mut out = serde_json::to_vec(&parts.meta).unwrap();
+    for (name, bytes) in parts.extra {
+        out.extend(name.into_bytes());
+        out.extend(bytes);
+    }
+    out
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -30,7 +37,7 @@ async fn an_agents_batches_save_content_only() {
     let entry: Value = serde_json::from_slice(&content(&file)).unwrap();
     assert!(entry.get("version").is_none() && entry.get("changes").is_none(), "the state alone: no version, no change");
     assert!(entry["objects"].is_object());
-    for held in [content(&file), manifest(&file)] {
+    for held in [content(&file), rest(&file)] {
         assert!(!held.windows(OVERWRITTEN.len()).any(|window| window == OVERWRITTEN.as_bytes()), "the overwritten name is in no file");
     }
     assert_eq!(layer_on_disk(&f.file(), id).unwrap()["name"], "Kept");

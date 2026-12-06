@@ -150,15 +150,17 @@ fn layers_without_a_stored_id_number_the_same_on_every_open() {
 fn a_kphoto_keeps_its_ids_with_and_without_a_replica() {
     let mut s = every_kind();
     let want = ids(&s);
-    // Without a replica: what a bundle written without one (or by another tool) holds.
-    let plain = kition_photo_io::export(&s.active().unwrap().doc, "image.kphoto", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
-    assert!(kition_photo_format::read_kdm(&plain).unwrap().is_none());
-    assert_eq!(ids(&opened("image.kphoto", &plain)), want, "a .kphoto without a replica");
+    // A document exported without a session's replica (as `kition_photo_io` writes it): a fresh
+    // replica, which stores every layer's number, as a package.
+    let options = kition_photo_io::ExportOptions { native: Some(kition_photo_engine::kition_photo_bridge::NATIVE), ..Default::default() };
+    let plain = kition_photo_io::export(&s.active().unwrap().doc, "image.kphoto", &options).unwrap().bytes;
+    assert!(kition_photo_format::is_package(&kition_photo_format::read(&plain).unwrap().extra));
+    assert_eq!(ids(&opened("image.kphoto", &plain)), want, "a .kphoto saved without the session's replica");
     assert_eq!(ids(&opened_after_others("image.kphoto", &plain)), want);
     // With the replica the edits made: the document opens from the replica.
     s.version().unwrap();
     let bundled = s.active().unwrap().save_kphoto().unwrap();
-    assert!(kition_photo_format::read_kdm(&bundled).unwrap().is_some());
+    assert_eq!(kition_photo_format::read(&bundled).unwrap().meta.doc_id, s.doc_id().unwrap());
     let reopened = opened("image.kphoto", &bundled);
     assert_eq!(ids(&reopened), want, "a .kphoto with its replica");
     assert_eq!(ids(&opened_after_others("image.kphoto", &bundled)), want);

@@ -40,6 +40,8 @@ kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "313
 kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "313c4411efe523b320ef104afedebf5bbe0c24b2" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
 kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "313c4411efe523b320ef104afedebf5bbe0c24b2" }
+# The Kition document file (`mimetype`, `meta.json`, `content.json`) every kit writes.
+kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "313c4411efe523b320ef104afedebf5bbe0c24b2" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
 kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "313c4411efe523b320ef104afedebf5bbe0c24b2" }
 

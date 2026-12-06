@@ -1,7 +1,6 @@
 //! "Host files only" (KHP A29, A42, section 10.6): a process that serves a host's documents (a
 //! Kition kit, headless or in the page) reads and writes no file by path. Every by-path entry point
-//! of this crate ([`crate::read_file`], [`crate::atomic_write`], directory bundles, auto-save and
-//! recovery) refuses from then on, and so do the engine's and the PSD exporter's own reads, which
+//! of this crate ([`crate::read_file`], [`crate::atomic_write`]) refuses from then on, and so do the engine's and the PSD exporter's own reads, which
 //! ask [`refuse`] first. Files a document links to (a linked object layer's source) are read only
 //! through the host's lender ([`read_linked`]), which resolves them inside the workspace and
 //! refuses the rest; a link that names a place outside the workspace is never even asked for.

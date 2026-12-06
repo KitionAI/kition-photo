@@ -223,8 +223,8 @@ fn raw_develop_psd_filters_survive_re_editing_native_save_and_undo() {
         // Redo comes from the document's KDM replica, whose JSON writes whole-number doubles as
         // integers (canonical KDM JSON): compare filter params in that form.
         assert_eq!(canonical_filters(&edited.active().unwrap().doc), canonical_filters(&changed));
-        let native = kition_photo_format::save_to_bytes(&changed, &Default::default()).unwrap();
-        let native_back = kition_photo_format::load_from_bytes(&native).unwrap();
+        let native = kition_photo_engine::kdm_model::kphoto::save(&changed, None).unwrap();
+        let native_back = kition_photo_engine::kdm_model::kphoto::open_document(&native).unwrap();
         assert_eq!(smart(&native_back).1.editable_filters, smart(&changed).1.editable_filters);
         let out = kition_photo_io::export(&native_back, "psd", &Default::default()).unwrap();
         assert!(out.warnings.is_empty(), "{:?}", out.warnings);
@@ -268,8 +268,8 @@ fn raw_develop_psd_fixture() {
     let back = kition_photo_io::import("roundtrip.psd", &out.bytes).unwrap().document;
     let (layer, _) = smart(&back);
     assert_eq!(kition_photo_io::object_layer_map::item_for_filter(&smart(&back).1.editable_filters[index]).unwrap(), original_item);
-    let native = kition_photo_format::save_to_bytes(&back, &Default::default()).unwrap();
-    assert_eq!(smart(&kition_photo_format::load_from_bytes(&native).unwrap()).1.editable_filters, smart(&back).1.editable_filters);
+    let native = kition_photo_engine::kdm_model::kphoto::save(&back, None).unwrap();
+    assert_eq!(smart(&kition_photo_engine::kdm_model::kphoto::open_document(&native).unwrap()).1.editable_filters, smart(&back).1.editable_filters);
     if sm.editable_filters[index].command == kition_photo_io::object_layer_map::UNSUPPORTED_FILTER {
         assert_eq!(smart(&back).1.editable_filters[index].command, kition_photo_io::object_layer_map::UNSUPPORTED_FILTER);
         println!("Raw Develop settings survive PSD and native saves; active unmapped controls keep this filter opaque");

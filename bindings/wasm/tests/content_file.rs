@@ -29,14 +29,18 @@ fn contains(bytes: &[u8], needle: &str) -> bool {
 
 /// The replica entry of a `.kphoto`.
 fn content(file: &[u8]) -> Vec<u8> {
-    kition_photo_format::read_kdm_content(file).unwrap().expect("the file holds the replica's content")
+    kition_photo_format::read(file).unwrap().content
 }
 
-/// What a `.kphoto` holds, decompressed: its replica entry and its manifest.
+/// What a `.kphoto` holds, decompressed: its replica entry, `meta.json` and every other entry.
 fn held(file: &[u8]) -> Vec<u8> {
-    let zip = kition_photo_format::zip::ZipReader::new(file).unwrap();
-    let mut out = content(file);
-    out.extend(zip.read_by_name("manifest.json", 64 * 1024 * 1024).unwrap());
+    let parts = kition_photo_format::read(file).unwrap();
+    let mut out = parts.content;
+    out.extend(serde_json::to_vec(&parts.meta).unwrap());
+    for (name, bytes) in parts.extra {
+        out.extend(name.into_bytes());
+        out.extend(bytes);
+    }
     out
 }
 
@@ -190,21 +194,9 @@ fn a_file_saved_elsewhere_opens_on_the_stored_replica_by_its_state() {
     assert!(at.includes(&stored_at) && at != stored_at, "on top of the stored replica, its line of changes going on");
 }
 
-/// Every hash a manifest's JSON names (any string of 64 lowercase hex digits).
-fn manifest_hashes(value: &Value, out: &mut std::collections::BTreeSet<String>) {
-    match value {
-        Value::String(text) if text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) => {
-            out.insert(text.clone());
-        }
-        Value::Array(items) => items.iter().for_each(|item| manifest_hashes(item, out)),
-        Value::Object(members) => members.values().for_each(|member| manifest_hashes(member, out)),
-        _ => {}
-    }
-}
-
-/// Pixels are stored once (case `photo.file.content-only/pixels-stored-once`): an image of N
-/// distinct tiles is a file of N tile entries, and the manifest and the replica both name those
-/// same entries; the file holds no entry neither names, and none twice.
+/// Pixels are stored once (case `photo.file.content-only/pixels-stored-once`): the file holds no
+/// bytes, and its package (the copy that carries them) holds an image of N distinct tiles as N tile
+/// assets, those the replica names; it holds no entry the replica does not name, and none twice.
 #[test]
 fn a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_replica_share() {
     use std::collections::BTreeSet;
@@ -212,32 +204,33 @@ fn a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_
     let mut doc = PhotoDocument::create(FILE, 768, 512).unwrap();
     doc.execute("filter.render.clouds", json!({ "seed": 5 })).unwrap();
     let bytes = host_save(&doc);
-    let zip = kition_photo_format::zip::ZipReader::new(&bytes).unwrap();
-    let names: Vec<String> = zip.entries.iter().map(|entry| entry.name.clone()).collect();
-    let tiles: BTreeSet<String> = names.iter().filter_map(|name| name.strip_prefix("tiles/")).map(str::to_owned).collect();
-    assert_eq!(tiles.len(), 6, "N distinct tiles, N tile entries: {names:?}");
-    let blobs: BTreeSet<String> =
-        names.iter().filter_map(|name| name.strip_prefix("blobs/").and_then(|rest| rest.strip_suffix(".zst"))).map(str::to_owned).collect();
-    for name in &names {
-        assert!(name == "manifest.json" || name == "content.json" || name.starts_with("tiles/") || name.starts_with("blobs/"), "{name}");
-    }
-
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 64 << 20).unwrap()).unwrap();
-    let mut by_manifest = BTreeSet::new();
-    manifest_hashes(&manifest, &mut by_manifest);
-    let replica = Replica::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &content(&bytes), ActorId::random()).unwrap();
+    assert!(kition_photo_format::read(&bytes).unwrap().extra.is_empty(), "the file holds no bytes: the host keeps them");
+    let tile_assets = |file: &[u8]| -> BTreeSet<String> {
+        let parts = kition_photo_format::read(file).unwrap();
+        for (name, _) in &parts.extra {
+            assert!(name.starts_with("assets/"), "{name}");
+        }
+        kition_photo_format::packed_assets(&parts.extra)
+            .into_iter()
+            .filter(|(_, data)| data.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]))
+            .map(|(hash, _)| hash)
+            .collect()
+    };
+    let package = doc.save_package().unwrap();
+    let parts = kition_photo_format::read(&package).unwrap();
+    assert_eq!(parts.content, content(&bytes), "the package holds the file's content");
+    let tiles = tile_assets(&package);
+    assert_eq!(tiles.len(), 6, "N distinct tiles, N tile assets");
+    let stored: Vec<String> = parts.extra.iter().map(|(name, _)| name.clone()).collect();
+    let unique: BTreeSet<&String> = stored.iter().collect();
+    assert_eq!(unique.len(), stored.len(), "no asset is stored twice");
+    let replica = Replica::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &parts.content, ActorId::random()).unwrap();
     let by_replica = kition_photo_engine::kdm_model::state_blobs(&replica);
-    assert!(tiles.is_subset(&by_manifest), "the manifest names every tile entry");
-    assert!(tiles.is_subset(&by_replica), "the replica names the same tile entries: {tiles:?} {by_replica:?}");
-    let stored: BTreeSet<String> = tiles.union(&blobs).cloned().collect();
-    assert_eq!(stored.len(), tiles.len() + blobs.len(), "no hash is stored twice");
-    let named: BTreeSet<String> = by_manifest.union(&by_replica).cloned().collect();
-    assert_eq!(stored, named, "the file holds what the manifest or the replica names, and nothing else");
+    let packed: BTreeSet<String> = kition_photo_format::packed_assets(&parts.extra).into_iter().map(|(hash, _)| hash).collect();
+    assert_eq!(packed.len(), stored.len(), "every entry is an asset under its own hash");
+    assert_eq!(packed, by_replica, "the package holds what the replica names, and nothing else");
 
-    // A copy of a layer adds no pixels: its tiles are the same entries.
+    // A copy of a layer adds no pixels: its tiles are the same assets.
     doc.execute("layer.duplicate", json!({})).unwrap();
-    let copied = host_save(&doc);
-    let copied_tiles =
-        kition_photo_format::zip::ZipReader::new(&copied).unwrap().entries.iter().filter(|entry| entry.name.starts_with("tiles/")).count();
-    assert_eq!(copied_tiles, 6, "a duplicated layer shares its tiles");
+    assert_eq!(tile_assets(&doc.save_package().unwrap()), tiles, "a duplicated layer shares its tiles");
 }

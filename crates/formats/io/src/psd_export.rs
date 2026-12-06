@@ -31,16 +31,21 @@ pub struct PsdExportOptions {
     pub merged_matte: bool,
     /// Compression of the merged image (32-bit float documents are always written raw).
     pub merged_compression: Compression,
+    /// The `.kphoto` reader, for an object layer whose source is a nested `.kphoto` (written as a
+    /// PSB of that document); without it such a source is embedded as it is.
+    pub native: Option<crate::NativeFile>,
 }
 
 impl Default for PsdExportOptions {
     fn default() -> Self {
-        PsdExportOptions { force_psb: false, merged_matte: true, merged_compression: Compression::Rle }
+        PsdExportOptions { force_psb: false, merged_matte: true, merged_compression: Compression::Rle, native: None }
     }
 }
 
 struct Ex {
     fmt: PixelFormat,
+    /// The `.kphoto` reader ([`PsdExportOptions::native`]).
+    native: Option<crate::NativeFile>,
     /// Document resolution (for generated type-layer data).
     dpi: f32,
     /// Character/paragraph styles written into every type layer's engine data.
@@ -756,7 +761,7 @@ impl Ex {
         c
     }
 
-    /// Adds `bytes` as an embedded file (converted to PSB when it is a `.kphoto` bundle), once
+    /// Adds `bytes` as an embedded file (converted to PSB when it is a `.kphoto`), once
     /// per distinct content.
     fn embed(&mut self, file_name: &str, bytes: &[u8]) -> Result<Source, String> {
         let key = *blake3::hash(bytes).as_bytes();
@@ -769,12 +774,14 @@ impl Ex {
     }
 
     fn convert_source(&mut self, file_name: &str, bytes: &[u8]) -> Result<Source, String> {
-        let (name, data, size, dpi, nested) = if kition_photo_format::is_kphoto(bytes) {
+        let native = self.native.filter(|_| kition_photo_format::is_kphoto(bytes));
+        let (name, data, size, dpi, nested) = if let Some(native) = native {
             if self.smart.depth >= MAX_NESTING {
                 return Err(format!("object layers nest more than {MAX_NESTING} deep"));
             }
-            let doc = kition_photo_format::load_from_bytes(bytes).map_err(|e| format!("its contents can't be read: {e}"))?;
-            let (file, warnings) = document_to_psd_nested(&doc, &PsdExportOptions { force_psb: true, ..Default::default() }, self.smart.depth + 1);
+            let doc = native.open(bytes).map_err(|e| format!("its contents can't be read: {e}"))?;
+            let (file, warnings) =
+                document_to_psd_nested(&doc, &PsdExportOptions { force_psb: true, native: self.native, ..Default::default() }, self.smart.depth + 1);
             let data = file.to_bytes().map_err(|e| format!("its contents can't be written: {e}"))?;
             let stem = file_name.rsplit_once('.').map_or(file_name, |(a, _)| a);
             self.warnings.extend(warnings.into_iter().map(|w| format!("object layer {stem}: {w}")));
@@ -1160,6 +1167,7 @@ fn document_to_psd_nested(doc: &Document, opts: &PsdExportOptions, depth: u32) -
     let version = psd_version(doc, opts.force_psb, size_exceeds_limit);
     let mut ex = Ex {
         fmt,
+        native: opts.native,
         dpi: doc.resolution_dpi,
         text_styles: doc.text_styles.clone(),
         text_index: Default::default(),

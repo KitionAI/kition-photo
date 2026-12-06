@@ -156,14 +156,7 @@ fn edits(change: Change, id: u64, target: u64, scope: usize) -> Vec<(&'static st
 /// The persisted document, including every layer field and every surface's content hashes.
 /// The replica is deliberately excluded: independent reference edits have no replica history.
 fn saved(bytes: &[u8]) -> Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    // Selection is editing-session state and is restored by the host before saving.
-    doc.as_object_mut().unwrap().remove("selection");
-    // DocId is an engine-session handle; layer ids and all persisted content remain compared.
-    doc.as_object_mut().unwrap().remove("id");
-    doc
+    common::saved(bytes)
 }
 
 #[derive(Default, Debug)]

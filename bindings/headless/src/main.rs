@@ -11,9 +11,11 @@
 //! engine reads and writes no file by path, starts no program and scans no font folder, and reads a
 //! linked object layer's source only through the host, never outside the workspace.
 //!
-//! The identity a file carries (`file.identity`, `file.fork`): a `.kphoto` bundle embeds
-//! its replica's content (`content.json`), so a byte copy is the same document and a fork holds a copy under a new
-//! id ([`PhotoFiles`]); a PSD or PSB embeds none.
+//! The identity a file carries (`file.identity`, `file.fork`): a `.kphoto` embeds its replica's
+//! content (`content.json`), so a byte copy is the same document and a fork holds a copy under a
+//! new id ([`PhotoFiles`]); a PSD or PSB embeds none. No host keeps this process's assets, so every
+//! `.kphoto` it writes is a package, carrying the bytes of the tiles and data its content names
+//! (`kdm_model::kphoto::package_every_file`): an agent's file opens whole anywhere.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 use std::sync::Arc;
@@ -24,7 +26,7 @@ use kition_photo_engine::kdm_model::kition_kit::kdm::Schema;
 use kition_photo_engine::kdm_model::kition_kit::session::KitModel;
 
 /// Where this kit's files keep the document's replica (Kit Process Protocol section 5.6): a
-/// `.kphoto` bundle's `content.json` and the tiles and blobs it names
+/// `.kphoto`'s `content.json`, and a package's assets
 /// (`kition_photo_engine::kition_photo_bridge::embedded_replica` and `replace_replica`).
 struct PhotoFiles;
 
@@ -48,6 +50,7 @@ impl EmbeddedReplica for PhotoFiles {
 
 fn main() -> std::process::ExitCode {
     kition_photo_kit::gate_commands(kition_photo_automation::workspace::authorize_engine_step);
+    kition_photo_engine::kdm_model::kphoto::package_every_file(true);
     let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE) {
         Ok(kit) => kit,
         Err(error) => {

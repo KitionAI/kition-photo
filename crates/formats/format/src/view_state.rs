@@ -7,8 +7,8 @@
 //! [`view_state`] answers it as the host keeps it: `state`, a JSON object (versioned by its `v`,
 //! at most [`JSON_LIMIT`] bytes), and `bytes` (at most [`BYTES_LIMIT`]): the selection's and the
 //! quick mask's tiles as [`crate::encode_tile`] writes them, and the blobs of the Last Document
-//! State, each once, named by its SHA-256 as in the file, with `state.objects` telling where each
-//! lies. Pixels stored this way are compressed, and a selection is mostly uniform tiles, so it
+//! State, each once, named by its SHA-256 as the image names its assets, with `state.objects`
+//! telling where each lies. Pixels stored this way are compressed, and a selection is mostly uniform tiles, so it
 //! fits; one that does not (more than 16 MB of compressed pixels) is not kept, nor the quick mask,
 //! and the rest is. [`put_view_state`] puts one back on a document opened from its file; a value
 //! of another version, or a damaged one, changes nothing.
@@ -16,16 +16,132 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use kition_photo_color::PixelFormat;
-use kition_photo_doc::{Document, Layer, LayerContent, LayerId, MAX_GROUP_DEPTH};
-use kition_photo_raster::Tile;
+use kition_photo_color::BlendMode;
+use kition_photo_doc::{CompAppearance, CompLayerState, Document, Effect, Effects, Layer, LayerComp, LayerContent, LayerId, MAX_GROUP_DEPTH};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::convert::{self, Fetch, Loader, Sink};
-use crate::manifest::{Hash, LayerCompM};
-use crate::store::{decompress, hash_bytes};
+use crate::tile::hash_bytes;
 use crate::{FormatError, Result};
+
+/// The name of a blob the view state holds: its SHA-256.
+type Hash = String;
+
+/// The Last Document State as the view state holds it: a layer comp with its layers by id and its
+/// layer style's kept bytes by hash.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct LayerCompM {
+    id: u32,
+    name: String,
+    #[serde(default)]
+    comment: String,
+    apply_visibility: bool,
+    apply_position: bool,
+    apply_appearance: bool,
+    #[serde(default)]
+    states: Vec<CompStateM>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct CompStateM {
+    /// The layer's id.
+    layer: u64,
+    #[serde(default)]
+    visible: Option<bool>,
+    #[serde(default)]
+    position: Option<(i32, i32)>,
+    #[serde(default)]
+    appearance: Option<CompAppearanceM>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct CompAppearanceM {
+    blend: BlendMode,
+    opacity: f32,
+    fill_opacity: f32,
+    effects: EffectsM,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct EffectsM {
+    enabled: bool,
+    items: Vec<Effect>,
+    psd_raw: Option<Hash>,
+    #[serde(default)]
+    reference: Option<(f64, f64)>,
+}
+
+/// `comp` as the view state holds it, its kept bytes put in `objects`.
+fn comp_m(comp: &LayerComp, objects: &mut Objects) -> LayerCompM {
+    // Destructured so a new `LayerComp` field fails to compile here until it is kept.
+    let LayerComp { id, name, comment, apply_visibility, apply_position, apply_appearance, states } = comp;
+    LayerCompM {
+        id: *id,
+        name: name.clone(),
+        comment: comment.clone(),
+        apply_visibility: *apply_visibility,
+        apply_position: *apply_position,
+        apply_appearance: *apply_appearance,
+        states: states
+            .iter()
+            .map(|state| {
+                let CompLayerState { layer, visible, position, appearance } = state;
+                CompStateM {
+                    layer: layer.0,
+                    visible: *visible,
+                    position: *position,
+                    appearance: appearance.as_ref().map(|appearance| {
+                        let CompAppearance { blend, opacity, fill_opacity, effects } = appearance;
+                        CompAppearanceM {
+                            blend: *blend,
+                            opacity: *opacity,
+                            fill_opacity: *fill_opacity,
+                            effects: EffectsM {
+                                enabled: effects.enabled,
+                                items: effects.items.clone(),
+                                psd_raw: effects.psd_raw.as_ref().map(|data| objects.blob(data)),
+                                reference: effects.reference,
+                            },
+                        }
+                    }),
+                }
+            })
+            .collect(),
+    }
+}
+
+/// [`comp_m`] read back: its layers by `ids` (a layer gone since keeps an id no live layer has,
+/// which `layerComp.updateWarnings` reports), its kept bytes from `stored`.
+fn comp(m: &LayerCompM, stored: &Stored<'_>, ids: &HashMap<u64, LayerId>) -> Result<LayerComp> {
+    let mut states = Vec::with_capacity(m.states.len());
+    for state in &m.states {
+        let appearance = match &state.appearance {
+            Some(a) => Some(CompAppearance {
+                blend: a.blend,
+                opacity: a.opacity,
+                fill_opacity: a.fill_opacity,
+                effects: Effects {
+                    enabled: a.effects.enabled,
+                    items: a.effects.items.clone(),
+                    psd_raw: a.effects.psd_raw.as_ref().map(|hash| stored.get(hash).map(|data| Arc::new(data.to_vec()))).transpose()?,
+                    reference: a.effects.reference,
+                },
+            }),
+            None => None,
+        };
+        let layer = ids.get(&state.layer).copied().unwrap_or(LayerId(u64::MAX - state.layer.min(u64::MAX / 2)));
+        states.push(CompLayerState { layer, visible: state.visible, position: state.position, appearance });
+    }
+    Ok(LayerComp {
+        id: m.id,
+        name: m.name.clone(),
+        comment: m.comment.clone(),
+        apply_visibility: m.apply_visibility,
+        apply_position: m.apply_position,
+        apply_appearance: m.apply_appearance,
+        states,
+    })
+}
 
 /// The version of the payload [`view_state`] writes; another is ignored.
 pub const VERSION: u32 = 1;
@@ -71,14 +187,7 @@ impl ViewM {
 #[derive(Default)]
 struct Objects(BTreeMap<Hash, Arc<Vec<u8>>>);
 
-impl Sink for Objects {
-    fn tile(&mut self, format: PixelFormat, tile: &Arc<Tile>) -> Hash {
-        let encoded = crate::encode_tile(format, tile);
-        let hash = hash_bytes(&encoded);
-        self.0.entry(hash.clone()).or_insert_with(|| Arc::new(encoded));
-        hash
-    }
-
+impl Objects {
     fn blob(&mut self, data: &Arc<Vec<u8>>) -> Hash {
         let hash = hash_bytes(data);
         self.0.entry(hash.clone()).or_insert_with(|| data.clone());
@@ -128,7 +237,7 @@ fn build(doc: &Document, keep: Keep) -> (ViewM, Vec<u8>) {
     m.last_applied_comp = doc.last_applied_comp;
     let mut objects = Objects::default();
     if keep != Keep::Small {
-        m.last_document_state = doc.last_document_state.as_ref().map(|comp| convert::comp_m(comp, &mut objects));
+        m.last_document_state = doc.last_document_state.as_ref().map(|comp| comp_m(comp, &mut objects));
     }
     let mut bytes = Vec::new();
     for (hash, data) in objects.0 {
@@ -181,16 +290,6 @@ impl Stored<'_> {
     }
 }
 
-impl Fetch for Stored<'_> {
-    fn tile(&mut self, hash: &str, len: usize) -> Result<Vec<u8>> {
-        decompress(self.get(hash)?, len, "view state tile")
-    }
-
-    fn blob(&mut self, hash: &str) -> Result<Arc<Vec<u8>>> {
-        Ok(Arc::new(self.get(hash)?.to_vec()))
-    }
-}
-
 /// Puts a view a host kept ([`view_state`]'s) on `doc`, an image opened from its file: every part
 /// of the view is set (what the value does not name is the default: groups expanded, the first
 /// frame, no selection). A value of another version, or one that is not this kit's, is ignored; a
@@ -201,11 +300,10 @@ pub fn put_view_state(doc: &mut Document, state: &Value, bytes: &[u8]) -> Result
     if m.v != VERSION {
         return Ok(());
     }
-    let mut stored = Stored { objects: &m.objects, bytes };
+    let stored = Stored { objects: &m.objects, bytes };
     let ids: HashMap<u64, LayerId> = doc.walk().into_iter().map(|(_, _, layer)| (layer.id.0, layer.id)).collect();
-    let mut loader = Loader { fetch: &mut stored, preserve_ids: true, max_id: 0, id_map: ids };
     // Everything is read before anything is set, so a damaged value changes nothing.
-    let last_document_state = m.last_document_state.as_ref().map(|comp| loader.comp(comp)).transpose()?;
+    let last_document_state = m.last_document_state.as_ref().map(|m| comp(m, &stored, &ids)).transpose()?;
     let collapsed: BTreeSet<u64> = m.collapsed.iter().copied().collect();
     set_expanded(&mut doc.layers, &collapsed, 0);
     if let Some(timeline) = doc.timeline.as_mut() {

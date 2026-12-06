@@ -255,8 +255,8 @@ fn duotone_inks_and_display() {
 fn modes_round_trip_through_kphoto() {
     let mut s = session(12, 12, 8, "rgb");
     s.execute("image.mode.indexedColor", json!({"colors": 6})).unwrap();
-    let bytes = kition_photo_format::save_to_bytes(doc(&s), &Default::default()).unwrap();
-    let back = kition_photo_format::load_from_bytes(&bytes).unwrap();
+    let bytes = kdm_model::kphoto::save(doc(&s), None).unwrap();
+    let back = kdm_model::kphoto::open_document(&bytes).unwrap();
     assert_eq!(back.color_table, doc(&s).color_table);
     assert_eq!(back.mode, ColorMode::Indexed);
 }

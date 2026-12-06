@@ -436,10 +436,11 @@ impl Session {
                 };
                 ctx.check()?;
                 ctx.progress(0.02, "Decoding");
-                ctx.stage(0.02, 1.0, "Decoding", |ctl| kition_photo_io::import_with(&name_w, &bytes, ctl)).map_err(|e| match e {
-                    kition_photo_io::IoError::Cancelled => EngineError::Cancelled,
-                    e => EngineError::Other(e.to_string()),
-                })
+                ctx.stage(0.02, 1.0, "Decoding", |ctl| kition_photo_io::import_native(&name_w, &bytes, ctl, Some(crate::kition_photo_bridge::NATIVE)))
+                    .map_err(|e| match e {
+                        kition_photo_io::IoError::Cancelled => EngineError::Cancelled,
+                        e => EngineError::Other(e.to_string()),
+                    })
             },
             move |s, r: kition_photo_io::ImportResult| {
                 let (index, color) = s.open_document(r.document, None);

@@ -35,6 +35,7 @@ mod blob_gc;
 pub mod comments;
 mod doc_state;
 mod guides;
+pub mod kphoto;
 mod lists;
 mod private;
 mod props;
@@ -91,7 +92,7 @@ pub const MAX_CANVAS_SIDE: u32 = 25_600;
 
 /// Whether `replica` was written with this schema version: made under it, and no change of it
 /// under another. A replica of another version is not read (no reader for an older shape is
-/// kept): a `.kphoto` holding one opens from its manifest instead, as a new replica.
+/// kept): a `.kphoto` holding one is refused.
 pub fn same_schema(replica: &Replica) -> bool {
     let version = replica.schema().schema_version;
     let image = image_id();
@@ -109,8 +110,8 @@ pub fn replica_matches(snapshot: &[u8]) -> bool {
 }
 
 /// The blobs `replica`'s current state references (tiles, ICC profiles, effects, the document
-/// state), and none that only its history or an undo step does: what a file holding the replica
-/// as a new document keeps (`file.fork`).
+/// state), and none that only its history or an undo step does: what a package of the replica
+/// carries, and what a fork of one keeps (`file.fork`).
 pub fn state_blobs(replica: &Replica) -> BTreeSet<String> {
     blob_gc::BlobIndex::build(replica).referenced().into_iter().collect()
 }
@@ -352,7 +353,7 @@ impl KitModel for PhotoModel {
     }
 
     fn import(name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
-        let imported = kition_photo_io::import(name, bytes).map_err(kit_err)?;
+        let imported = kition_photo_io::import_native(name, bytes, &kition_photo_raster::Interrupt::NONE, Some(&kphoto::NATIVE)).map_err(kit_err)?;
         let mut ids = IdMap::default();
         let mut nodes = Nodes::default();
         let (replica, ()) =
@@ -365,7 +366,8 @@ impl KitModel for PhotoModel {
     }
 
     fn export(&self, _replica: &Replica, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        let result = kition_photo_io::export(&self.document, name, &kition_photo_io::ExportOptions::default()).map_err(kit_err)?;
+        let options = kition_photo_io::ExportOptions { native: Some(&kphoto::NATIVE), ..Default::default() };
+        let result = kition_photo_io::export(&self.document, name, &options).map_err(kit_err)?;
         Ok(result.bytes)
     }
 }

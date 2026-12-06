@@ -137,6 +137,13 @@ impl PhotoDocument {
 }
 
 impl PhotoDocument {
+    /// The image as a `.kphoto` package: the file a save writes, with the bytes of every asset its
+    /// content names (`assets/<sha256>`), for a process that has no host to keep them (a test's
+    /// input, a sample). Nothing is marked saved.
+    pub fn save_package(&self) -> Result<Vec<u8>, String> {
+        self.state()?.save_kphoto_package().map_err(|error| error.to_string())
+    }
+
     /// Runs `command` for the local person (`origin` `None`) or for `origin`: the binding's own
     /// commands (export, the agent's preview and measurements), and an agent's command with what
     /// its call gave of the state it reads, for that call only ([`context`]).
@@ -445,8 +452,8 @@ impl KitDocument for PhotoDocument {
     }
 
     /// Opens a PSD, PSB, `.kphoto`, or flat image from its bytes. `name` picks the format. A
-    /// `.kphoto` whose bundle holds a KDM replica restores it, so the
-    /// document keeps its collaboration identity and undo history across saves.
+    /// `.kphoto` opens its KDM replica, so the document keeps its collaboration identity across
+    /// saves.
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         let mut session = new_session();
         session.open_file(name, bytes).map_err(|error| error.to_string())?;
@@ -713,10 +720,12 @@ impl KitDocument for PhotoDocument {
         command_specs().iter().filter(|spec| self.admitted(spec.id) && !self.session.is_enabled(spec.id)).map(|spec| spec.id.to_owned()).collect()
     }
 
-    /// The image as a file in the format of `name`'s extension (PSD by default). Saving a
-    /// `.kphoto` embeds the document's content as its KDM replica holds it, if it has made one yet:
-    /// `content.json`, the state alone (kition-sdk data model 7.4), so reopening it keeps the same
-    /// document identity and object ids, and an unchanged document saves the same bytes.
+    /// The image as a file in the format of `name`'s extension (PSD by default). A `.kphoto` holds
+    /// the document's content as its KDM replica holds it (one made for the save if the document
+    /// has none yet): `content.json`, the state alone (kition-sdk data model 7.4), so reopening it
+    /// keeps the same document identity and object ids, and an unchanged document saves the same
+    /// bytes. It holds no asset bytes (the host keeps them) unless the document was opened from a
+    /// package or has made no replica yet ([`PhotoDocument::save_package`]).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let target = name.unwrap_or(&self.name);
         let state = self.state()?;

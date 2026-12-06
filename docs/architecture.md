@@ -136,7 +136,7 @@ kition-photo/
 │  │  ├─ heif/                 kition-photo-heif      optional HEIF/HEIC decoder (heic-rs, pure Rust); used only by codecs behind its `heif` feature (standalone)
 │  │  ├─ affinity/             kition-photo-affinity  bounded native Affinity reader: archive, object stream, layers, vectors, text, pixels (standalone; read only)
 │  │  ├─ raw/                  kition-photo-raw       raw camera file decode (DNG, CR2, TIFF/EP) + develop pipeline (standalone, like psd)
-│  │  ├─ format/               kition-photo-format    native document format (.kphoto bundle): manifest + content-addressed tiles
+│  │  ├─ format/               kition-photo-format    the .kphoto file (kition-container), packages, the tile codec, the host's files
 │  │  └─ io/                   kition-photo-io        import/export orchestration; doc ⇄ PSD mapping
 │  └─ kdm/
 │     └─ kdm-model/            kdm-model              bridges the document to a kit.photo KDM replica
@@ -358,20 +358,38 @@ psd/src/
 
 ## 9. Native file format (`kition-photo-format`)
 
-- **Format:** a `.kphoto` file is a zip (store mode, but `content.json` DEFLATE at a fixed level)
-  or directory bundle. Its `content.json` is the document's KDM content (`Replica::content_snapshot`,
-  kition-sdk data model 7.4): the state alone, one object per line, no version, no deleted or
-  overwritten content, no authors, with only the replica blobs that state references; the same
-  state is the same bytes. The history (undo steps) stays in the session and the host's store,
-  never in the file.
-  - `manifest.json`: a versioned description of the image's content with serde, including
-    `format_version`; what opens the file without the replica model (the PSD exporter, the
-    importer, a document that has made no replica yet).
-  - `tiles/<sha256>` (a tile's zstd-encoded samples) and `blobs/<sha256>.zst`: content-addressed
-    by the SHA-256 of the bytes they hold, the same names the replica gives its blobs, so the
-    manifest and `content.json` refer to one copy of every tile.
-  - No thumbnail or preview: the bundle is not a picture another program opens.
-- **Content only.** Neither the manifest nor the replica holds a person's view (the selection, the
+- **Format:** a `.kphoto` is kition-sdk's Kition document file (`KitModel` M25 to M27), read and
+  written by `kition-container` for Photo's format (`kition_photo_format::PHOTO`): a ZIP of
+  `mimetype` (stored, first: `application/vnd.kition.photo+zip`), `meta.json` (`format`
+  `kition.photo`, `formatVersion`, `kit` `kit.photo`, and copies of `kdm`, `schemaVersion` and
+  `docId`) and `content.json`, the image's KDM content (`Replica::content_snapshot`, kition-sdk
+  data model 7.4): the state alone, one object per line, no version, no deleted or overwritten
+  content, no authors; the same state is the same bytes. The content holds the document's id and
+  every object's id, so a byte copy of the file is the same document. Any other entry with a safe
+  name is kept byte for byte and written back. The history (undo steps) stays in the session and
+  the host's store, never in the file. There is no `manifest.json`, no folder form and no reader of
+  an earlier layout: a file of the earlier form is not a Kition Photo file.
+  - **Every saved document has a replica.** `kdm_model::kphoto` opens and saves the file where the
+    replica is made: `DocState::save_kphoto` writes the session's replica; a document that has made
+    none yet saves through a fresh one, under the identity its file carried (a PSD's `kDId`), as a
+    package (below). `kition-photo-io`, a layer below, opens and saves a `.kphoto` only through the
+    reader and writer its caller passes in (`kition_photo_io::Native`, `kdm_model::kphoto::NATIVE`):
+    an import, a `.kphoto` export, and a PSD export whose object layer holds a nested `.kphoto`.
+  - **No bytes in the file.** Every tile and every other byte the image names is an asset reference
+    (§9.1); the host keeps the bytes (the session's `assets()`, the editor's asset store). A tile's
+    asset is its encoded bytes (zstd of its little-endian samples, `encode_tile`), named by their
+    SHA-256; any other asset (an ICC profile, EXIF, kept PSD data, an embedded object layer's
+    contents) is its bytes, named by their SHA-256.
+  - **Packages.** A package is the file with the bytes of every asset its content names beside it,
+    as `assets/<sha256>` entries: the copy for a process no host keeps assets for. An embedded
+    object layer's contents are a package, so they stand alone wherever the layer goes; the
+    headless kit writes every `.kphoto` as one (`kphoto::package_every_file`); samples, fixtures
+    and test inputs are packages; a document opened from a package saves as one again. A file
+    opened again in the process that saved it finds its bytes there while a session still holds
+    them (`kphoto::recall`), as it would in the host's store; what is missing the session asks the
+    host for (`wanted_assets`).
+  - No thumbnail or preview: the file is not a picture another program opens.
+- **Content only.** The replica holds no person's view (the selection, the
   quick mask, collapsed groups, the timeline's playhead, the last applied layer comp)
   or the session's document handle and title: two people who open the same file and save it write
   the same bytes. The view goes to the host's `view-state` store in the shape every kit keeps,
@@ -380,8 +398,7 @@ psd/src/
   `kition_photo_format::view_state`, the editor's `web/src/viewState.ts`), written a second after
   the view rests, when the page goes away and after each save. The selection and the quick mask
   are kept nowhere: an image opens with none.
-- **Saving is incremental.** Tiles are content-addressed, so a save writes only new tiles plus the manifest, and garbage-collects unreferenced ones.
-- **Autosave** is the editor frame's (it saves after each edit through the host) and recovery is the host's history; the format crate's `Autosaver` and recovery directory are not used by the editor or the headless kit.
+- **Autosave** is the editor frame's (it saves after each edit through the host) and recovery is the host's history; the kit keeps no autosaver or recovery folder of its own.
 - **PSD is the interchange format,** and `.kphoto` is the lossless native one. A new image is a PSD (`kit.json` `creates` lists `.psd` first; New Image… in the editor writes one too), and its first save carries the document's identity (the `kDId` block). The `.kphoto` is for an explicit choice (the second `creates` entry, File › Save as Kition Image…) and for Kition One. An image opened from a PSD or PSB is saved in that format, and the editor never asks to convert it; File › Save as Kition Image… writes a `.kphoto` beside it and the host opens it in the same tab (`host/open`, `placement: tab`), and with a `.kphoto` open File › Export as PSD… writes a PSD beside it and stays (`bytesAs`, `web/src/io/copyFormat.ts`).
 - **A PSD carries the document's identity** in Kition's private global block `kDId` (`{"docId": …}`, `crates/engine/engine/src/kdm_bridge.rs` `DOC_ID_BLOCK`), apart from `kRId`'s keys, which another program's rewrite invalidates: it is written on every PSD save and read on open, so the replica made for the file takes that `docId`; the block is never part of the image's content. It lasts as long as the program that last saved the file kept private blocks. A second copy of the same document opened beside it gets a new identity.
 

@@ -12,14 +12,14 @@ intent: >-
 layer: gate
 source:
   kind: synthetic
-  from: bindings/wasm/tests/view_state.rs, crates/formats/format/tests/roundtrip.rs
+  from: bindings/wasm/tests/view_state.rs, crates/kdm/kdm-model/tests/file.rs
   license: Apache-2.0
 input: []
 steps:
   - cargo-test: { package: kition-photo-kit, test: view_state, filter: the_view_travels_through_the_view_state_and_putting_it_back_is_no_edit }
-  - cargo-test: { package: kition-photo-format, test: roundtrip, filter: the_file_keeps_no_view_and_the_view_state_keeps_it }
-  - cargo-test: { package: kition-photo-format, test: roundtrip, filter: an_empty_view_is_not_kept_and_a_foreign_one_changes_nothing }
-  - cargo-test: { package: kition-photo-format, test: roundtrip, filter: a_view_too_large_for_the_host_keeps_all_but_its_pixels }
+  - cargo-test: { package: kdm-model, test: file, filter: the_file_keeps_no_view_and_the_view_state_keeps_it }
+  - cargo-test: { package: kdm-model, test: file, filter: an_empty_view_is_not_kept_and_a_foreign_one_changes_nothing }
+  - cargo-test: { package: kdm-model, test: file, filter: a_view_too_large_for_the_host_keeps_all_but_its_pixels }
 expected:
   - actual: out:exit
     compare: exit

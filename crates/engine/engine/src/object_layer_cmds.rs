@@ -13,7 +13,7 @@
 //!              ──filter mask mix (unfiltered ↔ filtered)───────► cache
 //! ```
 //!
-//! Converting a layer embeds it as an in-memory `.kphoto` bundle of a nested document (exactly
+//! Converting a layer embeds it as an in-memory `.kphoto` package of a nested document (exactly
 //! lossless, layered, any depth/model). PSD placed layers keep their source in the preserved
 //! global `lnk2` block (found by uuid), and keep the file's stored rendering until something changes,
 //! so an unedited PSD still round-trips byte for byte. PSD export (`kition_photo_io::object_layer_map`)
@@ -57,12 +57,14 @@ fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
 
 // ---------- source encoding / decoding ----------
 
-/// Encodes a document as embedded object-layer contents: an in-memory `.kphoto` bundle.
+/// Encodes a document as embedded object-layer contents: an in-memory `.kphoto` package (its
+/// content and the bytes of every asset it names, so the contents stand alone wherever the layer
+/// goes: [`kdm_model::kphoto::save`]).
 pub fn encode_source(doc: &Document) -> Result<Vec<u8>> {
-    kition_photo_format::save_to_bytes(doc, &Default::default()).map_err(|e| other(format!("can't encode object layer contents: {e}")))
+    kdm_model::kphoto::save(doc, None).map_err(|e| other(format!("can't encode object layer contents: {e}")))
 }
 
-/// Decodes object-layer contents (a `.kphoto` bundle, PSD/PSB, or any flat image format).
+/// Decodes object-layer contents (a `.kphoto`, PSD/PSB, or any flat image format).
 pub fn decode_source(file_name: &str, bytes: &[u8]) -> Result<Document> {
     crate::file_cmds::import(file_name, bytes).map_err(|e| other(format!("can't read object layer contents \"{file_name}\": {e}")))
 }

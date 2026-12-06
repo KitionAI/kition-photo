@@ -7,13 +7,7 @@ use kition_photo_kit::PhotoDocument;
 use serde_json::json;
 
 fn saved(bytes: &[u8]) -> serde_json::Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: serde_json::Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    for field in ["id", "selection"] {
-        doc.as_object_mut().unwrap().remove(field);
-    }
-    doc
+    common::saved(bytes)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -91,13 +85,14 @@ async fn json_pattern_sources_keep_rename_and_deletion_reasons() {
         let f = Fixture::from_bytes("art.kphoto", &doc.save(None).unwrap(), Default::default());
         let (seen, basis) = f.inspect().await;
         let id = ids_by_name(&seen)["L0"];
-        let mut other = kition_photo_format::load_from_bytes(&std::fs::read(f.file()).unwrap()).unwrap();
-        if deleted {
-            other.patterns.clear();
-        } else {
-            other.patterns.first_mut().unwrap().name = "Away".into();
-        }
-        std::fs::write(f.file(), kition_photo_format::save_to_bytes(&other, &Default::default()).unwrap()).unwrap();
+        let changed = common::rewritten(&std::fs::read(f.file()).unwrap(), |other| {
+            if deleted {
+                other.patterns.clear();
+            } else {
+                other.patterns.first_mut().unwrap().name = "Away".into();
+            }
+        });
+        std::fs::write(f.file(), changed).unwrap();
         let answer = f
             .refused(
                 "run",

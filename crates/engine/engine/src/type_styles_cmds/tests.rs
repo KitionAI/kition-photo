@@ -140,8 +140,8 @@ fn styles_survive_typing_and_save() {
     assert_eq!(run_at(&t, 3).style_sheet, Some(cs));
     // .kphoto round trip keeps the styles and references.
     let doc = s.active().unwrap().doc.clone();
-    let bytes = kition_photo_format::save_to_bytes(&doc, &kition_photo_format::SaveOptions::default()).unwrap();
-    let back = kition_photo_format::load_from_bytes(&bytes).unwrap();
+    let bytes = kdm_model::kphoto::save(&doc, None).unwrap();
+    let back = kdm_model::kphoto::open_document(&bytes).unwrap();
     assert_eq!(back.text_styles, doc.text_styles);
     let LayerContent::Text(t2) = &back.walk().into_iter().find(|(_, _, l)| matches!(l.content, LayerContent::Text(_))).unwrap().2.content else {
         panic!()

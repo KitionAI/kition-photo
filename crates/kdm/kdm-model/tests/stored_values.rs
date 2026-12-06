@@ -5,7 +5,6 @@
 //! states, by hand from those rules, the exact objects of a pixel layer with its tiles, a type
 //! layer, an object layer and an adjustment layer.
 
-#[path = "../../../formats/format/tests/common/mod.rs"]
 mod common;
 
 use std::sync::Arc;
@@ -449,7 +448,7 @@ fn second_run_overrides(doc: &Document) -> kition_photo_doc::text_styles::StyleA
 /// leading and the language automatic over its basis: `{"kind":"auto"}` in the content, never
 /// `null` (which the content never holds), and read back the same through the replica.
 #[test]
-fn a_member_made_automatic_over_its_style_round_trips_through_the_replica() {
+fn a_member_made_automatic_over_its_style_round_trips_through_the_replica_and_the_file() {
     let doc = automatic_over_a_style();
     assert_eq!(second_run_overrides(&doc), json!({"leadingPt": {"kind": "auto"}}).as_object().unwrap().clone());
     let content = content_of(&doc);
@@ -466,4 +465,9 @@ fn a_member_made_automatic_over_its_style_round_trips_through_the_replica() {
     let back = kdm_model::read_document(&replica, &blobs).unwrap().document;
     assert_eq!(back.text_styles, doc.text_styles);
     assert_eq!(second_run_overrides(&back), second_run_overrides(&doc), "the run keeps its automatic leading as an override");
+
+    // And through the file: saved as a `.kphoto` and opened again.
+    let file = kdm_model::kphoto::open_document(&kdm_model::kphoto::save(&doc, None).unwrap()).unwrap();
+    assert_eq!(file.text_styles, doc.text_styles);
+    assert_eq!(second_run_overrides(&file), second_run_overrides(&doc), "the file keeps the automatic leading too");
 }

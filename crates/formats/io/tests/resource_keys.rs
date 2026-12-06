@@ -5,7 +5,7 @@ use kition_photo_psd::PsdFile;
 use kition_photo_raster::Surface;
 
 #[test]
-fn resource_keys_survive_psd_and_native_saves_and_foreign_edits_invalidate_them() {
+fn resource_keys_survive_psd_saves_and_foreign_edits_invalidate_them() {
     let mut doc = Document::with_background("keys", Size::new(16, 16), ColorMode::Rgb, SampleType::U8, kition_photo_color::Color::WHITE);
     doc.channels.push(AlphaChannel::new("Alpha", Surface::new(PixelFormat::GRAY8)));
     doc.paths.push(NamedPath { name: "Path".to_owned(), ..Default::default() });
@@ -16,11 +16,8 @@ fn resource_keys_survive_psd_and_native_saves_and_foreign_edits_invalidate_them(
         vec![doc.channels[0].key.clone(), doc.paths[0].key.clone(), Some(doc.comments[0].id.clone()), doc.guides.vertical[0].key.clone()]
     };
     assert!(keys(&doc).iter().all(Option::is_some));
-    let native = kition_photo_format::save_to_bytes(&doc, &Default::default()).unwrap();
-    let zip = kition_photo_format::zip::ZipReader::new(&native).unwrap();
-    let manifest: serde_json::Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    assert_eq!(manifest["document"]["guides"]["vertical"], serde_json::json!([5.0]), "native guide coordinates remain scalar values");
-    assert_eq!(keys(&kition_photo_format::load_from_bytes(&native).unwrap()), keys(&doc));
+    // Through `.kphoto`, which the kit's document model reads and writes:
+    // `crates/kdm/kdm-model/tests/resource_keys.rs`.
     let bytes = export(&doc, "keys.psd", &ExportOptions::default()).unwrap().bytes;
     let back = import("keys.psd", &bytes).unwrap().document;
     assert_eq!(keys(&back), keys(&doc));

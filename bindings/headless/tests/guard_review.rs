@@ -123,11 +123,12 @@ async fn review_pattern_contents_are_doc_state_premises() {
         let id = ids_by_name(&details)["L0"];
         if relevant {
             // An independent writer redefines the stored pattern using other existing pixel blobs.
-            let mut other = kition_photo_format::load_from_bytes(&std::fs::read(f.file()).unwrap()).unwrap();
-            let pattern = other.patterns.first_mut().unwrap();
-            let rect = kition_photo_engine::doc::Rect::from_xywh(0, 0, pattern.width, pattern.height);
-            pattern.surface.fill_rect(rect, &[1.0, 0.0, 0.0]);
-            std::fs::write(f.file(), kition_photo_format::save_to_bytes(&other, &Default::default()).unwrap()).unwrap();
+            let changed = common::rewritten(&std::fs::read(f.file()).unwrap(), |other| {
+                let pattern = other.patterns.first_mut().unwrap();
+                let rect = kition_photo_engine::doc::Rect::from_xywh(0, 0, pattern.width, pattern.height);
+                pattern.surface.fill_rect(rect, &[1.0, 0.0, 0.0]);
+            });
+            std::fs::write(f.file(), changed).unwrap();
         } else {
             f.colleague(&[("layer.setProps", json!({ "layer": id, "name": "Renamed" }))]);
         }

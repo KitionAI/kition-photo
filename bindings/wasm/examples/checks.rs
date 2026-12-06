@@ -12,6 +12,9 @@ use kition_photo_engine::Session;
 use kition_photo_engine::doc::{Document, Layer, LayerContent};
 use serde_json::json;
 
+/// The made-up path of the picture `check-missing-object-source.kphoto` links to, which is gone.
+const MISSING_PICTURE: &str = "missing-picture.png";
+
 fn image() -> Result<Session, String> {
     let mut session = Session::new();
     session.execute("file.new", json!({ "width": 320, "height": 200, "background": "white" })).map_err(|error| error.to_string())?;
@@ -231,11 +234,17 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     out.push(("check-font-substituted.kphoto", substituted));
 
     // An object layer linked to a picture that is gone: placed from a file that is then removed.
+    // The link names the file by a fixed made-up path ([`MISSING_PICTURE`], relative to a folder
+    // made for the placing), so every run writes the same content apart from its ids.
     let mut missing = image()?;
-    let picture = std::env::temp_dir().join(format!("kition-photo-fixture-{}.png", std::process::id()));
-    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 60, 40, 255])).save(&picture).map_err(|error| error.to_string())?;
-    let placed = run(&mut missing, "file.placeLinked", json!({ "path": picture.to_string_lossy(), "fit": false }));
-    let _ = std::fs::remove_file(&picture);
+    let folder = std::env::temp_dir().join(format!("kition-photo-fixture-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 60, 40, 255])).save(folder.join(MISSING_PICTURE)).map_err(|error| error.to_string())?;
+    let here = std::env::current_dir().map_err(|error| error.to_string())?;
+    std::env::set_current_dir(&folder).map_err(|error| error.to_string())?;
+    let placed = run(&mut missing, "file.placeLinked", json!({ "path": MISSING_PICTURE, "fit": false }));
+    std::env::set_current_dir(here).map_err(|error| error.to_string())?;
+    let _ = std::fs::remove_dir_all(&folder);
     placed?;
     if let Some(layer) = doc(&mut missing)?.layers.last().map(|layer| layer.id) {
         run(&mut missing, "layer.rename", json!({ "layer": layer.0, "name": "Placed photo" })).ok();
@@ -258,9 +267,10 @@ fn main() -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     for (name, session) in fixtures()? {
         // PSD keeps no linked object layer, empty type layer or font name, so those fixtures are
-        // in the kit's own format, which keeps the whole document.
+        // in the kit's own format, which keeps the whole document: packages, since another
+        // process (the headless kit, a host) opens them with no store holding their bytes.
         let bytes = if name.ends_with(".kphoto") {
-            settled(name, &session.active().ok_or("no image")?.save_kphoto().map_err(|error| error.to_string())?)?
+            settled(name, &session.active().ok_or("no image")?.save_kphoto_package().map_err(|error| error.to_string())?)?
         } else {
             kition_photo_io::export(&session.active().ok_or("no image")?.doc, name, &kition_photo_io::ExportOptions::default())
                 .map_err(|error| error.to_string())?
@@ -275,9 +285,10 @@ fn main() -> Result<(), String> {
     Ok(())
 }
 
-/// A `.kphoto` as the kit saves it once it has opened it: what a session holds and its replica
-/// does not (an object layer's rendered appearance when its linked file is gone) is not in it, so
-/// the committed sample opens and saves to its own bytes (`tests/samples.rs`).
+/// A `.kphoto` as the kit saves it once it has opened it (a package opened saves as one): what a
+/// session holds and its replica does not (an object layer's rendered appearance when its linked
+/// file is gone) is not in it, so the committed sample opens and saves to its own bytes
+/// (`tests/samples.rs`).
 fn settled(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
     use kition_kit::KitDocument;
     kition_photo_kit::PhotoDocument::open(name, bytes)?.save(Some(name))

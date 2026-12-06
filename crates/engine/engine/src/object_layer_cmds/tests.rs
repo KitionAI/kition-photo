@@ -405,8 +405,8 @@ fn kition_photo_round_trip_keeps_live_object_layers() {
         s.execute("filter.noise.addNoise", json!({"amount": 20, "seed": 3})).unwrap();
         s.execute("layer.editableFilter.blendingOptions", json!({"opacity": 0.5, "blend": "screen"})).unwrap();
         let doc = s.active().unwrap().doc.clone();
-        let bytes = kition_photo_format::save_to_bytes(&doc, &Default::default()).unwrap();
-        let back = kition_photo_format::load_from_bytes(&bytes).unwrap();
+        let bytes = kdm_model::kphoto::save(&doc, None).unwrap();
+        let back = kdm_model::kphoto::open_document(&bytes).unwrap();
         let id = s.active().unwrap().active_layer.unwrap();
         let (a, b) = (smart(&doc, id).unwrap(), smart(&back, id).unwrap());
         assert_eq!(a, b, "depth {depth}");

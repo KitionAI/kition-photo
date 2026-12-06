@@ -203,6 +203,12 @@ pub struct DocState {
     /// The document's identity a PSD carried (H5, [`kdm_bridge::DOC_ID_BLOCK`]): the replica
     /// made for it takes this `docId`.
     pub(crate) file_doc_id: Option<String>,
+    /// The entries of the `.kphoto` the document was opened from that this build does not know,
+    /// written back by each save ([`kdm_model::kphoto::write`]).
+    pub(crate) file_extra: Vec<(String, Vec<u8>)>,
+    /// The document was opened from a package (a `.kphoto` carrying its assets' bytes): it saves
+    /// as one again.
+    pub(crate) file_package: bool,
     /// `doc` as last written to (or read from) `kdm`: a different pointer means there is
     /// something to write.
     pub(crate) synced: Arc<Document>,
@@ -262,6 +268,8 @@ impl Clone for DocState {
             kdm_blocked: self.kdm_blocked,
             kdm_resets: self.kdm_resets,
             file_doc_id: self.file_doc_id.clone(),
+            file_extra: self.file_extra.clone(),
+            file_package: self.file_package,
             doc: self.doc.clone(),
             history: self.history.clone(),
             other_history: self.other_history.clone(),
@@ -313,6 +321,8 @@ impl DocState {
             kdm_blocked: false,
             kdm_resets: 0,
             file_doc_id: None,
+            file_extra: Vec::new(),
+            file_package: false,
             kdm_steps: 0,
             active_layer,
             selected_layers: active_layer.into_iter().collect(),

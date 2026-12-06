@@ -1,6 +1,6 @@
-//! Layer comps (resource 1065 + per-layer `cmls`) and artboards (`artb`) through PSD and
-//! `.kphoto` (the comp applied last through the view state): byte-exact while unchanged,
-//! regenerated after edits.
+//! Layer comps (resource 1065 + per-layer `cmls`) and artboards (`artb`) through PSD: byte-exact
+//! while unchanged, regenerated after edits. Through `.kphoto`, which the kit's document model
+//! reads and writes: `crates/kdm/kdm-model/tests/comps_artboards.rs`.
 
 #[cfg(feature = "corpus")]
 use std::path::PathBuf;
@@ -198,57 +198,6 @@ fn synthetic_psd_roundtrip_all_depths() {
             }
         }
     }
-}
-
-#[test]
-fn synthetic_kition_photo_roundtrip_keeps_everything() {
-    let mut d = synthetic(SampleType::U16);
-    d.last_document_state = Some(LayerComp {
-        id: 0,
-        name: "Last Document State".into(),
-        comment: String::new(),
-        apply_visibility: true,
-        apply_position: true,
-        apply_appearance: true,
-        states: capture_states(&d),
-    });
-    let bytes = kition_photo_format::save_to_bytes(&d, &Default::default()).unwrap();
-    let back = kition_photo_format::load_from_bytes(&bytes).unwrap();
-    assert_eq!(back.layer_comps, d.layer_comps);
-    // The comp applied last and the Last Document State are the person's: not in the file, kept
-    // by the view state.
-    assert_eq!((back.last_applied_comp, &back.last_document_state), (None, &None));
-    let view = kition_photo_format::view_state::view_state(&d);
-    let mut viewed = back.clone();
-    kition_photo_format::view_state::put_view_state(&mut viewed, view.state.as_ref().unwrap(), &view.bytes).unwrap();
-    assert_eq!(viewed.last_applied_comp, d.last_applied_comp);
-    assert_eq!(viewed.last_document_state, d.last_document_state);
-    assert_eq!(back.artboards().len(), 2);
-    assert_eq!(back.layers[1].artboard(), d.layers[1].artboard());
-    // Remapped ids still point at the same layers.
-    let fresh =
-        kition_photo_format::load_from_bytes_with(&bytes, &kition_photo_format::LoadOptions { preserve_ids: false, ..Default::default() }).unwrap();
-    let c = &fresh.layer_comps[0];
-    assert_eq!(c.states.len(), fresh.layer_count());
-    assert!(c.states.iter().all(|s| fresh.layer(s.layer).is_some()));
-
-    // Native identity is independent of ZIP entry order and the filename extension.
-    let zip = kition_photo_format::zip::ZipReader::new(&bytes).unwrap();
-    let mut reordered = kition_photo_format::zip::ZipWriter::new();
-    reordered.add("extra.txt", b"not the manifest").unwrap();
-    for entry in &zip.entries {
-        reordered.add(&entry.name, &zip.read(entry, bytes.len()).unwrap()).unwrap();
-    }
-    let reordered = reordered.finish().unwrap();
-    for name in ["x.kphoto", "no-extension"] {
-        let imported = import(name, &reordered).unwrap().document;
-        assert_eq!(imported.layer_comps, d.layer_comps);
-        assert_eq!(imported.layers[1].artboard(), d.layers[1].artboard());
-    }
-
-    let png = export(&d, "x.png", &ExportOptions::default()).unwrap().bytes;
-    assert!(import("kphoto", &png).is_ok());
-    assert!(matches!(import("broken.kphoto", b"not a native bundle"), Err(kition_photo_io::IoError::KitionPhoto(_))));
 }
 
 /// A layer at (4, 4) whose preserved `shmd` block offsets it by `(dx, 0)` in comp 1, plus the

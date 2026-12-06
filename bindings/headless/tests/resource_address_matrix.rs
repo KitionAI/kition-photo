@@ -35,12 +35,7 @@ enum Change {
 }
 
 fn saved(bytes: &[u8]) -> Value {
-    let zip = kition_photo_format::zip::ZipReader::new(bytes).unwrap();
-    let manifest: Value = serde_json::from_slice(&zip.read_by_name("manifest.json", 16 * 1024 * 1024).unwrap()).unwrap();
-    let mut doc = manifest["document"].clone();
-    doc.as_object_mut().unwrap().remove("id");
-    doc.as_object_mut().unwrap().remove("selection");
-    doc
+    common::saved(bytes)
 }
 
 fn fixture() -> Vec<u8> {
@@ -55,11 +50,11 @@ fn fixture() -> Vec<u8> {
             doc.execute(command, p).unwrap();
         }
     }
-    let mut engine = kition_photo_format::load_from_bytes(&doc.save(Some(FILE)).unwrap()).unwrap();
-    for i in 0..3 {
-        engine.paths.push(NamedPath { name: format!("C{i}"), ..Default::default() });
-    }
-    kition_photo_format::save_to_bytes(&engine, &Default::default()).unwrap()
+    common::rewritten(&doc.save_package().unwrap(), |engine| {
+        for i in 0..3 {
+            engine.paths.push(NamedPath { name: format!("C{i}"), ..Default::default() });
+        }
+    })
 }
 
 fn positional(form: Form) -> bool {
@@ -186,7 +181,7 @@ fn indexed_or_identity_cases(form: Form, edit: Change, scope: usize) -> bool {
 
 async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usize, usize) {
     let bytes = fixture();
-    let engine = kition_photo_format::load_from_bytes(&bytes).unwrap();
+    let engine = kition_photo_engine::kdm_model::kphoto::open_document(&bytes).unwrap();
     let mut wrong = vec![];
     let mut false_refusals = vec![];
     let mut failures = vec![];
@@ -215,9 +210,8 @@ async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usi
                 let label = format!("{form:?}/{edit:?}/{scope}");
                 let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
                 let (_, basis) = f.inspect().await;
-                let mut colleague = kition_photo_format::load_from_bytes(&std::fs::read(f.file()).unwrap()).unwrap();
-                change(&mut colleague, form, edit, scope);
-                std::fs::write(f.file(), kition_photo_format::save_to_bytes(&colleague, &Default::default()).unwrap()).unwrap();
+                let changed = common::rewritten(&std::fs::read(f.file()).unwrap(), |colleague| change(colleague, form, edit, scope));
+                std::fs::write(f.file(), changed).unwrap();
                 let before = std::fs::read(f.file()).unwrap();
                 let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
                 cells += 1;

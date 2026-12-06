@@ -164,8 +164,8 @@ fn combined_contents_survive_native_and_psd_save_open() {
         let mut s = selected_session(doc, &ids);
         let id = LayerId(convert(&mut s));
         let original = s.active().unwrap().doc.clone();
-        let native = kition_photo_format::save_to_bytes(&original, &Default::default()).unwrap();
-        let native_back = kition_photo_format::load_from_bytes(&native).unwrap();
+        let native = kdm_model::kphoto::save(&original, None).unwrap();
+        let native_back = kdm_model::kphoto::open_document(&native).unwrap();
         assert_eq!(smart(&original, id).unwrap(), smart(&native_back, id).unwrap());
         let psd = kition_photo_io::export(&original, "pair.psd", &Default::default()).unwrap();
         let back = kition_photo_io::import("pair.psd", &psd.bytes).unwrap().document;

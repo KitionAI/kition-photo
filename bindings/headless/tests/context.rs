@@ -36,7 +36,10 @@ async fn an_agents_selection_and_layer_are_not_saved_into_the_file() {
     let inspected = again.inspect().unwrap();
     assert_eq!(inspected["selectionBounds"], opened, "the file's selection, not the agent's");
     let stored = |bytes: &[u8]| {
-        kition_photo_format::load_from_bytes(bytes).unwrap().selection.map(|mask| kition_photo_engine::inspect::xywh(mask.content_bounds()))
+        kition_photo_engine::kdm_model::kphoto::open_document(bytes)
+            .unwrap()
+            .selection
+            .map(|mask| kition_photo_engine::inspect::xywh(mask.content_bounds()))
     };
     let saved = stored(&std::fs::read(f.file()).unwrap());
     println!("stored selection: in the file before {:?}, after the agent's run {saved:?}", stored(&bytes));

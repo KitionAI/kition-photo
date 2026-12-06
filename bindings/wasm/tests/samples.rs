@@ -1,7 +1,8 @@
 //! Every committed `.kphoto` sample (`conformance/`, `cases/`, `web/public/`) loads and saves to its
 //! own bytes (kition-sdk data model 7.4; feature `photo.file.content-only`): its `content.json` is
-//! the canonical content the kit writes and its manifest the one the kit writes for it, so the
-//! samples are the kit's own files. Each keeps its document id.
+//! the canonical content the kit writes, and it is a package carrying the bytes its content names
+//! (no host keeps a sample's assets), so the samples are the kit's own files. Each keeps its
+//! document id.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::path::{Path, PathBuf};
@@ -43,7 +44,9 @@ fn every_committed_sample_loads_and_saves_to_its_own_bytes() {
     assert!(samples.len() >= 3, "the samples: {samples:?}");
     for sample in samples {
         let bytes = std::fs::read(repo().join(&sample)).unwrap();
-        let content = kition_photo_format::read_kdm_content(&bytes).unwrap().unwrap_or_else(|| panic!("{sample} holds its content"));
+        let file = kition_photo_format::read(&bytes).unwrap_or_else(|error| panic!("{sample} is a .kphoto: {error}"));
+        assert!(kition_photo_format::is_package(&file.extra), "{sample} is a package");
+        let content = file.content;
         let entry: Value = serde_json::from_slice(&content).unwrap_or_else(|error| panic!("{sample}: content.json is JSON: {error}"));
         let doc = PhotoDocument::open(name_of(&sample), &bytes).unwrap_or_else(|error| panic!("{sample}: {error}"));
         assert!(doc.has_replica(), "{sample} opens from its replica");

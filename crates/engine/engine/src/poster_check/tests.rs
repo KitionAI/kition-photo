@@ -297,9 +297,9 @@ fn recorded_title_growth_survives_both_formats_and_has_a_reflow_fix() {
     assert!(crate::check::check_document(&s.active().unwrap().doc).iter().all(|d| d.code != "photo.insufficient-title-growth"));
     s.execute("text.setStyle", json!({"layer":id.0, "size":9})).unwrap();
     let doc = &s.active().unwrap().doc;
-    let bundle = kition_photo_format::save_to_bytes(doc, &Default::default()).unwrap();
+    let bundle = kdm_model::kphoto::save(doc, None).unwrap();
     let mut from_bundle = Session::new();
-    from_bundle.add_document(kition_photo_format::load_from_bytes(&bundle).unwrap(), None);
+    from_bundle.add_document(kdm_model::kphoto::open_document(&bundle).unwrap(), None);
     for mut back in [from_bundle, reopen(&s)] {
         apply(warning(&crate::check::check_document(&back.active().unwrap().doc), "photo.insufficient-title-growth", id), &mut back);
         assert!(crate::check::check_document(&back.active().unwrap().doc).iter().all(|d| d.code != "photo.insufficient-title-growth"));

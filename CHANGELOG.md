@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The `.kphoto` is the Kition document file every kit writes (kition-sdk `KitModel` M25 to M27,
+  through `kition-container`): `mimetype` (`application/vnd.kition.photo+zip`), `meta.json`
+  (`kition.photo`, `kit.photo`, the document id) and `content.json`, the image's replica content,
+  so every saved image names its document and its objects. The file holds no bytes: tiles and
+  other data are asset references the host keeps; a package carries their bytes as
+  `assets/<sha256>` entries, and the headless kit, an object layer's embedded contents and the
+  samples are packages. `manifest.json`, the `tiles/` and `blobs/` entries, the folder form, the
+  incremental writer and the format crate's autosaver are gone, and a file of the earlier form no
+  longer opens. A type style that makes leading, the language or the PostScript name automatic
+  over its basis holds `{"kind":"auto"}`; a gradient's stops are stored as `{offset, color}` and
+  `{offset, opacity}`; `inspect` answers a layer's blend mode by its stored word (`multiply`).
+
 - Stored values follow the value rules every kit shares (kition-sdk `KitModel` M28, M29): the
   image's content writes lower camel case names and words (`fillOpacity`, `"passThrough"`,
   `"rgb"`, `"u8"`), names the shape of a value of several shapes by `kind` (an adjustment, an

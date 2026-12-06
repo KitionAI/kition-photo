@@ -667,7 +667,7 @@ impl Session {
         Ok(self.open_session(kdm, name))
     }
 
-    fn open_session(&mut self, mut kdm: PhotoSession, name: &str) -> usize {
+    pub(crate) fn open_session(&mut self, mut kdm: PhotoSession, name: &str) -> usize {
         let mut doc = kdm.document().clone();
         // The replica holds no rendered appearance of type, shape and object layers: render
         // it, so the image opened from a `.kphoto` draws and measures as the one saved did.
@@ -773,7 +773,7 @@ impl DocState {
         if let Some(id) = self.doc_id() {
             doc.metadata.psd_global_blocks.push((*b"8BIM", DOC_ID_BLOCK, Arc::new(doc_id_block_data(&id)?)));
         }
-        kition_photo_io::export(&doc, target, &kition_photo_io::ExportOptions::default())
+        kition_photo_io::export(&doc, target, &crate::kition_photo_bridge::export_options())
             .map(|exported| exported.bytes)
             .map_err(|error| EngineError::Other(format!("{target}: {error}")))
     }
