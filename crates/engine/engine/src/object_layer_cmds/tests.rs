@@ -934,7 +934,9 @@ fn automation_smart_contents_checks_nested_reads_at_nontrivial_placements() {
                     _ => None,
                 })
                 .unwrap();
-            assert_eq!(sm.cache.as_ref().unwrap().rgba(1, 1), if psd_uuid { [1.0, 0.0, 0.0, 1.0] } else { [0.0, 0.0, 1.0, 1.0] });
+            // The embedded `.kphoto` holds no rendered appearance (its replica holds none), so the
+            // nested layer is drawn again from its source, which it may read, in both cases.
+            assert_eq!(sm.cache.as_ref().unwrap().rgba(1, 1), [1.0, 0.0, 0.0, 1.0], "psd uuid {psd_uuid}");
         }
     }
     std::fs::remove_file(path).unwrap();

@@ -388,7 +388,7 @@ mod tests {
         new.char_style_mut(1).unwrap().attrs.insert("sizePt".into(), json!(50.0));
         let r = new.restyle_char(&old, &run, None, None, Some(1), "Inter");
         assert_eq!((r.size_pt, r.leading_pt), (50.0, None), "the run keeps its automatic leading");
-        assert_eq!(normalized(attrs(json!({"leadingPt": null, "sizePt": 9.0}))), attrs(json!({"leadingPt": {"kind": "auto"}, "sizePt": 9.0})));
+        assert_eq!(normalized(attrs(json!({"leadingPt": null, "sizePt": 9.0}))), attrs(json!({"leadingPt": {"kind": "auto"}, "sizePt": 9})));
         let cleared =
             apply_attrs(&CharStyle { leading_pt: Some(14.0), ..Default::default() }, &attrs(json!({"leadingPt": {"kind": "auto"}}))).unwrap();
         assert_eq!(cleared.leading_pt, None);

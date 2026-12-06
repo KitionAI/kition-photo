@@ -118,7 +118,7 @@ fn object_layers_and_filters_survive_psd() {
         let SmartSource::Embedded { bytes: kphoto, .. } = &before.source else { panic!("embedded") };
         let nested = decode_source("x.kphoto", kphoto).unwrap();
 
-        let out = kition_photo_io::export(&doc, "psd", &Default::default()).unwrap();
+        let out = kition_photo_io::export(&doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
         assert!(!out.warnings.iter().any(|w| w.contains("pixels")), "{:?}", out.warnings);
         assert_eq!(structure_errors(&out.bytes), Vec::<String>::new());
         keep(&format!("smart-{depth}.psd"), &out.bytes);
@@ -162,7 +162,7 @@ fn object_layers_and_filters_survive_psd() {
         assert!(d <= 2.0 / 255.0, "depth {depth}: re-render differs by {d}");
 
         // Saving the re-imported file again keeps the same embedded file (no growth).
-        let again = kition_photo_io::export(&back, "psd", &Default::default()).unwrap();
+        let again = kition_photo_io::export(&back, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
         assert_eq!(structure_errors(&again.bytes), Vec::<String>::new());
         assert!(again.bytes.len() <= out.bytes.len() + 64, "{} vs {}", again.bytes.len(), out.bytes.len());
     }
@@ -194,7 +194,7 @@ fn raw_develop_psd_filters_survive_re_editing_native_save_and_undo() {
         s.execute("edit.deselectAll", json!({})).unwrap();
         s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
         let before = s.active().unwrap().doc.clone();
-        let out = kition_photo_io::export(&before, "psd", &Default::default()).unwrap();
+        let out = kition_photo_io::export(&before, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
         assert!(out.warnings.is_empty(), "{:?}", out.warnings);
         assert!(structure_errors(&out.bytes).is_empty());
         let back = kition_photo_io::import("raw-develop.psd", &out.bytes).unwrap().document;
@@ -225,8 +225,9 @@ fn raw_develop_psd_filters_survive_re_editing_native_save_and_undo() {
         assert_eq!(canonical_filters(&edited.active().unwrap().doc), canonical_filters(&changed));
         let native = kition_photo_engine::kition_photo_bridge::save_document(&changed).unwrap();
         let native_back = kition_photo_engine::kition_photo_bridge::open_document(&native).unwrap();
-        assert_eq!(smart(&native_back).1.editable_filters, smart(&changed).1.editable_filters);
-        let out = kition_photo_io::export(&native_back, "psd", &Default::default()).unwrap();
+        // The file holds the replica's content, which writes whole-number doubles as integers.
+        assert_eq!(smart(&canonical_filters(&native_back)).1.editable_filters, smart(&canonical_filters(&changed)).1.editable_filters);
+        let out = kition_photo_io::export(&native_back, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
         assert!(out.warnings.is_empty(), "{:?}", out.warnings);
         assert!(structure_errors(&out.bytes).is_empty());
         let back = kition_photo_io::import("edited.psd", &out.bytes).unwrap().document;
@@ -261,7 +262,7 @@ fn raw_develop_psd_fixture() {
         })
         .expect("a Raw Develop filter");
     let original_item = kition_photo_io::object_layer_map::item_for_filter(&sm.editable_filters[index]).unwrap();
-    let out = kition_photo_io::export(&imported.document, "psd", &Default::default()).unwrap();
+    let out = kition_photo_io::export(&imported.document, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
     assert!(!out.warnings.iter().any(|w| w.contains("editable filter")), "{:?}", out.warnings);
     assert!(structure_errors(&out.bytes).is_empty());
     keep("raw-develop-roundtrip.psd", &out.bytes);
@@ -278,7 +279,7 @@ fn raw_develop_psd_fixture() {
     let mut s = Session::new();
     s.add_document(back, None);
     s.execute("layer.editableFilter.setParams", json!({"layer": layer, "index": index, "params": {"exposure": 0.5}})).unwrap();
-    let out = kition_photo_io::export(&s.active().unwrap().doc, "psd", &Default::default()).unwrap();
+    let out = kition_photo_io::export(&s.active().unwrap().doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
     assert!(!out.warnings.iter().any(|w| w.contains("editable filter")), "{:?}", out.warnings);
     assert!(structure_errors(&out.bytes).is_empty());
     keep("raw-develop-edited.psd", &out.bytes);
@@ -309,7 +310,7 @@ fn editable_filters_survive_psd_in_every_colour_model() {
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
         s.execute("filter.blur.gaussianBlur", json!({"radius": 1.5})).unwrap();
         let doc = s.active().unwrap().doc.clone();
-        let out = kition_photo_io::export(&doc, "psd", &Default::default()).unwrap();
+        let out = kition_photo_io::export(&doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
         assert!(!out.warnings.iter().any(|w| w.contains("smart")), "{mode} {depth}: {:?}", out.warnings);
         assert_eq!(structure_errors(&out.bytes), Vec::<String>::new());
         let back = kition_photo_io::import("x.psd", &out.bytes).unwrap().document;
@@ -353,11 +354,20 @@ fn interop_samples() {
         s.execute("edit.fill", json!({"color": "#c83c28"})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         let tag = format!("{mode}{depth}");
-        keep(&format!("plain-{tag}.psd"), &kition_photo_io::export(&s.active().unwrap().doc, "psd", &Default::default()).unwrap().bytes);
+        keep(
+            &format!("plain-{tag}.psd"),
+            &kition_photo_io::export(&s.active().unwrap().doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap().bytes,
+        );
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
-        keep(&format!("nofilter-{tag}.psd"), &kition_photo_io::export(&s.active().unwrap().doc, "psd", &Default::default()).unwrap().bytes);
+        keep(
+            &format!("nofilter-{tag}.psd"),
+            &kition_photo_io::export(&s.active().unwrap().doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap().bytes,
+        );
         s.execute("filter.blur.gaussianBlur", json!({"radius": 3})).unwrap();
-        keep(&format!("gauss-{tag}.psd"), &kition_photo_io::export(&s.active().unwrap().doc, "psd", &Default::default()).unwrap().bytes);
+        keep(
+            &format!("gauss-{tag}.psd"),
+            &kition_photo_io::export(&s.active().unwrap().doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap().bytes,
+        );
     }
 }
 
@@ -388,7 +398,7 @@ fn perf_24mp_object_layer_export() {
     .unwrap();
     let time = |doc: &Document| {
         let t = std::time::Instant::now();
-        let out = kition_photo_io::export(doc, "psd", &Default::default()).unwrap();
+        let out = kition_photo_io::export(doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
         (t.elapsed().as_secs_f64(), out.bytes.len(), out.warnings)
     };
     let (tf, sf, _) = time(&s.active().unwrap().doc);
@@ -415,7 +425,7 @@ fn edited_psd_object_layers_drop_their_old_file() {
     let mut s = session(8);
     s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
     let doc = s.active().unwrap().doc.clone();
-    let first = kition_photo_io::export(&doc, "psd", &Default::default()).unwrap().bytes;
+    let first = kition_photo_io::export(&doc, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap().bytes;
     // Re-open, edit the contents (a new embedded file), save: one embedded file, the new one.
     let mut s2 = Session::new();
     s2.add_document(kition_photo_io::import("a.psd", &first).unwrap().document, None);
@@ -426,7 +436,7 @@ fn edited_psd_object_layers_drop_their_old_file() {
     s2.execute("layer.objectLayers.saveContents", json!({})).unwrap();
     let parent = s2.documents().iter().position(|d| d.doc.layer(kition_photo_doc::LayerId(id)).is_some()).unwrap();
     let doc2 = s2.documents()[parent].doc.clone();
-    let second = kition_photo_io::export(&doc2, "psd", &Default::default()).unwrap().bytes;
+    let second = kition_photo_io::export(&doc2, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap().bytes;
     let f = kition_photo_psd::PsdFile::from_bytes(&second).unwrap();
     let uuids: Vec<String> =
         f.global_blocks.iter().filter(|b| &b.key == b"lnk2").flat_map(|b| kition_photo_io::linked::block_uuids(&b.data)).collect();

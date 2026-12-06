@@ -419,7 +419,7 @@ fn automatic_over_a_style() -> Document {
     use kition_photo_doc::text_styles::{CharacterStyleDef, ParagraphStyleDef};
     let mut doc = common::rich_doc(ColorMode::Rgb, SampleType::U8);
     let set = |value: Value| value.as_object().unwrap().clone();
-    doc.text_styles.character.push(CharacterStyleDef { id: 1, name: "Fixed".into(), attrs: set(json!({"leadingPt": 30.0, "sizePt": 18.0})) });
+    doc.text_styles.character.push(CharacterStyleDef { id: 1, name: "Fixed".into(), attrs: set(json!({"leadingPt": 30, "sizePt": 18})) });
     doc.text_styles.paragraph.push(ParagraphStyleDef {
         id: 1,
         name: "Loose".into(),

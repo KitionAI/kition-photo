@@ -29,10 +29,36 @@ fn saved(bytes: &[u8]) -> Value {
 
 fn same_saved_merge(before: &[u8], actual: &[u8], reference: &[u8]) -> bool {
     let actual = saved(actual);
-    let reference = saved(reference);
-    let retained = saved(before)["objects"]["image"]["channels"].as_array().unwrap().len();
-    let actual_channels = actual["objects"]["image"]["channels"].as_array().unwrap();
-    let reference_channels = reference["objects"]["image"]["channels"].as_array().unwrap();
+    let mut reference = saved(reference);
+    // A calculation allocates fresh opaque resource keys: bind only those of objects the image did
+    // not hold before; retained identities and every other saved field still compare.
+    let held = saved(before)["objects"].as_object().cloned().unwrap_or_default();
+    fn bind_keys(from: &Value, to: &mut Value) {
+        match (from, to) {
+            (Value::Object(from), Value::Object(to)) => {
+                for (name, value) in from {
+                    match to.get_mut(name) {
+                        Some(slot) if name == "key" => *slot = value.clone(),
+                        Some(slot) => bind_keys(value, slot),
+                        None => {}
+                    }
+                }
+            }
+            (Value::Array(from), Value::Array(to)) => from.iter().zip(to.iter_mut()).for_each(|(from, to)| bind_keys(from, to)),
+            _ => {}
+        }
+    }
+    if let (Some(from), Some(to)) = (actual["objects"].as_object(), reference["objects"].as_object_mut()) {
+        for (id, object) in to.iter_mut().filter(|(id, _)| !held.contains_key(*id)) {
+            if let Some(source) = from.get(id) {
+                bind_keys(source, object);
+            }
+        }
+    }
+    // The content leaves an empty list out: no channels, no `channels`.
+    let channels = |saved: &Value| saved["objects"]["image"]["channels"].as_array().cloned().unwrap_or_default();
+    let retained = channels(&saved(before)).len();
+    let (actual_channels, reference_channels) = (&channels(&actual), &channels(&reference));
     if actual_channels.len() != reference_channels.len() {
         return false;
     }
@@ -43,6 +69,16 @@ fn same_saved_merge(before: &[u8], actual: &[u8], reference: &[u8]) -> bool {
     assert_eq!(keys.len(), actual_channels.len(), "channel identities must stay unique and present");
     for channel in reference_channels.iter().skip(retained) {
         assert!(channel.as_str().is_some_and(|id| reference["objects"].get(id).is_some()), "a new channel is an object of the image");
+    }
+    if actual != reference {
+        // Which objects differ, for the failure's report.
+        let (from, to) = (actual["objects"].as_object().cloned().unwrap_or_default(), reference["objects"].as_object().cloned().unwrap_or_default());
+        for id in from.keys().chain(to.keys()).collect::<std::collections::BTreeSet<_>>() {
+            if from.get(id) != to.get(id) {
+                let show = |value: Option<&Value>| value.map(|value| value.to_string().chars().take(600).collect::<String>());
+                eprintln!("differs {id}: actual {:?}\n  reference {:?}", show(from.get(id)), show(to.get(id)));
+            }
+        }
     }
     actual == reference
 }
