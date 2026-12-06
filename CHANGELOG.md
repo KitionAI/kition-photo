@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Stored values follow the value rules every kit shares (kition-sdk `KitModel` M28, M29): the
+  image's content writes lower camel case names and words (`fillOpacity`, `"passThrough"`,
+  `"rgb"`, `"u8"`), names the shape of a value of several shapes by `kind` (an adjustment, an
+  effect, a fill, an object layer's source), writes no `null`, keeps what only a `.psd` needs as
+  `psdKept`, `psdBlocksKept`, `psdResourcesKept` and `psdGlobalBlocksKept`, and holds no byte
+  array. `text.info`, a type style's attributes, a layer style's `fx` snapshot, `inspect`'s
+  `adjustment` and a warp answer the same form; a variable is `{name, layer, kind, …}` in
+  `image.variables.define` too, and the `docState` lease scopes are `globalLight`, `textStyles`,
+  `workPath` and `clippingPath`.
+
 - Notes are comments: the image's comment threads are the shared `CommentThread` and `Comment`,
   each at a point of the image (on the image or about layers). The frame's comments button and
   panel list them, the Note tool's click starts one there, and a pin on the canvas marks each open

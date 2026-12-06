@@ -50,13 +50,13 @@ const APPLICATION = /^(brush\.|swatch\.|tool\.presets\.|file\.presets\.|edit\.pr
 
 /** The part of `Image.docState` a command writes, beyond the layers it acts on. */
 function statePart(command: string, p: Params): string | null {
-  if (command === 'layer.layerStyle.globalLight') return 'global_light'
+  if (command === 'layer.layerStyle.globalLight') return 'globalLight'
   if (command.startsWith('count.')) return 'measurement'
   if (command.startsWith('slice.') || command === 'view.clearSlices' || command === 'view.lockSlices' || command === 'layer.newLayerBasedSlice') return 'slices'
-  if (/^text\.(characterStyle|paragraphStyle)\.(new|duplicate|delete|rename|set|redefine)$/.test(command) || /^text\.(save|load)DefaultTypeStyles$/.test(command)) return 'text_styles'
-  if (command.startsWith('path.clippingPath.')) return 'clipping_path'
-  if (['select.toWorkPath', 'text.convertToWorkPath'].includes(command)) return 'work_path'
-  if (command.startsWith('path.') && !['path.fill', 'path.stroke', 'path.toSelection'].includes(command) && (p.path == null || p.path === 'work')) return 'work_path'
+  if (/^text\.(characterStyle|paragraphStyle)\.(new|duplicate|delete|rename|set|redefine)$/.test(command) || /^text\.(save|load)DefaultTypeStyles$/.test(command)) return 'textStyles'
+  if (command.startsWith('path.clippingPath.')) return 'clippingPath'
+  if (['select.toWorkPath', 'text.convertToWorkPath'].includes(command)) return 'workPath'
+  if (command.startsWith('path.') && !['path.fill', 'path.stroke', 'path.toSelection'].includes(command) && (p.path == null || p.path === 'work')) return 'workPath'
   if (/^view\.(newGuide|moveGuide|deleteGuide|clearGuides|newGuideLayout|newGuidesFromShape|clearCanvasGuides|clearSelectedArtboardGuides)$/.test(command) || command === 'slice.fromGuides') return 'guides'
   return null
 }
@@ -115,7 +115,7 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
     // An empty list has nothing to act on: refused, not run unleased.
     return withPart(nonEmpty(scopes))
   }
-  if (part === 'guides' || part === 'clipping_path' || (part && /^(count\.|slice\.|view\.|text\.(characterStyle|paragraphStyle)\.(new|duplicate|delete|rename|set|redefine)$|text\.(save|load)DefaultTypeStyles$|layer\.layerStyle\.globalLight$|select\.toWorkPath$)/.test(command))) {
+  if (part === 'guides' || part === 'clippingPath' || (part && /^(count\.|slice\.|view\.|text\.(characterStyle|paragraphStyle)\.(new|duplicate|delete|rename|set|redefine)$|text\.(save|load)DefaultTypeStyles$|layer\.layerStyle\.globalLight$|select\.toWorkPath$)/.test(command))) {
     return [state(scene.root, part)]
   }
   if (command === 'path.fill' || command === 'path.stroke') return primary ? [layerScope(primary.id)] : null

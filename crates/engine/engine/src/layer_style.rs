@@ -667,7 +667,7 @@ fn get_effects(s: &mut Session, p: &Value) -> Result<Value> {
         .effects
         .items
         .iter()
-        .map(|e| json!({ "kind": kind_of(e), "label": e.label(), "enabled": e.enabled(), "params": effect_params(e), "fx": serde_json::to_value(e).unwrap_or(Value::Null) }))
+        .map(|e| json!({ "kind": kind_of(e), "label": e.label(), "enabled": e.enabled(), "params": effect_params(e), "fx": kition_photo_doc::stored::to_value(e).unwrap_or(Value::Null) }))
         .collect::<Vec<_>>();
     Ok(json!({ "layer": id.0, "enabled": l.effects.enabled, "items": items }))
 }
@@ -702,7 +702,8 @@ fn replace_effects(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let fx = match e.get("fx") {
             Some(fx_json) => {
-                let mut fx: Effect = serde_json::from_value(fx_json.clone()).map_err(|err| bad(CMD, format!("bad effect snapshot: {err}")))?;
+                let mut fx: Effect =
+                    kition_photo_doc::stored::from_value(fx_json.clone()).map_err(|err| bad(CMD, format!("bad effect snapshot: {err}")))?;
                 if kind_of(&fx) != kind {
                     return Err(bad(CMD, format!("effect snapshot is a {}, not `{kind}`", kind_of(&fx))));
                 }
@@ -1075,7 +1076,7 @@ mod tests {
     }
 
     fn snapshot(fx: &Effect) -> Value {
-        serde_json::to_value(fx).unwrap()
+        kition_photo_doc::stored::to_value(fx).unwrap()
     }
 
     #[test]
@@ -1258,7 +1259,8 @@ mod tests {
         let st = s.active().unwrap();
         let id = st.active_layer.unwrap();
         let items = st.doc.layer(id).unwrap().effects.items.clone();
-        let entries: Vec<Value> = items.iter().map(|fx| json!({"kind": "stroke", "fx": serde_json::to_value(fx).unwrap(), "params": {}})).collect();
+        let entries: Vec<Value> =
+            items.iter().map(|fx| json!({"kind": "stroke", "fx": kition_photo_doc::stored::to_value(fx).unwrap(), "params": {}})).collect();
         s.execute("layer.layerStyle.replace", json!({"layer": id.0, "effects": entries})).unwrap();
         assert_eq!(px(&mut s, 24, 14), before, "both strokes render identically after the round trip");
     }

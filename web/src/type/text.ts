@@ -267,8 +267,8 @@ export function boxParam(m: Affine, box: Box): [number, number, number, number] 
 
 /** A paragraph box from `text.info`'s `shape` (`{ Box: {…} }`), or null for point text. */
 export function boxOf(shape: unknown): Box | null {
-  const box = (shape as { Box?: Partial<Box> } | null)?.Box
-  if (!box || ![box.x, box.y, box.width, box.height].every((value) => typeof value === 'number' && Number.isFinite(value))) return null
+  const box = shape as (Partial<Box> & { kind?: string }) | null
+  if (box?.kind !== 'box' || ![box.x, box.y, box.width, box.height].every((value) => typeof value === 'number' && Number.isFinite(value))) return null
   return { x: box.x!, y: box.y!, width: box.width!, height: box.height! }
 }
 

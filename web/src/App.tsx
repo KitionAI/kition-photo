@@ -1297,7 +1297,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (editor.host.readOnly) return
     const info = await query<{ text: string; orientation: string }>('text.info', { layer })
     if (!info || typeof info.text !== 'string') return
-    const next: PhotoToolId = info.orientation === 'Vertical' ? 'VerticalType' : 'Type'
+    const next: PhotoToolId = info.orientation === 'vertical' ? 'VerticalType' : 'Type'
     if (next !== tool) await chooseToolNow.current(next)
     await startEditing(layer, select(Array.from(info.text).length))
   }

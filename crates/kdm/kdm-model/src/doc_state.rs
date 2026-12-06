@@ -4,10 +4,13 @@
 //! timeline. Not per-person state (`selection`, the quick mask, the timeline's playhead, the last
 //! applied comp and the Last Document State), nor rendered-pixel caches.
 //!
-//! A KDM map, one entry per part ([`PARTS`], keyed as the parts are named: `global_light`,
-//! `slices`, `text_styles`, …): each part is its own register, so two people changing two parts at
+//! A KDM map, one entry per part ([`PARTS`], keyed as the parts are named: `globalLight`,
+//! `slices`, `textStyles`, …): each part is its own register, so two people changing two parts at
 //! once (one the slices, the other the text styles) both keep their change; the same part changed
-//! by both is last-writer-wins. A part with no value (`null`) has no entry.
+//! by both is last-writer-wins. A part with no value has no entry. Every part is in the stored
+//! form ([`stored`]); the PSD parts kept verbatim are `psdResourcesKept` and `psdGlobalBlocksKept`.
+
+use std::collections::BTreeMap;
 
 use kition_kit::kdm::asset::AssetRef;
 use kition_kit::kdm::{KdmError, ObjectId, Tx};
@@ -15,7 +18,8 @@ use kition_kit::session::BlobSource;
 
 use kition_photo_color::PixelFormat;
 use kition_photo_doc::{
-    ClippingPath, ColorTable, Document, Duotone, GlobalLight, Measurement, Metadata, Path, Slices, TextStyles, Timeline, Variables,
+    ClippingPath, ColorTable, Document, Duotone, DuotoneInk, GlobalLight, Measurement, Metadata, Path, Slices, TextStyles, Timeline, Variables,
+    stored,
 };
 use kition_photo_geom::TileCoord;
 use kition_photo_raster::Surface;
@@ -36,15 +40,15 @@ type KdmResult<T> = Result<T, KdmError>;
 pub(crate) struct EmbeddedSurface {
     format: PixelFormat,
     default_pixel: Vec<f32>,
-    /// Each tile's key and its reference.
-    tiles: Vec<(String, AssetRef)>,
+    /// Each tile's reference by its key, `"x,y"` (as a layer's `tiles` map keys them).
+    tiles: BTreeMap<String, AssetRef>,
 }
 
 pub(crate) fn embed_surface(surface: &Surface, blobs: &mut Sink<'_>) -> KdmResult<EmbeddedSurface> {
     let format = surface.format();
-    let mut tiles = Vec::with_capacity(surface.tile_count());
+    let mut tiles = BTreeMap::new();
     for (coord, tile) in surface.tiles() {
-        tiles.push((format!("{},{}", coord.tx, coord.ty), blobs.cache.reference(format, tile, blobs.blobs)));
+        tiles.insert(format!("{},{}", coord.tx, coord.ty), blobs.cache.reference(format, tile, blobs.blobs));
     }
     Ok(EmbeddedSurface { format, default_pixel: surface.default_pixel(), tiles })
 }
@@ -62,21 +66,53 @@ pub(crate) fn extract_surface(embedded: &EmbeddedSurface, blobs: &dyn BlobSource
     Ok(surface)
 }
 
-/// What `docState` holds (see the module docs).
+/// One text entry of the image's metadata (a PNG text chunk).
+#[derive(Serialize, Deserialize)]
+struct TextEntry {
+    key: String,
+    value: String,
+}
+
+/// One kept PSD image resource: its id, its name and its bytes.
+#[derive(Serialize, Deserialize)]
+struct KeptResource {
+    id: u16,
+    name: String,
+    data: AssetRef,
+}
+
+/// One kept PSD global block: its signature and key (4 bytes each, in hexadecimal) and its bytes.
+#[derive(Serialize, Deserialize)]
+struct KeptGlobalBlock {
+    signature: String,
+    key: String,
+    data: AssetRef,
+}
+
+/// Duotone inks with the PSD colour-mode data they came from as an asset.
+#[derive(Serialize, Deserialize)]
+struct StoredDuotone {
+    inks: Vec<DuotoneInk>,
+    psd_raw: Option<AssetRef>,
+}
+
+/// What `docState` holds (see the module docs), in the stored form: each member is one part.
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 struct DocState {
     xmp: Option<String>,
     exif: Option<AssetRef>,
-    text: Vec<(String, String)>,
-    psd_resources: Vec<(u16, String, AssetRef)>,
-    /// `(hex signature, hex key, data)`.
-    psd_global_blocks: Vec<(String, String, AssetRef)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    text: Vec<TextEntry>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    psd_resources: Vec<KeptResource>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    psd_global_blocks: Vec<KeptGlobalBlock>,
     global_light: GlobalLight,
     work_path: Option<Path>,
     clipping_path: Option<ClippingPath>,
     color_table: Option<ColorTable>,
-    duotone: Option<Duotone>,
+    duotone: Option<StoredDuotone>,
     measurement: Measurement,
     text_styles: TextStyles,
     slices: Slices,
@@ -109,14 +145,25 @@ fn build(document: &Document, blobs: &mut Sink<'_>) -> DocState {
     DocState {
         xmp: meta.xmp.clone(),
         exif: meta.exif.as_ref().map(|data| props::embed(blobs, data)),
-        text: meta.text.clone(),
-        psd_resources: meta.psd_resources.iter().map(|(id, name, data)| (*id, name.clone(), props::embed(blobs, data))).collect(),
-        psd_global_blocks: meta.psd_global_blocks.iter().map(|(sig, key, data)| (hex4(*sig), hex4(*key), props::embed(blobs, data))).collect(),
+        text: meta.text.iter().map(|(key, value)| TextEntry { key: key.clone(), value: value.clone() }).collect(),
+        psd_resources: meta
+            .psd_resources
+            .iter()
+            .map(|(id, name, data)| KeptResource { id: *id, name: name.clone(), data: props::embed(blobs, data) })
+            .collect(),
+        psd_global_blocks: meta
+            .psd_global_blocks
+            .iter()
+            .map(|(signature, key, data)| KeptGlobalBlock { signature: hex4(*signature), key: hex4(*key), data: props::embed(blobs, data) })
+            .collect(),
         global_light: document.global_light,
         work_path: document.work_path.clone(),
         clipping_path: document.clipping_path.clone(),
         color_table: document.color_table.clone(),
-        duotone: document.duotone.clone(),
+        duotone: document
+            .duotone
+            .as_ref()
+            .map(|duotone| StoredDuotone { inks: duotone.inks.clone(), psd_raw: duotone.psd_raw.as_ref().map(|data| props::embed(blobs, data)) }),
         measurement: document.measurement.clone(),
         text_styles: document.text_styles.clone(),
         slices: document.slices.clone(),
@@ -130,15 +177,15 @@ pub const PARTS: [&str; 15] = [
     "xmp",
     "exif",
     "text",
-    "psd_resources",
-    "psd_global_blocks",
-    "global_light",
-    "work_path",
-    "clipping_path",
-    "color_table",
+    "psdResourcesKept",
+    "psdGlobalBlocksKept",
+    "globalLight",
+    "workPath",
+    "clippingPath",
+    "colorTable",
     "duotone",
     "measurement",
-    "text_styles",
+    "textStyles",
     "slices",
     "variables",
     "timeline",
@@ -146,7 +193,7 @@ pub const PARTS: [&str; 15] = [
 
 /// `docState`'s entries for `document`: each part with a value, by its key.
 fn entries(document: &Document, blobs: &mut Sink<'_>) -> KdmResult<serde_json::Map<String, Value>> {
-    match serde_json::to_value(build(document, blobs)).map_err(kdm_err)? {
+    match stored::to_value(&build(document, blobs)).map_err(kdm_err)? {
         Value::Object(map) => Ok(map.into_iter().filter(|(_, value)| !value.is_null()).collect()),
         _ => Err(KdmError::Engine("docState is not an object".into())),
     }
@@ -203,27 +250,33 @@ pub(crate) fn apply(document: &mut Document, entries: Vec<(String, Value)>, blob
     if let Some((key, _)) = entries.iter().find(|(key, _)| !PARTS.contains(&key.as_str())) {
         return Err(KdmError::Engine(format!("docState has no part `{key}`")));
     }
-    let state: DocState = serde_json::from_value(Value::Object(entries.into_iter().collect())).map_err(kdm_err)?;
+    let state: DocState = stored::from_value(Value::Object(entries.into_iter().collect())).map_err(kdm_err)?;
     document.metadata = Metadata {
         xmp: state.xmp,
         exif: state.exif.map(|blob| props::fetch(blobs, &blob).map(|bytes| std::sync::Arc::new(bytes.to_vec()))).transpose()?,
-        text: state.text,
+        text: state.text.into_iter().map(|entry| (entry.key, entry.value)).collect(),
         psd_resources: state
             .psd_resources
             .into_iter()
-            .map(|(id, name, blob)| Ok((id, name, std::sync::Arc::new(props::fetch(blobs, &blob)?.to_vec()))))
+            .map(|kept| Ok((kept.id, kept.name, std::sync::Arc::new(props::fetch(blobs, &kept.data)?.to_vec()))))
             .collect::<KdmResult<Vec<_>>>()?,
         psd_global_blocks: state
             .psd_global_blocks
             .into_iter()
-            .map(|(sig, key, blob)| Ok((unhex4(&sig)?, unhex4(&key)?, std::sync::Arc::new(props::fetch(blobs, &blob)?.to_vec()))))
+            .map(|kept| Ok((unhex4(&kept.signature)?, unhex4(&kept.key)?, std::sync::Arc::new(props::fetch(blobs, &kept.data)?.to_vec()))))
             .collect::<KdmResult<Vec<_>>>()?,
     };
     document.global_light = state.global_light;
     document.work_path = state.work_path;
     document.clipping_path = state.clipping_path;
     document.color_table = state.color_table;
-    document.duotone = state.duotone;
+    document.duotone = state
+        .duotone
+        .map(|duotone| -> KdmResult<Duotone> {
+            let psd_raw = duotone.psd_raw.map(|kept| props::fetch(blobs, &kept).map(|bytes| bytes.to_vec())).transpose()?;
+            Ok(Duotone { inks: duotone.inks, psd_raw })
+        })
+        .transpose()?;
     document.measurement = state.measurement;
     document.text_styles = state.text_styles;
     document.slices = state.slices;

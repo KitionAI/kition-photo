@@ -34,7 +34,7 @@ fn per_char<S: serde::Serialize>(text: &str, runs: impl Iterator<Item = (usize, 
     let mut start = 0usize;
     for (len, style) in runs {
         let end = start.saturating_add(len);
-        bounds.push((start, end, serde_json::to_value(style).map_err(kdm_err)?));
+        bounds.push((start, end, kition_photo_doc::stored::to_value(&style).map_err(kdm_err)?));
         start = end;
     }
     let mut out = Vec::with_capacity(text.chars().count());
@@ -168,7 +168,7 @@ pub(crate) fn read(replica: &Replica, object: &ObjectId) -> KdmResult<Body> {
                     if let Some(last) = body.runs.last_mut() {
                         last.len += char_pending;
                     }
-                    let style: CharStyle = serde_json::from_value(style.clone()).map_err(kdm_err)?;
+                    let style: CharStyle = kition_photo_doc::stored::from_value(style.clone()).map_err(kdm_err)?;
                     let len = if body.runs.is_empty() { char_pending + bytes } else { bytes };
                     body.runs.push(TextRun { len, style });
                     char_key = Some(key);
@@ -188,7 +188,7 @@ pub(crate) fn read(replica: &Replica, object: &ObjectId) -> KdmResult<Body> {
                     if let Some(last) = body.paragraphs.last_mut() {
                         last.len += para_pending;
                     }
-                    let style: ParagraphStyle = serde_json::from_value(style.clone()).map_err(kdm_err)?;
+                    let style: ParagraphStyle = kition_photo_doc::stored::from_value(style.clone()).map_err(kdm_err)?;
                     let len = if body.paragraphs.is_empty() { para_pending + bytes } else { bytes };
                     body.paragraphs.push(ParagraphRun { len, style });
                     para_key = Some(key);

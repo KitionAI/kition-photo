@@ -10,8 +10,8 @@
         "width": { "kind": "integer", "minimum": 1, "maximum": 25600, "multipleOf": 1 },
         "height": { "kind": "integer", "minimum": 1, "maximum": 25600, "multipleOf": 1 },
         "dpi": { "kind": "number", "minimum": 1, "maximum": 30000 },
-        "mode": { "kind": "enum", "values": ["Bitmap", "Grayscale", "Indexed", "Rgb", "Cmyk", "Lab", "Multichannel", "Duotone"] },
-        "depth": { "kind": "enum", "values": ["U8", "U16", "F32"] },
+        "mode": { "kind": "enum", "values": ["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"] },
+        "depth": { "kind": "enum", "values": ["u8", "u16", "f32"] },
         "icc": { "kind": "json", "optional": true },
         "docState": { "kind": "map" },
         "layers": { "kind": "tree", "of": "Layer" },
@@ -41,7 +41,7 @@
         "locks": { "kind": "json", "optional": true },
         "blend": {
           "kind": "enum",
-          "values": ["PassThrough", "Normal", "Dissolve", "Darken", "Multiply", "ColorBurn", "LinearBurn", "DarkerColor", "Lighten", "Screen", "ColorDodge", "LinearDodge", "LighterColor", "Overlay", "SoftLight", "HardLight", "VividLight", "LinearLight", "PinLight", "HardMix", "Difference", "Exclusion", "Subtract", "Divide", "Hue", "Saturation", "Color", "Luminosity"]
+          "values": ["passThrough", "normal", "dissolve", "darken", "multiply", "colorBurn", "linearBurn", "darkerColor", "lighten", "screen", "colorDodge", "linearDodge", "lighterColor", "overlay", "softLight", "hardLight", "vividLight", "linearLight", "pinLight", "hardMix", "difference", "exclusion", "subtract", "divide", "hue", "saturation", "color", "luminosity"]
         },
         "opacity": { "kind": "number", "minimum": 0, "maximum": 1 },
         "fillOpacity": { "kind": "number", "minimum": 0, "maximum": 1 },
@@ -147,7 +147,7 @@
         "key": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
         "path": { "kind": "json", "optional": true },
-        "psdRaw": { "kind": "json", "optional": true }
+        "psdKept": { "kind": "json", "optional": true }
       },
       "toolId": { "field": "key", "prefix": "path:" },
       "label": "name"

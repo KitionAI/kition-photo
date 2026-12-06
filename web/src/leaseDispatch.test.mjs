@@ -48,11 +48,11 @@ const engine = (s) => ({ invoke: async name => { assert.equal(name, 'collaborati
 
 test('a part of the document state is its own scope', () => {
   assert.deepEqual(scopesFor(three, 'count.add', { x: 1, y: 2 }, null), ['state:image:measurement'])
-  assert.deepEqual(scopesFor(three, 'text.characterStyle.new', { name: 'Body' }, null), ['state:image:text_styles'])
+  assert.deepEqual(scopesFor(three, 'text.characterStyle.new', { name: 'Body' }, null), ['state:image:textStyles'])
   assert.deepEqual(scopesFor(three, 'slice.new', {}, null), ['state:image:slices'])
   assert.deepEqual(scopesFor(three, 'view.newGuide', { position: 10 }, null), ['state:image:guides'])
-  assert.deepEqual(scopesFor(three, 'layer.layerStyle.globalLight', { angle: 30 }, null), ['state:image:global_light'])
-  assert.deepEqual(scopesFor(three, 'path.clippingPath.set', { path: 0 }, null), ['state:image:clipping_path'])
+  assert.deepEqual(scopesFor(three, 'layer.layerStyle.globalLight', { angle: 30 }, null), ['state:image:globalLight'])
+  assert.deepEqual(scopesFor(three, 'path.clippingPath.set', { path: 0 }, null), ['state:image:clippingPath'])
   assert.deepEqual(scopesFor(three, 'layer.newLayerBasedSlice', {}, null), ['layer:L2', 'state:image:slices'])
 })
 

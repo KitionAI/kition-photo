@@ -232,7 +232,7 @@ fn agent_edits_text_by_position() {
     run(&mut c, "text.setStyle", json!({"range": [summer, end["index"]], "fauxBold": true}));
     let info = run(&mut c, "text.info", json!({}));
     assert_eq!(info["text"], "Big Summer Sale");
-    let bold = info["runs"].as_array().unwrap().iter().find(|r| r["style"]["faux_bold"] == true);
+    let bold = info["runs"].as_array().unwrap().iter().find(|r| r["style"]["fauxBold"] == true);
     let bold = bold.unwrap_or_else(|| panic!("no bold run in {info}"));
     assert_eq!(bold["start"].as_u64(), Some(summer), "{bold}");
     assert_eq!(bold["end"].as_u64(), end["index"].as_u64(), "{bold}");

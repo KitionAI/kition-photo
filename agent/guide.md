@@ -141,7 +141,7 @@ a write holds:
   saved channel: the addressed channel's identity and content fingerprint. Edits targeting a
   channel conservatively hold the image's channel list and `~channelContents`;
 - an explicit pattern source: the addressed stored pattern. Applying a layer comp or text style
-  conservatively holds its `comps` list or its `docState.text_styles` library;
+  conservatively holds its `comps` list or its `docState.textStyles` library;
 - composite sampling (HDR Toning, merged Apply Image / Calculations, merged Displace maps or
   Match Color sources in this document, a Curves eyedropper at a point, or painting with
   all-layer sampling): the layer stack, canvas, color data, patterns and global light;

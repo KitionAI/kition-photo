@@ -12,20 +12,20 @@
 //! `defaults ← Basic Paragraph ← paragraph style ← character style`; whatever differs from that
 //! is a **local override**, shown as "+" after the style name.
 //!
-//! Attribute sets are JSON objects keyed by the serde field names of [`CharStyle`] /
-//! [`ParagraphStyle`] (`size_pt`, `font_family`, `align`, …), so a set can name any subset of
-//! the fields and new fields need no extra code.
+//! Attribute sets are JSON objects keyed by the stored member names of [`CharStyle`] /
+//! [`ParagraphStyle`] (`sizePt`, `fontFamily`, `align`, …, [`crate::stored`]), with their stored
+//! values, so a set can name any subset of the fields and new fields need no extra code.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::text::{CharStyle, ParagraphStyle};
 
-/// A partial attribute set: serde field name → value.
+/// A partial attribute set: stored member name → stored value.
 pub type StyleAttrs = Map<String, Value>;
 
 /// The key that holds a run's style reference; never part of an attribute set.
-const REF_KEY: &str = "style_sheet";
+const REF_KEY: &str = "styleSheet";
 
 /// A named character style.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -82,9 +82,9 @@ impl Default for TextStyles {
     }
 }
 
-/// Serializes a style to its JSON object (without the style reference).
+/// Serializes a style to its stored JSON object (without the style reference).
 fn object<T: Serialize>(s: &T) -> StyleAttrs {
-    match serde_json::to_value(s) {
+    match crate::stored::to_value(s) {
         Ok(Value::Object(mut m)) => {
             m.remove(REF_KEY);
             m
@@ -95,21 +95,22 @@ fn object<T: Serialize>(s: &T) -> StyleAttrs {
 
 /// `base` with `attrs` applied. Fails if an attribute has the wrong type.
 pub fn apply_attrs<T: Serialize + serde::de::DeserializeOwned>(base: &T, attrs: &StyleAttrs) -> Result<T, String> {
+    let mut v = crate::stored::to_value(base).map_err(|e| e.to_string())?;
     if attrs.is_empty() {
-        return serde_json::from_value(serde_json::to_value(base).map_err(|e| e.to_string())?).map_err(|e| e.to_string());
+        return crate::stored::from_value(v).map_err(|e| e.to_string());
     }
-    let mut v = serde_json::to_value(base).map_err(|e| e.to_string())?;
+    let known = crate::stored::members::<T>();
     let Value::Object(m) = &mut v else { return Err("style is not an object".into()) };
     for (k, x) in attrs {
         if k == REF_KEY {
             continue;
         }
-        if !m.contains_key(k) {
+        if !known.contains(k) {
             return Err(format!("unknown style attribute {k:?}"));
         }
         m.insert(k.clone(), x.clone());
     }
-    serde_json::from_value(v).map_err(|e| e.to_string())
+    crate::stored::from_value(v).map_err(|e| e.to_string())
 }
 
 /// Attributes of `style` that differ from `base` (the style reference is ignored).
@@ -254,12 +255,12 @@ mod tests {
 
     fn styles() -> TextStyles {
         let mut s = TextStyles::default();
-        s.character.push(CharacterStyleDef { id: 1, name: "Big".into(), attrs: attrs(json!({"size_pt": 40.0, "underline": true})) });
+        s.character.push(CharacterStyleDef { id: 1, name: "Big".into(), attrs: attrs(json!({"sizePt": 40.0, "underline": true})) });
         s.paragraph.push(ParagraphStyleDef {
             id: 1,
             name: "Head".into(),
-            para_attrs: attrs(json!({"align": "Center"})),
-            char_attrs: attrs(json!({"size_pt": 20.0, "weight": 700})),
+            para_attrs: attrs(json!({"align": "center"})),
+            char_attrs: attrs(json!({"sizePt": 20.0, "weight": 700})),
         });
         s
     }
@@ -290,7 +291,7 @@ mod tests {
         assert_eq!(ov, attrs(json!({"italic": true})));
         // Redefine "Big" to 50 pt: the run follows and keeps its italic override.
         let mut new = old.clone();
-        new.char_style_mut(1).unwrap().attrs.insert("size_pt".into(), json!(50.0));
+        new.char_style_mut(1).unwrap().attrs.insert("sizePt".into(), json!(50.0));
         let r = new.restyle_char(&old, &run, None, None, Some(1), "Inter");
         assert_eq!((r.size_pt, r.italic, r.underline), (50.0, true, true));
         // Clearing the character style keeps overrides on the paragraph basis.
@@ -300,12 +301,12 @@ mod tests {
 
     #[test]
     fn attrs_validate_and_diff() {
-        assert!(validate::<CharStyle>(&attrs(json!({"size_pt": 3.0}))).is_ok());
-        assert!(validate::<CharStyle>(&attrs(json!({"size_pt": "big"}))).is_err());
+        assert!(validate::<CharStyle>(&attrs(json!({"sizePt": 3.0}))).is_ok());
+        assert!(validate::<CharStyle>(&attrs(json!({"sizePt": "big"}))).is_err());
         assert!(validate::<CharStyle>(&attrs(json!({"nope": 1}))).is_err());
         let a = CharStyle { size_pt: 30.0, style_sheet: Some(3), ..Default::default() };
-        assert_eq!(diff_attrs(&a, &CharStyle::default()), attrs(json!({"size_pt": 30.0})));
-        assert!(!char_attrs(&a).contains_key("style_sheet"));
+        assert_eq!(diff_attrs(&a, &CharStyle::default()), attrs(json!({"sizePt": 30.0})));
+        assert!(!char_attrs(&a).contains_key("styleSheet"));
     }
 
     #[test]

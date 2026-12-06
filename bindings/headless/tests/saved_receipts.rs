@@ -26,7 +26,7 @@ async fn invalid_creation_is_refused_instead_of_receipted_and_lost() {
             .call(
                 "batch",
                 json!({"ops":[{"op":"create","type":"Layer","in":"root.layers","parent":parent,"fields":{
-                    "name":"New", "kind":kind, "visible":true, "blend":"Normal", "opacity":1, "fillOpacity":1, "clipped":false
+                    "name":"New", "kind":kind, "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
                 }}]}),
             )
             .await;

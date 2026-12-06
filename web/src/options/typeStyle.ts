@@ -7,35 +7,35 @@ import type { ToolOptions } from '../tools/options'
  * way an edit reaches either. Pure, so the flow of values is tested without a browser.
  */
 
-/** A run's style as `text.info` reports it (upstream's `CharStyle`, snake case). */
+/** A run's style as `text.info` reports it: the document's stored form of upstream's `CharStyle` (an unset member is left out). */
 export type RunStyle = {
-  font_family: string
-  font_style: string
-  size_pt: number
+  fontFamily: string
+  fontStyle: string
+  sizePt: number
   color: { c: number[] }
   tracking?: number
-  leading_pt?: number | null
-  baseline_shift_pt?: number
-  horizontal_scale?: number
-  vertical_scale?: number
+  leadingPt?: number
+  baselineShiftPt?: number
+  horizontalScale?: number
+  verticalScale?: number
   underline?: boolean
   strikethrough?: boolean
-  faux_bold?: boolean
-  faux_italic?: boolean
+  fauxBold?: boolean
+  fauxItalic?: boolean
   kerning?: string
   kern?: number
   caps?: string
 }
 
-/** A paragraph's style as `text.info` reports it (upstream's `ParagraphStyle`). */
+/** A paragraph's style as `text.info` reports it (the stored form of upstream's `ParagraphStyle`). */
 export type ParagraphStyle = {
   align?: string
-  first_line_indent_pt?: number
-  start_indent_pt?: number
-  end_indent_pt?: number
-  space_before_pt?: number
-  space_after_pt?: number
-  auto_leading?: number
+  firstLineIndentPt?: number
+  startIndentPt?: number
+  endIndentPt?: number
+  spaceBeforePt?: number
+  spaceAfterPt?: number
+  autoLeading?: number
   hyphenate?: boolean
 }
 
@@ -95,27 +95,27 @@ export type TypeValues = {
  * they show as. Windows and Windows LCD come from imported files; the bar offers them only on a
  * layer that has one.
  */
-const ANTI_ALIAS: Record<string, string> = { None: 'none', Sharp: 'sharp', Crisp: 'crisp', Strong: 'strong', Smooth: 'smooth', Windows: 'windows', WindowsLcd: 'windowsLcd' }
+const ANTI_ALIAS: Record<string, string> = { none: 'none', sharp: 'sharp', crisp: 'crisp', strong: 'strong', smooth: 'smooth', windows: 'windows', windowsLcd: 'windowsLcd' }
 
 /** Auto-leading, a multiple of the font size (upstream's `ParagraphStyle::default`). */
 const AUTO_LEADING = 1.2
 
 const tenth = (value: number) => Math.round(value * 10) / 10
 
-/** An engine alignment (`JustifyLeft`) as the panels name it (`justifyLeft`). */
+/** A stored alignment (`justifyLeft`) or a tool option's (`JustifyLeft`) as the panels name it (`justifyLeft`). */
 export function alignOf(engine: string | undefined): Alignment {
   const name = engine ? engine[0].toLowerCase() + engine.slice(1) : 'left'
   return (ALIGNMENTS.find(([value]) => value === name)?.[0] ?? 'left') as Alignment
 }
 
-/** An engine capitalization (`AllCaps`) as `text.setStyle` takes it (`all`). */
-export const capsOf = (engine: string | undefined): TypeValues['caps'] => (engine === 'AllCaps' ? 'all' : engine === 'SmallCaps' ? 'small' : 'normal')
+/** A stored capitalization (`allCaps`) as `text.setStyle` takes it (`all`). */
+export const capsOf = (engine: string | undefined): TypeValues['caps'] => (engine === 'allCaps' ? 'all' : engine === 'smallCaps' ? 'small' : 'normal')
 
 /** The Kerning field's text (upstream's `kerning_label`): a manual value wins, else the mode, Off showing as 0. */
 export function kerningLabel(mode: string | undefined, kern: number | undefined): string {
   if (kern != null && kern !== 0 && Number.isFinite(kern)) return String(Math.round(kern))
-  if (mode === 'Optical') return 'Optical'
-  if (mode === 'Off') return '0'
+  if (mode === 'optical') return 'Optical'
+  if (mode === 'off') return '0'
   return 'Metrics'
 }
 
@@ -153,34 +153,34 @@ export function typeLayerOf(layer: number, info: TypeInfo | null, hex: (rgb: rea
   const scale = transformScale(info.transform)
   const run = entryAt(info.runs, at).style
   const paragraph = (info.paragraphs?.length ? entryAt(info.paragraphs, at) : undefined)?.style ?? {}
-  const autoLeading = run.leading_pt == null
+  const autoLeading = run.leadingPt == null
   return {
     layer,
-    vertical: info.orientation === 'Vertical',
+    vertical: info.orientation === 'vertical',
     scale,
     antialias: ANTI_ALIAS[info.antialias] ?? 'smooth',
-    font: run.font_family,
-    fontStyle: run.font_style || 'Regular',
-    size: run.size_pt,
-    leading: tenth((run.leading_pt ?? run.size_pt * (paragraph.auto_leading ?? AUTO_LEADING)) * scale),
+    font: run.fontFamily,
+    fontStyle: run.fontStyle || 'Regular',
+    size: run.sizePt,
+    leading: tenth((run.leadingPt ?? run.sizePt * (paragraph.autoLeading ?? AUTO_LEADING)) * scale),
     autoLeading,
     kerning: kerningLabel(run.kerning, run.kern),
     tracking: run.tracking ?? 0,
-    verticalScale: tenth((run.vertical_scale ?? 1) * 100),
-    horizontalScale: tenth((run.horizontal_scale ?? 1) * 100),
-    baselineShift: run.baseline_shift_pt ?? 0,
+    verticalScale: tenth((run.verticalScale ?? 1) * 100),
+    horizontalScale: tenth((run.horizontalScale ?? 1) * 100),
+    baselineShift: run.baselineShiftPt ?? 0,
     color: hex([0, 1, 2].map((channel) => Math.min(1, Math.max(0, run.color.c[channel] ?? 0)) * 255) as [number, number, number]),
-    fauxBold: run.faux_bold ?? false,
-    fauxItalic: run.faux_italic ?? false,
+    fauxBold: run.fauxBold ?? false,
+    fauxItalic: run.fauxItalic ?? false,
     caps: capsOf(run.caps),
     underline: run.underline ?? false,
     strikethrough: run.strikethrough ?? false,
     align: alignOf(paragraph.align),
-    startIndent: paragraph.start_indent_pt ?? 0,
-    endIndent: paragraph.end_indent_pt ?? 0,
-    firstLineIndent: paragraph.first_line_indent_pt ?? 0,
-    spaceBefore: paragraph.space_before_pt ?? 0,
-    spaceAfter: paragraph.space_after_pt ?? 0,
+    startIndent: paragraph.startIndentPt ?? 0,
+    endIndent: paragraph.endIndentPt ?? 0,
+    firstLineIndent: paragraph.firstLineIndentPt ?? 0,
+    spaceBefore: paragraph.spaceBeforePt ?? 0,
+    spaceAfter: paragraph.spaceAfterPt ?? 0,
     hyphenate: paragraph.hyphenate ?? false,
   }
 }

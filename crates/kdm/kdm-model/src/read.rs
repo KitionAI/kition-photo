@@ -16,7 +16,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use kition_kit::kdm::{KdmError, ObjectId, Replica, TreeEntry, Tx};
 use kition_kit::session::{BlobSource, IdMap};
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
-use kition_photo_doc::{AlphaChannel, Document, Effect, Layer, LayerContent, LayerId, LayerMask, MAX_GROUP_DEPTH, Size};
+use kition_photo_doc::{AlphaChannel, Document, Effect, Layer, LayerContent, LayerId, LayerMask, MAX_GROUP_DEPTH, Size, stored};
 use kition_photo_raster::Surface;
 use serde_json::Value;
 
@@ -31,11 +31,11 @@ fn as_str(value: &Value, what: &str) -> KdmResult<String> {
 }
 
 fn mode_of(text: &str) -> KdmResult<ColorMode> {
-    serde_json::from_value(Value::String(text.to_owned())).map_err(kdm_err)
+    stored::from_value(Value::String(text.to_owned())).map_err(kdm_err)
 }
 
 fn depth_of(text: &str) -> KdmResult<SampleType> {
-    serde_json::from_value(Value::String(text.to_owned())).map_err(kdm_err)
+    stored::from_value(Value::String(text.to_owned())).map_err(kdm_err)
 }
 
 /// The pixel format a raster layer's own tiles decode as: the document's mode and depth, with
@@ -400,8 +400,8 @@ pub(crate) fn read_layer(replica: &Replica, object: &ObjectId, mode: ColorMode, 
     let name = as_str(&replica.get(object, "name")?, "name")?;
     let visible = replica.get(object, "visible")?.as_bool().unwrap_or(true);
     let locks_value = replica.get(object, "locks")?;
-    let locks = if locks_value.is_null() { Default::default() } else { serde_json::from_value(locks_value).map_err(kdm_err)? };
-    let blend = serde_json::from_value(replica.get(object, "blend")?).map_err(kdm_err)?;
+    let locks = if locks_value.is_null() { Default::default() } else { stored::from_value(locks_value).map_err(kdm_err)? };
+    let blend = stored::from_value(replica.get(object, "blend")?).map_err(kdm_err)?;
     let opacity = replica.get(object, "opacity")?.as_f64().unwrap_or(1.0) as f32;
     let fill_opacity = replica.get(object, "fillOpacity")?.as_f64().unwrap_or(1.0) as f32;
     let clipped = replica.get(object, "clipped")?.as_bool().unwrap_or(false);
@@ -409,7 +409,7 @@ pub(crate) fn read_layer(replica: &Replica, object: &ObjectId, mode: ColorMode, 
 
     let data = replica.get(object, "data")?;
     let extra_value = replica.get(object, "extra")?;
-    let extra: LayerExtra = if extra_value.is_null() { LayerExtra::default() } else { serde_json::from_value(extra_value).map_err(kdm_err)? };
+    let extra: LayerExtra = if extra_value.is_null() { LayerExtra::default() } else { stored::from_value(extra_value).map_err(kdm_err)? };
 
     let content = if kind == "raster" {
         let format = raster_format(mode, depth);
@@ -431,11 +431,11 @@ pub(crate) fn read_layer(replica: &Replica, object: &ObjectId, mode: ColorMode, 
 
     let settings_value = replica.get(object, "styleSettings")?;
     let settings: StyleSettings =
-        if settings_value.is_null() { StyleSettings::default() } else { serde_json::from_value(settings_value).map_err(kdm_err)? };
+        if settings_value.is_null() { StyleSettings::default() } else { stored::from_value(settings_value).map_err(kdm_err)? };
     let mut items = Vec::new();
     for style in replica.list(object, "styles")? {
         if replica.exists(&style) {
-            items.push(serde_json::from_value::<Effect>(replica.get(&style, "effect")?).map_err(kdm_err)?);
+            items.push(stored::from_value::<Effect>(replica.get(&style, "effect")?).map_err(kdm_err)?);
         }
     }
     let effects = settings.into_effects(items, blobs)?;
@@ -470,7 +470,7 @@ pub(crate) fn read_layer(replica: &Replica, object: &ObjectId, mode: ColorMode, 
 /// A video frame: its own format (the layer's raster format if it stores none).
 fn read_frame(replica: &Replica, surface_id: &ObjectId, format: PixelFormat, blobs: &dyn BlobSource) -> KdmResult<Surface> {
     let props_value = replica.get(surface_id, "props")?;
-    let meta: SurfaceMeta = if props_value.is_null() { SurfaceMeta::default() } else { serde_json::from_value(props_value).map_err(kdm_err)? };
+    let meta: SurfaceMeta = if props_value.is_null() { SurfaceMeta::default() } else { stored::from_value(props_value).map_err(kdm_err)? };
     let format = meta.format.unwrap_or(format);
     let default_pixel = if meta.default_pixel.len() == format.channels() { meta.default_pixel.clone() } else { vec![0.0; format.channels()] };
     tiles::read_all(replica, surface_id, format, &default_pixel, blobs)
@@ -478,7 +478,7 @@ fn read_frame(replica: &Replica, surface_id: &ObjectId, format: PixelFormat, blo
 
 fn read_mask(replica: &Replica, surface_id: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<LayerMask> {
     let props_value = replica.get(surface_id, "props")?;
-    let meta: SurfaceMeta = if props_value.is_null() { SurfaceMeta::default() } else { serde_json::from_value(props_value).map_err(kdm_err)? };
+    let meta: SurfaceMeta = if props_value.is_null() { SurfaceMeta::default() } else { stored::from_value(props_value).map_err(kdm_err)? };
     let default_pixel = if meta.default_pixel.is_empty() { vec![1.0] } else { meta.default_pixel.clone() };
     let surface = tiles::read_all(replica, surface_id, mask_format(), &default_pixel, blobs)?;
     let mut mask = LayerMask { surface, enabled: true, linked: true, density: 1.0, feather: 0.0 };
@@ -496,7 +496,7 @@ fn read_channel(replica: &Replica, object: &ObjectId, depth: SampleType, blobs: 
         return Ok(None);
     }
     let props_value = replica.get(&surface_id, "props")?;
-    let meta: SurfaceMeta = if props_value.is_null() { SurfaceMeta::default() } else { serde_json::from_value(props_value).map_err(kdm_err)? };
+    let meta: SurfaceMeta = if props_value.is_null() { SurfaceMeta::default() } else { stored::from_value(props_value).map_err(kdm_err)? };
     let default_pixel = if meta.default_pixel.is_empty() { vec![0.0] } else { meta.default_pixel.clone() };
     let surface = tiles::read_all(replica, &surface_id, channel_format(depth), &default_pixel, blobs)?;
     let mut channel = AlphaChannel::new(name, surface);

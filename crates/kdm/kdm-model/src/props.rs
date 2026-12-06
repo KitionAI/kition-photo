@@ -35,6 +35,7 @@ use serde_json::Value;
 use crate::kdm_err;
 use crate::text_body::Body;
 use crate::tiles::Sink;
+use kition_photo_doc::stored;
 
 type KdmResult<T> = Result<T, KdmError>;
 
@@ -91,7 +92,15 @@ mod u64_text {
     }
 }
 
-/// `Layer.extra`: PSD bookkeeping the schema's named fields do not carry.
+/// One kept PSD block: its 4-byte key in hexadecimal and its bytes.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct KeptBlock {
+    pub key: String,
+    pub data: AssetRef,
+}
+
+/// `Layer.extra`: PSD bookkeeping the schema's named fields do not carry, in the stored form
+/// ([`stored`]).
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct LayerExtra {
@@ -103,8 +112,10 @@ pub(crate) struct LayerExtra {
     pub excluded_channels: u32,
     pub blend_if: BlendIf,
     pub advanced: AdvancedBlending,
-    /// Preserved PSD additional-layer-info blocks: (hex-encoded 4-byte key, the block's bytes).
-    pub psd_blocks: Vec<(String, AssetRef)>,
+    /// Preserved PSD additional-layer-info blocks (`psdBlocksKept`), written only when there are
+    /// some.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub psd_blocks: Vec<KeptBlock>,
     /// A video layer's (Layer › Video Layers) source and frame rate; its frames are the layer's
     /// `frames` list.
     pub video: Option<VideoMeta>,
@@ -139,7 +150,7 @@ impl LayerExtra {
                 .psd_blocks
                 .iter()
                 .filter(|(key, data)| *key != *b"vmsk" || generated_mask.as_ref().is_none_or(|generated| data.as_ref() != generated))
-                .map(|(key, data)| (hex4(*key), embed(blobs, data)))
+                .map(|(key, data)| KeptBlock { key: hex4(*key), data: embed(blobs, data) })
                 .collect(),
             video,
         })
@@ -157,7 +168,7 @@ impl LayerExtra {
         layer.psd_blocks = self
             .psd_blocks
             .into_iter()
-            .map(|(key, blob)| Ok((unhex4(&key)?, Arc::new(fetch(blobs, &blob)?.to_vec()))))
+            .map(|block| Ok((unhex4(&block.key)?, Arc::new(fetch(blobs, &block.data)?.to_vec()))))
             .collect::<KdmResult<Vec<_>>>()?;
         layer.video =
             self.video.map(|video| kition_photo_doc::VideoData { frames, source: video.source, fps: video.fps, show_altered: video.show_altered });
@@ -195,8 +206,8 @@ pub(crate) fn carry_caches(from: &Layer, to: &mut Layer) {
 
 /// A raster layer's default pixel as [`content_data`] stores it (transparent black when absent).
 pub(crate) fn raster_default(data: &Value, channels: usize) -> Vec<f32> {
-    let stored: Option<Vec<f32>> = data.get("defaultPixel").and_then(|v| serde_json::from_value(v.clone()).ok());
-    match stored {
+    let pixel: Option<Vec<f32>> = data.get("defaultPixel").and_then(|v| serde_json::from_value(v.clone()).ok());
+    match pixel {
         Some(px) if px.len() == channels => px,
         _ => vec![0.0; channels],
     }
@@ -231,9 +242,11 @@ struct ShapeData {
     psd_raw: Option<AssetRef>,
 }
 
+/// Where an object layer's contents come from: `{"kind":"embedded","fileName":…,"contents":<asset
+/// reference>}` or `{"kind":"linked","path":…}`.
 #[derive(Serialize, Deserialize)]
 enum SmartSourceData {
-    Embedded { file_name: String, blob: AssetRef },
+    Embedded { file_name: String, contents: AssetRef },
     Linked { path: String },
 }
 
@@ -273,6 +286,20 @@ struct GroupData {
     artboard: Option<Artboard>,
 }
 
+/// An adjustment this build cannot evaluate: its PSD key and its bytes as an asset
+/// (`{"kind":"unsupported","psdKey":…,"psdKept":<asset reference>}`), so no bytes sit in the
+/// value.
+#[derive(Serialize, Deserialize)]
+enum StoredAdjustment {
+    Unsupported(UnsupportedData),
+}
+
+#[derive(Serialize, Deserialize)]
+struct UnsupportedData {
+    psd_key: String,
+    psd_raw: AssetRef,
+}
+
 /// The characters and runs of a type layer's content (its `TextBody`), `None` for other kinds.
 pub(crate) fn text_body(content: &LayerContent) -> Option<Body> {
     match content {
@@ -291,13 +318,20 @@ pub(crate) fn content_data(content: &LayerContent, blobs: &mut Sink<'_>) -> KdmR
             Ok(("raster", if default_pixel.iter().all(|v| *v == 0.0) { Value::Null } else { serde_json::json!({ "defaultPixel": default_pixel }) }))
         }
         LayerContent::Group(Group { artboard, .. }) => {
-            serde_json::to_value(GroupData { artboard: artboard.clone() }).map(|v| ("group", v)).map_err(kdm_err)
+            // A group without an artboard stores no data.
+            let data = stored::to_value(&GroupData { artboard: artboard.clone() }).map_err(kdm_err)?;
+            Ok(("group", if data.as_object().is_some_and(serde_json::Map::is_empty) { Value::Null } else { data }))
         }
-        LayerContent::Adjustment(adjustment) => serde_json::to_value(adjustment).map(|v| ("adjustment", v)).map_err(kdm_err),
-        LayerContent::Fill(fill) => serde_json::to_value(fill).map(|v| ("fill", v)).map_err(kdm_err),
-        LayerContent::Text(text) => text_data(text, blobs).and_then(|v| serde_json::to_value(v).map_err(kdm_err)).map(|v| ("text", v)),
-        LayerContent::Shape(shape) => shape_data(shape, blobs).and_then(|v| serde_json::to_value(v).map_err(kdm_err)).map(|v| ("shape", v)),
-        LayerContent::Smart(smart) => smart_data(smart, blobs).and_then(|v| serde_json::to_value(v).map_err(kdm_err)).map(|v| ("smart", v)),
+        LayerContent::Adjustment(Adjustment::Unsupported { psd_key, raw }) => {
+            // The bytes of an adjustment this build cannot evaluate are an asset, kept for the PSD.
+            let kept = UnsupportedData { psd_key: psd_key.clone(), psd_raw: embed(blobs, raw) };
+            stored::to_value(&StoredAdjustment::Unsupported(kept)).map(|v| ("adjustment", v)).map_err(kdm_err)
+        }
+        LayerContent::Adjustment(adjustment) => stored::to_value(adjustment).map(|v| ("adjustment", v)).map_err(kdm_err),
+        LayerContent::Fill(fill) => stored::to_value(fill).map(|v| ("fill", v)).map_err(kdm_err),
+        LayerContent::Text(text) => text_data(text, blobs).and_then(|v| stored::to_value(&v).map_err(kdm_err)).map(|v| ("text", v)),
+        LayerContent::Shape(shape) => shape_data(shape, blobs).and_then(|v| stored::to_value(&v).map_err(kdm_err)).map(|v| ("shape", v)),
+        LayerContent::Smart(smart) => smart_data(smart, blobs).and_then(|v| stored::to_value(&v).map_err(kdm_err)).map(|v| ("smart", v)),
     }
 }
 
@@ -327,7 +361,7 @@ fn shape_data(shape: &ShapeLayer, blobs: &mut dyn BlobSink) -> KdmResult<ShapeDa
 
 fn smart_data(smart: &ObjectLayer, blobs: &mut Sink<'_>) -> KdmResult<SmartData> {
     let source = match &smart.source {
-        SmartSource::Embedded { file_name, bytes } => SmartSourceData::Embedded { file_name: file_name.clone(), blob: embed(blobs, bytes) },
+        SmartSource::Embedded { file_name, bytes } => SmartSourceData::Embedded { file_name: file_name.clone(), contents: embed(blobs, bytes) },
         SmartSource::Linked { path } => SmartSourceData::Linked { path: path.clone() },
     };
     Ok(SmartData {
@@ -359,19 +393,24 @@ fn smart_data(smart: &ObjectLayer, blobs: &mut Sink<'_>) -> KdmResult<SmartData>
 pub(crate) fn content_from(kind: &str, data: Value, body: Option<Body>, blobs: &dyn BlobSource) -> KdmResult<LayerContent> {
     match kind {
         "group" => {
-            let group: GroupData = if data.is_null() { GroupData::default() } else { serde_json::from_value(data).map_err(kdm_err)? };
+            let group: GroupData = if data.is_null() { GroupData::default() } else { stored::from_value(data).map_err(kdm_err)? };
             Ok(LayerContent::Group(Group { children: Vec::new(), expanded: true, artboard: group.artboard }))
         }
         "adjustment" => {
-            let adjustment: Adjustment = serde_json::from_value(data).map_err(kdm_err)?;
+            if data.get("kind").and_then(Value::as_str) == Some("unsupported") {
+                let StoredAdjustment::Unsupported(kept) = stored::from_value(data).map_err(kdm_err)?;
+                let raw = fetch(blobs, &kept.psd_raw)?.to_vec();
+                return Ok(LayerContent::Adjustment(Adjustment::Unsupported { psd_key: kept.psd_key, raw }));
+            }
+            let adjustment: Adjustment = stored::from_value(data).map_err(kdm_err)?;
             Ok(LayerContent::Adjustment(adjustment))
         }
         "fill" => {
-            let fill: Fill = serde_json::from_value(data).map_err(kdm_err)?;
+            let fill: Fill = stored::from_value(data).map_err(kdm_err)?;
             Ok(LayerContent::Fill(fill))
         }
         "text" => {
-            let text: TextData = serde_json::from_value(data).map_err(kdm_err)?;
+            let text: TextData = stored::from_value(data).map_err(kdm_err)?;
             let body = body.unwrap_or_default();
             Ok(LayerContent::Text(TextLayer {
                 text: body.text,
@@ -390,7 +429,7 @@ pub(crate) fn content_from(kind: &str, data: Value, body: Option<Body>, blobs: &
             }))
         }
         "shape" => {
-            let shape: ShapeData = serde_json::from_value(data).map_err(kdm_err)?;
+            let shape: ShapeData = stored::from_value(data).map_err(kdm_err)?;
             Ok(LayerContent::Shape(ShapeLayer {
                 path: shape.path,
                 fill: shape.fill,
@@ -401,9 +440,11 @@ pub(crate) fn content_from(kind: &str, data: Value, body: Option<Body>, blobs: &
             }))
         }
         "smart" => {
-            let smart: SmartData = serde_json::from_value(data).map_err(kdm_err)?;
+            let smart: SmartData = stored::from_value(data).map_err(kdm_err)?;
             let source = match smart.source {
-                SmartSourceData::Embedded { file_name, blob } => SmartSource::Embedded { file_name, bytes: Arc::new(fetch(blobs, &blob)?.to_vec()) },
+                SmartSourceData::Embedded { file_name, contents } => {
+                    SmartSource::Embedded { file_name, bytes: Arc::new(fetch(blobs, &contents)?.to_vec()) }
+                }
                 SmartSourceData::Linked { path } => SmartSource::Linked { path },
             };
             Ok(LayerContent::Smart(ObjectLayer {
@@ -449,8 +490,15 @@ pub(crate) struct SurfaceMeta {
     pub feather: f32,
     pub color: Option<Color>,
     pub opacity: f32,
-    pub spot: Option<(Color, f32)>,
+    pub spot: Option<Spot>,
     pub indicates: Option<ColorIndicates>,
+}
+
+/// A spot channel's ink and solidity (a fraction).
+#[derive(Clone, Copy, Serialize, Deserialize)]
+pub(crate) struct Spot {
+    pub color: Color,
+    pub solidity: f32,
 }
 
 impl SurfaceMeta {
@@ -471,7 +519,7 @@ impl SurfaceMeta {
             default_pixel: channel.surface.default_pixel(),
             color: Some(channel.color),
             opacity: channel.opacity,
-            spot: channel.spot,
+            spot: channel.spot.map(|(color, solidity)| Spot { color, solidity }),
             indicates: Some(channel.indicates),
             ..Default::default()
         }
@@ -497,7 +545,7 @@ impl SurfaceMeta {
             channel.color = color;
         }
         channel.opacity = self.opacity;
-        channel.spot = self.spot;
+        channel.spot = self.spot.map(|spot| (spot.color, spot.solidity));
         if let Some(indicates) = self.indicates {
             channel.indicates = indicates;
         }

@@ -31,7 +31,7 @@ fn character_style_lifecycle() {
     assert_eq!(r["name"], "Character Style 1");
     let l = s.execute("text.characterStyle.list", json!({})).unwrap();
     assert_eq!(l["styles"][0]["name"], "None");
-    assert_eq!(l["styles"][1]["attrs"], json!({"size_pt": 30.0, "underline": true}));
+    assert_eq!(l["styles"][1]["attrs"], json!({"sizePt": 30.0, "underline": true}));
 
     // Apply to "world": its runs take the style; "Hello " keeps None.
     s.execute("text.characterStyle.apply", json!({"id": cs, "layer": id, "range": [6, 11]})).unwrap();
@@ -46,7 +46,7 @@ fn character_style_lifecycle() {
     s.execute("text.setStyle", json!({"layer": id, "range": [6, 8], "italic": true})).unwrap();
     let cur = s.execute("text.characterStyle.list", json!({"layer": id, "range": [6, 8]})).unwrap()["current"].clone();
     assert_eq!(cur["characterOverride"], true);
-    s.execute("text.characterStyle.set", json!({"id": cs, "attrs": {"size_pt": 40.0}})).unwrap();
+    s.execute("text.characterStyle.set", json!({"id": cs, "attrs": {"sizePt": 40.0}})).unwrap();
     let t = layer(&s, id);
     assert_eq!((run_at(&t, 6).size_pt, run_at(&t, 6).italic), (40.0, true));
     assert_eq!((run_at(&t, 9).size_pt, run_at(&t, 9).italic), (40.0, false));
@@ -80,14 +80,14 @@ fn new_style_from_selection_and_redefine() {
     let r = s.execute("text.characterStyle.new", json!({"layer": id, "apply": true})).unwrap();
     let cs = r["id"].as_u64().unwrap() as u32;
     let st = s.active().unwrap().doc.text_styles.char_style(cs).unwrap().clone();
-    assert_eq!(st.attrs.get("size_pt"), Some(&json!(48.0)));
+    assert_eq!(st.attrs.get("sizePt"), Some(&json!(48.0)));
     assert_eq!(run_at(&layer(&s, id), 0).style_sheet, Some(cs));
     // Change the text, then redefine the style from it: no override remains.
     s.execute("text.setStyle", json!({"layer": id, "size": 60})).unwrap();
     s.execute("text.characterStyle.redefine", json!({"layer": id})).unwrap();
     let cur = s.execute("text.characterStyle.list", json!({"layer": id})).unwrap()["current"].clone();
     assert_eq!((cur["character"].as_u64(), cur["characterOverride"].as_bool()), (Some(u64::from(cs)), Some(false)));
-    assert_eq!(s.active().unwrap().doc.text_styles.char_style(cs).unwrap().attrs.get("size_pt"), Some(&json!(60.0)));
+    assert_eq!(s.active().unwrap().doc.text_styles.char_style(cs).unwrap().attrs.get("sizePt"), Some(&json!(60.0)));
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn paragraph_styles_and_basic_paragraph() {
     assert!(s.execute("text.paragraphStyle.rename", json!({"id": 0, "name": "x"})).is_err());
     assert!(s.execute("text.characterStyle.apply", json!({"id": 99})).is_err());
     assert!(s.execute("text.characterStyle.new", json!({"attrs": {"bogus": 1}})).is_err());
-    assert!(s.execute("text.characterStyle.new", json!({"attrs": {"size_pt": "big"}})).is_err());
+    assert!(s.execute("text.characterStyle.new", json!({"attrs": {"sizePt": "big"}})).is_err());
     // Delete keeps the look.
     s.execute("text.paragraphStyle.delete", json!({"id": ps})).unwrap();
     let t = layer(&s, id);
@@ -170,7 +170,7 @@ fn shared_attribute_names_accept_both_spellings() {
     assert_eq!(st.color.to_rgb(), [1.0, 0.0, 0.0]);
     assert_eq!(st.caps, kition_photo_doc::text::Caps::AllCaps);
     assert_eq!(st.kerning, kition_photo_doc::text::Kerning::Off);
-    let r = s.execute("text.paragraphStyle.new", json!({"fromSelection": false, "attrs": {"align": "Center", "direction": "rtl"}})).unwrap();
+    let r = s.execute("text.paragraphStyle.new", json!({"fromSelection": false, "attrs": {"align": "center", "direction": "rtl"}})).unwrap();
     let p = s.active().unwrap().doc.text_styles.resolve_para(Some(r["id"].as_u64().unwrap() as u32));
     assert_eq!((p.align, p.direction), (kition_photo_doc::text::TextAlign::Center, kition_photo_doc::text::TextDirection::Rtl));
 }

@@ -25,7 +25,7 @@ fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
 // --------------------------------------------------------------------------- parse helpers
 
 fn parse_kind(v: &Value) -> Option<VarKind> {
-    match v.get("type").and_then(Value::as_str)? {
+    match v.get("kind").and_then(Value::as_str)? {
         "visibility" => Some(VarKind::Visibility),
         "textReplacement" | "text" => Some(VarKind::TextReplacement),
         "pixelReplacement" | "pixel" => {
@@ -55,13 +55,13 @@ fn parse_kind(v: &Value) -> Option<VarKind> {
 
 fn kind_json(k: &VarKind) -> Value {
     match k {
-        VarKind::Visibility => json!({"type": "visibility"}),
-        VarKind::TextReplacement => json!({"type": "textReplacement"}),
+        VarKind::Visibility => json!({"kind": "visibility"}),
+        VarKind::TextReplacement => json!({"kind": "textReplacement"}),
         VarKind::PixelReplacement { method, align, clip } => {
             let a = format!("{align:?}");
             let align = a[..1].to_lowercase() + &a[1..];
             json!({
-                "type": "pixelReplacement",
+                "kind": "pixelReplacement",
                 "method": format!("{method:?}").to_lowercase(),
                 "align": align,
                 "clip": clip,
@@ -119,7 +119,7 @@ fn define(s: &mut Session, p: &Value) -> Result<Value> {
         if doc.layer(layer).is_none() {
             return Err(EngineError::NoLayer(layer));
         }
-        let kind = parse_kind(d).ok_or_else(|| bad("image.variables.define", "a def needs a valid `type`"))?;
+        let kind = parse_kind(d).ok_or_else(|| bad("image.variables.define", "a def needs a valid `kind`"))?;
         if defs.iter().any(|e: &VariableDef| e.name == name) {
             return Err(bad("image.variables.define", format!("duplicate variable `{name}`")));
         }
@@ -405,7 +405,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.variables.define",
             "Define…",
             &["Image", "Variables"],
-            "{defs:[{name, layer:id, type:visibility|textReplacement|pixelReplacement, method?:fit|fill|asIs|conform, align?, clip?}]} → {defs,dataSets,active}",
+            "{defs:[{name, layer:id, kind:visibility|textReplacement|pixelReplacement, method?:fit|fill|asIs|conform, align?, clip?}]} → {defs,dataSets,active}",
             |s, p| define(s, p)
         ),
         spec!(

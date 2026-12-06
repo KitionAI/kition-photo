@@ -2437,7 +2437,7 @@ const ROWS: &[Row] = &[
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
-    // filter.convertForEditableFilters: layer id-else-selected; editor selected; reads T.attr,T.content,T.effects,T.locks,T.mask,T.pixels,T.position,T.vmask,docState.global_light,docState.metadata,docState.patterns,image.dpi,image.mode,image.size,others
+    // filter.convertForEditableFilters: layer id-else-selected; editor selected; reads T.attr,T.content,T.effects,T.locks,T.mask,T.pixels,T.position,T.vmask,docState.globalLight,docState.metadata,docState.patterns,image.dpi,image.mode,image.size,others
     r("filter.convertForEditableFilters", r##"{"layer": "$P"}"##, "selection", &[("$P", "*", true)]),
     // was held less: $P not held
     r("filter.convertForEditableFilters", r##"{}"##, "selection", &[("$P", "*", true)]),
@@ -2481,14 +2481,14 @@ const ROWS: &[Row] = &[
         "active",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
-    // was held less: image: docState.global_light,docState.patterns,icc,layers not held
+    // was held less: image: docState.globalLight,docState.patterns,icc,layers not held
     r(
         "filter.vanishingPoint",
         r##"{"planes": [{"corners": [[120, 120], [280, 120], [360, 280], [40, 280]]}], "clone": [{"source": [200, 257], "points": [[200, 160]]}], "newLayer": true}"##,
         "active",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // filter.liquify: layer id-else-active; editor area,channeltarget; reads T.locks,T.pixels,image.mode,image.size
@@ -2500,18 +2500,18 @@ const ROWS: &[Row] = &[
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.flame: layer id-else-active; editor active,area; reads T.locks,T.pixels,image.mode,image.paths,image.size
-    // was held less: image: docState.paths,docState.work_path not held
+    // was held less: image: docState.paths,docState.workPath not held
     r(
         "filter.render.flame",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,paths,docState.work_path,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,paths,docState.workPath,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.render.flame",
         r##"{"layer": "$P", "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,paths,docState.work_path,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,paths,docState.workPath,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.pictureFrame: layer id-else-active; editor active,area; reads T.locks,T.pixels,image.mode,image.size
     r(
@@ -2897,31 +2897,31 @@ const ROWS: &[Row] = &[
     r("image.crop", r##"{"x": 10, "y": 10, "width": 200, "height": 150, "angle": 5}"##, "area,colors", &[("image", "height,width", false)]),
     // image.trim: layer none; editor quickmask; reads composite,docState.notes,image.channels,image.paths,image.size,others
     // was held less: image not held
-    r("image.reframe", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
-    r("image.applyLook", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
-    r("text.posterLayout", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
-    r("image.trim", r##"{"basedOn": "transparent"}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("image.reframe", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("image.applyLook", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("text.posterLayout", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("image.trim", r##"{"basedOn": "transparent"}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // image.mode.rgb: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.rgb", r##"{}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("image.mode.rgb", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.grayscale: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.grayscale", r##"{}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("image.mode.grayscale", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.cmyk: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.cmyk", r##"{}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("image.mode.cmyk", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.lab: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.lab", r##"{}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("image.mode.lab", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.bits8: layer none; editor quickmask; reads image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.bits8", r##"{}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("image.mode.bits8", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.bits16: layer none; editor quickmask; reads image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.bits16", r##"{}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("image.mode.bits16", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.bits32: layer none; editor quickmask; reads image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.bits32", r##"{}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("image.mode.bits32", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.duplicate: layer none; editor area; reads composite,docState.name
     r("image.duplicate", r##"{"name": "Copy"}"##, "", &[]),
     // image.adjustments.equalize: layer ignored,none; editor active,area,channeltarget; reads T.locks,T.pixels,image.channels
@@ -2939,7 +2939,7 @@ const ROWS: &[Row] = &[
     ),
     // image.revealAll: layer none; editor quickmask; reads docState.notes,image.channels,image.paths,image.size,others
     // was held less: image not held
-    r("image.revealAll", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("image.revealAll", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // image.applyImage: layer active-only,none; editor active,area,channeltarget,quickmask; reads T.locks,T.pixels,image.channels,image.mode,image.size
     // was held less: $P not held; image: ~inheritedLocks not held
     r(
@@ -2956,26 +2956,26 @@ const ROWS: &[Row] = &[
         "image.applyImage",
         r##"{"source": {"channel": "composite"}, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,docState.global_light,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     // image.calculations: layer none; editor active,area,quickmask; reads image.channels,image.dpi,image.mode,image.size
     r(
         "image.calculations",
         r##"{"source1": {"channel": "red"}, "source2": {"channel": "Alpha 1"}, "blending": "multiply"}"##,
         "",
-        &[("image", "channels,depth,docState.global_light,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     r(
         "image.calculations",
         r##"{"source1": {"channel": "red"}, "result": "selection"}"##,
         "",
-        &[("image", "channels,depth,docState.global_light,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     r(
         "image.calculations",
         r##"{"source1": {"channel": "red"}, "result": "newDocument"}"##,
         "",
-        &[("image", "channels,depth,docState.global_light,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     // image.adjustments.shadowsHighlights: layer ignored; editor active,area,channeltarget; reads T.content,T.locks,T.pixels
     r(
@@ -3000,7 +3000,7 @@ const ROWS: &[Row] = &[
         "active,area",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // image.adjustments.hdrToning: layer ignored; editor -; reads composite,image.mode,image.size
@@ -3008,7 +3008,7 @@ const ROWS: &[Row] = &[
         "image.adjustments.hdrToning",
         r##"{"radius": 30, "strength": 0.5}"##,
         "",
-        &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // image.rotation.arbitrary: layer none; editor area,colors,quickmask; reads docState.notes,image.channels,image.dpi,image.paths,image.size,others
     // was held less: editor:colors; image not held
@@ -3019,18 +3019,18 @@ const ROWS: &[Row] = &[
         "image.mode.indexedColor",
         r##"{"palette": "selective", "colors": 256}"##,
         "",
-        &[("image", "depth,docState.color_table,docState.duotone,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
-    // image.mode.colorTable: layer none; editor -; reads docState.color_table
+    // image.mode.colorTable: layer none; editor -; reads docState.colorTable
     // was held less: image not held
-    r("image.mode.colorTable", r##"{"entries": {"0": "#ff0000"}}"##, "", &[("image", "docState.color_table", false)]),
+    r("image.mode.colorTable", r##"{"entries": {"0": "#ff0000"}}"##, "", &[("image", "docState.colorTable", false)]),
     // image.mode.bitmap: layer none; editor quickmask; reads composite,image.channels,image.dpi,image.mode
     // was held less: image not held
     r(
         "image.mode.bitmap",
         r##"{"method": "diffusion"}"##,
         "",
-        &[("image", "depth,docState.color_table,docState.duotone,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // image.mode.duotone: layer none; editor -; reads image.mode
     // was held less: image not held
@@ -3041,7 +3041,7 @@ const ROWS: &[Row] = &[
         "image.mode.multichannel",
         r##"{}"##,
         "",
-        &[("image", "depth,docState.color_table,docState.duotone,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // image.analysis.setMeasurementScale: layer none; editor -; reads docState.measurement
     // was held less: image not held
@@ -3094,7 +3094,7 @@ const ROWS: &[Row] = &[
     // was held less: image not held
     r(
         "image.variables.define",
-        r##"{"defs": [{"name": "title", "layer": "$T", "type": "textReplacement"}]}"##,
+        r##"{"defs": [{"name": "title", "layer": "$T", "kind": "textReplacement"}]}"##,
         "",
         &[("image", "docState.variables", false)],
     ),
@@ -3112,7 +3112,7 @@ const ROWS: &[Row] = &[
         "image.applyDataSet",
         r##"{"name": "A"}"##,
         "",
-        &[("image", "depth,docState.global_light,patterns,docState.variables,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.globalLight,patterns,docState.variables,height,icc,layers,mode,width", false)],
     ),
     // layer.rasterize.vectorMask: layer id-else-active; editor active; reads T.mask,T.vmask,image.mode,image.size
     // was held more: $SH: every field held, reads kind,mask,props.extra; $SH: position held
@@ -3125,14 +3125,14 @@ const ROWS: &[Row] = &[
     r("layer.rasterize.layer", r##"{"layer": "$FILL"}"##, "active", &[("$FILL", "*", true)]),
     // layer.rasterize.allLayers: layer none; editor active; reads image.mode,image.size,others
     // was held less: image not held
-    r("layer.rasterize.allLayers", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.rasterize.allLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.rasterize.type: layer id-else-active; editor active; reads T.content,image.mode
     r("layer.rasterize.type", r##"{"layer": "$T"}"##, "active", &[("$T", "*", true)]),
     // layer.rasterize.fillContent: layer id-else-active; editor active; reads T.content,image.mode,image.size
     r("layer.rasterize.fillContent", r##"{"layer": "$FILL"}"##, "active", &[("$FILL", "*", true)]),
     // layer.rasterize.objectLayer: layer id-else-active; editor active; reads T.content,image.mode,image.size
     r("layer.rasterize.objectLayer", r##"{"layer": "$SO"}"##, "active", &[("$SO", "*", true)]),
-    // layer.objectLayers.convertToObjectLayer: layer id-else-selected; editor active,selected; reads T.attr,T.content,T.effects,T.locks,T.vmask,docState.global_light,docState.patterns,image.dpi,image.mode,image.size,others
+    // layer.objectLayers.convertToObjectLayer: layer id-else-selected; editor active,selected; reads T.attr,T.content,T.effects,T.locks,T.vmask,docState.globalLight,docState.patterns,image.dpi,image.mode,image.size,others
     r("layer.objectLayers.convertToObjectLayer", r##"{"layer": "$P"}"##, "selection", &[("$P", "*", true)]),
     // was held less: $P not held
     r("layer.objectLayers.convertToObjectLayer", r##"{"on": ["$C2", "$P"]}"##, "selection", &[("$P", "*", true)]),
@@ -3322,7 +3322,7 @@ const ROWS: &[Row] = &[
         "layer.newFillLayer.solidColor",
         r##"{"color": "#ff00ff", "path": "Path 1"}"##,
         "active,area,colors",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newFillLayer.gradient: layer active-only; editor active,area,colors; reads image.mode,image.paths,others
     // was held less: $P not held
@@ -3332,7 +3332,7 @@ const ROWS: &[Row] = &[
         "layer.newFillLayer.gradient",
         r##"{"path": "work"}"##,
         "active,area,colors",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.brightnessContrast: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3342,7 +3342,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.brightnessContrast",
         r##"{"brightness": 20, "contrast": 10, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.levels: layer active-only; editor active,area; reads image.mode,image.paths,others
     // was held less: editor:area; $P not held
@@ -3352,7 +3352,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.levels",
         r##"{"input": [10, 245], "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.curves: layer active-only; editor active,area; reads composite,image.mode,image.paths,image.size,others
     // was held less: editor:area; $P not held
@@ -3362,14 +3362,14 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.curves",
         r##"{"eyedropper": {"point": "white", "at": [60, 60]}}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("$P", "clipped,kind", true), ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // was held less: editor:area; $P not held
     r(
         "layer.newAdjustmentLayer.curves",
         r##"{"master": [[0, 0], [128, 150], [255, 255]], "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.exposure: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3379,7 +3379,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.exposure",
         r##"{"exposure": 1, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.vibrance: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3389,7 +3389,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.vibrance",
         r##"{"vibrance": 30, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.hueSaturation: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3399,7 +3399,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.hueSaturation",
         r##"{"hue": 40, "saturation": 20, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.colorBalance: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3409,7 +3409,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.colorBalance",
         r##"{"midtones": [10, 0, -10], "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.blackWhite: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
@@ -3419,7 +3419,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.blackWhite",
         r##"{"reds": 40, "tint": true, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.photoFilter: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
@@ -3429,7 +3429,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.photoFilter",
         r##"{"filter": "warming85", "density": 25, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.channelMixer: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3439,7 +3439,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.channelMixer",
         r##"{"red": [100, 0, 0, 0], "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.invert: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
@@ -3449,7 +3449,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.invert",
         r##"{"path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.posterize: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
@@ -3459,7 +3459,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.posterize",
         r##"{"levels": 4, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.threshold: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
@@ -3469,7 +3469,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.threshold",
         r##"{"level": 128, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.gradientMap: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
@@ -3479,7 +3479,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.gradientMap",
         r##"{"stops": [[0, "#000000"], [1, "#ffffff"]], "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.selectiveColor: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3489,7 +3489,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.selectiveColor",
         r##"{"colors": "reds", "cyan": 10, "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.colorLookup: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
@@ -3499,7 +3499,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.colorLookup",
         r##"{"lut": "warm", "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.layerStyle.dropShadow: layer id-else-active; editor active; reads T.effects,image.mode
     // was held more: $P: every field held, reads effects
@@ -3565,7 +3565,7 @@ const ROWS: &[Row] = &[
         "layer.vectorMask.add",
         r##"{"layer": "$P", "name": "Path 1"}"##,
         "active",
-        &[("$P", "kind,locks,extra", false), ("image", "paths,docState.work_path", false)],
+        &[("$P", "kind,locks,extra", false), ("image", "paths,docState.workPath", false)],
     ),
     // layer.vectorMask.fromPath: layer id-else-active; editor active; reads T.locks,image.paths
     // was held more: $P: every field held, reads kind,locks,props.extra; $P: position held
@@ -3573,7 +3573,7 @@ const ROWS: &[Row] = &[
         "layer.vectorMask.fromPath",
         r##"{"layer": "$P", "name": "Path 1"}"##,
         "active",
-        &[("$P", "kind,locks,extra", false), ("image", "paths,docState.work_path", false)],
+        &[("$P", "kind,locks,extra", false), ("image", "paths,docState.workPath", false)],
     ),
     // layer.vectorMask.edit: layer id-else-active; editor active; reads T.vmask
     // was held more: $SO: every field held, reads kind,locks,props.extra; $SO: position held
@@ -3628,10 +3628,10 @@ const ROWS: &[Row] = &[
     r("layer.layerStyle.pasteLayerStyle", r##"{"layer": "$C"}"##, "active", &[("$C", "blend,styleSettings,styles,fillOpacity,extra", false)]),
     // layer.layerStyle.hideAllEffects: layer ignored; editor -; reads others
     // was held less: image not held
-    r("layer.layerStyle.hideAllEffects", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.layerStyle.hideAllEffects", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.layerStyle.showAllEffects: layer ignored; editor -; reads others
     // was held less: image not held
-    r("layer.layerStyle.showAllEffects", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.layerStyle.showAllEffects", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.layerMask.enabled: layer id-else-active; editor active; reads T.mask
     // was held more: $C: every field held, reads kind,locks,mask,name; $C: position held
     r("layer.layerMask.enabled", r##"{"layer": "$C", "enabled": false}"##, "active", &[("$C", "kind,locks,mask,name", false)]),
@@ -3687,10 +3687,10 @@ const ROWS: &[Row] = &[
         "active",
         &[("$P", "blend,fillOpacity,opacity,extra", false)],
     ),
-    // layer.layerStyle.globalLight: layer none; editor -; reads docState.global_light
+    // layer.layerStyle.globalLight: layer none; editor -; reads docState.globalLight
     // was held less: image not held
-    r("layer.layerStyle.globalLight", r##"{"angle": 90}"##, "", &[("image", "docState.global_light", false)]),
-    // layer.layerStyle.convertToLayer: layer id-else-active; editor active; reads T.attr,T.content,T.effects,T.pixels,T.position,T.vmask,docState.global_light,docState.patterns,image.size,others
+    r("layer.layerStyle.globalLight", r##"{"angle": 90}"##, "", &[("image", "docState.globalLight", false)]),
+    // layer.layerStyle.convertToLayer: layer id-else-active; editor active; reads T.attr,T.content,T.effects,T.pixels,T.position,T.vmask,docState.globalLight,docState.patterns,image.size,others
     r("layer.layerStyle.convertToLayer", r##"{"layer": "$P"}"##, "active", &[("$P", "*", false)]),
     // layer.layerStyle.scaleEffects: layer id-else-active; editor active; reads T.effects
     // was held less: $P not held
@@ -3710,7 +3710,7 @@ const ROWS: &[Row] = &[
         "layer.newFillLayer.pattern",
         r##"{"pattern": "pat1", "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "paths,patterns,docState.work_path", false)],
+        &[("$P", "clipped,kind", true), ("image", "paths,patterns,docState.workPath", false)],
     ),
     // layer.new.layer: layer active-only; editor active; reads image.mode,others
     // was held less: $P not held
@@ -3764,9 +3764,9 @@ const ROWS: &[Row] = &[
     // layer.mergeDown: layer id-else-active; editor active; reads T.content,T.effects,T.pixels,T.vmask,image.mode,image.size,others
     // was held less: $P not held
     r("layer.mergeDown", r##"{"layer": "$P2"}"##, "active", &[("$P", "*", true), ("$P2", "*", true)]),
-    // layer.flattenImage: layer none; editor -; reads composite,docState.global_light,image.mode
+    // layer.flattenImage: layer none; editor -; reads composite,docState.globalLight,image.mode
     // was held less: image not held
-    r("layer.flattenImage", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.flattenImage", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.setAdjustment: layer id-else-active; editor active; reads T.content,image.mode
     // was held more: $ADJ: every field held, reads kind,props.data; $ADJ: position held
     r("layer.setAdjustment", r##"{"layer": "$ADJ", "midtones": [10, 10, 10]}"##, "active", &[("$ADJ", "kind,data,text", false)]),
@@ -3803,12 +3803,12 @@ const ROWS: &[Row] = &[
     r("layer.new.layerViaCut", r##"{"region": [50, 50, 100, 80]}"##, "active,area,colors", &[("$P", "*", true)]),
     // layer.mergeVisible: layer none; editor -; reads composite,image.mode
     // was held less: image not held
-    r("layer.mergeVisible", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.mergeVisible", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.new.layerFromBackground: layer none; editor -; reads -
     r("layer.new.layerFromBackground", r##"{}"##, "", &[]),
     // layer.delete.hiddenLayers: layer none; editor active; reads others
     // was held less: image not held
-    r("layer.delete.hiddenLayers", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.delete.hiddenLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.ungroupLayers: layer id-else-active; editor -; reads T.position,others
     r("layer.ungroupLayers", r##"{"layer": "$G"}"##, "active", &[("$G", "*", true)]),
     // layer.hideLayers: layer id-else-active,id-else-selected; editor active,selected; reads others
@@ -3892,7 +3892,7 @@ const ROWS: &[Row] = &[
         "layer.stampVisible",
         r##"{}"##,
         "active",
-        &[("$P", "clipped,kind", true), ("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("$P", "clipped,kind", true), ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // layer.stampDown: layer ignored; editor active,selected; reads T.attr,others
     // was held less: editor:active; $P not held; $FILL not held
@@ -3954,31 +3954,31 @@ const ROWS: &[Row] = &[
     // shape.rasterize: layer id-else-active; editor active; reads T.content,image.mode,image.size
     r("shape.rasterize", r##"{"layer": "$SH"}"##, "active", &[("$SH", "*", true)]),
     // path.set: layer none; editor -; reads image.paths
-    // was held less: image: docState.clipping_path not held
+    // was held less: image: docState.clippingPath not held
     r(
         "path.set",
         r##"{"name": "Path 1", "path": {"subpaths": [{"knots": [[0, 0], [10, 0], [10, 10]]}]}}"##,
         "",
-        &[("image", "docState.clipping_path,paths,docState.work_path", false)],
+        &[("image", "docState.clippingPath,paths,docState.workPath", false)],
     ),
     // path.delete: layer none; editor -; reads image.paths
-    // was held less: image: docState.clipping_path not held
-    r("path.delete", r##"{"name": "Path 1"}"##, "", &[("image", "docState.clipping_path,paths,docState.work_path", false)]),
+    // was held less: image: docState.clippingPath not held
+    r("path.delete", r##"{"name": "Path 1"}"##, "", &[("image", "docState.clippingPath,paths,docState.workPath", false)]),
     // path.transform: layer id-else-active,ignored; editor active; reads T.content,T.vmask,image.paths,image.size
-    r("path.transform", r##"{"name": "Path 1", "translateX": 5}"##, "active", &[("image", "paths,docState.work_path", false)]),
+    r("path.transform", r##"{"name": "Path 1", "translateX": 5}"##, "active", &[("image", "paths,docState.workPath", false)]),
     // was held more: $SH: every field held, reads kind,props.data,props.extra; $SH: position held
     r(
         "path.transform",
         r##"{"name": "layer", "layer": "$SH", "scaleX": 2}"##,
         "active",
-        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.work_path", false)],
+        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.workPath", false)],
     ),
     // path.clippingPath.set: layer none; editor -; reads image.paths
-    // was held less: image: docState.clipping_path not held
-    r("path.clippingPath.set", r##"{"name": "Path 1", "flatness": 2}"##, "", &[("image", "docState.clipping_path,paths,docState.work_path", false)]),
+    // was held less: image: docState.clippingPath not held
+    r("path.clippingPath.set", r##"{"name": "Path 1", "flatness": 2}"##, "", &[("image", "docState.clippingPath,paths,docState.workPath", false)]),
     // path.clippingPath.clear: layer none; editor -; reads image.paths
     // was held less: image not held
-    r("path.clippingPath.clear", r##"{}"##, "", &[("image", "docState.clipping_path,paths,docState.work_path", false)]),
+    r("path.clippingPath.clear", r##"{}"##, "", &[("image", "docState.clippingPath,paths,docState.workPath", false)]),
     // path.style.copyFill: layer ignored; editor active; reads others
     r("path.style.copyFill", r##"{}"##, "", &[]),
     // path.style.copyStroke: layer ignored; editor active; reads others
@@ -3988,17 +3988,17 @@ const ROWS: &[Row] = &[
     // path.style.pasteStroke: layer id-else-active; editor clipboard; reads T.content,image.size
     r("path.style.pasteStroke", r##"{"layer": "$SH"}"##, "active", &[("$SH", "*", true)]),
     // path.rename: layer none; editor -; reads image.paths
-    // was held less: image: docState.clipping_path not held
+    // was held less: image: docState.clippingPath not held
     r(
         "path.rename",
         r##"{"name": "Path 1", "to": "Outline"}"##,
         "",
-        &[("image", "docState.clipping_path,~pathContents[name=\"Path 1\"].name", false)],
+        &[("image", "docState.clippingPath,~pathContents[name=\"Path 1\"].name", false)],
     ),
-    // was held less: image: docState.clipping_path not held
-    r("path.rename", r##"{"name": "work", "to": "Saved"}"##, "", &[("image", "docState.clipping_path,paths,docState.work_path", false)]),
+    // was held less: image: docState.clippingPath not held
+    r("path.rename", r##"{"name": "work", "to": "Saved"}"##, "", &[("image", "docState.clippingPath,paths,docState.workPath", false)]),
     // path.toSelection: layer ignored; editor active,area; reads image.paths,image.size
-    r("path.toSelection", r##"{"name": "Path 1", "mode": "add", "feather": 2}"##, "", &[("image", "paths,docState.work_path", false)]),
+    r("path.toSelection", r##"{"name": "Path 1", "mode": "add", "feather": 2}"##, "", &[("image", "paths,docState.workPath", false)]),
     // path.fill: layer id-else-active; editor active,colors; reads T.locks,T.pixels,image.paths,image.size
     // was held less: editor:colors
     // was held more: $P: every field held, reads kind,locks,props.data,tiles; $P: position held
@@ -4006,7 +4006,7 @@ const ROWS: &[Row] = &[
         "path.fill",
         r##"{"name": "Path 1", "layer": "$P", "color": "#0000ff"}"##,
         "active,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "paths,docState.work_path", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "paths,docState.workPath", false)],
     ),
     // path.stroke: layer id-else-active; editor active,area,colors,tool; reads T.locks,T.pixels,image.paths
     // was held less: editor:colors; editor:area
@@ -4015,53 +4015,53 @@ const ROWS: &[Row] = &[
         "path.stroke",
         r##"{"name": "Path 1", "layer": "$P", "tool": "pencil"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "paths,docState.work_path", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "paths,docState.workPath", false)],
     ),
     // path.moveAnchors: layer id-else-active; editor active; reads T.content,T.vmask,image.paths,image.size
-    r("path.moveAnchors", r##"{"name": "Path 1", "anchors": [[0, 1]], "move": [5, 0]}"##, "active", &[("image", "paths,docState.work_path", false)]),
+    r("path.moveAnchors", r##"{"name": "Path 1", "anchors": [[0, 1]], "move": [5, 0]}"##, "active", &[("image", "paths,docState.workPath", false)]),
     // was held more: $SH: every field held, reads kind,props.data,props.extra; $SH: position held
     r(
         "path.moveAnchors",
         r##"{"name": "layer", "anchors": [[0, 1]], "move": [5, 0], "layer": "$SH"}"##,
         "active",
-        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.work_path", false)],
+        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.workPath", false)],
     ),
     // path.moveHandle: layer id-else-active; editor active; reads T.content,T.vmask,image.paths,image.size
     r(
         "path.moveHandle",
         r##"{"name": "Path 1", "subpath": 0, "knot": 1, "handle": "out", "to": [20, 5]}"##,
         "active",
-        &[("image", "paths,docState.work_path", false)],
+        &[("image", "paths,docState.workPath", false)],
     ),
     // was held more: $SH: every field held, reads kind,props.data,props.extra; $SH: position held
     r(
         "path.moveHandle",
         r##"{"name": "layer", "subpath": 0, "knot": 1, "handle": "out", "to": [20, 5], "layer": "$SH"}"##,
         "active",
-        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.work_path", false)],
+        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.workPath", false)],
     ),
     // path.bendSegment: layer id-else-active; editor active; reads T.content,T.vmask,image.paths,image.size
     r(
         "path.bendSegment",
         r##"{"name": "Path 1", "subpath": 0, "knot": 0, "move": [0, 5]}"##,
         "active",
-        &[("image", "paths,docState.work_path", false)],
+        &[("image", "paths,docState.workPath", false)],
     ),
     // was held more: $SH: every field held, reads kind,props.data,props.extra; $SH: position held
     r(
         "path.bendSegment",
         r##"{"name": "layer", "subpath": 0, "knot": 0, "move": [0, 5], "layer": "$SH"}"##,
         "active",
-        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.work_path", false)],
+        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.workPath", false)],
     ),
     // path.convertPoint: layer id-else-active; editor active; reads T.content,T.vmask,image.paths,image.size
-    r("path.convertPoint", r##"{"name": "Path 1", "subpath": 0, "knot": 1}"##, "active", &[("image", "paths,docState.work_path", false)]),
+    r("path.convertPoint", r##"{"name": "Path 1", "subpath": 0, "knot": 1}"##, "active", &[("image", "paths,docState.workPath", false)]),
     // was held more: $SH: every field held, reads kind,props.data,props.extra; $SH: position held
     r(
         "path.convertPoint",
         r##"{"name": "layer", "subpath": 0, "knot": 1, "layer": "$SH"}"##,
         "active",
-        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.work_path", false)],
+        &[("$SH", "kind,data,text,extra", false), ("image", "paths,docState.workPath", false)],
     ),
     // text.antiAlias.none: layer id-else-active; editor -; reads T.attr,T.content,image.dpi,image.mode
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
@@ -4137,20 +4137,20 @@ const ROWS: &[Row] = &[
     r("text.warpText", r##"{"layer": "$T", "style": "arc", "bend": 30}"##, "active", &[("$T", "kind,name,data,text", false)]),
     // text.updateAllTextLayers: layer ignored; editor -; reads image.dpi,image.mode,others
     // was held less: image not held
-    r("text.updateAllTextLayers", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("text.updateAllTextLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // text.replaceAllMissingFonts: layer none; editor -; reads image.dpi,image.mode,others
     // was held less: image not held
-    r("text.replaceAllMissingFonts", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("text.replaceAllMissingFonts", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // text.resolveMissingFonts: layer none; editor -; reads image.dpi,others
     // was held less: image not held
     r(
         "text.resolveMissingFonts",
         r##"{"map": {"Old Font": "Inter"}}"##,
         "",
-        &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // was held less: image not held
-    r("text.resolveMissingFonts", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("text.resolveMissingFonts", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // text.pasteLoremIpsum: layer id-else-active,ignored; editor active,colors,library; reads T.attr,T.content,image.dpi,image.mode,image.size,others
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
     r("text.pasteLoremIpsum", r##"{"layer": "$T", "at": 3}"##, "active,colors", &[("$T", "kind,name,data,text", false)]),
@@ -4161,66 +4161,66 @@ const ROWS: &[Row] = &[
     // text.loadDefaultTypeStyles: layer id-else-active; editor library; reads T.attr,T.content,image.dpi
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
     r("text.loadDefaultTypeStyles", r##"{"layer": "$T"}"##, "active", &[("$T", "kind,name,data,text", false)]),
-    // text.characterStyle.new: layer id-else-active; editor active,selected; reads docState.text_styles,image.dpi,image.mode,others
+    // text.characterStyle.new: layer id-else-active; editor active,selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: editor:selection
     r(
         "text.characterStyle.new",
         r##"{"name": "Head", "attrs": {"size": 36}, "layer": "$T"}"##,
         "active,selection",
-        &[("$T", "*", true), ("image", "docState.text_styles", false)],
+        &[("$T", "*", true), ("image", "docState.textStyles", false)],
     ),
-    // text.characterStyle.duplicate: layer none; editor -; reads docState.text_styles,image.dpi,image.mode,others
-    r("text.characterStyle.duplicate", r##"{"id": 1}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.characterStyle.delete: layer none; editor -; reads docState.text_styles,image.dpi,others
-    r("text.characterStyle.delete", r##"{"id": 1}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.characterStyle.rename: layer none; editor -; reads docState.text_styles,image.dpi,image.mode,others
-    r("text.characterStyle.rename", r##"{"id": 1, "name": "Body"}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.characterStyle.set: layer none; editor -; reads docState.text_styles,image.dpi,image.mode,others
-    r("text.characterStyle.set", r##"{"id": 1, "attrs": {"size": 20}}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.characterStyle.apply: layer id-else-active; editor selected; reads docState.text_styles,image.dpi,image.mode,others
+    // text.characterStyle.duplicate: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
+    r("text.characterStyle.duplicate", r##"{"id": 1}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.characterStyle.delete: layer none; editor -; reads docState.textStyles,image.dpi,others
+    r("text.characterStyle.delete", r##"{"id": 1}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.characterStyle.rename: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
+    r("text.characterStyle.rename", r##"{"id": 1, "name": "Body"}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.characterStyle.set: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
+    r("text.characterStyle.set", r##"{"id": 1, "attrs": {"size": 20}}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.characterStyle.apply: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
     r(
         "text.characterStyle.apply",
         r##"{"id": 1, "layer": "$T", "range": [0, 5]}"##,
         "selection",
-        &[("$T", "*", true), ("image", "docState.text_styles", false)],
+        &[("$T", "*", true), ("image", "docState.textStyles", false)],
     ),
-    // text.characterStyle.redefine: layer id-else-active; editor selected; reads docState.text_styles,image.dpi,image.mode,others
+    // text.characterStyle.redefine: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: editor:selection
-    r("text.characterStyle.redefine", r##"{"layer": "$T"}"##, "active,selection", &[("$T", "*", true), ("image", "docState.text_styles", false)]),
-    // text.characterStyle.clearOverride: layer id-else-active; editor selected; reads docState.text_styles,image.dpi,image.mode,others
+    r("text.characterStyle.redefine", r##"{"layer": "$T"}"##, "active,selection", &[("$T", "*", true), ("image", "docState.textStyles", false)]),
+    // text.characterStyle.clearOverride: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
-    r("text.characterStyle.clearOverride", r##"{"layer": "$T"}"##, "selection", &[("$T", "*", true), ("image", "docState.text_styles", false)]),
-    // text.paragraphStyle.new: layer id-else-active; editor active,selected; reads docState.text_styles,image.dpi,image.mode,others
+    r("text.characterStyle.clearOverride", r##"{"layer": "$T"}"##, "selection", &[("$T", "*", true), ("image", "docState.textStyles", false)]),
+    // text.paragraphStyle.new: layer id-else-active; editor active,selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: editor:selection
     r(
         "text.paragraphStyle.new",
         r##"{"name": "Head", "attrs": {"size": 36}, "layer": "$T"}"##,
         "active,selection",
-        &[("$T", "*", true), ("image", "docState.text_styles", false)],
+        &[("$T", "*", true), ("image", "docState.textStyles", false)],
     ),
-    // text.paragraphStyle.duplicate: layer none; editor -; reads docState.text_styles,image.dpi,image.mode,others
-    r("text.paragraphStyle.duplicate", r##"{"id": 1}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.paragraphStyle.delete: layer none; editor -; reads docState.text_styles,image.dpi,others
-    r("text.paragraphStyle.delete", r##"{"id": 1}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.paragraphStyle.rename: layer none; editor -; reads docState.text_styles,image.dpi,image.mode,others
-    r("text.paragraphStyle.rename", r##"{"id": 1, "name": "Body"}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.paragraphStyle.set: layer none; editor -; reads docState.text_styles,image.dpi,image.mode,others
-    r("text.paragraphStyle.set", r##"{"id": 1, "attrs": {"size": 20}}"##, "", &[("image", "docState.text_styles", false)]),
-    // text.paragraphStyle.apply: layer id-else-active; editor selected; reads docState.text_styles,image.dpi,image.mode,others
+    // text.paragraphStyle.duplicate: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
+    r("text.paragraphStyle.duplicate", r##"{"id": 1}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.paragraphStyle.delete: layer none; editor -; reads docState.textStyles,image.dpi,others
+    r("text.paragraphStyle.delete", r##"{"id": 1}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.paragraphStyle.rename: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
+    r("text.paragraphStyle.rename", r##"{"id": 1, "name": "Body"}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.paragraphStyle.set: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
+    r("text.paragraphStyle.set", r##"{"id": 1, "attrs": {"size": 20}}"##, "", &[("image", "docState.textStyles", false)]),
+    // text.paragraphStyle.apply: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
     r(
         "text.paragraphStyle.apply",
         r##"{"id": 1, "layer": "$T", "range": [0, 5]}"##,
         "selection",
-        &[("$T", "*", true), ("image", "docState.text_styles", false)],
+        &[("$T", "*", true), ("image", "docState.textStyles", false)],
     ),
-    // text.paragraphStyle.redefine: layer id-else-active; editor selected; reads docState.text_styles,image.dpi,image.mode,others
+    // text.paragraphStyle.redefine: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
-    r("text.paragraphStyle.redefine", r##"{"layer": "$T"}"##, "selection", &[("$T", "*", true), ("image", "docState.text_styles", false)]),
-    // text.paragraphStyle.clearOverride: layer id-else-active; editor selected; reads docState.text_styles,image.dpi,image.mode,others
+    r("text.paragraphStyle.redefine", r##"{"layer": "$T"}"##, "selection", &[("$T", "*", true), ("image", "docState.textStyles", false)]),
+    // text.paragraphStyle.clearOverride: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
-    r("text.paragraphStyle.clearOverride", r##"{"layer": "$T"}"##, "selection", &[("$T", "*", true), ("image", "docState.text_styles", false)]),
+    r("text.paragraphStyle.clearOverride", r##"{"layer": "$T"}"##, "selection", &[("$T", "*", true), ("image", "docState.textStyles", false)]),
     // text.insertText: layer id-else-active; editor -; reads T.content,image.dpi,image.mode
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
     r("text.insertText", r##"{"layer": "$T", "text": "!", "at": 2}"##, "active", &[("$T", "kind,name,data,text", false)]),
@@ -4233,7 +4233,7 @@ const ROWS: &[Row] = &[
         &[("$P", "clipped,kind", true)],
     ),
     // shape.presets.new: layer none; editor active,library; reads image.paths
-    r("shape.presets.new", r##"{"name": "Mine", "path": "Path 1"}"##, "", &[("image", "paths,docState.work_path", false)]),
+    r("shape.presets.new", r##"{"name": "Mine", "path": "Path 1"}"##, "", &[("image", "paths,docState.workPath", false)]),
     // shape.presets.edit: layer none; editor library; reads -
     r("shape.presets.edit", r##"{"action": "rename", "preset": "Cloud", "name": "Cloud 2"}"##, "", &[]),
     // shape.presets.reset: layer none; editor library; reads -
@@ -4325,14 +4325,14 @@ const ROWS: &[Row] = &[
     r("edit.transform.againCopy", r##"{}"##, "active,area", &[("$P", "*", true)]),
     // edit.assignProfile: layer none; editor prefs; reads image.mode
     // was held less: image not held
-    r("edit.assignProfile", r##"{"profile": "display-p3"}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("edit.assignProfile", r##"{"profile": "display-p3"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // edit.convertToProfile: layer none; editor prefs; reads image.mode,others
     // was held less: image not held
     r(
         "edit.convertToProfile",
         r##"{"profile": "srgb", "intent": "relative", "bpc": true}"##,
         "",
-        &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)],
+        &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)],
     ),
     // edit.stroke: layer id-else-active; editor area,colors; reads T.locks,T.pixels,image.size
     // was held less: $P not held; image not held
@@ -4417,21 +4417,21 @@ const ROWS: &[Row] = &[
     // was held less: $P not held
     r("edit.defineBrushPreset", r##"{"name": "Tip"}"##, "active,area", &[("$P", "*", true)]),
     // edit.defineCustomShape: layer none; editor active,library; reads image.paths
-    r("edit.defineCustomShape", r##"{"name": "Mine", "path": "Path 1"}"##, "", &[("image", "paths,docState.work_path", false)]),
+    r("edit.defineCustomShape", r##"{"name": "Mine", "path": "Path 1"}"##, "", &[("image", "paths,docState.workPath", false)]),
     // edit.findAndReplaceText: layer none; editor active; reads image.dpi,others
     // was held less: image not held
     r(
         "edit.findAndReplaceText",
         r##"{"find": "Title", "replace": "Heading"}"##,
         "",
-        &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // was held less: image not held
     r(
         "edit.findAndReplaceText",
         r##"{"find": "Title", "replace": "Heading", "action": "changeFind"}"##,
         "",
-        &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // edit.presets.presetManager: layer none; editor library; reads -
     r("edit.presets.presetManager", r##"{"action": "list"}"##, "", &[]),
@@ -4512,16 +4512,16 @@ const ROWS: &[Row] = &[
     r("channel.options", r##"{"channel": "Alpha 1", "opacity": 60, "color": "#0000ff"}"##, "", &[("image", "channels,~channelContents", false)]),
     r("channel.options", r##"{"channel": "quickMask", "opacity": 40}"##, "", &[("image", "channels,~channelContents", false)]),
     // channel.mergeSpot: layer none; editor channeltarget; reads composite,image.channels,image.mode
-    // was held less: image: depth,docState.global_light,docState.patterns,height,icc,layers,mode,width not held
+    // was held less: image: depth,docState.globalLight,docState.patterns,height,icc,layers,mode,width not held
     r(
         "channel.mergeSpot",
         r##"{"channel": "Spot Color 1"}"##,
         "",
-        &[("image", "channels,depth,docState.global_light,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     // channel.split: layer none; editor -; reads composite,image.channels,image.mode,image.size
     // was held less: image not held
-    r("channel.split", r##"{"closeOriginal": true}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("channel.split", r##"{"closeOriginal": true}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // channel.merge: layer none; editor -; reads -
     r("channel.merge", r##"{"mode": "rgb"}"##, "", &[]),
     // edit.definePattern: layer none; editor area,library; reads composite,image.mode
@@ -4610,16 +4610,16 @@ const ROWS: &[Row] = &[
     r("paint.setSymmetry", r##"{"mode": "vertical"}"##, "", &[]),
     // paint.symmetryFromPath: layer none; editor active; reads image.paths
     // was held less: $P not held
-    r("paint.symmetryFromPath", r##"{"name": "Path 1"}"##, "active", &[("$P", "*", true), ("image", "paths,docState.work_path", false)]),
+    r("paint.symmetryFromPath", r##"{"name": "Path 1"}"##, "active", &[("$P", "*", true), ("image", "paths,docState.workPath", false)]),
     // paint.symmetryDisable: layer none; editor tool; reads -
     r("paint.symmetryDisable", r##"{}"##, "", &[]),
     // color.profileMismatch: layer none; editor prefs; reads image.mode,others
     // was held less: image not held
-    r("color.profileMismatch", r##"{"action": "preserve"}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("color.profileMismatch", r##"{"action": "preserve"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // was held less: image not held
-    r("color.profileMismatch", r##"{"action": "convert"}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("color.profileMismatch", r##"{"action": "convert"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // was held less: image not held
-    r("color.profileMismatch", r##"{"action": "assignWorking"}"##, "", &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)]),
+    r("color.profileMismatch", r##"{"action": "assignWorking"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // paint.pencil: layer id-else-active; editor active,area,channeltarget,colors,library,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:colors; editor:area; image not held
     // was held more: $P: every field held, reads kind,locks,props.data,tiles; $P: position held
@@ -4638,7 +4638,7 @@ const ROWS: &[Row] = &[
         "active,area,colors",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // paint.colorReplacement: layer id-else-active; editor active,area,colors,tool; reads T.attr,T.locks,T.pixels,T.position
@@ -4729,7 +4729,7 @@ const ROWS: &[Row] = &[
         "active,area",
         &[
             ("$P2", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // paint.patternStamp: layer id-else-active; editor active,area,library,tool; reads T.locks,T.pixels,docState.patterns
@@ -4864,7 +4864,7 @@ const ROWS: &[Row] = &[
         "active,area,colors",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // was held less: $P not held; image: depth,height,mode,width,~inheritedLocks not held
@@ -4966,7 +4966,7 @@ const ROWS: &[Row] = &[
     r("view.clearGuides", r##"{}"##, "", &[("image", "guides", false)]),
     // file.scripts.deleteAllEmptyLayers: layer none; editor active; reads others
     // was held less: image not held
-    r("file.scripts.deleteAllEmptyLayers", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("file.scripts.deleteAllEmptyLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // file.revert: layer none; editor active; reads -
     r("file.revert", r##"{}"##, "", &[]),
     // file.openAs: layer none; editor prefs; reads -
@@ -4991,7 +4991,7 @@ const ROWS: &[Row] = &[
         "file.automate.conditionalModeChange",
         r##"{"from": ["rgb"], "to": "grayscale"}"##,
         "",
-        &[("image", "depth,docState.color_table,docState.duotone,icc,mode", false)],
+        &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)],
     ),
     // file.automate.batch: layer none; editor -; reads -
     r("file.automate.batch", r##"{"steps": [["image.invert", {}]], "input": ["/tmp/in/a.png"], "output": "/tmp/out"}"##, "", &[]),
@@ -5002,10 +5002,10 @@ const ROWS: &[Row] = &[
     r("file.scripts.loadFilesIntoStack", r##"{"paths": ["/tmp/a.png", "/tmp/b.png"], "createObjectLayer": true}"##, "", &[]),
     // file.scripts.flattenAllLayerEffects: layer none; editor -; reads image.mode,image.size,others
     // was held less: image not held
-    r("file.scripts.flattenAllLayerEffects", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("file.scripts.flattenAllLayerEffects", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // file.scripts.flattenAllMasks: layer none; editor -; reads image.mode,image.size,others
     // was held less: image not held
-    r("file.scripts.flattenAllMasks", r##"{}"##, "", &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)]),
+    r("file.scripts.flattenAllMasks", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // view.newGuideLayout: layer none; editor -; reads image.guides,image.size
     // was held less: image not held
     r("view.newGuideLayout", r##"{"columns": 4, "gutter": 10, "margin": 20}"##, "", &[("image", "height,width", false)]),
@@ -5024,7 +5024,7 @@ const ROWS: &[Row] = &[
         "file.automate.cropAndStraightenPhotos",
         r##"{}"##,
         "",
-        &[("image", "depth,docState.global_light,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // file.automate.lensCorrection: layer none; editor -; reads -
     r("file.automate.lensCorrection", r##"{"input": ["/tmp/a.jpg"], "output": "/tmp/out", "profile": "auto"}"##, "", &[]),

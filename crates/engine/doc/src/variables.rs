@@ -33,13 +33,15 @@ pub struct VariableDef {
     pub name: String,
     /// The layer this variable drives.
     pub layer: LayerId,
-    /// What it controls.
+    /// What it controls: its members (`kind`, and a pixel replacement's options) sit beside the
+    /// name and the layer.
+    #[serde(flatten)]
     pub kind: VarKind,
 }
 
 /// The aspect of a layer a variable controls (the three variable types).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum VarKind {
     /// Show or hide the layer.
     Visibility,

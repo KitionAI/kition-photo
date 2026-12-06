@@ -177,7 +177,7 @@ pub fn stored_fields(id: &str, params: &serde_json::Value) -> Vec<&'static str> 
                         || id == "path.export"
                         || param == "path" =>
                 {
-                    fields.push("docState.work_path");
+                    fields.push("docState.workPath");
                     "paths"
                 }
                 _ if id.starts_with("style.") => continue,

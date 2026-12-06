@@ -330,7 +330,7 @@ function Blending({ layer }: { layer: PhotoLayer }) {
 type ShapeInfo = {
   fill: unknown
   stroke: { width: number; fill: unknown; align: string } | null
-  live: { kind: string; rect?: number[]; radii?: number[]; sides?: number; star_ratio?: number; weight?: number } | null
+  live: { kind: string; rect?: number[]; radii?: number[]; sides?: number; starRatio?: number; weight?: number } | null
 }
 
 /**
@@ -408,7 +408,7 @@ function ShapeSections({ layer }: { layer: number }) {
           {live.kind === 'polygon' ? (
             <Row>
               <NumberField label={phrase('Sides')} value={live.sides ?? 5} min={3} max={100} onChange={(sides, final) => edit({ sides }, 'sides', final)} testId="photo-props-shape-sides" />
-              <NumberField label={phrase('Star ratio')} value={Math.round((live.star_ratio ?? 1) * 100)} min={1} max={100} unit="%" onChange={(ratio, final) => edit({ starRatio: ratio / 100 }, 'star', final)} testId="photo-props-shape-starRatio" />
+              <NumberField label={phrase('Star ratio')} value={Math.round((live.starRatio ?? 1) * 100)} min={1} max={100} unit="%" onChange={(ratio, final) => edit({ starRatio: ratio / 100 }, 'star', final)} testId="photo-props-shape-starRatio" />
             </Row>
           ) : null}
           {live.kind === 'line' ? (

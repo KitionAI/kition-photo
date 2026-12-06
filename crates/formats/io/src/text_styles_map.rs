@@ -34,7 +34,7 @@ pub fn import(doc: &mut Document) -> Vec<String> {
                     continue;
                 };
                 let mut attrs = diff_attrs(st, &sh.normal_char);
-                attrs.remove("postscript_name");
+                attrs.remove("postscriptName");
                 styles.character.push(CharacterStyleDef { id, name: name.clone(), attrs });
                 char_ids.insert(name.clone(), id);
                 id
@@ -51,7 +51,7 @@ pub fn import(doc: &mut Document) -> Vec<String> {
                     continue;
                 };
                 let mut char_attrs = cs.as_ref().map(|c| diff_attrs(c, &sh.normal_char)).unwrap_or_default();
-                char_attrs.remove("postscript_name");
+                char_attrs.remove("postscriptName");
                 styles.paragraph.push(ParagraphStyleDef { id, name: name.clone(), para_attrs: diff_attrs(p, &sh.normal_para), char_attrs });
                 para_ids.insert(name.clone(), id);
                 id

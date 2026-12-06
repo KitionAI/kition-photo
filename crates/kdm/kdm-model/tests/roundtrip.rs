@@ -102,9 +102,9 @@ fn enum_fields_list_the_engine_values() {
 
     let schema = PhotoModel::schema();
     for (ty, field, engine) in [
-        ("Image", "mode", names(modes.iter().map(|m| serde_json::to_value(m).unwrap()).collect())),
-        ("Image", "depth", names(SampleType::ALL.iter().map(|d| serde_json::to_value(d).unwrap()).collect())),
-        ("Layer", "blend", names(blends.iter().map(|b| serde_json::to_value(b).unwrap()).collect())),
+        ("Image", "mode", names(modes.iter().map(|m| kition_photo_doc::stored::to_value(m).unwrap()).collect())),
+        ("Image", "depth", names(SampleType::ALL.iter().map(|d| kition_photo_doc::stored::to_value(d).unwrap()).collect())),
+        ("Layer", "blend", names(blends.iter().map(|b| kition_photo_doc::stored::to_value(b).unwrap()).collect())),
     ] {
         let def = schema.field(ty, field).unwrap();
         assert_eq!(def.kind, FieldKind::Enum, "{ty}.{field}");

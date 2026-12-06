@@ -134,7 +134,8 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
             }
         }
         LayerContent::Adjustment(a) => {
-            v["adjustment"] = serde_json::to_value(a).unwrap_or(Value::Null);
+            // In the stored form (`kition_photo_doc::stored`): `{"kind":"curves",…}`.
+            v["adjustment"] = kition_photo_doc::stored::to_value(a).unwrap_or(Value::Null);
             // The kind and its settings as `layer.setAdjustment` takes them (the Properties panel's fields).
             v["adjustmentKind"] = json!(crate::commands::adjustment_kind(a));
             v["adjustmentParams"] = crate::adjust_params::to_params(a);

@@ -11,7 +11,7 @@
 //!
 //! **Premises** ([`premises`]), for the families whose code was read:
 //! - `layer.setProps`: the fields it sets (`name`, `visible`, `opacity`, `fillOpacity`, `blend`,
-//!   `clipped`, `locks`, `extra.excluded_channels`, `mask.props.density`, `mask.props.feather`), no
+//!   `clipped`, `locks`, `extra.excludedChannels`, `mask.props.density`, `mask.props.feather`), no
 //!   position.
 //! - pixel writes in an area of one layer (`edit.fill` and `edit.delete` on the layer's pixels,
 //!   `paint.stroke`, `eraser.stroke`, the per-pixel `image.adjustments.*`): the layer's `kind`,
@@ -249,7 +249,7 @@ fn rested_image(under: &mut Under, command: &str, params: &Value) {
 }
 
 fn composite(under: &mut Under) {
-    image_fields(under, ["layers", "width", "height", "mode", "depth", "icc", "patterns", "docState.global_light"]);
+    image_fields(under, ["layers", "width", "height", "mode", "depth", "icc", "patterns", "docState.globalLight"]);
 }
 
 fn active_document(doc: &PhotoDocument, selector: &Value) -> bool {
@@ -412,7 +412,7 @@ fn inputs(doc: &PhotoDocument, under: &mut Under, command: &str, params: &Value)
         }
     }
     if command.starts_with("text.characterStyle.") || command.starts_with("text.paragraphStyle.") {
-        image_fields(under, ["docState.text_styles"]);
+        image_fields(under, ["docState.textStyles"]);
     }
     if command.starts_with("layerComp.") {
         // Which comp was applied last, and the Last Document State, are each person's own.
@@ -490,7 +490,7 @@ fn premises(doc: &PhotoDocument, command: &str, params: &Value, id: LayerId) -> 
                 ("clipped", "clipped"),
                 ("locked", "locks"),
                 ("locks", "locks"),
-                ("channels", "extra.excluded_channels"),
+                ("channels", "extra.excludedChannels"),
                 ("maskDensity", "mask.props.density"),
                 ("maskFeather", "mask.props.feather"),
             ] {

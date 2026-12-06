@@ -229,6 +229,7 @@ schema says which.
 | `kind` | `process`, `global`, `spot` | `swatch.add` |
 | `kind` | `brushes`, `customShapes`, `patterns` | `edit.presets.presetManager` |
 | `kind` | `image`, `noImage`, `table` | `slice.set` |
+| `kind` | `visibility`, `textReplacement`, `pixelReplacement` | `image.variables.define` |
 | `layout` | `auto`, `perspective`, `cylindrical`, `spherical`, `collage`, `reposition` | `file.automate.photomerge` |
 | `lightType` | `spot`, `point`, `infinite` | `filter.render.lightingEffects` |
 | `mode` | `replace`, `add`, `subtract`, `intersect` | `path.toSelection`, `select.colorRange`, `select.focusArea`, `select.lasso` and 6 more |
@@ -272,7 +273,6 @@ schema says which.
 | `type` | `blocks`, `pyramids` | `filter.stylize.extrude` |
 | `type` | `smart`, `createTexture`, `proximityMatch` | `paint.spotHealing` |
 | `type` | `duotone`, `monotone`, `tritone`, `quadtone` | `image.mode.duotone` |
-| `type` | `visibility`, `textReplacement`, `pixelReplacement` | `image.variables.define` |
 | `unit` | `px`, `in`, `cm`, `mm`, `pt`, `pica` | `file.presets.save` |
 | `units` | `inches`, `cm`, `mm`, `pixels` | `file.automate.contactSheetII` |
 | `vignetteStyle` | `highlightPriority`, `colorPriority`, `paintOverlay` | `filter.rawDevelop` |

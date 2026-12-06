@@ -567,8 +567,8 @@ mod tests {
         headless.command_run("file.new", serde_json::json!({"width": 8, "height": 8})).unwrap();
         let layer = headless.command_run("layer.new.layer", serde_json::json!({})).unwrap()["layer"].clone();
         let defs = [
-            serde_json::json!({"name": "shown", "layer": layer, "type": "visibility"}),
-            serde_json::json!({"name": "photo", "layer": layer, "type": "pixelReplacement"}),
+            serde_json::json!({"name": "shown", "layer": layer, "kind": "visibility"}),
+            serde_json::json!({"name": "photo", "layer": layer, "kind": "pixelReplacement"}),
         ];
         headless.command_run("image.variables.define", serde_json::json!({"defs": defs})).unwrap();
         let sets = serde_json::json!({"dataSets": [

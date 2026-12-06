@@ -136,23 +136,23 @@ fn touched<T: serde::Serialize + Default + Clone>(perturbed: T, apply: impl Fn(&
     let (mut a, mut b) = (T::default(), perturbed);
     apply(&mut a);
     apply(&mut b);
-    let obj = |x: &T| match serde_json::to_value(x) {
+    let obj = |x: &T| match kition_photo_doc::stored::to_value(x) {
         Ok(Value::Object(m)) => m,
         _ => Map::new(),
     };
     let all_b = obj(&b);
-    obj(&a).into_iter().filter(|(k, v)| k != "style_sheet" && all_b.get(k) == Some(v)).collect()
+    obj(&a).into_iter().filter(|(k, v)| k != "styleSheet" && all_b.get(k) == Some(v)).collect()
 }
 
 /// Splits `attrs` into character and paragraph attribute sets. Keys may be model field names
-/// (`size_pt`, `align`: values as in `text.info`) or the Character/Paragraph panel keys of
+/// (`sizePt`, `align`: values as in `text.info`) or the Character/Paragraph panel keys of
 /// `text.setStyle` (`size`, `font`, `align`, …).
 fn parse_attrs(cmd: &str, v: &Value) -> Result<(StyleAttrs, StyleAttrs)> {
     let Some(obj) = v.as_object() else {
         return if v.is_null() { Ok((Map::new(), Map::new())) } else { Err(bad(cmd, "`attrs` must be an object")) };
     };
-    let char_keys: HashSet<String> = ts::char_attrs(&CharStyle::default()).keys().cloned().collect();
-    let para_keys: HashSet<String> = ts::para_attrs(&ParagraphStyle::default()).keys().cloned().collect();
+    let char_keys: HashSet<String> = kition_photo_doc::stored::members::<CharStyle>().into_iter().collect();
+    let para_keys: HashSet<String> = kition_photo_doc::stored::members::<ParagraphStyle>().into_iter().collect();
     let (mut c, mut pa, mut friendly) = (Map::new(), Map::new(), Map::new());
     for (k, x) in obj {
         // Names shared by the model and the panels (`color`, `align`, `caps`, …) are read as
@@ -679,7 +679,7 @@ macro_rules! target_doc {
 }
 macro_rules! attrs_doc {
     () => {
-        r##""attrs":{model fields as in text.info ("size_pt":36,"font_family":"Inter","align":"Center",…) or Character/Paragraph panel keys as in text.setStyle ("size":36,"font":"Inter","color":"#rrggbb","align":"center",…)}"##
+        r##""attrs":{model fields as in text.info ("sizePt":36,"fontFamily":"Inter","align":"center",…) or Character/Paragraph panel keys as in text.setStyle ("size":36,"font":"Inter","color":"#rrggbb","align":"center",…)}"##
     };
 }
 

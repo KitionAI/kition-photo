@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use kition_kit::kdm::{KdmError, NodeRef, ObjectId, Tx};
 use kition_kit::session::{BlobSink, IdMap};
-use kition_photo_doc::{Document, Layer, LayerContent, LayerId, MAX_GROUP_DEPTH};
+use kition_photo_doc::{Document, Layer, LayerContent, LayerId, MAX_GROUP_DEPTH, stored};
 use serde_json::{Map, Value, json};
 
 use crate::lists::{self, Items};
@@ -23,13 +23,13 @@ fn fields(value: Value) -> Map<String, Value> {
 }
 
 fn mode_str(mode: kition_photo_doc::ColorMode) -> KdmResult<String> {
-    serde_json::to_value(mode)
+    stored::to_value(&mode)
         .map_err(kdm_err)
         .and_then(|v| v.as_str().map(str::to_owned).ok_or_else(|| KdmError::Engine("mode did not serialize to a string".into())))
 }
 
 fn depth_str(depth: kition_photo_doc::SampleType) -> KdmResult<String> {
-    serde_json::to_value(depth)
+    stored::to_value(&depth)
         .map_err(kdm_err)
         .and_then(|v| v.as_str().map(str::to_owned).ok_or_else(|| KdmError::Engine("depth did not serialize to a string".into())))
 }
@@ -114,13 +114,13 @@ fn write_layer(tx: &mut Tx<'_>, layer: &Layer, blobs: &mut Sink<'_>) -> KdmResul
         None => None,
     };
     let (width, height) = canvas_size(tx)?;
-    let extra = serde_json::to_value(LayerExtra::from_layer(layer, width, height, blobs)?).map_err(kdm_err)?;
-    let settings = serde_json::to_value(StyleSettings::of(&layer.effects, blobs)).map_err(kdm_err)?;
+    let extra = stored::to_value(&LayerExtra::from_layer(layer, width, height, blobs)?).map_err(kdm_err)?;
+    let settings = stored::to_value(&StyleSettings::of(&layer.effects, blobs)).map_err(kdm_err)?;
     let layer_fields = fields(json!({
         "name": crate::stored_name(layer),
         "visible": layer.visible,
-        "locks": serde_json::to_value(layer.locks).map_err(kdm_err)?,
-        "blend": serde_json::to_value(layer.blend).map_err(kdm_err)?,
+        "locks": stored::to_value(&layer.locks).map_err(kdm_err)?,
+        "blend": stored::to_value(&layer.blend).map_err(kdm_err)?,
         "opacity": layer.opacity,
         "fillOpacity": layer.fill_opacity,
         "clipped": layer.clipped,
@@ -155,14 +155,14 @@ impl Items for Styles {
     type Item = kition_photo_doc::Effect;
 
     fn create(&mut self, tx: &mut Tx<'_>, effect: &Self::Item) -> KdmResult<ObjectId> {
-        tx.create("Style", fields(json!({ "effect": serde_json::to_value(effect).map_err(kdm_err)? })))
+        tx.create("Style", fields(json!({ "effect": stored::to_value(effect).map_err(kdm_err)? })))
     }
 
     fn update(&mut self, tx: &mut Tx<'_>, object: &ObjectId, before: &Self::Item, after: &Self::Item) -> KdmResult<bool> {
         if before == after {
             return Ok(false);
         }
-        tx.set(object, "effect", serde_json::to_value(after).map_err(kdm_err)?)?;
+        tx.set(object, "effect", stored::to_value(after).map_err(kdm_err)?)?;
         Ok(true)
     }
 }
@@ -200,8 +200,8 @@ impl Items for Frames<'_, '_> {
     fn update(&mut self, tx: &mut Tx<'_>, object: &ObjectId, before: &Self::Item, after: &Self::Item) -> KdmResult<bool> {
         let mut wrote = false;
         let (old, new) = (SurfaceMeta::for_frame(before), SurfaceMeta::for_frame(after));
-        if serde_json::to_value(&old).map_err(kdm_err)? != serde_json::to_value(&new).map_err(kdm_err)? {
-            tx.set(object, "props", serde_json::to_value(new).map_err(kdm_err)?)?;
+        if stored::to_value(&old).map_err(kdm_err)? != stored::to_value(&new).map_err(kdm_err)? {
+            tx.set(object, "props", stored::to_value(&new).map_err(kdm_err)?)?;
             wrote = true;
         }
         wrote |= tiles::write_diff(tx, object, before, after, self.blobs)?;
@@ -223,7 +223,7 @@ fn write_frames(
 }
 
 fn write_surface(tx: &mut Tx<'_>, meta: &SurfaceMeta, surface: &kition_photo_doc::Surface, blobs: &mut Sink<'_>) -> KdmResult<ObjectId> {
-    let id = tx.create("Surface", fields(json!({ "props": serde_json::to_value(meta).map_err(kdm_err)? })))?;
+    let id = tx.create("Surface", fields(json!({ "props": stored::to_value(meta).map_err(kdm_err)? })))?;
     tiles::write_all(tx, &id, surface, blobs)?;
     Ok(id)
 }
@@ -479,11 +479,11 @@ fn diff_layer(tx: &mut Tx<'_>, object: &ObjectId, before: &Layer, after: &Layer,
     wrote |= set_if_changed(tx, object, "name", json!(crate::stored_name(before)), json!(crate::stored_name(after)))?;
     wrote |= set_if_changed(tx, object, "visible", json!(before.visible), json!(after.visible))?;
     if before.locks != after.locks {
-        tx.set(object, "locks", serde_json::to_value(after.locks).map_err(kdm_err)?)?;
+        tx.set(object, "locks", stored::to_value(&after.locks).map_err(kdm_err)?)?;
         wrote = true;
     }
     if before.blend != after.blend {
-        tx.set(object, "blend", serde_json::to_value(after.blend).map_err(kdm_err)?)?;
+        tx.set(object, "blend", stored::to_value(&after.blend).map_err(kdm_err)?)?;
         wrote = true;
     }
     wrote |= set_if_changed(tx, object, "opacity", json!(before.opacity), json!(after.opacity))?;
@@ -505,8 +505,8 @@ fn diff_layer(tx: &mut Tx<'_>, object: &ObjectId, before: &Layer, after: &Layer,
     }
     if !extra_fields_equal(before, after) {
         let (width, height) = canvas_size(tx)?;
-        let old = serde_json::to_value(LayerExtra::from_layer(before, width, height, blobs)?).map_err(kdm_err)?;
-        let new = serde_json::to_value(LayerExtra::from_layer(after, width, height, blobs)?).map_err(kdm_err)?;
+        let old = stored::to_value(&LayerExtra::from_layer(before, width, height, blobs)?).map_err(kdm_err)?;
+        let new = stored::to_value(&LayerExtra::from_layer(after, width, height, blobs)?).map_err(kdm_err)?;
         if old != new {
             tx.set(object, "extra", new)?;
             wrote = true;
@@ -515,8 +515,8 @@ fn diff_layer(tx: &mut Tx<'_>, object: &ObjectId, before: &Layer, after: &Layer,
     wrote |= write_frames(tx, object, frames_of(before), frames_of(after), blobs)?;
 
     if before.effects != after.effects {
-        let old = serde_json::to_value(StyleSettings::of(&before.effects, blobs)).map_err(kdm_err)?;
-        let new = serde_json::to_value(StyleSettings::of(&after.effects, blobs)).map_err(kdm_err)?;
+        let old = stored::to_value(&StyleSettings::of(&before.effects, blobs)).map_err(kdm_err)?;
+        let new = stored::to_value(&StyleSettings::of(&after.effects, blobs)).map_err(kdm_err)?;
         if old != new {
             tx.set(object, "styleSettings", new)?;
             wrote = true;
@@ -637,7 +637,7 @@ fn diff_mask(
                 || before_mask.density != after_mask.density
                 || before_mask.feather != after_mask.feather
             {
-                tx.set(&surface, "props", serde_json::to_value(SurfaceMeta::for_mask(after_mask)).map_err(kdm_err)?)?;
+                tx.set(&surface, "props", stored::to_value(&SurfaceMeta::for_mask(after_mask)).map_err(kdm_err)?)?;
                 wrote = true;
             }
             wrote |= tiles::write_diff(tx, &surface, &before_mask.surface, &after_mask.surface, blobs)?;

@@ -13,7 +13,7 @@ use kition_photo_doc::text::{
     AntiAlias, Caps, CharStyle, FontFeature, FontVariation, Kerning, Orientation, ParagraphRun, ParagraphStyle, TextAlign, TextDirection, TextRun,
     TextShape,
 };
-use kition_photo_doc::{Affine, Document, Layer, LayerContent, LayerId, TextLayer};
+use kition_photo_doc::{Affine, Document, Layer, LayerContent, LayerId, TextLayer, stored};
 use serde_json::{Value, json};
 
 use crate::commands::CommandSpec;
@@ -504,7 +504,8 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
         .char_runs()
         .into_iter()
         .map(|r| {
-            let v = json!({ "start": char_at(text, at), "end": char_at(text, at + r.len), "style": r.style });
+            let v =
+                json!({ "start": char_at(text, at), "end": char_at(text, at + r.len), "style": stored::to_value(&r.style).unwrap_or(Value::Null) });
             at += r.len;
             v
         })
@@ -522,7 +523,7 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
         .into_iter()
         .map(|range| {
             let run = starts.iter().rposition(|&s| s <= range.start).and_then(|i| para_runs.get(i));
-            json!({ "start": char_at(text, range.start), "end": char_at(text, range.end), "style": run.map(|r| &r.style) })
+            json!({ "start": char_at(text, range.start), "end": char_at(text, range.end), "style": run.map(|r| stored::to_value(&r.style).unwrap_or(Value::Null)) })
         })
         .collect();
     let layout = kition_photo_text::shared().lock().unwrap_or_else(|e| e.into_inner()).layout(t, d.doc.resolution_dpi);
@@ -535,11 +536,12 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
     Ok(json!({
         "layer": id.0,
         "text": text,
-        "shape": t.shape,
+        // In the stored form (`kition_photo_doc::stored`), as the document holds them.
+        "shape": stored::to_value(&t.shape).unwrap_or(Value::Null),
         "transform": t.transform.m,
-        "antialias": t.antialias,
-        "orientation": t.orientation,
-        "warp": t.warp,
+        "antialias": stored::to_value(&t.antialias).unwrap_or(Value::Null),
+        "orientation": stored::to_value(&t.orientation).unwrap_or(Value::Null),
+        "warp": t.warp.as_ref().map(|warp| stored::to_value(warp).unwrap_or(Value::Null)),
         "runs": runs,
         "paragraphs": paragraphs,
         "lines": lines,
@@ -1059,7 +1061,7 @@ mod tests {
         let b0 = lines[0]["baseline"].as_f64().unwrap();
         let b1 = lines[1]["baseline"].as_f64().unwrap();
         assert!((b1 - b0 - 20.0).abs() < 1e-3, "explicit leading {b0} {b1}");
-        assert_eq!(info["paragraphs"][0]["style"]["align"], "Center");
+        assert_eq!(info["paragraphs"][0]["style"]["align"], "center");
         let t = text_layer(&s, id);
         assert!(matches!(t.shape, TextShape::Box { width, .. } if width == 80.0));
         // Pixels stay inside the box horizontally.

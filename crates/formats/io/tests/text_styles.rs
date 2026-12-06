@@ -56,10 +56,10 @@ fn named_styles_round_trip_through_psd() {
     let st = &back.text_styles;
     assert_eq!(st.character.len(), 1);
     assert_eq!(st.character[0].name, "Loud");
-    assert_eq!(st.character[0].attrs.get("size_pt").and_then(|v| v.as_f64()), Some(30.0));
+    assert_eq!(st.character[0].attrs.get("sizePt").and_then(|v| v.as_f64()), Some(30.0));
     assert_eq!(st.character[0].attrs.get("underline").and_then(|v| v.as_bool()), Some(true));
     assert_eq!(st.paragraph[0].name, "Middle");
-    assert_eq!(st.paragraph[0].para_attrs.get("align").and_then(|v| v.as_str()), Some("Center"));
+    assert_eq!(st.paragraph[0].para_attrs.get("align").and_then(|v| v.as_str()), Some("center"));
     let t = text(&back);
     let runs = t.char_runs();
     assert_eq!(runs[0].style.style_sheet, None);

@@ -20,7 +20,7 @@ fn created_layer_has_stored_id_and_defaults_before_the_receipt() {
             .batch(
                 &mut doc,
                 &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
-                    "name":"New", "kind":"raster", "visible":true, "blend":"Normal", "opacity":1, "fillOpacity":1, "clipped":false
+                    "name":"New", "kind":"raster", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
                 }}]}),
                 false,
             )
@@ -126,7 +126,7 @@ fn incomplete_non_raster_creation_refuses_before_commit() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
-            "name":"Shape", "kind":"shape", "visible":true, "blend":"Normal", "opacity":1, "fillOpacity":1, "clipped":false
+            "name":"Shape", "kind":"shape", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
         }}]}),
         false,
     );
@@ -142,7 +142,7 @@ fn creation_under_a_non_group_refuses_before_commit() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","parent":"1","fields":{
-            "name":"Child", "kind":"raster", "visible":true, "blend":"Normal", "opacity":1, "fillOpacity":1, "clipped":false
+            "name":"Child", "kind":"raster", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
         }}]}),
         false,
     );
@@ -158,7 +158,7 @@ fn malformed_group_props_refuse_without_panicking() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
-            "name":"Group", "kind":"group", "visible":true, "blend":"PassThrough", "opacity":1, "fillOpacity":1, "clipped":false,"data":2
+            "name":"Group", "kind":"group", "visible":true, "blend":"passThrough", "opacity":1, "fillOpacity":1, "clipped":false,"data":2
         }}]}),
         false,
     );
@@ -174,7 +174,7 @@ fn unplaced_layer_creation_refuses_instead_of_disappearing_on_save() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","fields":{
-            "name":"Unplaced", "kind":"raster", "visible":true, "blend":"Normal", "opacity":1, "fillOpacity":1, "clipped":false
+            "name":"Unplaced", "kind":"raster", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
         }}]}),
         false,
     );
@@ -208,8 +208,8 @@ fn nested_vector_mask_and_effect_limits_refuse_atomically() {
     // The layer's effects are its `styles`, one `Style` object each.
     let style = exchange.replica(&mut doc).unwrap().objects_of_type("Style").pop().unwrap().to_string();
     for (target, field, value) in [
-        ("1".to_owned(), "extra.vector_mask.density", json!(2)),
-        ("1".to_owned(), "extra.vector_mask.feather", json!(-1)),
+        ("1".to_owned(), "extra.vectorMask.density", json!(2)),
+        ("1".to_owned(), "extra.vectorMask.feather", json!(-1)),
         (style, "effect.DropShadow.common.opacity", json!(2)),
     ] {
         let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
@@ -230,7 +230,7 @@ fn json_mask_values_are_quantized_before_the_receipt() {
             .batch(
                 &mut doc,
                 &json!({"ops":[
-                    {"op":"set","target":"1","field":"extra.vector_mask.density","value":0.37123456},
+                    {"op":"set","target":"1","field":"extra.vectorMask.density","value":0.37123456},
                     {"op":"set","target":"1","field":"mask.props.density","value":0.37123456},
                     {"op":"set","target":"1","field":"mask.props.feather","value":0.123456789}
                 ]}),
@@ -240,7 +240,7 @@ fn json_mask_values_are_quantized_before_the_receipt() {
         let replica = exchange.replica(&mut doc).unwrap();
         let layer = replica.objects_of_type("Layer").pop().unwrap();
         let extra = replica.get(&layer, "extra").unwrap();
-        let density = extra.pointer("/vector_mask/density").unwrap().as_f64().unwrap();
+        let density = extra.pointer("/vectorMask/density").unwrap().as_f64().unwrap();
         assert_eq!(density, f64::from(density as f32), "the receipt must say the f32 the engine holds");
         let diff = saved_diff(&mut doc, &mut exchange, name);
         for list in ["created", "changed", "moved", "deleted"] {

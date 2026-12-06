@@ -18,6 +18,7 @@ pub mod effects;
 pub mod mode;
 pub mod pattern;
 pub mod slices;
+pub mod stored;
 pub mod text;
 pub mod text_styles;
 pub mod variables;

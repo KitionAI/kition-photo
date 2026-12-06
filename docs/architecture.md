@@ -385,6 +385,60 @@ psd/src/
 - **PSD is the interchange format,** and `.kphoto` is the lossless native one. A new image is a PSD (`kit.json` `creates` lists `.psd` first; New Image… in the editor writes one too), and its first save carries the document's identity (the `kDId` block). The `.kphoto` is for an explicit choice (the second `creates` entry, File › Save as Kition Image…) and for Kition One. An image opened from a PSD or PSB is saved in that format, and the editor never asks to convert it; File › Save as Kition Image… writes a `.kphoto` beside it and the host opens it in the same tab (`host/open`, `placement: tab`), and with a `.kphoto` open File › Export as PSD… writes a PSD beside it and stays (`bytesAs`, `web/src/io/copyFormat.ts`).
 - **A PSD carries the document's identity** in Kition's private global block `kDId` (`{"docId": …}`, `crates/engine/engine/src/kdm_bridge.rs` `DOC_ID_BLOCK`), apart from `kRId`'s keys, which another program's rewrite invalidates: it is written on every PSD save and read on open, so the replica made for the file takes that `docId`; the block is never part of the image's content. It lasts as long as the program that last saved the file kept private blocks. A second copy of the same document opened beside it gets a new identity.
 
+### 9.1 Stored values
+
+What a document's content holds follows kition-sdk's `KitModel` M28 to M30, and it is the same
+JSON that commands take and answer where they name the value, that `inspect` and `text.info`
+report and the editor reads (one value, one JSON form). The engine's Rust types keep their own
+serde shapes; `kition_photo_doc::stored` (`to_value`, `from_value`) writes and reads any of them in
+the stored form, and `crates/kdm/kdm-model` writes every register through it. The `.psd` and other
+codecs read and write the Rust values, so their output does not follow from this JSON.
+
+- **Form.** Member names are lower camel case (`fillOpacity`, `sizePt`, `vectorMask`,
+  `excludedChannels`, `globalLight`); words are lower camel case (`"passThrough"`, `"linearDodge"`,
+  `"rgb"`, `"u8"`, `"justifyCenter"`, `"allCaps"`). A value of several shapes names its shape by
+  `kind`: an adjustment (`{"kind":"curves",…}`, `{"kind":"invert"}`), a fill (`{"kind":"solid",
+  "mode":"rgb","c":[…],"alpha":1}`), an effect (`{"kind":"dropShadow",…}`), an effect's paint and
+  contour, a text frame (`{"kind":"point"}`, `{"kind":"box","x":…}`), a live shape, an object
+  layer's source (`{"kind":"embedded","fileName":…,"contents":<asset reference>}`,
+  `{"kind":"linked","path":…}`), a video layer's source, an artboard's background, a variable
+  (`{"name":…,"layer":…,"kind":"pixelReplacement","method":"asIs",…}`, the form
+  `image.variables.define` takes) and a data set's value. A newtype variant's members sit beside
+  `kind`, or in `value` when they are not an object. No `null` is written: an unset member is
+  left out, an unset register is not in the content, and a reader takes a missing member as unset.
+  The `docState` parts are `xmp`, `exif`, `text`, `psdResourcesKept`, `psdGlobalBlocksKept`,
+  `globalLight`, `workPath`, `clippingPath`, `colorTable`, `duotone`, `measurement`,
+  `textStyles`, `slices`, `variables` and `timeline` (the lease scopes `state:<image>:<part>` name
+  them so). A type style's attribute set is keyed by the stored names of the character and
+  paragraph style (`{"sizePt":40,"underline":true}`), as `text.characterStyle.*` and
+  `text.paragraphStyle.*` take it.
+- **Kept members.** What only lets a `.psd` be written back unchanged is a kept member: written
+  only when there is something to keep, never read by an editor or an agent, its content the other
+  format's own data. They are `psdKept` (a type, shape or object layer's raw descriptor, a layer
+  style's `lfx2`, a saved path's path record, the type styles' style sheets, duotone colour-mode
+  data, an adjustment this build cannot evaluate), `psdBlocksKept` (a layer's unknown blocks,
+  `[{"key":<hex>,"data":<asset reference>}]`), `psdResourcesKept` (`[{"id","name","data"}]`) and
+  `psdGlobalBlocksKept` (`[{"signature","key","data"}]`).
+- **Assets.** Every byte the image names is an asset reference (`KitModel` M30,
+  `{"asset":"kition-asset:<sha256>","mime","size"}`): each tile (`application/x-kition-photo-tile+zstd`),
+  the ICC profile, EXIF, an embedded object layer's contents and every kept member's bytes
+  (`application/octet-stream`). No byte array is stored in a value.
+
+Units:
+
+| Value | Unit |
+| --- | --- |
+| A position or a size on the image (the canvas, a layer's tiles and bounds, a guide, a path's knots, a transform's translation, a text box, an artboard, a slice, an effect's distance, size and choke, a mask's feather) | pixels of the image, this kit's domain unit (M29) |
+| The resolution (`Image.dpi`) | pixels per inch |
+| A text size, leading, baseline shift, indent and paragraph spacing (`sizePt`, `leadingPt`, `baselineShiftPt`, `startIndentPt`, …) | points |
+| Tracking and manual kerning (`tracking`, `kern`) | 1/1000 em, the type convention every font metric uses |
+| An angle (an effect's light, the global light and its altitude, a gradient, a pattern's rotation) | degrees, counter-clockwise from 3 o'clock: the direction a light comes from as the image's own dials and the `.psd` give it; turning it clockwise would change every command and dialog that sets it |
+| An opacity, a fill opacity, a mask's or a vector mask's density, a spot channel's solidity, an effect's spread, choke, noise, jitter and range, a gradient's stop positions and scale, a type run's horizontal and vertical scale, auto leading (a multiple of the size) | a fraction, 1 being 100 % |
+| A colour's components and alpha | fractions of the colour model's range |
+| An adjustment's settings (brightness, contrast, saturation, vibrance, selective colour, …), a warp's bend and distortions | the adjustment's and the warp's own scales (percentages, levels), as commands, dialogs and the `.psd` give them: they are parameters of a named operation, not ratios of the image |
+| A Blend If slider, an indexed colour table entry | 0 to 255, the 8-bit levels the sliders and the table are defined in |
+| A video layer's and the timeline's rate and length | frames per second, frames |
+
 ---
 
 ## 10. Algorithms (`algo`, `paint`, `text`, `vector`)

@@ -219,12 +219,12 @@ fn reading(row: &Row, p: &Value, objects: &BTreeMap<String, Value>) -> Holds {
         }
         _ if row.command.starts_with("layer.vectorMask.") => {
             for id in out.clone().keys().filter(|id| id.as_str() != "image") {
-                replace(&mut out, id, "extra", "extra.vector_mask");
+                replace(&mut out, id, "extra", "extra.vectorMask");
             }
         }
         "layer.linkLayers" => {
             for id in out.clone().keys() {
-                replace(&mut out, id, "extra", "extra.link_group");
+                replace(&mut out, id, "extra", "extra.linkGroup");
             }
             add(&mut out, "image", "~linkGroups");
         }

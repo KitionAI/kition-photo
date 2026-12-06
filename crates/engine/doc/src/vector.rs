@@ -274,7 +274,7 @@ impl Default for ShapeStroke {
 
 /// Parametric ("live") shape the path was generated from, kept for re-editing (Properties panel).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum LiveShape {
     /// Rectangle `[x, y, w, h]` with corner radii `[tl, tr, br, bl]` (all zero = sharp).
     Rect {

@@ -74,8 +74,8 @@ export type TypeInfo = {
   transform: number[]
   orientation: string
   shape: unknown
-  runs: { start: number; end: number; style: { size_pt: number; leading_pt?: number | null } }[]
-  paragraphs: { start: number; end: number; style: { auto_leading?: number } }[]
+  runs: { start: number; end: number; style: { sizePt: number; leadingPt?: number } }[]
+  paragraphs: { start: number; end: number; style: { autoLeading?: number } }[]
   pxPerPt?: number
 }
 
@@ -578,7 +578,7 @@ export class TypeSession {
   private frame(s: State): { m: Affine; vertical: boolean } {
     const t = s.info.transform
     const m = (Array.isArray(t) && t.length === 6 ? t : [1, 0, 0, 1, 0, 0]) as unknown as Affine
-    return { m, vertical: s.info.orientation === 'Vertical' }
+    return { m, vertical: s.info.orientation === 'vertical' }
   }
 
   /** The line height of the last line (for the caret on the new line Enter makes). */
@@ -586,9 +586,9 @@ export class TypeSession {
     const lines = s.info.lines
     if (lines.length >= 2) return lines[lines.length - 1].baseline - lines[lines.length - 2].baseline
     const run = s.info.runs[s.info.runs.length - 1]?.style
-    const auto = s.info.paragraphs[s.info.paragraphs.length - 1]?.style.auto_leading ?? AUTO_LEADING
-    const size = run?.size_pt ?? 12
-    return (run?.leading_pt ?? size * auto) * (s.info.pxPerPt ?? 1)
+    const auto = s.info.paragraphs[s.info.paragraphs.length - 1]?.style.autoLeading ?? AUTO_LEADING
+    const size = run?.sizePt ?? 12
+    return (run?.leadingPt ?? size * auto) * (s.info.pxPerPt ?? 1)
   }
 
   /** Recomputes what the canvas draws from the engine's caret and lines. */
@@ -609,7 +609,7 @@ export class TypeSession {
       const seg = segments.get(index)
       return seg ? docToLine(m, vertical, seg[0].x, seg[0].y).x : 0
     }
-    const size = (s.info.runs[0]?.style.size_pt ?? 12) * (s.info.pxPerPt ?? 1)
+    const size = (s.info.runs[0]?.style.sizePt ?? 12) * (s.info.pxPerPt ?? 1)
     const selection = rangeQuads(s.text, s.info.lines, [a, b], caretX, m, vertical, size * 0.3)
     const composition = s.composing ? rangeQuads(s.text, s.info.lines, [s.composing.start, s.composing.start + s.composing.length], caretX, m, vertical, 0) : []
     let caret: readonly [Point, Point] | null = a === b ? (segments.get(a) ?? null) : null

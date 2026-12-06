@@ -48,7 +48,7 @@ export function PhotoCollaboration({ info, views, editing }: { info: PhotoInfo |
       const layout = await query<TypeInfo>('text.info', {layer: layer.local})
       const right = await segment(end)
       if (!layout || !right.length) return []
-      const matrix = layout.transform as unknown as Affine, vertical = layout.orientation === 'Vertical'
+      const matrix = layout.transform as unknown as Affine, vertical = layout.orientation === 'vertical'
       const xAt = (index: number) => {
         const p = index === start ? left[0] : right[0]
         return docToLine(matrix, vertical, p.x, p.y).x

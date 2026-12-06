@@ -279,10 +279,10 @@ fn the_object_model_lists_the_values_a_field_takes() {
     let created = create(&mut b, &folder, "art.psd");
     let described = b.model("model.describe", json!({ "documentId": created.id })).unwrap();
     let field = |ty: &str, name: &str| described["types"][ty]["fields"][name].clone();
-    assert_eq!(field("Image", "depth"), json!({ "kind": "enum", "values": ["U8", "U16", "F32"] }));
-    assert_eq!(field("Image", "mode")["values"], json!(["Bitmap", "Grayscale", "Indexed", "Rgb", "Cmyk", "Lab", "Multichannel", "Duotone"]));
+    assert_eq!(field("Image", "depth"), json!({ "kind": "enum", "values": ["u8", "u16", "f32"] }));
+    assert_eq!(field("Image", "mode")["values"], json!(["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"]));
     let blends = field("Layer", "blend")["values"].clone();
-    assert!(["PassThrough", "Normal", "Multiply", "Luminosity"].iter().all(|mode| blends.as_array().unwrap().contains(&json!(mode))), "{blends}");
+    assert!(["passThrough", "normal", "multiply", "luminosity"].iter().all(|mode| blends.as_array().unwrap().contains(&json!(mode))), "{blends}");
 
     let refused = b
         .model("model.batch", json!({ "documentId": created.id, "ops": [{ "op": "set", "target": "root", "field": "depth", "value": "khp check" }] }))
@@ -295,7 +295,7 @@ fn the_object_model_lists_the_values_a_field_takes() {
     let loaded =
         b.model("model.batch", json!({ "documentId": created.id, "ops": [], "load": [{ "target": "root", "fields": ["layers"] }] })).unwrap();
     let layer = loaded["loaded"][0]["fields"]["layers"][0]["object"].clone();
-    b.model("model.batch", json!({ "documentId": created.id, "ops": [{ "op": "set", "target": layer, "field": "blend", "value": "Multiply" }] }))
+    b.model("model.batch", json!({ "documentId": created.id, "ops": [{ "op": "set", "target": layer, "field": "blend", "value": "multiply" }] }))
         .unwrap();
     let state = b.describe(&created.id).unwrap().state;
     assert!(state["layers"].to_string().contains("Multiply"), "{state:?}");

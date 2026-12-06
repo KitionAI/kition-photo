@@ -47,8 +47,8 @@ fn define_apply_visibility_and_text() {
     s.execute(
         "image.variables.define",
         json!({"defs": [
-            {"name": "showBadge", "layer": badge.0, "type": "visibility"},
-            {"name": "headline", "layer": title.0, "type": "textReplacement"},
+            {"name": "showBadge", "layer": badge.0, "kind": "visibility"},
+            {"name": "headline", "layer": title.0, "kind": "textReplacement"},
         ]}),
     )
     .unwrap();
@@ -86,8 +86,8 @@ fn define_apply_visibility_and_text() {
 #[test]
 fn bad_params_are_errors() {
     let (mut s, _p, badge, _t) = session();
-    assert!(s.execute("image.variables.define", json!({"defs": [{"name": "x", "layer": 999999, "type": "visibility"}]})).is_err());
-    assert!(s.execute("image.variables.define", json!({"defs": [{"name": "x", "layer": badge.0, "type": "nope"}]})).is_err());
+    assert!(s.execute("image.variables.define", json!({"defs": [{"name": "x", "layer": 999999, "kind": "visibility"}]})).is_err());
+    assert!(s.execute("image.variables.define", json!({"defs": [{"name": "x", "layer": badge.0, "kind": "nope"}]})).is_err());
     assert!(s.execute("image.applyDataSet", json!({"name": "missing"})).is_err());
 }
 
@@ -97,8 +97,8 @@ fn csv_import_and_apply() {
     s.execute(
         "image.variables.define",
         json!({"defs": [
-            {"name": "showBadge", "layer": badge.0, "type": "visibility"},
-            {"name": "headline", "layer": title.0, "type": "textReplacement"},
+            {"name": "showBadge", "layer": badge.0, "kind": "visibility"},
+            {"name": "headline", "layer": title.0, "kind": "textReplacement"},
         ]}),
     )
     .unwrap();
@@ -140,8 +140,8 @@ fn csv_import_preserves_unicode_headers_names_and_text() {
         s.execute(
             "image.variables.define",
             json!({"defs": [
-                {"name": "показать", "layer": badge.0, "type": "visibility"},
-                {"name": "заголовок café", "layer": title.0, "type": "textReplacement"},
+                {"name": "показать", "layer": badge.0, "kind": "visibility"},
+                {"name": "заголовок café", "layer": title.0, "kind": "textReplacement"},
             ]}),
         )
         .unwrap();
@@ -184,7 +184,7 @@ fn csv_import_preserves_unicode_pixel_paths() {
     src.execute("file.new", json!({"width": 8, "height": 8, "background": "#0000ff"})).unwrap();
     let bytes = kition_photo_io::export(&src.active().unwrap().doc, "png", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
     std::fs::write(&png, bytes).unwrap();
-    s.execute("image.variables.define", json!({"defs": [{"name": "фото", "layer": photo.0, "type": "pixelReplacement", "method": "conform"}]}))
+    s.execute("image.variables.define", json!({"defs": [{"name": "фото", "layer": photo.0, "kind": "pixelReplacement", "method": "conform"}]}))
         .unwrap();
     std::fs::write(&csv, format!("DataSet,фото\nсиний,\"{png}\"\n")).unwrap();
     s.execute("file.import.variableDataSets", json!({"path": csv})).unwrap();
@@ -218,8 +218,8 @@ fn export_data_sets_as_files() {
     s.execute(
         "image.variables.define",
         json!({"defs": [
-            {"name": "showBadge", "layer": badge.0, "type": "visibility"},
-            {"name": "headline", "layer": title.0, "type": "textReplacement"},
+            {"name": "showBadge", "layer": badge.0, "kind": "visibility"},
+            {"name": "headline", "layer": title.0, "kind": "textReplacement"},
         ]}),
     )
     .unwrap();
@@ -261,7 +261,7 @@ fn pixel_replacement_changes_the_layer() {
     s.execute(
         "image.variables.define",
         json!({"defs": [
-            {"name": "img", "layer": photo.0, "type": "pixelReplacement", "method": "conform"},
+            {"name": "img", "layer": photo.0, "kind": "pixelReplacement", "method": "conform"},
         ]}),
     )
     .unwrap();
@@ -295,7 +295,7 @@ fn applied_text_is_rendered_in_the_document_and_in_exports() {
     let id = s.execute("text.add", json!({"x": 4, "y": 40, "text": "HELLO", "size": 32, "color": "#000000"})).unwrap()["layer"].clone();
     let dark = |d: &Document| kition_photo_compose::render(d, d.bounds()).px.iter().filter(|p| p[0] < 0.5).count();
     assert!(dark(doc(&s)) > 0);
-    s.execute("image.variables.define", json!({"defs": [{"name": "headline", "layer": id, "type": "textReplacement"}]})).unwrap();
+    s.execute("image.variables.define", json!({"defs": [{"name": "headline", "layer": id, "kind": "textReplacement"}]})).unwrap();
     s.execute(
         "image.variables.dataSets",
         json!({"dataSets": [{"name": "row1", "values": [{"variable": "headline", "kind": "text", "value": "BYE"}]}]}),

@@ -61,7 +61,7 @@ pub fn layer_fields(command: &str, params: &Value) -> (Fields, bool) {
     const STYLE: &[&str] = &["styleSettings", "styles", "blend", "fillOpacity", "extra"];
     const MASK: &[&str] = &["kind", "locks", "mask", "name"];
     const MASK_PIXELS: &[&str] = &["kind", "locks", "mask", "data", "text", "tiles"];
-    const VECTOR_MASK: &[&str] = &["kind", "locks", "extra.vector_mask"];
+    const VECTOR_MASK: &[&str] = &["kind", "locks", "extra.vectorMask"];
     const CONTENT: &[&str] = &["kind", "name", "data", "text"];
     const SHAPE_PATH: &[&str] = &["kind", "data", "text", "extra"];
     const INSERT: &[&str] = &["kind", "clipped"];
@@ -128,7 +128,7 @@ fn selected_fields(command: &str) -> Option<(Fields, bool)> {
     Some(match command {
         "layer.hideLayers" | "layer.showLayers" => (Some(&["visible"]), false),
         "layer.lockLayers" => (Some(&["locks"]), false),
-        "layer.linkLayers" => (Some(&["extra.link_group"]), false),
+        "layer.linkLayers" => (Some(&["extra.linkGroup"]), false),
         "layer.setLabelColor" => (Some(&["extra.label"]), false),
         "layer.addClippingMask" | "layer.releaseClippingMask" => (Some(&["clipped"]), true),
         "layer.translate" => return None,
@@ -183,7 +183,7 @@ pub fn selected_premises(doc: &Document, command: &str, params: &Value, selected
 /// The image's fields and stored members a command reads, beyond [`crate::place`]'s inputs.
 pub fn image_fields(command: &str, params: &Value) -> Vec<&'static str> {
     const CANVAS: [&str; 2] = ["width", "height"];
-    const MODE: [&str; 5] = ["mode", "depth", "icc", "docState.color_table", "docState.duotone"];
+    const MODE: [&str; 5] = ["mode", "depth", "icc", "docState.colorTable", "docState.duotone"];
     let mut out: Vec<&'static str> = Vec::new();
     let family = |prefix: &str| command.starts_with(prefix);
     if family("image.imageRotation.")
@@ -210,17 +210,17 @@ pub fn image_fields(command: &str, params: &Value) -> Vec<&'static str> {
         out.extend(MODE);
     }
     match command {
-        "image.mode.colorTable" => out.push("docState.color_table"),
+        "image.mode.colorTable" => out.push("docState.colorTable"),
         "image.mode.duotone" => out.extend(["mode", "docState.duotone"]),
-        "layer.layerStyle.globalLight" => out.push("docState.global_light"),
+        "layer.layerStyle.globalLight" => out.push("docState.globalLight"),
         "layer.linkLayers" => out.push("~linkGroups"),
         "file.properties" => out.push("docState.xmp"),
         // Without `path`: the work path, else the first saved path.
         "filter.render.flame" | "shape.presets.new" if params.get("path").is_none_or(Value::is_null) => {
-            out.extend(["paths", "docState.work_path"]);
+            out.extend(["paths", "docState.workPath"]);
         }
         "path.set" | "path.delete" | "path.rename" | "path.clippingPath.set" | "path.clippingPath.clear" => {
-            out.extend(["paths", "docState.work_path", "docState.clipping_path"]);
+            out.extend(["paths", "docState.workPath", "docState.clippingPath"]);
         }
         _ => {}
     }
@@ -256,7 +256,7 @@ pub fn image_fields(command: &str, params: &Value) -> Vec<&'static str> {
         out.extend(["channels", "~channelContents"]);
     }
     if samples_composite(command, params) {
-        out.extend(["layers", "width", "height", "mode", "depth", "icc", "patterns", "docState.global_light"]);
+        out.extend(["layers", "width", "height", "mode", "depth", "icc", "patterns", "docState.globalLight"]);
     }
     out.sort_unstable();
     out.dedup();
@@ -341,7 +341,7 @@ pub fn other_layers(doc: &Document, command: &str, id: LayerId) -> Vec<Premise> 
             }
             let mut fields = Vec::new();
             if light {
-                fields.push("docState.global_light");
+                fields.push("docState.globalLight");
             }
             if patterns {
                 fields.push("patterns");

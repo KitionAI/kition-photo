@@ -13,7 +13,7 @@ const { page, kit, step, until, details, query, choose, selectLayer, settle, sho
 /** The families the engine has now (`text.fonts`). */
 const engineFamilies = async () => (await query('text.fonts'))?.families ?? []
 /** Type layer `id`'s first run's family (`text.info`). */
-const familyOf = async (id) => (await query('text.info', { layer: id }))?.runs?.[0]?.style?.font_family ?? null
+const familyOf = async (id) => (await query('text.info', { layer: id }))?.runs?.[0]?.style?.fontFamily ?? null
 /** An agent's type layer (set-up only); answers its id. */
 const addText = async (params) => (await query('text.add', { color: '#000000', ...params }))?.layer
 /** The drawn canvas's grey values over document rectangle [x, y, w, h], as rows of `cols` × `rows` cells' mean darkness. */

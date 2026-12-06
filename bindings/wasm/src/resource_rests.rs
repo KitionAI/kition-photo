@@ -29,7 +29,7 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
                 return None;
             }
             // The clipping path follows the rename.
-            Some(contents_under(&["~pathContents"], vec!["docState.clipping_path"]))
+            Some(contents_under(&["~pathContents"], vec!["docState.clippingPath"]))
         }
         "view.moveGuide" => {
             p.get("index")?.as_u64()?;

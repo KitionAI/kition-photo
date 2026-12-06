@@ -105,7 +105,7 @@ type InspectedLayer = {
   bounds?: [number, number, number, number] | null
   locks?: Partial<PhotoLocks>
   effects?: { enabled?: boolean; items?: Partial<PhotoEffect>[] }
-  adjustment?: { ColorLookup?: { name?: string }; Unsupported?: unknown } | string | null
+  adjustment?: { kind?: string; name?: string } | null
   adjustmentKind?: string
   adjustmentParams?: Record<string, unknown>
   artboard?: unknown
@@ -128,9 +128,9 @@ function find(layers: readonly InspectedLayer[] | undefined, id: number | null |
 function adjustmentOf(layer: InspectedLayer): NonNullable<PhotoLayer['adjustment']> {
   const serialized = typeof layer.adjustment === 'object' ? layer.adjustment : null
   return {
-    kind: serialized?.Unsupported !== undefined ? 'unsupported' : (layer.adjustmentKind ?? ''),
+    kind: serialized?.kind === 'unsupported' ? 'unsupported' : (layer.adjustmentKind ?? ''),
     params: layer.adjustmentParams ?? {},
-    lookup: serialized?.ColorLookup?.name ?? null,
+    lookup: serialized?.kind === 'colorLookup' ? (serialized.name ?? null) : null,
   }
 }
 

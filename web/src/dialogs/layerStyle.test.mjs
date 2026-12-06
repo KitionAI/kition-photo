@@ -97,7 +97,7 @@ test("a gradient overlay's gradient goes in its snapshot; its end colours stay o
         kind: 'gradientOverlay',
         enabled: true,
         params: { from: '#000000', to: '#ffffff', style: 'linear', angle: 90, scale: 100, opacity: 100, blend: 'normal' },
-        fx: { GradientOverlay: { common: { enabled: true, blend: 'Normal', opacity: 1 }, gradient: { stops: [], opacity_stops: [], style: 'Linear', angle: 90, scale: 1, reverse: false, align: true, offset: [0, 0] }, dither: false } },
+        fx: { kind: 'gradientOverlay', common: { enabled: true, blend: 'normal', opacity: 1 }, gradient: { stops: [], opacityStops: [], style: 'linear', angle: 90, scale: 1, reverse: false, align: true, offset: [0, 0] }, dither: false },
       },
     ],
   }
@@ -110,20 +110,20 @@ test("a gradient overlay's gradient goes in its snapshot; its end colours stay o
   const [effect] = replaceEffects(state)
   assert.equal('from' in effect.params, false)
   assert.equal('stops' in effect.params, false)
-  const gradient = effect.fx.GradientOverlay.gradient
+  const gradient = effect.fx.gradient
   assert.equal(gradient.stops.length, 3)
-  assert.deepEqual(gradient.stops[1], [0.5, { mode: 'Rgb', c: [0, 1, 0, 0], alpha: 1 }])
-  assert.deepEqual(gradient.opacity_stops, [
+  assert.deepEqual(gradient.stops[1], [0.5, { mode: 'rgb', c: [0, 1, 0, 0], alpha: 1 }])
+  assert.deepEqual(gradient.opacityStops, [
     [0, 1],
     [1, 0.2],
   ])
-  assert.equal(gradient.style, 'Linear', 'the rest of the snapshot stays')
+  assert.equal(gradient.style, 'linear', 'the rest of the snapshot stays')
   assert.equal(effectGradient(state.entries[0]).stops.length, 3)
   // An overlay added in the dialog (no snapshot) gets one built from its fields.
   const added = toggleEffect(styleFromLayer(null, layer), 'gradientOverlay', null, true, { blend: 'multiply', opacity: 80, style: 'radial', angle: 45, scale: 100 })
-  const built = replaceEffects(setEffectGradient(added.state, 0, [{ at: 0, color: '#112233' }, { at: 1, color: '#445566' }], []))[0].fx.GradientOverlay
-  assert.deepEqual(built.common, { enabled: true, blend: 'Multiply', opacity: 0.8 })
-  assert.equal(built.gradient.style, 'Radial')
+  const built = replaceEffects(setEffectGradient(added.state, 0, [{ at: 0, color: '#112233' }, { at: 1, color: '#445566' }], []))[0].fx
+  assert.deepEqual(built.common, { enabled: true, blend: 'multiply', opacity: 0.8 })
+  assert.equal(built.gradient.style, 'radial')
 })
 
 test('every Layer › Layer Style row with a dialog opens Layer Style', () => {

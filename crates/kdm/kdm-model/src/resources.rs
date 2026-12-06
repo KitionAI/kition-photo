@@ -11,7 +11,7 @@ use kition_kit::kdm::asset::AssetRef;
 use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
 use kition_kit::session::{BlobSource, IdMap};
 
-use kition_photo_doc::{CommentThread, CompAppearance, CompLayerState, Document, LayerComp, LayerId, NamedPath, Path, Pattern};
+use kition_photo_doc::{CommentThread, CompAppearance, CompLayerState, Document, LayerComp, LayerId, NamedPath, Path, Pattern, stored};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -33,7 +33,7 @@ fn string(replica: &Replica, object: &ObjectId, field: &str) -> KdmResult<String
 
 fn parsed<T: serde::de::DeserializeOwned + Default>(replica: &Replica, object: &ObjectId, field: &str) -> KdmResult<T> {
     let value = replica.get(object, field)?;
-    if value.is_null() { Ok(T::default()) } else { serde_json::from_value(value).map_err(kdm_err) }
+    if value.is_null() { Ok(T::default()) } else { stored::from_value(value).map_err(kdm_err) }
 }
 
 // ---------- layer comps ----------
@@ -79,7 +79,7 @@ fn comp_fields(comp: &LayerComp, ids: &IdMap<LayerId>, blobs: &mut Sink<'_>) -> 
         "applyVisibility": comp.apply_visibility,
         "applyPosition": comp.apply_position,
         "applyAppearance": comp.apply_appearance,
-        "states": serde_json::to_value(states).map_err(kdm_err)?,
+        "states": stored::to_value(&states).map_err(kdm_err)?,
     })))
 }
 
@@ -143,8 +143,8 @@ fn path_fields(path: &NamedPath, blobs: &mut Sink<'_>) -> KdmResult<Map<String, 
     Ok(fields(json!({
         "key": path.key,
         "name": path.name,
-        "path": serde_json::to_value(&path.path).map_err(kdm_err)?,
-        "psdRaw": path.psd_raw.as_ref().map(|data| props::embed(blobs, data)),
+        "path": stored::to_value(&path.path).map_err(kdm_err)?,
+        "psdKept": path.psd_raw.as_ref().map(|data| props::embed(blobs, data)),
     })))
 }
 
@@ -175,7 +175,7 @@ impl Items for Paths<'_, '_> {
 }
 
 fn read_path(replica: &Replica, object: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<NamedPath> {
-    let psd_raw = replica.get(object, "psdRaw")?;
+    let psd_raw = replica.get(object, "psdKept")?;
     Ok(NamedPath {
         key: replica.get(object, "key")?.as_str().map(str::to_owned),
         name: string(replica, object, "name")?,
@@ -197,7 +197,7 @@ fn pattern_fields(pattern: &Pattern, blobs: &mut Sink<'_>) -> KdmResult<Map<Stri
         "name": pattern.name,
         "width": pattern.width,
         "height": pattern.height,
-        "pixels": serde_json::to_value(embed_surface(&pattern.surface, blobs)?).map_err(kdm_err)?,
+        "pixels": stored::to_value(&embed_surface(&pattern.surface, blobs)?).map_err(kdm_err)?,
     })))
 }
 
@@ -228,7 +228,7 @@ impl Items for Patterns<'_, '_> {
 }
 
 fn read_pattern(replica: &Replica, object: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<Pattern> {
-    let pixels: EmbeddedSurface = serde_json::from_value(replica.get(object, "pixels")?).map_err(kdm_err)?;
+    let pixels: EmbeddedSurface = stored::from_value(replica.get(object, "pixels")?).map_err(kdm_err)?;
     let side = |field: &str| -> KdmResult<u32> { Ok(replica.get(object, field)?.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(1)) };
     Ok(Pattern {
         id: string(replica, object, "key")?,

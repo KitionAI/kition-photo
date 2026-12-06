@@ -970,8 +970,8 @@ for (const tool of ['Type', 'VerticalType']) {
         await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
         const verify = async () => {
           const info = await e.run('text.info')
-          expect(info).toMatchObject({ text: 'Keep this draft', orientation: tool === 'Type' ? 'Horizontal' : 'Vertical' })
-          expect(info.runs[0].style.size_pt).toBe(route === 'direct' ? 48 : 30)
+          expect(info).toMatchObject({ text: 'Keep this draft', orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
+          expect(info.runs[0].style.sizePt).toBe(route === 'direct' ? 48 : 30)
           return info
         }
         const text = await verify()
@@ -1039,7 +1039,7 @@ for (const tool of ['Type', 'VerticalType']) {
     await expect.poll(async () => (await texts()).length).toBe(2)
     expect(await e.run('text.info', { layer: originalId }), 'Editing options while text is pending must not mutate the older title').toEqual(original)
     const pendingId = (await texts()).find((item) => item.id !== originalId).id
-    const content = { text: 'Pending title', orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', transform: [1, 0, 0, 1, 24, 50], runs: [{ style: { size_pt: 30 } }] }
+    const content = { text: 'Pending title', orientation: tool === 'Type' ? 'horizontal' : 'vertical', transform: [1, 0, 0, 1, 24, 50], runs: [{ style: { sizePt: 30 } }] }
     expect(await e.run('text.info', { layer: pendingId })).toMatchObject(content)
     // The option change must not add a hidden history step to the older layer.
     await e.menu('edit.undo')
@@ -1053,7 +1053,7 @@ for (const tool of ['Type', 'VerticalType']) {
     await field.press('Enter')
     await expect.poll(async () => (await texts()).length).toBe(3)
     const nextId = (await texts()).find((item) => item.id !== originalId && item.id !== pendingId).id
-    expect(await e.run('text.info', { layer: nextId })).toMatchObject({ text: 'Next title', runs: [{ style: { size_pt: 42 } }] })
+    expect(await e.run('text.info', { layer: nextId })).toMatchObject({ text: 'Next title', runs: [{ style: { sizePt: 42 } }] })
     const bytes = await e.saved()
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
     try {
@@ -1061,7 +1061,7 @@ for (const tool of ['Type', 'VerticalType']) {
       expect(infos).toHaveLength(3)
       expect(infos.find((item) => item.text === 'Existing title').runs).toEqual(original.runs)
       expect(infos.find((item) => item.text === 'Pending title')).toMatchObject(content)
-      expect(infos.find((item) => item.text === 'Next title')).toMatchObject({ runs: [{ style: { size_pt: 42 } }] })
+      expect(infos.find((item) => item.text === 'Next title')).toMatchObject({ runs: [{ style: { sizePt: 42 } }] })
     } finally { saved.free() }
     await e.reopen('Scenario.psd', bytes)
   })
@@ -1246,7 +1246,7 @@ for (const tool of ['Type', 'VerticalType']) {
         expect(await e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(true)
         const texts = (await e.state()).layers.filter((item) => item.kind === 'Type')
         expect(texts).toHaveLength(1)
-        expect(await e.run('text.info', { layer: texts[0].id })).toMatchObject({ text: 'Keep after write failure', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'Horizontal' : 'Vertical' })
+        expect(await e.run('text.info', { layer: texts[0].id })).toMatchObject({ text: 'Keep after write failure', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
       } finally { await e.page.evaluate(() => window.failedWrite.restore()) }
       await e.kit.getByTestId('photo-save').click()
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(original.version + 1)
@@ -1359,7 +1359,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await save.click()
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 1)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
-      const content = { text: 'Save from options', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', runs: [{ style: { size_pt: 30 } }] }
+      const content = { text: 'Save from options', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 30 } }] }
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
         const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
@@ -1412,7 +1412,7 @@ for (const tool of ['Type', 'VerticalType']) {
     try {
       const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
       expect(texts).toHaveLength(1)
-      expect(engineExecute(saved, 'text.info', { layer: texts[0].id })).toMatchObject({ text: 'Retry toolbar save', orientation: tool === 'Type' ? 'Horizontal' : 'Vertical' })
+      expect(engineExecute(saved, 'text.info', { layer: texts[0].id })).toMatchObject({ text: 'Retry toolbar save', orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
     } finally { saved.free() }
     await e.reopen('Scenario.psd', bytes)
   })
@@ -1604,7 +1604,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect(field).toHaveCount(0)
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await texts()).length).toBe(1)
-      const content = { text: 'Preserve this text recovered', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', runs: [{ style: { size_pt: 30 } }] }
+      const content = { text: 'Preserve this text recovered', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 30 } }] }
       expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject(content)
       await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
@@ -1643,7 +1643,7 @@ for (const tool of ['Type', 'VerticalType']) {
       const expected = text.trim() ? 1 : 0
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await texts()).length).toBe(expected)
-      const content = { text, transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', runs: [{ style: { size_pt: 48 } }] }
+      const content = { text, transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 48 } }] }
       // Decode the first write: a later save/reopen must not conceal a commit/save ordering bug.
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
@@ -1751,7 +1751,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect(field).toHaveCount(0)
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await texts()).length).toBe(1)
-      const checkText = async () => expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: 'Draft retained', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', runs: [{ style: { size_pt: 48 } }] })
+      const checkText = async () => expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: 'Draft retained', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 48 } }] })
       await checkText()
       await e.undo()
       await expect.poll(async () => (await texts()).length).toBe(0)
@@ -1790,7 +1790,7 @@ for (const tool of ['Type', 'VerticalType']) {
         const titles = []
         for (const item of (await e.state()).layers.filter((item) => item.kind === 'Type')) {
           const info = await e.run('text.info', { layer: item.id })
-          titles.push({ text: info.text, transform: info.transform, size: info.runs[0].style.size_pt, orientation: info.orientation })
+          titles.push({ text: info.text, transform: info.transform, size: info.runs[0].style.sizePt, orientation: info.orientation })
         }
         return titles.sort((a, b) => a.text.localeCompare(b.text))
       }
@@ -1799,7 +1799,7 @@ for (const tool of ['Type', 'VerticalType']) {
         await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(expected.length)
         expect(await readTitles()).toEqual(expected)
       }
-      const title = (text, x, y) => ({ text, transform: [1, 0, 0, 1, x, y], size: route === 'direct' ? 48 : 30, orientation: tool === 'Type' ? 'Horizontal' : 'Vertical' })
+      const title = (text, x, y) => ({ text, transform: [1, 0, 0, 1, x, y], size: route === 'direct' ? 48 : 30, orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
       const first = empty ? [] : [title('First', 24, 30)]
       expect(await readTitles()).toEqual(first)
       // Type through the keyboard, without focusing or filling the replacement input for it.
@@ -2146,7 +2146,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBeGreaterThan(version)
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await texts()).length).toBe(1)
-      expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: `${title} restored`, orientation: tool === 'Type' ? 'Horizontal' : 'Vertical' })
+      expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: `${title} restored`, orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
       await e.undo()
       await expect.poll(async () => (await texts()).length).toBe(0)
       await e.redo()
@@ -2348,19 +2348,19 @@ for (const controls of ['options', 'properties', 'cross controls']) {
       await first.selectOption('JetBrains Mono')
       await expect.poll(() => surface.evaluate(() => window.fontGate.held)).toBeGreaterThan(0)
       await second.selectOption('Droid Sans Fallback')
-      await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('Droid Sans Fallback')
+      await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.fontFamily).toBe('Droid Sans Fallback')
     } finally { await surface.evaluate(() => window.fontGate.release()) }
     await expect.poll(() => surface.evaluate(() => window.fontGate.replies === window.fontGate.held)).toBe(true)
     await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    expect((await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('Droid Sans Fallback')
+    expect((await e.run('text.info', { layer: id })).runs[0].style.fontFamily).toBe('Droid Sans Fallback')
     await expect(options).toHaveValue('Droid Sans Fallback')
     await expect(properties).toHaveValue('Droid Sans Fallback')
     await e.menu('edit.undo')
-    await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('Inter')
+    await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.fontFamily).toBe('Inter')
     await e.menu('edit.redo')
-    await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('Droid Sans Fallback')
+    await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.fontFamily).toBe('Droid Sans Fallback')
     await e.reopen()
-    expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('Droid Sans Fallback')
+    expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.fontFamily).toBe('Droid Sans Fallback')
   })
 }
 
@@ -2394,11 +2394,11 @@ for (const control of ['options', 'properties']) {
       }).toBe('Replacement title')
     } finally { await surface.evaluate(() => window.reloadFontGate.restore()) }
     await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('Inter')
+    expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.fontFamily).toBe('Inter')
     await expect(select).toHaveValue('Inter')
     await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     await select.selectOption('JetBrains Mono')
-    await expect.poll(async () => (await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('JetBrains Mono')
+    await expect.poll(async () => (await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.fontFamily).toBe('JetBrains Mono')
     await e.reopen()
     expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).text).toBe('Replacement title')
   })
@@ -2696,7 +2696,7 @@ for (const tool of ['Type', 'VerticalType']) {
       const titles = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await titles()).length).toBe(1)
       const info = await e.run('text.info', { layer: (await titles())[0].id })
-      expect(info).toMatchObject({ text: 'Pending font', orientation: tool === 'Type' ? 'Horizontal' : 'Vertical', runs: [{ style: { font_family: 'JetBrains Mono' } }] })
+      expect(info).toMatchObject({ text: 'Pending font', orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontFamily: 'JetBrains Mono' } }] })
       if (route === 'Save') {
         await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBeGreaterThan(version)
         await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
@@ -2706,7 +2706,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await e.menu('edit.redo')
       await expect.poll(async () => (await titles()).length).toBe(1)
       await e.reopen()
-      expect((await e.run('text.info', { layer: (await titles())[0].id })).runs[0].style.font_family).toBe('JetBrains Mono')
+      expect((await e.run('text.info', { layer: (await titles())[0].id })).runs[0].style.fontFamily).toBe('JetBrains Mono')
     })
   }
 }
@@ -2758,7 +2758,7 @@ for (const interruption of ['permission restoration', 'document replacement']) {
     await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     const titles = (await e.state()).layers.filter((item) => item.kind === 'Type')
     expect(titles).toHaveLength(1)
-    expect(await e.run('text.info', { layer: titles[0].id })).toMatchObject({ text: 'Retained font draft', runs: [{ style: { font_family: 'JetBrains Mono' } }] })
+    expect(await e.run('text.info', { layer: titles[0].id })).toMatchObject({ text: 'Retained font draft', runs: [{ style: { fontFamily: 'JetBrains Mono' } }] })
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     await e.reopen('Scenario.psd', bytes)
   })
@@ -2792,11 +2792,11 @@ for (const control of ['options', 'properties']) {
       await e.kit.locator('.kui-row[tabindex="-1"]').focus()
       await e.page.keyboard.press(await shortcut(e.page, 'ControlOrMeta+s'))
     } finally { await surface.evaluate(() => window.savedFontGate.release()) }
-    await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.font_family).toBe('JetBrains Mono')
+    await expect.poll(async () => (await e.run('text.info', { layer: id })).runs[0].style.fontFamily).toBe('JetBrains Mono')
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBeGreaterThan(version)
     await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     await e.reopen('Scenario.psd', bytes)
-    expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.font_family).toBe('JetBrains Mono')
+    expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.fontFamily).toBe('JetBrains Mono')
   })
 }

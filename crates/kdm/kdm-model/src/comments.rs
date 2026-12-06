@@ -48,7 +48,7 @@ fn thread_fields(thread: &CommentThread) -> KdmResult<Map<String, Value>> {
     let mut fields = Map::new();
     fields.insert("anchor".into(), anchor_json(&thread.anchor));
     fields.insert("resolved".into(), Value::Bool(thread.resolved));
-    fields.insert("color".into(), serde_json::to_value(thread.color).map_err(kdm_err)?);
+    fields.insert("color".into(), kition_photo_doc::stored::to_value(&thread.color).map_err(kdm_err)?);
     fields.insert("popup".into(), json!(thread.popup));
     Ok(fields)
 }
@@ -166,7 +166,11 @@ pub(crate) fn read(replica: &Replica) -> KdmResult<Vec<CommentThread>> {
         .into_iter()
         .map(|thread| {
             let id = thread.id.clone();
-            let color = replica.get(&id, "color").ok().filter(|value| !value.is_null()).and_then(|value| serde_json::from_value::<Color>(value).ok());
+            let color = replica
+                .get(&id, "color")
+                .ok()
+                .filter(|value| !value.is_null())
+                .and_then(|value| kition_photo_doc::stored::from_value::<Color>(value).ok());
             let popup = replica.get(&id, "popup").ok().and_then(|value| serde_json::from_value::<[f64; 4]>(value).ok());
             CommentThread {
                 id: id.as_str().to_owned(),

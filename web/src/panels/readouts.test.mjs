@@ -72,10 +72,10 @@ test('the Navigator fits the image in its frame and draws the canvas view on it'
 })
 
 test("kerning reads and parses as upstream's combo does", () => {
-  assert.equal(kerningLabel('Metrics', 0), 'Metrics')
-  assert.equal(kerningLabel('Optical', 0), 'Optical')
-  assert.equal(kerningLabel('Off', 0), '0')
-  assert.equal(kerningLabel('Off', -24.6), '-25')
+  assert.equal(kerningLabel('metrics', 0), 'Metrics')
+  assert.equal(kerningLabel('optical', 0), 'Optical')
+  assert.equal(kerningLabel('off', 0), '0')
+  assert.equal(kerningLabel('off', -24.6), '-25')
   assert.equal(parseKerning(' optical '), 'Optical')
   assert.equal(parseKerning('METRICS'), 'Metrics')
   assert.equal(parseKerning('-75'), -75)
@@ -85,32 +85,31 @@ test("kerning reads and parses as upstream's combo does", () => {
 })
 
 const info = {
-  antialias: 'Crisp',
-  orientation: 'Horizontal',
+  antialias: 'crisp',
+  orientation: 'horizontal',
   transform: [2, 0, 0, 2, 10, 20],
   runs: [
     {
       style: {
-        font_family: 'Inter',
-        font_style: 'Bold',
-        size_pt: 12,
+        fontFamily: 'Inter',
+        fontStyle: 'Bold',
+        sizePt: 12,
         color: { c: [1, 0, 0, 1] },
         tracking: 50,
-        leading_pt: null,
-        baseline_shift_pt: 3,
-        horizontal_scale: 1.5,
-        vertical_scale: 1,
+        baselineShiftPt: 3,
+        horizontalScale: 1.5,
+        verticalScale: 1,
         underline: true,
         strikethrough: false,
-        faux_bold: true,
-        faux_italic: false,
-        kerning: 'Optical',
+        fauxBold: true,
+        fauxItalic: false,
+        kerning: 'optical',
         kern: 0,
-        caps: 'SmallCaps',
+        caps: 'smallCaps',
       },
     },
   ],
-  paragraphs: [{ style: { align: 'JustifyCenter', first_line_indent_pt: 6, start_indent_pt: 2, end_indent_pt: 4, space_before_pt: 8, space_after_pt: 10, auto_leading: 1.2, hyphenate: true } }],
+  paragraphs: [{ style: { align: 'justifyCenter', firstLineIndentPt: 6, startIndentPt: 2, endIndentPt: 4, spaceBeforePt: 8, spaceAfterPt: 10, autoLeading: 1.2, hyphenate: true } }],
 }
 
 test('a type layer shows its first run and paragraph, sizes as its transform scales them', () => {

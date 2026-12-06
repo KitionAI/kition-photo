@@ -73,7 +73,7 @@ fn lasting(doc: &mut PhotoDocument) -> Value {
 fn engine_data_precision(value: &mut Value) {
     match value {
         Value::Object(object) => {
-            object.remove("postscript_name");
+            object.remove("postscriptName");
             object.values_mut().for_each(engine_data_precision);
         }
         Value::Array(items) => items.iter_mut().for_each(engine_data_precision),

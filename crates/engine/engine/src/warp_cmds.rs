@@ -318,7 +318,7 @@ fn split(s: &mut Session, p: &Value, cmd: &str, how: Split) -> Result<Value> {
     let at = p.get("at").and_then(Value::as_array).and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?]));
     if let Some(w) = inline_warp(cmd, p)? {
         let out = split_warp(&w, at, how).ok_or_else(|| bad(cmd, "nothing to split or remove there"))?;
-        return Ok(json!({"warp": out}));
+        return Ok(json!({"warp": kition_photo_doc::stored::to_value(&out).unwrap_or(Value::Null)}));
     }
     // The active object layer's stored warp.
     let st = s.active().ok_or(EngineError::NoDocument)?;
@@ -343,7 +343,7 @@ fn split(s: &mut Session, p: &Value, cmd: &str, how: Split) -> Result<Value> {
         }
         crate::object_layer_cmds::refresh(doc, id).map(|_| ())
     })?;
-    Ok(json!({"layer": id.0, "warp": out}))
+    Ok(json!({"layer": id.0, "warp": kition_photo_doc::stored::to_value(&out).unwrap_or(Value::Null)}))
 }
 
 /// Square preset size. `"default"` is 1. Numbers outside 1..=64 are rejected, not clamped.
@@ -382,7 +382,7 @@ fn grid(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "edit.transform.warpGrid";
     let n = grid_size(CMD, p)?;
     if let Some(w) = inline_warp(CMD, p)? {
-        return Ok(json!({"warp": resize_warp(&w, n)}));
+        return Ok(json!({"warp": kition_photo_doc::stored::to_value(&resize_warp(&w, n)).unwrap_or(Value::Null)}));
     }
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let id = st.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
@@ -409,7 +409,7 @@ fn grid(s: &mut Session, p: &Value) -> Result<Value> {
         }
         crate::object_layer_cmds::refresh(doc, id).map(|_| ())
     })?;
-    Ok(json!({"layer": id.0, "warp": out}))
+    Ok(json!({"layer": id.0, "warp": kition_photo_doc::stored::to_value(&out).unwrap_or(Value::Null)}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {

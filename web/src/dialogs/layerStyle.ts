@@ -157,11 +157,8 @@ export function setEffectGradient(state: StyleState, index: number, stops: reado
 /** A colour as the engine's snapshot keeps one (RGB, 0 to 1). */
 const snapshotColor = (hex: string) => {
   const value = /^#?([0-9a-f]{6})$/i.exec(hex.trim())?.[1] ?? '000000'
-  return { mode: 'Rgb', c: [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255).concat(0), alpha: 1 }
+  return { mode: 'rgb', c: [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255).concat(0), alpha: 1 }
 }
-
-/** The engine's names for a gradient style and a blend mode in a snapshot ("Linear", "Multiply"). */
-const pascal = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 /**
  * A gradient overlay's snapshot with the gradient editor's stops: the layer's own snapshot with
@@ -173,17 +170,17 @@ export function gradientSnapshot(entry: StyleEntry): unknown {
   if (!stops?.length) return entry.fx
   const gradientStops = stops.map((stop) => [stop.at, snapshotColor(stop.color)])
   const opacityStops = opacity.map((stop) => [stop.at, stop.opacity / 100])
-  const own = (entry.fx as { GradientOverlay?: Record<string, unknown> } | null)?.GradientOverlay
-  if (own) {
-    const gradient = { ...(own.gradient as Record<string, unknown>), stops: gradientStops, opacity_stops: opacityStops }
-    return { GradientOverlay: { ...own, gradient } }
+  // The snapshot is the effect in the document's stored form: `{kind: 'gradientOverlay', common, gradient, dither}`.
+  const own = entry.fx as { kind?: string; gradient?: Record<string, unknown> } | null
+  if (own?.kind === 'gradientOverlay') {
+    const gradient = { ...own.gradient, stops: gradientStops, opacityStops }
+    return { ...own, gradient }
   }
   return {
-    GradientOverlay: {
-      common: { enabled: entry.enabled, blend: pascal(String(entry.params.blend ?? 'normal')), opacity: Number(entry.params.opacity ?? 100) / 100 },
-      gradient: { stops: gradientStops, opacity_stops: opacityStops, style: pascal(String(entry.params.style ?? 'linear')), angle: Number(entry.params.angle ?? 90), scale: Number(entry.params.scale ?? 100) / 100, reverse: entry.params.reverse === true, align: true, offset: [0, 0] },
-      dither: entry.params.dither === true,
-    },
+    kind: 'gradientOverlay',
+    common: { enabled: entry.enabled, blend: String(entry.params.blend ?? 'normal'), opacity: Number(entry.params.opacity ?? 100) / 100 },
+    gradient: { stops: gradientStops, opacityStops, style: String(entry.params.style ?? 'linear'), angle: Number(entry.params.angle ?? 90), scale: Number(entry.params.scale ?? 100) / 100, reverse: entry.params.reverse === true, align: true, offset: [0, 0] },
+    dither: entry.params.dither === true,
   }
 }
 
@@ -227,10 +224,11 @@ export function blendingChange(state: StyleState, start: StyleState): Record<str
 export function effectGradient(entry: StyleEntry): { stops: ColorStop[]; opacity: OpacityStop[] } {
   const stops = entry.params.stops as ColorStop[] | undefined
   if (stops?.length) return { stops: [...stops], opacity: [...((entry.params.opacityStops as OpacityStop[] | undefined) ?? [])] }
-  const own = (entry.fx as { GradientOverlay?: { gradient?: { stops?: [number, { c?: number[] }][]; opacity_stops?: [number, number][] } } } | null)?.GradientOverlay?.gradient
+  const fx = entry.fx as { kind?: string; gradient?: { stops?: [number, { c?: number[] }][]; opacityStops?: [number, number][] } } | null
+  const own = fx?.kind === 'gradientOverlay' ? fx.gradient : undefined
   if (own?.stops?.length) {
     const hex = (c: number[] | undefined) => `#${(c ?? [0, 0, 0]).slice(0, 3).map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`
-    return { stops: own.stops.map(([at, value]) => ({ at, color: hex(value?.c) })), opacity: (own.opacity_stops ?? []).map(([at, value]) => ({ at, opacity: Math.round(value * 100) })) }
+    return { stops: own.stops.map(([at, value]) => ({ at, color: hex(value?.c) })), opacity: (own.opacityStops ?? []).map(([at, value]) => ({ at, opacity: Math.round(value * 100) })) }
   }
   return {
     stops: [
