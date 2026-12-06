@@ -5,119 +5,469 @@
   "root": "Image",
   "types": {
     "Image": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "fields": {
         "width": { "kind": "integer", "minimum": 1, "maximum": 25600, "multipleOf": 1 },
         "height": { "kind": "integer", "minimum": 1, "maximum": 25600, "multipleOf": 1 },
         "dpi": { "kind": "number", "minimum": 1, "maximum": 30000 },
         "mode": { "kind": "enum", "values": ["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"] },
         "depth": { "kind": "enum", "values": ["u8", "u16", "f32"] },
-        "icc": { "kind": "json", "optional": true },
-        "docState": { "kind": "map" },
+        "icc": { "kind": "json", "optional": true, "type": "kdm.AssetRef", "description": "The ICC profile." },
+        "docState": {
+          "kind": "map",
+          "entries": {
+            "xmp": { "kind": "string", "description": "The XMP metadata packet.", "optional": true },
+            "exif": { "type": "kdm.AssetRef", "description": "The EXIF block.", "optional": true },
+            "text": {
+              "items": { "members": {"key": {"kind": "string"}, "value": {"kind": "string"}} },
+              "description": "Text metadata entries (a PNG's text chunks), keys repeating as the file had them.",
+              "optional": true
+            },
+            "psdResourcesKept": {
+              "items": { "members": {"id": {"kind": "integer"}, "name": {"kind": "string"}, "data": {"type": "kdm.AssetRef"}} },
+              "description": "The `.psd` image resources the model does not read, kept to write them back.",
+              "optional": true
+            },
+            "psdGlobalBlocksKept": {
+              "items": {
+                "members": {
+                  "signature": { "kind": "string", "description": "4 bytes in hexadecimal." },
+                  "key": { "kind": "string", "description": "4 bytes in hexadecimal." },
+                  "data": { "type": "kdm.AssetRef" }
+                }
+              },
+              "description": "The `.psd` global blocks the model does not read, kept to write them back.",
+              "optional": true
+            },
+            "globalLight": {
+              "members": {
+                "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+                "altitude": { "kind": "number", "unit": "deg" }
+              },
+              "description": "The light effects use when they follow the global light."
+            },
+            "workPath": { "type": "VectorPath", "description": "The work path.", "optional": true },
+            "clippingPath": {
+              "members": {
+                "name": { "kind": "string", "description": "The saved path, by its name." },
+                "flatness": { "kind": "number", "description": "In device pixels." }
+              },
+              "description": "The path that clips the image on export.",
+              "optional": true
+            },
+            "colorTable": {
+              "members": {
+                "colors": {
+                  "items": {
+                    "tuple": [{"kind": "integer"}, {"kind": "integer"}, {"kind": "integer"}],
+                    "description": "Red, green and blue, 0 to 255."
+                  }
+                },
+                "transparent": { "kind": "integer", "description": "The entry shown transparent.", "optional": true }
+              },
+              "description": "An indexed image's colour table.",
+              "optional": true
+            },
+            "duotone": {
+              "members": {
+                "inks": {
+                  "items": {
+                    "members": {
+                      "name": { "kind": "string" },
+                      "color": {
+                        "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
+                        "description": "The ink's colour, red, green and blue."
+                      },
+                      "curve": { "items": {"type": "CurvePoint"}, "description": "Gray density to ink density." }
+                    }
+                  }
+                },
+                "psdKept": { "type": "kdm.AssetRef", "description": "The colour mode data of the `.psd`, kept to write it back.", "optional": true }
+              },
+              "description": "A duotone image's inks.",
+              "optional": true
+            },
+            "measurement": {
+              "members": {
+                "scale": {
+                  "members": {
+                    "pixelLength": { "kind": "number", "unit": "px" },
+                    "logicalLength": { "kind": "number", "description": "In `units`." },
+                    "units": { "kind": "string" }
+                  },
+                  "description": "`pixelLength` pixels are `logicalLength` `units`."
+                },
+                "countGroups": {
+                  "items": {
+                    "members": {
+                      "name": { "kind": "string" },
+                      "color": { "type": "Color" },
+                      "markerSize": { "kind": "integer", "description": "In screen pixels." },
+                      "labelSize": { "kind": "integer", "description": "In screen pixels." },
+                      "visible": { "kind": "boolean" },
+                      "points": {
+                        "items": {
+                          "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+                          "description": "`[x, y]` in pixels of the image."
+                        }
+                      }
+                    }
+                  }
+                },
+                "activeCountGroup": { "kind": "integer", "description": "The count group new markers go to, by its place." },
+                "ruler": {
+                  "members": {
+                    "start": {
+                      "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+                      "description": "`[x, y]` in pixels of the image."
+                    },
+                    "end": {
+                      "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+                      "description": "`[x, y]` in pixels of the image."
+                    },
+                    "protractor": {
+                      "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+                      "description": "`[x, y]` in pixels of the image.",
+                      "optional": true
+                    }
+                  },
+                  "optional": true
+                }
+              },
+              "description": "The measurement scale, the count groups and the ruler."
+            },
+            "textStyles": { "type": "TextStyles" },
+            "slices": { "members": {"groupName": {"kind": "string"}, "list": {"items": {"type": "Slice"}}}, "description": "The slices." },
+            "variables": {
+              "members": {
+                "defs": { "items": {"type": "VariableDef"} },
+                "dataSets": { "items": {"type": "DataSet"} },
+                "active": { "kind": "integer", "description": "The data set shown, by its place.", "optional": true }
+              },
+              "description": "The variables and data sets."
+            },
+            "timeline": {
+              "members": {
+                "fps": { "kind": "number", "description": "Frames per second." },
+                "duration": { "kind": "integer", "description": "In frames." },
+                "current": { "kind": "integer", "description": "Always 0: the playhead is each person's own." },
+                "workStart": { "kind": "integer", "description": "In frames." },
+                "workEnd": { "kind": "integer", "description": "In frames." }
+              },
+              "description": "The timeline.",
+              "optional": true
+            }
+          },
+          "description": "The image's other parts, one entry each; a part with no value has no entry."
+        },
         "layers": { "kind": "tree", "of": "Layer" },
         "channels": { "kind": "list", "of": "Channel" },
         "comps": { "kind": "list", "of": "Comp" },
         "paths": { "kind": "list", "of": "Path" },
         "patterns": { "kind": "list", "of": "Pattern" },
-        "guides": { "kind": "map" }
+        "guides": { "kind": "map", "type": "Guide", "description": "The guides by their keys." }
       },
       "derived": {
-        "channelContents": { "premiseOnly": true, "description": "Alpha/spot channel names and surface content fingerprints, in channel order. Holds channel input pixels across external file reloads, including owned surfaces without tool ids." },
-        "canvasCoordinates": { "premiseOnly": true, "description": "Compact private snapshot of canvas size and per-layer pixels for comparing the coordinate frame of a bounded write." },
-        "linkGroups": { "premiseOnly": true, "description": "Layer ids and their link group memberships. A linked move holds membership as well as the content of the layers it moves." },
-        "inheritedLocks": { "premiseOnly": true, "description": "Layer ids whose ancestor locks add to their own locks, with the effective lock values. A pixel write holds this aggregate input to detect locking and reparenting through the Image's owned layer tree." },
-        "compContents": { "premiseOnly": true, "description": "The layer comps in order, each with its id, name and comment. A write to a comp by id or name holds the comp it named at basis." },
-        "pathContents": { "premiseOnly": true, "description": "The saved paths in order, each with its key and name. A write to a path by name holds the path it named at basis." },
-        "patternContents": { "premiseOnly": true, "description": "The patterns in order, each with its key, name, size and a digest of its pixels. A write that uses a stored pattern by id or name holds the pattern it named at basis." }
+        "channelContents": {
+          "premiseOnly": true,
+          "description": "Alpha/spot channel names and surface content fingerprints, in channel order. Holds channel input pixels across external file reloads, including owned surfaces without tool ids."
+        },
+        "canvasCoordinates": {
+          "premiseOnly": true,
+          "description": "Compact private snapshot of canvas size and per-layer pixels for comparing the coordinate frame of a bounded write."
+        },
+        "linkGroups": {
+          "premiseOnly": true,
+          "description": "Layer ids and their link group memberships. A linked move holds membership as well as the content of the layers it moves."
+        },
+        "inheritedLocks": {
+          "premiseOnly": true,
+          "description": "Layer ids whose ancestor locks add to their own locks, with the effective lock values. A pixel write holds this aggregate input to detect locking and reparenting through the Image's owned layer tree."
+        },
+        "compContents": {
+          "premiseOnly": true,
+          "description": "The layer comps in order, each with its id, name and comment. A write to a comp by id or name holds the comp it named at basis."
+        },
+        "pathContents": {
+          "premiseOnly": true,
+          "description": "The saved paths in order, each with its key and name. A write to a path by name holds the path it named at basis."
+        },
+        "patternContents": {
+          "premiseOnly": true,
+          "description": "The patterns in order, each with its key, name, size and a digest of its pixels. A write that uses a stored pattern by id or name holds the pattern it named at basis."
+        }
       }
     },
     "Layer": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
         "visible": { "kind": "boolean" },
-        "locks": { "kind": "json", "optional": true },
+        "locks": {
+          "kind": "json",
+          "optional": true,
+          "members": {
+            "transparency": { "kind": "boolean" },
+            "pixels": { "kind": "boolean" },
+            "position": { "kind": "boolean" },
+            "artboard": { "kind": "boolean" },
+            "all": { "kind": "boolean" }
+          },
+          "description": "What the layer's own locks keep from change."
+        },
         "blend": {
           "kind": "enum",
-          "values": ["passThrough", "normal", "dissolve", "darken", "multiply", "colorBurn", "linearBurn", "darkerColor", "lighten", "screen", "colorDodge", "linearDodge", "lighterColor", "overlay", "softLight", "hardLight", "vividLight", "linearLight", "pinLight", "hardMix", "difference", "exclusion", "subtract", "divide", "hue", "saturation", "color", "luminosity"]
+          "values": [
+            "passThrough",
+            "normal",
+            "dissolve",
+            "darken",
+            "multiply",
+            "colorBurn",
+            "linearBurn",
+            "darkerColor",
+            "lighten",
+            "screen",
+            "colorDodge",
+            "linearDodge",
+            "lighterColor",
+            "overlay",
+            "softLight",
+            "hardLight",
+            "vividLight",
+            "linearLight",
+            "pinLight",
+            "hardMix",
+            "difference",
+            "exclusion",
+            "subtract",
+            "divide",
+            "hue",
+            "saturation",
+            "color",
+            "luminosity"
+          ]
         },
         "opacity": { "kind": "number", "minimum": 0, "maximum": 1 },
         "fillOpacity": { "kind": "number", "minimum": 0, "maximum": 1 },
         "clipped": { "kind": "boolean", "label": "clipped" },
         "kind": { "kind": "enum", "values": ["raster", "group", "adjustment", "fill", "text", "shape", "smart"], "sample": false },
-        "data": { "kind": "json", "optional": true },
-        "extra": { "kind": "json", "optional": true },
+        "data": {
+          "kind": "json",
+          "optional": true,
+          "tag": "kind",
+          "variants": {
+            "brightnessContrast": { "type": "Adjustment" },
+            "levels": { "type": "Adjustment" },
+            "curves": { "type": "Adjustment" },
+            "exposure": { "type": "Adjustment" },
+            "vibrance": { "type": "Adjustment" },
+            "hueSaturation": { "type": "Adjustment" },
+            "colorBalance": { "type": "Adjustment" },
+            "blackWhite": { "type": "Adjustment" },
+            "photoFilter": { "type": "Adjustment" },
+            "channelMixer": { "type": "Adjustment" },
+            "colorLookup": { "type": "Adjustment" },
+            "invert": { "type": "Adjustment" },
+            "posterize": { "type": "Adjustment" },
+            "threshold": { "type": "Adjustment" },
+            "gradientMap": { "type": "Adjustment" },
+            "selectiveColor": { "type": "Adjustment" },
+            "unsupported": { "type": "Adjustment" },
+            "solid": { "type": "Fill" },
+            "gradient": { "type": "Fill" },
+            "pattern": { "type": "Fill" },
+            "*": {
+              "variants": {
+                "defaultPixel": {
+                  "members": { "defaultPixel": {"items": {"kind": "number", "unit": "ratio"}, "description": "One value per channel."} },
+                  "description": "A pixel layer whose pixels no tile holds are not transparent."
+                },
+                "artboard": { "members": {"artboard": {"type": "Artboard"}}, "description": "A group that is an artboard." },
+                "fontFamily": { "type": "TextData" },
+                "path": { "type": "ShapeData" },
+                "source": { "type": "SmartData" }
+              },
+              "description": "A pixel layer's, a group's, a type layer's, a shape layer's or an object layer's data, told apart by the member it holds."
+            }
+          },
+          "description": "What the layer's `kind` holds beside its pixels: an adjustment's or a fill's settings (named by `kind`), or a pixel layer's default pixel, an artboard, a type, shape or object layer's content. Absent for a plain group and a pixel layer whose untouched pixels are transparent."
+        },
+        "extra": {
+          "kind": "json",
+          "optional": true,
+          "members": {
+            "vectorMask": { "type": "VectorMask", "optional": true },
+            "label": {
+              "values": ["none", "red", "orange", "yellow", "green", "blue", "violet", "gray", "seafoam", "indigo", "magenta", "fuchsia"],
+              "description": "The colour label."
+            },
+            "linkGroup": { "kind": "string", "description": "The link group, a whole number in decimal.", "optional": true },
+            "excludedChannels": {
+              "kind": "integer",
+              "description": "The colour channels that do not blend, one bit each, the first channel the lowest bit."
+            },
+            "blendIf": { "type": "BlendIf" },
+            "advanced": { "type": "AdvancedBlending" },
+            "psdBlocksKept": {
+              "items": { "members": {"key": {"kind": "string", "description": "4 bytes in hexadecimal."}, "data": {"type": "kdm.AssetRef"}} },
+              "description": "The `.psd` layer blocks the model does not read, kept to write them back.",
+              "optional": true
+            },
+            "video": {
+              "members": {
+                "source": {
+                  "tag": "kind",
+                  "variants": { "blank": {}, "file": {"members": {"path": {"kind": "string"}}} },
+                  "description": "Where the footage came from."
+                },
+                "fps": { "kind": "number", "description": "Frames per second." },
+                "showAltered": { "kind": "boolean" }
+              },
+              "description": "A video layer's source and rate; its frames are the layer's `frames`.",
+              "optional": true
+            }
+          },
+          "description": "The rest of the layer: labels, links, blending options, kept `.psd` blocks, video."
+        },
         "text": { "kind": "ref", "of": "TextBody", "optional": true, "owns": true },
-        "styleSettings": { "kind": "json", "optional": true },
+        "styleSettings": {
+          "kind": "json",
+          "optional": true,
+          "members": {
+            "enabled": { "kind": "boolean" },
+            "psdKept": { "type": "kdm.AssetRef", "description": "The layer style's block in the `.psd`, kept to write it back.", "optional": true },
+            "reference": {
+              "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+              "description": "Where linked patterns of the style anchor their tiling, `[x, y]` in pixels; left out for the layer's top left.",
+              "optional": true
+            }
+          },
+          "description": "The layer style's settings; its effects are the layer's `styles`."
+        },
         "styles": { "kind": "list", "of": "Style" },
         "mask": { "kind": "ref", "of": "Surface", "optional": true, "owns": true },
-        "tiles": { "kind": "map" },
+        "tiles": {
+          "kind": "map",
+          "type": "kdm.AssetRef",
+          "description": "The layer's pixels: each tile by its column and row, `\"x,y\"` (256 pixels a side), as the tile codec's bytes (`application/x-kition-photo-tile+zstd`)."
+        },
         "frames": { "kind": "list", "of": "Surface" }
       },
       "toolId": { "field": "number" },
       "label": "name",
       "derived": {
-        "pickState": { "premiseOnly": true, "description": "Basis-time hit-test inputs: stack path, visibility, effective locks, raster format and immutable tile references, mask and artboard clipping." },
-        "subtreeLabels": { "premiseOnly": true, "description": "Descendant ids and labels sorted by id, held only by recursive writes to this layer." },
-        "bounds": { "description": "The layer's non-transparent extent in image pixels, [x, y, width, height] (its pixels' for a pixel layer, its drawn content's for type, shape and object layers, the canvas for a fill layer); null when it draws nothing. A change says the pixels the layer covers grew, shrank or moved." }
+        "pickState": {
+          "premiseOnly": true,
+          "description": "Basis-time hit-test inputs: stack path, visibility, effective locks, raster format and immutable tile references, mask and artboard clipping."
+        },
+        "subtreeLabels": {
+          "premiseOnly": true,
+          "description": "Descendant ids and labels sorted by id, held only by recursive writes to this layer."
+        },
+        "bounds": {
+          "description": "The layer's non-transparent extent in image pixels, [x, y, width, height] (its pixels' for a pixel layer, its drawn content's for type, shape and object layers, the canvas for a fill layer); null when it draws nothing. A change says the pixels the layer covers grew, shrank or moved."
+        }
       }
     },
     "TextBody": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
         "content": {
           "kind": "text",
           "marks": {
-            "char": { "expand": "after" },
-            "run": { "expand": "after" },
-            "paragraph": { "expand": "after" },
-            "paragraphRun": { "expand": "after" }
+            "char": { "expand": "after", "type": "CharStyle", "description": "The character style of the run the character is in." },
+            "run": {
+              "expand": "after",
+              "kind": "integer",
+              "minimum": 0,
+              "description": "The run's place, so two neighbouring runs of one style stay two."
+            },
+            "paragraph": { "expand": "after", "type": "ParagraphStyle", "description": "The style of the paragraph run the character is in." },
+            "paragraphRun": { "expand": "after", "kind": "integer", "minimum": 0, "description": "The paragraph run's place." }
           }
         }
       }
     },
-    "Style": {
-      "batchOps": { "*": { "direct": true } },
-      "batchIndependent": true,
-      "fields": {
-        "effect": { "kind": "json" }
-      }
-    },
+    "Style": { "batchOps": {"*": {"direct": true}}, "batchIndependent": true, "fields": {"effect": {"kind": "json", "type": "Effect"}} },
     "Surface": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
-        "tiles": { "kind": "map" },
-        "props": { "kind": "json", "optional": true, "members": {
-          "density": { "minimum": 0, "maximum": 1 },
-          "feather": { "minimum": 0 },
-          "opacity": { "minimum": 0, "maximum": 1 }
-        } }
+        "tiles": {
+          "kind": "map",
+          "type": "kdm.AssetRef",
+          "description": "The pixels: each tile by its column and row, `\"x,y\"` (256 pixels a side), as the tile codec's bytes."
+        },
+        "props": {
+          "kind": "json",
+          "optional": true,
+          "members": {
+            "key": { "kind": "string", "description": "A channel's key, the same in every copy of the image.", "optional": true },
+            "format": {
+              "type": "PixelFormat",
+              "description": "A video frame's pixel format (a mask's and a channel's follow from what holds them).",
+              "optional": true
+            },
+            "defaultPixel": {
+              "items": { "kind": "number", "unit": "ratio" },
+              "description": "The value of every pixel no tile holds, one per channel."
+            },
+            "enabled": { "kind": "boolean", "description": "A mask: whether it applies." },
+            "linked": { "kind": "boolean", "description": "A mask: whether it moves with the layer." },
+            "density": { "kind": "number", "unit": "ratio", "description": "A mask's density.", "minimum": 0, "maximum": 1 },
+            "feather": { "kind": "number", "unit": "px", "description": "A mask's feather.", "minimum": 0 },
+            "color": { "type": "Color", "description": "A channel's overlay colour.", "optional": true },
+            "opacity": { "kind": "number", "unit": "ratio", "description": "A channel's overlay opacity.", "minimum": 0, "maximum": 1 },
+            "spot": {
+              "members": { "color": {"type": "Color"}, "solidity": {"kind": "number", "unit": "ratio"} },
+              "description": "A spot channel's ink.",
+              "optional": true
+            },
+            "indicates": {
+              "values": ["maskedAreas", "selectedAreas"],
+              "description": "Which areas a channel's overlay colour marks.",
+              "optional": true
+            }
+          },
+          "description": "What a mask, a channel or a video frame has beside its pixels."
+        }
       }
     },
     "Channel": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
-      "fields": {
-        "name": { "kind": "string" },
-        "surface": { "kind": "ref", "of": "Surface", "owns": true }
-      }
+      "fields": { "name": {"kind": "string"}, "surface": {"kind": "ref", "of": "Surface", "owns": true} }
     },
     "CommentThread": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "fields": {
-        "anchor": { "kind": "json" },
+        "anchor": {
+          "kind": "json",
+          "type": "kdm.CommentAnchor",
+          "description": "The image (`image`) or layers by their object ids, and a point in pixels of the image."
+        },
         "resolved": { "kind": "boolean", "optional": true },
         "comments": { "kind": "list", "of": "Comment" },
-        "color": { "kind": "json", "optional": true },
-        "popup": { "kind": "json", "optional": true }
+        "color": { "kind": "json", "optional": true, "type": "Color", "description": "The colour of the thread's note in a `.psd`." },
+        "popup": {
+          "kind": "json",
+          "optional": true,
+          "tuple": [
+            { "kind": "number", "unit": "px" },
+            { "kind": "number", "unit": "px" },
+            { "kind": "number", "unit": "px" },
+            { "kind": "number", "unit": "px" }
+          ],
+          "description": "The rectangle `[left, top, right, bottom]` of the note's popup in a `.psd`, all 0 for its default place."
+        }
       }
     },
     "Comment": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "fields": {
         "author": { "kind": "string" },
         "name": { "kind": "string", "optional": true },
@@ -126,7 +476,7 @@
       }
     },
     "Comp": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
@@ -135,35 +485,1150 @@
         "applyVisibility": { "kind": "boolean", "label": "applies visibility" },
         "applyPosition": { "kind": "boolean", "label": "applies position" },
         "applyAppearance": { "kind": "boolean", "label": "applies appearance" },
-        "states": { "kind": "json", "optional": true }
+        "states": {
+          "kind": "json",
+          "optional": true,
+          "items": {
+            "members": {
+              "layer": { "kind": "string", "description": "The layer, by its object id; empty when the layer was gone." },
+              "visible": { "kind": "boolean", "optional": true },
+              "position": {
+                "tuple": [{"kind": "integer", "unit": "px"}, {"kind": "integer", "unit": "px"}],
+                "description": "The top left of the layer's content `[x, y]`.",
+                "optional": true
+              },
+              "appearance": {
+                "members": {
+                  "blend": { "type": "BlendMode" },
+                  "opacity": { "kind": "number", "unit": "ratio" },
+                  "fillOpacity": { "kind": "number", "unit": "ratio" },
+                  "effects": { "type": "EffectsData" }
+                },
+                "optional": true
+              }
+            }
+          },
+          "description": "What the comp records of each layer."
+        }
       },
       "toolId": { "field": "number", "prefix": "comp:" },
       "label": "name"
     },
     "Path": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
         "key": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "path": { "kind": "json", "optional": true },
-        "psdKept": { "kind": "json", "optional": true }
+        "path": { "kind": "json", "optional": true, "type": "VectorPath" },
+        "psdKept": {
+          "kind": "json",
+          "optional": true,
+          "type": "kdm.AssetRef",
+          "description": "The path's record in the `.psd`, kept to write it back while it reads as `path`."
+        }
       },
       "toolId": { "field": "key", "prefix": "path:" },
       "label": "name"
     },
     "Pattern": {
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
         "key": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
         "width": { "kind": "integer", "minimum": 1, "multipleOf": 1 },
         "height": { "kind": "integer", "minimum": 1, "multipleOf": 1 },
-        "pixels": { "kind": "json" }
+        "pixels": { "kind": "json", "type": "EmbeddedSurface" }
       },
       "toolId": { "field": "key", "prefix": "pattern:" },
       "label": "name"
+    }
+  },
+  "definitions": {
+    "BlendMode": {
+      "values": [
+        "passThrough",
+        "normal",
+        "dissolve",
+        "darken",
+        "multiply",
+        "colorBurn",
+        "linearBurn",
+        "darkerColor",
+        "lighten",
+        "screen",
+        "colorDodge",
+        "linearDodge",
+        "lighterColor",
+        "overlay",
+        "softLight",
+        "hardLight",
+        "vividLight",
+        "linearLight",
+        "pinLight",
+        "hardMix",
+        "difference",
+        "exclusion",
+        "subtract",
+        "divide",
+        "hue",
+        "saturation",
+        "color",
+        "luminosity"
+      ],
+      "description": "A blend mode."
+    },
+    "ColorMode": { "values": ["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"], "description": "A colour model." },
+    "Color": {
+      "members": {
+        "mode": { "type": "ColorMode", "description": "The colour model the components are in." },
+        "c": {
+          "tuple": [
+            { "kind": "number", "unit": "ratio" },
+            { "kind": "number", "unit": "ratio" },
+            { "kind": "number", "unit": "ratio" },
+            { "kind": "number", "unit": "ratio" }
+          ],
+          "description": "The components in the model's order (red, green, blue; cyan, magenta, yellow, black; L, a, b; gray), each a fraction of its range, unused ones 0."
+        },
+        "alpha": { "kind": "number", "unit": "ratio", "description": "The opacity." }
+      },
+      "description": "A colour in a colour model, its components and alpha as fractions."
+    },
+    "Affine": {
+      "members": {
+        "m": {
+          "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}],
+          "description": "`[a, b, c, d, e, f]`: a point (x, y) goes to (a·x + c·y + e, b·x + d·y + f); `e` and `f` in pixels of the image."
+        }
+      },
+      "description": "A 2-D affine transform."
+    },
+    "PixelFormat": {
+      "members": {
+        "mode": { "type": "ColorMode" },
+        "sample": { "values": ["u8", "u16", "f32"], "description": "The sample type: 8 or 16 bits, or 32-bit floating point." },
+        "alpha": { "kind": "boolean", "description": "Whether an alpha channel follows the colour channels." }
+      },
+      "description": "The layout of a pixel."
+    },
+    "Point": {
+      "members": { "x": {"kind": "number", "unit": "px"}, "y": {"kind": "number", "unit": "px"} },
+      "description": "A point in pixels of the image."
+    },
+    "Rect": {
+      "members": {
+        "x0": { "kind": "integer", "unit": "px" },
+        "y0": { "kind": "integer", "unit": "px" },
+        "x1": { "kind": "integer", "unit": "px" },
+        "y1": { "kind": "integer", "unit": "px" }
+      },
+      "description": "A rectangle in pixels of the image, from (x0, y0) to (x1, y1), the far edges outside it."
+    },
+    "CurvePoint": {
+      "members": { "input": {"kind": "number", "unit": "ratio"}, "output": {"kind": "number", "unit": "ratio"} },
+      "description": "A point of a curve, both values fractions."
+    },
+    "Knot": {
+      "members": {
+        "anchor": { "type": "Point" },
+        "inCtrl": { "type": "Point", "description": "The control point of the segment that ends here." },
+        "outCtrl": { "type": "Point", "description": "The control point of the segment that starts here." },
+        "smooth": { "kind": "boolean", "description": "Whether the two control points move together." }
+      },
+      "description": "One knot of a path."
+    },
+    "Subpath": {
+      "members": {
+        "closed": { "kind": "boolean" },
+        "knots": { "items": {"type": "Knot"} },
+        "op": {
+          "values": ["combine", "subtract", "intersect", "exclude", "join"],
+          "description": "How the subpath combines with the ones before it."
+        }
+      },
+      "description": "One subpath of a path."
+    },
+    "VectorPath": {
+      "members": {
+        "subpaths": { "items": {"type": "Subpath"} },
+        "fillRule": { "values": ["nonZero", "evenOdd"] },
+        "inverted": { "kind": "boolean", "description": "Whether the path's inside is outside it." }
+      },
+      "description": "A path of Bézier subpaths in pixels of the image."
+    },
+    "GradientStop": {
+      "members": { "offset": {"kind": "number", "unit": "ratio", "description": "Where along the gradient."}, "color": {"type": "Color"} },
+      "description": "A colour stop of a gradient."
+    },
+    "OpacityStop": {
+      "members": {
+        "offset": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
+        "opacity": { "kind": "number", "unit": "ratio" }
+      },
+      "description": "An opacity stop of a gradient."
+    },
+    "GradientStyle": { "values": ["linear", "radial", "angle", "reflected", "diamond"], "description": "The geometry of a gradient." },
+    "Gradient": {
+      "members": {
+        "stops": { "items": {"type": "GradientStop"} },
+        "opacityStops": { "items": {"type": "OpacityStop"}, "description": "Empty when the colour stops' alpha is the opacity." },
+        "style": { "type": "GradientStyle" },
+        "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+        "scale": { "kind": "number", "unit": "ratio" },
+        "reverse": { "kind": "boolean" },
+        "align": { "kind": "boolean", "description": "Whether the gradient is laid out in the layer's bounds (else the canvas)." },
+        "offset": {
+          "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
+          "description": "The centre's offset `[x, y]` as fractions of the bounds."
+        }
+      },
+      "description": "A gradient of a layer effect or an effect's paint."
+    },
+    "Contour": {
+      "tag": "kind",
+      "variants": {
+        "linear": { "description": "The straight curve." },
+        "custom": { "members": {"name": {"kind": "string"}, "points": {"items": {"type": "CurvePoint"}}} }
+      },
+      "description": "The transfer curve an effect applies to its coverage."
+    },
+    "FxCommon": {
+      "members": { "enabled": {"kind": "boolean"}, "blend": {"type": "BlendMode"}, "opacity": {"kind": "number", "unit": "ratio"} },
+      "description": "What every layer effect has."
+    },
+    "FxPaint": {
+      "tag": "kind",
+      "variants": {
+        "color": { "type": "Color" },
+        "gradient": { "type": "Gradient" },
+        "pattern": { "members": {"name": {"kind": "string"}, "id": {"kind": "string"}, "scale": {"kind": "number", "unit": "ratio"}} }
+      },
+      "description": "The paint of a stroke or a glow effect: a colour, a gradient or a pattern of the image (`Image.patterns`, by `id` and then `name`)."
+    },
+    "Shadow": {
+      "members": {
+        "common": { "type": "FxCommon" },
+        "color": { "type": "Color" },
+        "angle": { "kind": "number", "unit": "deg", "description": "The direction the light comes from, degrees, counter-clockwise from 3 o'clock." },
+        "useGlobalLight": { "kind": "boolean" },
+        "distance": { "kind": "number", "unit": "px" },
+        "spread": { "kind": "number", "unit": "ratio", "description": "The spread (a drop shadow) or the choke (an inner shadow)." },
+        "size": { "kind": "number", "unit": "px" },
+        "contour": { "type": "Contour" },
+        "antiAlias": { "kind": "boolean" },
+        "noise": { "kind": "number", "unit": "ratio" },
+        "knocksOut": { "kind": "boolean", "description": "A drop shadow only: the layer knocks out the shadow beneath it." }
+      },
+      "description": "A drop or an inner shadow."
+    },
+    "Glow": {
+      "members": {
+        "common": { "type": "FxCommon" },
+        "paint": { "type": "FxPaint" },
+        "technique": { "values": ["softer", "precise"] },
+        "spread": { "kind": "number", "unit": "ratio", "description": "The spread (an outer glow) or the choke (an inner glow)." },
+        "size": { "kind": "number", "unit": "px" },
+        "contour": { "type": "Contour" },
+        "antiAlias": { "kind": "boolean" },
+        "range": { "kind": "number", "unit": "ratio" },
+        "jitter": { "kind": "number", "unit": "ratio" },
+        "noise": { "kind": "number", "unit": "ratio" },
+        "source": { "values": ["center", "edge"], "description": "An inner glow only: where it starts." }
+      },
+      "description": "An outer or an inner glow."
+    },
+    "Bevel": {
+      "members": {
+        "enabled": { "kind": "boolean" },
+        "style": { "values": ["outerBevel", "innerBevel", "emboss", "pillowEmboss", "strokeEmboss"] },
+        "technique": { "values": ["smooth", "chiselHard", "chiselSoft"] },
+        "depth": { "kind": "number", "unit": "ratio", "description": "From 0 to 10." },
+        "up": { "kind": "boolean", "description": "Whether the bevel rises (else it sinks)." },
+        "size": { "kind": "number", "unit": "px" },
+        "soften": { "kind": "number", "unit": "px" },
+        "angle": { "kind": "number", "unit": "deg", "description": "The direction the light comes from, degrees, counter-clockwise from 3 o'clock." },
+        "altitude": { "kind": "number", "unit": "deg", "description": "The light's height above the image." },
+        "useGlobalLight": { "kind": "boolean" },
+        "glossContour": { "type": "Contour" },
+        "highlight": { "type": "FxCommon" },
+        "highlightColor": { "type": "Color" },
+        "shadow": { "type": "FxCommon" },
+        "shadowColor": { "type": "Color" },
+        "contour": {
+          "members": { "contour": {"type": "Contour"}, "range": {"kind": "number", "unit": "ratio"}, "antiAlias": {"kind": "boolean"} },
+          "description": "The contour that shapes the bevel's height.",
+          "optional": true
+        },
+        "texture": {
+          "members": {
+            "name": { "kind": "string" },
+            "id": { "kind": "string" },
+            "scale": { "kind": "number", "unit": "ratio" },
+            "depth": { "kind": "number", "unit": "ratio", "description": "From -10 to 10; below 0 carves the pattern in." },
+            "invert": { "kind": "boolean" },
+            "link": { "kind": "boolean", "description": "Whether the pattern tiles from the layer (else the canvas)." },
+            "phase": {
+              "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+              "description": "The pattern's origin offset `[x, y]` in pixels."
+            }
+          },
+          "description": "A pattern of the image whose lightness is added to the height.",
+          "optional": true
+        }
+      },
+      "description": "A bevel and emboss."
+    },
+    "Effect": {
+      "tag": "kind",
+      "variants": {
+        "dropShadow": { "type": "Shadow" },
+        "innerShadow": { "type": "Shadow" },
+        "outerGlow": { "type": "Glow" },
+        "innerGlow": { "type": "Glow" },
+        "stroke": {
+          "members": {
+            "common": { "type": "FxCommon" },
+            "size": { "kind": "number", "unit": "px" },
+            "position": { "values": ["outside", "inside", "center"] },
+            "paint": { "type": "FxPaint" }
+          }
+        },
+        "colorOverlay": { "members": {"common": {"type": "FxCommon"}, "color": {"type": "Color"}} },
+        "gradientOverlay": { "members": {"common": {"type": "FxCommon"}, "gradient": {"type": "Gradient"}, "dither": {"kind": "boolean"}} },
+        "patternOverlay": {
+          "members": {
+            "common": { "type": "FxCommon" },
+            "name": { "kind": "string" },
+            "id": { "kind": "string", "description": "The pattern of the image (`Image.patterns`), by its key; then by `name`." },
+            "scale": { "kind": "number", "unit": "ratio" },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "link": { "kind": "boolean", "description": "Whether the pattern's origin follows the layer (else the canvas)." },
+            "phase": {
+              "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+              "description": "The pattern's origin offset `[x, y]` in pixels."
+            }
+          }
+        },
+        "satin": {
+          "members": {
+            "common": { "type": "FxCommon" },
+            "color": { "type": "Color" },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "distance": { "kind": "number", "unit": "px" },
+            "size": { "kind": "number", "unit": "px" },
+            "contour": { "type": "Contour" },
+            "antiAlias": { "kind": "boolean" },
+            "invert": { "kind": "boolean" }
+          }
+        },
+        "bevelEmboss": { "type": "Bevel" }
+      },
+      "description": "One layer effect, named by `kind`."
+    },
+    "Fill": {
+      "tag": "kind",
+      "variants": {
+        "solid": { "type": "Color" },
+        "gradient": {
+          "members": {
+            "stops": { "items": {"type": "GradientStop"} },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "scale": { "kind": "number", "unit": "ratio" },
+            "style": { "type": "GradientStyle" },
+            "reverse": { "kind": "boolean" },
+            "opacityStops": { "items": {"type": "OpacityStop"}, "description": "Empty when the colour stops' alpha is the opacity." },
+            "midpoints": {
+              "items": { "kind": "number", "unit": "ratio" },
+              "description": "Where each segment between two colour stops is half-way, as a fraction of the segment; a missing one is 0.5."
+            },
+            "offset": {
+              "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
+              "description": "The centre's offset `[x, y]` as fractions of the frame."
+            },
+            "dither": { "kind": "boolean" },
+            "align": { "kind": "boolean", "description": "Whether the gradient is laid out in the layer's frame (else the canvas)." }
+          }
+        },
+        "pattern": {
+          "members": {
+            "name": { "kind": "string" },
+            "scale": { "kind": "number", "unit": "ratio" },
+            "id": { "kind": "string", "description": "The pattern of the image (`Image.patterns`), by its key; then by `name`." },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "link": { "kind": "boolean", "description": "Whether the pattern's origin follows the layer's frame (else the canvas)." },
+            "phase": {
+              "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+              "description": "The pattern's origin offset `[x, y]` in pixels."
+            }
+          }
+        }
+      },
+      "description": "A fill: a solid colour (the colour's members beside `kind`), a gradient or a pattern."
+    },
+    "LevelsChannel": {
+      "members": {
+        "inBlack": { "kind": "number", "unit": "ratio" },
+        "inWhite": { "kind": "number", "unit": "ratio" },
+        "gamma": { "kind": "number", "description": "The midtone gamma, 1 being neutral." },
+        "outBlack": { "kind": "number", "unit": "ratio" },
+        "outWhite": { "kind": "number", "unit": "ratio" }
+      },
+      "description": "One record of Levels."
+    },
+    "HueRange": {
+      "members": {
+        "hue": { "kind": "number", "unit": "deg", "description": "The hue shift, -180 to 180." },
+        "saturation": { "kind": "number", "description": "Percent, -100 to 100." },
+        "lightness": { "kind": "number", "description": "Percent, -100 to 100." },
+        "bounds": {
+          "tuple": [
+            { "kind": "number", "unit": "deg" },
+            { "kind": "number", "unit": "deg" },
+            { "kind": "number", "unit": "deg" },
+            { "kind": "number", "unit": "deg" }
+          ],
+          "description": "The hues `[start, full, fade, end]` where the range fades in, is fully on, starts fading out and ends; may pass 0 or 360."
+        }
+      },
+      "description": "One of Hue/Saturation's six colour ranges."
+    },
+    "Adjustment": {
+      "tag": "kind",
+      "variants": {
+        "brightnessContrast": {
+          "members": {
+            "brightness": { "kind": "number", "description": "-150 to 150 (the legacy form -100 to 100)." },
+            "contrast": { "kind": "number", "description": "-50 to 100 (the legacy form -100 to 100)." },
+            "legacy": { "kind": "boolean" }
+          }
+        },
+        "levels": {
+          "members": {
+            "master": { "type": "LevelsChannel" },
+            "perChannel": {
+              "tuple": [{"type": "LevelsChannel"}, {"type": "LevelsChannel"}, {"type": "LevelsChannel"}],
+              "description": "The records of the three channels `space` names, in its order."
+            },
+            "space": {
+              "values": ["rgb", "cmyk", "lab"],
+              "description": "Which channels the three per-channel records address: red, green, blue; cyan, magenta, yellow (and `black`); L, a, b."
+            },
+            "black": { "type": "LevelsChannel", "description": "The black ink's record, when `space` is `cmyk`." }
+          }
+        },
+        "curves": {
+          "members": {
+            "master": { "items": {"type": "CurvePoint"} },
+            "perChannel": {
+              "tuple": [{"items": {"type": "CurvePoint"}}, {"items": {"type": "CurvePoint"}}, {"items": {"type": "CurvePoint"}}],
+              "description": "The curves of the three channels `space` names, in its order."
+            },
+            "space": {
+              "values": ["rgb", "cmyk", "lab"],
+              "description": "Which channels the three per-channel records address: red, green, blue; cyan, magenta, yellow (and `black`); L, a, b."
+            },
+            "black": { "items": {"type": "CurvePoint"}, "description": "The black ink's curve, when `space` is `cmyk` (empty: the straight line)." }
+          }
+        },
+        "exposure": {
+          "members": {
+            "exposure": { "kind": "number", "description": "In stops." },
+            "offset": { "kind": "number", "unit": "ratio" },
+            "gamma": { "kind": "number", "description": "The gamma correction, 1 being neutral." }
+          }
+        },
+        "vibrance": {
+          "members": {
+            "vibrance": { "kind": "number", "description": "Percent, -100 to 100." },
+            "saturation": { "kind": "number", "description": "Percent, -100 to 100." }
+          }
+        },
+        "hueSaturation": {
+          "members": {
+            "hue": { "kind": "number", "unit": "deg", "description": "The hue shift, -180 to 180." },
+            "saturation": { "kind": "number", "description": "Percent, -100 to 100." },
+            "lightness": { "kind": "number", "description": "Percent, -100 to 100." },
+            "colorize": { "kind": "boolean" },
+            "ranges": {
+              "tuple": [
+                { "type": "HueRange" },
+                { "type": "HueRange" },
+                { "type": "HueRange" },
+                { "type": "HueRange" },
+                { "type": "HueRange" },
+                { "type": "HueRange" }
+              ],
+              "description": "Reds, yellows, greens, cyans, blues, magentas."
+            }
+          }
+        },
+        "colorBalance": {
+          "members": {
+            "shadows": {
+              "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}],
+              "description": "Cyan to red, magenta to green, yellow to blue, each -100 to 100."
+            },
+            "midtones": { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}], "description": "As `shadows`." },
+            "highlights": { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}], "description": "As `shadows`." },
+            "preserveLuminosity": { "kind": "boolean" }
+          }
+        },
+        "blackWhite": {
+          "members": {
+            "weights": {
+              "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}],
+              "description": "Reds, yellows, greens, cyans, blues, magentas, in percent."
+            },
+            "tint": {
+              "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
+              "description": "The tint colour, red, green and blue.",
+              "optional": true
+            }
+          }
+        },
+        "photoFilter": {
+          "members": {
+            "color": {
+              "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
+              "description": "The filter colour, red, green and blue."
+            },
+            "density": { "kind": "number", "unit": "ratio" },
+            "preserveLuminosity": { "kind": "boolean" }
+          }
+        },
+        "channelMixer": {
+          "members": {
+            "matrix": {
+              "tuple": [
+                {
+                  "tuple": [
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" }
+                  ]
+                },
+                {
+                  "tuple": [
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" }
+                  ]
+                },
+                {
+                  "tuple": [
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" },
+                    { "kind": "number", "unit": "ratio" }
+                  ]
+                }
+              ],
+              "description": "For red, green and blue output: the amounts of red, green and blue and a constant."
+            },
+            "monochrome": { "kind": "boolean" }
+          }
+        },
+        "colorLookup": {
+          "members": {
+            "name": { "kind": "string" },
+            "lut": {
+              "items": { "kind": "number", "unit": "ratio" },
+              "description": "`size`³ red, green, blue triplets, red varying fastest; absent for a lookup kept as an ICC profile.",
+              "optional": true
+            },
+            "size": { "kind": "integer" },
+            "tetrahedral": { "kind": "boolean" },
+            "dither": { "kind": "boolean" }
+          }
+        },
+        "invert": { "description": "Invert, with no settings." },
+        "posterize": { "members": {"levels": {"kind": "integer"}} },
+        "threshold": { "members": {"level": {"kind": "number", "unit": "ratio"}} },
+        "gradientMap": {
+          "members": {
+            "stops": {
+              "items": {
+                "members": {
+                  "offset": { "kind": "number", "unit": "ratio" },
+                  "color": {
+                    "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
+                    "description": "Red, green and blue."
+                  }
+                }
+              }
+            },
+            "reverse": { "kind": "boolean" },
+            "dither": { "kind": "boolean" }
+          }
+        },
+        "selectiveColor": {
+          "members": {
+            "relative": { "kind": "boolean" },
+            "adjustments": {
+              "tuple": [
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
+                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] }
+              ],
+              "description": "For reds, yellows, greens, cyans, blues, magentas, whites, neutrals and blacks: the cyan, magenta, yellow and black change, each in percent, -100 to 100."
+            }
+          }
+        },
+        "unsupported": {
+          "members": {
+            "psdKey": { "kind": "string", "description": "The adjustment's key in the `.psd`." },
+            "psdKept": { "type": "kdm.AssetRef", "description": "The adjustment's bytes in the `.psd`, kept to write it back." }
+          }
+        }
+      },
+      "description": "An adjustment layer's settings, named by `kind`."
+    },
+    "TextShape": {
+      "tag": "kind",
+      "variants": {
+        "point": { "description": "Point type: lines break only where the text does." },
+        "box": {
+          "members": {
+            "x": { "kind": "number", "unit": "px" },
+            "y": { "kind": "number", "unit": "px" },
+            "width": { "kind": "number", "unit": "px" },
+            "height": { "kind": "number", "unit": "px" }
+          },
+          "description": "Paragraph type in a box, relative to the layer's transform."
+        }
+      },
+      "description": "Point or paragraph type."
+    },
+    "TextWarp": {
+      "members": {
+        "style": { "kind": "string", "description": "The warp style's name (`warpArc`, `warpFlag`, …)." },
+        "value": { "kind": "number", "description": "The bend, in percent, -100 to 100." },
+        "horizontalDistortion": { "kind": "number", "description": "In percent, -100 to 100." },
+        "verticalDistortion": { "kind": "number", "description": "In percent, -100 to 100." },
+        "horizontal": { "kind": "boolean" }
+      },
+      "description": "A type layer's warp."
+    },
+    "Warp": {
+      "members": {
+        "style": {
+          "values": [
+            "none",
+            "custom",
+            "arc",
+            "arcLower",
+            "arcUpper",
+            "arch",
+            "bulge",
+            "shellLower",
+            "shellUpper",
+            "flag",
+            "wave",
+            "fish",
+            "rise",
+            "fisheye",
+            "inflate",
+            "squeeze",
+            "twist"
+          ]
+        },
+        "bend": { "kind": "number", "description": "In percent, -100 to 100, a preset style only." },
+        "hDistort": { "kind": "number", "description": "In percent, -100 to 100." },
+        "vDistort": { "kind": "number", "description": "In percent, -100 to 100." },
+        "vertical": { "kind": "boolean" },
+        "bounds": {
+          "tuple": [
+            { "kind": "number", "unit": "px" },
+            { "kind": "number", "unit": "px" },
+            { "kind": "number", "unit": "px" },
+            { "kind": "number", "unit": "px" }
+          ],
+          "description": "The box `[x0, y0, x1, y1]` the warp is defined over."
+        },
+        "mesh": {
+          "members": {
+            "us": { "items": {"kind": "number", "unit": "ratio"}, "description": "The patch boundaries across the box, from 0 to 1." },
+            "vs": { "items": {"kind": "number", "unit": "ratio"}, "description": "The patch boundaries down the box, from 0 to 1." },
+            "points": {
+              "items": {
+                "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+                "description": "`[x, y]` in pixels of the image."
+              },
+              "description": "The control points, row by row."
+            }
+          },
+          "description": "The control mesh of a custom warp.",
+          "optional": true
+        }
+      },
+      "description": "A warp of an object layer."
+    },
+    "EditableFilter": {
+      "members": {
+        "command": { "kind": "string", "description": "The filter command's id (`filter.blur.gaussian`)." },
+        "params": { "kind": "object", "description": "The command's parameters, as the command takes them." },
+        "blend": { "type": "BlendMode" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "visible": { "kind": "boolean" }
+      },
+      "description": "A filter applied to an object layer that stays editable."
+    },
+    "EmbeddedSurface": {
+      "members": {
+        "format": { "type": "PixelFormat" },
+        "defaultPixel": { "items": {"kind": "number", "unit": "ratio"}, "description": "The value of every pixel no tile holds, one per channel." },
+        "tiles": {
+          "members": { "*": {"type": "kdm.AssetRef"} },
+          "description": "Each tile by its column and row, `\"x,y\"` (256 pixels a side), as the tile codec's bytes (`application/x-kition-photo-tile+zstd`)."
+        }
+      },
+      "description": "Pixels kept whole in a value: their format and their tiles."
+    },
+    "VectorMask": {
+      "members": {
+        "path": { "type": "VectorPath" },
+        "enabled": { "kind": "boolean" },
+        "linked": { "kind": "boolean", "description": "Whether the mask moves with the layer." },
+        "density": { "kind": "number", "unit": "ratio" },
+        "feather": { "kind": "number", "unit": "px" }
+      },
+      "description": "A layer's vector mask."
+    },
+    "BlendRange": {
+      "members": {
+        "black": { "tuple": [{"kind": "integer"}, {"kind": "integer"}], "description": "The black point's low and high halves, 0 to 255." },
+        "white": { "tuple": [{"kind": "integer"}, {"kind": "integer"}], "description": "The white point's low and high halves, 0 to 255." }
+      },
+      "description": "One Blend If slider pair, on the 8-bit scale."
+    },
+    "BlendIf": {
+      "members": {
+        "ranges": {
+          "items": { "members": {"thisLayer": {"type": "BlendRange"}, "underlying": {"type": "BlendRange"}} },
+          "description": "Gray (the colour channels together), then each colour channel of the image's mode; empty when every pixel blends."
+        }
+      },
+      "description": "Blend If: which of the layer's pixels blend, by their own value and the value beneath them."
+    },
+    "AdvancedBlending": {
+      "members": {
+        "knockout": { "values": ["none", "shallow", "deep"] },
+        "blendInterior": { "kind": "boolean" },
+        "blendClipped": { "kind": "boolean" },
+        "transparencyShapes": { "kind": "boolean" },
+        "layerMaskHidesEffects": { "kind": "boolean" },
+        "vectorMaskHidesEffects": { "kind": "boolean" }
+      },
+      "description": "The advanced blending switches."
+    },
+    "Artboard": {
+      "members": {
+        "rect": { "type": "Rect" },
+        "background": {
+          "tag": "kind",
+          "variants": { "white": {}, "black": {}, "transparent": {}, "custom": {"type": "Color"} },
+          "description": "The artboard's background: white, black, transparent, or a colour (its members beside `kind`)."
+        },
+        "preset": { "kind": "string", "description": "The size preset it was made from, if any." }
+      },
+      "description": "A group that is an artboard: its children are clipped to its rectangle."
+    },
+    "Auto": { "members": {"kind": {"const": "auto"}}, "description": "A member made automatic over the value its style's basis sets." },
+    "CharStyle": {
+      "members": {
+        "fontFamily": { "kind": "string" },
+        "fontStyle": { "kind": "string" },
+        "postscriptName": { "kind": "string", "optional": true },
+        "weight": { "kind": "integer", "description": "100 to 900." },
+        "italic": { "kind": "boolean" },
+        "sizePt": { "kind": "number", "unit": "pt" },
+        "color": { "type": "Color" },
+        "tracking": { "kind": "number", "description": "In 1/1000 em." },
+        "leadingPt": { "kind": "number", "unit": "pt", "optional": true },
+        "baselineShiftPt": { "kind": "number", "unit": "pt" },
+        "horizontalScale": { "kind": "number", "unit": "ratio" },
+        "verticalScale": { "kind": "number", "unit": "ratio" },
+        "underline": { "kind": "boolean" },
+        "strikethrough": { "kind": "boolean" },
+        "fauxBold": { "kind": "boolean" },
+        "fauxItalic": { "kind": "boolean" },
+        "kerning": { "values": ["metrics", "optical", "off"] },
+        "kern": { "kind": "number", "description": "Manual kerning, in 1/1000 em." },
+        "caps": { "values": ["normal", "smallCaps", "allCaps"] },
+        "ligatures": { "kind": "boolean" },
+        "discretionaryLigatures": { "kind": "boolean" },
+        "features": { "items": {"members": {"tag": {"kind": "string", "description": "An OpenType feature tag."}, "value": {"kind": "integer"}}} },
+        "variations": {
+          "items": {
+            "members": {
+              "axis": { "kind": "string", "description": "A variation axis tag." },
+              "value": { "kind": "number", "description": "In the axis's own units." }
+            }
+          }
+        },
+        "language": { "kind": "string", "optional": true },
+        "styleSheet": { "kind": "integer", "description": "The character style (`docState.textStyles.character`), by its id.", "optional": true }
+      },
+      "description": "A run's character style, whole; `leadingPt` is left out for automatic leading."
+    },
+    "CharAttrs": {
+      "members": {
+        "fontFamily": { "kind": "string", "optional": true },
+        "fontStyle": { "kind": "string", "optional": true },
+        "postscriptName": { "oneOf": [{"kind": "string"}, {"type": "Auto"}], "optional": true },
+        "weight": { "kind": "integer", "description": "100 to 900.", "optional": true },
+        "italic": { "kind": "boolean", "optional": true },
+        "sizePt": { "kind": "number", "unit": "pt", "optional": true },
+        "color": { "type": "Color", "optional": true },
+        "tracking": { "kind": "number", "description": "In 1/1000 em.", "optional": true },
+        "leadingPt": { "oneOf": [{"kind": "number", "unit": "pt"}, {"type": "Auto"}], "optional": true },
+        "baselineShiftPt": { "kind": "number", "unit": "pt", "optional": true },
+        "horizontalScale": { "kind": "number", "unit": "ratio", "optional": true },
+        "verticalScale": { "kind": "number", "unit": "ratio", "optional": true },
+        "underline": { "kind": "boolean", "optional": true },
+        "strikethrough": { "kind": "boolean", "optional": true },
+        "fauxBold": { "kind": "boolean", "optional": true },
+        "fauxItalic": { "kind": "boolean", "optional": true },
+        "kerning": { "values": ["metrics", "optical", "off"], "optional": true },
+        "kern": { "kind": "number", "description": "Manual kerning, in 1/1000 em.", "optional": true },
+        "caps": { "values": ["normal", "smallCaps", "allCaps"], "optional": true },
+        "ligatures": { "kind": "boolean", "optional": true },
+        "discretionaryLigatures": { "kind": "boolean", "optional": true },
+        "features": {
+          "items": { "members": {"tag": {"kind": "string", "description": "An OpenType feature tag."}, "value": {"kind": "integer"}} },
+          "optional": true
+        },
+        "variations": {
+          "items": {
+            "members": {
+              "axis": { "kind": "string", "description": "A variation axis tag." },
+              "value": { "kind": "number", "description": "In the axis's own units." }
+            }
+          },
+          "optional": true
+        },
+        "language": { "oneOf": [{"kind": "string"}, {"type": "Auto"}], "optional": true }
+      },
+      "description": "Some of a character style's members, as a style sets them over its basis."
+    },
+    "ParagraphStyle": {
+      "members": {
+        "align": { "values": ["left", "center", "right", "justifyLeft", "justifyCenter", "justifyRight", "justifyAll"] },
+        "firstLineIndentPt": { "kind": "number", "unit": "pt" },
+        "startIndentPt": { "kind": "number", "unit": "pt" },
+        "endIndentPt": { "kind": "number", "unit": "pt" },
+        "spaceBeforePt": { "kind": "number", "unit": "pt" },
+        "spaceAfterPt": { "kind": "number", "unit": "pt" },
+        "autoLeading": { "kind": "number", "unit": "ratio", "description": "Automatic leading as a multiple of the type size." },
+        "direction": { "values": ["auto", "ltr", "rtl"] },
+        "hyphenate": { "kind": "boolean" },
+        "styleSheet": {
+          "kind": "integer",
+          "description": "The paragraph style (`docState.textStyles.paragraph`), by its id; left out for the basic paragraph style.",
+          "optional": true
+        }
+      },
+      "description": "A paragraph's style, whole."
+    },
+    "ParaAttrs": {
+      "members": {
+        "align": { "values": ["left", "center", "right", "justifyLeft", "justifyCenter", "justifyRight", "justifyAll"], "optional": true },
+        "firstLineIndentPt": { "kind": "number", "unit": "pt", "optional": true },
+        "startIndentPt": { "kind": "number", "unit": "pt", "optional": true },
+        "endIndentPt": { "kind": "number", "unit": "pt", "optional": true },
+        "spaceBeforePt": { "kind": "number", "unit": "pt", "optional": true },
+        "spaceAfterPt": { "kind": "number", "unit": "pt", "optional": true },
+        "autoLeading": { "kind": "number", "unit": "ratio", "description": "Automatic leading as a multiple of the type size.", "optional": true },
+        "direction": { "values": ["auto", "ltr", "rtl"], "optional": true },
+        "hyphenate": { "kind": "boolean", "optional": true }
+      },
+      "description": "Some of a paragraph style's members, as a style sets them over its basis."
+    },
+    "ParagraphStyleDef": {
+      "members": { "id": {"kind": "integer"}, "name": {"kind": "string"}, "paraAttrs": {"type": "ParaAttrs"}, "charAttrs": {"type": "CharAttrs"} },
+      "description": "A paragraph style: its paragraph members and its character members."
+    },
+    "TextData": {
+      "members": {
+        "fontFamily": { "kind": "string", "description": "The first run's font family." },
+        "sizePt": { "kind": "number", "unit": "pt", "description": "The first run's size." },
+        "color": { "type": "Color", "description": "The first run's colour." },
+        "transform": { "type": "Affine", "description": "Where the type sits on the image." },
+        "shape": { "type": "TextShape" },
+        "orientation": { "values": ["horizontal", "vertical"] },
+        "antialias": { "values": ["none", "sharp", "crisp", "strong", "smooth", "windows", "windowsLcd"] },
+        "warp": { "type": "TextWarp", "optional": true },
+        "psdKept": { "type": "kdm.AssetRef", "description": "The type layer's descriptor in the `.psd`, kept to write it back.", "optional": true }
+      },
+      "description": "A type layer's `data`: all but its characters and their runs, which are its `TextBody`."
+    },
+    "ShapeStroke": {
+      "members": {
+        "width": { "kind": "number", "unit": "px" },
+        "paint": { "type": "Fill" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "align": { "values": ["inside", "center", "outside"] },
+        "cap": { "values": ["butt", "round", "square"] },
+        "join": { "values": ["miter", "round", "bevel"] },
+        "miterLimit": { "kind": "number", "description": "A multiple of the width." },
+        "dashes": {
+          "items": { "kind": "number", "description": "A multiple of the width." },
+          "description": "Dash and gap lengths; empty for a solid line."
+        },
+        "dashOffset": { "kind": "number", "description": "A multiple of the width." }
+      },
+      "description": "A shape layer's stroke."
+    },
+    "LiveShape": {
+      "tag": "kind",
+      "variants": {
+        "rect": {
+          "members": {
+            "rect": {
+              "tuple": [
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" }
+              ],
+              "description": "`[x, y, width, height]`."
+            },
+            "radii": {
+              "tuple": [
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" }
+              ],
+              "description": "Top left, top right, bottom right, bottom left."
+            }
+          }
+        },
+        "ellipse": {
+          "members": {
+            "rect": {
+              "tuple": [
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" }
+              ],
+              "description": "`[x, y, width, height]`."
+            }
+          }
+        },
+        "polygon": {
+          "members": {
+            "rect": {
+              "tuple": [
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" },
+                { "kind": "number", "unit": "px" }
+              ],
+              "description": "`[x, y, width, height]`."
+            },
+            "sides": { "kind": "integer" },
+            "starRatio": { "kind": "number", "unit": "ratio", "description": "The inner radius over the outer; 1 for a polygon." }
+          }
+        },
+        "line": {
+          "members": {
+            "from": {
+              "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+              "description": "`[x, y]` in pixels of the image."
+            },
+            "to": {
+              "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+              "description": "`[x, y]` in pixels of the image."
+            },
+            "weight": { "kind": "number", "unit": "px" }
+          }
+        }
+      },
+      "description": "The shape a shape layer's path was made from, to edit it again."
+    },
+    "ShapeData": {
+      "members": {
+        "path": { "type": "VectorPath" },
+        "fill": { "type": "Fill", "description": "Left out for no fill.", "optional": true },
+        "stroke": { "type": "ShapeStroke", "optional": true },
+        "live": { "type": "LiveShape", "optional": true },
+        "psdKept": { "type": "kdm.AssetRef", "description": "The shape layer's descriptor in the `.psd`, kept to write it back.", "optional": true }
+      },
+      "description": "A shape layer's `data`."
+    },
+    "SmartData": {
+      "members": {
+        "source": {
+          "tag": "kind",
+          "variants": {
+            "embedded": {
+              "members": { "fileName": {"kind": "string"}, "contents": {"type": "kdm.AssetRef", "description": "The embedded file's bytes."} }
+            },
+            "linked": { "members": {"path": {"kind": "string", "description": "The linked file, relative to the image's folder or absolute."}} }
+          },
+          "description": "Where the contents come from: an embedded file or a linked one."
+        },
+        "transform": { "type": "Affine", "description": "Where the contents sit on the image." },
+        "editableFilters": { "items": {"type": "EditableFilter"} },
+        "psdKept": { "type": "kdm.AssetRef", "description": "The placed layer's block in the `.psd`, kept to write it back.", "optional": true },
+        "filtersEnabled": { "kind": "boolean" },
+        "warp": { "type": "Warp", "optional": true },
+        "stackMode": {
+          "values": [
+            "entropy",
+            "kurtosis",
+            "maximum",
+            "mean",
+            "median",
+            "minimum",
+            "range",
+            "skewness",
+            "standardDeviation",
+            "summation",
+            "variance"
+          ],
+          "description": "The statistic that combines the contents' layers, pixel by pixel.",
+          "optional": true
+        },
+        "perspective": {
+          "tuple": [
+            { "kind": "number" },
+            { "kind": "number" },
+            { "kind": "number" },
+            { "kind": "number" },
+            { "kind": "number" },
+            { "kind": "number" },
+            { "kind": "number" },
+            { "kind": "number" },
+            { "kind": "number" }
+          ],
+          "description": "The projective map from the contents' pixels to the image's, row by row; it overrides `transform`.",
+          "optional": true
+        },
+        "filterMask": {
+          "members": {
+            "surface": { "type": "EmbeddedSurface" },
+            "enabled": { "kind": "boolean" },
+            "linked": { "kind": "boolean" },
+            "density": { "kind": "number", "unit": "ratio" },
+            "feather": { "kind": "number", "unit": "px" }
+          },
+          "description": "Where the filters' result shows over the unfiltered contents.",
+          "optional": true
+        }
+      },
+      "description": "An object layer's `data`."
+    },
+    "EffectsData": {
+      "members": {
+        "enabled": { "kind": "boolean" },
+        "items": { "items": {"type": "Effect"} },
+        "psdKept": { "type": "kdm.AssetRef", "description": "The layer style's block in the `.psd`, kept to write it back.", "optional": true },
+        "reference": {
+          "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
+          "description": "`[x, y]` in pixels of the image.",
+          "optional": true
+        }
+      },
+      "description": "A layer style, whole."
+    },
+    "Slice": {
+      "members": {
+        "id": { "kind": "integer" },
+        "groupId": { "kind": "integer" },
+        "origin": { "values": ["auto", "layer", "user"] },
+        "layer": { "kind": "integer", "description": "The layer a layer slice follows, by its number.", "optional": true },
+        "name": { "kind": "string" },
+        "rect": { "type": "Rect" },
+        "kind": { "values": ["image", "noImage", "table"] },
+        "url": { "kind": "string" },
+        "target": { "kind": "string" },
+        "message": { "kind": "string" },
+        "alt": { "kind": "string" },
+        "cellTextIsHtml": { "kind": "boolean" },
+        "cellText": { "kind": "string" },
+        "horizontalAlign": { "kind": "integer", "description": "A no-image cell's alignment: 0 default, 1 left, 2 centre, 3 right." },
+        "verticalAlign": { "kind": "integer", "description": "A no-image cell's alignment: 0 default, 1 top, 2 middle, 3 bottom, 4 baseline." },
+        "background": {
+          "tuple": [{"kind": "integer"}, {"kind": "integer"}, {"kind": "integer"}, {"kind": "integer"}],
+          "description": "Alpha, red, green, blue, 0 to 255.",
+          "optional": true
+        },
+        "outsets": {
+          "tuple": [
+            { "kind": "integer", "unit": "px" },
+            { "kind": "integer", "unit": "px" },
+            { "kind": "integer", "unit": "px" },
+            { "kind": "integer", "unit": "px" }
+          ],
+          "description": "A layer slice's margins `[top, left, bottom, right]`."
+        }
+      },
+      "description": "One slice."
+    },
+    "VariableDef": {
+      "members": { "name": {"kind": "string"}, "layer": {"kind": "integer", "description": "The layer, by its number."} },
+      "tag": "kind",
+      "variants": {
+        "visibility": {},
+        "textReplacement": {},
+        "pixelReplacement": {
+          "members": {
+            "method": { "values": ["fit", "fill", "asIs", "conform"] },
+            "align": {
+              "values": ["topLeft", "topCenter", "topRight", "centerLeft", "center", "centerRight", "bottomLeft", "bottomCenter", "bottomRight"]
+            },
+            "clip": { "kind": "boolean" }
+          }
+        }
+      },
+      "description": "A variable bound to a layer."
+    },
+    "DataSet": {
+      "members": {
+        "name": { "kind": "string" },
+        "values": {
+          "items": {
+            "members": { "variable": {"kind": "string", "description": "The variable, by its name."} },
+            "tag": "kind",
+            "variants": {
+              "visibility": { "members": {"value": {"kind": "boolean"}} },
+              "text": { "members": {"value": {"kind": "string"}} },
+              "pixels": { "members": {"value": {"kind": "string", "description": "The picture's file name."}} }
+            }
+          }
+        }
+      },
+      "description": "A data set: a value for each variable."
+    },
+    "Guide": {
+      "members": {
+        "axis": { "values": ["horizontal", "vertical"] },
+        "position": { "kind": "number", "unit": "px" },
+        "order": { "kind": "number", "description": "Where the guide sorts among its axis's guides." }
+      },
+      "description": "A guide."
+    },
+    "TextStyles": {
+      "members": {
+        "character": { "items": {"members": {"id": {"kind": "integer"}, "name": {"kind": "string"}, "attrs": {"type": "CharAttrs"}}} },
+        "paragraph": { "items": {"type": "ParagraphStyleDef"} },
+        "basic": { "type": "ParagraphStyleDef", "description": "The basic paragraph style." },
+        "psdKept": { "kind": "any", "description": "The style sheets of the `.psd`, kept to write them back.", "optional": true }
+      },
+      "description": "The character and paragraph styles."
     }
   }
 }

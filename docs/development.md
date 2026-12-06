@@ -185,7 +185,17 @@ undo steps or bytes only history needs (`bindings/wasm/tests/content_file.rs`), 
 document handle, title or preview; an unchanged image saves the same bytes, and every committed
 `.kphoto` is a package that loads and saves to its own bytes (`bindings/wasm/tests/samples.rs`).
 Regenerate the conformance samples with `cargo run -p kition-photo-kit --example checks --
-conformance`; never edit one by hand.
+conformance`; never edit one by hand. It counts the ids a `.kphoto` names from a fixed seed, so
+every run writes the same bytes, and `bindings/wasm/tests/conformance_fixtures.rs` checks that every
+committed fixture is what it writes.
+
+**Describing what is stored.** The schema (`crates/kdm/kdm-model/model/schema.json`) describes
+every stored value (kition-sdk `KitModel` M31): a new member of a stored value is added to its
+description too, and `crates/kdm/kdm-model/tests/stored_values.rs` checks that an image using every
+feature and every committed `.kphoto` conform to it. `docs/format.md` is generated from the schema
+with `node ../kition-sdk/tools/format-page.mjs .` (`--check` tells whether it is out of date); its
+hand-written sections, and its minimal file, which a test compares with what the kit stores, are
+edited by hand.
 
 ## Colour management
 

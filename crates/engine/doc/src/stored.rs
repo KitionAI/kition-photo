@@ -15,7 +15,8 @@
 //!   `{"kind":…,"value":[…]}`.
 //! - A struct member that is not set (`None`) is left out, so no struct member is ever `null`.
 //! - A pair of values of two meanings is an object with named members ([`PAIRS`]): a gradient's
-//!   colour stop `{"offset":0.5,"color":…}`, an opacity stop `{"offset":0.5,"opacity":1}`.
+//!   colour stop `{"offset":0.5,"color":…}`, an opacity stop `{"offset":0.5,"opacity":1}`, a Blend
+//!   If entry `{"thisLayer":…,"underlying":…}`.
 //!
 //! Map keys and strings are data and stay as they are. An enum that tags itself (`#[serde(tag =
 //! "kind")]`) keeps its own form; such an enum's members are named in its own serde attributes,
@@ -36,9 +37,12 @@ pub const SHAPES: [&str; 5] = ["Adjustment", "Contour", "VideoSource", "Artboard
 
 /// Members (by their stored name) holding a list of pairs whose two values mean two things, with
 /// the names each pair's values take (M28(e): only a tuple of numbers of one meaning stays an
-/// array): a gradient's colour stops (a fill's, an effect's, a gradient map's) and its opacity
-/// stops.
-pub const PAIRS: [(&str, [&str; 2]); 2] = [("stops", ["offset", "color"]), ("opacityStops", ["offset", "opacity"])];
+/// array): a gradient's colour stops (a fill's, an effect's, a gradient map's), its opacity
+/// stops, and Blend If's ranges, each channel's pair of the layer's own range and the underlying
+/// layers' (`[BlendRange; 2]`, as `inspect` and `layer.layerStyle.blendingOptions` name them). A list whose
+/// items are not pairs (Hue/Saturation's six `ranges`) stays as it is.
+pub const PAIRS: [(&str, [&str; 2]); 3] =
+    [("stops", ["offset", "color"]), ("opacityStops", ["offset", "opacity"]), ("ranges", ["thisLayer", "underlying"])];
 
 /// The names of the pairs member `name` holds, if it is one of [`PAIRS`].
 fn pair_names(name: &str) -> Option<[&'static str; 2]> {
@@ -707,6 +711,25 @@ mod tests {
             json!({"stops": [{"offset": 0.0, "color": [1.0, 0.0, 0.0]}, {"offset": 1.0, "color": [0.0, 0.0, 1.0]}], "opacityStops": [{"offset": 0.5, "opacity": 1.0}]})
         );
         assert_eq!(from_value::<Gradient>(stored).unwrap(), value);
+    }
+
+    /// Blend If's ranges: each channel's pair of the layer's own range and the underlying layers'
+    /// is an object naming the two; Hue/Saturation's six ranges, which are no pairs, stay a list.
+    #[test]
+    fn blend_if_ranges_are_objects_and_hue_ranges_stay_a_list() {
+        let blend_if = crate::BlendIf { ranges: vec![[crate::BlendRange { black: [10, 20], white: [200, 250] }, crate::BlendRange::FULL]] };
+        let stored = to_value(&blend_if).unwrap();
+        assert_eq!(
+            stored,
+            json!({"ranges": [{"thisLayer": {"black": [10, 20], "white": [200, 250]}, "underlying": {"black": [0, 0], "white": [255, 255]}}]})
+        );
+        assert_eq!(from_value::<crate::BlendIf>(stored).unwrap(), blend_if);
+
+        let hue = crate::Adjustment::default_hue_saturation();
+        let stored = to_value(&hue).unwrap();
+        assert_eq!(stored["ranges"].as_array().map(Vec::len), Some(6), "{stored}");
+        assert!(stored["ranges"][0]["bounds"].is_array(), "{stored}");
+        assert_eq!(from_value::<crate::Adjustment>(stored).unwrap(), hue);
     }
 
     #[test]

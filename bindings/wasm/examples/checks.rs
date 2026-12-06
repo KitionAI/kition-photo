@@ -3,7 +3,11 @@
 //! that code, and `expected/` (the expected previews of `basic.psd`).
 //! `cargo run -p kition-photo-kit --example checks -- conformance`. The images are made with the
 //! engine's own commands (and, for states no command makes, its document model) and written by its
-//! own PSD and Kition Photo writers, so they are the same on every run.
+//! own PSD and Kition Photo writers, so they are the same on every run: the run counts the ids a
+//! `.kphoto` names (its document, its objects) from a fixed seed, [`SEED`] in
+//! [`SEED_VARIABLE`] (kition-kit's `reproducible-ids`, a dev-dependency only), restarting itself
+//! with the variable set when it is not. `tests/conformance_fixtures.rs` checks that every
+//! committed fixture is what this writes.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -14,6 +18,12 @@ use serde_json::json;
 
 /// The made-up path of the picture `check-missing-object-source.kphoto` links to, which is gone.
 const MISSING_PICTURE: &str = "missing-picture.png";
+
+/// The variable that makes kition-kdm count new ids from a seed instead of drawing them.
+pub const SEED_VARIABLE: &str = "KITION_REPRODUCIBLE_IDS";
+
+/// The seed the fixtures' ids are counted from.
+pub const SEED: &str = "1794182400";
 
 fn image() -> Result<Session, String> {
     let mut session = Session::new();
@@ -262,9 +272,33 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
 }
 
 fn main() -> Result<(), String> {
+    // The ids are counted from the seed only when the variable is set before the first one is
+    // made: without it, the run starts itself again with it.
+    if std::env::var(SEED_VARIABLE).ok().as_deref() != Some(SEED) {
+        let status = std::process::Command::new(std::env::current_exe().map_err(|error| error.to_string())?)
+            .args(std::env::args_os().skip(1))
+            .env(SEED_VARIABLE, SEED)
+            .status()
+            .map_err(|error| error.to_string())?;
+        return if status.success() { Ok(()) } else { Err(format!("the run with {SEED_VARIABLE}={SEED} failed: {status}")) };
+    }
     let dir = std::env::args().nth(1).unwrap_or_else(|| "conformance".into());
     let dir = Path::new(&dir);
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    for (name, bytes) in fixture_files()? {
+        std::fs::write(dir.join(name), &bytes).map_err(|error| format!("{name}: {error}"))?;
+        println!("wrote {name}");
+        if name == "basic.psd" {
+            expected_previews(dir, &bytes)?;
+        }
+    }
+    Ok(())
+}
+
+/// Every fixture's file name and bytes, in the order they are made. The ids of a `.kphoto` are
+/// the same on every run only in a process counting them from [`SEED`] (see the module docs).
+pub fn fixture_files() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    let mut out = Vec::new();
     for (name, session) in fixtures()? {
         // PSD keeps no linked object layer, empty type layer or font name, so those fixtures are
         // in the kit's own format, which keeps the whole document: packages, since another
@@ -276,13 +310,9 @@ fn main() -> Result<(), String> {
                 .map_err(|error| error.to_string())?
                 .bytes
         };
-        std::fs::write(dir.join(name), &bytes).map_err(|error| format!("{name}: {error}"))?;
-        println!("wrote {name}");
-        if name == "basic.psd" {
-            expected_previews(dir, &bytes)?;
-        }
+        out.push((name, bytes));
     }
-    Ok(())
+    Ok(out)
 }
 
 /// A `.kphoto` as the kit saves it once it has opened it (a package opened saves as one): what a

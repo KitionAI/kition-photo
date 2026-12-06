@@ -26,6 +26,9 @@ serde_json = { workspace = true }
 
 
 [dev-dependencies]
+# The conformance fixture writer (examples/checks.rs) counts the ids a .kphoto names from a seed,
+# so every run writes the same bytes (kition-kdm `reproducible-ids`, never in [dependencies]).
+kition-kit = { workspace = true, features = ["session", "reproducible-ids"] }
 # The conformance fixture writer (examples/checks.rs) saves its previews.
 image = { workspace = true, features = ["png"] }
 kition-photo-color = { workspace = true }
