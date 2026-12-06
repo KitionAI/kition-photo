@@ -110,7 +110,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
         "labelColor": l.label.id(),
         "opacity": l.opacity,
         "fill": l.fill_opacity,
-        "blend": l.blend.label(),
+        "blend": kition_photo_doc::stored::to_value(&l.blend).unwrap_or(Value::Null),
         "clipped": l.clipped,
         "hasMask": l.mask.is_some(),
         // Whether the layer mask applies (Shift-click its thumbnail); null without a mask.
@@ -144,7 +144,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
             v["editableFilters"] = Value::Array(
                 sm.editable_filters
                     .iter()
-                    .map(|f| json!({"command": f.command, "params": f.params, "visible": f.visible, "opacity": f.opacity, "blend": f.blend.label()}))
+                    .map(|f| json!({"command": f.command, "params": f.params, "visible": f.visible, "opacity": f.opacity, "blend": kition_photo_doc::stored::to_value(&f.blend).unwrap_or(Value::Null)}))
                     .collect(),
             );
             v["editableFiltersEnabled"] = json!(sm.filters_enabled);

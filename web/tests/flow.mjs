@@ -546,7 +546,7 @@ try {
   await opacityInput.press('Enter')
   const blended = await until(async () => {
     const layer = findLayer((await details()).layers, panelLayer.id)
-    return layer.blend === 'Multiply' && Math.abs(layer.opacity - 0.4) < 0.01
+    return layer.blend === 'multiply' && Math.abs(layer.opacity - 0.4) < 0.01
   }, 40)
   step('the Layers panel sets the blend mode and Opacity', blended, JSON.stringify(findLayer((await details()).layers, panelLayer.id), ['blend', 'opacity']))
   await kit.getByTestId('photo-layers-blend').selectOption('Normal')

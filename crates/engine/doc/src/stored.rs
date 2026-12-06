@@ -14,6 +14,8 @@
 //!   payload is an object without its own `kind`, else `{"kind":…,"value":…}`; a tuple variant
 //!   `{"kind":…,"value":[…]}`.
 //! - A struct member that is not set (`None`) is left out, so no struct member is ever `null`.
+//! - A pair of values of two meanings is an object with named members ([`PAIRS`]): a gradient's
+//!   colour stop `{"offset":0.5,"color":…}`, an opacity stop `{"offset":0.5,"opacity":1}`.
 //!
 //! Map keys and strings are data and stay as they are. An enum that tags itself (`#[serde(tag =
 //! "kind")]`) keeps its own form; such an enum's members are named in its own serde attributes,
@@ -31,6 +33,55 @@ pub const KEPT: [(&str, &str); 4] =
 /// Enums (by their serde name) whose variants are shapes, some of them with data: a variant
 /// without data is `{"kind":…}`, not a bare word, so every value of the enum is an object.
 pub const SHAPES: [&str; 5] = ["Adjustment", "Contour", "VideoSource", "ArtboardBackground", "TextShape"];
+
+/// Members (by their stored name) holding a list of pairs whose two values mean two things, with
+/// the names each pair's values take (M28(e): only a tuple of numbers of one meaning stays an
+/// array): a gradient's colour stops (a fill's, an effect's, a gradient map's) and its opacity
+/// stops.
+pub const PAIRS: [(&str, [&str; 2]); 2] = [("stops", ["offset", "color"]), ("opacityStops", ["offset", "opacity"])];
+
+/// The names of the pairs member `name` holds, if it is one of [`PAIRS`].
+fn pair_names(name: &str) -> Option<[&'static str; 2]> {
+    PAIRS.iter().find(|(member, _)| *member == name).map(|(_, names)| *names)
+}
+
+/// A list of pairs (`[[a, b], …]`) as objects with `names`; anything else as it is.
+fn pairs_to_objects(value: Value, names: [&str; 2]) -> Value {
+    match value {
+        Value::Array(items) if items.iter().all(|item| item.as_array().is_some_and(|pair| pair.len() == 2)) => Value::Array(
+            items
+                .into_iter()
+                .map(|item| match item {
+                    Value::Array(pair) => Value::Object(names.iter().map(|name| (*name).to_owned()).zip(pair).collect()),
+                    other => other,
+                })
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// [`pairs_to_objects`] read back: objects holding exactly `names` as pairs; anything else as it is.
+fn objects_to_pairs(value: Value, names: [&str; 2]) -> Value {
+    match value {
+        Value::Array(items)
+            if items
+                .iter()
+                .all(|item| item.as_object().is_some_and(|object| object.len() == 2 && names.iter().all(|name| object.contains_key(*name)))) =>
+        {
+            Value::Array(
+                items
+                    .into_iter()
+                    .map(|item| match item {
+                        Value::Object(mut object) => Value::Array(names.iter().map(|name| object.remove(*name).unwrap_or(Value::Null)).collect()),
+                        other => other,
+                    })
+                    .collect(),
+            )
+        }
+        other => other,
+    }
+}
 
 /// `value` in the stored form.
 pub fn to_value<T: Serialize + ?Sized>(value: &T) -> Result<Value, Error> {
@@ -313,7 +364,12 @@ impl ser::SerializeStruct for StructSer {
     fn serialize_field<T: Serialize + ?Sized>(&mut self, key: &'static str, value: &T) -> Result<(), Error> {
         let value = value.serialize(Ser)?;
         if !value.is_null() {
-            self.0.insert(member(key), value);
+            let name = member(key);
+            let value = match pair_names(&name) {
+                Some(names) => pairs_to_objects(value, names),
+                None => value,
+            };
+            self.0.insert(name, value);
         }
         Ok(())
     }
@@ -482,10 +538,18 @@ impl<'de> de::MapAccess<'de> for MapDe {
     type Error = Error;
     fn next_key_seed<K: DeserializeSeed<'de>>(&mut self, seed: K) -> Result<Option<K::Value>, Error> {
         let Some((key, value)) = self.iter.next() else { return Ok(None) };
-        self.value = Some(value);
         let key = match self.fields {
-            Some(fields) => original(key, fields, member),
-            None => key,
+            Some(fields) => {
+                self.value = Some(match pair_names(&key) {
+                    Some(names) => objects_to_pairs(value, names),
+                    None => value,
+                });
+                original(key, fields, member)
+            }
+            None => {
+                self.value = Some(value);
+                key
+            }
         };
         seed.deserialize(de::value::StringDeserializer::<Error>::new(key)).map(Some)
     }
@@ -616,6 +680,23 @@ mod tests {
         assert_eq!(to_value(&Shape::Box { x: 1.0, top_left: true }).unwrap(), json!({"kind": "box", "x": 1.0, "topLeft": true}));
         assert_eq!(to_value(&Word::U8).unwrap(), json!("u8"));
         assert_eq!(members::<Outer>(), ["fontFamily", "leadingPt", "word", "paint", "psdKept", "keyed"]);
+    }
+
+    /// A gradient's stops are pairs of two meanings: objects with named members, read back.
+    #[test]
+    fn pairs_of_two_meanings_are_objects() {
+        #[derive(Debug, PartialEq, Serialize, Deserialize)]
+        struct Gradient {
+            stops: Vec<(f32, [f32; 3])>,
+            opacity_stops: Vec<(f32, f32)>,
+        }
+        let value = Gradient { stops: vec![(0.0, [1.0, 0.0, 0.0]), (1.0, [0.0, 0.0, 1.0])], opacity_stops: vec![(0.5, 1.0)] };
+        let stored = to_value(&value).unwrap();
+        assert_eq!(
+            stored,
+            json!({"stops": [{"offset": 0.0, "color": [1.0, 0.0, 0.0]}, {"offset": 1.0, "color": [0.0, 0.0, 1.0]}], "opacityStops": [{"offset": 0.5, "opacity": 1.0}]})
+        );
+        assert_eq!(from_value::<Gradient>(stored).unwrap(), value);
     }
 
     #[test]

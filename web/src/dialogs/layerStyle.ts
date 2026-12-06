@@ -98,14 +98,14 @@ export type StyleState = { entries: StyleEntry[]; blending: Blending }
 /** What `layer.layerStyle.get` answers. */
 export type StyleAnswer = { enabled?: boolean; items?: { kind?: unknown; enabled?: unknown; params?: unknown; fx?: unknown }[] } | null
 
-/** The engine's blend mode label ("Linear Dodge (Add)", "Normal") as the commands name it ("linearDodge"). */
+/** A blend mode as the commands name it ("linearDodge"), from the word the engine answers or a label ("Linear Dodge (Add)"). */
 export function blendKey(label: string | undefined): string {
   if (!label) return 'normal'
   const compact = label.replace(/\s*\(Add\)\s*/i, '').replace(/[^a-z]/gi, '').toLowerCase()
   return BLEND_MODES.find((mode) => mode.toLowerCase() === compact) ?? 'normal'
 }
 
-/** The dialog's starting state from the layer's style and its blending (`opacity`, `fill` 0 to 1, `blend` the engine's label). */
+/** The dialog's starting state from the layer's style and its blending (`opacity`, `fill` 0 to 1, `blend` the word the engine answers). */
 export function styleFromLayer(answer: StyleAnswer, layer: { opacity?: number; fill?: number; blend?: string }): StyleState {
   const entries: StyleEntry[] = (answer?.items ?? []).flatMap((item) => {
     if (!isEffectKind(item.kind)) return []

@@ -203,7 +203,7 @@ test('UI03 / SC04: rename, blend, opacity and mask survive save/reopen', async (
   await e.kit.getByTestId('photo-layers-mask').click()
   await expect.poll(async () => (await e.state()).layers.find((item) => item.id === id)?.hasMask).toBe(true)
   await e.reopen()
-  expect((await e.state()).layers[0]).toMatchObject({ name: 'Red overlay', blend: 'Multiply', hasMask: true })
+  expect((await e.state()).layers[0]).toMatchObject({ name: 'Red overlay', blend: 'multiply', hasMask: true })
 })
 
 test('UI04 / SC02: cancel crop, apply square crop, undo and save', async ({ editor: e }) => {

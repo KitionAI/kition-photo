@@ -3,6 +3,7 @@ import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, EyeButton, IconButton, KitElement, RenameField, Thumbnail } from '@kition/sdk/editor'
 import type { PhotoLayer } from '../photo'
 import { ADJUSTMENTS } from './AdjustmentsPanel'
+import { BLEND_MODES } from '../tools/options'
 
 const Brush = TesseraIcons.BrushIcon
 const ChevronDown = TesseraIcons.ChevronDownIcon
@@ -85,7 +86,9 @@ export type LayerRowProps = {
 export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, drop, effectsOpen, renaming, focusable, readOnly = false, leasedBy, label, on }: LayerRowProps) {
   const id = layer.id!
   const Icon = ICON_KINDS[layer.kind]
-  const showBlend = layer.blend && layer.blend !== 'Normal' && layer.blend !== 'Pass Through'
+  // The engine names the mode by its stored word (`multiply`); the label is the panel's to show.
+  const showBlend = layer.blend && layer.blend !== 'normal' && layer.blend !== 'passThrough'
+  const blendLabel = BLEND_MODES.find(([mode]) => mode === layer.blend)?.[1] ?? layer.blend ?? ''
   const selected = layer.selected || primary
   const groupTip = label(layer.expanded ? 'Collapse group  ({key}-click: all groups)' : 'Expand group  ({key}-click: all groups)').replace('{key}', 'Alt')
   const fxTip = label(effectsOpen ? "Hide the layer's effects  ({key}-click: all layers)" : "Show the layer's effects  ({key}-click: all layers)").replace('{key}', 'Alt')
@@ -167,7 +170,7 @@ export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, d
               <span className="photo-layer-lease-name">{leasedBy.name}</span>
             </span>
           ) : null}
-          {showBlend ? <span className="photo-layer-blend">{label(layer.blend!)}</span> : null}
+          {showBlend ? <span className="photo-layer-blend">{label(blendLabel)}</span> : null}
           {layer.linked ? <Link size={12} aria-label={label('Link Layers')} /> : null}
           {layer.effects ? (
             <Button

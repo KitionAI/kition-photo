@@ -182,7 +182,8 @@ fn parse_attrs(cmd: &str, v: &Value) -> Result<(StyleAttrs, StyleAttrs)> {
     }
     ts::validate::<CharStyle>(&c).map_err(|e| bad(cmd, e))?;
     ts::validate::<ParagraphStyle>(&pa).map_err(|e| bad(cmd, e))?;
-    Ok((c, pa))
+    // A member named `null` (made automatic) is held as `{"kind":"auto"}`: no set holds `null`.
+    Ok((ts::normalized(c), ts::normalized(pa)))
 }
 
 // ---------- restyling ----------

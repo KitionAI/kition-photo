@@ -14,7 +14,11 @@
 //!
 //! Attribute sets are JSON objects keyed by the stored member names of [`CharStyle`] /
 //! [`ParagraphStyle`] (`sizePt`, `fontFamily`, `align`, …, [`crate::stored`]), with their stored
-//! values, so a set can name any subset of the fields and new fields need no extra code.
+//! values, so a set can name any subset of the fields and new fields need no extra code. A member
+//! that is automatic when it holds nothing (auto leading `leadingPt`, the PostScript name, the
+//! language) and that a set makes automatic over a value its basis sets is [`AUTO`],
+//! `{"kind":"auto"}`: no member of a set is ever `null`, and a member a set leaves to its basis is
+//! not in it.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -26,6 +30,32 @@ pub type StyleAttrs = Map<String, Value>;
 
 /// The key that holds a run's style reference; never part of an attribute set.
 const REF_KEY: &str = "styleSheet";
+
+/// The value of a member an attribute set makes automatic (holding nothing) over a value its basis
+/// sets: an auto-leading run under a style with a fixed leading, a style that drops its basis's
+/// PostScript name or language.
+pub fn auto() -> Value {
+    serde_json::json!({ "kind": AUTO_KIND })
+}
+
+/// The `kind` of [`auto`]'s value.
+pub const AUTO_KIND: &str = "auto";
+
+/// Whether `value` is [`auto`]'s value.
+pub fn is_auto(value: &Value) -> bool {
+    value.as_object().is_some_and(|object| object.len() == 1 && object.get("kind").and_then(Value::as_str) == Some(AUTO_KIND))
+}
+
+/// `attrs` with every `null` member (how a command may name a member made automatic) written as
+/// [`auto`]'s value, the one form an attribute set holds.
+pub fn normalized(mut attrs: StyleAttrs) -> StyleAttrs {
+    for value in attrs.values_mut() {
+        if value.is_null() {
+            *value = auto();
+        }
+    }
+    attrs
+}
 
 /// A named character style.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -108,15 +138,29 @@ pub fn apply_attrs<T: Serialize + serde::de::DeserializeOwned>(base: &T, attrs: 
         if !known.contains(k) {
             return Err(format!("unknown style attribute {k:?}"));
         }
-        m.insert(k.clone(), x.clone());
+        if is_auto(x) || x.is_null() {
+            m.remove(k);
+        } else {
+            m.insert(k.clone(), x.clone());
+        }
     }
-    crate::stored::from_value(v).map_err(|e| e.to_string())
+    let applied: T = crate::stored::from_value(v).map_err(|e| e.to_string())?;
+    // Only a member that holds nothing when it is automatic can be made automatic.
+    if let Some(k) = attrs.iter().find(|(_, x)| is_auto(x) || x.is_null()).map(|(k, _)| k)
+        && object(&applied).contains_key(k)
+    {
+        return Err(format!("style attribute {k:?} has no automatic value"));
+    }
+    Ok(applied)
 }
 
-/// Attributes of `style` that differ from `base` (the style reference is ignored).
+/// Attributes of `style` that differ from `base` (the style reference is ignored); a member
+/// `style` leaves automatic where `base` sets it is [`auto`]'s value.
 pub fn diff_attrs<T: Serialize>(style: &T, base: &T) -> StyleAttrs {
     let (a, b) = (object(style), object(base));
-    a.into_iter().filter(|(k, v)| b.get(k) != Some(v)).collect()
+    let mut out: StyleAttrs = b.keys().filter(|k| !a.contains_key(*k)).map(|k| (k.clone(), auto())).collect();
+    out.extend(a.into_iter().filter(|(k, v)| b.get(k) != Some(v)));
+    out
 }
 
 /// Every attribute of a character style (a full set, for "redefine from text").
@@ -307,6 +351,28 @@ mod tests {
         let a = CharStyle { size_pt: 30.0, style_sheet: Some(3), ..Default::default() };
         assert_eq!(diff_attrs(&a, &CharStyle::default()), attrs(json!({"sizePt": 30.0})));
         assert!(!char_attrs(&a).contains_key("styleSheet"));
+        assert!(validate::<CharStyle>(&attrs(json!({"sizePt": {"kind": "auto"}}))).is_err(), "a size is never automatic");
+    }
+
+    /// An auto-leading run under a style with a fixed leading: its override is the automatic
+    /// leading, written as `{"kind":"auto"}` (never `null`), and it survives restyling.
+    #[test]
+    fn a_member_made_automatic_over_its_style_is_an_override() {
+        let mut old = styles();
+        old.char_style_mut(1).unwrap().attrs.insert("leadingPt".into(), json!(30.0));
+        let mut run = old.resolve_char(None, Some(1), "Inter");
+        assert_eq!(run.leading_pt, Some(30.0));
+        run.leading_pt = None;
+        let ov = old.char_overrides(&run, None, "Inter");
+        assert_eq!(ov, attrs(json!({"leadingPt": {"kind": "auto"}})));
+        let mut new = old.clone();
+        new.char_style_mut(1).unwrap().attrs.insert("sizePt".into(), json!(50.0));
+        let r = new.restyle_char(&old, &run, None, None, Some(1), "Inter");
+        assert_eq!((r.size_pt, r.leading_pt), (50.0, None), "the run keeps its automatic leading");
+        assert_eq!(normalized(attrs(json!({"leadingPt": null, "sizePt": 9.0}))), attrs(json!({"leadingPt": {"kind": "auto"}, "sizePt": 9.0})));
+        let cleared =
+            apply_attrs(&CharStyle { leading_pt: Some(14.0), ..Default::default() }, &attrs(json!({"leadingPt": {"kind": "auto"}}))).unwrap();
+        assert_eq!(cleared.leading_pt, None);
     }
 
     #[test]

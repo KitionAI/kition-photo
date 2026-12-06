@@ -412,3 +412,58 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
     expected.insert("data".into(), json!({"kind": "exposure", "exposure": 0.5, "offset": 0.0, "gamma": 1.0}));
     same(layer(&content, "Exposure"), Value::Object(expected));
 }
+
+/// A document holding a member made automatic over its style (plan 2026-12-05-office-shared-types
+/// step 8): character style 1 sets a fixed leading, a paragraph style makes the leading automatic
+/// again, and the type layer's second run is in style 1 with an automatic leading (its override).
+fn automatic_over_a_style() -> Document {
+    use kition_photo_doc::text_styles::{CharacterStyleDef, ParagraphStyleDef};
+    let mut doc = common::rich_doc(ColorMode::Rgb, SampleType::U8);
+    let set = |value: Value| value.as_object().unwrap().clone();
+    doc.text_styles.character.push(CharacterStyleDef { id: 1, name: "Fixed".into(), attrs: set(json!({"leadingPt": 30.0, "sizePt": 18.0})) });
+    doc.text_styles.paragraph.push(ParagraphStyleDef {
+        id: 1,
+        name: "Loose".into(),
+        para_attrs: Default::default(),
+        char_attrs: set(json!({"leadingPt": {"kind": "auto"}, "language": {"kind": "auto"}})),
+    });
+    let text = doc.layers.iter_mut().find_map(|layer| match &mut layer.content {
+        LayerContent::Text(text) => Some(text),
+        _ => None,
+    });
+    let run = &mut text.unwrap().runs[1].style;
+    *run = CharStyle { size_pt: 18.0, leading_pt: None, style_sheet: Some(1), ..run.clone() };
+    doc
+}
+
+/// The type layer's second run's overrides of its styles.
+fn second_run_overrides(doc: &Document) -> kition_photo_doc::text_styles::StyleAttrs {
+    let text = doc.layers.iter().find_map(|layer| match &layer.content {
+        LayerContent::Text(text) => Some(text),
+        _ => None,
+    });
+    doc.text_styles.char_overrides(&text.unwrap().runs[1].style, None, "Inter")
+}
+
+/// A run whose leading is automatic under a style with a fixed leading, and a style that makes the
+/// leading and the language automatic over its basis: `{"kind":"auto"}` in the content, never
+/// `null` (which the content never holds), and read back the same through the replica.
+#[test]
+fn a_member_made_automatic_over_its_style_round_trips_through_the_replica() {
+    let doc = automatic_over_a_style();
+    assert_eq!(second_run_overrides(&doc), json!({"leadingPt": {"kind": "auto"}}).as_object().unwrap().clone());
+    let content = content_of(&doc);
+    let styles = &content["objects"]["image"]["docState"]["textStyles"];
+    assert_eq!(styles["paragraph"][0]["charAttrs"], json!({"leadingPt": {"kind": "auto"}, "language": {"kind": "auto"}}), "{styles}");
+
+    let mut ids = IdMap::default();
+    let mut nodes = Nodes::default();
+    let mut blobs = MemoryBlobs::default();
+    let (replica, ()) = Replica::create_with(PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+        write_document(tx, &doc, &mut ids, &mut nodes, &mut blobs).map(|_| ())
+    })
+    .unwrap();
+    let back = kdm_model::read_document(&replica, &blobs).unwrap().document;
+    assert_eq!(back.text_styles, doc.text_styles);
+    assert_eq!(second_run_overrides(&back), second_run_overrides(&doc), "the run keeps its automatic leading as an override");
+}

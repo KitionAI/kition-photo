@@ -319,7 +319,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
   }
 
   const blendChoices = useMemo(
-    () => [...(active?.kind === 'Group' ? [['Pass Through', label('Pass Through')] as const] : []), ...BLEND_MODES.map(([, english]) => [english, label(english)] as const)],
+    () => [...(active?.kind === 'Group' ? [['passThrough', label('Pass Through')] as const] : []), ...BLEND_MODES.map(([mode, english]) => [mode, label(english)] as const)],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `label` reads the stable phrase function
     [active?.kind, phrase],
   )
@@ -368,7 +368,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
         <div className="photo-layers-props">
           <div className="photo-layers-line">
             <KitElement id="control:layers.blend">
-              <Choice label={label('Blend Mode')} quiet value={active.blend ?? 'Normal'} choices={blendChoices} disabled={background || readOnly} onChange={(blend) => setProps(active.id!, { blend })} testId="photo-layers-blend" />
+              <Choice label={label('Blend Mode')} quiet value={active.blend ?? 'normal'} choices={blendChoices} disabled={background || readOnly} onChange={(blend) => setProps(active.id!, { blend })} testId="photo-layers-blend" />
             </KitElement>
             <KitElement id="control:layers.opacity">
               <NumberField label={label('Opacity:').replace(/[:：]\s*$/, '')} value={Math.round((active.opacity ?? 1) * 100)} min={0} max={100} unit="%" disabled={background || readOnly} onChange={scrub('opacity')} testId="photo-layers-opacity" />
