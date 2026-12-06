@@ -30,9 +30,25 @@ fn saved(bytes: &[u8]) -> Value {
 fn same_saved_merge(before: &[u8], actual: &[u8], reference: &[u8]) -> bool {
     let actual = saved(actual);
     let mut reference = saved(reference);
-    // A calculation allocates fresh opaque resource keys: bind only those of objects the image did
-    // not hold before; retained identities and every other saved field still compare.
-    let held = saved(before)["objects"].as_object().cloned().unwrap_or_default();
+    // The content leaves an empty list out: no channels, no `channels`.
+    let channels = |saved: &Value| saved["objects"]["image"]["channels"].as_array().cloned().unwrap_or_default();
+    let retained = channels(&saved(before)).len();
+    let (actual_channels, reference_channels) = (channels(&actual), channels(&reference));
+    if actual_channels.len() != reference_channels.len() {
+        return false;
+    }
+    // A channel is its own object, named in the compared content by where it sits (`saved`), not
+    // by the id each session minted for it.
+    let keys: std::collections::BTreeSet<_> = actual_channels.iter().filter_map(Value::as_str).collect();
+    assert_eq!(keys.len(), actual_channels.len(), "channel identities must stay unique and present");
+    for channel in reference_channels.iter().skip(retained) {
+        assert!(channel.as_str().is_some_and(|id| reference["objects"].get(id).is_some()), "a new channel is an object of the image");
+        let surface = reference["objects"][channel.as_str().unwrap_or_default()]["surface"].as_str().unwrap_or_default();
+        assert!(reference["objects"][surface]["props"]["key"].as_str().is_some_and(|key| !key.is_empty()), "a new channel has a key");
+    }
+    // A calculation allocates a fresh opaque resource key for each channel it makes (its surface's
+    // `key`): bind only the newly created channels' keys; retained identities and every other
+    // saved field still compare.
     fn bind_keys(from: &Value, to: &mut Value) {
         match (from, to) {
             (Value::Object(from), Value::Object(to)) => {
@@ -48,27 +64,21 @@ fn same_saved_merge(before: &[u8], actual: &[u8], reference: &[u8]) -> bool {
             _ => {}
         }
     }
-    if let (Some(from), Some(to)) = (actual["objects"].as_object(), reference["objects"].as_object_mut()) {
-        for (id, object) in to.iter_mut().filter(|(id, _)| !held.contains_key(*id)) {
-            if let Some(source) = from.get(id) {
-                bind_keys(source, object);
+    for (made, wanted) in actual_channels.iter().zip(reference_channels.iter()).skip(retained) {
+        let (Some(made), Some(wanted)) = (made.as_str(), wanted.as_str()) else { continue };
+        let pairs = [
+            (made.to_owned(), wanted.to_owned()),
+            (
+                actual["objects"][made]["surface"].as_str().unwrap_or_default().to_owned(),
+                reference["objects"][wanted]["surface"].as_str().unwrap_or_default().to_owned(),
+            ),
+        ];
+        for (from, to) in pairs {
+            let source = actual["objects"][&from].clone();
+            if let Some(slot) = reference["objects"].get_mut(&to) {
+                bind_keys(&source, slot);
             }
         }
-    }
-    // The content leaves an empty list out: no channels, no `channels`.
-    let channels = |saved: &Value| saved["objects"]["image"]["channels"].as_array().cloned().unwrap_or_default();
-    let retained = channels(&saved(before)).len();
-    let (actual_channels, reference_channels) = (&channels(&actual), &channels(&reference));
-    if actual_channels.len() != reference_channels.len() {
-        return false;
-    }
-    // A channel is its own object: a calculation's new channel is a new object, named in the
-    // compared content by where it sits (`saved`), not by the id each session minted for it, so
-    // retained and new channels and every other saved field compare as they are.
-    let keys: std::collections::BTreeSet<_> = actual_channels.iter().filter_map(Value::as_str).collect();
-    assert_eq!(keys.len(), actual_channels.len(), "channel identities must stay unique and present");
-    for channel in reference_channels.iter().skip(retained) {
-        assert!(channel.as_str().is_some_and(|id| reference["objects"].get(id).is_some()), "a new channel is an object of the image");
     }
     if actual != reference {
         // Which objects differ, for the failure's report.
