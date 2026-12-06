@@ -306,10 +306,7 @@ impl PhotoDocument {
 
     /// The bytes of the asset `reference` names, when the engine has them (empty otherwise).
     pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
-        asset_hash_of(reference)
-            .and_then(|hash| self.session.asset_bytes(hash))
-            .map(|bytes| bytes.to_vec())
-            .unwrap_or_default()
+        asset_hash_of(reference).and_then(|hash| self.session.asset_bytes(hash)).map(|bytes| bytes.to_vec()).unwrap_or_default()
     }
 
     /// The references of the assets the image shows without their bytes (a collaborator's new
@@ -323,9 +320,8 @@ impl PhotoDocument {
     /// an edit. Bytes that do not hash to the reference are refused. Answers what went stale on
     /// screen.
     pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<Damage, String> {
-        let hash = asset_hash_of(reference)
-            .ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?
-            .to_owned();
+        let hash =
+            asset_hash_of(reference).ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?.to_owned();
         if kition_kit::session::sha256_hex(bytes) != hash {
             return Err(format!("invalid-params: the bytes do not hash to {hash}"));
         }
