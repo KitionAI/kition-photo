@@ -50,7 +50,6 @@ fn layered_saves_keep_the_xmp_whatever_the_option() {
     for opts in [ExportOptions::default(), ExportOptions { xmp: XmpEmbed::None, ..ExportOptions::default() }] {
         let psd = export(&doc_with_xmp(), "out.psd", &opts).expect("psd");
         assert!(leaks_xmp(&psd.bytes), "PSD always keeps the document XMP");
-        let kphoto = export(&doc_with_xmp(), "out.kphoto", &opts).expect("kphoto");
-        assert!(leaks_xmp(&kphoto.bytes), ".kphoto always keeps the document XMP");
+        // A `.kphoto`, which the kit's document model writes: `crates/kdm/kdm-model/tests/io_native.rs`.
     }
 }

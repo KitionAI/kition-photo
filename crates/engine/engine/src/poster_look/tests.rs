@@ -55,7 +55,7 @@ fn session() -> Session {
 }
 
 fn export(s: &Session, ext: &str) -> Vec<u8> {
-    let result = kition_photo_io::export(&s.active().unwrap().doc, ext, &Default::default()).unwrap();
+    let result = kition_photo_io::export(&s.active().unwrap().doc, ext, &crate::kition_photo_bridge::export_options()).unwrap();
     assert!(result.warnings.iter().all(|w| ext == "png" && w.contains("layer(s) flattened")), "{:?}", result.warnings);
     result.bytes
 }

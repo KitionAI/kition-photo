@@ -441,7 +441,7 @@ fn second_run_overrides(doc: &Document) -> kition_photo_doc::text_styles::StyleA
         LayerContent::Text(text) => Some(text),
         _ => None,
     });
-    doc.text_styles.char_overrides(&text.unwrap().runs[1].style, None, "Inter")
+    doc.text_styles.char_overrides(&text.unwrap().runs[1].style, None, "")
 }
 
 /// A run whose leading is automatic under a style with a fixed leading, and a style that makes the

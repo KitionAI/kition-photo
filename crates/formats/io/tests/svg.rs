@@ -318,18 +318,6 @@ fn rasterize_renders_the_whole_drawing_at_a_scale() {
 }
 
 #[test]
-fn an_svg_round_trips_through_kition_photo_as_shapes() {
-    let r = open(&format!(
-        "<svg {NS} width=\"50\" height=\"50\"><rect id=\"a\" width=\"25\" height=\"25\" fill=\"#123456\"/><circle cx=\"37\" cy=\"37\" r=\"10\" fill=\"#abcdef\"/></svg>"
-    ));
-    let saved = export(&r.document, "x.kphoto", &ExportOptions::default()).unwrap();
-    let back = import("x.kphoto", &saved.bytes).unwrap().document;
-    assert_eq!(back.layers.len(), 2);
-    assert!(back.layers.iter().all(|l| matches!(l.content, LayerContent::Shape(_))));
-    assert!(close(px(&back, 10, 10), px(&r.document, 10, 10)));
-}
-
-#[test]
 fn image_hrefs_to_local_files_are_never_read() {
     // A real PNG on disk, referenced by absolute path and as a file URL: opening an untrusted
     // drawing must not pull it in (only `data:` URLs resolve).

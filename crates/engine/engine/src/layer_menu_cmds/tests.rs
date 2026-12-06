@@ -403,8 +403,8 @@ fn stack_modes_render_from_the_nested_layers() {
     assert!(at(&s, 3, 3)[0] > 0.9);
     // The stack mode survives .kphoto.
     s.execute("layer.stackMode.mean", json!({})).unwrap();
-    let bytes = kdm_model::kphoto::save(doc(&s), None).unwrap();
-    let back = kdm_model::kphoto::open_document(&bytes).unwrap();
+    let bytes = crate::kition_photo_bridge::save_document(doc(&s)).unwrap();
+    let back = crate::kition_photo_bridge::open_document(&bytes).unwrap();
     match &back.layers[0].content {
         LayerContent::Smart(sm) => assert_eq!(sm.stack_mode, Some(StackMode::Mean)),
         _ => panic!(),

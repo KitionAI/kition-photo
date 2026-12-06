@@ -31,7 +31,7 @@ fn character_style_lifecycle() {
     assert_eq!(r["name"], "Character Style 1");
     let l = s.execute("text.characterStyle.list", json!({})).unwrap();
     assert_eq!(l["styles"][0]["name"], "None");
-    assert_eq!(l["styles"][1]["attrs"], json!({"sizePt": 30.0, "underline": true}));
+    assert_eq!(l["styles"][1]["attrs"], json!({"sizePt": 30, "underline": true}));
 
     // Apply to "world": its runs take the style; "Hello " keeps None.
     s.execute("text.characterStyle.apply", json!({"id": cs, "layer": id, "range": [6, 11]})).unwrap();
@@ -80,14 +80,14 @@ fn new_style_from_selection_and_redefine() {
     let r = s.execute("text.characterStyle.new", json!({"layer": id, "apply": true})).unwrap();
     let cs = r["id"].as_u64().unwrap() as u32;
     let st = s.active().unwrap().doc.text_styles.char_style(cs).unwrap().clone();
-    assert_eq!(st.attrs.get("sizePt"), Some(&json!(48.0)));
+    assert_eq!(st.attrs.get("sizePt"), Some(&json!(48)));
     assert_eq!(run_at(&layer(&s, id), 0).style_sheet, Some(cs));
     // Change the text, then redefine the style from it: no override remains.
     s.execute("text.setStyle", json!({"layer": id, "size": 60})).unwrap();
     s.execute("text.characterStyle.redefine", json!({"layer": id})).unwrap();
     let cur = s.execute("text.characterStyle.list", json!({"layer": id})).unwrap()["current"].clone();
     assert_eq!((cur["character"].as_u64(), cur["characterOverride"].as_bool()), (Some(u64::from(cs)), Some(false)));
-    assert_eq!(s.active().unwrap().doc.text_styles.char_style(cs).unwrap().attrs.get("sizePt"), Some(&json!(60.0)));
+    assert_eq!(s.active().unwrap().doc.text_styles.char_style(cs).unwrap().attrs.get("sizePt"), Some(&json!(60)));
 }
 
 #[test]
@@ -140,8 +140,8 @@ fn styles_survive_typing_and_save() {
     assert_eq!(run_at(&t, 3).style_sheet, Some(cs));
     // .kphoto round trip keeps the styles and references.
     let doc = s.active().unwrap().doc.clone();
-    let bytes = kdm_model::kphoto::save(&doc, None).unwrap();
-    let back = kdm_model::kphoto::open_document(&bytes).unwrap();
+    let bytes = crate::kition_photo_bridge::save_document(&doc).unwrap();
+    let back = crate::kition_photo_bridge::open_document(&bytes).unwrap();
     assert_eq!(back.text_styles, doc.text_styles);
     let LayerContent::Text(t2) = &back.walk().into_iter().find(|(_, _, l)| matches!(l.content, LayerContent::Text(_))).unwrap().2.content else {
         panic!()

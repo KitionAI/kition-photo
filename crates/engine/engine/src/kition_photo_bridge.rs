@@ -38,6 +38,17 @@ pub fn export_options() -> kition_photo_io::ExportOptions {
     kition_photo_io::ExportOptions { native: Some(NATIVE), ..Default::default() }
 }
 
+/// The document a `.kphoto` holds, as this engine opens it ([`NATIVE`]: its rendered appearance
+/// drawn again).
+pub fn open_document(bytes: &[u8]) -> Result<kition_photo_doc::Document> {
+    kition_photo_io::Native::open(NATIVE, bytes).map_err(EngineError::Other)
+}
+
+/// `document` as a `.kphoto` package ([`NATIVE`]: a fresh replica).
+pub fn save_document(document: &kition_photo_doc::Document) -> Result<Vec<u8>> {
+    kition_photo_io::Native::save(NATIVE, document).map_err(EngineError::Other)
+}
+
 /// [`kition_photo_io::import`] that opens a `.kphoto` too, through [`NATIVE`].
 pub fn import(name: &str, bytes: &[u8]) -> std::result::Result<kition_photo_io::ImportResult, kition_photo_io::IoError> {
     kition_photo_io::import_native(name, bytes, &kition_photo_raster::Interrupt::NONE, Some(NATIVE))

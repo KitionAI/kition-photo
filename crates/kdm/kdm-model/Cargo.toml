@@ -20,3 +20,7 @@ kition-photo-format = { workspace = true }
 kition-photo-io = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+# For the tests that pass `.kphoto` to kition-photo-io (`tests/io_native.rs`): a PNG with text.
+kition-photo-codecs = { workspace = true }

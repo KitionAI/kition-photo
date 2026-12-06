@@ -53,10 +53,8 @@ fn preview_is_named_and_warns_at_its_actual_size() {
     let out = export(&r.document, "copy.png", &ExportOptions::default()).unwrap();
     let img = kition_photo_codecs::decode(&out.bytes).unwrap();
     assert_eq!(img.data(), &[220, 40, 60, 255, 0, 0, 0, 0]);
-    let native = export(&r.document, "copy.kphoto", &ExportOptions::default()).unwrap();
-    let back = import("copy.kphoto", &native.bytes).unwrap();
-    assert_eq!(back.document.size, r.document.size);
-    assert!(!back.source_read_only && !back.preview_only);
+    // Saved as a `.kphoto` (the kit's document model writes it) and opened again:
+    // `crates/engine/engine/tests/affinity.rs`.
     for ext in kition_photo_io::affinity::EXTENSIONS {
         assert!(export(&r.document, ext, &ExportOptions::default()).unwrap_err().to_string().contains("Affinity export"));
     }
@@ -308,10 +306,8 @@ mod native {
             let px = |x: i32, y: i32| cache.to_interleaved(kition_photo_geom::Rect::new(x, y, x + 1, y + 1));
             assert_eq!(px(30, 20), [255, 0, 0, 255]);
             assert_eq!(px(50, 40)[3], 0, "even-odd hole");
-            // Saved as a native Kition Photo document and opened again.
-            let saved = export(d, "copy.kphoto", &ExportOptions::default()).unwrap();
-            let back = import("copy.kphoto", &saved.bytes).unwrap();
-            assert_eq!(back.document.layers.len(), d.layers.len());
+            // A `.kphoto` export needs the kit's document model, which io leaves to its caller.
+            assert!(export(d, "copy.kphoto", &ExportOptions::default()).is_err());
             assert!(export(d, "copy.psd", &ExportOptions::default()).is_ok());
             assert!(export(d, "copy.af", &ExportOptions::default()).is_err());
         }

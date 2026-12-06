@@ -123,7 +123,7 @@ fn package_copies_links_and_relinks() {
     assert!(std::path::Path::new(&copied).is_file());
     let docp = r["document"].as_str().unwrap();
     assert!(docp.ends_with("Print Me/Print Me.kphoto"));
-    let back = kition_photo_io::import("Print Me.kphoto", &std::fs::read(docp).unwrap()).unwrap().document;
+    let back = crate::kition_photo_bridge::import("Print Me.kphoto", &std::fs::read(docp).unwrap()).unwrap().document;
     let linked: Vec<String> = back
         .walk()
         .iter()

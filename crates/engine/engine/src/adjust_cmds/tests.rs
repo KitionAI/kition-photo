@@ -317,8 +317,8 @@ fn new_kinds_round_trip_through_psd_and_kphoto() {
         })
         .collect();
     assert_eq!(kinds, ["selectiveColor", "colorLookup"]);
-    let pc = kdm_model::kphoto::save(&d, None).unwrap();
-    let again = kdm_model::kphoto::open_document(&pc).unwrap();
+    let pc = crate::kition_photo_bridge::save_document(&d).unwrap();
+    let again = crate::kition_photo_bridge::open_document(&pc).unwrap();
     for (a, b) in d.layers.iter().zip(&again.layers) {
         assert_eq!(a.content, b.content);
     }

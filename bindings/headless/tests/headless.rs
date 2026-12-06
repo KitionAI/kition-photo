@@ -298,7 +298,7 @@ fn the_object_model_lists_the_values_a_field_takes() {
     b.model("model.batch", json!({ "documentId": created.id, "ops": [{ "op": "set", "target": layer, "field": "blend", "value": "multiply" }] }))
         .unwrap();
     let state = b.describe(&created.id).unwrap().state;
-    assert!(state["layers"].to_string().contains("Multiply"), "{state:?}");
+    assert!(state["layers"].to_string().contains("\"multiply\""), "{state:?}");
     let _ = std::fs::remove_dir_all(root);
 }
 

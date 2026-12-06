@@ -52,8 +52,8 @@ fn band_keeps_the_source_and_editable_field_through_native_and_psd_reflow() {
             let file = kition_photo_io::export(&doc, name, &Default::default()).unwrap().bytes;
             kition_photo_io::import(name, &file).unwrap().document
         } else {
-            let file = kdm_model::kphoto::save(&doc, None).unwrap();
-            kdm_model::kphoto::open_document(&file).unwrap()
+            let file = crate::kition_photo_bridge::save_document(&doc).unwrap();
+            crate::kition_photo_bridge::open_document(&file).unwrap()
         };
         let (source_name, embedded) = object_layer_cmds::embedded_source_bytes(&back.metadata, &smart(&back).source).unwrap();
         assert_eq!(source_name, "coastal.png");

@@ -77,7 +77,7 @@ fn object_blobs(replica: &Replica, id: &ObjectId) -> Vec<String> {
         Ok("Surface") => (&["props"], &["tiles"]),
         Ok("Style") => (&["effect"], &[]),
         Ok("Comp") => (&["states"], &[]),
-        Ok("Path") => (&["psdRaw"], &[]),
+        Ok("Path") => (&["psdKept"], &[]),
         Ok("Pattern") => (&["pixels"], &[]),
         _ => (&[], &[]),
     };

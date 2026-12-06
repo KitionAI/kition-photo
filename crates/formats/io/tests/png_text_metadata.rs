@@ -17,26 +17,7 @@ fn source(sample: SampleType) -> Image {
     image
 }
 
-#[test]
-fn png_text_survives_native_and_png_saves_at_both_depths() {
-    for sample in [SampleType::U8, SampleType::U16] {
-        let image = source(sample);
-        let png = encode(&image, Format::Png, &EncodeOptions::default()).unwrap();
-        let original = decode(&png).unwrap();
-        let opened = import("synthetic.png", &png).unwrap();
-        assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
-        let native = export(&opened.document, "kphoto", &ExportOptions::default()).unwrap();
-        let reopened = import("synthetic.kphoto", &native.bytes).unwrap();
-        let saved = export(&reopened.document, "png", &ExportOptions::default()).unwrap();
-        assert!(saved.warnings.is_empty(), "{:?}", saved.warnings);
-        let back = decode(&saved.bytes).unwrap();
-        assert_eq!(back.meta.text, original.meta.text, "duplicates and Unicode must survive");
-        assert_eq!(back.meta.xmp, original.meta.xmp);
-        assert_eq!(back.sample_type(), sample);
-        let back = back.convert(original.layout(), sample);
-        assert_eq!(back.data(), original.data(), "pixels must not change");
-    }
-}
+// Through a `.kphoto`, which the kit's document model writes: `crates/kdm/kdm-model/tests/io_native.rs`.
 
 #[test]
 fn metadata_none_and_embed_flag_remove_png_text_without_mutating_document() {

@@ -53,7 +53,7 @@ fn preview_never_saves_back_to_its_native_or_renamed_source() {
         assert!(!native.exists());
         let copy = dir.join(format!("{name}.kphoto"));
         s.execute("file.saveCopy", json!({"path": copy})).unwrap();
-        assert!(kition_photo_io::import("copy.kphoto", &std::fs::read(copy).unwrap()).is_ok());
+        assert!(kition_photo_engine::kition_photo_bridge::import("copy.kphoto", &std::fs::read(copy).unwrap()).is_ok());
         assert_eq!(std::fs::read(path).unwrap(), bytes);
     }
     std::fs::remove_dir_all(dir).unwrap();

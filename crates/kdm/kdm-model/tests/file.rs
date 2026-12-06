@@ -218,7 +218,9 @@ fn the_file_keeps_no_view_and_the_view_state_keeps_it() {
         other.id = kition_photo_doc::DocId::fresh();
         other.name = "Elsewhere.kphoto".into();
         assert_ne!(other, doc);
-        assert_eq!(round_trip(&other), kphoto::open_document(&bytes).unwrap(), "{depth:?}: the same image");
+        let (mut again, first) = (round_trip(&other), kphoto::open_document(&bytes).unwrap());
+        again.id = first.id;
+        assert_eq!(again, first, "{depth:?}: the same image");
         let text = String::from_utf8(kition_photo_format::read(&bytes).unwrap().content).unwrap();
         for key in ["\"selection\"", "\"quickMask\"", "\"expanded\"", "\"lastAppliedComp\"", "\"lastDocumentState\"", "\"Rich\""] {
             assert!(!text.contains(key), "{depth:?}: the content holds {key}");
@@ -303,9 +305,9 @@ fn not_kphoto() {
     assert!(kphoto::open(b"PK\x03\x04 not a photo").is_err());
 }
 
-/// What a session holds (each asset's bytes) stays findable while it lives: a plain file, which
-/// holds no bytes, opened again in the same process shows its pixels; one whose session is gone
-/// opens and wants its bytes from the host.
+/// A plain file holds no bytes, yet opened again in the process that wrote it, it shows its pixels
+/// (the process keeps what its plain files name), also once the session that saved it is gone; a
+/// package missing them asks the host ([`a_package_missing_an_asset_opens_and_wants_it`]).
 #[test]
 fn a_file_reopened_in_the_same_process_finds_its_bytes() {
     // Pixels no other test of this process paints, so no other session holds them.
@@ -322,7 +324,7 @@ fn a_file_reopened_in_the_same_process_finds_its_bytes() {
     assert_eq!(without_caches(again.session.document()).layers[1].surface(), doc.layers[1].surface());
     drop((session, again));
     let alone = kphoto::open(&plain).unwrap();
-    assert!(!alone.session.wanted_assets().is_empty(), "no session holds the bytes any more: the host is asked for them");
+    assert!(alone.session.wanted_assets().is_empty(), "the process still finds the bytes its file names");
 }
 
 #[test]

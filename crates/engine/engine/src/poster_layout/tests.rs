@@ -119,8 +119,8 @@ fn kphoto_and_undo_preserve_existing_children_and_user_names() {
     .unwrap();
     layout(&mut s, &json!({"date":"","emphasis":1.2})).unwrap();
     let doc = &s.active().unwrap().doc;
-    let bytes = kdm_model::kphoto::save(doc, None).unwrap();
-    let back = kdm_model::kphoto::open_document(&bytes).unwrap();
+    let bytes = crate::kition_photo_bridge::save_document(doc).unwrap();
+    let back = crate::kition_photo_bridge::open_document(&bytes).unwrap();
     assert_eq!(group(&back).id, gid);
     assert_eq!(child(&back, "title").id, tid);
     assert_eq!(child(&back, "title").name, "Premiere");

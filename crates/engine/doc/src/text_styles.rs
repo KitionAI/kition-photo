@@ -46,15 +46,34 @@ pub fn is_auto(value: &Value) -> bool {
     value.as_object().is_some_and(|object| object.len() == 1 && object.get("kind").and_then(Value::as_str) == Some(AUTO_KIND))
 }
 
-/// `attrs` with every `null` member (how a command may name a member made automatic) written as
-/// [`auto`]'s value, the one form an attribute set holds.
+/// `attrs` in the one form an attribute set holds: every `null` member (how a command may name a
+/// member made automatic) written as [`auto`]'s value, and every whole number as an integer (`20`,
+/// not `20.0`), as the document's content holds it.
 pub fn normalized(mut attrs: StyleAttrs) -> StyleAttrs {
     for value in attrs.values_mut() {
         if value.is_null() {
             *value = auto();
         }
+        whole_numbers(value);
     }
     attrs
+}
+
+/// Writes every whole number in `value` as an integer.
+fn whole_numbers(value: &mut Value) {
+    match value {
+        Value::Number(number) if !number.is_i64() && !number.is_u64() => {
+            if let Some(float) = number.as_f64()
+                && float.fract() == 0.0
+                && float.abs() < 9.0e15
+            {
+                *value = Value::from(float as i64);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(whole_numbers),
+        Value::Object(members) => members.values_mut().for_each(whole_numbers),
+        _ => {}
+    }
 }
 
 /// A named character style.
@@ -160,7 +179,7 @@ pub fn diff_attrs<T: Serialize>(style: &T, base: &T) -> StyleAttrs {
     let (a, b) = (object(style), object(base));
     let mut out: StyleAttrs = b.keys().filter(|k| !a.contains_key(*k)).map(|k| (k.clone(), auto())).collect();
     out.extend(a.into_iter().filter(|(k, v)| b.get(k) != Some(v)));
-    out
+    normalized(out)
 }
 
 /// Every attribute of a character style (a full set, for "redefine from text").
@@ -349,7 +368,7 @@ mod tests {
         assert!(validate::<CharStyle>(&attrs(json!({"sizePt": "big"}))).is_err());
         assert!(validate::<CharStyle>(&attrs(json!({"nope": 1}))).is_err());
         let a = CharStyle { size_pt: 30.0, style_sheet: Some(3), ..Default::default() };
-        assert_eq!(diff_attrs(&a, &CharStyle::default()), attrs(json!({"sizePt": 30.0})));
+        assert_eq!(diff_attrs(&a, &CharStyle::default()), attrs(json!({"sizePt": 30})));
         assert!(!char_attrs(&a).contains_key("styleSheet"));
         assert!(validate::<CharStyle>(&attrs(json!({"sizePt": {"kind": "auto"}}))).is_err(), "a size is never automatic");
     }

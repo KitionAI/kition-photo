@@ -10,8 +10,8 @@
 //!   the document's file carried, if any) and writes it as a package, since no host holds its
 //!   bytes.
 //! - [`open`] opens a file as a session on a new line of changes, with the bytes a package
-//!   carries and those a session of this process still holds ([`recall`]): a file saved and opened
-//!   again in one process finds its bytes as it would in the host's store. What is still missing
+//!   carries and those named by a plain file this process wrote ([`recall`]): a file saved and
+//!   opened again in one process finds its bytes as it would in the host's store. What is still missing
 //!   the session reports as wanted ([`PhotoSession::wanted_assets`]).
 //! - [`package_every_file`] makes every file a package, for a process without a host store (the
 //!   headless kit).
@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use kition_kit::kdm::{ActorId, KdmError, Replica};
 use kition_kit::session::{KitError, KitModel, MemoryBlobs};
@@ -49,25 +49,44 @@ pub fn package_every_file(on: bool) {
     EVERY_FILE_A_PACKAGE.store(on, Ordering::Relaxed);
 }
 
-/// The asset bytes some session of this process holds, by hash, as long as one does.
-fn held() -> &'static Mutex<HashMap<String, Weak<[u8]>>> {
-    static HELD: OnceLock<Mutex<HashMap<String, Weak<[u8]>>>> = OnceLock::new();
+/// The bytes of the assets plain files this process wrote name, by hash. In the page (wasm) only
+/// as long as a session holds them: the editor's host keeps every asset, and the page saves after
+/// each edit, so holding them would keep every tile ever saved. In a native process (a test, an
+/// example, a tool) for the process's life, so a plain file it wrote opens whole in it later; the
+/// headless kit writes packages only, which need none of this.
+#[cfg(target_arch = "wasm32")]
+type Held = std::sync::Weak<[u8]>;
+#[cfg(not(target_arch = "wasm32"))]
+type Held = Arc<[u8]>;
+
+fn held() -> &'static Mutex<HashMap<String, Held>> {
+    static HELD: OnceLock<Mutex<HashMap<String, Held>>> = OnceLock::new();
     HELD.get_or_init(Default::default)
 }
 
-/// Keeps `assets` findable by [`recall`] for as long as a session holds them.
+/// Keeps `assets` findable by [`recall`] (see [`Held`]).
 fn remember(assets: &[(String, Arc<[u8]>)]) {
     let Ok(mut held) = held().lock() else { return };
-    held.retain(|_, known| known.strong_count() > 0);
+    #[cfg(target_arch = "wasm32")]
+    {
+        held.retain(|_, known| known.strong_count() > 0);
+        for (hash, bytes) in assets {
+            held.insert(hash.clone(), Arc::downgrade(bytes));
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     for (hash, bytes) in assets {
-        held.insert(hash.clone(), Arc::downgrade(bytes));
+        held.entry(hash.clone()).or_insert_with(|| bytes.clone());
     }
 }
 
-/// The bytes of the asset `hash`, when some session of this process that saved or opened a file
-/// naming it still holds them.
+/// The bytes of the asset `hash`, when a plain file this process wrote named them (see [`Held`]).
 pub fn recall(hash: &str) -> Option<Arc<[u8]>> {
-    held().lock().ok()?.get(hash)?.upgrade()
+    let held = held().lock().ok()?;
+    #[cfg(target_arch = "wasm32")]
+    return held.get(hash)?.upgrade();
+    #[cfg(not(target_arch = "wasm32"))]
+    held.get(hash).cloned()
 }
 
 fn file_error(error: ContainerError) -> KitError {
@@ -81,7 +100,9 @@ fn file_error(error: ContainerError) -> KitError {
 pub fn write(session: &PhotoSession, extra: &[(String, Vec<u8>)], package: bool) -> Result<Vec<u8>> {
     let package = package || EVERY_FILE_A_PACKAGE.load(Ordering::Relaxed);
     let content = session.content()?;
-    remember(&content.blobs);
+    if !package {
+        remember(&content.blobs);
+    }
     let replica = session.replica();
     let meta = Meta {
         kdm: kition_kit::kdm::KDM_VERSION,
@@ -135,8 +156,19 @@ pub fn open(bytes: &[u8]) -> Result<Opened> {
         }
     }
     let session = PhotoSession::from_replica(replica, blobs)?;
-    remember(&session.content()?.blobs);
+    reserve_ids(session.document());
     Ok(Opened { session, extra: kition_photo_format::unpacked(&file.extra), package })
+}
+
+/// Layers made after an open take ids none of the opened layers has: the process's counter of
+/// unnumbered ids moves past the largest such id the file stored (an id far past it, more than
+/// ten million, is left alone: it is no counter's).
+fn reserve_ids(document: &Document) {
+    let max = document.walk().into_iter().map(|(_, _, layer)| layer.id.0).max().unwrap_or(0);
+    let probe = kition_photo_doc::next_unnumbered_id();
+    if max >= probe && max - probe <= 10_000_000 {
+        kition_photo_doc::ensure_ids_above(max);
+    }
 }
 
 /// The document a `.kphoto` holds ([`open`]).
