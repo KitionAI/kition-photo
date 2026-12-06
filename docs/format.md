@@ -237,6 +237,91 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 | `variables` | object: `defs`, `dataSets`, `active` |  | required | The variables and data sets. |
 | `timeline` | object: `fps`, `duration`, `current`, `workStart`, `workEnd` |  |  | The timeline. |
 
+`Image.docState.text[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `key` | string |  | required |  |
+| `value` | string |  | required |  |
+
+`Image.docState.psdResourcesKept[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | integer |  | required |  |
+| `name` | string |  | required |  |
+| `data` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  | required |  |
+
+`Image.docState.psdGlobalBlocksKept[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `signature` | string |  | required | 4 bytes in hexadecimal. |
+| `key` | string |  | required | 4 bytes in hexadecimal. |
+| `data` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  | required |  |
+
+`Image.docState.globalLight` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `angle` | number | degrees | required | degrees, counter-clockwise from 3 o'clock. |
+| `altitude` | number | degrees | required |  |
+
+`Image.docState.clippingPath` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required | The saved path, by its name. |
+| `flatness` | number |  | required | In device pixels. |
+
+`Image.docState.colorTable` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `colors` | array of [integer, integer, integer] |  | required |  |
+| `transparent` | integer |  |  | The entry shown transparent. |
+
+`Image.docState.duotone` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `inks` | array of object: `name`, `color`, `curve` |  | required |  |
+| `psdKept` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  |  | The colour mode data of the `.psd`, kept to write it back. |
+
+`Image.docState.measurement` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `scale` | object: `pixelLength`, `logicalLength`, `units` |  | required | `pixelLength` pixels are `logicalLength` `units`. |
+| `countGroups` | array of object: `name`, `color`, `markerSize`, `labelSize`, `visible`, `points` |  | required |  |
+| `activeCountGroup` | integer |  | required | The count group new markers go to, by its place. |
+| `ruler` | object: `start`, `end`, `protractor` |  |  |  |
+
+`Image.docState.slices` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `groupName` | string |  | required |  |
+| `list` | array of [`Slice`](#slice) |  | required |  |
+
+`Image.docState.variables` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `defs` | array of [`VariableDef`](#variabledef) |  | required |  |
+| `dataSets` | array of [`DataSet`](#dataset) |  | required |  |
+| `active` | integer |  |  | The data set shown, by its place. |
+
+`Image.docState.timeline` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `fps` | number |  | required | Frames per second. |
+| `duration` | integer |  | required | In frames. |
+| `current` | integer |  | required | Always 0: the playhead is each person's own. |
+| `workStart` | integer |  | required | In frames. |
+| `workEnd` | integer |  | required | In frames. |
+
 ### `Channel`
 
 | Field | Kind | Value | Notes |
@@ -277,6 +362,15 @@ tool id `comp:` + `number`.
 | `number` | integer |  | optional, read-only |
 | `states` | json | array of object: `layer`, `visible`, `position`, `appearance` | optional, What the comp records of each layer. |
 
+`Comp.states[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `layer` | string |  | required | The layer, by its object id; empty when the layer was gone. |
+| `visible` | boolean |  |  |  |
+| `position` | [integer, integer] |  |  | The top left of the layer's content `[x, y]`. |
+| `appearance` | object: `blend`, `opacity`, `fillOpacity`, `effects` |  |  |  |
+
 ### `Layer`
 
 tool id `` + `number`.
@@ -303,29 +397,28 @@ tool id `` + `number`.
 
 `Layer.data` variants:
 
-Value: object tagged by `kind`: `brightnessContrast`, `levels`, `curves`, `exposure`, `vibrance`, `hueSaturation`, `colorBalance`, `blackWhite`, `photoFilter`, `channelMixer`, `colorLookup`, `invert` and 8 more.
 Told apart by `kind`:
-- `brightnessContrast`: no further members
-- `levels`: no further members
-- `curves`: no further members
-- `exposure`: no further members
-- `vibrance`: no further members
-- `hueSaturation`: no further members
-- `colorBalance`: no further members
-- `blackWhite`: no further members
-- `photoFilter`: no further members
-- `channelMixer`: no further members
-- `colorLookup`: no further members
-- `invert`: no further members
-- `posterize`: no further members
-- `threshold`: no further members
-- `gradientMap`: no further members
-- `selectiveColor`: no further members
-- `unsupported`: no further members
-- `solid`: no further members
-- `gradient`: no further members
-- `pattern`: no further members
-- none of them: no further members
+- `brightnessContrast`: [`Adjustment`](#adjustment)
+- `levels`: [`Adjustment`](#adjustment)
+- `curves`: [`Adjustment`](#adjustment)
+- `exposure`: [`Adjustment`](#adjustment)
+- `vibrance`: [`Adjustment`](#adjustment)
+- `hueSaturation`: [`Adjustment`](#adjustment)
+- `colorBalance`: [`Adjustment`](#adjustment)
+- `blackWhite`: [`Adjustment`](#adjustment)
+- `photoFilter`: [`Adjustment`](#adjustment)
+- `channelMixer`: [`Adjustment`](#adjustment)
+- `colorLookup`: [`Adjustment`](#adjustment)
+- `invert`: [`Adjustment`](#adjustment)
+- `posterize`: [`Adjustment`](#adjustment)
+- `threshold`: [`Adjustment`](#adjustment)
+- `gradientMap`: [`Adjustment`](#adjustment)
+- `selectiveColor`: [`Adjustment`](#adjustment)
+- `unsupported`: [`Adjustment`](#adjustment)
+- `solid`: [`Fill`](#fill)
+- `gradient`: [`Fill`](#fill)
+- `pattern`: [`Fill`](#fill)
+- none of them: object that is one of `defaultPixel`, `artboard`, `fontFamily`, `path`, `source`
 
 `Layer.extra` members:
 
@@ -339,6 +432,21 @@ Told apart by `kind`:
 | `advanced` | [`AdvancedBlending`](#advancedblending) |  | required |  |
 | `psdBlocksKept` | array of object: `key`, `data` |  |  | The `.psd` layer blocks the model does not read, kept to write them back. |
 | `video` | object: `source`, `fps`, `showAltered` |  |  | A video layer's source and rate; its frames are the layer's `frames`. |
+
+`Layer.extra.psdBlocksKept[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `key` | string |  | required | 4 bytes in hexadecimal. |
+| `data` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  | required |  |
+
+`Layer.extra.video` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `source` | object tagged by `kind`: `blank`, `file` |  | required | Where the footage came from. |
+| `fps` | number |  | required | Frames per second. |
+| `showAltered` | boolean |  | required |  |
 
 `Layer.locks` members:
 
@@ -410,6 +518,13 @@ tool id `pattern:` + `key`.
 | `spot` | object: `color`, `solidity` |  |  | A spot channel's ink. |
 | `indicates` | one of `maskedAreas`, `selectedAreas` |  |  | Which areas a channel's overlay colour marks. |
 
+`Surface.props.spot` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `color` | [`Color`](#color) |  | required |  |
+| `solidity` | number | fraction | required |  |
+
 ### `TextBody`
 
 | Field | Kind | Value | Notes |
@@ -455,6 +570,13 @@ Told apart by `kind`:
 - `selectiveColor`: `relative`: boolean; `adjustments`: [[number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number]]
 - `unsupported`: `psdKey`: string; `psdKept`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 
+`Adjustment.stops[]` members (variant `gradientMap`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `offset` | number | fraction | required |  |
+| `color` | [number, number, number] |  | required | Red, green and blue. |
+
 ### `AdvancedBlending`
 
 The advanced blending switches.
@@ -485,6 +607,14 @@ A group that is an artboard: its children are clipped to its rectangle.
 | `rect` | [`Rect`](#rect) |  | required |  |
 | `background` | object tagged by `kind`: `white`, `black`, `transparent`, `custom` |  | required | The artboard's background: white, black, transparent, or a colour (its members beside `kind`). |
 | `preset` | string |  | required | The size preset it was made from, if any. |
+
+`Artboard.background` variants:
+
+Told apart by `kind`:
+- `white`: no further members
+- `black`: no further members
+- `transparent`: no further members
+- `custom`: [`Color`](#color)
 
 ### `Auto`
 
@@ -518,6 +648,26 @@ A bevel and emboss.
 | `contour` | object: `contour`, `range`, `antiAlias` |  |  | The contour that shapes the bevel's height. |
 | `texture` | object: `name`, `id`, `scale`, `depth`, `invert`, `link`, `phase` |  |  | A pattern of the image whose lightness is added to the height. |
 
+`Bevel.contour` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `contour` | [`Contour`](#contour) |  | required |  |
+| `range` | number | fraction | required |  |
+| `antiAlias` | boolean |  | required |  |
+
+`Bevel.texture` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `id` | string |  | required |  |
+| `scale` | number | fraction | required |  |
+| `depth` | number | fraction | required | From -10 to 10; below 0 carves the pattern in. |
+| `invert` | boolean |  | required |  |
+| `link` | boolean |  | required | Whether the pattern tiles from the layer (else the canvas). |
+| `phase` | [number, number] |  | required | The pattern's origin offset `[x, y]` in pixels. |
+
 ### `BlendIf`
 
 Blend If: which of the layer's pixels blend, by their own value and the value beneath them.
@@ -525,6 +675,13 @@ Blend If: which of the layer's pixels blend, by their own value and the value be
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `ranges` | array of object: `thisLayer`, `underlying` |  | required | Gray (the colour channels together), then each colour channel of the image's mode; empty when every pixel blends. |
+
+`BlendIf.ranges[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `thisLayer` | [`BlendRange`](#blendrange) |  | required |  |
+| `underlying` | [`BlendRange`](#blendrange) |  | required |  |
 
 ### `BlendMode`
 
@@ -572,6 +729,20 @@ Some of a character style's members, as a style sets them over its basis.
 | `variations` | array of object: `axis`, `value` |  |  |  |
 | `language` | string, or [`Auto`](#auto) |  |  |  |
 
+`CharAttrs.features[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `tag` | string |  | required | An OpenType feature tag. |
+| `value` | integer |  | required |  |
+
+`CharAttrs.variations[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `axis` | string |  | required | A variation axis tag. |
+| `value` | number |  | required | In the axis's own units. |
+
 ### `CharStyle`
 
 A run's character style, whole; `leadingPt` is left out for automatic leading.
@@ -603,6 +774,20 @@ A run's character style, whole; `leadingPt` is left out for automatic leading.
 | `variations` | array of object: `axis`, `value` |  | required |  |
 | `language` | string |  |  |  |
 | `styleSheet` | integer |  |  | The character style (`docState.textStyles.character`), by its id. |
+
+`CharStyle.features[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `tag` | string |  | required | An OpenType feature tag. |
+| `value` | integer |  | required |  |
+
+`CharStyle.variations[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `axis` | string |  | required | A variation axis tag. |
+| `value` | number |  | required | In the axis's own units. |
 
 ### `Color`
 
@@ -649,6 +834,19 @@ A data set: a value for each variable.
 | `name` | string |  | required |  |
 | `values` | array of object tagged by `kind`: `visibility`, `text`, `pixels` |  | required |  |
 
+`DataSet.values[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `variable` | string |  | required | The variable, by its name. |
+
+`DataSet.values[]` variants:
+
+Told apart by `kind`:
+- `visibility`: `value`: boolean
+- `text`: `value`: string
+- `pixels`: `value`: string
+
 ### `EditableFilter`
 
 A filter applied to an object layer that stays editable.
@@ -669,16 +867,16 @@ Value: object tagged by `kind`: `dropShadow`, `innerShadow`, `outerGlow`, `inner
 
 Told apart by `kind`:
 
-- `dropShadow`: no further members
-- `innerShadow`: no further members
-- `outerGlow`: no further members
-- `innerGlow`: no further members
+- `dropShadow`: [`Shadow`](#shadow)
+- `innerShadow`: [`Shadow`](#shadow)
+- `outerGlow`: [`Glow`](#glow)
+- `innerGlow`: [`Glow`](#glow)
 - `stroke`: `common`: [`FxCommon`](#fxcommon); `size`: number; `position`: one of `outside`, `inside`, `center`; `paint`: [`FxPaint`](#fxpaint)
 - `colorOverlay`: `common`: [`FxCommon`](#fxcommon); `color`: [`Color`](#color)
 - `gradientOverlay`: `common`: [`FxCommon`](#fxcommon); `gradient`: [`Gradient`](#gradient); `dither`: boolean
 - `patternOverlay`: `common`: [`FxCommon`](#fxcommon); `name`: string; `id`: string; `scale`: number; `angle`: number; `link`: boolean; `phase`: [number, number]
 - `satin`: `common`: [`FxCommon`](#fxcommon); `color`: [`Color`](#color); `angle`: number; `distance`: number; `size`: number; `contour`: [`Contour`](#contour); `antiAlias`: boolean; `invert`: boolean
-- `bevelEmboss`: no further members
+- `bevelEmboss`: [`Bevel`](#bevel)
 
 ### `EffectsData`
 
@@ -701,6 +899,12 @@ Pixels kept whole in a value: their format and their tiles.
 | `defaultPixel` | array of number |  | required | The value of every pixel no tile holds, one per channel. |
 | `tiles` | object of [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  | required | Each tile by its column and row, `"x,y"` (256 pixels a side), as the tile codec's bytes (`application/x-kition-photo-tile+zstd`). |
 
+`EmbeddedSurface.tiles` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  | required |  |
+
 ### `Fill`
 
 A fill: a solid colour (the colour's members beside `kind`), a gradient or a pattern.
@@ -709,7 +913,7 @@ Value: object tagged by `kind`: `solid`, `gradient`, `pattern`.
 
 Told apart by `kind`:
 
-- `solid`: no further members
+- `solid`: [`Color`](#color)
 - `gradient`: `stops`: array of [`GradientStop`](#gradientstop); `angle`: number; `scale`: number; `style`: [`GradientStyle`](#gradientstyle); `reverse`: boolean; `opacityStops`: array of [`OpacityStop`](#opacitystop); `midpoints`: array of number; `offset`: [number, number]; `dither`: boolean; `align`: boolean
 - `pattern`: `name`: string; `scale`: number; `id`: string; `angle`: number; `link`: boolean; `phase`: [number, number]
 
@@ -731,8 +935,8 @@ Value: object tagged by `kind`: `color`, `gradient`, `pattern`.
 
 Told apart by `kind`:
 
-- `color`: no further members
-- `gradient`: no further members
+- `color`: [`Color`](#color)
+- `gradient`: [`Gradient`](#gradient)
 - `pattern`: `name`: string; `id`: string; `scale`: number
 
 ### `Glow`
@@ -1009,6 +1213,22 @@ An object layer's `data`.
 | `perspective` | [number, number, number, number, number, number, number, number, number] |  |  | The projective map from the contents' pixels to the image's, row by row; it overrides `transform`. |
 | `filterMask` | object: `surface`, `enabled`, `linked`, `density`, `feather` |  |  | Where the filters' result shows over the unfiltered contents. |
 
+`SmartData.source` variants:
+
+Told apart by `kind`:
+- `embedded`: `fileName`: string; `contents`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+- `linked`: `path`: string
+
+`SmartData.filterMask` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `surface` | [`EmbeddedSurface`](#embeddedsurface) |  | required |  |
+| `enabled` | boolean |  | required |  |
+| `linked` | boolean |  | required |  |
+| `density` | number | fraction | required |  |
+| `feather` | number | pixels | required |  |
+
 ### `Subpath`
 
 One subpath of a path.
@@ -1056,6 +1276,14 @@ The character and paragraph styles.
 | `paragraph` | array of [`ParagraphStyleDef`](#paragraphstyledef) |  | required |  |
 | `basic` | [`ParagraphStyleDef`](#paragraphstyledef) |  | required | The basic paragraph style. |
 | `psdKept` | any |  |  | The style sheets of the `.psd`, kept to write them back. |
+
+`TextStyles.character[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | integer |  | required |  |
+| `name` | string |  | required |  |
+| `attrs` | [`CharAttrs`](#charattrs) |  | required |  |
 
 ### `TextWarp`
 
@@ -1119,6 +1347,14 @@ A warp of an object layer.
 | `vertical` | boolean |  | required |  |
 | `bounds` | [number, number, number, number] |  | required | The box `[x0, y0, x1, y1]` the warp is defined over. |
 | `mesh` | object: `us`, `vs`, `points` |  |  | The control mesh of a custom warp. |
+
+`Warp.mesh` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `us` | array of number |  | required | The patch boundaries across the box, from 0 to 1. |
+| `vs` | array of number |  | required | The patch boundaries down the box, from 0 to 1. |
+| `points` | array of [number, number] |  | required | The control points, row by row. |
 
 ## Shared types
 
