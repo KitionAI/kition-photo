@@ -260,7 +260,7 @@ fn main() -> Result<(), String> {
         // PSD keeps no linked object layer, empty type layer or font name, so those fixtures are
         // in the kit's own format, which keeps the whole document.
         let bytes = if name.ends_with(".kphoto") {
-            session.active().ok_or("no image")?.save_kphoto().map_err(|error| error.to_string())?
+            settled(name, &session.active().ok_or("no image")?.save_kphoto().map_err(|error| error.to_string())?)?
         } else {
             kition_photo_io::export(&session.active().ok_or("no image")?.doc, name, &kition_photo_io::ExportOptions::default())
                 .map_err(|error| error.to_string())?
@@ -273,6 +273,14 @@ fn main() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A `.kphoto` as the kit saves it once it has opened it: what a session holds and its replica
+/// does not (an object layer's rendered appearance when its linked file is gone) is not in it, so
+/// the committed sample opens and saves to its own bytes (`tests/samples.rs`).
+fn settled(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    use kition_kit::KitDocument;
+    kition_photo_kit::PhotoDocument::open(name, bytes)?.save(Some(name))
 }
 
 /// `expected/basic.png` and `expected/basic-scale-2.png`: the engine's own render of `basic.psd` at 1 and
