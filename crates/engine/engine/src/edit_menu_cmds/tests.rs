@@ -276,7 +276,7 @@ fn smart_scale_params() {
         Ok(())
     })
     .unwrap();
-    let r = s.execute("edit.smartScale", json!({"scaleX": 150, "scaleY": 50, "amount": 50, "protectSkinTones": true})).unwrap();
+    let r = s.execute("edit.smartScale", json!({"scaleX": 1.5, "scaleY": 0.5, "amount": 0.5, "protectSkinTones": true})).unwrap();
     assert_eq!(r["to"], json!([48, 16]));
     assert!(s.execute("edit.smartScale", json!({"width": 0})).is_err());
     assert!(s.execute("edit.smartScale", json!({"protect": "no such channel"})).is_err());

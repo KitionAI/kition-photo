@@ -49,7 +49,7 @@ impl Warp {
         let style = WarpStyle::parse(&w.style).filter(|s| s.is_preset() && s.psd_name() == w.style)?;
         StyleWarp::new(
             style,
-            f64::from(w.value),
+            f64::from(w.bend),
             f64::from(w.horizontal_distortion),
             f64::from(w.vertical_distortion),
             !w.horizontal,
@@ -73,8 +73,8 @@ impl Warp {
 mod tests {
     use super::*;
 
-    fn warp(style: &str, value: f32) -> Warp {
-        let w = TextWarp { style: psd_style(style).unwrap().into(), value, horizontal_distortion: 0.0, vertical_distortion: 0.0, horizontal: true };
+    fn warp(style: &str, bend: f32) -> Warp {
+        let w = TextWarp { style: psd_style(style).unwrap().into(), bend, horizontal_distortion: 0.0, vertical_distortion: 0.0, horizontal: true };
         Warp::new(&w, [0.0, -40.0, 200.0, 10.0]).unwrap()
     }
 
@@ -84,20 +84,20 @@ mod tests {
         assert_eq!(psd_style("warpTwist"), Some("warpTwist"));
         assert_eq!(psd_style("none"), Some("warpNone"));
         assert_eq!(psd_style("spiral"), None);
-        let none = TextWarp { style: "warpNone".into(), value: 50.0, ..Default::default() };
+        let none = TextWarp { style: "warpNone".into(), bend: 0.5, ..Default::default() };
         assert!(Warp::new(&none, [0.0, 0.0, 10.0, 10.0]).is_none());
-        let flat = TextWarp { style: "warpArc".into(), value: 0.0, ..Default::default() };
+        let flat = TextWarp { style: "warpArc".into(), bend: 0.0, ..Default::default() };
         assert!(Warp::new(&flat, [0.0, 0.0, 10.0, 10.0]).is_none());
     }
 
     #[test]
     fn every_style_is_continuous_and_fixes_the_centre_column() {
         for (_, id) in STYLES {
-            let w = warp(id, 50.0);
+            let w = warp(id, 0.5);
             let (x, y) = w.apply(100.0, -15.0);
             assert!(x.is_finite() && y.is_finite(), "{id}");
             // Tiny bends barely move anything.
-            let t = warp(id, 0.5);
+            let t = warp(id, 0.005);
             let (x2, y2) = t.apply(20.0, 0.0);
             assert!((x2 - 20.0).abs() < 2.0 && y2.abs() < 2.0, "{id}: {x2},{y2}");
         }
@@ -105,22 +105,22 @@ mod tests {
 
     #[test]
     fn arc_raises_the_middle_relative_to_the_ends() {
-        let w = warp("arc", 50.0);
+        let w = warp("arc", 0.5);
         let mid = w.apply(100.0, -15.0);
         let end = w.apply(0.0, -15.0);
         assert!((mid.1 - -15.0).abs() < 1e-9, "centre stays put");
         assert!(end.1 > mid.1 + 5.0, "ends drop below the centre: {end:?}");
         assert!(end.0 > 0.0, "ends pull inwards along the arc");
         // A negative bend smiles.
-        let s = warp("arc", -50.0);
+        let s = warp("arc", -0.5);
         assert!(s.apply(0.0, -15.0).1 < -20.0);
     }
 
     #[test]
     fn bulge_and_squeeze_change_height_in_the_middle() {
-        let b = warp("bulge", 50.0);
+        let b = warp("bulge", 0.5);
         assert!(b.apply(100.0, -40.0).1 < -50.0);
-        let s = warp("squeeze", 50.0);
+        let s = warp("squeeze", 0.5);
         assert!(s.apply(100.0, -40.0).1 > -40.0);
     }
 }

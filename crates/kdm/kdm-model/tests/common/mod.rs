@@ -131,7 +131,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
             shape: TextShape::Box { x: 1.0, y: 2.0, width: 100.0, height: 50.0 },
             orientation: text::Orientation::Vertical,
             antialias: text::AntiAlias::Crisp,
-            warp: Some(TextWarp { style: "warpArc".into(), value: 25.0, ..Default::default() }),
+            warp: Some(TextWarp { style: "warpArc".into(), bend: 0.25, ..Default::default() }),
         }),
     );
     let mut shape = Layer::new(

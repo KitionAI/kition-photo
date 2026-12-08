@@ -206,10 +206,10 @@ fn warp_text_changes_pixels_and_round_trips() {
     let mut s = session(8);
     let id = text_layer(&mut s, "WARP ME");
     let flat = ink(&s, id);
-    s.execute("text.warpText", json!({"style": "arc", "bend": 60})).unwrap();
+    s.execute("text.warpText", json!({"style": "arc", "bend": 0.6})).unwrap();
     let w = text(&s, id).warp.clone().unwrap();
     assert_eq!(w.style, "warpArc");
-    assert_eq!(w.value, 60.0);
+    assert_eq!(w.bend, 0.6);
     let arced = ink(&s, id);
     assert!(arced.height() > flat.height() + 8, "{flat:?} → {arced:?}");
     // The regenerated TySh carries the warp (PSD round trip).
@@ -221,7 +221,7 @@ fn warp_text_changes_pixels_and_round_trips() {
     assert!(text(&s, id).warp.is_none());
     assert_eq!(ink(&s, id), flat);
     for (_, style) in kition_photo_text::warp::STYLES {
-        s.execute("text.warpText", json!({"style": style, "bend": -40, "horizontalDistortion": 10})).unwrap();
+        s.execute("text.warpText", json!({"style": style, "bend": -0.4, "horizontalDistortion": 0.1})).unwrap();
         assert!(!ink(&s, id).is_empty(), "{style}");
     }
 }

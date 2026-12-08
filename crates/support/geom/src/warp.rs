@@ -160,7 +160,7 @@ pub struct StyleWarp {
 }
 
 impl StyleWarp {
-    /// Prepares `style` with bend / distortions in percent (-100..100) for `[x0, y0, x1, y1]`.
+    /// Prepares `style` with bend / distortions as ratios (-1..1, 1 is 100%) for `[x0, y0, x1, y1]`.
     /// `None` for non-presets, an all-zero warp or an empty box.
     pub fn new(style: WarpStyle, bend: f64, h_distort: f64, v_distort: f64, vertical: bool, bounds: [f64; 4]) -> Option<StyleWarp> {
         if !style.is_preset() {
@@ -171,8 +171,8 @@ impl StyleWarp {
         if !(hw > 0.0 && hh > 0.0) {
             return None;
         }
-        let pct = |v: f64| if v.is_finite() { (v / 100.0).clamp(-1.0, 1.0) } else { 0.0 };
-        let (b, hd, vd) = (pct(bend), pct(h_distort), pct(v_distort));
+        let ratio = |v: f64| if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 };
+        let (b, hd, vd) = (ratio(bend), ratio(h_distort), ratio(v_distort));
         if b == 0.0 && hd == 0.0 && vd == 0.0 {
             return None;
         }
@@ -523,7 +523,7 @@ impl BezierMesh {
 #[serde(rename_all = "camelCase")]
 pub struct Warp {
     pub style: WarpStyle,
-    /// Bend in percent (-100..100), presets only.
+    /// Bend as a ratio (-1..1, 1 is 100%), presets only; the distortions likewise.
     #[serde(default)]
     pub bend: f64,
     #[serde(default)]
@@ -721,8 +721,8 @@ mod tests {
 
     #[test]
     fn arc_maps_known_points() {
-        // Arc, bend 50 %: the centre column stays, the ends drop and pull in along a circle.
-        let w = Warp::preset(WarpStyle::Arc, 50.0, [0.0, -40.0, 200.0, 10.0]);
+        // Arc, bend 0.5 (50 %): the centre column stays, the ends drop and pull in along a circle.
+        let w = Warp::preset(WarpStyle::Arc, 0.5, [0.0, -40.0, 200.0, 10.0]);
         let mid = w.map(100.0, -15.0);
         assert!(close(mid, (100.0, -15.0), 1e-9));
         // Centre line: radius r = half / θmax with half = 100/25 = 4 (in half-heights), θmax = π/4.
@@ -735,7 +735,7 @@ mod tests {
 
     #[test]
     fn preset_fits_closely_as_mesh_and_affine_composes() {
-        let w = Warp::preset(WarpStyle::Bulge, 40.0, B);
+        let w = Warp::preset(WarpStyle::Bulge, 0.4, B);
         let m = Warp::custom(w.to_mesh(4, 4), B);
         for (x, y) in [(20.0, 30.0), (60.0, 45.0), (100.0, 65.0)] {
             assert!(close(w.map(x, y), m.map(x, y), 0.5), "{:?} vs {:?}", w.map(x, y), m.map(x, y));

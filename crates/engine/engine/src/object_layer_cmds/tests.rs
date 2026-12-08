@@ -624,7 +624,7 @@ fn warp_on_a_distorted_object_layer_follows_the_corners() {
     // Warping the distorted object layer works and keeps its projective placement.
     let before = active_smart(&s).perspective;
     assert!(before.is_some());
-    s.execute("edit.transform.warp", json!({"style": "arc", "bend": 30})).unwrap();
+    s.execute("edit.transform.warp", json!({"style": "arc", "bend": 0.3})).unwrap();
     let after = active_smart(&s);
     assert!(after.warp.is_some());
     assert_eq!(after.perspective, before);
@@ -751,7 +751,7 @@ fn convert_to_layers_rejects_what_it_cannot_unpack() {
         assert!(s.execute("layer.objectLayers.convertToLayers", p).is_err());
     }
     // A warp can't be applied to the unpacked layers: an error, and the document is unchanged.
-    s.execute("edit.transform.warp", json!({"layer": id, "style": "arc", "bend": 30})).unwrap();
+    s.execute("edit.transform.warp", json!({"layer": id, "style": "arc", "bend": 0.3})).unwrap();
     let steps = s.active().unwrap().history.entries().len();
     assert!(s.execute("layer.objectLayers.convertToLayers", json!({})).is_err());
     assert_eq!(s.active().unwrap().history.entries().len(), steps);

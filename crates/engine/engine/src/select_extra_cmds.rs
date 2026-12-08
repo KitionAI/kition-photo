@@ -136,7 +136,7 @@ fn quad(p: &Value) -> Option<[[f64; 2]; 4]> {
 /// The homography of the scale / rotate / skew / move params about the reference point.
 fn affine_params(p: &Value, r: [f64; 4]) -> Homography {
     let [px, py] = reference_point(p, r);
-    let (sx, sy) = (f(p, "scaleX", 100.0) / 100.0, f(p, "scaleY", 100.0) / 100.0);
+    let (sx, sy) = (f(p, "scaleX", 1.0), f(p, "scaleY", 1.0));
     let a = f(p, "rotate", 0.0).to_radians();
     let (kx, ky) = (f(p, "skewX", 0.0).to_radians().tan(), f(p, "skewY", 0.0).to_radians().tan());
     let (dx, dy) = (f(p, "dx", f(p, "x", 0.0)), f(p, "dy", f(p, "y", 0.0)));
@@ -236,7 +236,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Transform Selection",
             menu: &["Select"],
             shortcut: None,
-            params: r##"{"rect":[x0,y0,x1,y1]? (frame; default = selection bounds),"quad"|"corners":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":%=100,"scaleY":%=100,"rotate":deg=0,"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"reference":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":%? (default 50),"hDistort":%? (default 0),"vDistort":%? (default 0),"vertical":bool? (default false),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
+            params: r##"{"rect":[x0,y0,x1,y1]? (frame; default = selection bounds),"quad"|"corners":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":ratio=1,"scaleY":ratio=1,"rotate":deg=0,"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"reference":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":-1..1? (default 0.5),"hDistort":-1..1? (default 0),"vDistort":-1..1? (default 0),"vertical":bool? (default false),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
             enabled: has_selection,
             run: transform_selection,
             journal: true,
@@ -341,7 +341,7 @@ mod tests {
         let mut s = rect_sel();
         assert_eq!(sel_bounds(&s), Some(Rect::new(20, 30, 40, 40)));
         let px0 = s.active().unwrap().doc.layers[0].surface().unwrap().read_region(Rect::new(0, 0, 100, 100));
-        s.execute("select.transformSelection", json!({"scaleX": 200, "scaleY": 200})).unwrap();
+        s.execute("select.transformSelection", json!({"scaleX": 2, "scaleY": 2})).unwrap();
         let b = sel_bounds(&s).unwrap();
         assert!((b.x0 - 10).abs() <= 1 && (b.x1 - 50).abs() <= 1 && (b.y0 - 25).abs() <= 1 && (b.y1 - 45).abs() <= 1, "{b:?}");
         // Pixels untouched.
@@ -363,7 +363,7 @@ mod tests {
         let sel = s.active().unwrap().doc.selection.clone().unwrap();
         assert!(sel.sample_channel(17, 39, 0) > 0.5 && sel.sample_channel(21, 31, 0) < 0.5);
         s.undo();
-        let r = s.execute("select.transformSelection", json!({"style": "arc", "bend": 50})).unwrap();
+        let r = s.execute("select.transformSelection", json!({"style": "arc", "bend": 0.5})).unwrap();
         assert_eq!(r["changed"], json!(true));
         assert_ne!(sel_bounds(&s), Some(Rect::new(20, 30, 40, 40)));
         assert!(s.execute("select.transformSelection", json!({"scaleX": 0})).is_err());
@@ -390,7 +390,7 @@ mod hang_tests {
         s.execute("select.rect", json!({"x": 1, "y": 1, "width": 6, "height": 5})).unwrap();
         // dx/dy move the selection far off-canvas; scaleX enlarges it — the old code allocated a
         // buffer spanning the original + moved bounds (~1e5 × 1e5) and hung.
-        let r = s.execute("select.transformSelection", json!({"dx": 1e5, "dy": -1e5, "scaleX": 300.0}));
+        let r = s.execute("select.transformSelection", json!({"dx": 1e5, "dy": -1e5, "scaleX": 3.0}));
         assert!(r.is_ok(), "far transform returns without hanging: {r:?}");
         // The document is still usable.
         assert!(s.execute("edit.selectAll", json!({})).is_ok());

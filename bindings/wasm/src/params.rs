@@ -185,6 +185,11 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("gradient.presets.apply", &["scale"]),
     // An adjustment's amounts, under image.adjustments.<kind> and layer.newAdjustmentLayer.<kind>.
     ("image.adjustments.replaceColor", &["saturation", "lightness"]),
+    ("text.warpText", &["bend", "horizontalDistortion", "verticalDistortion"]),
+    ("edit.transform.warp", &["bend", "hDistort", "vDistort"]),
+    ("layer.objectLayers.warp", &["bend", "hDistort", "vDistort"]),
+    ("select.transformSelection", &["bend", "hDistort", "vDistort", "scaleX", "scaleY"]),
+    ("edit.smartScale", &["scaleX", "scaleY", "amount"]),
     ("adjustment:vibrance", &["vibrance", "saturation"]),
     ("adjustment:hueSaturation", &["saturation", "lightness"]),
     ("adjustment:blackWhite", &["reds", "yellows", "greens", "cyans", "blues", "magentas"]),

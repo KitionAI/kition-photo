@@ -534,9 +534,10 @@ pub fn parse_placed_warp(key: &[u8; 4], data: &[u8]) -> Option<kition_photo_geom
     let b = get_desc(w, "bounds")?;
     let g = |k: &str| num(b.get(k));
     let bounds = [g("Left")?, g("Top ")?, g("Rght")?, g("Btom")?];
-    let mut warp = Warp::preset(style, num(w.get("warpValue")).unwrap_or(0.0), bounds);
-    warp.h_distort = num(w.get("warpPerspective")).unwrap_or(0.0);
-    warp.v_distort = num(w.get("warpPerspectiveOther")).unwrap_or(0.0);
+    // The file holds the bend and the distortions in percent; the model ratios.
+    let mut warp = Warp::preset(style, num(w.get("warpValue")).unwrap_or(0.0) / 100.0, bounds);
+    warp.h_distort = num(w.get("warpPerspective")).unwrap_or(0.0) / 100.0;
+    warp.v_distort = num(w.get("warpPerspectiveOther")).unwrap_or(0.0) / 100.0;
     warp.vertical = enum_of(w, "warpRotate") == Some(b"Vrtc");
     if style == WarpStyle::Custom {
         let env = get_desc(w, "customEnvelopeWarp")?;
@@ -767,7 +768,7 @@ mod tests {
             .with("warpRotate", e("Ornt", "Hrzn"))
             .with("bounds", Value::Descriptor(bounds.clone()));
         let w = parse_placed_warp(b"SoLd", &sold(arc)).unwrap();
-        assert_eq!((w.style, w.bend, w.bounds), (WarpStyle::Arc, 40.0, [0.0, 0.0, 60.0, 30.0]));
+        assert_eq!((w.style, w.bend, w.bounds), (WarpStyle::Arc, 0.4, [0.0, 0.0, 60.0, 30.0]));
         let (mut xs, mut ys) = (Vec::new(), Vec::new());
         for j in 0..4 {
             for i in 0..4 {

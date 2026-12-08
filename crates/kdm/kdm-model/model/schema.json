@@ -1092,9 +1092,9 @@
     "TextWarp": {
       "members": {
         "style": { "kind": "string", "description": "The warp style's name (`warpArc`, `warpFlag`, …)." },
-        "value": { "kind": "number", "description": "The bend, in percent, -100 to 100." },
-        "horizontalDistortion": { "kind": "number", "description": "In percent, -100 to 100." },
-        "verticalDistortion": { "kind": "number", "description": "In percent, -100 to 100." },
+        "bend": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
+        "horizontalDistortion": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
+        "verticalDistortion": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
         "horizontal": { "kind": "boolean" }
       },
       "description": "A type layer's warp."
@@ -1122,9 +1122,9 @@
             "twist"
           ]
         },
-        "bend": { "kind": "number", "description": "In percent, -100 to 100, a preset style only." },
-        "hDistort": { "kind": "number", "description": "In percent, -100 to 100." },
-        "vDistort": { "kind": "number", "description": "In percent, -100 to 100." },
+        "bend": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%), a preset style only." },
+        "hDistort": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
+        "vDistort": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
         "vertical": { "kind": "boolean" },
         "bounds": {
           "tuple": [

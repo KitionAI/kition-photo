@@ -1740,7 +1740,7 @@ mod tests {
         s.execute("layer.select", json!({"layer": bg.0})).unwrap();
         for (cmd, p) in [
             ("edit.transform.flipHorizontal", json!({})),
-            ("edit.transform.warp", json!({"style": "flag", "bend": 50})),
+            ("edit.transform.warp", json!({"style": "flag", "bend": 0.5})),
             ("edit.pinWarp", json!({"pins": [{"src": [30, 25], "dst": [36, 29]}]})),
         ] {
             let e = s.execute(cmd, p).unwrap_err().to_string();

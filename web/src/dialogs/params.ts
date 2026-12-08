@@ -2,6 +2,7 @@
 import { BLEND_MODES as LAYER_BLEND_MODES } from '../tools/options.ts'
 import { shownAngle, storedAngle } from '../angles.ts'
 import { hexOf, toEngine } from '../engineColor.ts'
+import { shownPercent, storedRatio } from '../percent.ts'
 
 /**
  * A command's parameters as the generic dialog's fields: a slider for a
@@ -18,6 +19,7 @@ type SchemaNode = {
   default?: unknown
   minimum?: number
   maximum?: number
+  unit?: string
   oneOf?: SchemaNode[]
 }
 
@@ -28,8 +30,8 @@ export type ParamsCommand = { id: string; params?: string | null; schema?: unkno
 export const SHARED_KEYS: ReadonlySet<string> = new Set(['at', 'coalesce', 'layer', 'region', 'target', 'backgroundColor', 'foregroundColor', 'seed', 'add', 'path', 'document', 'file', 'dir'])
 
 export type ParamField =
-  | { key: string; kind: 'slider'; min: number; max: number; softMax: number; decimals: number; initial: number; counterClockwise?: true }
-  | { key: string; kind: 'number'; min: number; max: number; decimals: number; initial: number | null; counterClockwise?: true }
+  | { key: string; kind: 'slider'; min: number; max: number; softMax: number; decimals: number; initial: number; counterClockwise?: true; percent?: true }
+  | { key: string; kind: 'number'; min: number; max: number; decimals: number; initial: number | null; counterClockwise?: true; percent?: true }
   | { key: string; kind: 'choice'; options: readonly string[]; initial: string }
   | { key: string; kind: 'check'; initial: boolean }
   | { key: string; kind: 'color'; initial: string }
@@ -149,6 +151,19 @@ function counterClockwise(field: ParamField): ParamField {
   return field
 }
 
+/**
+ * A numeric field the engine takes as a ratio (`"unit": "ratio"`, 1 is 100%), as the dialog shows
+ * it: in percent (`percent.ts`).
+ */
+function inPercent(field: ParamField): ParamField {
+  if (field.kind === 'slider') {
+    const [min, max, initial] = [shownPercent(field.min), shownPercent(field.max), shownPercent(field.initial)]
+    return { ...field, min, max, softMax: Math.max(initial, shownPercent(field.softMax)), decimals: decimalsFor(false, min, max), initial, percent: true }
+  }
+  if (field.kind === 'number') return { ...field, min: shownPercent(field.min), max: shownPercent(field.max), initial: field.initial === null ? null : shownPercent(field.initial), percent: true }
+  return field
+}
+
 /** The fields the generic dialog shows for `command`, in the schema's order. */
 export function paramFields(command: ParamsCommand): ParamField[] {
   const schema = (command.schema ?? {}) as Record<string, SchemaNode>
@@ -156,6 +171,7 @@ export function paramFields(command: ParamsCommand): ParamField[] {
   return Object.entries(schema).flatMap(([key, node]) => {
     const field = fieldFor(command, key, node)
     if (!field) return []
+    if (node.unit === 'ratio') return [inPercent(field)]
     return [turned.includes(key) ? counterClockwise(field) : field]
   })
 }
@@ -197,6 +213,7 @@ export function paramsOf(fields: readonly ParamField[], values: ParamValues): Re
     if (value === null || value === undefined) continue
     if (field.kind === 'text' && value === '') continue
     if (field.kind === 'color' && typeof value === 'string') out[field.key] = toEngine(value)
+    else if ((field.kind === 'slider' || field.kind === 'number') && typeof value === 'number' && field.percent) out[field.key] = storedRatio(value)
     else out[field.key] = (field.kind === 'slider' || field.kind === 'number') && field.counterClockwise && typeof value === 'number' ? storedAngle(value) : value
   }
   return out

@@ -583,9 +583,9 @@ fn warp_desc(w: Option<&Warp>, size: (f64, f64), warnings: &mut Vec<String>) -> 
         .with("Rght", Value::Double(x1));
     let mut d = Descriptor::new("warp")
         .with("warpStyle", enumv("warpStyle", w.style.psd_name()))
-        .with("warpValue", Value::Double(w.bend))
-        .with("warpPerspective", Value::Double(w.h_distort))
-        .with("warpPerspectiveOther", Value::Double(w.v_distort))
+        .with("warpValue", Value::Double(warp_percent(w.bend)))
+        .with("warpPerspective", Value::Double(warp_percent(w.h_distort)))
+        .with("warpPerspectiveOther", Value::Double(warp_percent(w.v_distort)))
         .with("warpRotate", enumv("Ornt", if w.vertical { "Vrtc" } else { "Hrzn" }))
         .with("bounds", Value::Descriptor(bounds))
         .with("uOrder", Value::Integer(4))
@@ -824,6 +824,12 @@ pub fn uuid_from(seed: &[u8]) -> String {
     format!("{}-{}-{}-{}-{}", &x[..8], &x[8..12], &x[12..16], &x[16..20], &x[20..32])
 }
 
+/// A warp amount the model keeps as a ratio, as the percent the file holds (rounded to 1e-9 of a
+/// percent, so a value read in is written back as it was).
+fn warp_percent(ratio: f64) -> f64 {
+    (ratio * 100.0 * 1e9).round() / 1e9
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1056,9 +1062,9 @@ mod tests {
         custom.points[15] = [67.0, 30.0];
         let mut multi = Warp::preset(WarpStyle::Custom, 0.0, bounds);
         multi.mesh = Some(BezierMesh::identity(bounds, 2, 2));
-        let mut arc = Warp::preset(WarpStyle::Arc, 40.0, bounds);
+        let mut arc = Warp::preset(WarpStyle::Arc, 0.4, bounds);
         arc.vertical = true;
-        arc.h_distort = 10.0;
+        arc.h_distort = 0.1;
         let mut c = Warp::preset(WarpStyle::Custom, 0.0, bounds);
         c.mesh = Some(custom);
         for (w, back) in [(Some(arc.clone()), Some(arc)), (Some(c.clone()), Some(c)), (Some(multi), None), (None, None)] {

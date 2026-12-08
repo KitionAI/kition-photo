@@ -247,8 +247,8 @@ pub enum AntiAlias {
 pub struct TextWarp {
     /// `warpNone`, `warpArc`, `warpFlag`, …
     pub style: String,
-    /// Bend in percent (-100..100).
-    pub value: f32,
+    /// Bend as a ratio (-1..1, 1 is 100%); the distortions likewise.
+    pub bend: f32,
     pub horizontal_distortion: f32,
     pub vertical_distortion: f32,
     /// Horizontal (true) or vertical warp axis.

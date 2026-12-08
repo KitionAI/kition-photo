@@ -511,10 +511,10 @@ fn smart_scale(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(EngineError::Other("nothing to scale: the layer is empty".into()));
     }
     let (w, h) = (region.width() as usize, region.height() as usize);
-    let dim = |k: &str, pct: &str, cur: usize| -> Result<usize> {
-        let v = match (p.get(k).and_then(Value::as_f64), p.get(pct).and_then(Value::as_f64)) {
+    let dim = |k: &str, ratio: &str, cur: usize| -> Result<usize> {
+        let v = match (p.get(k).and_then(Value::as_f64), p.get(ratio).and_then(Value::as_f64)) {
             (Some(px), _) => px,
-            (None, Some(pc)) => cur as f64 * pc / 100.0,
+            (None, Some(r)) => cur as f64 * r,
             (None, None) => cur as f64,
         };
         if !(1.0..=60_000.0).contains(&v) {
@@ -523,7 +523,7 @@ fn smart_scale(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(v.round() as usize)
     };
     let (nw, nh) = (dim("width", "scaleX", w)?, dim("height", "scaleY", h)?);
-    let amount = f32_or(p, "amount", 100.0).clamp(0.0, 100.0) / 100.0;
+    let amount = f32_or(p, "amount", 1.0).clamp(0.0, 1.0);
     let fmt = surf.format();
     let n = fmt.channels();
     // Protection: an alpha channel and/or skin tones.
@@ -1014,7 +1014,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Smart Scale",
             ["Edit"],
             Some("Cmd+Alt+Shift+C"),
-            r##"{"width":px?,"height":px?,"scaleX":1..400=100,"scaleY":1..400=100,"amount":0..100=100,"protect":"none"|channel index|name,"protectSkinTones":bool=false}"##,
+            r##"{"width":px?,"height":px?,"scaleX":0.01..4=1,"scaleY":0.01..4=1,"amount":0..1=1,"protect":"none"|channel index|name,"protectSkinTones":bool=false}"##,
             |s| pixel_layer(s).map(|_| ()),
             smart_scale
         ),

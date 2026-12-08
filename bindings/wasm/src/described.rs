@@ -1004,7 +1004,7 @@ fn describe(id: &str) -> &'static str {
         "text.convertToParagraphText" => "Converts point text `layer` into paragraph (area) text that wraps inside a box.",
         "text.convertToPointText" => "Converts paragraph text `layer` into point text; line breaks are inserted where lines wrapped.",
         "text.warpText" => {
-            "Warps type layer `layer` with a `style` (arc, flag, wave, …), `bend` and distortions (−100–100 %); the text stays editable."
+            "Warps type layer `layer` with a `style` (arc, flag, wave, …), `bend` and distortions (ratios −1–1); the text stays editable."
         }
         "text.updateAllTextLayers" => "Re-lays out every type layer, e.g. after fonts changed or were installed.",
         "text.replaceAllMissingFonts" => "Replaces every missing font in the document with the default family.",

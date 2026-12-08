@@ -3231,7 +3231,7 @@ const ROWS: &[Row] = &[
     // layer.objectLayers.revealInFinder: layer ignored; editor active; reads -
     r("layer.objectLayers.revealInFinder", r##"{"dryRun": true}"##, "", &[]),
     // layer.objectLayers.warp: layer id-else-active; editor active,area; reads T.attr,T.content,T.locks,T.mask,T.pixels,T.position,image.mode,image.size
-    r("layer.objectLayers.warp", r##"{"layer": "$SO", "style": "arc", "bend": 30}"##, "active,area", &[("$SO", "*", true)]),
+    r("layer.objectLayers.warp", r##"{"layer": "$SO", "style": "arc", "bend": 0.3}"##, "active,area", &[("$SO", "*", true)]),
     r("layer.objectLayers.warp", r##"{"layer": "$P", "style": "flag"}"##, "active,area", &[("$P", "*", true)]),
     // layer.objectLayers.pinWarp: layer id-else-active; editor active,area; reads T.attr,T.content,T.locks,T.mask,T.pixels,T.position,image.mode,image.size
     // was held less: editor:area
@@ -4149,7 +4149,7 @@ const ROWS: &[Row] = &[
     r("text.convertToPointText", r##"{"layer": "$T"}"##, "active", &[("$T", "kind,name,data,text", false)]),
     // text.warpText: layer id-else-active; editor -; reads T.attr,T.content,image.dpi,image.mode
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
-    r("text.warpText", r##"{"layer": "$T", "style": "arc", "bend": 30}"##, "active", &[("$T", "kind,name,data,text", false)]),
+    r("text.warpText", r##"{"layer": "$T", "style": "arc", "bend": 0.3}"##, "active", &[("$T", "kind,name,data,text", false)]),
     // text.updateAllTextLayers: layer ignored; editor -; reads image.dpi,image.mode,others
     // was held less: image not held
     r("text.updateAllTextLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
@@ -4424,7 +4424,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:active; $P not held; image not held
     r(
         "edit.smartScale",
-        r##"{"scaleX": 80}"##,
+        r##"{"scaleX": 0.8}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4548,9 +4548,9 @@ const ROWS: &[Row] = &[
     r("edit.definePattern", r##"{"name": "Red"}"##, "area", &[]),
     // edit.transform.warp: layer id-else-active; editor area; reads T.attr,T.content,T.locks,T.mask,T.pixels,T.position,image.size,others
     // was held less: editor:area
-    r("edit.transform.warp", r##"{"layer": "$P", "style": "flag", "bend": 50}"##, "active,area", &[("$P", "*", true)]),
+    r("edit.transform.warp", r##"{"layer": "$P", "style": "flag", "bend": 0.5}"##, "active,area", &[("$P", "*", true)]),
     // was held less: editor:area
-    r("edit.transform.warp", r##"{"layer": "$SO", "style": "arc", "bend": 30}"##, "active,area", &[("$SO", "*", true)]),
+    r("edit.transform.warp", r##"{"layer": "$SO", "style": "arc", "bend": 0.3}"##, "active,area", &[("$SO", "*", true)]),
     // edit.transform.splitWarpCrosswise: layer ignored,none; editor active; reads T.content
     // was held less: $P not held
     r("edit.transform.splitWarpCrosswise", r##"{"style": "custom", "rect": [0, 0, 100, 100], "at": [30, 20]}"##, "active", &[("$P", "*", true)]),

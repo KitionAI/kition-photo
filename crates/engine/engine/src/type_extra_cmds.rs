@@ -329,10 +329,10 @@ fn warp_text(s: &mut Session, p: &Value) -> Result<Value> {
     let style = p.get("style").and_then(Value::as_str).unwrap_or("arc");
     let psd = kition_photo_text::warp::psd_style(style)
         .ok_or_else(|| EngineError::BadParams { cmd: cmd.into(), msg: format!("unknown warp style \"{style}\"") })?;
-    let f = |k: &str, d: f64| p.get(k).and_then(Value::as_f64).unwrap_or(d).clamp(-100.0, 100.0) as f32;
+    let f = |k: &str, d: f64| p.get(k).and_then(Value::as_f64).unwrap_or(d).clamp(-1.0, 1.0) as f32;
     let warp = (psd != "warpNone").then(|| TextWarp {
         style: psd.into(),
-        value: f("bend", 50.0),
+        bend: f("bend", 0.5),
         horizontal_distortion: f("horizontalDistortion", 0.0),
         vertical_distortion: f("verticalDistortion", 0.0),
         horizontal: p.get("orientation").and_then(Value::as_str) != Some("vertical"),
@@ -559,7 +559,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "text.warpText",
             "Warp Text…",
             &["Type"],
-            r##"{"layer":id?,"style":"none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"="arc","bend":-100..100=50,"horizontalDistortion":-100..100=0,"verticalDistortion":-100..100=0,"orientation":"horizontal|vertical"="horizontal"}"##,
+            r##"{"layer":id?,"style":"none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"="arc","bend":-1..1=0.5,"horizontalDistortion":-1..1=0,"verticalDistortion":-1..1=0,"orientation":"horizontal|vertical"="horizontal"}"##,
             has_text,
             warp_text
         ),

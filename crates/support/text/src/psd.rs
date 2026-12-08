@@ -216,9 +216,10 @@ pub fn text_layer_from_tysh(data: &[u8], dpi: f32) -> Option<TextLayer> {
         if style != "warpNone" {
             layer.warp = Some(TextWarp {
                 style,
-                value: dnum(w.get("warpValue")).unwrap_or(0.0) as f32,
-                horizontal_distortion: dnum(w.get("warpPerspective")).unwrap_or(0.0) as f32,
-                vertical_distortion: dnum(w.get("warpPerspectiveOther")).unwrap_or(0.0) as f32,
+                // The file holds percent; the model ratios.
+                bend: (dnum(w.get("warpValue")).unwrap_or(0.0) / 100.0) as f32,
+                horizontal_distortion: (dnum(w.get("warpPerspective")).unwrap_or(0.0) / 100.0) as f32,
+                vertical_distortion: (dnum(w.get("warpPerspectiveOther")).unwrap_or(0.0) / 100.0) as f32,
                 horizontal: enum_value(w, "warpRotate").as_deref() != Some("Vrtc"),
             });
         }
@@ -1039,9 +1040,9 @@ pub fn build_tysh(layer: &TextLayer, dpi: f32, ink: Option<[f32; 4]>) -> Vec<u8>
         (Some(w), _) => Some(
             Descriptor::new("warp")
                 .with("warpStyle", enumv("warpStyle", &w.style))
-                .with("warpValue", D::Double(f64::from(w.value)))
-                .with("warpPerspective", D::Double(f64::from(w.horizontal_distortion)))
-                .with("warpPerspectiveOther", D::Double(f64::from(w.vertical_distortion)))
+                .with("warpValue", D::Double(warp_percent(w.bend)))
+                .with("warpPerspective", D::Double(warp_percent(w.horizontal_distortion)))
+                .with("warpPerspectiveOther", D::Double(warp_percent(w.vertical_distortion)))
                 .with("warpRotate", enumv("Ornt", if w.horizontal { "Hrzn" } else { "Vrtc" })),
         ),
         (None, Some(old)) if enum_value(&old, "warpStyle").as_deref() == Some("warpNone") => Some(old),
@@ -1049,4 +1050,10 @@ pub fn build_tysh(layer: &TextLayer, dpi: f32, ink: Option<[f32; 4]>) -> Vec<u8>
     };
     let bounds = [l.floor() as i32, t.floor() as i32, r.ceil() as i32, b.ceil() as i32];
     write_tysh(&TySh { transform: layer.transform, text, warp, bounds })
+}
+
+/// A warp amount the model keeps as a ratio, as the percent the file holds (to 1/10000 of a
+/// percent, so a whole percent read in is written back whole).
+fn warp_percent(ratio: f32) -> f64 {
+    (f64::from(ratio) * 100.0 * 1e4).round() / 1e4
 }

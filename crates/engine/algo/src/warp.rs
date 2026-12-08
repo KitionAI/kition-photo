@@ -392,7 +392,7 @@ mod tests {
         assert_eq!(out.pixel(20, 10), src.pixel(10, 12));
         // Arc 50 %: the centre column keeps its pixels, the ends drop.
         let b = [f64::from(r.x0), f64::from(r.y0), f64::from(r.x1), f64::from(r.y1)];
-        let w = Warp::preset(WarpStyle::Arc, 50.0, b);
+        let w = Warp::preset(WarpStyle::Arc, 0.5, b);
         let arc = warp_mesh_surface(&src, r, &|x, y| w.map(x, y), Interp::Bilinear);
         let cx = (r.x0 + r.x1) / 2;
         let (p, q) = (arc.pixel(cx, 10), src.pixel(cx, 10));

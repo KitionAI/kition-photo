@@ -88,7 +88,7 @@ pub fn warp_from_params(cmd: &str, p: &Value, rect: [f64; 4]) -> Result<Warp> {
         None if p.get("mesh").is_some() || p.get("grid").is_some() => WarpStyle::Custom,
         None => return Err(bad(cmd, "pass `style` (arc, flag, …, custom), `mesh` or `warp`")),
     };
-    let mut w = Warp::preset(style, num("bend", 50.0), rect);
+    let mut w = Warp::preset(style, num("bend", 0.5), rect);
     w.h_distort = num("hDistort", 0.0);
     w.v_distort = num("vDistort", 0.0);
     w.vertical = p.get("vertical").and_then(Value::as_bool).unwrap_or(false);
@@ -413,7 +413,7 @@ fn grid(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    const P: &str = r##"{"layer":id?,"rect":[x0,y0,x1,y1]? (warp box; default = layer content ∩ selection),"style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist","bend":%=50,"hDistort":%,"vDistort":%,"vertical":bool,"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]} ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{full warp object}?,"interpolation":"bicubic|bilinear|nearest"}"##;
+    const P: &str = r##"{"layer":id?,"rect":[x0,y0,x1,y1]? (warp box; default = layer content ∩ selection),"style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist","bend":-1..1=0.5,"hDistort":-1..1=0,"vDistort":-1..1=0,"vertical":bool,"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]} ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{full warp object}?,"interpolation":"bicubic|bilinear|nearest"}"##;
     const S: &str = r##"{"warp":{…}? (the warp being edited; returned split),"rect":[x0,y0,x1,y1]?,"at":[x,y]? (document point; default = middle of the patch)} — without `warp`, edits the active object layer's warp. A 1×1 custom mesh is divided at the thirds first (the guides drawn on the default grid), so splitWarpCrosswise on an identity custom warp returns a 4×4 mesh (knots at 0, 1/3, 1/2, 2/3 and 1), not a 2×2. A preset is fitted as one patch and split without that step."##;
     const G: &str = r##"{"warp":{…}? (the warp being edited; returned with the new mesh),"rect":[x0,y0,x1,y1]?,"size":n|"default"|"3"|"4"|"5" (square patches, 1..=64; 1 and "default" are the single-patch grid)} — without `warp`/`style`/`mesh`, edits the active object layer's warp. The surface is kept and the new lines are real splits at i/n."##;
     vec![
@@ -543,7 +543,7 @@ mod tests {
     fn arc_warps_pixels_and_undoes() {
         let mut s = session(8);
         let before = active_surface(&s);
-        s.execute("edit.transform.warp", json!({"style": "arc", "bend": 50})).unwrap();
+        s.execute("edit.transform.warp", json!({"style": "arc", "bend": 0.5})).unwrap();
         let after = active_surface(&s);
         assert!(after.content_bounds().y1 > 42, "{:?}", after.content_bounds());
         assert!(after.pixel(11, 11)[3] < 0.5, "top-left corner pulls in");
@@ -593,7 +593,7 @@ mod tests {
     #[test]
     fn split_commands_edit_meshes_exactly() {
         let mut s = session(8);
-        let w = Warp::preset(WarpStyle::Bulge, 30.0, [10.0, 10.0, 60.0, 40.0]);
+        let w = Warp::preset(WarpStyle::Bulge, 0.3, [10.0, 10.0, 60.0, 40.0]);
         let r = s.execute("edit.transform.splitWarpCrosswise", json!({"warp": w, "at": [30.0, 20.0]})).unwrap();
         let split: Warp = serde_json::from_value(r["warp"].clone()).unwrap();
         let m = split.mesh.as_ref().unwrap();
@@ -617,7 +617,7 @@ mod tests {
             let mut s = session(depth);
             s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
             let original = active_surface(&s);
-            s.execute("layer.objectLayers.warp", json!({"style": "wave", "bend": 60})).unwrap();
+            s.execute("layer.objectLayers.warp", json!({"style": "wave", "bend": 0.6})).unwrap();
             let warped = active_surface(&s);
             assert_ne!(warped, original);
             let st = s.active().unwrap();
@@ -627,8 +627,8 @@ mod tests {
             s.execute("layer.objectLayers.warp", json!({"style": "none"})).unwrap();
             assert_eq!(active_surface(&s), original, "{depth}");
             // Warping twice equals warping once with the second warp.
-            s.execute("layer.objectLayers.warp", json!({"style": "arc", "bend": 20})).unwrap();
-            s.execute("layer.objectLayers.warp", json!({"style": "wave", "bend": 60})).unwrap();
+            s.execute("layer.objectLayers.warp", json!({"style": "arc", "bend": 0.2})).unwrap();
+            s.execute("layer.objectLayers.warp", json!({"style": "wave", "bend": 0.6})).unwrap();
             assert_eq!(active_surface(&s), warped, "{depth}");
             // Split on the stored warp keeps the appearance (within resampling of the mesh fit).
             s.execute("edit.transform.splitWarpCrosswise", json!({})).unwrap();
@@ -658,10 +658,10 @@ mod tests {
             if cmd == "layer.objectLayers.warp" {
                 s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
             }
-            let e = s.execute(cmd, json!({"style": "arc", "bend": 50, "rect": [-1e30, -1e30, 1e30, 1e30]})).unwrap_err();
+            let e = s.execute(cmd, json!({"style": "arc", "bend": 0.5, "rect": [-1e30, -1e30, 1e30, 1e30]})).unwrap_err();
             assert!(matches!(&e, EngineError::BadParams { msg, .. } if msg.contains("rect too large")), "{cmd}: {e}");
         }
-        s.execute("layer.objectLayers.warp", json!({"style": "arc", "bend": 50, "rect": [10, 10, 60, 40]})).unwrap();
+        s.execute("layer.objectLayers.warp", json!({"style": "arc", "bend": 0.5, "rect": [10, 10, 60, 40]})).unwrap();
     }
 
     #[test]
