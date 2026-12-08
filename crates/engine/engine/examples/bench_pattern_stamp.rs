@@ -22,9 +22,9 @@ fn main() {
     let stroke = json!({
         "points": [[100, 2000], [5900, 2000]],
         "size": 200,
-        "hardness": 1,
+        "hardness": 0.01,
         "pattern": "Checkerboard",
-        "scale": 1,
+        "scale": 0.01,
         "aligned": true,
         "impressionist": false,
     });

@@ -163,7 +163,7 @@ mod tests {
     #[test]
     fn params_cannot_change_the_colour_and_bad_params_fail_gracefully() {
         let mut s = session();
-        s.execute("edit.fillForeground", json!({"color": {"rgb": "#00ff00"}, "opacity": 10})).unwrap();
+        s.execute("edit.fillForeground", json!({"color": {"rgb": "#00ff00"}, "opacity": 0.1})).unwrap();
         assert_eq!(px(&s, 0, 0), [1.0, 0.0, 0.0, 1.0]);
         for id in IDS {
             assert!(s.execute(id, json!([1, 2])).is_err(), "{id}");

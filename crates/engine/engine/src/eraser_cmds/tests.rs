@@ -148,7 +148,7 @@ fn magic_eraser_fails_gracefully() {
     assert_eq!(r["erased"], false);
     assert_eq!(history_len(&s), h);
     // Out-of-range numbers clamp.
-    s.execute("paint.magicEraser", json!({"x": 2, "y": 2, "tolerance": 9999, "opacity": -3})).unwrap();
+    s.execute("paint.magicEraser", json!({"x": 2, "y": 2, "tolerance": 9999, "opacity": -0.03})).unwrap();
     // Locked pixels and non-pixel layers are refused.
     let id = s.active().unwrap().active_layer.unwrap();
     s.edit("lock", |doc, _| {

@@ -2267,7 +2267,7 @@ const ROWS: &[Row] = &[
     // filter.distort.shear: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.distort.shear",
-        r##"{"layer": "$P", "amount": 20}"##,
+        r##"{"layer": "$P", "amount": 0.2}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -3714,7 +3714,7 @@ const ROWS: &[Row] = &[
     // was held less: $P not held
     r(
         "layer.newFillLayer.pattern",
-        r##"{"pattern": "pat1", "scale": 100}"##,
+        r##"{"pattern": "pat1", "scale": 1}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "patterns", false)],
     ),
@@ -4279,7 +4279,7 @@ const ROWS: &[Row] = &[
     ),
     r(
         "edit.fill",
-        r##"{"contents": "pattern", "pattern": "pat1", "scale": 100, "angle": 0}"##,
+        r##"{"contents": "pattern", "pattern": "pat1", "scale": 1, "angle": 0}"##,
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,patterns,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4972,7 +4972,7 @@ const ROWS: &[Row] = &[
     // was held less: $P not held
     r(
         "pattern.presets.apply",
-        r##"{"pattern": "Dots", "scale": 100}"##,
+        r##"{"pattern": "Dots", "scale": 1}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "patterns", false)],
     ),

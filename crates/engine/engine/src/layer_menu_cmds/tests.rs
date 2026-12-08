@@ -272,7 +272,7 @@ fn blending_options_advanced_rejects_bad_params() {
         json!({"channels": [1, 0, 1]}),
         json!({"channels": "rgb"}),
         // A bad key fails the whole call: nothing else is applied.
-        json!({"fillOpacity": 10, "knockout": "nope"}),
+        json!({"fillOpacity": 0.1, "knockout": "nope"}),
     ] {
         assert!(s.execute("layer.layerStyle.blendingOptions", bad.clone()).is_err(), "{bad}");
     }
