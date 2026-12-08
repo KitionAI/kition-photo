@@ -59,7 +59,9 @@ fn comment_fields(comment: &Comment) -> Map<String, Value> {
     if let Some(name) = &comment.name {
         fields.insert("name".into(), json!(name));
     }
-    fields.insert("created".into(), json!(comment.created));
+    if let Some(created) = &comment.created {
+        fields.insert("created".into(), json!(created));
+    }
     fields
 }
 

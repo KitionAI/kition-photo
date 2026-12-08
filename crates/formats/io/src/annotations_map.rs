@@ -326,7 +326,13 @@ fn iso(seconds: i64) -> String {
 /// each new object its id.
 pub fn thread_of(note: &Annotation, id: &mut impl FnMut() -> String) -> CommentThread {
     let name = Some(note.author.clone()).filter(|author| !author.trim().is_empty());
-    let first = Comment { id: id(), author: note.author.clone(), name, body: note.text.clone(), created: iso_of_pdf_date(&note.modified) };
+    let first = Comment {
+        id: id(),
+        author: note.author.clone(),
+        name,
+        body: note.text.clone(),
+        created: Some(iso_of_pdf_date(&note.modified)).filter(|created| !created.is_empty()),
+    };
     CommentThread { color: note.color, popup: note.popup, ..CommentThread::new(id(), ThreadAnchor::on_image(note.position), first) }
 }
 
@@ -636,18 +642,18 @@ mod tests {
         let first = &thread.comments[0];
         assert_eq!((first.author.as_str(), first.name.as_deref(), first.body.as_str()), ("Ann", Some("Ann"), "Fix this"));
         // The note's local time, in UTC.
-        assert_eq!(first.created, "2021-05-21T22:10:29Z");
+        assert_eq!(first.created.as_deref(), Some("2021-05-21T22:10:29Z"));
         let back = annotation_of(&thread);
         assert_eq!((back.author.as_str(), back.text.as_str(), back.position, back.popup), ("Ann", "Fix this", [12.0, 30.0], note.popup));
         assert_eq!(back.modified, "D:20210521221029Z");
-        assert_eq!(iso_of_pdf_date(&back.modified), first.created);
+        assert_eq!(Some(iso_of_pdf_date(&back.modified)), first.created);
         // A reply is written after the first comment, as a paragraph naming its author.
         thread.comments.push(Comment {
             id: "r".into(),
             author: "person:bob".into(),
             name: Some("Bob".into()),
             body: "Done.".into(),
-            created: "2026-12-03T09:00:00Z".into(),
+            created: Some("2026-12-03T09:00:00Z".into()),
         });
         assert_eq!(annotation_of(&thread).text, "Fix this\n\nBob: Done.");
         // Dates a file may hold.

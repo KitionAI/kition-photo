@@ -78,9 +78,14 @@ pub fn thread_json(thread: &CommentThread, orphaned: bool) -> Value {
         .comments
         .iter()
         .map(|comment| {
-            let mut out = json!({ "id": comment.id, "author": comment.author, "body": comment.body, "created": comment.created });
-            if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
-                fields.insert("name".into(), json!(name));
+            let mut out = json!({ "id": comment.id, "author": comment.author, "body": comment.body });
+            if let Some(fields) = out.as_object_mut() {
+                if let Some(name) = &comment.name {
+                    fields.insert("name".into(), json!(name));
+                }
+                if let Some(created) = &comment.created {
+                    fields.insert("created".into(), json!(created));
+                }
             }
             out
         })
@@ -182,7 +187,7 @@ fn new_comment(p: &Value, cmd: &str, caller: &Caller) -> Result<Comment> {
         _ => None,
     };
     let created = opt_string(p, cmd, "created")?.map_or_else(|| caller.now.clone(), str::to_owned);
-    Ok(Comment { id: new_id(), author, name, body, created })
+    Ok(Comment { id: new_id(), author, name, body, created: Some(created) })
 }
 
 /// A Photo anchor: `{ ids?, point, label? }`, `ids` the image's id (the default) or layers' object
@@ -630,7 +635,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut src =
             Document::new("src", kition_photo_doc::Size::new(400, 400), kition_photo_color::ColorMode::Rgb, kition_photo_color::SampleType::U8);
-        let first = Comment { id: new_id(), author: "QA".into(), name: None, body: "from kphoto".into(), created: String::new() };
+        let first = Comment { id: new_id(), author: "QA".into(), name: None, body: "from kphoto".into(), created: None };
         src.comments.push(CommentThread::new(new_id(), ThreadAnchor::on_image([300.0, 300.0]), first));
         let pc = dir.join("a.kphoto");
         std::fs::write(&pc, kdm_model::kphoto::save(&src, None).unwrap()).unwrap();

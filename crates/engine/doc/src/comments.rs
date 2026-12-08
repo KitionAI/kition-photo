@@ -42,8 +42,9 @@ pub struct Comment {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub body: String,
-    /// When it was written, ISO 8601 UTC (`2026-12-03T09:00:00Z`); empty when a file did not say.
-    pub created: String,
+    /// When it was written, ISO 8601 UTC (`2026-12-03T09:00:00Z`); left out when a file did not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created: Option<String>,
 }
 
 /// A comment thread: its place, whether it is resolved, and its comments in order (the first
@@ -75,7 +76,7 @@ impl CommentThread {
 
     /// When it was opened: its first comment's `created` (empty without one).
     pub fn opened(&self) -> &str {
-        self.comments.first().map_or("", |comment| comment.created.as_str())
+        self.comments.first().and_then(|comment| comment.created.as_deref()).unwrap_or("")
     }
 }
 
@@ -111,7 +112,7 @@ mod tests {
     #[test]
     fn threads_sort_by_when_they_were_opened() {
         let comment =
-            |created: &str| Comment { id: format!("c{created}"), author: "a".into(), name: None, body: "b".into(), created: created.into() };
+            |created: &str| Comment { id: format!("c{created}"), author: "a".into(), name: None, body: "b".into(), created: Some(created.into()) };
         let mut threads = vec![
             CommentThread::new("b", ThreadAnchor::on_image([0.0, 0.0]), comment("2026-02-01T00:00:00Z")),
             CommentThread::new("a", ThreadAnchor::on_image([0.0, 0.0]), comment("2026-02-01T00:00:00Z")),
