@@ -224,7 +224,7 @@ fn new_adjustment_and_fill_layers_are_masked_by_the_selection() {
         // (command, params, whether it turns the white canvas black inside the selection)
         for (id, params, blackens) in [
             ("layer.newAdjustmentLayer.invert", json!({}), true),
-            ("layer.newAdjustmentLayer.hueSaturation", json!({"hue": 40, "saturation": 20}), false),
+            ("layer.newAdjustmentLayer.hueSaturation", json!({"hue": 40, "saturation": 0.2}), false),
             ("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#000000"}}), true),
             ("layer.newFillLayer.gradient", json!({"from": {"rgb": "#000000"}, "to": {"rgb": "#000000"}}), true),
             ("layer.newFillLayer.pattern", json!({"pattern": "Checkerboard"}), false),

@@ -170,7 +170,7 @@ fn adjustment_layers_survive_save_and_reopen() {
     painted(&mut doc, "Paint", "#3366cc");
     let before = composite(&doc);
     run(&mut doc, "layer.newAdjustmentLayer.levels", json!({ "gamma": 1.6, "inBlack": 20, "outWhite": 230 }));
-    run(&mut doc, "layer.newAdjustmentLayer.hueSaturation", json!({ "hue": 40, "saturation": 25 }));
+    run(&mut doc, "layer.newAdjustmentLayer.hueSaturation", json!({ "hue": 40, "saturation": 0.25 }));
     let state = inspect(&doc);
     assert_eq!(state["layers"].as_array().unwrap().iter().filter(|layer| layer["kind"] == "Adjustment").count(), 2, "{state}");
     assert!(composite(&doc) != before, "the adjustments change the picture");

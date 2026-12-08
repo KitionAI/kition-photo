@@ -161,8 +161,8 @@ pub fn gen_doc(mode: ColorMode, depth: SampleType, f: Features) -> Document {
             Adjustment::BrightnessContrast { brightness: 20.0, contrast: -10.0, legacy: false },
             Adjustment::HueSaturation {
                 hue: 30.0,
-                saturation: -20.0,
-                lightness: 5.0,
+                saturation: -0.2,
+                lightness: 0.05,
                 colorize: false,
                 ranges: kition_photo_doc::adjust::HueRange::defaults(),
             },
@@ -192,14 +192,14 @@ pub fn gen_doc(mode: ColorMode, depth: SampleType, f: Features) -> Document {
         // Colour adjustments (offered for colour documents only: they would tint
         // a grayscale composite).
         let colour = vec![
-            Adjustment::Vibrance { vibrance: 40.0, saturation: -10.0 },
+            Adjustment::Vibrance { vibrance: 0.4, saturation: -0.1 },
             Adjustment::ColorBalance {
                 shadows: [10.0, 0.0, -5.0],
                 midtones: [0.0, 20.0, 0.0],
                 highlights: [-30.0, 0.0, 15.0],
                 preserve_luminosity: true,
             },
-            Adjustment::BlackWhite { weights: [50.0, 60.0, 40.0, 60.0, 20.0, 70.0], tint: Some([1.0, 0.8, 0.6]) },
+            Adjustment::BlackWhite { weights: [0.5, 0.6, 0.4, 0.6, 0.2, 0.7], tint: Some([1.0, 0.8, 0.6]) },
             Adjustment::PhotoFilter { color: [1.0, f32::from(32768u16) / 65535.0, 0.0], density: 0.25, preserve_luminosity: false },
             Adjustment::ChannelMixer { matrix: [[0.8, 0.2, 0.0, 0.0], [0.0, 1.0, 0.0, 0.1], [0.1, 0.0, 0.9, 0.0]], monochrome: false },
         ];

@@ -65,9 +65,9 @@ fn adjustments() -> Vec<(Adjustment, bool)> {
             true,
         ),
         (Adjustment::Exposure { exposure: 0.75, offset: -0.0125, gamma: 0.9 }, true),
-        (Adjustment::Vibrance { vibrance: 60.0, saturation: -25.0 }, true),
-        (Adjustment::HueSaturation { hue: 40.0, saturation: -30.0, lightness: 10.0, colorize: false, ranges: HueRange::defaults() }, true),
-        (Adjustment::HueSaturation { hue: 200.0, saturation: 50.0, lightness: -10.0, colorize: true, ranges: HueRange::defaults() }, true),
+        (Adjustment::Vibrance { vibrance: 0.6, saturation: -0.25 }, true),
+        (Adjustment::HueSaturation { hue: 40.0, saturation: -0.3, lightness: 0.1, colorize: false, ranges: HueRange::defaults() }, true),
+        (Adjustment::HueSaturation { hue: 200.0, saturation: 0.5, lightness: -0.1, colorize: true, ranges: HueRange::defaults() }, true),
         (
             Adjustment::ColorBalance {
                 shadows: [20.0, -10.0, 5.0],
@@ -78,8 +78,8 @@ fn adjustments() -> Vec<(Adjustment, bool)> {
             true,
         ),
         (Adjustment::ColorBalance { shadows: [60.0, 0.0, 0.0], midtones: [0.0; 3], highlights: [0.0, 0.0, 40.0], preserve_luminosity: false }, true),
-        (Adjustment::BlackWhite { weights: [40.0, 60.0, 40.0, 60.0, 20.0, 80.0], tint: None }, true),
-        (Adjustment::BlackWhite { weights: [70.0, 20.0, 50.0, -10.0, 90.0, 130.0], tint: Some([0.9, 0.7, 0.5]) }, true),
+        (Adjustment::BlackWhite { weights: [0.4, 0.6, 0.4, 0.6, 0.2, 0.8], tint: None }, true),
+        (Adjustment::BlackWhite { weights: [0.7, 0.2, 0.5, -0.1, 0.9, 1.3], tint: Some([0.9, 0.7, 0.5]) }, true),
         (Adjustment::PhotoFilter { color: [q16(60620), q16(35455), q16(0)], density: 0.4, preserve_luminosity: true }, true),
         (Adjustment::PhotoFilter { color: [q16(0), q16(39321), q16(65535)], density: 0.3, preserve_luminosity: false }, true),
         (Adjustment::ChannelMixer { matrix: [[0.5, 0.3, 0.2, 0.0], [0.1, 0.8, 0.1, 0.05], [0.0, 0.2, 0.9, -0.05]], monochrome: false }, true),
@@ -102,8 +102,11 @@ fn adjustments() -> Vec<(Adjustment, bool)> {
         // Fewer than two stops: written as the equivalent two-stop gradient.
         (Adjustment::GradientMap { stops: vec![], reverse: false, dither: false }, false),
         (Adjustment::GradientMap { stops: vec![(0.4, [0.2, 0.6, 0.4])], reverse: false, dither: false }, false),
-        (Adjustment::SelectiveColor { relative: true, adjustments: std::array::from_fn(|r| [r as f32 * 10.0 - 40.0, 5.0, -30.0, 20.0]) }, true),
-        (Adjustment::SelectiveColor { relative: false, adjustments: std::array::from_fn(|r| [0.0, r as f32 * 5.0, 0.0, -10.0]) }, true),
+        (
+            Adjustment::SelectiveColor { relative: true, adjustments: std::array::from_fn(|r| [(r as f32 * 10.0 - 40.0) / 100.0, 0.05, -0.3, 0.2]) },
+            true,
+        ),
+        (Adjustment::SelectiveColor { relative: false, adjustments: std::array::from_fn(|r| [0.0, r as f32 * 5.0 / 100.0, 0.0, -0.1]) }, true),
         // A block this version cannot read (a truncated Selective Color) is kept verbatim.
         (Adjustment::Unsupported { psd_key: "selc".into(), raw: vec![0, 1, 0, 0] }, true),
     ];

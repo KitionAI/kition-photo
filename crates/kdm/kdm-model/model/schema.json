@@ -863,8 +863,8 @@
     "HueRange": {
       "members": {
         "hue": { "kind": "number", "unit": "deg", "description": "The hue shift, -180 to 180." },
-        "saturation": { "kind": "number", "description": "Percent, -100 to 100." },
-        "lightness": { "kind": "number", "description": "Percent, -100 to 100." },
+        "saturation": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
+        "lightness": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
         "bounds": {
           "tuple": [
             { "kind": "number", "unit": "deg" },
@@ -924,15 +924,15 @@
         },
         "vibrance": {
           "members": {
-            "vibrance": { "kind": "number", "description": "Percent, -100 to 100." },
-            "saturation": { "kind": "number", "description": "Percent, -100 to 100." }
+            "vibrance": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
+            "saturation": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." }
           }
         },
         "hueSaturation": {
           "members": {
             "hue": { "kind": "number", "unit": "deg", "description": "The hue shift, -180 to 180." },
-            "saturation": { "kind": "number", "description": "Percent, -100 to 100." },
-            "lightness": { "kind": "number", "description": "Percent, -100 to 100." },
+            "saturation": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
+            "lightness": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
             "colorize": { "kind": "boolean" },
             "ranges": {
               "tuple": [
@@ -961,8 +961,8 @@
         "blackWhite": {
           "members": {
             "weights": {
-              "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}],
-              "description": "Reds, yellows, greens, cyans, blues, magentas, in percent."
+              "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
+              "description": "Reds, yellows, greens, cyans, blues, magentas, as ratios from -2 to 3 (1 is 100%)."
             },
             "tint": {
               "type": "kdm.Color", "description": "The tint colour (an RGB colour).",
@@ -1050,17 +1050,17 @@
             "relative": { "kind": "boolean" },
             "adjustments": {
               "tuple": [
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] },
-                { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}] }
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
+                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] }
               ],
-              "description": "For reds, yellows, greens, cyans, blues, magentas, whites, neutrals and blacks: the cyan, magenta, yellow and black change, each in percent, -100 to 100."
+              "description": "For reds, yellows, greens, cyans, blues, magentas, whites, neutrals and blacks: the cyan, magenta, yellow and black change, each a ratio from -1 to 1 (1 is 100%)."
             }
           }
         },

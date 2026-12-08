@@ -139,11 +139,11 @@ pub fn apply_depth(adj: &Adjustment, buf: &mut Buffer, transfer: Transfer, depth
                     }
                     None => (0.0, 0.0, 0.0),
                 };
-                hue_saturation(c, *hue + dh, (*saturation / 100.0 + ds).clamp(-1.0, 1.0), (*lightness / 100.0 + dl).clamp(-1.0, 1.0), *colorize)
+                hue_saturation(c, *hue + dh, (*saturation + ds).clamp(-1.0, 1.0), (*lightness + dl).clamp(-1.0, 1.0), *colorize)
             })
         }
         Adjustment::Vibrance { vibrance, saturation } => {
-            let (v, s) = (*vibrance / 100.0, *saturation / 100.0);
+            let (v, s) = (*vibrance, *saturation);
             let hi = if depth == Some(SampleType::F32) { f32::INFINITY } else { 1.0 };
             map_rgb(buf, |c| vibrance_px(c, v, s, transfer, hi))
         }
@@ -297,7 +297,7 @@ pub fn hue_range_tables(ranges: &[HueRange; 6]) -> [Vec<f32>; 3] {
         let deg = k as f32 / (LUT_SIZE - 1) as f32 * 360.0;
         ranges.iter().filter(|r| !r.is_neutral()).fold([0.0f32; 3], |acc, r| {
             let w = r.weight(deg);
-            [acc[0] + w * r.hue, acc[1] + w * r.saturation / 100.0, acc[2] + w * r.lightness / 100.0]
+            [acc[0] + w * r.hue, acc[1] + w * r.saturation, acc[2] + w * r.lightness]
         })
     };
     let rows: Vec<[f32; 3]> = (0..LUT_SIZE).map(at).collect();
@@ -326,7 +326,7 @@ pub fn hue_saturation(c: [f32; 3], hue: f32, s: f32, l: f32, colorize: bool) -> 
 
 /// Black & White grey value. Each colour is the sum of a grey part (its smallest channel), a
 /// secondary-colour part (yellow, cyan or magenta: middle − smallest) and a primary part (red,
-/// green or blue: largest − middle); the sliders (percent, defaults 40 60 40 60 20 80 for
+/// green or blue: largest − middle); the weights (ratios, defaults 0.4 0.6 0.4 0.6 0.2 0.8 for
 /// reds, yellows, greens, cyans, blues, magentas) weight the two colour parts.
 pub fn black_white_gray(c: [f32; 3], weights: &[f32; 6]) -> f32 {
     let (r, g, b) = (c[0], c[1], c[2]);
@@ -347,7 +347,7 @@ pub fn black_white_gray(c: [f32; 3], weights: &[f32; 6]) -> f32 {
     } else {
         5 // red + blue = magenta
     };
-    (min + (mid - min) * weights[secondary] / 100.0 + (max - mid) * weights[primary] / 100.0).clamp(0.0, 1.0)
+    (min + (mid - min) * weights[secondary] + (max - mid) * weights[primary]).clamp(0.0, 1.0)
 }
 
 /// Ordered-dither offset in -0.5..0.5 (4×4 Bayer matrix) for document pixel (x, y).
@@ -417,7 +417,7 @@ pub fn selective_color_weights(c: [f32; 3]) -> [f32; 9] {
 }
 
 /// Selective Color (approximation): each range shifts the cyan, magenta and yellow ink
-/// (1 − R, G, B) by its percentage, plus its black percentage on every ink, weighted by how much
+/// (1 − R, G, B) by its ratio (-1 to 1), plus its black ratio on every ink, weighted by how much
 /// the colour belongs to the range. Relative mode scales the shift by the ink already present
 /// (so it can't tint pure white); absolute adds it outright.
 pub fn selective_color(c: [f32; 3], relative: bool, adj: &[[f32; 4]; 9]) -> [f32; 3] {
@@ -427,7 +427,7 @@ pub fn selective_color(c: [f32; 3], relative: bool, adj: &[[f32; 4]; 9]) -> [f32
         if *wr <= 0.0 {
             continue;
         }
-        let a = adj[r].map(|v| v / 100.0);
+        let a = adj[r];
         for i in 0..3 {
             let ink = 1.0 - c[i];
             let d = if relative { (a[i] + a[3]) * ink } else { a[i] + a[3] };
@@ -477,7 +477,7 @@ pub fn photo_filter_matrix(color: [f32; 3], density: f32, normalize_y: bool) -> 
     std::array::from_fn(|r| std::array::from_fn(|c| (0..3).map(|k| XYZ_D50_TO_SRGB[r][k] * s[k] * SRGB_TO_XYZ_D50[k][c]).sum()))
 }
 
-/// Vibrance on one pixel (`v`, `s`: the sliders / 100; `hi`: the sample ceiling).
+/// Vibrance on one pixel (`v`, `s`: the stored ratios, -1 to 1; `hi`: the sample ceiling).
 ///
 /// Both sliders work in linear light through the document's tone curve (8- and 16-bit; sRGB, Adobe
 /// RGB and ProPhoto documents), Vibrance first, then Saturation:
@@ -788,15 +788,15 @@ mod lookup_tests {
         for c in [[0.9, 0.1, 0.1], [0.5, 0.5, 0.5], [0.2, 0.4, 0.8]] {
             assert_eq!(selective_color(c, true, &zero), c);
         }
-        // +100 % cyan on reds only: red loses red, blue is untouched.
+        // +100 % cyan (1) on reds only: red loses red, blue is untouched.
         let mut a = zero;
-        a[0][0] = 100.0;
+        a[0][0] = 1.0;
         let red = selective_color([0.9, 0.1, 0.1], false, &a);
         assert!(red[0] < 0.2, "{red:?}");
         assert_eq!(selective_color([0.1, 0.1, 0.9], false, &a), [0.1, 0.1, 0.9]);
         // Relative mode can't tint pure white; absolute can (via whites).
         let mut w = zero;
-        w[6] = [0.0, 0.0, 50.0, 0.0];
+        w[6] = [0.0, 0.0, 0.5, 0.0];
         assert_eq!(selective_color([1.0; 3], true, &w), [1.0; 3]);
         assert!(selective_color([1.0; 3], false, &w)[2] < 0.6);
     }
@@ -935,7 +935,7 @@ mod tone_tests {
     #[test]
     fn hue_ranges_only_touch_their_colours() {
         let mut ranges = HueRange::defaults();
-        ranges[0].saturation = -100.0; // desaturate reds
+        ranges[0].saturation = -1.0; // desaturate reds
         let a = Adjustment::HueSaturation { hue: 0.0, saturation: 0.0, lightness: 0.0, colorize: false, ranges };
         let mut b = Buffer { rect: Rect::new(0, 0, 3, 1), px: vec![[0.9, 0.1, 0.1, 1.0], [0.1, 0.1, 0.9, 1.0], [0.5, 0.5, 0.5, 1.0]] };
         apply(&a, &mut b);
@@ -947,12 +947,12 @@ mod tone_tests {
 
     #[test]
     fn black_white_weights() {
-        let d = [40.0, 60.0, 40.0, 60.0, 20.0, 80.0];
+        let d = [0.4, 0.6, 0.4, 0.6, 0.2, 0.8];
         assert!((black_white_gray([0.5; 3], &d) - 0.5).abs() < 1e-6, "greys keep their value");
         assert!((black_white_gray([1.0, 0.0, 0.0], &d) - 0.4).abs() < 1e-6);
         assert!((black_white_gray([1.0, 1.0, 0.0], &d) - 0.6).abs() < 1e-6);
         let mut w = d;
-        w[0] = 100.0;
+        w[0] = 1.0;
         assert!(black_white_gray([1.0, 0.0, 0.0], &w) > black_white_gray([1.0, 0.0, 0.0], &d));
     }
 

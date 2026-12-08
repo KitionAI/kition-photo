@@ -297,7 +297,7 @@ fn hue_saturation_roundtrips_and_desaturates() {
     adjust::apply(
         &Adjustment::HueSaturation {
             hue: 0.0,
-            saturation: -100.0,
+            saturation: -1.0,
             lightness: 0.0,
             colorize: false,
             ranges: kition_photo_doc::adjust::HueRange::defaults(),
@@ -1890,14 +1890,14 @@ fn vibrance_saturation_matches_expected_values() {
     for (c, g) in
         [([251.0, 201.0, 0.0], 217.0), ([255.0, 0.0, 0.0], 146.0), ([0.0, 255.0, 0.0], 219.4), ([0.0, 0.0, 255.0], 0.0), ([255.0, 255.0, 0.0], 255.0)]
     {
-        assert_near_255(vibrance_255(c, 0.0, -100.0), [g; 3], 0.5, "saturation -100");
+        assert_near_255(vibrance_255(c, 0.0, -1.0), [g; 3], 0.5, "saturation -1");
     }
     for (c, s, want) in [
-        ([255.0, 128.0, 0.0], -50.0, [220.7, 155.2, 129.4]),
-        ([224.0, 176.0, 144.0], -50.0, [208.6, 183.9, 169.9]),
-        ([64.0, 128.0, 192.0], 50.0, [0.0, 134.3, 218.7]),
-        ([224.0, 176.0, 144.0], 100.0, [251.3, 158.5, 51.7]),
-        ([32.0, 96.0, 64.0], 100.0, [0.0, 106.8, 32.8]),
+        ([255.0, 128.0, 0.0], -0.5, [220.7, 155.2, 129.4]),
+        ([224.0, 176.0, 144.0], -0.5, [208.6, 183.9, 169.9]),
+        ([64.0, 128.0, 192.0], 0.5, [0.0, 134.3, 218.7]),
+        ([224.0, 176.0, 144.0], 1.0, [251.3, 158.5, 51.7]),
+        ([32.0, 96.0, 64.0], 1.0, [0.0, 106.8, 32.8]),
     ] {
         assert_near_255(vibrance_255(c, 0.0, s), want, 0.5, "saturation");
     }
@@ -1906,29 +1906,29 @@ fn vibrance_saturation_matches_expected_values() {
 #[test]
 fn negative_vibrance_matches_expected_values() {
     for (c, v, want) in [
-        ([255.0, 0.0, 0.0], -100.0, [255.0, 137.0, 137.0]),
-        ([128.0, 0.0, 0.0], -100.0, [128.0, 65.7, 65.7]),
-        ([224.0, 176.0, 144.0], -100.0, [213.2, 197.4, 188.8]),
-        ([64.0, 128.0, 192.0], -100.0, [124.4, 149.0, 185.0]),
-        ([255.0, 128.0, 0.0], -50.0, [255.0, 152.0, 99.1]),
-        ([251.0, 201.0, 0.0], -50.0, [251.0, 208.1, 97.4]),
-        ([32.0, 96.0, 64.0], -50.0, [50.1, 91.7, 68.6]),
+        ([255.0, 0.0, 0.0], -1.0, [255.0, 137.0, 137.0]),
+        ([128.0, 0.0, 0.0], -1.0, [128.0, 65.7, 65.7]),
+        ([224.0, 176.0, 144.0], -1.0, [213.2, 197.4, 188.8]),
+        ([64.0, 128.0, 192.0], -1.0, [124.4, 149.0, 185.0]),
+        ([255.0, 128.0, 0.0], -0.5, [255.0, 152.0, 99.1]),
+        ([251.0, 201.0, 0.0], -0.5, [251.0, 208.1, 97.4]),
+        ([32.0, 96.0, 64.0], -0.5, [50.1, 91.7, 68.6]),
     ] {
         assert_near_255(vibrance_255(c, v, 0.0), want, 0.6, "vibrance");
     }
     // Vibrance applies first, then Saturation.
-    assert_near_255(vibrance_255([64.0, 128.0, 192.0], 50.0, -50.0), [86.5, 117.8, 158.4], 3.0, "vibrance then saturation");
+    assert_near_255(vibrance_255([64.0, 128.0, 192.0], 0.5, -0.5), [86.5, 117.8, 158.4], 3.0, "vibrance then saturation");
 }
 
 #[test]
 fn positive_vibrance_follows_expected_values_closely() {
     // A fit, not exact: within a few levels, saturated colours untouched, skin damped.
     for (c, v, want, tol) in [
-        ([255.0, 128.0, 0.0], 50.0, [255.0, 128.0, 0.0], 0.5),
-        ([144.0, 160.0, 176.0], 100.0, [121.2, 152.6, 180.5], 1.5),
-        ([64.0, 128.0, 192.0], 50.0, [50.6, 125.1, 192.8], 4.0),
-        ([224.0, 176.0, 144.0], 50.0, [224.9, 173.4, 138.0], 3.0),
-        ([224.0, 176.0, 144.0], 100.0, [226.6, 166.8, 122.4], 5.0),
+        ([255.0, 128.0, 0.0], 0.5, [255.0, 128.0, 0.0], 0.5),
+        ([144.0, 160.0, 176.0], 1.0, [121.2, 152.6, 180.5], 1.5),
+        ([64.0, 128.0, 192.0], 0.5, [50.6, 125.1, 192.8], 4.0),
+        ([224.0, 176.0, 144.0], 0.5, [224.9, 173.4, 138.0], 3.0),
+        ([224.0, 176.0, 144.0], 1.0, [226.6, 166.8, 122.4], 5.0),
     ] {
         assert_near_255(vibrance_255(c, v, 0.0), want, tol, "vibrance");
     }
@@ -1945,10 +1945,9 @@ fn clipped_brightness_and_desaturation_whiten_a_lighter_color_logo() {
     let mut logo = solid_layer("logo", Rect::new(0, 0, 1, 1), yellow);
     logo.blend = BlendMode::LighterColor;
     d.layers.push(logo);
-    for adj in [
-        Adjustment::BrightnessContrast { brightness: 150.0, contrast: 0.0, legacy: false },
-        Adjustment::Vibrance { vibrance: 0.0, saturation: -100.0 },
-    ] {
+    for adj in
+        [Adjustment::BrightnessContrast { brightness: 150.0, contrast: 0.0, legacy: false }, Adjustment::Vibrance { vibrance: 0.0, saturation: -1.0 }]
+    {
         let mut l = Layer::new("adj", LayerContent::Adjustment(adj));
         l.clipped = true;
         d.layers.push(l);

@@ -44,7 +44,7 @@ fn doc(s: &Session) -> &Document {
 fn destructive_adjustments_all_depths_and_modes_one_undo_step() {
     let cases: [(&str, Value); 4] = [
         ("image.adjustments.shadowsHighlights", json!({"shadowAmount": 80, "blackClip": 0, "whiteClip": 0})),
-        ("image.adjustments.replaceColor", json!({"color": {"rgb": "#4d66cc"}, "fuzziness": 200, "hue": 90, "saturation": 30})),
+        ("image.adjustments.replaceColor", json!({"color": {"rgb": "#4d66cc"}, "fuzziness": 200, "hue": 90, "saturation": 0.3})),
         ("image.adjustments.matchColor", json!({"neutralize": true, "intensity": 50})),
         ("image.adjustments.hdrToning", json!({"strength": 2, "exposure": 0.5})),
     ];
@@ -136,25 +136,25 @@ fn selective_color_layer_and_destructive() {
             paint(&mut s, |_, _| [0.9, 0.1, 0.1, 1.0]);
             let before = rgba(&s, 1, 1);
             // Reds: −100 % cyan (absolute) makes red redder; +100 % black darkens.
-            s.execute("image.adjustments.selectiveColor", json!({"method": "absolute", "reds": [0, 0, 0, 60]})).unwrap();
+            s.execute("image.adjustments.selectiveColor", json!({"method": "absolute", "reds": [0, 0, 0, 0.6]})).unwrap();
             let after = rgba(&s, 1, 1);
             assert!(after[0] < before[0] - 0.05, "{depth} {mode}: {before:?} → {after:?}");
         }
     }
     let mut s = session(8, "rgb");
-    let r = s.execute("layer.newAdjustmentLayer.selectiveColor", json!({"colors": "blues", "yellow": 40})).unwrap();
+    let r = s.execute("layer.newAdjustmentLayer.selectiveColor", json!({"colors": "blues", "yellow": 0.4})).unwrap();
     let id = kition_photo_doc::LayerId(r["layer"].as_u64().unwrap());
     let get = |s: &Session| match &doc(s).layer(id).unwrap().content {
         LayerContent::Adjustment(Adjustment::SelectiveColor { relative, adjustments }) => (*relative, *adjustments),
         other => panic!("{other:?}"),
     };
-    assert_eq!(get(&s).1[4], [0.0, 0.0, 40.0, 0.0]);
+    assert_eq!(get(&s).1[4], [0.0, 0.0, 0.4, 0.0]);
     // Properties edits merge one range at a time.
-    s.execute("layer.setAdjustment", json!({"layer": id.0, "colors": "neutrals", "black": -20, "method": "absolute"})).unwrap();
+    s.execute("layer.setAdjustment", json!({"layer": id.0, "colors": "neutrals", "black": -0.2, "method": "absolute"})).unwrap();
     let (rel, a) = get(&s);
     assert!(!rel);
-    assert_eq!(a[4][2], 40.0);
-    assert_eq!(a[7][3], -20.0);
+    assert_eq!(a[4][2], 0.4);
+    assert_eq!(a[7][3], -0.2);
     // No parameters: reset.
     s.execute("layer.setAdjustment", json!({"layer": id.0})).unwrap();
     assert_eq!(get(&s), (true, [[0.0; 4]; 9]));
@@ -272,7 +272,7 @@ fn selective_color_and_color_lookup_reject_wrong_typed_params() {
     // An update with a wrong-typed key fails and keeps every existing value.
     let mut s = session(8, "rgb");
     let made = [
-        ("selectiveColor", json!({"method": "absolute", "reds": [10, -20, 30, -40], "colors": "blues", "yellow": 40})),
+        ("selectiveColor", json!({"method": "absolute", "reds": [0.1, -0.2, 0.3, -0.4], "colors": "blues", "yellow": 0.4})),
         ("colorLookup", json!({"lut": "warm", "interpolation": "tetrahedral", "dither": true})),
     ];
     for (kind, p) in made {
@@ -292,8 +292,8 @@ fn selective_color_and_color_lookup_reject_wrong_typed_params() {
     // Well-typed values reach the model.
     match adjustment_of(&s, doc(&s).layers[1].id) {
         Adjustment::SelectiveColor { relative: false, adjustments } => {
-            assert_eq!(adjustments[0], [10.0, -20.0, 30.0, -40.0]);
-            assert_eq!(adjustments[4], [0.0, 0.0, 40.0, 0.0]);
+            assert_eq!(adjustments[0], [0.1, -0.2, 0.3, -0.4]);
+            assert_eq!(adjustments[4], [0.0, 0.0, 0.4, 0.0]);
         }
         other => panic!("{other:?}"),
     }
@@ -303,7 +303,7 @@ fn selective_color_and_color_lookup_reject_wrong_typed_params() {
 #[test]
 fn new_kinds_round_trip_through_psd_and_kphoto() {
     let mut s = session(8, "rgb");
-    s.execute("layer.newAdjustmentLayer.selectiveColor", json!({"reds": [10, -20, 30, -40], "method": "absolute"})).unwrap();
+    s.execute("layer.newAdjustmentLayer.selectiveColor", json!({"reds": [0.1, -0.2, 0.3, -0.4], "method": "absolute"})).unwrap();
     s.execute("layer.newAdjustmentLayer.colorLookup", json!({"lut": "warm", "dither": true})).unwrap();
     let d = doc(&s).clone();
     let bytes = kition_photo_io::export(&d, "x.psd", &Default::default()).unwrap().bytes;

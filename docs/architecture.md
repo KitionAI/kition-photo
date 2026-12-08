@@ -452,7 +452,8 @@ Units:
 | An angle (an effect's light, the global light, a gradient, a pattern's or a clone source's rotation, a filter's direction, a brush tip) | degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen) in storage, commands and readouts; `.psd` and `.abr` store counter-clockwise degrees and their codecs convert; the editor's dials show the customary counter-clockwise sign (`web/src/angles.ts`). An altitude is in degrees above the image |
 | An opacity, a fill opacity, a mask's or a vector mask's density, a spot channel's solidity, an effect's spread, choke, noise, jitter and range, a gradient's stop positions and scale, a type run's horizontal and vertical scale, auto leading (a multiple of the size) | a fraction, 1 being 100 % |
 | A colour's components and alpha | fractions of the colour model's range |
-| An adjustment's settings (brightness, contrast, saturation, vibrance, selective colour, …), a warp's bend and distortions | the adjustment's and the warp's own scales (percentages, levels), as commands, dialogs and the `.psd` give them: they are parameters of a named operation, not ratios of the image |
+| The colour adjustments' amounts (Hue/Saturation's saturation and lightness, Vibrance, Black & White's weights, Selective Color's inks), a warp's bend and distortions | a fraction, 1 being 100 % (signed ones -1 to 1); the dialogs show percent and the `.psd` codec converts |
+| Brightness, contrast, colour balance, exposure, gamma | the adjustment's own scales (percent, stops, a factor), as commands, dialogs and the `.psd` give them |
 | A Blend If slider, an indexed colour table entry | 0 to 255, the 8-bit levels the sliders and the table are defined in |
 | A video layer's and the timeline's rate and length | frames per second, frames |
 

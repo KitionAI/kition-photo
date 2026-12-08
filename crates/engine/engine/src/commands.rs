@@ -892,7 +892,7 @@ fn build() -> Vec<CommandSpec> {
                 "Desaturate",
                 Adjustment::HueSaturation {
                     hue: 0.0,
-                    saturation: -100.0,
+                    saturation: -1.0,
                     lightness: 0.0,
                     colorize: false,
                     ranges: kition_photo_doc::adjust::HueRange::defaults(),
@@ -1047,11 +1047,11 @@ fn build() -> Vec<CommandSpec> {
             r##"{"points":json,"red":json,"green":json,"blue":json,"eyedropper":json} (curves as [[in,out],…] in 0..255, 2..19 points: points = composite; red/green/blue, gray, cyan/magenta/yellow/black or lightness/a/b per channel; eyedropper = the dialog's Set Black/Neutral Gray/White Point picker {"point":"black|gray|white","at":[x,y]} or {"point",…,"color":[r,g,b] 0..1}, RGB and Grayscale (no gray) only, applied over the given curves)"##,
         ),
         ("exposure", "Exposure…", r##"{"exposure":-20..20=0,"offset":-0.5..0.5=0,"gamma":0.01..9.99=1}"##),
-        ("vibrance", "Vibrance…", r##"{"vibrance":-100..100=0,"saturation":-100..100=0}"##),
+        ("vibrance", "Vibrance…", r##"{"vibrance":-1..1=0,"saturation":-1..1=0} (ratios)"##),
         (
             "hueSaturation",
             "Hue/Saturation…",
-            r##"{"hue":-180..180=0,"saturation":-100..100=0,"lightness":-100..100=0,"colorize":bool=false,"reds":json,"yellows":json,"greens":json,"cyans":json,"blues":json,"magentas":json} (per range {"hue","saturation","lightness","range":[4 hue degrees]}; colorize: hue 0..360, saturation 0..100)"##,
+            r##"{"hue":-180..180=0,"saturation":-1..1=0,"lightness":-1..1=0,"colorize":bool=false,"reds":json,"yellows":json,"greens":json,"cyans":json,"blues":json,"magentas":json} (saturation and lightness are ratios; per range {"hue","saturation","lightness","range":[4 hue degrees]}; colorize: hue 0..360, saturation 0..1)"##,
         ),
         (
             "colorBalance",
@@ -1061,7 +1061,7 @@ fn build() -> Vec<CommandSpec> {
         (
             "blackWhite",
             "Black & White…",
-            r##"{"reds":-200..300=40,"yellows":-200..300=60,"greens":-200..300=40,"cyans":-200..300=60,"blues":-200..300=20,"magentas":-200..300=80,"tint":bool=false,"tintColor":object}"##,
+            r##"{"reds":-2..3=0.4,"yellows":-2..3=0.6,"greens":-2..3=0.4,"cyans":-2..3=0.6,"blues":-2..3=0.2,"magentas":-2..3=0.8,"tint":bool=false,"tintColor":object} (weights are ratios, 1 is 100%)"##,
         ),
         (
             "photoFilter",
@@ -1080,7 +1080,7 @@ fn build() -> Vec<CommandSpec> {
         (
             "selectiveColor",
             "Selective Color…",
-            r##"{"method":"relative|absolute"="relative","colors":"reds|yellows|greens|cyans|blues|magentas|whites|neutrals|blacks"="reds","cyan":-100..100=0,"magenta":-100..100=0,"yellow":-100..100=0,"black":-100..100=0,"reds":json,"yellows":json,"greens":json,"cyans":json,"blues":json,"magentas":json,"whites":json,"neutrals":json,"blacks":json} (each range key takes [cyan, magenta, yellow, black] in -100..100 %; `colors` with cyan/magenta/yellow/black sets one range)"##,
+            r##"{"method":"relative|absolute"="relative","colors":"reds|yellows|greens|cyans|blues|magentas|whites|neutrals|blacks"="reds","cyan":-1..1=0,"magenta":-1..1=0,"yellow":-1..1=0,"black":-1..1=0,"reds":json,"yellows":json,"greens":json,"cyans":json,"blues":json,"magentas":json,"whites":json,"neutrals":json,"blacks":json} (each range key takes [cyan, magenta, yellow, black], ratios -1..1; `colors` with cyan/magenta/yellow/black sets one range)"##,
         ),
         (
             "colorLookup",

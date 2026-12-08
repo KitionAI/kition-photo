@@ -160,8 +160,9 @@ fn numeric_limits(id: &str, schema: &mut Map<String, Value>) {
         }
     }
     // Other amounts that are a share of a whole: ratios, 1 is 100% (signed ones -1 to 1).
+    let adjustment = id.strip_prefix("image.adjustments.").or_else(|| id.strip_prefix("layer.newAdjustmentLayer."));
     for (command, keys) in RATIOS {
-        if *command == id {
+        if *command == id || adjustment.is_some_and(|kind| command.strip_prefix("adjustment:") == Some(kind)) {
             for key in *keys {
                 if let Some(node) = schema.get_mut(*key).and_then(Value::as_object_mut) {
                     if !matches!(node.get("type").and_then(Value::as_str), Some("number" | "integer")) {
@@ -182,6 +183,12 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("gradient.fill.stop", &["opacity"]),
     ("gradient.presets.stop", &["opacity"]),
     ("gradient.presets.apply", &["scale"]),
+    // An adjustment's amounts, under image.adjustments.<kind> and layer.newAdjustmentLayer.<kind>.
+    ("image.adjustments.replaceColor", &["saturation", "lightness"]),
+    ("adjustment:vibrance", &["vibrance", "saturation"]),
+    ("adjustment:hueSaturation", &["saturation", "lightness"]),
+    ("adjustment:blackWhite", &["reds", "yellows", "greens", "cyans", "blues", "magentas"]),
+    ("adjustment:selectiveColor", &["cyan", "magenta", "yellow", "black"]),
 ];
 
 /// The top-level keys a parameter notation names: `"key":`, `"key",`, `"key")`, and

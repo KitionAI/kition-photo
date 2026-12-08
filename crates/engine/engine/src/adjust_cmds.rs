@@ -53,12 +53,13 @@ fn opt_bool(cmd: &str, p: &Value, key: &str) -> Result<Option<bool>> {
 }
 
 /// A percentage in -100..100 (clamped); anything but a finite number is an error.
-fn percent(cmd: &str, key: &str, v: &Value) -> Result<f32> {
-    let x = v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(cmd, format!("`{key}` must be a number")))?;
-    Ok((x as f32).clamp(-100.0, 100.0))
+/// A signed ratio, -1 to 1 (1 is 100%).
+fn signed_ratio(cmd: &str, key: &str, v: &Value) -> Result<f32> {
+    let x = v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(cmd, format!("`{key}` must be a number from -1 to 1 (1 is 100%), got {v}")))?;
+    Ok((x as f32).clamp(-1.0, 1.0))
 }
 
-/// Selective Color from params. Accepts per-range arrays (`"reds":[c,m,y,k]` in percent) and the
+/// Selective Color from params. Accepts per-range arrays (`"reds":[c,m,y,k]`, ratios -1 to 1) and the
 /// dialog's single-range form (`"colors":"reds","cyan":…,"magenta":…,"yellow":…,"black":…`);
 /// `"method":"relative|absolute"`. Unspecified ranges keep `base`'s values; a key of the wrong
 /// type is an error.
@@ -81,7 +82,7 @@ pub fn selective_from_params(p: &Value, base: Option<&Adjustment>) -> Result<Adj
         let Some(v) = given(p, key) else { continue };
         let a = v.as_array().filter(|a| a.len() == 4).ok_or_else(|| bad(CMD, format!("`{key}` must be an array of 4 numbers [c, m, y, k]")))?;
         for (slot, x) in row.iter_mut().zip(a) {
-            *slot = percent(CMD, key, x)?;
+            *slot = signed_ratio(CMD, key, x)?;
         }
     }
     if let Some(c) = opt_str(CMD, p, "colors")? {
@@ -90,7 +91,7 @@ pub fn selective_from_params(p: &Value, base: Option<&Adjustment>) -> Result<Adj
         };
         for (slot, key) in row.iter_mut().zip(["cyan", "magenta", "yellow", "black"]) {
             if let Some(v) = given(p, key) {
-                *slot = percent(CMD, key, v)?;
+                *slot = signed_ratio(CMD, key, v)?;
             }
         }
     }
@@ -300,9 +301,10 @@ fn replace_color(s: &mut Session, p: &Value) -> Result<Value> {
     let c = crate::commands::color_param(p, "color", s.tools.foreground);
     let fuzz = num(p, "fuzziness", 40.0).clamp(0.0, 200.0);
     let (h, sat, l) =
-        (num(p, "hue", 0.0).clamp(-180.0, 180.0), num(p, "saturation", 0.0).clamp(-100.0, 100.0), num(p, "lightness", 0.0).clamp(-100.0, 100.0));
+        (num(p, "hue", 0.0).clamp(-180.0, 180.0), num(p, "saturation", 0.0).clamp(-1.0, 1.0), num(p, "lightness", 0.0).clamp(-1.0, 1.0));
+    // Saturation and lightness are ratios (-1 to 1); the algorithm takes percent.
     rgba_edit(s, "Replace Color", p, |px, _| {
-        tone::replace_color(px, [c[0], c[1], c[2]], fuzz, h, sat, l);
+        tone::replace_color(px, [c[0], c[1], c[2]], fuzz, h, sat * 100.0, l * 100.0);
     })
 }
 
@@ -417,7 +419,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.adjustments.replaceColor",
             "Replace Color…",
             ["Image", "Adjustments"],
-            r##"{"color":json,"fuzziness":0..200=40,"hue":-180..180=0,"saturation":-100..100=0,"lightness":-100..100=0} (color: object, default the foreground colour)"##,
+            r##"{"color":json,"fuzziness":0..200=40,"hue":-180..180=0,"saturation":-1..1=0,"lightness":-1..1=0} (color: object, default the foreground colour; saturation and lightness are ratios)"##,
             has_pixels,
             replace_color
         ),

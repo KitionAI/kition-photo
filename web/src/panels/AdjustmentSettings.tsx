@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Checkbox, Choice, Hint, NumberField, toast, useEngineQuery, useHostPick, useKitEditor } from '@kition/sdk/editor'
 import type { PhotoLayer } from '../photo'
 import { hexOf, toEngine } from '../engineColor'
+import { shownPercent, storedRatio } from '../percent'
 import { useGestures } from './gesture'
 import { ColorSwatch, Row } from './PropsParts'
 import { CurvesEditor, LevelsEditor, type Histograms } from '../dialogs/ToneEditors'
@@ -35,8 +36,8 @@ const HUE_RANGES = [
 ] as const
 const COLOR_RANGES = [...HUE_RANGES, ['whites', 'Whites'], ['neutrals', 'Neutrals'], ['blacks', 'Blacks']] as const
 
-/** Black & White's default weights (`adjust_params::BW_DEFAULTS`). */
-const BW_DEFAULTS = [40, 60, 40, 60, 20, 80]
+/** Black & White's default weights, ratios (`adjust_params::BW_DEFAULTS`). */
+const BW_DEFAULTS = [0.4, 0.6, 0.4, 0.6, 0.2, 0.8]
 
 /** Photo Filter's presets (`adjust_params::PHOTO_FILTERS`): id, label, and colour. */
 export const PHOTO_FILTERS = [
@@ -118,6 +119,10 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
   const field = (key: string, label: string, min: number, max: number, fallback: number, unit?: string, step?: number, track?: boolean) => (
     <Field key={key} field={key} label={label} value={num(p[key], fallback)} min={min} max={max} step={step} unit={unit} track={track} set={set} patch={(value) => ({ [key]: value })} />
   )
+  /** A setting the engine keeps as a ratio, shown in percent (`percent.ts`); `min`, `max` in percent, `fallback` a ratio. */
+  const ratioField = (key: string, label: string, min: number, max: number, fallback: number) => (
+    <Field key={key} field={key} label={label} value={shownPercent(num(p[key], fallback))} min={min} max={max} unit="%" set={set} patch={(value) => ({ [key]: storedRatio(value) })} />
+  )
 
   switch (kind) {
     case 'brightnessContrast': {
@@ -164,8 +169,8 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
     case 'vibrance':
       return (
         <div className="photo-props-fields">
-          {field('vibrance', phrase('Vibrance'), -100, 100, 0, '%')}
-          {field('saturation', phrase('Saturation'), -100, 100, 0, '%')}
+          {ratioField('vibrance', phrase('Vibrance'), -100, 100, 0)}
+          {ratioField('saturation', phrase('Saturation'), -100, 100, 0)}
         </div>
       )
     case 'hueSaturation': {
@@ -173,7 +178,10 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
       const at = colorize ? 0 : range
       const key = at === 0 ? null : HUE_RANGES[at - 1][0]
       const values = key ? obj(p[key]) : p
-      const sub = (name: string) => (value: number) => (key ? { [key]: { [name]: value } } : { [name]: value })
+      const sub = (name: string, ratio = false) => (shown: number) => {
+        const value = ratio ? storedRatio(shown) : shown
+        return key ? { [key]: { [name]: value } } : { [name]: value }
+      }
       const hue = num(p.hue, 0)
       return (
         <div className="photo-props-fields">
@@ -187,10 +195,10 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
             testId="photo-adjustment-range"
           />
           <Field field={`${key ?? 'master'}-hue`} label={phrase('Hue')} value={num(values.hue, 0)} min={colorize ? 0 : -180} max={colorize ? 360 : 180} unit="°" set={set} patch={sub('hue')} />
-          <Field field={`${key ?? 'master'}-saturation`} label={phrase('Saturation')} value={num(values.saturation, 0)} min={colorize ? 0 : -100} max={100} unit="%" set={set} patch={sub('saturation')} />
-          <Field field={`${key ?? 'master'}-lightness`} label={phrase('Lightness')} value={num(values.lightness, 0)} min={-100} max={100} unit="%" set={set} patch={sub('lightness')} />
+          <Field field={`${key ?? 'master'}-saturation`} label={phrase('Saturation')} value={shownPercent(num(values.saturation, 0))} min={colorize ? 0 : -100} max={100} unit="%" set={set} patch={sub('saturation', true)} />
+          <Field field={`${key ?? 'master'}-lightness`} label={phrase('Lightness')} value={shownPercent(num(values.lightness, 0))} min={-100} max={100} unit="%" set={set} patch={sub('lightness', true)} />
           {check('colorize', phrase('Colorize'), colorize, (on) =>
-            on ? { colorize: true, hue: ((hue % 360) + 360) % 360, saturation: Math.max(25, num(p.saturation, 25)) } : { colorize: false, hue: hue > 180 ? hue - 360 : hue },
+            on ? { colorize: true, hue: ((hue % 360) + 360) % 360, saturation: Math.max(0.25, num(p.saturation, 0.25)) } : { colorize: false, hue: hue > 180 ? hue - 360 : hue },
           )}
         </div>
       )
@@ -222,7 +230,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
       const tint = flag(p.tint, false)
       return (
         <div className="photo-props-fields">
-          {HUE_RANGES.map(([key, label], index) => field(key, phrase(label), -200, 300, BW_DEFAULTS[index], '%'))}
+          {HUE_RANGES.map(([key, label], index) => ratioField(key, phrase(label), -200, 300, BW_DEFAULTS[index]))}
           <Row>
             {check('tint', phrase('Tint'), tint, (on) => ({ tint: on }))}
             <Swatch field="tintColor" label={phrase('Tint')} value={hexOf(p.tintColor) ?? '#e1d3b3'} disabled={!tint} set={set} patch={(value) => ({ tintColor: toEngine(value) })} />
@@ -328,7 +336,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
         <div className="photo-props-fields">
           <Choice label={phrase('Colors')} value={key} choices={COLOR_RANGES.map(([value, name]) => [value, phrase(name)] as const)} onChange={(value) => setSelective(COLOR_RANGES.findIndex(([item]) => item === value))} testId="photo-adjustment-colors" />
           {['Cyan', 'Magenta', 'Yellow', 'Black'].map((name, index) => (
-            <Field key={`${label}-${name}`} field={`${key}-${index}`} label={phrase(name)} value={values[index]} min={-100} max={100} unit="%" set={set} patch={(value) => ({ [key]: values.map((item, at) => (at === index ? value : item)) })} />
+            <Field key={`${label}-${name}`} field={`${key}-${index}`} label={phrase(name)} value={shownPercent(values[index])} min={-100} max={100} unit="%" set={set} patch={(value) => ({ [key]: values.map((item, at) => (at === index ? storedRatio(value) : item)) })} />
           ))}
           <Choice
             label={phrase('Method')}

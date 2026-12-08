@@ -216,13 +216,13 @@ fn parse_any(key: &[u8; 4], data: &[u8], cged: Option<&[u8]>) -> Adjustment {
                 let at = 16 + i * 14;
                 let v = |k: usize| bei16(data, at + 2 * k).map(f32::from);
                 if let (Some(a), Some(b), Some(c), Some(d), Some(h), Some(s), Some(l)) = (v(0), v(1), v(2), v(3), v(4), v(5), v(6)) {
-                    *r = HueRange { hue: h, saturation: s, lightness: l, bounds: HueRange::canonical_bounds([a, b, c, d]) };
+                    *r = HueRange { hue: h, saturation: ratio(s), lightness: ratio(l), bounds: HueRange::canonical_bounds([a, b, c, d]) };
                 }
             }
             Some(Adjustment::HueSaturation {
                 hue: f32::from(bei16(data, base)?),
-                saturation: f32::from(bei16(data, base + 2)?),
-                lightness: f32::from(bei16(data, base + 4)?),
+                saturation: ratio(f32::from(bei16(data, base + 2)?)),
+                lightness: ratio(f32::from(bei16(data, base + 4)?)),
                 colorize,
                 ranges,
             })
@@ -345,6 +345,16 @@ fn write_gradient_map(stops: &[(f32, [f32; 3])], reverse: bool, dither: bool) ->
     v
 }
 
+/// A stored ratio (1 is 100%) from the percentage the file holds.
+fn ratio(percent: f32) -> f32 {
+    percent / 100.0
+}
+
+/// The percentage the file holds for a stored ratio.
+fn percent(ratio: f32) -> f32 {
+    ratio * 100.0
+}
+
 /// `selc`: version, method (0 relative / 1 absolute), then 10 CMYK records of i16 percentages;
 /// record 0 is reserved, records 1..=9 are reds … blacks.
 fn parse_selective(d: &[u8]) -> Option<Adjustment> {
@@ -355,7 +365,7 @@ fn parse_selective(d: &[u8]) -> Option<Adjustment> {
     let mut adjustments = [[0.0f32; 4]; 9];
     for (r, rec) in adjustments.iter_mut().enumerate() {
         for (k, v) in rec.iter_mut().enumerate() {
-            *v = f32::from(bei16(d, 4 + (r + 1) * 8 + k * 2)?);
+            *v = ratio(f32::from(bei16(d, 4 + (r + 1) * 8 + k * 2)?));
         }
     }
     Some(Adjustment::SelectiveColor { relative, adjustments })
@@ -421,7 +431,7 @@ fn versioned(d: &[u8]) -> Option<Descriptor> {
 /// (saturation), both integers in -100..=100. Writers omit a key whose value is 0.
 fn parse_vibrance(d: &[u8]) -> Option<Adjustment> {
     let desc = versioned(d)?;
-    let get = |k: &str| desc_num(&desc, k).unwrap_or(0.0).clamp(-100.0, 100.0);
+    let get = |k: &str| ratio(desc_num(&desc, k).unwrap_or(0.0).clamp(-100.0, 100.0));
     Some(Adjustment::Vibrance { vibrance: get("vibrance"), saturation: get("Strt") })
 }
 
@@ -438,8 +448,8 @@ fn parse_color_balance(d: &[u8]) -> Option<Adjustment> {
     Some(Adjustment::ColorBalance { shadows: tone(0)?, midtones: tone(1)?, highlights: tone(2)?, preserve_luminosity: *d.get(18)? != 0 })
 }
 
-/// The default Black & White mix (reds, yellows, greens, cyans, blues, magentas) and tint.
-const BW_DEFAULT: [f32; 6] = [40.0, 60.0, 40.0, 60.0, 20.0, 80.0];
+/// The default Black & White mix (reds, yellows, greens, cyans, blues, magentas; ratios) and tint.
+const BW_DEFAULT: [f32; 6] = [0.4, 0.6, 0.4, 0.6, 0.2, 0.8];
 const BW_KEYS: [&str; 6] = ["Rd  ", "Yllw", "Grn ", "Cyn ", "Bl  ", "Mgnt"];
 const BW_TINT: [f32; 3] = [225.0 / 255.0, 211.0 / 255.0, 179.0 / 255.0];
 
@@ -471,7 +481,7 @@ fn parse_black_white(d: &[u8]) -> Option<Adjustment> {
     let mut weights = BW_DEFAULT;
     for (w, k) in weights.iter_mut().zip(BW_KEYS) {
         if let Some(v) = desc_num(&desc, k) {
-            *w = v.clamp(-200.0, 300.0);
+            *w = ratio(v.clamp(-200.0, 300.0));
         }
     }
     let tint =
@@ -581,8 +591,8 @@ pub fn write(adj: &Adjustment) -> Vec<([u8; 4], Vec<u8>)> {
             v.push(u8::from(*colorize));
             v.push(0);
             for _ in 0..2 {
-                for x in [hue, saturation, lightness] {
-                    v.extend_from_slice(&clamp_i16(*x).to_be_bytes());
+                for x in [*hue, percent(*saturation), percent(*lightness)] {
+                    v.extend_from_slice(&clamp_i16(x).to_be_bytes());
                 }
             }
             // Six hue ranges (reds, yellows, greens, cyans, blues, magentas): range values in
@@ -591,7 +601,7 @@ pub fn write(adj: &Adjustment) -> Vec<([u8; 4], Vec<u8>)> {
                 for x in r.bounds {
                     put16(&mut v, x.rem_euclid(360.0).round() as u16 % 360);
                 }
-                for x in [r.hue, r.saturation, r.lightness] {
+                for x in [r.hue, percent(r.saturation), percent(r.lightness)] {
                     v.extend_from_slice(&clamp_i16(x).to_be_bytes());
                 }
             }
@@ -638,7 +648,7 @@ pub fn write(adj: &Adjustment) -> Vec<([u8; 4], Vec<u8>)> {
             v.extend_from_slice(&[0; 8]);
             for rec in adjustments {
                 for x in rec {
-                    v.extend_from_slice(&clamp_i16(x.clamp(-100.0, 100.0)).to_be_bytes());
+                    v.extend_from_slice(&clamp_i16(percent(*x).clamp(-100.0, 100.0)).to_be_bytes());
                 }
             }
             return vec![(*b"selc", v)];
@@ -692,8 +702,8 @@ pub fn write(adj: &Adjustment) -> Vec<([u8; 4], Vec<u8>)> {
         }
         Adjustment::Vibrance { vibrance, saturation } => {
             let d = Descriptor::new("null")
-                .with("vibrance", Value::Integer(i32::from(clamp_i16(vibrance.clamp(-100.0, 100.0)))))
-                .with("Strt", Value::Integer(i32::from(clamp_i16(saturation.clamp(-100.0, 100.0)))));
+                .with("vibrance", Value::Integer(i32::from(clamp_i16(percent(*vibrance).clamp(-100.0, 100.0)))))
+                .with("Strt", Value::Integer(i32::from(clamp_i16(percent(*saturation).clamp(-100.0, 100.0)))));
             return vec![(*b"vibA", VersionedDescriptor::new(d).to_bytes())];
         }
         Adjustment::ColorBalance { shadows, midtones, highlights, preserve_luminosity } => {
@@ -707,7 +717,7 @@ pub fn write(adj: &Adjustment) -> Vec<([u8; 4], Vec<u8>)> {
         Adjustment::BlackWhite { weights, tint } => {
             let mut d = Descriptor::new("null");
             for (w, k) in weights.iter().zip(BW_KEYS) {
-                d = d.with(k, Value::Integer(i32::from(clamp_i16(w.clamp(-200.0, 300.0)))));
+                d = d.with(k, Value::Integer(i32::from(clamp_i16(percent(*w).clamp(-200.0, 300.0)))));
             }
             let d = d
                 .with("useTint", Value::Boolean(tint.is_some()))
@@ -813,11 +823,11 @@ mod tests {
         rt(Adjustment::Posterize { levels: 4 });
         rt(Adjustment::BrightnessContrast { brightness: 20.0, contrast: -10.0, legacy: false });
         rt(Adjustment::BrightnessContrast { brightness: -150.0, contrast: 100.0, legacy: true });
-        rt(Adjustment::HueSaturation { hue: 30.0, saturation: -20.0, lightness: 5.0, colorize: false, ranges: HueRange::defaults() });
-        rt(Adjustment::HueSaturation { hue: 200.0, saturation: 50.0, lightness: 0.0, colorize: true, ranges: HueRange::defaults() });
+        rt(Adjustment::HueSaturation { hue: 30.0, saturation: -0.2, lightness: 0.05, colorize: false, ranges: HueRange::defaults() });
+        rt(Adjustment::HueSaturation { hue: 200.0, saturation: 0.5, lightness: 0.0, colorize: true, ranges: HueRange::defaults() });
         let mut ranges = HueRange::defaults();
-        ranges[0] = HueRange { hue: 15.0, saturation: -40.0, lightness: 10.0, bounds: [-60.0, -20.0, 10.0, 30.0] };
-        ranges[4].saturation = 25.0;
+        ranges[0] = HueRange { hue: 15.0, saturation: -0.4, lightness: 0.1, bounds: [-60.0, -20.0, 10.0, 30.0] };
+        ranges[4].saturation = 0.25;
         rt(Adjustment::HueSaturation { hue: -10.0, saturation: 0.0, lightness: 0.0, colorize: false, ranges });
         rt(Adjustment::Exposure { exposure: 1.5, offset: -0.01, gamma: 0.9 });
         let lc = |a: u16, b: u16| LevelsChannel {
@@ -861,9 +871,9 @@ mod tests {
             dither: false,
         });
         rt(Adjustment::GradientMap { stops: vec![(0.0, [0.0, 0.0, 0.0]), (1.0, [1.0, 1.0, 1.0])], reverse: false, dither: true });
-        rt(Adjustment::SelectiveColor { relative: true, adjustments: std::array::from_fn(|r| [r as f32 * 10.0 - 40.0, 5.0, -100.0, 100.0]) });
+        rt(Adjustment::SelectiveColor { relative: true, adjustments: std::array::from_fn(|r| [(r as f32 * 10.0 - 40.0) / 100.0, 0.05, -1.0, 1.0]) });
         rt(Adjustment::SelectiveColor { relative: false, adjustments: [[0.0; 4]; 9] });
-        rt(Adjustment::Vibrance { vibrance: 35.0, saturation: -12.0 });
+        rt(Adjustment::Vibrance { vibrance: 0.35, saturation: -0.12 });
         rt(Adjustment::Vibrance { vibrance: 0.0, saturation: 0.0 });
         rt(Adjustment::ColorBalance {
             shadows: [20.0, -10.0, 5.0],
@@ -872,8 +882,8 @@ mod tests {
             preserve_luminosity: true,
         });
         rt(Adjustment::ColorBalance { shadows: [0.0; 3], midtones: [100.0, 0.0, 0.0], highlights: [0.0; 3], preserve_luminosity: false });
-        rt(Adjustment::BlackWhite { weights: [40.0, 60.0, 40.0, 60.0, 20.0, 80.0], tint: None });
-        rt(Adjustment::BlackWhite { weights: [-200.0, 300.0, 0.0, 10.0, 90.0, 30.0], tint: Some([0.9, 0.7, 0.5]) });
+        rt(Adjustment::BlackWhite { weights: [0.4, 0.6, 0.4, 0.6, 0.2, 0.8], tint: None });
+        rt(Adjustment::BlackWhite { weights: [-2.0, 3.0, 0.0, 0.1, 0.9, 0.3], tint: Some([0.9, 0.7, 0.5]) });
         let q = |v: u16| f32::from(v) / 65535.0;
         rt(Adjustment::PhotoFilter { color: [q(60000), q(30000), q(0)], density: 0.25, preserve_luminosity: true });
         rt(Adjustment::PhotoFilter { color: [q(0), q(40000), q(65535)], density: 1.0, preserve_luminosity: false });
@@ -901,8 +911,8 @@ mod tests {
         let a = parse(b"selc", &d, None, Channels::Rgb);
         let Adjustment::SelectiveColor { relative, adjustments } = &a else { panic!("{a:?}") };
         assert!(!relative);
-        assert_eq!(adjustments[0], [10.0, -20.0, 30.0, -40.0]);
-        assert_eq!(adjustments[8], [0.0, 0.0, 0.0, 25.0]);
+        assert_eq!(adjustments[0], [0.1, -0.2, 0.3, -0.4]);
+        assert_eq!(adjustments[8], [0.0, 0.0, 0.0, 0.25]);
         // Written back byte-exact.
         assert_eq!(write(&a)[0].1, d);
     }
@@ -1101,10 +1111,10 @@ mod tests {
     fn vibrance_expected_block() {
         let d = vdesc(Descriptor::new("null").with("vibrance", Value::Integer(-40)).with("Strt", Value::Integer(25)));
         assert_eq!(&d[..4], &[0, 0, 0, 16], "descriptor version 16");
-        assert_eq!(parse(b"vibA", &d, None, Channels::Rgb), Adjustment::Vibrance { vibrance: -40.0, saturation: 25.0 });
+        assert_eq!(parse(b"vibA", &d, None, Channels::Rgb), Adjustment::Vibrance { vibrance: -0.4, saturation: 0.25 });
         // Writers omit zero values.
         let only = vdesc(Descriptor::new("null").with("Strt", Value::Integer(10)));
-        assert_eq!(parse(b"vibA", &only, None, Channels::Rgb), Adjustment::Vibrance { vibrance: 0.0, saturation: 10.0 });
+        assert_eq!(parse(b"vibA", &only, None, Channels::Rgb), Adjustment::Vibrance { vibrance: 0.0, saturation: 0.1 });
         // Other descriptor versions are rejected (kept raw).
         let mut v = d.clone();
         v[3] = 17;
@@ -1125,7 +1135,7 @@ mod tests {
                 .with("bwPresetKind", Value::Integer(1)),
         );
         let a = parse(b"blwh", &d, None, Channels::Rgb);
-        assert_eq!(a, Adjustment::BlackWhite { weights: [10.0, 20.0, 30.0, 40.0, 50.0, 60.0], tint: Some([1.0, 0.5, 0.0]) });
+        assert_eq!(a, Adjustment::BlackWhite { weights: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], tint: Some([1.0, 0.5, 0.0]) });
         // useTint off: no tint, even with a stored colour.
         let off = vdesc(desc.with("useTint", Value::Boolean(false)).with("tintColor", Value::Descriptor(tint)));
         assert!(matches!(parse(b"blwh", &off, None, Channels::Rgb), Adjustment::BlackWhite { tint: None, .. }));

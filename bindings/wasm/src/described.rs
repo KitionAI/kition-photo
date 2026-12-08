@@ -162,10 +162,10 @@ fn describe(id: &str) -> &'static str {
             "Color Balance on the active pixel layer (inside the selection), destructively: shifts colors per tone range: `shadows`/`midtones`/`highlights` each [cyan-red, magenta-green, yellow-blue] in −100–100; for correcting a color cast. Use layer.newAdjustmentLayer.colorBalance to keep it editable."
         }
         "layer.newAdjustmentLayer.blackWhite" => {
-            "Adds an editable Black & White adjustment layer above the active layer, which converts to grayscale, setting how light each color range becomes (`reds` … `magentas`, −200–300 %); optional `tint`; more control than desaturate; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
+            "Adds an editable Black & White adjustment layer above the active layer, which converts to grayscale, setting how light each color range becomes (`reds` … `magentas`, ratios −2–3, 1 is 100 %); optional `tint`; more control than desaturate; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
         }
         "image.adjustments.blackWhite" => {
-            "Black & White on the active pixel layer (inside the selection), destructively: converts to grayscale, setting how light each color range becomes (`reds` … `magentas`, −200–300 %); optional `tint`; more control than desaturate. Use layer.newAdjustmentLayer.blackWhite to keep it editable."
+            "Black & White on the active pixel layer (inside the selection), destructively: converts to grayscale, setting how light each color range becomes (`reds` … `magentas`, ratios −2–3, 1 is 100 %); optional `tint`; more control than desaturate. Use layer.newAdjustmentLayer.blackWhite to keep it editable."
         }
         "layer.newAdjustmentLayer.photoFilter" => {
             "Adds an editable Photo Filter adjustment layer above the active layer, which tints like a lens filter (`filter` preset or `color`) at `density` %; warming or cooling; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
@@ -204,10 +204,10 @@ fn describe(id: &str) -> &'static str {
             "Gradient Map on the active pixel layer (inside the selection), destructively: maps luminance onto a gradient of `stops` [[location 0–1, colour object], …] (shadows get the first color, highlights the last). Use layer.newAdjustmentLayer.gradientMap to keep it editable."
         }
         "layer.newAdjustmentLayer.selectiveColor" => {
-            "Adds an editable Selective Color adjustment layer above the active layer, which adds or removes cyan, magenta, yellow and black (−100–100 %) per color range (`reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`, `whites`, `neutrals`, `blacks`, each [c, m, y, k]; or one range named by `colors` with `cyan` … `black`), relative or absolute; for print-style color tweaks; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
+            "Adds an editable Selective Color adjustment layer above the active layer, which adds or removes cyan, magenta, yellow and black (ratios −1–1) per color range (`reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`, `whites`, `neutrals`, `blacks`, each [c, m, y, k]; or one range named by `colors` with `cyan` … `black`), relative or absolute; for print-style color tweaks; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
         }
         "image.adjustments.selectiveColor" => {
-            "Selective Color on the active pixel layer (inside the selection), destructively: adds or removes cyan, magenta, yellow and black (−100–100 %) per color range (`reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`, `whites`, `neutrals`, `blacks`, each [c, m, y, k]; or one range named by `colors` with `cyan` … `black`), relative or absolute; for print-style color tweaks. Use layer.newAdjustmentLayer.selectiveColor to keep it editable."
+            "Selective Color on the active pixel layer (inside the selection), destructively: adds or removes cyan, magenta, yellow and black (ratios −1–1) per color range (`reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`, `whites`, `neutrals`, `blacks`, each [c, m, y, k]; or one range named by `colors` with `cyan` … `black`), relative or absolute; for print-style color tweaks. Use layer.newAdjustmentLayer.selectiveColor to keep it editable."
         }
         "layer.newAdjustmentLayer.colorLookup" => {
             "Adds a Color Lookup adjustment layer above the active layer (optionally masked by a path), which stays editable with `layer.setAdjustment`; answers its id."

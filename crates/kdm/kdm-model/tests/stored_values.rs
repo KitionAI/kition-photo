@@ -500,9 +500,9 @@ fn every_feature() -> Document {
         },
         Adjustment::Curves { master: line(), per_channel: [line(), line(), line()], space: ToneSpace::Lab, black: line() },
         Adjustment::Exposure { exposure: 0.5, offset: 0.01, gamma: 1.1 },
-        Adjustment::Vibrance { vibrance: 10.0, saturation: -5.0 },
+        Adjustment::Vibrance { vibrance: 0.1, saturation: -0.05 },
         Adjustment::ColorBalance { shadows: [1.0, 2.0, 3.0], midtones: [0.0; 3], highlights: [-1.0, 0.0, 1.0], preserve_luminosity: true },
-        Adjustment::BlackWhite { weights: [40.0, 60.0, 40.0, 60.0, 20.0, 80.0], tint: Some([0.9, 0.8, 0.6]) },
+        Adjustment::BlackWhite { weights: [0.4, 0.6, 0.4, 0.6, 0.2, 0.8], tint: Some([0.9, 0.8, 0.6]) },
         Adjustment::PhotoFilter { color: [1.0, 0.5, 0.0], density: 0.25, preserve_luminosity: true },
         Adjustment::ChannelMixer { matrix: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.1]], monochrome: false },
         Adjustment::ColorLookup { name: "Warm".into(), lut: Some(Arc::new(vec![0.5; 24])), size: 2, tetrahedral: true, dither: true },
@@ -510,7 +510,7 @@ fn every_feature() -> Document {
         Adjustment::Posterize { levels: 4 },
         Adjustment::Threshold { level: 0.5 },
         Adjustment::GradientMap { stops: vec![(0.0, [0.0, 0.0, 0.0]), (1.0, [1.0, 0.9, 0.8])], reverse: true, dither: true },
-        Adjustment::SelectiveColor { relative: true, adjustments: [[0.0, 5.0, -5.0, 0.0]; 9] },
+        Adjustment::SelectiveColor { relative: true, adjustments: [[0.0, 0.05, -0.05, 0.0]; 9] },
     ];
     for (index, adjustment) in adjustments.into_iter().enumerate() {
         doc.layers.push(Layer::new(format!("Adjustment {index}"), LayerContent::Adjustment(adjustment)));

@@ -3,6 +3,7 @@ import { RGB_IDENTITY, SLIDER_GRADIENTS, Segmented, useKitEditor, type CurvePoin
 import { DialogFrame } from './DialogFrame'
 import { CheckRow, ChoiceRow, SliderRow } from './controls'
 import { dialogTitle } from './labels'
+import { storedRatio } from '../percent'
 import { curvesParams, LEVELS_IDENTITY, levelsParams, type Levels, type RgbChannel } from './levels'
 import { CurvesEditor, LevelsEditor, type Histograms } from './ToneEditors'
 
@@ -70,13 +71,16 @@ type HueSat = { master: Hsl; ranges: Record<HueRange, Hsl>; colorize: boolean; t
 const ZERO: Hsl = { hue: 0, saturation: 0, lightness: 0 }
 const hueSatInitial = (): HueSat => ({ master: ZERO, ranges: Object.fromEntries(HUE_RANGES.map(([range]) => [range, ZERO])) as Record<HueRange, Hsl>, colorize: false, tint: { hue: 0, saturation: 25, lightness: 0 } })
 
+/** The engine's form of slider values: hue in degrees, saturation and lightness as ratios (the sliders show percent). */
+const engineHsl = (values: Hsl) => ({ hue: values.hue, saturation: storedRatio(values.saturation), lightness: storedRatio(values.lightness) })
+
 /** Hue/Saturation's parameters: the master values (or Colorize's), and each range that moves. */
 export function hueSatParams(state: HueSat): Record<string, unknown> {
-  if (state.colorize) return { colorize: true, ...state.tint }
-  const params: Record<string, unknown> = { colorize: false, ...state.master }
+  if (state.colorize) return { colorize: true, ...engineHsl(state.tint) }
+  const params: Record<string, unknown> = { colorize: false, ...engineHsl(state.master) }
   for (const [range] of HUE_RANGES) {
     const values = state.ranges[range]
-    if (values.hue || values.saturation || values.lightness) params[range] = { ...values }
+    if (values.hue || values.saturation || values.lightness) params[range] = engineHsl(values)
   }
   return params
 }

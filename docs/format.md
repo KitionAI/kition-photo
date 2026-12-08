@@ -124,10 +124,14 @@ records and sliders in the order its description gives.
 ## Units
 
 The `KitModel` M29 units where they apply: a type size, leading, baseline shift, indent and
-paragraph spacing are in points (the members ending in `Pt`); an opacity, a fill opacity, a mask's
-density, a colour's components and alpha, an effect's spread, choke, noise, jitter and range, a
-gradient's stop positions and scale, a type run's horizontal and vertical scale, auto leading (a
-multiple of the size) and a curve's points are fractions, 1 being 100%. The kit's own units:
+paragraph spacing are in points; an opacity, a fill opacity, a mask's density, a colour's
+components and alpha, an effect's spread, choke, noise, jitter and range, a gradient's stop
+positions, opacity stops, scale and centre offset, a type run's horizontal and vertical scale, auto
+leading (a multiple of the size), a curve's points, and the amounts of the colour adjustments
+(Hue/Saturation's saturation and lightness and its ranges', Vibrance, Black & White's weights,
+Selective Color's inks; signed ones from -1 to 1) and a warp's bend and distortions are fractions,
+1 being 100%. The `.psd` stores the adjustments and the warps in percent and its codec converts.
+The kit's own units:
 
 - **Pixels of the image**, this kit's domain unit: the canvas, a tile, a guide, a path's knots, a
   transform's translation, a text box, an artboard, a slice, a live shape, a warp's box and mesh,
@@ -137,10 +141,9 @@ multiple of the size) and a curve's points are fractions, 1 being 100%. The kit'
   clone source's rotation. The `.psd` stores them counter-clockwise and its codec converts; the
   editor's dials show them counter-clockwise, so the default light reads 120°. An altitude is in
   degrees above the image; a hue in degrees.
-- **The adjustments' and the warps' own scales**, as their commands and the `.psd` give them, for
-  the parameters of a named operation that are not ratios of the image: brightness (-150 to 150),
-  contrast, saturation, lightness, vibrance, colour balance, Black & White weights, selective
-  colour and a warp's bend and distortions, in percent; exposure in stops; a gamma as a factor.
+- **The adjustments' own scales**, as their commands and the `.psd` give them, for the
+  parameters of a named operation that are not shares of a whole: brightness (-150 to 150),
+  contrast and colour balance in percent; exposure in stops; a gamma as a factor.
 - **The 8-bit levels**, 0 to 255: Blend If's sliders, an indexed image's colour table and a
   slice's background (`[alpha, red, green, blue]`), the scales those are defined in.
 - **1/1000 em** for tracking and manual kerning (`tracking`, `kern`), as every font metric.

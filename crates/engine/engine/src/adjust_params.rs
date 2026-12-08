@@ -9,7 +9,7 @@
 //! Units: Levels and Curves in 0–255 levels; percentages for the rest (as in the dialogs);
 //! colours as `kdm.Color` objects (`{"rgb": "#RRGGBB"}`).
 
-use kition_photo_color::ColorMode;
+use kition_photo_color::{ColorMode, short};
 use kition_photo_doc::Adjustment;
 use kition_photo_doc::adjust::{CurvePoint, HueRange, LevelsChannel, ToneSpace};
 use serde_json::{Map, Value, json};
@@ -19,8 +19,8 @@ use crate::{EngineError, Result};
 /// Hue/Saturation and Black & White colour-range keys (storage order).
 pub const HUE_RANGES: [&str; 6] = ["reds", "yellows", "greens", "cyans", "blues", "magentas"];
 
-/// Black & White default weights (percent) for [`HUE_RANGES`].
-pub const BW_DEFAULTS: [f32; 6] = [40.0, 60.0, 40.0, 60.0, 20.0, 80.0];
+/// Black & White default weights (ratios, 1 is 100%) for [`HUE_RANGES`].
+pub const BW_DEFAULTS: [f32; 6] = [0.4, 0.6, 0.4, 0.6, 0.2, 0.8];
 
 /// Photo Filter presets `(id, label, colour)`: common photographic filter colours.
 pub const PHOTO_FILTERS: &[(&str, &str, [u8; 3])] = &[
@@ -119,7 +119,7 @@ pub fn from_params(kind: &str, p: &Value, base: Option<&Adjustment>, mode: Color
                 Some(Adjustment::Vibrance { vibrance, saturation }) => (*vibrance, *saturation),
                 _ => (0.0, 0.0),
             };
-            Adjustment::Vibrance { vibrance: r.num("vibrance", v, -100.0, 100.0)?, saturation: r.num("saturation", s, -100.0, 100.0)? }
+            Adjustment::Vibrance { vibrance: r.num("vibrance", v, -1.0, 1.0)?, saturation: r.num("saturation", s, -1.0, 1.0)? }
         }
         "hueSaturation" => hue_saturation(&r, base)?,
         "levels" => levels(&r, base, mode)?,
@@ -149,7 +149,7 @@ pub fn from_params(kind: &str, p: &Value, base: Option<&Adjustment>, mode: Color
                 _ => (BW_DEFAULTS, None),
             };
             for (i, key) in HUE_RANGES.iter().enumerate() {
-                weights[i] = r.num(key, weights[i], -200.0, 300.0)?;
+                weights[i] = r.num(key, weights[i], -2.0, 3.0)?;
             }
             // The default tint colour is a light sepia.
             let color = r.color("tintColor", tint0.unwrap_or([0.882, 0.827, 0.702]))?;
@@ -221,11 +221,11 @@ pub fn to_params(adj: &Adjustment) -> Value {
         Adjustment::Threshold { level } => json!({"level": (level * 255.0).round()}),
         Adjustment::Posterize { levels } => json!({"levels": levels}),
         Adjustment::Exposure { exposure, offset, gamma } => json!({"exposure": exposure, "offset": offset, "gamma": gamma}),
-        Adjustment::Vibrance { vibrance, saturation } => json!({"vibrance": vibrance, "saturation": saturation}),
+        Adjustment::Vibrance { vibrance, saturation } => json!({"vibrance": short(*vibrance), "saturation": short(*saturation)}),
         Adjustment::HueSaturation { hue, saturation, lightness, colorize, ranges } => {
-            let mut v = json!({"hue": hue, "saturation": saturation, "lightness": lightness, "colorize": colorize});
+            let mut v = json!({"hue": hue, "saturation": short(*saturation), "lightness": short(*lightness), "colorize": colorize});
             for (key, r) in HUE_RANGES.iter().zip(ranges.iter()) {
-                v[*key] = json!({"hue": r.hue, "saturation": r.saturation, "lightness": r.lightness, "range": r.bounds});
+                v[*key] = json!({"hue": r.hue, "saturation": short(r.saturation), "lightness": short(r.lightness), "range": r.bounds});
             }
             v
         }
@@ -258,7 +258,7 @@ pub fn to_params(adj: &Adjustment) -> Value {
         Adjustment::BlackWhite { weights, tint } => {
             let mut v = json!({"tint": tint.is_some(), "tintColor": hex(tint.unwrap_or([0.882, 0.827, 0.702]))});
             for (key, w) in HUE_RANGES.iter().zip(weights.iter()) {
-                v[*key] = json!(w);
+                v[*key] = json!(short(*w));
             }
             v
         }
@@ -279,7 +279,7 @@ pub fn to_params(adj: &Adjustment) -> Value {
         Adjustment::SelectiveColor { relative, adjustments } => {
             let mut v = json!({"method": if *relative { "relative" } else { "absolute" }});
             for (i, key) in crate::adjust_cmds::RANGES.iter().enumerate() {
-                v[*key] = json!(adjustments[i]);
+                v[*key] = json!(adjustments[i].map(short));
             }
             v
         }
@@ -383,13 +383,13 @@ fn hue_saturation(r: &Reader<'_>, base: Option<&Adjustment>) -> Result<Adjustmen
     let colorize = r.boolean("colorize", c)?;
     // Colorize hue is 0..360, a shift is -180..180.
     let hue = if colorize { r.num("hue", h.rem_euclid(360.0), 0.0, 360.0)? } else { r.num("hue", h, -180.0, 180.0)? };
-    let (saturation, lightness) = (r.num("saturation", s, if colorize { 0.0 } else { -100.0 }, 100.0)?, r.num("lightness", l, -100.0, 100.0)?);
+    let (saturation, lightness) = (r.num("saturation", s, if colorize { 0.0 } else { -1.0 }, 1.0)?, r.num("lightness", l, -1.0, 1.0)?);
     for (i, key) in HUE_RANGES.iter().enumerate() {
         let Some(o) = r.object(key)? else { continue };
         let Some(range) = ranges.get_mut(i) else { continue };
         range.hue = o.num("hue", range.hue, -180.0, 180.0)?;
-        range.saturation = o.num("saturation", range.saturation, -100.0, 100.0)?;
-        range.lightness = o.num("lightness", range.lightness, -100.0, 100.0)?;
+        range.saturation = o.num("saturation", range.saturation, -1.0, 1.0)?;
+        range.lightness = o.num("lightness", range.lightness, -1.0, 1.0)?;
         if let Some(b) = o.numbers("range", 4)? {
             // Keep the four sliders ordered and within one turn of the first.
             range.bounds = HueRange::canonical_bounds([b[0], b[1], b[2], b[3]]);
@@ -829,18 +829,20 @@ mod tests {
             "threshold" => json!({"level": 100}),
             "posterize" => json!({"levels": 7}),
             "exposure" => json!({"exposure": 1.5, "offset": 0.1, "gamma": 1.4}),
-            "vibrance" => json!({"vibrance": 30, "saturation": -20}),
+            "vibrance" => json!({"vibrance": 0.3, "saturation": -0.2}),
             "hueSaturation" => {
-                json!({"hue": 25, "saturation": -20, "lightness": 10, "reds": {"hue": 10, "saturation": -30, "lightness": 5, "range": [300, 340, 20, 50]}})
+                json!({"hue": 25, "saturation": -0.2, "lightness": 0.1, "reds": {"hue": 10, "saturation": -0.3, "lightness": 0.05, "range": [300, 340, 20, 50]}})
             }
             "levels" => json!({"inBlack": 10, "inWhite": 240, "outBlack": 5, "outWhite": 250, "gamma": 1.2, "red": {"inBlack": 3, "gamma": 0.8}}),
             "curves" => json!({"points": [[0, 0], [128, 150], [255, 255]], "blue": [[0, 20], [255, 235]]}),
             "colorBalance" => json!({"shadows": [10, -5, 0], "midtones": [0, 20, -30], "highlights": [5, 5, 5], "preserveLuminosity": false}),
-            "blackWhite" => json!({"reds": 120, "blues": -40, "tint": true, "tintColor": {"rgb": "#d0a070"}}),
+            "blackWhite" => json!({"reds": 1.2, "blues": -0.4, "tint": true, "tintColor": {"rgb": "#d0a070"}}),
             "photoFilter" => json!({"color": {"rgb": "#3366cc"}, "density": 40, "preserveLuminosity": false}),
             "channelMixer" => json!({"red": [80, 30, -10, 5], "blue": [0, 10, 90, 0]}),
-            "gradientMap" => json!({"stops": [[0, {"rgb": "#000000"}], [0.5, {"rgb": "#ff0000"}], [1, [1, 1, 1]]], "reverse": true, "dither": true}),
-            "selectiveColor" => json!({"method": "absolute", "reds": [10, 0, -20, 5]}),
+            "gradientMap" => {
+                json!({"stops": [[0, {"rgb": "#000000"}], [0.5, {"rgb": "#ff0000"}], [1, {"rgb": "#ffffff"}]], "reverse": true, "dither": true})
+            }
+            "selectiveColor" => json!({"method": "absolute", "reds": [0.1, 0, -0.2, 0.05]}),
             _ => json!({}),
         }
     }
@@ -873,8 +875,8 @@ mod tests {
         assert!(matches!(a, Adjustment::ChannelMixer { matrix, monochrome: true } if matrix[0] == [0.4, 0.4, 0.2, 0.0]));
         let a = from_params("photoFilter", &json!({"filter": "cooling80", "density": 60}), None, ColorMode::Rgb).unwrap();
         assert!(matches!(a, Adjustment::PhotoFilter { color, density, .. } if color[2] == 1.0 && (density - 0.6).abs() < 1e-6));
-        let a = from_params("blackWhite", &json!({"reds": 120, "tint": true}), None, ColorMode::Rgb).unwrap();
-        assert!(matches!(a, Adjustment::BlackWhite { weights, tint: Some(_) } if weights[0] == 120.0 && weights[1] == 60.0));
+        let a = from_params("blackWhite", &json!({"reds": 1.2, "tint": true}), None, ColorMode::Rgb).unwrap();
+        assert!(matches!(a, Adjustment::BlackWhite { weights, tint: Some(_) } if weights[0] == 1.2 && weights[1] == 0.6));
         let a = from_params("hueSaturation", &json!({"blues": {"hue": 40}}), None, ColorMode::Rgb).unwrap();
         assert!(matches!(&a, Adjustment::HueSaturation { ranges, .. } if ranges[4].hue == 40.0 && ranges[0].is_neutral()));
         let a =
@@ -921,7 +923,7 @@ mod tests {
         }
         // Out-of-range numbers clamp.
         let a = from_params("hueSaturation", &json!({"hue": 1e9, "saturation": -1e9}), None, ColorMode::Rgb).unwrap();
-        assert!(matches!(a, Adjustment::HueSaturation { hue: 180.0, saturation: -100.0, .. }));
+        assert!(matches!(a, Adjustment::HueSaturation { hue: 180.0, saturation: -1.0, .. }));
         let a = from_params("levels", &json!({"inBlack": 250, "inWhite": 10}), None, ColorMode::Rgb).unwrap();
         assert!(matches!(a, Adjustment::Levels { master, .. } if master.in_white > master.in_black));
     }

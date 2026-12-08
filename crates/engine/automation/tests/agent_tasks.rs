@@ -93,7 +93,7 @@ fn agent_completes_ten_scripted_tasks() {
     tool(&mut c, "doc.open", json!({"path": png}));
     let before = pixel(&mut c, 16, 24);
     run(&mut c, "layer.newAdjustmentLayer.curves", json!({"points": [[0, 0], [128, 200], [255, 255]]}));
-    run(&mut c, "layer.newAdjustmentLayer.vibrance", json!({"vibrance": 40, "saturation": 0}));
+    run(&mut c, "layer.newAdjustmentLayer.vibrance", json!({"vibrance": 0.4, "saturation": 0}));
     let after = pixel(&mut c, 16, 24);
     assert!(after[1] > before[1] + 0.05, "task 2: curves should brighten green {before:?} -> {after:?}");
     let doc = inspect(&mut c);

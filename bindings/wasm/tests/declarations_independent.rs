@@ -2628,38 +2628,38 @@ const ROWS: &[Row] = &[
     // image.adjustments.vibrance: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.vibrance",
-        r##"{"vibrance": 30}"##,
+        r##"{"vibrance": 0.3}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.vibrance",
-        r##"{"vibrance": 30, "target": "mask"}"##,
+        r##"{"vibrance": 0.3, "target": "mask"}"##,
         "active,area",
         &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.vibrance",
-        r##"{"vibrance": 30, "target": {"channel": 0}}"##,
+        r##"{"vibrance": 0.3, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.hueSaturation: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.hueSaturation",
-        r##"{"hue": 20, "saturation": 10}"##,
+        r##"{"hue": 20, "saturation": 0.1}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.hueSaturation",
-        r##"{"hue": 20, "saturation": 10, "target": "mask"}"##,
+        r##"{"hue": 20, "saturation": 0.1, "target": "mask"}"##,
         "active,area",
         &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.hueSaturation",
-        r##"{"hue": 20, "saturation": 10, "target": {"channel": 0}}"##,
+        r##"{"hue": 20, "saturation": 0.1, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
@@ -2685,19 +2685,19 @@ const ROWS: &[Row] = &[
     // image.adjustments.blackWhite: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.blackWhite",
-        r##"{"reds": 40, "tint": true}"##,
+        r##"{"reds": 0.4, "tint": true}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.blackWhite",
-        r##"{"reds": 40, "tint": true, "target": "mask"}"##,
+        r##"{"reds": 0.4, "tint": true, "target": "mask"}"##,
         "active,area",
         &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.blackWhite",
-        r##"{"reds": 40, "tint": true, "target": {"channel": 0}}"##,
+        r##"{"reds": 0.4, "tint": true, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
@@ -2818,19 +2818,19 @@ const ROWS: &[Row] = &[
     // image.adjustments.selectiveColor: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.selectiveColor",
-        r##"{"colors": "reds", "cyan": 10}"##,
+        r##"{"colors": "reds", "cyan": 0.1}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.selectiveColor",
-        r##"{"colors": "reds", "cyan": 10, "target": "mask"}"##,
+        r##"{"colors": "reds", "cyan": 0.1, "target": "mask"}"##,
         "active,area",
         &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.selectiveColor",
-        r##"{"colors": "reds", "cyan": 10, "target": {"channel": 0}}"##,
+        r##"{"colors": "reds", "cyan": 0.1, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
@@ -3388,21 +3388,21 @@ const ROWS: &[Row] = &[
     ),
     // layer.newAdjustmentLayer.vibrance: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
-    r("layer.newAdjustmentLayer.vibrance", r##"{"vibrance": 30}"##, "active,area", &[("$P", "clipped,kind", true)]),
+    r("layer.newAdjustmentLayer.vibrance", r##"{"vibrance": 0.3}"##, "active,area", &[("$P", "clipped,kind", true)]),
     // was held less: editor:area; $P not held
     r(
         "layer.newAdjustmentLayer.vibrance",
-        r##"{"vibrance": 30, "path": "Path 1"}"##,
+        r##"{"vibrance": 0.3, "path": "Path 1"}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newAdjustmentLayer.hueSaturation: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
-    r("layer.newAdjustmentLayer.hueSaturation", r##"{"hue": 40, "saturation": 20}"##, "active,area", &[("$P", "clipped,kind", true)]),
+    r("layer.newAdjustmentLayer.hueSaturation", r##"{"hue": 40, "saturation": 0.2}"##, "active,area", &[("$P", "clipped,kind", true)]),
     // was held less: editor:area; $P not held
     r(
         "layer.newAdjustmentLayer.hueSaturation",
-        r##"{"hue": 40, "saturation": 20, "path": "Path 1"}"##,
+        r##"{"hue": 40, "saturation": 0.2, "path": "Path 1"}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
@@ -3418,11 +3418,11 @@ const ROWS: &[Row] = &[
     ),
     // layer.newAdjustmentLayer.blackWhite: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
-    r("layer.newAdjustmentLayer.blackWhite", r##"{"reds": 40, "tint": true}"##, "active,area", &[("$P", "clipped,kind", true)]),
+    r("layer.newAdjustmentLayer.blackWhite", r##"{"reds": 0.4, "tint": true}"##, "active,area", &[("$P", "clipped,kind", true)]),
     // was held less: $P not held
     r(
         "layer.newAdjustmentLayer.blackWhite",
-        r##"{"reds": 40, "tint": true, "path": "Path 1"}"##,
+        r##"{"reds": 0.4, "tint": true, "path": "Path 1"}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
@@ -3493,11 +3493,11 @@ const ROWS: &[Row] = &[
     ),
     // layer.newAdjustmentLayer.selectiveColor: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
-    r("layer.newAdjustmentLayer.selectiveColor", r##"{"colors": "reds", "cyan": 10}"##, "active,area", &[("$P", "clipped,kind", true)]),
+    r("layer.newAdjustmentLayer.selectiveColor", r##"{"colors": "reds", "cyan": 0.1}"##, "active,area", &[("$P", "clipped,kind", true)]),
     // was held less: editor:area; $P not held
     r(
         "layer.newAdjustmentLayer.selectiveColor",
-        r##"{"colors": "reds", "cyan": 10, "path": "Path 1"}"##,
+        r##"{"colors": "reds", "cyan": 0.1, "path": "Path 1"}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),

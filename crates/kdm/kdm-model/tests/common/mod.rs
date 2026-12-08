@@ -78,8 +78,8 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
         "Hue/Sat",
         LayerContent::Adjustment(Adjustment::HueSaturation {
             hue: 30.0,
-            saturation: -10.0,
-            lightness: 5.0,
+            saturation: -0.1,
+            lightness: 0.05,
             colorize: false,
             ranges: kition_photo_doc::adjust::HueRange::defaults(),
         }),

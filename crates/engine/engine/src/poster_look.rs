@@ -19,6 +19,7 @@ struct Grade {
     tone: [u8; 5],
     // Cyan/red, magenta/green and yellow/blue in shadows, midtones and highlights.
     balance: Option<[[i8; 3]; 3]>,
+    /// Vibrance and saturation in whole percent (the Vibrance adjustment stores them as ratios).
     vibrance: i8,
     saturation: i8,
     vignette_ev: f32,
@@ -150,9 +151,10 @@ impl Grade {
                 let [shadows, midtones, highlights] = tones.map(|row| row.map(f32::from));
                 Adjustment::ColorBalance { shadows, midtones, highlights, preserve_luminosity: true }
             }
-            None => Adjustment::BlackWhite { weights: [52.0, 68.0, 46.0, 50.0, 30.0, 65.0], tint: None },
+            None => Adjustment::BlackWhite { weights: [0.52, 0.68, 0.46, 0.5, 0.3, 0.65], tint: None },
         };
-        let chroma = self.balance.map(|_| Adjustment::Vibrance { vibrance: self.vibrance.into(), saturation: self.saturation.into() });
+        let chroma =
+            self.balance.map(|_| Adjustment::Vibrance { vibrance: f32::from(self.vibrance) / 100.0, saturation: f32::from(self.saturation) / 100.0 });
         let adjustments =
             [Some(curve), Some(color), chroma, Some(exposure(self.vignette_ev)), (self.grain_ev > 0.0).then(|| exposure(self.grain_ev))];
         let children = group.children_mut().ok_or_else(|| bad("the look must be a layer group"))?;
