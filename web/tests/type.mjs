@@ -340,7 +340,8 @@ try {
     await command('Enter')
     await until(async () => !(await editing()), 30)
     await settle()
-    const box = (await info(layer)).shape.Box
+    const shape = (await info(layer)).shape
+    const box = shape?.kind === 'box' ? shape : undefined
     widened = widened && box?.width > 600
     step('a dragged box wraps its text and its handle resizes it while editing, in one step', opened && wrapped && widened && (await typeLayers()).length === count + 1 && (await history()) === before + 1, JSON.stringify({ opened, wrapped, narrowLines, widened, box, history: (await history()) - before }))
   }

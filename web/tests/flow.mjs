@@ -1023,7 +1023,7 @@ try {
   await setTypeField('paragraph-spaceAfter', 6)
   const paragraphed = await until(async () => {
     const style = (await typeInfo(styledLayer.id)).paragraphs[0].style
-    return style.align === 'Center' && style.spaceAfter === 6
+    return style.align === 'center' && style.spaceAfter === 6
   }, 40)
   step('Paragraph sets alignment and space after on a type layer', paragraphed, JSON.stringify((await typeInfo(styledLayer.id)).paragraphs[0].style))
   // Without a type layer, upstream's hint shows: the Type tool's own options (font, style, size,

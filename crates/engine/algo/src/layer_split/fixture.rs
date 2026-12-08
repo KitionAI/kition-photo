@@ -38,7 +38,7 @@ pub fn scene(w: usize, h: usize) -> Scene {
         let (fx, fy) = (x as f32 / wf, y as f32 / hf);
         if y < roof[x] {
             let t = fy / 0.36;
-            let cloud = ((fx * 9.0 + fy * 4.0).sin() * (fx * 5.0 - fy * 11.0).cos()).max(0.0).powi(2) * 0.18;
+            let cloud = (libm::sinf(fx * 9.0 + fy * 4.0) * libm::cosf(fx * 5.0 - fy * 11.0)).max(0.0).powi(2) * 0.18;
             return [0.15 + 0.08 * t + cloud, 0.19 + 0.08 * t + cloud, 0.27 + 0.07 * t + cloud];
         }
         if y < ground {
@@ -60,7 +60,7 @@ pub fn scene(w: usize, h: usize) -> Scene {
             return [0.36 + glow, 0.26 + glow * 0.6, 0.21 + glow * 0.2];
         }
         let t = (y - ground) as f32 / (h - ground) as f32;
-        let wave = ((fx * 23.0).sin() * 0.5 + 0.5) * 0.05;
+        let wave = (libm::sinf(fx * 23.0) * 0.5 + 0.5) * 0.05;
         [0.30 * (1.0 - t) + 0.06 + wave, 0.13 * (1.0 - t) + 0.04 + wave * 0.5, 0.05 + 0.02 * (1.0 - t)]
     };
     let background = RgbImage::from_fn(w, h, background_at);
@@ -68,7 +68,7 @@ pub fn scene(w: usize, h: usize) -> Scene {
     let (cx, head_y, head_r) = (0.5 * wf, 0.44 * hf, 0.055 * wf.min(hf));
     let (coat_top, coat_bot, coat_w) = (0.5 * hf, 0.88 * hf, 0.15 * wf);
     let inside = |x: f32, y: f32, grow: f32| -> bool {
-        let head = (x - cx).hypot(y - head_y) <= head_r + grow;
+        let head = libm::hypotf(x - cx, y - head_y) <= head_r + grow;
         let t = ((y - coat_top) / (coat_bot - coat_top)).clamp(0.0, 1.0);
         let half = coat_w * (0.6 + 0.4 * t) + grow;
         let coat = y >= coat_top - grow && y <= coat_bot + grow && (x - cx).abs() <= half;
@@ -89,7 +89,7 @@ pub fn scene(w: usize, h: usize) -> Scene {
             rect = rect.union(&Rect::new(x as i32, y as i32, x as i32 + 1, y as i32 + 1));
             img.px[i] = if !inside(px, py, 0.0) {
                 OUTLINE
-            } else if (px - cx).hypot(py - head_y) <= head_r {
+            } else if libm::hypotf(px - cx, py - head_y) <= head_r {
                 if px > cx + head_r * 0.2 { [0.70, 0.55, 0.42] } else { [0.92, 0.78, 0.62] }
             } else if px > cx + coat_w * 0.25 {
                 [0.62, 0.55, 0.56]

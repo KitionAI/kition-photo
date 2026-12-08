@@ -328,7 +328,7 @@ fn straight_edges(img: &RgbImage, top: &[usize], bottom: Option<&[usize]>, hole:
             }
             let gx = l[y * w + x + 1] - l[y * w + x - 1];
             let gy = l[(y + 1) * w + x] - l[(y - 1) * w + x];
-            let m = gx.hypot(gy);
+            let m = libm::hypotf(gx, gy);
             if m < 0.08 {
                 continue;
             }

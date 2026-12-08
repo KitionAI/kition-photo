@@ -78,13 +78,13 @@ pub fn matte(img: &RgbImage, hint: &Hint) -> Option<Matte> {
         }
     }
     // Points: discs of hard labels (a little under 2% of the box's diagonal).
-    let radius = ((rect.width() as f32).hypot(rect.height() as f32) * 0.018 / step as f32).max(1.0);
+    let radius = (libm::hypotf(rect.width() as f32, rect.height() as f32) * 0.018 / step as f32).max(1.0);
     let mut stamp = |pts: &[(i32, i32)], label: u8| {
         for &(px, py) in pts {
             let (lx, ly) = ((px - window.x0) as f32 / step as f32, (py - window.y0) as f32 / step as f32);
             for y in 0..lh {
                 for x in 0..lw {
-                    if (x as f32 + 0.5 - lx).hypot(y as f32 + 0.5 - ly) <= radius {
+                    if libm::hypotf(x as f32 + 0.5 - lx, y as f32 + 0.5 - ly) <= radius {
                         trimap[y * lw + x] = label;
                     }
                 }
@@ -122,7 +122,7 @@ pub fn matte(img: &RgbImage, hint: &Hint) -> Option<Matte> {
         let r = (radius * step as f32) as i32;
         for y in (py - r).max(window.y0)..(py + r + 1).min(window.y1) {
             for x in (px - r).max(window.x0)..(px + r + 1).min(window.x1) {
-                if ((x - px) as f32).hypot((y - py) as f32) <= r as f32 {
+                if libm::hypotf((x - px) as f32, (y - py) as f32) <= r as f32 {
                     m[((y - window.y0) as usize) * ww + (x - window.x0) as usize] = false;
                 }
             }

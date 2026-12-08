@@ -127,14 +127,14 @@ pub fn saliency(img: &super::RgbImage) -> Vec<f32> {
         dijkstra(p, &adj, &dapp, &mut geo);
         let (mut area, mut len) = (0.0f32, 0.0f32);
         for q in 0..n {
-            let s = (-geo[q] * geo[q] / (2.0 * SIGMA_CLR * SIGMA_CLR)).exp();
+            let s = libm::expf(-geo[q] * geo[q] / (2.0 * SIGMA_CLR * SIGMA_CLR));
             area += s;
             if on_border[q] {
                 len += s;
             }
         }
         let bnd = len / area.max(1e-6).sqrt();
-        *wb = 1.0 - (-bnd * bnd / 2.0).exp();
+        *wb = 1.0 - libm::expf(-bnd * bnd / 2.0);
     }
     // Background-weighted contrast.
     let mut wctr = vec![0.0f32; n];
@@ -142,7 +142,7 @@ pub fn saliency(img: &super::RgbImage) -> Vec<f32> {
         let mut s = 0.0;
         for q in 0..n {
             let (dx, dy) = (pos[p][0] - pos[q][0], pos[p][1] - pos[q][1]);
-            let wspa = (-(dx * dx + dy * dy) / (2.0 * SIGMA_SPA * SIGMA_SPA)).exp();
+            let wspa = libm::expf(-(dx * dx + dy * dy) / (2.0 * SIGMA_SPA * SIGMA_SPA));
             s += dapp(p, q) * wspa * wbg[q];
         }
         wctr[p] = s;
@@ -151,7 +151,7 @@ pub fn saliency(img: &super::RgbImage) -> Vec<f32> {
     let wfg: Vec<f32> = wctr.iter().map(|v| v / mx).collect();
     // Saliency optimisation: min Σ wbg s² + Σ wfg (s−1)² + Σ_{i~j} w_ij (s_i − s_j)² (Gauss–Seidel).
     let wij: Vec<Vec<f32>> =
-        (0..n).map(|p| adj[p].iter().map(|&q| (-dapp(p, q).powi(2) / (2.0 * SIGMA_CLR * SIGMA_CLR)).exp() + 0.1).collect()).collect();
+        (0..n).map(|p| adj[p].iter().map(|&q| libm::expf(-dapp(p, q).powi(2) / (2.0 * SIGMA_CLR * SIGMA_CLR)) + 0.1).collect()).collect();
     let mut s = wfg.clone();
     for _ in 0..200 {
         for p in 0..n {

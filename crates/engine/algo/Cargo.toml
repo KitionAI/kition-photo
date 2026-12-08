@@ -16,6 +16,10 @@ kition-photo-color = { workspace = true }
 kition-photo-raster = { workspace = true }
 serde = { workspace = true }
 rustfft = "6.4.1"
+# Transcendental functions with the same bits on every platform (the system math library differs
+# in the last bit between macOS and Linux; the layer split's graph cuts and its conformance
+# fixtures depend on these values).
+libm = "0.2"
 
 # Parallel tiles on native; wasm builds stay single-threaded.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

@@ -265,7 +265,7 @@ export function frameParam(m: Affine, box: Box): Box {
   return { x: origin.x, y: origin.y, width: box.width, height: box.height }
 }
 
-/** A paragraph box from `text.info`'s `shape` (`{ Box: {…} }`), or null for point text. */
+/** A paragraph box from `text.info`'s `shape` (`{ kind: 'box', x, y, width, height }`), or null for point text. */
 export function boxOf(shape: unknown): Box | null {
   const box = shape as (Partial<Box> & { kind?: string }) | null
   if (box?.kind !== 'box' || ![box.x, box.y, box.width, box.height].every((value) => typeof value === 'number' && Number.isFinite(value))) return null

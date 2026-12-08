@@ -262,7 +262,7 @@ pub fn grid_cut(img: &RgbImage, cost_fg: &[f32], cost_bg: &[f32], fixed: &[u8], 
                     continue;
                 }
                 let j = (ny * w + nx) as usize;
-                let wt = gamma * (-beta * d2(a, img.px[j])).exp() / len;
+                let wt = gamma * libm::expf(-beta * d2(a, img.px[j])) / len;
                 match (idx[i] != u32::MAX, idx[j] != u32::MAX) {
                     (true, true) => g.add_edge(idx[i] as usize, idx[j] as usize, wt, wt),
                     // Neighbour fixed: disagreeing with it costs `wt`.
@@ -690,7 +690,7 @@ impl Rng {
     pub fn normal(&mut self) -> f32 {
         let u = self.f32().max(1e-7);
         let v = self.f32();
-        (-2.0 * u.ln()).sqrt() * (std::f32::consts::TAU * v).cos()
+        (-2.0 * libm::logf(u)).sqrt() * libm::cosf(std::f32::consts::TAU * v)
     }
 }
 

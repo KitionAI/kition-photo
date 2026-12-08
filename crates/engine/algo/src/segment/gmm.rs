@@ -46,7 +46,7 @@ impl Component {
                 (c[0][0] * c[1][1] - c[0][1] * c[1][0]) / det,
             ],
         ];
-        let log_norm = weight.ln() - 0.5 * det.ln() - 1.5 * (2.0 * std::f64::consts::PI).ln();
+        let log_norm = libm::log(weight) - 0.5 * libm::log(det) - 1.5 * libm::log(2.0 * std::f64::consts::PI);
         Some(Component { weight: weight as f32, mean: mean.map(|v| v as f32), cov: c.map(|r| r.map(|v| v as f32)), inv, log_norm })
     }
 
@@ -154,7 +154,7 @@ impl Gmm {
             }
             let mut sum = 0.0;
             for l in lw.iter_mut() {
-                *l = (*l - mx).exp();
+                *l = libm::exp(*l - mx);
                 sum += *l;
             }
             for (a, l) in acc.iter_mut().zip(&lw) {
@@ -198,8 +198,8 @@ impl Gmm {
             *v = c.log_weighted(z);
             mx = mx.max(*v);
         }
-        let s: f64 = vals[..n].iter().map(|v| (v - mx).exp()).sum();
-        mx + s.ln()
+        let s: f64 = vals[..n].iter().map(|v| libm::exp(v - mx)).sum();
+        mx + libm::log(s)
     }
 
     /// `−ln p(z)`, clamped to a finite range.

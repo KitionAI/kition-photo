@@ -325,7 +325,7 @@ impl Solver<'_> {
                         }
                         let s = nnf[ti];
                         let (sx, sy) = (s.0 - dx, s.1 - dy);
-                        let wt = (-cost[ti] / (2.0 * sigma2)).exp().max(1e-8);
+                        let wt = libm::expf(-cost[ti] / (2.0 * sigma2)).max(1e-8);
                         let si = (sy as usize * w + sx as usize) * ch;
                         for c in 0..ch {
                             acc[c] += img[si + c] * wt;
@@ -559,7 +559,7 @@ pub fn best_offset(w: usize, h: usize, ch: usize, img: &[f32], hole: &[bool], ri
         }
         let mut e = 0.0f32;
         let n = pts.len().max(1) as f32;
-        let penalty = 1.0 + 1e-3 * ((dx as f32).hypot(dy as f32) / max_radius as f32);
+        let penalty = 1.0 + 1e-3 * (libm::hypotf(dx as f32, dy as f32) / max_radius as f32);
         for (i, &(x, y)) in pts.iter().enumerate() {
             let (a, b) = ((y as usize * w + x as usize) * ch, ((y + dy) as usize * w + (x + dx) as usize) * ch);
             for c in 0..ch {
