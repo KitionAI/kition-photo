@@ -88,12 +88,12 @@ pub fn builtin() -> Vec<Group<StylePreset>> {
                 ),
                 s(
                     "Chrome",
-                    json!([["gradientOverlay", {"from": {"rgb": "#3A3F47"}, "to": {"rgb": "#F4F6F8"}, "angle": -90}], ["bevelEmboss", {"style": "inner", "size": 6, "depth": 2.5, "soften": 1}], ["stroke", {"size": 1, "color": {"rgb": "#2A2D33"}, "position": "outside"}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#3A3F47"}, "to": {"rgb": "#F4F6F8"}, "angle": -90}], ["bevelEmboss", {"style": "innerBevel", "size": 6, "depth": 2.5, "soften": 1}], ["stroke", {"size": 1, "color": {"rgb": "#2A2D33"}, "position": "outside"}]]),
                     None,
                 ),
                 s(
                     "Gold",
-                    json!([["gradientOverlay", {"from": {"rgb": "#8A5A12"}, "to": {"rgb": "#FFE08A"}, "angle": -90}], ["bevelEmboss", {"style": "inner", "size": 5, "depth": 1.8}], ["dropShadow", {"distance": 3, "size": 5, "opacity": 0.5}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#8A5A12"}, "to": {"rgb": "#FFE08A"}, "angle": -90}], ["bevelEmboss", {"style": "innerBevel", "size": 5, "depth": 1.8}], ["dropShadow", {"distance": 3, "size": 5, "opacity": 0.5}]]),
                     None,
                 ),
                 s(
@@ -114,12 +114,12 @@ pub fn builtin() -> Vec<Group<StylePreset>> {
             vec![
                 s(
                     "Glass",
-                    json!([["gradientOverlay", {"from": {"rgb": "#2B6CB0"}, "to": {"rgb": "#90CDF4"}, "angle": -90}], ["innerGlow", {"color": {"rgb": "#FFFFFF"}, "size": 6, "opacity": 0.45, "blend": "screen"}], ["bevelEmboss", {"style": "inner", "size": 8, "depth": 1, "soften": 4}], ["dropShadow", {"distance": 3, "size": 8, "opacity": 0.4}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#2B6CB0"}, "to": {"rgb": "#90CDF4"}, "angle": -90}], ["innerGlow", {"color": {"rgb": "#FFFFFF"}, "size": 6, "opacity": 0.45, "blend": "screen"}], ["bevelEmboss", {"style": "innerBevel", "size": 8, "depth": 1, "soften": 4}], ["dropShadow", {"distance": 3, "size": 8, "opacity": 0.4}]]),
                     None,
                 ),
                 s(
                     "Gel Green",
-                    json!([["gradientOverlay", {"from": {"rgb": "#1F7A3A"}, "to": {"rgb": "#7BE495"}, "angle": -90}], ["innerShadow", {"distance": 2, "size": 5, "opacity": 0.35}], ["bevelEmboss", {"style": "inner", "size": 10, "depth": 1.5, "soften": 6}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#1F7A3A"}, "to": {"rgb": "#7BE495"}, "angle": -90}], ["innerShadow", {"distance": 2, "size": 5, "opacity": 0.35}], ["bevelEmboss", {"style": "innerBevel", "size": 10, "depth": 1.5, "soften": 6}]]),
                     None,
                 ),
                 s(
@@ -129,7 +129,7 @@ pub fn builtin() -> Vec<Group<StylePreset>> {
                 ),
                 s(
                     "Pill Red",
-                    json!([["gradientOverlay", {"from": {"rgb": "#9B1C1C"}, "to": {"rgb": "#F87171"}, "angle": -90}], ["bevelEmboss", {"style": "pillow", "size": 6, "depth": 1.2}], ["dropShadow", {"distance": 2, "size": 4, "opacity": 0.45}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#9B1C1C"}, "to": {"rgb": "#F87171"}, "angle": -90}], ["bevelEmboss", {"style": "pillowEmboss", "size": 6, "depth": 1.2}], ["dropShadow", {"distance": 2, "size": 4, "opacity": 0.45}]]),
                     None,
                 ),
                 s(
@@ -139,7 +139,7 @@ pub fn builtin() -> Vec<Group<StylePreset>> {
                 ),
                 s(
                     "Satin Plum",
-                    json!([["colorOverlay", {"color": {"rgb": "#7E3A8C"}}], ["satin", {"color": {"rgb": "#1B0420"}, "opacity": 0.55, "size": 18, "distance": 14}], ["bevelEmboss", {"style": "inner", "size": 4, "depth": 0.8}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#7E3A8C"}}], ["satin", {"color": {"rgb": "#1B0420"}, "opacity": 0.55, "size": 18, "distance": 14}], ["bevelEmboss", {"style": "innerBevel", "size": 4, "depth": 0.8}]]),
                     None,
                 ),
             ],

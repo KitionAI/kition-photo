@@ -2204,7 +2204,7 @@ const ROWS: &[Row] = &[
     // filter.pixelate.mezzotint: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.pixelate.mezzotint",
-        r##"{"layer": "$P", "type": "fineDots"}"##,
+        r##"{"layer": "$P", "kind": "fineDots"}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -3552,7 +3552,7 @@ const ROWS: &[Row] = &[
     // was held more: $P: every field held, reads effects
     r(
         "layer.layerStyle.bevelEmboss",
-        r##"{"layer": "$P", "style": "inner", "texture": "Dots"}"##,
+        r##"{"layer": "$P", "style": "innerBevel", "texture": "Dots"}"##,
         "active",
         &[("$P", "styleSettings,styles", false), ("image", "patterns", false)],
     ),

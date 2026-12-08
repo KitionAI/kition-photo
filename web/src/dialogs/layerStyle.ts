@@ -76,7 +76,7 @@ export const EFFECT_FIELDS: Readonly<Record<EffectKind, readonly FxField[]>> = {
   outerGlow: [BLEND, OPACITY, NOISE, color('color'), choice('technique', ['softer', 'precise']), slider('spread', 0, 100, '%'), SIZE, CONTOUR, slider('range', 1, 100, '%')],
   innerGlow: [BLEND, OPACITY, NOISE, color('color'), choice('technique', ['softer', 'precise']), choice('source', ['center', 'edge']), slider('choke', 0, 100, '%'), SIZE, CONTOUR, slider('range', 1, 100, '%')],
   bevelEmboss: [
-    choice('style', ['outer', 'inner', 'emboss', 'pillow', 'stroke']),
+    choice('style', ['outerBevel', 'innerBevel', 'emboss', 'pillowEmboss', 'strokeEmboss']),
     choice('technique', ['smooth', 'chiselHard', 'chiselSoft']),
     slider('depth', 1, 1000, '%', 500),
     choice('direction', ['up', 'down']),

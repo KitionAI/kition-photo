@@ -70,7 +70,9 @@ fn select_sky(s: &mut Session, p: &Value) -> Result<Value> {
         doc.selection = combine_region(doc.selection.as_ref(), Some(&region), m);
         Ok(doc.selection.is_some())
     })?;
-    Ok(json!({ "selected": selected, "changed": true, "coverage": coverage, "bounds": [b.x0, b.y0, b.width() as i32, b.height() as i32] }))
+    Ok(
+        json!({ "selected": selected, "changed": true, "coverage": coverage, "area": {"x": b.x0, "y": b.y0, "width": b.width() as i32, "height": b.height() as i32} }),
+    )
 }
 
 // ---------------------------------------------------------------- Isolate Layers
@@ -101,24 +103,34 @@ pub fn isolation_shows(doc: &Document, isolated: &[LayerId], id: LayerId) -> boo
 // ---------------------------------------------------------------- Transform Selection
 
 /// The transform's fixed point: `origin`, a nine-grid word or a point `[x, y]`; the centre by default.
-fn reference_point(p: &Value, r: [f64; 4]) -> [f64; 2] {
+/// The fixed point of Transform Selection's scale, rotation and skew: `origin`, a word of the
+/// nine-point grid or `[x, y]` (the box's centre by default).
+fn reference_point(p: &Value, r: [f64; 4]) -> Result<[f64; 2]> {
+    const CMD: &str = "select.transformSelection";
     let (x0, y0, x1, y1) = (r[0], r[1], r[2], r[3]);
     let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-    match p.get("origin") {
-        Some(Value::Array(a)) if a.len() >= 2 => [a[0].as_f64().unwrap_or(cx), a[1].as_f64().unwrap_or(cy)],
+    Ok(match p.get("origin") {
+        None | Some(Value::Null) => [cx, cy],
+        Some(Value::Array(a)) if a.len() == 2 && a.iter().all(Value::is_number) => [a[0].as_f64().unwrap_or(cx), a[1].as_f64().unwrap_or(cy)],
         Some(Value::String(k)) => match k.as_str() {
             "topLeft" => [x0, y0],
             "top" => [cx, y0],
             "topRight" => [x1, y0],
             "left" => [x0, cy],
+            "center" => [cx, cy],
             "right" => [x1, cy],
             "bottomLeft" => [x0, y1],
             "bottom" => [cx, y1],
             "bottomRight" => [x1, y1],
-            _ => [cx, cy],
+            o => {
+                return Err(bad(
+                    CMD,
+                    format!("`origin`: got `{o}`; write topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight or [x, y]"),
+                ));
+            }
         },
-        _ => [cx, cy],
-    }
+        Some(v) => return Err(bad(CMD, format!("`origin`: got {v}; write a word of the nine-point grid (center, topLeft, …) or [x, y]"))),
+    })
 }
 
 fn quad(p: &Value) -> Option<[[f64; 2]; 4]> {
@@ -135,8 +147,8 @@ fn quad(p: &Value) -> Option<[[f64; 2]; 4]> {
 }
 
 /// The homography of the scale / rotate / skew / move params about the reference point.
-fn affine_params(p: &Value, r: [f64; 4]) -> Homography {
-    let [px, py] = reference_point(p, r);
+fn affine_params(p: &Value, r: [f64; 4]) -> Result<Homography> {
+    let [px, py] = reference_point(p, r)?;
     let (sx, sy) = (f(p, "scaleX", 1.0), f(p, "scaleY", 1.0));
     let a = f(p, "rotate", 0.0).to_radians();
     let (kx, ky) = (f(p, "skewX", 0.0).to_radians().tan(), f(p, "skewY", 0.0).to_radians().tan());
@@ -146,7 +158,7 @@ fn affine_params(p: &Value, r: [f64; 4]) -> Homography {
     let rot = Homography([ca, -sa, 0.0, sa, ca, 0.0, 0.0, 0.0, 1.0]);
     let skew = Homography([1.0, kx, 0.0, ky, 1.0, 0.0, 0.0, 0.0, 1.0]);
     let scale = Homography([sx, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 1.0]);
-    t(px + dx, py + dy).mul(&rot).mul(&skew).mul(&scale).mul(&t(-px, -py))
+    Ok(t(px + dx, py + dy).mul(&rot).mul(&skew).mul(&scale).mul(&t(-px, -py)))
 }
 
 fn transform_selection(s: &mut Session, p: &Value) -> Result<Value> {
@@ -172,7 +184,7 @@ fn transform_selection(s: &mut Session, p: &Value) -> Result<Value> {
             }
             Ok(doc.selection.is_some())
         })?;
-        return Ok(json!({"changed": true, "selected": selected, "bounds": bounds_json(s)}));
+        return Ok(json!({"changed": true, "selected": selected, "area": area_json(s)}));
     }
     let h = if let Some(q) = quad(p) {
         Homography::rect_to_quad(rect, q).ok_or_else(|| bad(CMD, "degenerate quad"))?
@@ -183,7 +195,7 @@ fn transform_selection(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Homography([v[0], v[2], v[4], v[1], v[3], v[5], 0.0, 0.0, 1.0])
     } else {
-        affine_params(p, rect)
+        affine_params(p, rect)?
     };
     if h.inverse().is_none() {
         return Err(bad(CMD, "the transform collapses the selection"));
@@ -197,12 +209,13 @@ fn transform_selection(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(doc.selection.is_some())
     })?;
-    Ok(json!({"changed": true, "selected": selected, "bounds": bounds_json(s)}))
+    Ok(json!({"changed": true, "selected": selected, "area": area_json(s)}))
 }
 
-fn bounds_json(s: &Session) -> Value {
+/// The selection's extent as `area` `{x, y, width, height}` (null without a selection).
+fn area_json(s: &Session) -> Value {
     match s.active().and_then(|d| d.doc.selection.as_ref()).map(|s| s.content_bounds()) {
-        Some(r) => json!([r.x0, r.y0, r.width() as i32, r.height() as i32]),
+        Some(r) => json!({"x": r.x0, "y": r.y0, "width": r.width() as i32, "height": r.height() as i32}),
         None => Value::Null,
     }
 }

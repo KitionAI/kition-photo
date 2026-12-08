@@ -1799,7 +1799,7 @@ fn output(id: &str) -> Option<Value> {
         "select.magicWand" => r#"{"type":"object","additionalProperties":true,"properties":{"selected":{"type":"boolean"}}}"#,
         "select.colorRange" => r#"{"type":"object","additionalProperties":true,"properties":{"selected":{"type":"boolean"}}}"#,
         "select.sky" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"bounds":{"type":"array","items":{"type":"integer"}},"changed":{"type":"boolean"},"coverage":{"type":"number"},"selected":{"type":"boolean"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"changed":{"type":"boolean"},"coverage":{"type":"number"},"selected":{"type":"boolean"}}}"#
         }
         "select.isolateLayers" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"isolated":{"type":"boolean"},"layers":{"type":"array","items":{"type":"integer"}}}}"#
@@ -2098,7 +2098,7 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
         "select.transformSelection" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"area":{"oneOf":[{"type":"null"},{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}}]},"changed":{"type":"boolean"},"selected":{"type":"boolean"}}}"#
         }
         "select.reselect" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#

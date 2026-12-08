@@ -70,7 +70,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         "filter.pixelate.facet" => FilterParams::Facet,
         "filter.pixelate.fragment" => FilterParams::Fragment,
         "filter.pixelate.mezzotint" => FilterParams::Mezzotint {
-            kind: match s(p, "type", "fineDots") {
+            kind: match s(p, "kind", "fineDots") {
                 "mediumDots" => MezzotintType::MediumDots,
                 "grainyDots" => MezzotintType::GrainyDots,
                 "coarseDots" => MezzotintType::CoarseDots,
@@ -100,7 +100,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             seed: seed(p),
         },
         "filter.stylize.extrude" => FilterParams::Extrude {
-            kind: if s(p, "type", "blocks") == "pyramids" { ExtrudeType::Pyramids } else { ExtrudeType::Blocks },
+            kind: if s(p, "kind", "blocks") == "pyramids" { ExtrudeType::Pyramids } else { ExtrudeType::Blocks },
             size: f(p, "size", 30.0).clamp(2.0, 255.0),
             depth: f(p, "depth", 30.0).clamp(1.0, 255.0),
             level_based: s(p, "depthMode", "random") == "levelBased",
@@ -559,7 +559,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.pixelate.mezzotint",
             "Mezzotint…",
             ["Filter", "Pixelate"],
-            r##"{"type":"fineDots|mediumDots|grainyDots|coarseDots|shortLines|mediumLines|longLines|shortStrokes|mediumStrokes|longStrokes","seed":u32=0}"##
+            r##"{"kind":"fineDots|mediumDots|grainyDots|coarseDots|shortLines|mediumLines|longLines|shortStrokes|mediumStrokes|longStrokes","seed":u32=0}"##
         ),
         cmd!("filter.pixelate.pointillize", "Pointillize…", ["Filter", "Pixelate"], r##"{"cellSize":3..300=5,"seed":u32=0,"background":json}"##),
         // Stylize
@@ -568,7 +568,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.stylize.extrude",
             "Extrude…",
             ["Filter", "Stylize"],
-            r##"{"type":"blocks|pyramids","size":2..255=30,"depth":1..255=30,"depthMode":"random|levelBased","solidFrontFaces":bool,"maskIncompleteBlocks":bool,"seed":u32=0}"##
+            r##"{"kind":"blocks|pyramids","size":2..255=30,"depth":1..255=30,"depthMode":"random|levelBased","solidFrontFaces":bool,"maskIncompleteBlocks":bool,"seed":u32=0}"##
         ),
         cmd!(
             "filter.stylize.oilPaint",

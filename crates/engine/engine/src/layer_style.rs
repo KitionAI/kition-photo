@@ -76,7 +76,7 @@ pub fn effect_defaults(kind: &str) -> Value {
         }
         "patternOverlay" => json!({"blend": "normal", "opacity": 1, "pattern": "", "angle": 0, "scale": 1, "link": true}),
         "bevelEmboss" => {
-            json!({"style": "inner", "depth": 1, "direction": "up", "size": 5, "soften": 0, "angle": -120, "useGlobalLight": true, "altitude": 30})
+            json!({"style": "innerBevel", "depth": 1, "direction": "up", "size": 5, "soften": 0, "angle": -120, "useGlobalLight": true, "altitude": 30})
         }
         "satin" => {
             json!({"blend": "multiply", "color": {"rgb": "#000000"}, "opacity": 0.5, "angle": -19, "distance": 11, "size": 14, "invert": true})
@@ -383,10 +383,10 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             }
             if let Some(s) = p.get("style").and_then(Value::as_str) {
                 bv.style = match s {
-                    "outer" => BevelStyle::OuterBevel,
+                    "outerBevel" => BevelStyle::OuterBevel,
                     "emboss" => BevelStyle::Emboss,
-                    "pillow" => BevelStyle::PillowEmboss,
-                    "stroke" => BevelStyle::StrokeEmboss,
+                    "pillowEmboss" => BevelStyle::PillowEmboss,
+                    "strokeEmboss" => BevelStyle::StrokeEmboss,
                     _ => BevelStyle::InnerBevel,
                 };
             }
@@ -616,11 +616,11 @@ pub fn effect_params(e: &Effect) -> Value {
         Effect::BevelEmboss(bv) => {
             v["hidden"] = json!(bv.hidden);
             v["style"] = json!(match bv.style {
-                BevelStyle::OuterBevel => "outer",
-                BevelStyle::InnerBevel => "inner",
+                BevelStyle::OuterBevel => "outerBevel",
+                BevelStyle::InnerBevel => "innerBevel",
                 BevelStyle::Emboss => "emboss",
-                BevelStyle::PillowEmboss => "pillow",
-                BevelStyle::StrokeEmboss => "stroke",
+                BevelStyle::PillowEmboss => "pillowEmboss",
+                BevelStyle::StrokeEmboss => "strokeEmboss",
             });
             v["technique"] = json!(match bv.technique {
                 BevelTechnique::Smooth => "smooth",
@@ -987,7 +987,7 @@ mod tests {
     #[test]
     fn bevel_command_sets_technique_contour_and_texture() {
         let mut s = session();
-        s.execute("layer.layerStyle.bevelEmboss", json!({"style": "pillow", "technique": "chiselHard", "contour": true, "contourRange": 0.7, "texture": "Bubbles", "textureDepth": -2, "textureInvert": true})).unwrap();
+        s.execute("layer.layerStyle.bevelEmboss", json!({"style": "pillowEmboss", "technique": "chiselHard", "contour": true, "contourRange": 0.7, "texture": "Bubbles", "textureDepth": -2, "textureInvert": true})).unwrap();
         let fx = effects(&s);
         let Effect::BevelEmboss(b) = &fx[0] else { panic!("{fx:?}") };
         assert_eq!((b.style, b.technique), (kition_photo_doc::BevelStyle::PillowEmboss, BevelTechnique::ChiselHard));

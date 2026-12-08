@@ -158,11 +158,11 @@ fn hex(c: &Color) -> Value {
 }
 
 fn op_from(s: &str) -> Option<PathOp> {
-    Some(match s.to_ascii_lowercase().as_str() {
-        "combine" | "add" | "union" => PathOp::Combine,
-        "subtract" | "minus" => PathOp::Subtract,
+    Some(match s {
+        "combine" => PathOp::Combine,
+        "subtract" => PathOp::Subtract,
         "intersect" => PathOp::Intersect,
-        "exclude" | "xor" => PathOp::Exclude,
+        "exclude" => PathOp::Exclude,
         "join" => PathOp::Join,
         _ => return None,
     })
@@ -643,9 +643,9 @@ fn shape_edit(s: &mut Session, p: &Value) -> Result<Value> {
             sh.live = None;
         }
         if let Some(r) = p.get("fillRule").and_then(Value::as_str) {
-            sh.path.fill_rule = match r.to_ascii_lowercase().as_str() {
-                "evenodd" | "even-odd" | "even_odd" => FillRule::EvenOdd,
-                "nonzero" | "non-zero" | "non_zero" => FillRule::NonZero,
+            sh.path.fill_rule = match r {
+                "evenodd" => FillRule::EvenOdd,
+                "nonzero" => FillRule::NonZero,
                 _ => return Err(bad(CMD, format!("`fillRule` must be \"nonzero\" or \"evenodd\", not `{r}`"))),
             };
             sh.psd_raw = None;
