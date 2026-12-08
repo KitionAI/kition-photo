@@ -199,7 +199,7 @@ pub fn fade_surface(before: &Surface, after: &mut Surface, area: Rect, mode: Ble
 fn fade(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "edit.fade";
     let src = s.edit_state.fade.clone().ok_or_else(|| bad(cmd, "nothing to fade"))?;
-    let opacity = f32_or(p, "opacity", 100.0).clamp(0.0, 100.0) / 100.0;
+    let opacity = f32_or(p, "opacity", 1.0).clamp(0.0, 1.0);
     let mode = blend_from_str(str_or(p, "mode", "normal")).ok_or_else(|| bad(cmd, "unknown blend mode"))?;
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let prev = st.history.state(st.history.past_len() - 1).ok_or_else(|| bad(cmd, "no previous state"))?;
@@ -218,7 +218,7 @@ fn fade(s: &mut Session, p: &Value) -> Result<Value> {
         surf.prune();
         Ok(())
     })?;
-    Ok(json!({"faded": src.label, "opacity": opacity * 100.0, "mode": mode.label()}))
+    Ok(json!({"faded": src.label, "opacity": kition_photo_color::short(opacity), "mode": mode.label()}))
 }
 
 // ------------------------------------------------------------------ Purge
@@ -988,7 +988,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Fade…",
             ["Edit"],
             Some("Cmd+Shift+F"),
-            r##"{"opacity":0..100=100,"mode":"normal|multiply|screen|overlay|softLight|hardLight|darken|lighten|difference|color|luminosity"}"##,
+            r##"{"opacity":0..1=1,"mode":"normal|multiply|screen|overlay|softLight|hardLight|darken|lighten|difference|color|luminosity"}"##,
             can_fade,
             fade
         ),

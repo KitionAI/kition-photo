@@ -1,5 +1,5 @@
 //! Window › Clone Source: five clone source slots for Clone Stamp and Healing Brush, each with
-//! a sample point, an offset, W/H scale, rotation and flips, plus the overlay options.
+//! a sample point, an offset, a horizontal and vertical scale, rotation and flips, plus the overlay options.
 //!
 //! `paint.cloneStamp` / `paint.healingBrush` read the active slot when the call names no
 //! `source`/`offset`, and always take its transform unless the call gives its own
@@ -20,6 +20,7 @@ use crate::{Result, Session};
 pub const SLOTS: usize = 5;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CloneSource {
     /// Sample point (document px) set by ⌥-click.
     pub source: Option<[f64; 2]>,
@@ -27,7 +28,7 @@ pub struct CloneSource {
     pub anchor: Option<[f64; 2]>,
     /// Layer the source was set on (informational, like the panel's document/layer line).
     pub layer: Option<u64>,
-    /// W and H in percent.
+    /// Horizontal and vertical scale as ratios (1 is 100%).
     pub scale: [f64; 2],
     /// Degrees, x+ toward y+ positive (clockwise on screen).
     pub rotation: f64,
@@ -37,14 +38,14 @@ pub struct CloneSource {
 
 impl Default for CloneSource {
     fn default() -> Self {
-        CloneSource { source: None, anchor: None, layer: None, scale: [100.0, 100.0], rotation: 0.0, flip_h: false, flip_v: false }
+        CloneSource { source: None, anchor: None, layer: None, scale: [1.0, 1.0], rotation: 0.0, flip_h: false, flip_v: false }
     }
 }
 
 impl CloneSource {
     pub fn is_identity(&self) -> bool {
-        (self.scale[0] - 100.0).abs() < 1e-9
-            && (self.scale[1] - 100.0).abs() < 1e-9
+        (self.scale[0] - 1.0).abs() < 1e-9
+            && (self.scale[1] - 1.0).abs() < 1e-9
             && self.rotation.rem_euclid(360.0).abs() < 1e-9
             && !self.flip_h
             && !self.flip_v
@@ -56,15 +57,16 @@ impl CloneSource {
     fn to_json(&self, i: usize) -> Value {
         json!({
             "index": i, "source": self.source, "anchor": self.anchor, "offset": self.offset(), "layer": self.layer,
-            "width": self.scale[0], "height": self.scale[1], "rotation": self.rotation, "flipH": self.flip_h, "flipV": self.flip_v,
+            "scaleX": self.scale[0], "scaleY": self.scale[1], "rotation": self.rotation, "flipH": self.flip_h, "flipV": self.flip_v,
         })
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CloneOverlay {
     pub show: bool,
-    /// Percent.
+    /// 0..1 (1 is opaque).
     pub opacity: f32,
     /// Clipped to the brush.
     pub clipped: bool,
@@ -74,13 +76,25 @@ pub struct CloneOverlay {
     pub blend: String,
 }
 
+impl CloneOverlay {
+    /// The overlay as `cloneSource.list` and `cloneSource.overlay` read it: the opacity as the
+    /// shortest decimal of the stored ratio, so a value read goes back unchanged.
+    fn to_json(&self) -> Value {
+        json!({
+            "show": self.show, "opacity": kition_photo_color::short(self.opacity), "clipped": self.clipped,
+            "autoHide": self.auto_hide, "invert": self.invert, "blend": self.blend,
+        })
+    }
+}
+
 impl Default for CloneOverlay {
     fn default() -> Self {
-        CloneOverlay { show: true, opacity: 100.0, clipped: true, auto_hide: true, invert: false, blend: "normal".into() }
+        CloneOverlay { show: true, opacity: 1.0, clipped: true, auto_hide: true, invert: false, blend: "normal".into() }
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CloneSources {
     pub slots: [CloneSource; SLOTS],
     pub active: usize,
@@ -135,10 +149,10 @@ impl Mapping {
     }
 }
 
-/// Matrix taking destination offsets to source offsets for a slot's W/H, rotation and flips.
+/// Matrix taking destination offsets to source offsets for a slot's scale (ratios), rotation and flips.
 pub fn transform_matrix(scale: [f64; 2], rotation_deg: f64, flip_h: bool, flip_v: bool) -> [f64; 4] {
-    let sx = (scale[0] / 100.0).max(1e-3) * if flip_h { -1.0 } else { 1.0 };
-    let sy = (scale[1] / 100.0).max(1e-3) * if flip_v { -1.0 } else { 1.0 };
+    let sx = scale[0].max(1e-3) * if flip_h { -1.0 } else { 1.0 };
+    let sy = scale[1].max(1e-3) * if flip_v { -1.0 } else { 1.0 };
     // Forward (source → destination): rotate after scaling, x+ toward y+ (clockwise on screen).
     let (s, c) = rotation_deg.to_radians().sin_cos();
     let f = [c * sx, -s * sy, s * sx, c * sy];
@@ -167,12 +181,10 @@ pub fn mapping(s: &mut Session, p: &Value, first: (f64, f64), cmd: &str) -> Resu
 pub fn resolve(s: &Session, p: &Value, first: (f64, f64), cmd: &str) -> Result<(Mapping, Option<[f64; 2]>)> {
     let aligned = p.get("aligned").and_then(Value::as_bool).unwrap_or(true);
     let slot = s.presets.clone.active().clone();
-    let explicit_tf = ["scale", "rotation", "flipH", "flipV"].iter().any(|k| p.get(*k).is_some());
+    let explicit_tf = ["scaleX", "scaleY", "rotation", "flipH", "flipV"].iter().any(|k| p.get(*k).is_some());
     let m = if explicit_tf {
-        let sc = p
-            .get("scale")
-            .and_then(Value::as_array)
-            .map_or([100.0, 100.0], |a| [a.first().and_then(Value::as_f64).unwrap_or(100.0), a.get(1).and_then(Value::as_f64).unwrap_or(100.0)]);
+        let ratio = |k: &str| p.get(k).and_then(Value::as_f64).unwrap_or(1.0);
+        let sc = [ratio("scaleX"), ratio("scaleY")];
         let flag = |k: &str| p.get(k).and_then(Value::as_bool).unwrap_or(false);
         transform_matrix(sc, p.get("rotation").and_then(Value::as_f64).unwrap_or(0.0), flag("flipH"), flag("flipV"))
     } else {
@@ -257,7 +269,7 @@ fn index(s: &Session, p: &Value, cmd: &str) -> Result<usize> {
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
     let c = &s.presets.clone;
     Ok(
-        json!({"active": c.active, "sources": c.slots.iter().enumerate().map(|(i, x)| x.to_json(i)).collect::<Vec<_>>(), "overlay": serde_json::to_value(&c.overlay).unwrap_or(Value::Null)}),
+        json!({"active": c.active, "sources": c.slots.iter().enumerate().map(|(i, x)| x.to_json(i)).collect::<Vec<_>>(), "overlay": c.overlay.to_json()}),
     )
 }
 
@@ -288,18 +300,15 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         slot.anchor = Some(a);
         slot.source = Some([a[0] + dx, a[1] + dy]);
     }
-    if let Some(a) = p.get("scale").and_then(Value::as_array) {
-        slot.scale = [a.first().and_then(Value::as_f64).unwrap_or(100.0), a.get(1).and_then(Value::as_f64).unwrap_or(100.0)];
-    }
     let num = |k: &str| p.get(k).and_then(Value::as_f64);
-    if let Some(w) = num("width") {
-        slot.scale[0] = w;
+    if let Some(x) = num("scaleX") {
+        slot.scale[0] = x;
     }
-    if let Some(h) = num("height") {
-        slot.scale[1] = h;
+    if let Some(y) = num("scaleY") {
+        slot.scale[1] = y;
     }
-    if slot.scale.iter().any(|v| !(1.0..=1000.0).contains(&v.abs())) {
-        slot.scale = slot.scale.map(|v| v.clamp(1.0, 1000.0));
+    if slot.scale.iter().any(|v| !(0.01..=10.0).contains(&v.abs())) {
+        slot.scale = slot.scale.map(|v| v.clamp(0.01, 10.0));
     }
     if let Some(r) = num("rotation") {
         slot.rotation = (r + 180.0).rem_euclid(360.0) - 180.0;
@@ -322,7 +331,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
 fn reset_transform(s: &mut Session, p: &Value) -> Result<Value> {
     let i = index(s, p, "cloneSource.resetTransform")?;
     let slot = &mut s.presets.clone.slots[i];
-    (slot.scale, slot.rotation, slot.flip_h, slot.flip_v) = ([100.0, 100.0], 0.0, false, false);
+    (slot.scale, slot.rotation, slot.flip_h, slot.flip_v) = ([1.0, 1.0], 0.0, false, false);
     Ok(slot.to_json(i))
 }
 
@@ -333,7 +342,7 @@ fn overlay(s: &mut Session, p: &Value) -> Result<Value> {
         o.show = b;
     }
     if let Some(v) = p.get("opacity").and_then(Value::as_f64) {
-        o.opacity = (v as f32).clamp(0.0, 100.0);
+        o.opacity = (v as f32).clamp(0.0, 1.0);
     }
     if let Some(b) = flag("clipped") {
         o.clipped = b;
@@ -350,7 +359,7 @@ fn overlay(s: &mut Session, p: &Value) -> Result<Value> {
         }
         o.blend = m.into();
     }
-    Ok(serde_json::to_value(&*o).unwrap_or(Value::Null))
+    Ok(o.to_json())
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -360,7 +369,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Clone Sources",
             menu: &[],
             shortcut: None,
-            params: "{} → {active,sources:[{index,source,anchor,offset,layer,width,height,rotation,flipH,flipV}],overlay}",
+            params: "{} → {active,sources:[{index,source,anchor,offset,layer,scaleX,scaleY,rotation,flipH,flipV}],overlay}",
             enabled: always,
             run: list,
             journal: false,
@@ -380,7 +389,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Set Clone Source",
             menu: &[],
             shortcut: None,
-            params: r##"{"index":0..4?=active,"source":[x,y]? (⌥-click; re-pairs with the next stroke),"offset":[dx,dy]?,"width":%?,"height":%?|"scale":[w%,h%]?,"rotation":deg?,"flipH":bool?,"flipV":bool?,"layer":id?,"clear":bool?,"select":bool=true}"##,
+            params: r##"{"index":0..4?=active,"source":[x,y]? (⌥-click; re-pairs with the next stroke),"offset":[dx,dy]?,"scaleX":0.01..10?,"scaleY":0.01..10?,"rotation":deg?,"flipH":bool?,"flipV":bool?,"layer":id?,"clear":bool?,"select":bool=true}"##,
             enabled: always,
             run: set,
             journal: true,
@@ -400,7 +409,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Clone Source Overlay",
             menu: &[],
             shortcut: None,
-            params: r##"{"show":bool?,"opacity":0..100?,"clipped":bool?,"autoHide":bool?,"invert":bool?,"blend":"normal|darken|lighten|difference"?}"##,
+            params: r##"{"show":bool?,"opacity":0..1?,"clipped":bool?,"autoHide":bool?,"invert":bool?,"blend":"normal|darken|lighten|difference"?}"##,
             enabled: always,
             run: overlay,
             journal: true,
@@ -416,11 +425,11 @@ mod tests {
         // Issue repro: a 3e9 source with a rotation makes the mapping a resample,
         // so source_rect sees mapped coordinates far outside i32. Must clamp, not
         // overflow (debug panic) or wrap (release, inverted rect).
-        let m = Mapping { source: (3_000_000_000.0, 0.0), anchor: (10.0, 10.0), m: transform_matrix([100.0, 100.0], 45.0, false, false) };
+        let m = Mapping { source: (3_000_000_000.0, 0.0), anchor: (10.0, 10.0), m: transform_matrix([1.0, 1.0], 45.0, false, false) };
         let r = m.source_rect(Rect::new(0, 0, 24, 16));
         assert!(r.x0 <= r.x1 && r.y0 <= r.y1, "rect must stay ordered: {r:?}");
         // A negative source must clamp the same way.
-        let m = Mapping { source: (-3_000_000_000.0, 0.0), anchor: (10.0, 10.0), m: transform_matrix([100.0, 100.0], 45.0, false, false) };
+        let m = Mapping { source: (-3_000_000_000.0, 0.0), anchor: (10.0, 10.0), m: transform_matrix([1.0, 1.0], 45.0, false, false) };
         let r = m.source_rect(Rect::new(0, 0, 24, 16));
         assert!(r.x0 <= r.x1 && r.y0 <= r.y1, "rect must stay ordered: {r:?}");
     }

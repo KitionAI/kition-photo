@@ -42,7 +42,7 @@ fn keys_of_once_unreadable_entries_are_parameters() {
         ("select.transformSelection", &["style", "bend", "hDistort", "vDistort", "vertical", "mesh", "grid", "warp"][..]),
         ("file.export.dataSetsAsFiles", &["dataSets", "naming"]),
         ("brush.presets.move", &["folder", "before", "index"]),
-        ("file.export.saveForWebLegacy", &["width", "height", "percent", "resample"]),
+        ("file.export.saveForWebLegacy", &["width", "height", "scale", "resample"]),
         ("edit.checkSpelling", &["start", "end", "word", "replace"]),
         ("slice.new", &["rect", "x", "y", "width", "height", "name", "kind", "horizontalAlign", "verticalAlign", "outsets"]),
         ("swatch.export", &["format", "path"]),

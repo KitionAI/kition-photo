@@ -103,7 +103,7 @@ fn matting_commands_fix_dark_fringes() {
         let d = active(&s).surface().unwrap().rgba(ex, 17);
         assert!(d[0] > 0.8, "{depth}: defringed edge takes the core red: {d:?}");
         s.execute("edit.undo", json!({})).unwrap();
-        s.execute("layer.matting.colorDecontaminate", json!({"amount": 100})).unwrap();
+        s.execute("layer.matting.colorDecontaminate", json!({"amount": 1})).unwrap();
         let c = active(&s).surface().unwrap().rgba(ex, 17);
         assert!(c[0] > before[0], "{depth}: {before:?} → {c:?}");
         s.execute("edit.undo", json!({})).unwrap();

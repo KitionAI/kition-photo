@@ -89,18 +89,18 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             FilterParams::SurfaceBlur { radius: f(p, "radius", 5.0).clamp(1.0, 100.0), threshold: f(p, "threshold", 15.0).clamp(2.0, 255.0) }
         }
         "filter.sharpen.unsharpMask" => FilterParams::UnsharpMask {
-            amount: f(p, "amount", 50.0).clamp(1.0, 500.0),
+            amount: f(p, "amount", 0.5).clamp(0.01, 5.0) * 100.0,
             radius: f(p, "radius", 1.0).clamp(0.1, 1000.0),
             threshold: f(p, "threshold", 0.0).clamp(0.0, 255.0),
         },
         "filter.sharpen.smartSharpen" => FilterParams::SmartSharpen {
-            amount: f(p, "amount", 100.0).clamp(1.0, 500.0),
+            amount: f(p, "amount", 1.0).clamp(0.01, 5.0) * 100.0,
             radius: f(p, "radius", 1.0).clamp(0.1, 64.0),
             reduce_noise: f(p, "reduceNoise", 10.0).clamp(0.0, 100.0),
         },
         "filter.other.highPass" => FilterParams::HighPass { radius: f(p, "radius", 10.0).clamp(0.1, 1000.0) },
         "filter.noise.addNoise" => FilterParams::AddNoise {
-            amount: f(p, "amount", 12.5).clamp(0.1, 400.0),
+            amount: f(p, "amount", 0.125).clamp(0.001, 4.0) * 100.0,
             distribution: if s(p, "distribution", "uniform") == "gaussian" { Distribution::Gaussian } else { Distribution::Uniform },
             monochromatic: b(p, "monochromatic", false),
             seed: i(p, "seed", 0) as u32,
@@ -116,14 +116,14 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         "filter.stylize.emboss" => FilterParams::Emboss {
             angle: ccw(f(p, "angle", -135.0)),
             height: f(p, "height", 3.0).clamp(1.0, 100.0),
-            amount: f(p, "amount", 100.0).clamp(1.0, 500.0),
+            amount: f(p, "amount", 1.0).clamp(0.01, 5.0) * 100.0,
         },
         "filter.stylize.findEdges" => FilterParams::FindEdges,
         "filter.stylize.solarize" => FilterParams::Solarize,
         "filter.distort.twirl" => FilterParams::Twirl { angle: f(p, "angle", 50.0).clamp(-999.0, 999.0) },
-        "filter.distort.pinch" => FilterParams::Pinch { amount: f(p, "amount", 50.0).clamp(-100.0, 100.0) },
+        "filter.distort.pinch" => FilterParams::Pinch { amount: f(p, "amount", 0.5).clamp(-1.0, 1.0) * 100.0 },
         "filter.distort.spherize" => FilterParams::Spherize {
-            amount: f(p, "amount", 100.0).clamp(-100.0, 100.0),
+            amount: f(p, "amount", 1.0).clamp(-1.0, 1.0) * 100.0,
             mode: match s(p, "mode", "normal") {
                 "horizontalOnly" => SpherizeMode::HorizontalOnly,
                 "verticalOnly" => SpherizeMode::VerticalOnly,
@@ -367,33 +367,33 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.sharpen.unsharpMask",
             "Unsharp Mask…",
             ["Filter", "Sharpen"],
-            r##"{"amount":1..500=50,"radius":0.1..1000=1,"threshold":0..255=0}"##
+            r##"{"amount":0.01..5=0.5,"radius":0.1..1000=1,"threshold":0..255=0}"##
         ),
         filter_cmd!(
             "filter.sharpen.smartSharpen",
             "Smart Sharpen…",
             ["Filter", "Sharpen"],
-            r##"{"amount":1..500=100,"radius":0.1..64=1,"reduceNoise":0..100=10}"##
+            r##"{"amount":0.01..5=1,"radius":0.1..64=1,"reduceNoise":0..100=10}"##
         ),
         filter_cmd!(
             "filter.noise.addNoise",
             "Add Noise…",
             ["Filter", "Noise"],
-            r##"{"amount":0.1..400=12.5,"distribution":"uniform|gaussian","monochromatic":bool,"seed":u32=0}"##
+            r##"{"amount":0.001..4=0.125,"distribution":"uniform|gaussian","monochromatic":bool,"seed":u32=0}"##
         ),
         filter_cmd!("filter.noise.median", "Median…", ["Filter", "Noise"], r##"{"radius":1..500=1}"##),
         filter_cmd!("filter.noise.dustAndScratches", "Dust & Scratches…", ["Filter", "Noise"], r##"{"radius":1..500=1,"threshold":0..255=0}"##),
         filter_cmd!("filter.pixelate.mosaic", "Mosaic…", ["Filter", "Pixelate"], r##"{"cellSize":2..200=10}"##),
-        filter_cmd!("filter.stylize.emboss", "Emboss…", ["Filter", "Stylize"], r##"{"angle":-180..180=-135,"height":1..100=3,"amount":1..500=100}"##),
+        filter_cmd!("filter.stylize.emboss", "Emboss…", ["Filter", "Stylize"], r##"{"angle":-180..180=-135,"height":1..100=3,"amount":0.01..5=1}"##),
         filter_cmd!("filter.stylize.findEdges", "Find Edges", ["Filter", "Stylize"], "{}"),
         filter_cmd!("filter.stylize.solarize", "Solarize", ["Filter", "Stylize"], "{}"),
         filter_cmd!("filter.distort.twirl", "Twirl…", ["Filter", "Distort"], r##"{"angle":-999..999=50}"##),
-        filter_cmd!("filter.distort.pinch", "Pinch…", ["Filter", "Distort"], r##"{"amount":-100..100=50}"##),
+        filter_cmd!("filter.distort.pinch", "Pinch…", ["Filter", "Distort"], r##"{"amount":-1..1=0.5}"##),
         filter_cmd!(
             "filter.distort.spherize",
             "Spherize…",
             ["Filter", "Distort"],
-            r##"{"amount":-100..100=100,"mode":"normal|horizontalOnly|verticalOnly"}"##
+            r##"{"amount":-1..1=1,"mode":"normal|horizontalOnly|verticalOnly"}"##
         ),
         filter_cmd!(
             "filter.distort.wave",
@@ -645,7 +645,7 @@ mod tests {
             Some(FilterParams::RadialBlur { amount: 10.0, method: RadialMethod::Spin, quality: RadialQuality::Best, center_x: 0.5, center_y: 0.5 })
         );
         assert_eq!(
-            params_for("filter.noise.addNoise", &json!({"amount": 10, "distribution": "gaussian", "monochromatic": true})),
+            params_for("filter.noise.addNoise", &json!({"amount": 0.1, "distribution": "gaussian", "monochromatic": true})),
             Some(FilterParams::AddNoise { amount: 10.0, distribution: Distribution::Gaussian, monochromatic: true, seed: 0 })
         );
         assert_eq!(params_for("filter.blur.gaussianBlur", &json!({"radius": -3})), Some(FilterParams::GaussianBlur { radius: 0.1 }));

@@ -1,4 +1,5 @@
 import type { ToolOptions } from '../tools/options'
+import { storedRatio } from '../percent.ts'
 
 /**
  * A type layer's character and paragraph style as the Type options bar, the Properties panel, and
@@ -246,8 +247,8 @@ export function typeValuesOf(o: ToolOptions, foreground: string): TypeValues {
 /** The keys a panel edit names: each panel field but the colour (the foreground's, without a layer). */
 export type TypeEdit = Partial<Omit<TypeValues, 'color' | 'autoLeading'>>
 
-/** The panel's keys `text.setStyle` takes as they are. */
-const SAME = ['font', 'fontStyle', 'tracking', 'verticalScale', 'horizontalScale', 'baselineShift', 'fauxBold', 'fauxItalic', 'caps', 'underline', 'strikethrough', 'startIndent', 'endIndent', 'firstLineIndent', 'spaceBefore', 'spaceAfter', 'hyphenate'] as const
+/** The panel's keys `text.setStyle` takes as they are (the scales go as ratios, below). */
+const SAME = ['font', 'fontStyle', 'tracking', 'baselineShift', 'fauxBold', 'fauxItalic', 'caps', 'underline', 'strikethrough', 'startIndent', 'endIndent', 'firstLineIndent', 'spaceBefore', 'spaceAfter', 'hyphenate'] as const
 
 /**
  * An edit as `text.setStyle` takes it for a layer whose transform scales its type by `scale`
@@ -260,6 +261,8 @@ export function typeEdit(edit: TypeEdit, scale = 1): { style: Record<string, unk
   const style: Record<string, unknown> = {}
   const options: Partial<ToolOptions> = {}
   for (const key of SAME) if (edit[key] !== undefined) style[key] = edit[key]
+  // The panel shows the scales in percent; the engine takes ratios.
+  for (const key of ['verticalScale', 'horizontalScale'] as const) if (edit[key] !== undefined) style[key] = storedRatio(edit[key])
   if (edit.font !== undefined) options.font = edit.font
   if (edit.fontStyle !== undefined) options.fontStyle = edit.fontStyle
   if (edit.size !== undefined) {

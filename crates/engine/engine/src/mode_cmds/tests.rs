@@ -225,11 +225,11 @@ fn bitmap_methods_need_grayscale() {
 fn duotone_inks_and_display() {
     let mut s = session(16, 8, 8, "gray");
     paint(&mut s, |x, _| [x as f32 / 15.0; 4].map(|v| v.min(1.0)));
-    assert!(s.execute("image.mode.duotone", json!({"type": "quintone"})).is_err());
+    assert!(s.execute("image.mode.duotone", json!({"kind": "quintone"})).is_err());
     let r = s
         .execute(
             "image.mode.duotone",
-            json!({"type": "duotone", "inks": [{"name": "Black"}, {"name": "Orange", "color": {"rgb": "#ff8000"}, "curve": [[0, 0], [100, 80]]}]}),
+            json!({"kind": "duotone", "inks": [{"name": "Black"}, {"name": "Orange", "color": {"rgb": "#ff8000"}, "curve": [[0, 0], [1, 0.8]]}]}),
         )
         .unwrap();
     assert_eq!(r["inks"], json!(["Black", "Orange"]));
@@ -243,7 +243,7 @@ fn duotone_inks_and_display() {
     assert!(px[0] > px[2] + 0.05, "{px:?}");
     assert!(display_document(&Document::new("x", Size::new(1, 1), ColorMode::Grayscale, SampleType::U8)).is_none());
     // Tritone defaults and leaving the mode.
-    s.execute("image.mode.duotone", json!({"type": "tritone"})).unwrap();
+    s.execute("image.mode.duotone", json!({"kind": "tritone"})).unwrap();
     assert_eq!(doc(&s).duotone.as_ref().unwrap().inks.len(), 3);
     s.execute("image.mode.grayscale", json!({})).unwrap();
     assert!(doc(&s).duotone.is_none());

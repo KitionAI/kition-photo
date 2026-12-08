@@ -201,7 +201,7 @@ fn indexed_color(s: &mut Session, p: &Value) -> Result<Value> {
             value as usize
         }
     };
-    let amount = num(p, "amount", 75.0).clamp(0.0, 100.0) / 100.0;
+    let amount = num(p, "amount", 0.75).clamp(0.0, 1.0);
     let transparency = p.get("transparency").and_then(Value::as_bool).unwrap_or(true);
     let (pal_len, transparent) = s.edit("Indexed Color", |doc, active| {
         let mut px = composite(doc, !transparency);
@@ -374,7 +374,7 @@ fn default_inks(n: usize) -> Vec<DuotoneInk> {
 }
 
 fn parse_inks(cmd: &str, v: &Value, n: usize) -> Result<Vec<DuotoneInk>> {
-    let a = v.as_array().ok_or_else(|| bad(cmd, "inks: [{\"name\",\"color\":{\"rgb\":\"#RRGGBB\"},\"curve\":[[in,out],…] (0..100)}, …]"))?;
+    let a = v.as_array().ok_or_else(|| bad(cmd, "inks: [{\"name\",\"color\":{\"rgb\":\"#RRGGBB\"},\"curve\":[[in,out],…] (0..1)}, …]"))?;
     let defaults = default_inks(n.max(a.len()).min(4));
     let mut out = Vec::new();
     for (i, ink) in a.iter().take(4).enumerate() {
@@ -386,10 +386,8 @@ fn parse_inks(cmd: &str, v: &Value, n: usize) -> Result<Vec<DuotoneInk>> {
             d.color = c.map(|v| f32::from(v) / 255.0);
         }
         if let Some(pts) = ink.get("curve").and_then(Value::as_array) {
-            let mut curve: Vec<CurvePoint> = pts
-                .iter()
-                .filter_map(|p| Some(CurvePoint { input: p.get(0)?.as_f64()? as f32 / 100.0, output: p.get(1)?.as_f64()? as f32 / 100.0 }))
-                .collect();
+            let mut curve: Vec<CurvePoint> =
+                pts.iter().filter_map(|p| Some(CurvePoint { input: p.get(0)?.as_f64()? as f32, output: p.get(1)?.as_f64()? as f32 })).collect();
             curve.sort_by(|a, b| a.input.total_cmp(&b.input));
             if curve.len() >= 2 {
                 d.curve = curve;
@@ -402,13 +400,13 @@ fn parse_inks(cmd: &str, v: &Value, n: usize) -> Result<Vec<DuotoneInk>> {
 
 fn duotone(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "image.mode.duotone";
-    let n = match str_or(p, "type", "duotone") {
+    let n = match str_or(p, "kind", "duotone") {
         "monotone" => 1,
         "duotone" => 2,
         "tritone" => 3,
         "quadtone" => 4,
         t => {
-            return Err(bad(CMD, format!("type `{t}` (monotone|duotone|tritone|quadtone)")));
+            return Err(bad(CMD, format!("`kind` must be monotone, duotone, tritone or quadtone, got `{t}`")));
         }
     };
     let mut inks = match p.get("inks") {
@@ -449,7 +447,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.mode.indexedColor",
             "Indexed Color…",
             ["Image", "Mode"],
-            r##"{"palette":"selective|perceptual|adaptive|exact|systemMac|systemWindows|web|uniform"="selective","colors":2..256=256,"forced":"blackWhite|none|primaries|web"="blackWhite","transparency":bool=true,"dither":"diffusion|none|pattern|noise"="diffusion","amount":0..100=75} (flattens)"##,
+            r##"{"palette":"selective|perceptual|adaptive|exact|systemMac|systemWindows|web|uniform"="selective","colors":2..256=256,"forced":"blackWhite|none|primaries|web"="blackWhite","transparency":bool=true,"dither":"diffusion|none|pattern|noise"="diffusion","amount":0..1=0.75} (flattens)"##,
             |s| mode_is(
                 s,
                 &[ColorMode::Rgb, ColorMode::Grayscale, ColorMode::Indexed, ColorMode::Duotone, ColorMode::Cmyk, ColorMode::Lab],
@@ -477,7 +475,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.mode.duotone",
             "Duotone…",
             ["Image", "Mode"],
-            r##"{"type":"duotone|monotone|tritone|quadtone"="duotone","inks":json} (inks: [{"name","color":object,"curve":[[in,out],…] in 0..100}, …])"##,
+            r##"{"kind":"duotone|monotone|tritone|quadtone"="duotone","inks":json} (inks: [{"name","color":object,"curve":[[in,out],…] in 0..1}, …])"##,
             |s| mode_is(s, &[ColorMode::Grayscale, ColorMode::Duotone], "Duotone needs a Grayscale image (Image › Mode › Grayscale first)"),
             duotone
         ),

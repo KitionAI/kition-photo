@@ -106,10 +106,10 @@ fn object_layers_and_filters_survive_psd() {
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
         s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 40, "height": 64})).unwrap();
-        s.execute("filter.noise.addNoise", json!({"amount": 20, "seed": 3, "distribution": "gaussian"})).unwrap();
+        s.execute("filter.noise.addNoise", json!({"amount": 0.2, "seed": 3, "distribution": "gaussian"})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         s.execute("layer.editableFilter.blendingOptions", json!({"opacity": 0.5, "blend": "screen"})).unwrap();
-        s.execute("filter.stylize.emboss", json!({"angle": 120, "height": 2, "amount": 80})).unwrap();
+        s.execute("filter.stylize.emboss", json!({"angle": 120, "height": 2, "amount": 0.8})).unwrap();
         s.execute("layer.editableFilter.setVisible", json!({"index": 2, "visible": false})).unwrap();
         let id = s.active().unwrap().active_layer.unwrap().0;
         s.execute("edit.transform", json!({"layer": id, "matrix": [0.75, 0, 0, 0.75, 10, 4]})).unwrap();

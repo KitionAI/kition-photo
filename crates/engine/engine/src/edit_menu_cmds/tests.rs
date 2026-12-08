@@ -25,7 +25,7 @@ fn fade_blends_last_step_at_all_depths() {
         s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
         assert!(s.is_enabled("edit.fade"));
         let undo_steps = s.active().unwrap().history.past_len();
-        s.execute("edit.fade", json!({"opacity": 25})).unwrap();
+        s.execute("edit.fade", json!({"opacity": 0.25})).unwrap();
         let v = px(&s, 5, 5);
         assert!((v[0] - 0.75).abs() < 0.01, "depth {depth}: {v:?}");
         // One history step, labelled after the faded command, and Fade can't repeat.
@@ -43,7 +43,7 @@ fn fade_with_blend_mode_and_invalidation() {
     s.execute("edit.fill", json!({"color": {"rgb": "#808080"}})).unwrap();
     s.execute("image.adjustments.invert", json!({})).unwrap();
     // Difference of grey and inverted grey at 100%: |0.502 − 0.498| ≈ 0.
-    s.execute("edit.fade", json!({"opacity": 100, "mode": "difference"})).unwrap();
+    s.execute("edit.fade", json!({"opacity": 1, "mode": "difference"})).unwrap();
     assert!(px(&s, 1, 1)[0] < 0.02);
     // Any other edit in between disables Fade.
     s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();

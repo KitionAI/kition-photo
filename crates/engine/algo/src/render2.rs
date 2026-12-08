@@ -428,7 +428,7 @@ pub struct FlameSpec {
     pub turbulent: f32,
     /// 0–100.
     pub jag: f32,
-    /// 0–100 %.
+    /// 0–1 (1 is opaque).
     pub opacity: f32,
     /// Flame lines (complexity) 1–100.
     pub flame_lines: f32,
@@ -456,7 +456,7 @@ impl Default for FlameSpec {
             color: None,
             turbulent: 25.0,
             jag: 25.0,
-            opacity: 75.0,
+            opacity: 0.75,
             flame_lines: 20.0,
             flame_bottom_alignment: 20.0,
             flame_style: FlameStyle::Normal,
@@ -528,7 +528,7 @@ fn draw_flame(out: &mut Vec<Prim>, spine: &Spine, width: f32, spec: &FlameSpec, 
     } else {
         spec.flame_shape
     };
-    let opacity = spec.opacity.clamp(0.0, 100.0) / 100.0;
+    let opacity = spec.opacity.clamp(0.0, 1.0);
     let half = width.max(1.0) / 2.0;
     let seed = rng.next_u64();
     // The whole flame sways; each line adds its own flicker on top.
@@ -670,7 +670,7 @@ pub fn flame_limited(spec: &FlameSpec, paths: &[Vec<(f32, f32)>], max_prims: usi
                             (width * 0.12).max(1.5),
                             h * 0.22,
                             0.0,
-                            [core[0], core[1], core[2], 0.9 * spec.opacity.clamp(0.0, 100.0) / 100.0],
+                            [core[0], core[1], core[2], 0.9 * spec.opacity.clamp(0.0, 1.0)],
                             [core[0], core[1], core[2], 0.0],
                         )
                         .with_soft(2.0)

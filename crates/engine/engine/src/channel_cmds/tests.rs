@@ -276,7 +276,7 @@ fn quick_mask_enter_paint_exit() {
 #[test]
 fn quick_mask_without_selection_and_options() {
     let mut s = session();
-    s.execute("channel.options", json!({"channel": "quickMask", "color": {"rgb": "#0000ff"}, "opacity": 30})).unwrap();
+    s.execute("channel.options", json!({"channel": "quickMask", "color": {"rgb": "#0000ff"}, "opacity": 0.3})).unwrap();
     s.execute("select.editInQuickMaskMode", json!({"on": true})).unwrap();
     let q = doc(&s).quick_mask.clone().unwrap();
     assert_eq!(q.color, Color::rgb(0.0, 0.0, 1.0));
@@ -299,14 +299,15 @@ fn channel_options_and_spot_channels() {
     let mut s = session();
     rect(&mut s, 0, 0, 10, 10, "replace");
     s.execute("channel.new", json!({"fill": "selection"})).unwrap();
-    s.execute("channel.options", json!({"channel": 0, "name": "Opt", "color": {"rgb": "#00ff00"}, "opacity": 25, "indicates": "selected"})).unwrap();
+    s.execute("channel.options", json!({"channel": 0, "name": "Opt", "color": {"rgb": "#00ff00"}, "opacity": 0.25, "indicates": "selected"}))
+        .unwrap();
     let c = &doc(&s).channels[0];
     assert_eq!((c.name.as_str(), c.color, c.indicates), ("Opt", Color::rgb(0.0, 1.0, 0.0), ColorIndicates::SelectedAreas));
     assert!((c.opacity - 0.25).abs() < 1e-6);
     assert_eq!(c.overlay_coverage(1.0), 1.0);
-    s.execute("channel.options", json!({"channel": 0, "indicates": "spot", "solidity": 40})).unwrap();
+    s.execute("channel.options", json!({"channel": 0, "indicates": "spot", "solidity": 0.4})).unwrap();
     assert_eq!(doc(&s).channels[0].spot.map(|x| x.1), Some(0.4));
-    let r = s.execute("channel.newSpot", json!({"color": {"rgb": "#ff00ff"}, "solidity": 100})).unwrap();
+    let r = s.execute("channel.newSpot", json!({"color": {"rgb": "#ff00ff"}, "solidity": 1})).unwrap();
     let i = r["channel"].as_u64().unwrap() as usize;
     assert_eq!(doc(&s).channels[i].name, "Spot Color 1");
     assert_eq!(chan(&s, i, 5, 5), 1.0, "from the selection");
@@ -334,7 +335,7 @@ fn apply_image_hand_computed() {
     assert!((p[0] - g).abs() < 0.003 && (p[1] - g * 64.0 / 255.0).abs() < 0.003 && p[2].abs() < 0.003, "{p:?}");
     s.undo();
     // Single source channel applied to every target channel, screen at 50% opacity, inverted.
-    s.execute("image.applyImage", json!({"source": {"document": 1, "channel": "green", "invert": true}, "blending": "screen", "opacity": 50}))
+    s.execute("image.applyImage", json!({"source": {"document": 1, "channel": "green", "invert": true}, "blending": "screen", "opacity": 0.5}))
         .unwrap();
     let top = 1.0 - 64.0 / 255.0;
     let screen = 1.0 - (1.0 - g) * (1.0 - top);
@@ -374,7 +375,7 @@ fn apply_image_onto_transparent_layer() {
         assert!((p[0] - r).abs() < 0.003 && (p[1] - g).abs() < 0.003 && (p[2] - b).abs() < 0.003 && p[3] > 0.999, "depth {depth}: {p:?}");
         s.undo();
         // At 50% opacity the empty layer becomes the source at 50% alpha.
-        s.execute("image.applyImage", json!({"blending": "multiply", "opacity": 50})).unwrap();
+        s.execute("image.applyImage", json!({"blending": "multiply", "opacity": 0.5})).unwrap();
         let p = px(&s, 3, 3);
         assert!((p[0] - r).abs() < 0.003 && (p[3] - 0.5).abs() < 0.003, "depth {depth}: {p:?}");
         s.undo();
@@ -419,7 +420,7 @@ fn calculations_results() {
     let r = s
         .execute(
             "image.calculations",
-            json!({"source1": {"channel": "composite"}, "source2": {"channel": 1}, "blending": "normal", "opacity": 50, "result": "newDocument"}),
+            json!({"source1": {"channel": "composite"}, "source2": {"channel": 1}, "blending": "normal", "opacity": 0.5, "result": "newDocument"}),
         )
         .unwrap();
     assert_eq!(r["document"], 1);
@@ -517,7 +518,7 @@ fn apply_image_and_calculations_fail_gracefully_never_panic() {
         json!({"source": {"channel": 999}}),
         json!({"source": {"channel": "nope"}}),
         json!({"source": {"document": 999}}),
-        json!({"blending": "bogus", "opacity": -50}),
+        json!({"blending": "bogus", "opacity": -0.5}),
     ] {
         // Must return a Result (Ok or Err) without panicking.
         let _ = s.execute("image.applyImage", p.clone());

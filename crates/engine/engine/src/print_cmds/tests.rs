@@ -55,8 +55,8 @@ fn print_dry_run_renders_a_pdf_and_reports_lp() {
         assert_eq!(cs, "/DeviceRGB");
         assert_eq!(&data[..3], &[0x33, 0x66, 0xcc]);
         // 300 px at 72 ppi = 300 pt, centred.
-        let rect: Vec<f64> = serde_json::from_value(r["imageRect"].clone()).unwrap();
-        assert!((rect[2] - 300.0).abs() < 1e-6 && (rect[0] - (595.28 - 300.0) / 2.0).abs() < 1e-6);
+        let area = &r["area"];
+        assert!((area["width"].as_f64().unwrap() - 300.0).abs() < 1e-6 && (area["x"].as_f64().unwrap() - (595.28 - 300.0) / 2.0).abs() < 1e-6);
         let _ = std::fs::remove_file(r["pdf"].as_str().unwrap());
     }
     // Print to PDF: no spooling by default.
@@ -68,7 +68,7 @@ fn print_dry_run_renders_a_pdf_and_reports_lp() {
     let (_, _, cs, _) = pdf_image(&std::fs::read(&out).unwrap());
     assert_eq!(cs, "/DeviceGray");
     let scale = r["scale"].as_f64().unwrap();
-    assert!(scale > 200.0, "fit to a landscape letter page: {scale}");
+    assert!(scale > 2.0, "fit to a landscape letter page: {scale}");
     assert!(s.execute("file.print", json!({"paper": "napkin", "dryRun": true})).is_err());
     assert!(s.execute("file.print", json!({"colorHandling": "kitionPhotoManages", "dryRun": true})).is_err(), "needs a printer profile");
 }
@@ -98,11 +98,11 @@ fn kition_photo_manages_colors_converts_to_the_printer_profile() {
 #[test]
 fn print_one_copy_repeats_the_last_settings() {
     let mut s = session("rgb", 8);
-    s.execute("file.print", json!({"dryRun": true, "copies": 3, "paper": "a5", "scale": 50})).unwrap();
+    s.execute("file.print", json!({"dryRun": true, "copies": 3, "paper": "a5", "scale": 0.5})).unwrap();
     let r = s.execute("file.printOneCopy", json!({"dryRun": true})).unwrap();
     assert_eq!(r["copies"], 1);
     assert_eq!(r["paper"], json!([419.53, 595.28]));
-    assert_eq!(r["scale"], 50.0);
+    assert_eq!(r["scale"], 0.5);
     let cmd: Vec<String> = serde_json::from_value(r["command"].clone()).unwrap();
     assert!(!cmd.contains(&"-n".to_string()));
     let _ = std::fs::remove_file(r["pdf"].as_str().unwrap());

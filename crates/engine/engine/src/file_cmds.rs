@@ -429,7 +429,7 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
         (transform.m[0], transform.m[4], transform.m[5])
     } else {
         let scale = match f64_param(p, "scale") {
-            Some(k) => (k / 100.0).max(1e-4),
+            Some(k) => k.max(1e-4),
             None if p.get("fit").and_then(Value::as_bool) != Some(false) && (w > cw || h > ch) => (cw / w).min(ch / h),
             None => 1.0,
         };
@@ -450,7 +450,7 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
             *active = Some(id);
             Ok(id)
         })?;
-        return Ok(json!({"layer": id.0, "scale": scale * 100.0, "bounds": [dx, dy, w * scale, h * scale]}));
+        return Ok(json!({"layer": id.0, "scale": scale, "bounds": [dx, dy, w * scale, h * scale]}));
     }
     let source = match linked {
         Some(path) => SmartSource::Linked { path },
@@ -468,7 +468,7 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
         *active = Some(id);
         Ok(id)
     })?;
-    Ok(json!({"layer": id.0, "scale": scale * 100.0, "bounds": [dx, dy, w * scale, h * scale]}))
+    Ok(json!({"layer": id.0, "scale": scale, "bounds": [dx, dy, w * scale, h * scale]}))
 }
 
 /// The name a placed file's bytes go by when `name` is missing: its layer's name and decoder hint.
@@ -1441,7 +1441,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Place Embedded…",
             &["File"],
             None,
-            r##"{"path":str?,"data":base64 bytes? (the file instead of a path, with its "name"),"name":str?,"pixels":bool=false (a pixel layer, as Paste makes, not an object layer),"scale":%? (default: fit when larger than the canvas),"fit":bool=true,"cover":bool=false,"center":[x,y]?}"##,
+            r##"{"path":str?,"data":base64 bytes? (the file instead of a path, with its "name"),"name":str?,"pixels":bool=false (a pixel layer, as Paste makes, not an object layer),"scale":ratio? (1 = 100%; default: fit when larger than the canvas),"fit":bool=true,"cover":bool=false,"center":[x,y]?}"##,
             has_doc,
             |s, p| place(s, p, false)
         ),
@@ -1450,7 +1450,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Place Linked…",
             &["File"],
             None,
-            r##"{"path":str,"scale":%?,"fit":bool=true,"center":[x,y]?}"##,
+            r##"{"path":str,"scale":ratio? (1 = 100%),"fit":bool=true,"center":[x,y]?}"##,
             native_doc,
             |s, p| place(s, p, true)
         ),

@@ -152,7 +152,7 @@ fn refine_params(p: &Value) -> RefineParams {
 fn edge_refine(s: &mut Session, p: &Value) -> Result<Value> {
     let params = refine_params(p);
     let decontaminate = b(p, "decontaminate", false);
-    let amount = f(p, "amount", 100.0).clamp(0.0, 100.0);
+    let amount = f(p, "amount", 1.0).clamp(0.0, 1.0) * 100.0;
     let mut output = p.get("output").and_then(Value::as_str).unwrap_or("selection").to_string();
     if !matches!(output.as_str(), "selection" | "layerMask" | "newLayer" | "newLayerWithMask") {
         return Err(bad("select.edgeRefine", "output must be selection|layerMask|newLayer|newLayerWithMask"));
@@ -260,7 +260,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.edgeRefine",
             "Edge Refine",
             [],
-            r##"{"radius":px=0,"smartRadius":bool=false,"smooth":0..100=0,"feather":px=0,"contrast":0..100=0,"shiftEdge":-100..100=0,"decontaminate":bool=false,"amount":0..100=100,"output":"selection|layerMask|newLayer|newLayerWithMask"="selection","sampleAllLayers":bool=false}"##,
+            r##"{"radius":px=0,"smartRadius":bool=false,"smooth":0..100=0,"feather":px=0,"contrast":0..100=0,"shiftEdge":-100..100=0,"decontaminate":bool=false,"amount":0..1=1,"output":"selection|layerMask|newLayer|newLayerWithMask"="selection","sampleAllLayers":bool=false}"##,
             has_selection,
             edge_refine
         ),
@@ -482,7 +482,7 @@ mod tests {
         assert!(s.active().unwrap().doc.layers[0].visible);
 
         // New layer with mask + decontamination (selection output upgrades to it).
-        let r = s.execute("select.edgeRefine", json!({"radius": 8, "decontaminate": true, "amount": 100})).unwrap();
+        let r = s.execute("select.edgeRefine", json!({"radius": 8, "decontaminate": true, "amount": 1})).unwrap();
         assert_eq!(r["output"], "newLayerWithMask");
         let d = s.active().unwrap();
         let nl = d.doc.layer(kition_photo_doc::LayerId(r["layer"].as_u64().unwrap())).unwrap();

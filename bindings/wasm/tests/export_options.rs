@@ -75,7 +75,7 @@ fn size_keeps_the_aspect_ratio_of_one_side_or_takes_both() {
 #[test]
 fn quality_trades_bytes_for_fidelity() {
     let mut doc = image();
-    doc.execute("filter.noise.addNoise", json!({ "amount": 40 })).ok();
+    doc.execute("filter.noise.addNoise", json!({ "amount": 0.4 })).ok();
     let low = doc.execute("file.export", json!({ "format": "jpg", "quality": 10 })).unwrap();
     let high = doc.execute("file.export", json!({ "format": "jpg", "quality": 95 })).unwrap();
     assert!(low["bytes"].as_u64() < high["bytes"].as_u64(), "{} vs {}", low["bytes"], high["bytes"]);
@@ -165,7 +165,7 @@ fn ids_export_one_layer_alone_trimmed_to_its_pixels() {
 #[test]
 fn webp_is_lossless_or_lossy_at_a_quality() {
     let mut doc = image();
-    doc.execute("filter.noise.addNoise", json!({ "amount": 40 })).ok();
+    doc.execute("filter.noise.addNoise", json!({ "amount": 0.4 })).ok();
     let lossless = bytes(&doc.execute("file.export", json!({ "format": "webp", "lossless": true })).unwrap());
     assert!(lossless.starts_with(b"RIFF") && &lossless[8..12] == b"WEBP");
     assert!(lossless.windows(4).any(|w| w == b"VP8L"), "lossless WebP uses VP8L");

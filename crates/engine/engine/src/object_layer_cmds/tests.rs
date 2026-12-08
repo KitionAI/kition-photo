@@ -228,7 +228,7 @@ fn editable_filter_commands_check_an_explicit_layer_target() {
     let mut s = session(8);
     paint(&mut s);
     let so = convert(&mut s);
-    s.execute("filter.sharpen.smartSharpen", json!({"amount": 65, "radius": 1})).unwrap();
+    s.execute("filter.sharpen.smartSharpen", json!({"amount": 0.65, "radius": 1})).unwrap();
     let curves = s.execute("layer.newAdjustmentLayer.curves", json!({"points": [[0, 0], [255, 255]]})).unwrap()["layer"].as_u64().unwrap();
     let active = |s: &Session| s.active().unwrap().active_layer.unwrap().0;
     assert_eq!(active(&s), curves);
@@ -402,7 +402,7 @@ fn kition_photo_round_trip_keeps_live_object_layers() {
         convert(&mut s);
         s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 30, "height": 30})).unwrap();
-        s.execute("filter.noise.addNoise", json!({"amount": 20, "seed": 3})).unwrap();
+        s.execute("filter.noise.addNoise", json!({"amount": 0.2, "seed": 3})).unwrap();
         s.execute("layer.editableFilter.blendingOptions", json!({"opacity": 0.5, "blend": "screen"})).unwrap();
         let doc = s.active().unwrap().doc.clone();
         let bytes = crate::kition_photo_bridge::save_document(&doc).unwrap();

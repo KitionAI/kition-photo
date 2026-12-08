@@ -280,7 +280,7 @@ pub fn preset_settings(name: &str) -> Option<WebSettings> {
 // ---------- the image ----------
 
 /// The document as Save for Web sees it: RGB (converted to sRGB unless told otherwise), resized
-/// by `"width"`/`"height"`/`"percent"`, flattened. Returns the document and the scale factors.
+/// by `"width"`/`"height"`/`"scale"` (a ratio), flattened. Returns the document and the scale factors.
 pub fn web_document(doc: &Document, p: &Value, st: &WebSettings) -> Result<(Document, f64, f64)> {
     let mut tmp = Session::new();
     tmp.add_document(doc.clone(), None);
@@ -293,11 +293,11 @@ pub fn web_document(doc: &Document, p: &Value, st: &WebSettings) -> Result<(Docu
         tmp.execute("edit.convertToProfile", json!({"profile": "srgb", "intent": "perceptual"}))?;
     }
     let (w0, h0) = (f64::from(doc.size.width), f64::from(doc.size.height));
-    let pct = p.get("percent").and_then(Value::as_f64).filter(|v| *v > 0.0);
+    let scale = p.get("scale").and_then(Value::as_f64).filter(|v| *v > 0.0);
     let w = p.get("width").and_then(Value::as_f64).filter(|v| *v > 0.0);
     let h = p.get("height").and_then(Value::as_f64).filter(|v| *v > 0.0);
-    let (nw, nh) = match (pct, w, h) {
-        (Some(pc), _, _) => (w0 * pc / 100.0, h0 * pc / 100.0),
+    let (nw, nh) = match (scale, w, h) {
+        (Some(k), _, _) => (w0 * k, h0 * k),
         (_, Some(w), Some(h)) => (w, h),
         (_, Some(w), None) => (w, h0 * w / w0),
         (_, None, Some(h)) => (w0 * h / h0, h),
@@ -1162,7 +1162,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save for Web (Legacy)…",
             &["File", "Export"],
             Some("Cmd+Alt+Shift+S"),
-            r##"{"preset":"GIF 128 Dithered|JPEG High|PNG-24|…"?,"format":"gif|png8|png24|jpeg|wbmp"="png24","palette":"perceptual|selective|adaptive|restrictive|exact|systemMac|systemWindows|uniform"="selective","colors":2..256=256,"dither":"none|diffusion|pattern|noise"="diffusion","ditherAmount":0..100=88,"transparency":bool=true,"matte":object|"none"=white,"interlaced":bool=false,"webSnap":0..100=0,"quality":0..100=60,"progressive":bool=false,"optimized":bool=true,"embedIcc":bool=false,"metadata":"none|copyright|copyrightAndContact|all"="copyright","convertToSrgb":bool=true,"width":px? (image size),"height":px? (image size),"percent":%? (image size),"resample":"bicubic|bilinear|nearest"?,"path":file? (whole image),"dir":folder? (one file per slice in images/),"html":bool=false,"slices":"all|user"="all","numbers":[n]?} → no path/dir: {bytes,width,height,colors} estimate; else {files, html, bytes}"##,
+            r##"{"preset":"GIF 128 Dithered|JPEG High|PNG-24|…"?,"format":"gif|png8|png24|jpeg|wbmp"="png24","palette":"perceptual|selective|adaptive|restrictive|exact|systemMac|systemWindows|uniform"="selective","colors":2..256=256,"dither":"none|diffusion|pattern|noise"="diffusion","ditherAmount":0..100=88,"transparency":bool=true,"matte":object|"none"=white,"interlaced":bool=false,"webSnap":0..100=0,"quality":0..100=60,"progressive":bool=false,"optimized":bool=true,"embedIcc":bool=false,"metadata":"none|copyright|copyrightAndContact|all"="copyright","convertToSrgb":bool=true,"width":px? (image size),"height":px? (image size),"scale":ratio? (image size, 1 = 100%),"resample":"bicubic|bilinear|nearest"?,"path":file? (whole image),"dir":folder? (one file per slice in images/),"html":bool=false,"slices":"all|user"="all","numbers":[n]?} → no path/dir: {bytes,width,height,colors} estimate; else {files, html, bytes}"##,
             has_doc,
             save_for_web
         ),

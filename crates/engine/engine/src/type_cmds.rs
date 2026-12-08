@@ -197,7 +197,7 @@ pub fn apply_char_props(s: &mut CharStyle, p: &Value) -> bool {
     }
     for (k, f) in [("baselineShift", &mut s.baseline_shift), ("horizontalScale", &mut s.horizontal_scale), ("verticalScale", &mut s.vertical_scale)] {
         if let Some(v) = f32p(p, k) {
-            *f = if k == "baselineShift" { v } else { (v / 100.0).max(0.01) };
+            *f = if k == "baselineShift" { v } else { v.max(0.01) };
             hit(true);
         }
     }
@@ -290,7 +290,7 @@ pub fn apply_para_props(s: &mut ParagraphStyle, p: &Value) -> bool {
         ("autoLeading", &mut s.auto_leading),
     ] {
         if let Some(v) = f32p(p, k) {
-            *f = if k == "autoLeading" { v / 100.0 } else { v };
+            *f = v;
             any = true;
         }
     }
@@ -545,7 +545,7 @@ fn antialias_param(p: &Value) -> Option<AntiAlias> {
     })
 }
 
-const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":object,"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":%,"verticalScale":%,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
+const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":object,"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":ratio (1 = 100%),"verticalScale":ratio,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -729,7 +729,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: Box::leak(
-                format!(r##"{{"layer":id?,"range":[startChar,endChar]? (default all), {CHAR_PARAMS},"align":"left|center|right|justify|justifyCenter|justifyRight|justifyAll","firstLineIndent":pt,"startIndent":pt,"endIndent":pt,"spaceBefore":pt,"spaceAfter":pt,"autoLeading":%,"direction":"auto|ltr|rtl","hyphenate":bool}}"##)
+                format!(r##"{{"layer":id?,"range":[startChar,endChar]? (default all), {CHAR_PARAMS},"align":"left|center|right|justify|justifyCenter|justifyRight|justifyAll","firstLineIndent":pt,"startIndent":pt,"endIndent":pt,"spaceBefore":pt,"spaceAfter":pt,"autoLeading":ratio (of the type size, 1.2 = 120%),"direction":"auto|ltr|rtl","hyphenate":bool}}"##)
                     .into_boxed_str(),
             ),
             enabled: has_doc,

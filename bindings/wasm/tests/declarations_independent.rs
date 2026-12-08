@@ -515,75 +515,75 @@ const ROWS: &[Row] = &[
     // filter.sharpen.unsharpMask: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.sharpen.unsharpMask",
-        r##"{"amount": 50, "radius": 1, "layer": "$P"}"##,
+        r##"{"amount": 0.5, "radius": 1, "layer": "$P"}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.unsharpMask",
-        r##"{"amount": 50, "radius": 1, "layer": "$SO"}"##,
+        r##"{"amount": 0.5, "radius": 1, "layer": "$SO"}"##,
         "active,area",
         &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.unsharpMask",
-        r##"{"amount": 50, "radius": 1, "layer": "$C", "target": "mask"}"##,
+        r##"{"amount": 0.5, "radius": 1, "layer": "$C", "target": "mask"}"##,
         "active,area",
         &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "filter.sharpen.unsharpMask",
-        r##"{"amount": 50, "radius": 1, "target": {"channel": 0}}"##,
+        r##"{"amount": 0.5, "radius": 1, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
     // filter.sharpen.smartSharpen: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.sharpen.smartSharpen",
-        r##"{"amount": 100, "radius": 1, "layer": "$P"}"##,
+        r##"{"amount": 1, "radius": 1, "layer": "$P"}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.smartSharpen",
-        r##"{"amount": 100, "radius": 1, "layer": "$SO"}"##,
+        r##"{"amount": 1, "radius": 1, "layer": "$SO"}"##,
         "active,area",
         &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.smartSharpen",
-        r##"{"amount": 100, "radius": 1, "layer": "$C", "target": "mask"}"##,
+        r##"{"amount": 1, "radius": 1, "layer": "$C", "target": "mask"}"##,
         "active,area",
         &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "filter.sharpen.smartSharpen",
-        r##"{"amount": 100, "radius": 1, "target": {"channel": 0}}"##,
+        r##"{"amount": 1, "radius": 1, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
     // filter.noise.addNoise: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.noise.addNoise",
-        r##"{"amount": 12.5, "seed": 3, "layer": "$P"}"##,
+        r##"{"amount": 0.125, "seed": 3, "layer": "$P"}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.addNoise",
-        r##"{"amount": 12.5, "seed": 3, "layer": "$SO"}"##,
+        r##"{"amount": 0.125, "seed": 3, "layer": "$SO"}"##,
         "active,area",
         &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.addNoise",
-        r##"{"amount": 12.5, "seed": 3, "layer": "$C", "target": "mask"}"##,
+        r##"{"amount": 0.125, "seed": 3, "layer": "$C", "target": "mask"}"##,
         "active,area",
         &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "filter.noise.addNoise",
-        r##"{"amount": 12.5, "seed": 3, "target": {"channel": 0}}"##,
+        r##"{"amount": 0.125, "seed": 3, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
@@ -765,50 +765,50 @@ const ROWS: &[Row] = &[
     // filter.distort.pinch: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.pinch",
-        r##"{"amount": 50, "layer": "$P"}"##,
+        r##"{"amount": 0.5, "layer": "$P"}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.pinch",
-        r##"{"amount": 50, "layer": "$SO"}"##,
+        r##"{"amount": 0.5, "layer": "$SO"}"##,
         "active,area",
         &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.pinch",
-        r##"{"amount": 50, "layer": "$C", "target": "mask"}"##,
+        r##"{"amount": 0.5, "layer": "$C", "target": "mask"}"##,
         "active,area",
         &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "filter.distort.pinch",
-        r##"{"amount": 50, "target": {"channel": 0}}"##,
+        r##"{"amount": 0.5, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
     // filter.distort.spherize: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.spherize",
-        r##"{"amount": 100, "mode": "normal", "layer": "$P"}"##,
+        r##"{"amount": 1, "mode": "normal", "layer": "$P"}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.spherize",
-        r##"{"amount": 100, "mode": "normal", "layer": "$SO"}"##,
+        r##"{"amount": 1, "mode": "normal", "layer": "$SO"}"##,
         "active,area",
         &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.spherize",
-        r##"{"amount": 100, "mode": "normal", "layer": "$C", "target": "mask"}"##,
+        r##"{"amount": 1, "mode": "normal", "layer": "$C", "target": "mask"}"##,
         "active,area",
         &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "filter.distort.spherize",
-        r##"{"amount": 100, "mode": "normal", "target": {"channel": 0}}"##,
+        r##"{"amount": 1, "mode": "normal", "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
@@ -3034,7 +3034,7 @@ const ROWS: &[Row] = &[
     ),
     // image.mode.duotone: layer none; editor -; reads image.mode
     // was held less: image not held
-    r("image.mode.duotone", r##"{"type": "duotone"}"##, "", &[("image", "docState.duotone,mode", false)]),
+    r("image.mode.duotone", r##"{"kind": "duotone"}"##, "", &[("image", "docState.duotone,mode", false)]),
     // image.mode.multichannel: layer none; editor quickmask; reads composite,docState.duotone,image.channels,image.mode
     // was held less: image not held
     r(
@@ -3685,7 +3685,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:active; $P not held; image not held
     r(
         "layer.matting.colorDecontaminate",
-        r##"{"amount": 100, "radius": 4}"##,
+        r##"{"amount": 1, "radius": 4}"##,
         "active",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4396,7 +4396,7 @@ const ROWS: &[Row] = &[
     // was held less: $P not held
     r("edit.checkSpelling", r##"{"action": "addToDictionary", "word": "Kition"}"##, "active", &[("$P", "*", true)]),
     // edit.fade: layer ignored; editor -; reads -
-    r("edit.fade", r##"{"opacity": 50, "mode": "normal"}"##, "", &[]),
+    r("edit.fade", r##"{"opacity": 0.5, "mode": "normal"}"##, "", &[]),
     // edit.smartFill: layer active-only,ignored; editor active,area; reads T.locks,T.pixels,image.channels,image.size
     // was held less: $P not held; image not held
     r(
@@ -4530,7 +4530,7 @@ const ROWS: &[Row] = &[
         "",
         &[("image", "channels,~channelContents", false)],
     ),
-    r("channel.options", r##"{"channel": "quickMask", "opacity": 40}"##, "", &[("image", "channels,~channelContents", false)]),
+    r("channel.options", r##"{"channel": "quickMask", "opacity": 0.4}"##, "", &[("image", "channels,~channelContents", false)]),
     // channel.mergeSpot: layer none; editor channeltarget; reads composite,image.channels,image.mode
     // was held less: image: depth,docState.globalLight,docState.patterns,height,icc,layers,mode,width not held
     r(
@@ -4967,7 +4967,7 @@ const ROWS: &[Row] = &[
     // cloneSource.resetTransform: layer none; editor library; reads -
     r("cloneSource.resetTransform", r##"{}"##, "", &[]),
     // cloneSource.overlay: layer none; editor -; reads -
-    r("cloneSource.overlay", r##"{"opacity": 50}"##, "", &[]),
+    r("cloneSource.overlay", r##"{"opacity": 0.5}"##, "", &[]),
     // file.new: layer none; editor colors; reads -
     r("file.new", r##"{"width": 400, "height": 300, "background": "white"}"##, "", &[]),
     r("file.new", r##"{"width": 400, "height": 300, "background": "backgroundColor"}"##, "", &[]),

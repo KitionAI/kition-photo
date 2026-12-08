@@ -1196,7 +1196,9 @@ fn describe(id: &str) -> &'static str {
         }
         "edit.menus" => "Hides, shows or color-codes menu items by command id, or resets them; app-wide UI customisation.",
         "edit.toolbar" => "Sets which tools the toolbar shows and their `order`, or resets it; app-wide UI customisation.",
-        "edit.fade" => "Fades the last filter, adjustment or paint stroke to `opacity` % with blend `mode`; run it right after that step.",
+        "edit.fade" => {
+            "Fades the last filter, adjustment or paint stroke to `opacity` (a ratio, 1 = 100%) with blend `mode`; run it right after that step."
+        }
         "edit.purge.undo" => {
             "Frees memory by dropping the last undo step of the active document; it can't be undone after. Answers {purged, bytes, message}."
         }
@@ -1281,7 +1283,9 @@ fn describe(id: &str) -> &'static str {
             "Blends two source channels with `blending` and writes the result as a new channel, a new document or a selection (`result`)."
         }
         "channel.new" => "Adds an alpha channel named `name`, filled black, white or from the selection, with its overlay `color` and `opacity`.",
-        "channel.newSpot" => "Adds a spot color channel for a printing ink of `color` and `solidity` %, optionally from the selection.",
+        "channel.newSpot" => {
+            "Adds a spot color channel for a printing ink of `color` and `solidity` (a ratio, 1 = 100%), optionally from the selection."
+        }
         "channel.duplicate" => {
             "Copies `channel` (a color channel, alpha channel or quick mask) to a new channel or another document, optionally inverted."
         }
@@ -1378,7 +1382,7 @@ fn describe(id: &str) -> &'static str {
         "image.mode.bitmap" => {
             "Converts a grayscale document to 1-bit black and white by threshold, pattern, diffusion dither or halftone screen (`method`, `frequency`, `angle`, `shape`)."
         }
-        "image.mode.duotone" => "Converts a grayscale document to mono/duo/tri/quadtone printed with `inks`, each a color and a curve (0–100).",
+        "image.mode.duotone" => "Converts a grayscale document to mono/duo/tri/quadtone printed with `inks`, each a color and a curve (0–1).",
         "image.mode.multichannel" => "Converts to multichannel mode: flattens, and each color channel becomes a separate spot-style channel.",
         "edit.definePattern" => "Saves the selected rectangle `rect` (else the canvas) as a pattern preset named `name`; answers {pattern}.",
         "pattern.list" => "Answers the patterns available: id, name, size, mode and depth, and whether each is in the document or the library.",
@@ -1608,7 +1612,7 @@ fn describe(id: &str) -> &'static str {
             "The File › Scripts › Script Events Manager command (changes the document); takes `enabled`, `add`, `event`, `script`, `steps`, `name`."
         }
         "file.print" => {
-            "The File › Print command (reads, or changes only the view or selection); takes `printer`, `copies`, `paper`, `orientation`, `center`, `top`; answers {pdf, imageRect, command, sent}."
+            "The File › Print command (reads, or changes only the view or selection); takes `printer`, `copies`, `paper`, `orientation`, `center`, `top`; answers {pdf, area, command, sent}."
         }
         "file.printOneCopy" => {
             "The File › Print One Copy command (reads, or changes only the view or selection) (the last Print settings, one copy; any Print key overrides)."
@@ -1965,7 +1969,7 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"presets":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"name":{"type":"string"},"tool":{"type":"string"}}}}}}"#
         }
         "cloneSource.list" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"active":{"type":"integer"},"overlay":{"type":"object","additionalProperties":true,"properties":{"auto_hide":{"type":"boolean"},"blend":{"type":"string"},"clipped":{"type":"boolean"},"invert":{"type":"boolean"},"opacity":{"type":"number"},"show":{"type":"boolean"}}},"sources":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"anchor":{"type":"json"},"flipH":{"type":"boolean"},"flipV":{"type":"boolean"},"height":{"type":"number"},"index":{"type":"integer"},"layer":{"type":"json"},"offset":{"type":"json"},"rotation":{"type":"number"},"source":{"type":"json"},"width":{"type":"number"}}}}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"active":{"type":"integer"},"overlay":{"type":"object","additionalProperties":true,"properties":{"autoHide":{"type":"boolean"},"blend":{"type":"string"},"clipped":{"type":"boolean"},"invert":{"type":"boolean"},"opacity":{"type":"number"},"show":{"type":"boolean"}}},"sources":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"anchor":{"type":"json"},"flipH":{"type":"boolean"},"flipV":{"type":"boolean"},"index":{"type":"integer"},"layer":{"type":"json"},"offset":{"type":"json"},"rotation":{"type":"number"},"scaleX":{"type":"number"},"scaleY":{"type":"number"},"source":{"type":"json"}}}}}}"#
         }
         "file.presets.list" => r#"{"type":"object","additionalProperties":true,"properties":{"presets":{"type":"array"}}}"#,
         "slice.list" => {
@@ -1978,10 +1982,10 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"section":{"type":"string"},"values":{"type":"object","additionalProperties":true,"properties":{"convertToSrgb":{"type":"boolean"},"jpegQuality":{"type":"integer"},"metadata":{"type":"string"},"quickExportFormat":{"type":"string"},"quickExportLocation":{"type":"string"},"webpLossless":{"type":"boolean"},"webpQuality":{"type":"integer"}}}}}"#
         }
         "file.print" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"color":{"type":"object","additionalProperties":true,"properties":{"colorHandling":{"type":"string"}}},"command":{"type":"array","items":{"type":"string"}},"copies":{"type":"integer"},"imageRect":{"type":"array","items":{"type":"number"}},"paper":{"type":"array","items":{"type":"number"}},"pdf":{"type":"string"},"scale":{"type":"number"},"sent":{"type":"boolean"},"spooler":{"type":"string"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"color":{"type":"object","additionalProperties":true,"properties":{"colorHandling":{"type":"string"}}},"command":{"type":"array","items":{"type":"string"}},"copies":{"type":"integer"},"area":{"type":"object","additionalProperties":true,"properties":{"height":{"type":"number"},"width":{"type":"number"},"x":{"type":"number"},"y":{"type":"number"}}},"paper":{"type":"array","items":{"type":"number"}},"pdf":{"type":"string"},"scale":{"type":"number"},"sent":{"type":"boolean"},"spooler":{"type":"string"}}}"#
         }
         "file.printOneCopy" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"color":{"type":"object","additionalProperties":true,"properties":{"colorHandling":{"type":"string"}}},"command":{"type":"array","items":{"type":"string"}},"copies":{"type":"integer"},"imageRect":{"type":"array","items":{"type":"number"}},"paper":{"type":"array","items":{"type":"number"}},"pdf":{"type":"string"},"scale":{"type":"number"},"sent":{"type":"boolean"},"spooler":{"type":"string"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"color":{"type":"object","additionalProperties":true,"properties":{"colorHandling":{"type":"string"}}},"command":{"type":"array","items":{"type":"string"}},"copies":{"type":"integer"},"area":{"type":"object","additionalProperties":true,"properties":{"height":{"type":"number"},"width":{"type":"number"},"x":{"type":"number"},"y":{"type":"number"}}},"paper":{"type":"array","items":{"type":"number"}},"pdf":{"type":"string"},"scale":{"type":"number"},"sent":{"type":"boolean"},"spooler":{"type":"string"}}}"#
         }
         "layer.selectAbove" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"layer":{"type":"integer"},"selected":{"type":"array","items":{"type":"integer"}}}}"#

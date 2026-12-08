@@ -153,8 +153,8 @@ fn vanishing_point(s: &mut Session, p: &Value) -> Result<Value> {
             let source = c.get("source").and_then(pt).ok_or_else(|| bad(format!("clone {k}: `source` [x,y]")))?;
             let points: Vec<[f64; 2]> = c.get("points").and_then(Value::as_array).map(|a| a.iter().filter_map(pt).collect()).unwrap_or_default();
             let size = c.get("size").and_then(Value::as_f64).unwrap_or(40.0).clamp(1.0, 2000.0);
-            let hardness = c.get("hardness").and_then(Value::as_f64).unwrap_or(50.0).clamp(0.0, 100.0) / 100.0;
-            let opacity = (c.get("opacity").and_then(Value::as_f64).unwrap_or(100.0).clamp(0.0, 100.0) / 100.0) as f32;
+            let hardness = c.get("hardness").and_then(Value::as_f64).unwrap_or(0.5).clamp(0.0, 1.0);
+            let opacity = c.get("opacity").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
             // Sample from the original pixels (merged with what's been pasted).
             let mut work = match &base {
                 Some(b) => {
@@ -201,7 +201,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Vanishing Point…",
         menu: &["Filter"],
         shortcut: Some("Cmd+Alt+V"),
-        params: r##"{"planes":[{"corners":[[x,y]×4]} | {"from":plane,"edge":"top|right|bottom|left","angle":deg=90,"depth":1}],"focalLength":px=0,"paste":[{"plane":0,"layer":id? (else the clipboard),"at":[u,v]=[0.25,0.25],"width":0..1=0.5}],"clone":[{"source":[x,y],"points":[[x,y]],"size":px=40,"hardness":0..100=50,"opacity":0..100=100}],"newLayer":bool=false}"##,
+        params: r##"{"planes":[{"corners":[[x,y]×4]} | {"from":plane,"edge":"top|right|bottom|left","angle":deg=90,"depth":1}],"focalLength":px=0,"paste":[{"plane":0,"layer":id? (else the clipboard),"at":[u,v]=[0.25,0.25],"width":0..1=0.5}],"clone":[{"source":[x,y],"points":[[x,y]],"size":px=40,"hardness":0..1=0.5,"opacity":0..1=1}],"newLayer":bool=false}"##,
         enabled: has_layer,
         run: vanishing_point,
         journal: true,
@@ -247,7 +247,10 @@ mod tests {
         .unwrap();
         s.execute("layer.select", json!({"layer": floor.0})).unwrap();
         let r = s
-            .execute(VP, json!({"planes": planes, "clone": [{"source": [200, 257], "points": [[200, 160], [205, 160]], "size": 12, "hardness": 80}]}))
+            .execute(
+                VP,
+                json!({"planes": planes, "clone": [{"source": [200, 257], "points": [[200, 160], [205, 160]], "size": 12, "hardness": 0.8}]}),
+            )
             .unwrap();
         assert!(r["dabs"].as_u64().unwrap() >= 1, "{r}");
         let l = s.active().unwrap().doc.layer(floor).unwrap().surface().unwrap();

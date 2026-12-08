@@ -866,7 +866,7 @@ fn new_channel(s: &mut Session, p: &Value) -> Result<Value> {
     let name = p.get("name").and_then(Value::as_str).map(str::to_string);
     let indicates = indicates_param(p.get("indicates"));
     let color = color_value(p, "color");
-    let opacity = p.get("opacity").and_then(Value::as_f64).map(|v| (v as f32 / 100.0).clamp(0.0, 1.0));
+    let opacity = p.get("opacity").and_then(Value::as_f64).map(|v| (v as f32).clamp(0.0, 1.0));
     let i = s.edit("New Channel", |doc, _| {
         let area = doc.bounds();
         let fmt = channel_format(doc);
@@ -895,7 +895,7 @@ fn new_channel(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn new_spot(s: &mut Session, p: &Value) -> Result<Value> {
     let color = color_value(p, "color").unwrap_or(Color::rgb(1.0, 0.0, 0.0));
-    let solidity = p.get("solidity").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 100.0) as f32 / 100.0;
+    let solidity = p.get("solidity").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 1.0) as f32;
     let name = p.get("name").and_then(Value::as_str).map(str::to_string);
     let from_sel = p.get("fromSelection").and_then(Value::as_bool).unwrap_or(true);
     let i = s.edit("New Spot Channel", |doc, _| {
@@ -1167,8 +1167,8 @@ fn options(s: &mut Session, p: &Value) -> Result<Value> {
     let r = p.get("channel").and_then(|v| parse_ref(v, doc)).ok_or_else(|| bad(cmd, "missing or unknown `channel`"))?;
     let name = p.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
     let color = color_value(p, "color");
-    let opacity = p.get("opacity").and_then(Value::as_f64).map(|v| (v as f32 / 100.0).clamp(0.0, 1.0));
-    let solidity = p.get("solidity").and_then(Value::as_f64).map(|v| (v as f32 / 100.0).clamp(0.0, 1.0));
+    let opacity = p.get("opacity").and_then(Value::as_f64).map(|v| (v as f32).clamp(0.0, 1.0));
+    let solidity = p.get("solidity").and_then(Value::as_f64).map(|v| (v as f32).clamp(0.0, 1.0));
     let kind = p.get("indicates").and_then(Value::as_str).map(str::to_string);
     let apply = move |ch: &mut AlphaChannel| -> Result<()> {
         if let Some(n) = &name {
@@ -1393,7 +1393,7 @@ fn merge(s: &mut Session, p: &Value) -> Result<Value> {
 fn apply_image(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "image.applyImage";
     let blending = Blending::parse(p).map_err(|e| bad(cmd, e))?;
-    let opacity = p.get("opacity").and_then(Value::as_f64).unwrap_or(100.0).clamp(0.0, 100.0) as f32 / 100.0;
+    let opacity = p.get("opacity").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
     let preserve = p.get("preserveTransparency").and_then(Value::as_bool).unwrap_or(false);
     let src_spec = source_spec(p, "source", "source").unwrap_or_else(|| json!({}));
     let src = source(s, &src_spec, cmd, false)?;
@@ -1458,7 +1458,7 @@ fn apply_image(s: &mut Session, p: &Value) -> Result<Value> {
 fn calculations(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "image.calculations";
     let blending = Blending::parse(p).map_err(|e| bad(cmd, e))?;
-    let opacity = p.get("opacity").and_then(Value::as_f64).unwrap_or(100.0).clamp(0.0, 100.0) as f32 / 100.0;
+    let opacity = p.get("opacity").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
     let s1 = source(s, &source_spec(p, "source1", "source1").unwrap_or_else(|| json!({})), cmd, true)?.remove(0);
     let s2 = source(s, &source_spec(p, "source2", "source2").unwrap_or_else(|| json!({})), cmd, true)?.remove(0);
     let mask = mask_plane(s, p, cmd)?;
@@ -1510,12 +1510,12 @@ pub fn channels_json(st: &DocState) -> Value {
             "index": i,
             "name": c.name,
             "visible": v.alpha_shown(i),
-            "spot": c.spot.map(|(col, sol)| json!({ "color": col.to_rgb(), "solidity": sol })),
-            "color": c.color.to_rgb(),
-            "opacity": c.opacity,
+            "spot": c.spot.map(|(col, sol)| json!({ "color": col, "solidity": kition_photo_color::short(sol) })),
+            "color": c.color,
+            "opacity": kition_photo_color::short(c.opacity),
             "indicates": c.indicates,
         })).collect::<Vec<_>>(),
-        "quickMask": doc.quick_mask.as_ref().map(|q| json!({ "visible": !v.quick_mask_hidden, "color": q.color.to_rgb(), "opacity": q.opacity, "indicates": q.indicates })),
+        "quickMask": doc.quick_mask.as_ref().map(|q| json!({ "visible": !v.quick_mask_hidden, "color": q.color, "opacity": kition_photo_color::short(q.opacity), "indicates": q.indicates })),
         "target": v.target,
         "compositeVisible": v.visible_colors(colors) == colors,
         "layerMaskView": crate::mask_view_cmds::view_json(st),
@@ -1561,7 +1561,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Image…",
             ["Image"],
             None,
-            r##"{"source":{"document":index?,"layer":id|"merged"="merged","channel":"composite"|"red|…"|index|"selection"|"transparency"|"mask"="composite","invert":bool=false},"blending":"normal|multiply|screen|overlay|softLight|hardLight|colorDodge|colorBurn|darken|lighten|difference|exclusion|linearBurn|linearDodge|add|subtract|…"="multiply","opacity":0..100=100,"scale":1..2=1,"offset":-255..255=0,"preserveTransparency":bool=false,"mask":{"document","layer","channel","invert"}?,"sourceDocument":index? (flat form of source),"sourceLayer":id|"merged"?,"sourceChannel":"composite"|"red|…"|index|"selection"|"transparency"|"mask"?,"sourceInvert":bool?,"maskDocument":index? (flat form of mask),"maskLayer":id|"merged"?,"maskChannel":"none"|"red|…"|index|"selection"|"transparency"|"mask"?,"maskInvert":bool?}"##,
+            r##"{"source":{"document":index?,"layer":id|"merged"="merged","channel":"composite"|"red|…"|index|"selection"|"transparency"|"mask"="composite","invert":bool=false},"blending":"normal|multiply|screen|overlay|softLight|hardLight|colorDodge|colorBurn|darken|lighten|difference|exclusion|linearBurn|linearDodge|add|subtract|…"="multiply","opacity":0..1=1,"scale":1..2=1,"offset":-255..255=0,"preserveTransparency":bool=false,"mask":{"document","layer","channel","invert"}?,"sourceDocument":index? (flat form of source),"sourceLayer":id|"merged"?,"sourceChannel":"composite"|"red|…"|index|"selection"|"transparency"|"mask"?,"sourceInvert":bool?,"maskDocument":index? (flat form of mask),"maskLayer":id|"merged"?,"maskChannel":"none"|"red|…"|index|"selection"|"transparency"|"mask"?,"maskInvert":bool?}"##,
             has_apply_target,
             apply_image
         ),
@@ -1570,7 +1570,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Calculations…",
             ["Image"],
             None,
-            r##"{"source1":{"document","layer","channel","invert"},"source2":{…},"blending":"multiply|…"="multiply","opacity":0..100=100,"scale":1..2=1,"offset":-255..255=0,"mask":{…}?,"result":"newChannel|newDocument|selection"="newChannel","name":str?}"##,
+            r##"{"source1":{"document","layer","channel","invert"},"source2":{…},"blending":"multiply|…"="multiply","opacity":0..1=1,"scale":1..2=1,"offset":-255..255=0,"mask":{…}?,"result":"newChannel|newDocument|selection"="newChannel","name":str?}"##,
             has_doc,
             calculations
         ),
@@ -1579,7 +1579,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Channel…",
             [],
             None,
-            r##"{"name":str?,"fill":"black|white|selection"="black","color":object=red,"opacity":0..100=50,"indicates":"masked|selected"="masked"}"##,
+            r##"{"name":str?,"fill":"black|white|selection"="black","color":object=red,"opacity":0..1=0.5,"indicates":"masked|selected"="masked"}"##,
             has_doc,
             new_channel
         ),
@@ -1588,7 +1588,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Spot Channel…",
             [],
             None,
-            r##"{"name":str?,"color":object=red,"solidity":0..100=0,"fromSelection":bool=true}"##,
+            r##"{"name":str?,"color":object=red,"solidity":0..1=0,"fromSelection":bool=true}"##,
             has_doc,
             new_spot
         ),
@@ -1627,7 +1627,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Channel Options…",
             [],
             None,
-            r##"{"channel":index|name|"quickMask","name":str?,"indicates":"masked|selected|spot"?,"color":object?,"opacity":0..100?,"solidity":0..100?}"##,
+            r##"{"channel":index|name|"quickMask","name":str?,"indicates":"masked|selected|spot"?,"color":object?,"opacity":0..1?,"solidity":0..1?}"##,
             has_doc,
             options
         ),

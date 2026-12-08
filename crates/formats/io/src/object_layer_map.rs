@@ -253,7 +253,7 @@ fn known_params(class: &str, f: Option<&Descriptor>) -> Option<(&'static str, J)
         (_, None) => return None,
         ("GsnB" | "boxblur" | "Mdn " | "HghP" | "Mxm " | "Mnm ", Some(f)) => json!({"radius": px(f, "Rds ")?}),
         ("MtnB", Some(f)) => json!({"angle": int(f, "Angl")?.saturating_neg(), "distance": px(f, "Dstn")?}),
-        ("UnsM", Some(f)) => json!({"amount": px(f, "Amnt")?, "radius": px(f, "Rds ")?, "threshold": int(f, "Thsh")?}),
+        ("UnsM", Some(f)) => json!({"amount": px(f, "Amnt")? / 100.0, "radius": px(f, "Rds ")?, "threshold": int(f, "Thsh")?}),
         ("AdNs", Some(f)) => {
             let dist = match enum_of(f, "Dstr")? {
                 b"Unfr" => "uniform",
@@ -264,10 +264,12 @@ fn known_params(class: &str, f: Option<&Descriptor>) -> Option<(&'static str, J)
                 Some(Value::Boolean(b)) => *b,
                 _ => return None,
             };
-            json!({"amount": px(f, "Nose")?, "distribution": dist, "monochromatic": mono, "seed": int(f, "FlRs").unwrap_or(0)})
+            json!({"amount": px(f, "Nose")? / 100.0, "distribution": dist, "monochromatic": mono, "seed": int(f, "FlRs").unwrap_or(0)})
         }
         ("Msc ", Some(f)) => json!({"cellSize": px(f, "ClSz")?}),
-        ("Embs", Some(f)) => json!({"angle": int(f, "Angl")?.saturating_neg(), "height": int(f, "Hght")?, "amount": int(f, "Amnt")?}),
+        ("Embs", Some(f)) => {
+            json!({"angle": int(f, "Angl")?.saturating_neg(), "height": int(f, "Hght")?, "amount": f64::from(int(f, "Amnt")?) / 100.0})
+        }
         ("Lvls", Some(f)) => levels_params(f)?,
         ("Crvs", Some(f)) => curves_params(f)?,
         _ => return None,
@@ -431,18 +433,21 @@ fn fltr_for(k: &Known, p: &J) -> Result<Option<Descriptor>, String> {
         }
         "MtnB" => d.with("Angl", pi_ccw(p, "angle", 0.0)).with("Dstn", unit(b"#Pxl", pf(p, "distance", 10.0))),
         "UnsM" => d
-            .with("Amnt", unit(b"#Prc", pf(p, "amount", 50.0)))
+            .with("Amnt", unit(b"#Prc", pf(p, "amount", 0.5) * 100.0))
             .with("Rds ", unit(b"#Pxl", pf(p, "radius", 1.0)))
             .with("Thsh", pi(p, "threshold", 0.0)),
         "AdNs" => {
             let gauss = p.get("distribution").and_then(J::as_str) == Some("gaussian");
             d.with("Dstr", Value::Enumerated { type_id: Id::new("Dstr"), value: Id::new(if gauss { "Gsn " } else { "Unfr" }) })
-                .with("Nose", unit(b"#Prc", pf(p, "amount", 12.5)))
+                .with("Nose", unit(b"#Prc", pf(p, "amount", 0.125) * 100.0))
                 .with("Mnch", Value::Boolean(p.get("monochromatic").and_then(J::as_bool).unwrap_or(false)))
                 .with("FlRs", pi(p, "seed", 0.0))
         }
         "Msc " => d.with("ClSz", unit(b"#Pxl", pf(p, "cellSize", 10.0))),
-        "Embs" => d.with("Angl", pi_ccw(p, "angle", -135.0)).with("Hght", pi(p, "height", 3.0)).with("Amnt", pi(p, "amount", 100.0)),
+        "Embs" => d
+            .with("Angl", pi_ccw(p, "angle", -135.0))
+            .with("Hght", pi(p, "height", 3.0))
+            .with("Amnt", Value::Integer((pf(p, "amount", 1.0) * 100.0).round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32)),
         "Lvls" => d.with("Adjs", adjustments(p, false)?),
         "Crvs" => d.with("Adjs", adjustments(p, true)?),
         "adaptCorrect" => {
@@ -844,14 +849,14 @@ mod tests {
             sf("filter.blur.gaussianBlur", json!({"radius": 4.0})),
             sf("filter.blur.boxBlur", json!({"radius": 5.0})),
             sf("filter.blur.motionBlur", json!({"angle": -20, "distance": 10.0})),
-            sf("filter.sharpen.unsharpMask", json!({"amount": 150.0, "radius": 2.0, "threshold": 0})),
-            sf("filter.noise.addNoise", json!({"amount": 12.0, "distribution": "uniform", "monochromatic": false, "seed": 1234})),
+            sf("filter.sharpen.unsharpMask", json!({"amount": 1.5, "radius": 2.0, "threshold": 0})),
+            sf("filter.noise.addNoise", json!({"amount": 0.12, "distribution": "uniform", "monochromatic": false, "seed": 1234})),
             sf("filter.noise.median", json!({"radius": 3.0})),
             sf("filter.other.highPass", json!({"radius": 3.0})),
             sf("filter.other.maximum", json!({"radius": 2.0})),
             sf("filter.other.minimum", json!({"radius": 2.0})),
             sf("filter.pixelate.mosaic", json!({"cellSize": 8.0})),
-            sf("filter.stylize.emboss", json!({"angle": 135, "height": 3, "amount": 100})),
+            sf("filter.stylize.emboss", json!({"angle": 135, "height": 3, "amount": 1.0})),
             sf("image.adjustments.levels", json!({"inBlack": 20, "inWhite": 220, "gamma": 1.4, "red": {"inBlack": 0, "inWhite": 255, "gamma": 0.8}})),
             sf("image.adjustments.curves", json!({"points": [[0.0, 0.0], [64.0, 40.0], [255.0, 255.0]], "blue": [[0.0, 20.0], [255.0, 235.0]]})),
             sf("image.adjustments.shadowsHighlights", json!({})),

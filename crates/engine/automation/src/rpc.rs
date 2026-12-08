@@ -402,7 +402,7 @@ mod tests {
         h.handle("engine.execute", json!({"command": "layer.new.layer"})).unwrap();
         h.handle("engine.execute", json!({"command": "edit.fill", "params": {"color": "#808080"}})).unwrap();
         // Default: waits, the result is the command's.
-        let r = h.handle("engine.execute", json!({"command": "filter.noise.addNoise", "params": {"amount": 20}})).unwrap();
+        let r = h.handle("engine.execute", json!({"command": "filter.noise.addNoise", "params": {"amount": 0.2}})).unwrap();
         assert!(r["filter"].is_object(), "{r}");
         // wait: false returns a job id at once.
         let r = h.handle("engine.execute", json!({"command": "filter.blur.gaussianBlur", "params": {"radius": 40}, "wait": false})).unwrap();
@@ -463,7 +463,7 @@ mod tests {
         let (before, after) = (dir.join("before.png"), dir.join("after.png"));
         let mut h = Headless::trusted_local();
         h.handle("doc.new", json!({"width": 64, "height": 48})).unwrap();
-        h.handle("engine.execute", json!({"command": "filter.noise.addNoise", "params": {"amount": 50}})).unwrap();
+        h.handle("engine.execute", json!({"command": "filter.noise.addNoise", "params": {"amount": 0.5}})).unwrap();
         h.handle("doc.save", json!({"path": before.to_string_lossy()})).unwrap();
         let render = |h: &mut Headless| h.handle("doc.render", json!({"maxSide": 0})).unwrap()["base64"].clone();
         let unblurred = render(&mut h);

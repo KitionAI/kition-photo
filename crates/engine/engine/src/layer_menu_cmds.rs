@@ -291,7 +291,7 @@ fn remove_matte(s: &mut Session, white: bool) -> Result<Value> {
 /// Layer › Matting › Color Decontaminate: fringe colours move toward nearby opaque colours
 /// (the Refine Selection decontamination, driven by the layer's own alpha).
 fn color_decontaminate(s: &mut Session, p: &Value) -> Result<Value> {
-    let amount = num(p, "amount", 100.0).clamp(0.0, 100.0);
+    let amount = num(p, "amount", 1.0).clamp(0.0, 1.0) * 100.0;
     let radius = num(p, "radius", 4.0).clamp(1.0, 100.0);
     let id = layer_param(s, &Value::Null)?;
     s.edit("Color Decontaminate", |doc, _| {
@@ -877,7 +877,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.matting.colorDecontaminate",
             "Color Decontaminate…",
             ["Layer", "Matting"],
-            r##"{"amount":0..100=100,"radius":1..100=4}"##,
+            r##"{"amount":0..1=1,"radius":1..100=4}"##,
             has_raster,
             color_decontaminate
         ),

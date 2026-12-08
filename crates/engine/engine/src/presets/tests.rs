@@ -575,7 +575,7 @@ fn clone_source_flip_scale_rotation() {
     let px = layer_px(&s, 42, 24);
     assert!((px[0] - 18.0 / 63.0).abs() < 0.02, "{px:?}");
     s.execute("cloneSource.resetTransform", json!({})).unwrap();
-    s.execute("cloneSource.set", json!({"source": [20, 20], "width": 200, "height": 200})).unwrap();
+    s.execute("cloneSource.set", json!({"source": [20, 20], "scaleX": 2, "scaleY": 2})).unwrap();
     let mut s2 = clone_doc(16);
     s2.presets.clone = s.presets.clone.clone();
     s2.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 1})).unwrap();
@@ -604,10 +604,10 @@ fn clone_source_errors_and_overlay() {
     assert!(s.execute("paint.cloneStamp", json!({"points": [[4, 4]]})).is_err());
     assert!(s.execute("cloneSource.select", json!({"index": 5})).is_err());
     assert!(s.execute("cloneSource.set", json!({"offset": [1, 1]})).is_err());
-    let o = s.execute("cloneSource.overlay", json!({"opacity": 40, "clipped": false, "blend": "difference"})).unwrap();
-    assert_eq!(o["opacity"], json!(40.0));
+    let o = s.execute("cloneSource.overlay", json!({"opacity": 0.4, "clipped": false, "blend": "difference"})).unwrap();
+    assert_eq!(o["opacity"], json!(0.4));
     assert!(s.execute("cloneSource.overlay", json!({"blend": "screen"})).is_err());
-    let v: Value = s.execute("cloneSource.set", json!({"source": [1, 1], "width": 5000, "rotation": -270})).unwrap();
-    assert_eq!(v["width"], json!(1000.0));
+    let v: Value = s.execute("cloneSource.set", json!({"source": [1, 1], "scaleX": 50, "rotation": -270})).unwrap();
+    assert_eq!(v["scaleX"], json!(10.0));
     assert_eq!(v["rotation"], json!(90.0));
 }

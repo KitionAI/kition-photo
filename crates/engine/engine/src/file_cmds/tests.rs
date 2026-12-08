@@ -139,7 +139,7 @@ fn place_embedded_centres_fits_and_embeds() {
     for depth in [8, 16, 32] {
         let mut s = session(100, 100, depth);
         let r = s.execute("file.placeEmbedded", json!({"path": big})).unwrap();
-        assert!((r["scale"].as_f64().unwrap() - 50.0).abs() < 1e-9);
+        assert!((r["scale"].as_f64().unwrap() - 0.5).abs() < 1e-11);
         let d = s.active().unwrap();
         let l = d.doc.layer(d.active_layer.unwrap()).unwrap();
         assert_eq!(l.name, "big");
@@ -641,7 +641,7 @@ fn poster_cover_and_reframe() {
     let path = png(&dir, "Landscape.png", 120, 60, "#385071");
     let mut s = session(45, 60, 8);
     let placed = s.execute("file.placeEmbedded", json!({"path": path, "cover": true})).unwrap();
-    assert_eq!(placed["scale"], 100.0);
+    assert_eq!(placed["scale"], 1.0);
     let layer = placed["layer"].clone();
     let framed = s.execute("image.reframe", json!({"layer": layer, "aspect": "1:1"})).unwrap();
     assert_eq!((doc(&s).size.width, doc(&s).size.height), (45, 45));

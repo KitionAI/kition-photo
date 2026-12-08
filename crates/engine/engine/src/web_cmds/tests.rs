@@ -169,7 +169,7 @@ fn estimates_every_format_at_every_depth() {
     }
     let mut s = session(8);
     assert!(s.execute("file.export.saveForWebLegacy", json!({"format": "tiff"})).is_err());
-    let r = s.execute("file.export.saveForWebLegacy", json!({"preset": "JPEG Low", "percent": 50})).unwrap();
+    let r = s.execute("file.export.saveForWebLegacy", json!({"preset": "JPEG Low", "scale": 0.5})).unwrap();
     assert_eq!(r["format"], "jpg");
     assert_eq!(r["width"], 32);
 }
@@ -246,7 +246,7 @@ fn slices_export_with_html_table() {
     assert_eq!(area + 24 * 20, 64 * 48);
     // Scaled export scales slices.
     let dir2 = tmp("slices2");
-    let r = s.execute("file.export.saveForWebLegacy", json!({"format": "gif", "dir": dir2, "percent": 50, "slices": "user"})).unwrap();
+    let r = s.execute("file.export.saveForWebLegacy", json!({"format": "gif", "dir": dir2, "scale": 0.5, "slices": "user"})).unwrap();
     assert_eq!(r["files"].as_array().unwrap().len(), 1);
     assert_eq!(decode(r["files"][0].as_str().unwrap()).dimensions(), (12, 12));
 }

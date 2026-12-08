@@ -897,7 +897,7 @@ fn blending_options(s: &mut Session, p: &Value) -> Result<Value> {
         Some(b) => Some(blend_from_str(b).filter(|m| *m != BlendMode::PassThrough).ok_or_else(|| bad(CMD, format!("unknown blend mode `{b}`")))?),
         None => None,
     };
-    let opacity = p.get("opacity").and_then(Value::as_f64).map(|o| if o > 1.0 { o / 100.0 } else { o } as f32);
+    let opacity = p.get("opacity").and_then(Value::as_f64).map(|o| o as f32);
     edit_filters(s, p, "Editable Filter Blending Options", |sm| {
         let i = filter_index(CMD, p, sm)?;
         let f = &mut sm.editable_filters[i];
