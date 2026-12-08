@@ -50,7 +50,7 @@ pub fn commands(enabled: bool) -> Vec<KitCommand> {
         title: "Render View".to_owned(),
         description: "Draws an explicit view of the image as a PNG, without the editor's state: the composite, or only the given layers, framed to a region; answers how its pixels map to image coordinates and what it drew. Changes nothing.".to_owned(),
         menu: None,
-        params: Some(r##"{"target":{"layer":id|"#n"?,"layers":[id,…]?,"objectId":id?,"region":[x,y,w,h]?}?,"scale":0..2=1,"maxSize":1..4096=1024,"background":"transparent|white|#rrggbb"="transparent"} → {png, width, height, scale, region, mapping, drawn}"##.to_owned()),
+        params: Some(r##"{"target":{"layer":id|"#n"?,"layers":[id,…]?,"objectId":id?,"region":[x,y,w,h]?}?,"scale":0..2=1,"maxSize":1..4096=1024,"background":"transparent|white"|object="transparent" (a colour object such as {"rgb": "#RRGGBB"})} → {png, width, height, scale, region, mapping, drawn}"##.to_owned()),
         mutates: false,
         enabled,
         ..Default::default()
@@ -265,16 +265,25 @@ impl PhotoDocument {
             &drawn_doc
         };
         let mut pixels = draw(source, area, width, height);
-        let background = params.get("background").and_then(Value::as_str).unwrap_or("transparent");
-        match background {
-            "transparent" => {}
-            "white" => flatten(&mut pixels, [255, 255, 255]),
-            hex => {
-                let parse = |at: usize| hex.trim_start_matches('#').get(at..at + 2).and_then(|pair| u8::from_str_radix(pair, 16).ok());
-                match (hex.trim_start_matches('#').len(), parse(0), parse(2), parse(4)) {
-                    (6, Some(r), Some(g), Some(b)) => flatten(&mut pixels, [r, g, b]),
-                    _ => return Err(invalid(format!("`background` is \"{hex}\": \"transparent\", \"white\" or \"#rrggbb\""))),
-                }
+        let background = params.get("background").cloned().unwrap_or_else(|| json!("transparent"));
+        match &background {
+            Value::String(word) if word == "transparent" => {}
+            Value::String(word) if word == "white" => flatten(&mut pixels, [255, 255, 255]),
+            Value::Object(_) => {
+                let color: kition_photo_engine::doc::Color = serde_json::from_value(background.clone()).map_err(|error| {
+                    invalid(format!(
+                        "`background` is {background}: {error}; write \"transparent\", \"white\" or a colour object such as {{\"rgb\": \"#RRGGBB\"}}"
+                    ))
+                })?;
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+                let [r, g, b] = color.to_rgb();
+                flatten(&mut pixels, [byte(r), byte(g), byte(b)]);
+            }
+            other => {
+                return Err(invalid(format!(
+                    "`background` is {other}: \"transparent\", \"white\" or a colour object such as {{\"rgb\": \"#RRGGBB\"}}"
+                )));
             }
         }
         let bytes = png(pixels, width, height)?;

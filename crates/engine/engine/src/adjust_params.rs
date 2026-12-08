@@ -664,7 +664,7 @@ pub fn curves_eyedropper(base: &Value, picker: CurvesEyedropper, sample: [f32; 3
 
 /// The `eyedropper` param of the Curves commands, so agents and the CLI can drive the dialog's
 /// Set Black/Neutral Gray/White Point pickers: `{"point":"black"|"gray"|"white","at":[x,y]}`
-/// samples the merged composite at document pixel (x, y), or `"color":[r,g,b]` (0–1) gives the
+/// samples the merged composite at document pixel (x, y), or `"color"` (a colour object) gives the
 /// sample directly. The rest of `p` is the curve the picker edits. `None` without the key.
 pub fn curves_eyedropper_from_params(s: &crate::Session, p: &Value) -> Result<Option<Adjustment>> {
     const CMD: &str = "curves eyedropper";
@@ -676,13 +676,8 @@ pub fn curves_eyedropper_from_params(s: &crate::Session, p: &Value) -> Result<Op
         _ => return Err(bad(CMD, "`eyedropper.point` must be \"black\", \"gray\" or \"white\"")),
     };
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let triple = |v: &Value| -> Option<[f64; 3]> {
-        let a = v.as_array().filter(|a| a.len() == 3)?;
-        Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
-    };
     let sample = if let Some(c) = e.get("color") {
-        let c = triple(c).ok_or_else(|| bad(CMD, "`eyedropper.color` must be [r, g, b] in 0..1"))?;
-        c.map(|v| v as f32)
+        crate::color_arg::parse(CMD, "eyedropper.color", c)?.to_rgb()
     } else if let Some(at) = e.get("at") {
         let xy = at.as_array().filter(|a| a.len() == 2).and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?]));
         let [x, y] = xy.filter(|xy| xy.iter().all(|v| v.is_finite())).ok_or_else(|| bad(CMD, "`eyedropper.at` must be [x, y] in document pixels"))?;
@@ -697,7 +692,7 @@ pub fn curves_eyedropper_from_params(s: &crate::Session, p: &Value) -> Result<Op
         }
         [r, g, b]
     } else {
-        return Err(bad(CMD, "`eyedropper` needs `at` [x, y] or `color` [r, g, b]"));
+        return Err(bad(CMD, "`eyedropper` needs `at` [x, y] or `color`, a colour object"));
     };
     let mut base = p.clone();
     if let Some(o) = base.as_object_mut() {

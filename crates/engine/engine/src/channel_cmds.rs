@@ -1579,7 +1579,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Channel…",
             [],
             None,
-            r##"{"name":str?,"fill":"black|white|selection"="black","color":object=red,"opacity":0..1=0.5,"indicates":"masked|selected"="masked"}"##,
+            r##"{"name":str?,"fill":"black|white|selection"="black","color":object? (default {"rgb":"#FF0000"}),"opacity":0..1=0.5,"indicates":"masked|selected"="masked"}"##,
             has_doc,
             new_channel
         ),
@@ -1588,7 +1588,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Spot Channel…",
             [],
             None,
-            r##"{"name":str?,"color":object=red,"solidity":0..1=0,"fromSelection":bool=true}"##,
+            r##"{"name":str?,"color":object? (default {"rgb":"#FF0000"}),"solidity":0..1=0,"fromSelection":bool=true}"##,
             has_doc,
             new_spot
         ),

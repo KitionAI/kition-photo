@@ -277,6 +277,26 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) -> std::result::Result<(), Str
         }
         Ok(())
     }
+    /// A glow's or a stroke's paint as `effect_params` reads it: `fill` (`color`, `gradient` or
+    /// `pattern`) with `color`, the gradient's `from`/`to`/`style`/`angle`, or `pattern`.
+    fn set_paint(p: &Value, paint: &mut FxPaint) -> std::result::Result<(), String> {
+        let kind = word(p, "fill", &[("color", 0u8), ("gradient", 1), ("pattern", 2)])?;
+        if kind == Some(1) || (kind.is_none() && p.get("from").is_some()) {
+            let mut g = match paint {
+                FxPaint::Gradient(g) => g.clone(),
+                _ => gradient(p)?,
+            };
+            overlay_gradient(&mut g, p)?;
+            *paint = FxPaint::Gradient(g);
+        } else if kind == Some(2) || (kind.is_none() && p.get("pattern").is_some()) {
+            if let Some(name) = p.get("pattern").and_then(Value::as_str) {
+                *paint = FxPaint::Pattern { name: name.to_string(), id: String::new(), scale: 1.0 };
+            }
+        } else if let Some(c) = color_of(p, "color") {
+            *paint = FxPaint::Color(c);
+        }
+        Ok(())
+    }
     let inner_shadow = matches!(fx, Effect::InnerShadow(_));
     let inner_glow = matches!(fx, Effect::InnerGlow(_));
     match fx {
@@ -310,9 +330,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) -> std::result::Result<(), Str
         Effect::OuterGlow(g) | Effect::InnerGlow(g) => {
             let inner = inner_glow;
             common(&mut g.common, p)?;
-            if let Some(c) = color_of(p, "color") {
-                g.paint = FxPaint::Color(c);
-            }
+            set_paint(p, &mut g.paint)?;
             if let Some(t) = word(p, "technique", &[("softer", GlowTechnique::Softer), ("precise", GlowTechnique::Precise)])? {
                 g.technique = t;
             }
@@ -342,11 +360,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) -> std::result::Result<(), Str
             if let Some(pos) = word(p, "position", &positions)? {
                 s.position = pos;
             }
-            if p.get("from").is_some() {
-                s.paint = FxPaint::Gradient(gradient(p)?);
-            } else if let Some(c) = color_of(p, "color") {
-                s.paint = FxPaint::Color(c);
-            }
+            set_paint(p, &mut s.paint)?;
         }
         Effect::ColorOverlay { common: c, color } => {
             common(c, p)?;
@@ -384,6 +398,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) -> std::result::Result<(), Str
         Effect::Satin(s) => {
             common(&mut s.common, p)?;
             set_color(p, "color", &mut s.color);
+            set_contour(p, &mut s.contour);
             if let Some(x) = f_of(p, "angle") {
                 s.angle = x;
             }
@@ -834,48 +849,48 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "dropShadow",
             "Drop Shadow…",
-            r##"{"color":object,"opacity":0..1=0.75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..1,"size":px=5,"contour":"linear|cone|coneInverted|domed|domedInverted|diagonalDescending"="linear","noise":0..1,"knocksOut":bool,"add":bool,"layer":id}"##
+            r##"{"hidden":bool,"color":object,"opacity":0..1=0.75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..1,"size":px=5,"contour":"linear|cone|coneInverted|domed|domedInverted|diagonalDescending"="linear","noise":0..1,"knocksOut":bool,"add":bool,"layer":id}"##
         ),
         style_cmd!(
             "innerShadow",
             "Inner Shadow…",
-            r##"{"color":object,"opacity":0..1=0.75,"blend":str,"angle":deg,"distance":px,"choke":0..1,"size":px,"contour":name,"noise":0..1,"add":bool}"##
+            r##"{"hidden":bool,"color":object,"opacity":0..1=0.75,"blend":str,"angle":deg,"useGlobalLight":bool,"distance":px,"choke":0..1,"size":px,"contour":name,"noise":0..1,"add":bool}"##
         ),
         style_cmd!(
             "outerGlow",
             "Outer Glow…",
-            r##"{"color":object,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","spread":0..1,"size":px,"range":0.01..1=0.5,"contour":name,"noise":0..1,"add":bool}"##
+            r##"{"hidden":bool,"fill":"color|gradient|pattern"?,"color":object,"from":object?,"to":object?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"pattern":name?,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","spread":0..1,"size":px,"range":0.01..1=0.5,"contour":name,"noise":0..1,"add":bool}"##
         ),
         style_cmd!(
             "innerGlow",
             "Inner Glow…",
-            r##"{"color":object,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..1,"size":px,"contour":name,"noise":0..1,"add":bool}"##
+            r##"{"hidden":bool,"fill":"color|gradient|pattern"?,"color":object,"from":object?,"to":object?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"pattern":name?,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..1,"size":px,"contour":name,"noise":0..1,"add":bool}"##
         ),
         style_cmd!(
             "stroke",
             "Stroke…",
-            r##"{"width":px=3,"position":"outside|inside|center","color":object,"from":object,"to":object,"style":str,"angle":deg,"opacity":0..1,"blend":str,"add":bool}"##
+            r##"{"hidden":bool,"width":px=3,"position":"outside|inside|center","fill":"color|gradient|pattern"?,"color":object,"from":object,"to":object,"style":"linear|radial|angle|reflected|diamond","angle":deg,"pattern":name?,"opacity":0..1,"blend":str,"add":bool}"##
         ),
-        style_cmd!("colorOverlay", "Color Overlay…", r##"{"color":object,"opacity":0..1=1,"blend":str,"add":bool}"##),
+        style_cmd!("colorOverlay", "Color Overlay…", r##"{"hidden":bool,"color":object,"opacity":0..1=1,"blend":str,"add":bool}"##),
         style_cmd!(
             "gradientOverlay",
             "Gradient Overlay…",
-            r##"{"from":object,"to":object,"style":"linear|radial|angle|reflected|diamond","angle":deg=-90,"scale":0.1..1.5=1,"reverse":bool,"opacity":0..1,"blend":str,"add":bool}"##
+            r##"{"hidden":bool,"from":object,"to":object,"style":"linear|radial|angle|reflected|diamond","angle":deg=-90,"scale":0.1..1.5=1,"reverse":bool,"dither":bool,"opacity":0..1,"blend":str,"add":bool}"##
         ),
         style_cmd!(
             "patternOverlay",
             "Pattern Overlay…",
-            r##"{"pattern":id|name?=first library pattern,"opacity":0..1=1,"blend":str,"scale":0.01..10=1,"angle":deg=0,"link":bool=true,"phaseX":px,"phaseY":px,"add":bool}"##
+            r##"{"hidden":bool,"pattern":id|name?=first library pattern,"opacity":0..1=1,"blend":str,"scale":0.01..10=1,"angle":deg=0,"link":bool=true,"phaseX":px,"phaseY":px,"add":bool}"##
         ),
         style_cmd!(
             "bevelEmboss",
             "Bevel & Emboss…",
-            r##"{"style":"inner|outer|emboss|pillow|stroke","technique":"smooth|chiselHard|chiselSoft","contour":bool,"contourRange":0.01..1=0.5,"texture":pattern id|name?,"textureScale":0.01..10=1,"textureDepth":-10..10=1,"textureInvert":bool,"textureLink":bool=true,"depth":0.01..10=1,"direction":"up|down","size":px=5,"soften":px,"angle":deg,"altitude":deg,"add":bool}"##
+            r##"{"hidden":bool,"style":"outerBevel|innerBevel|emboss|pillowEmboss|strokeEmboss","technique":"smooth|chiselHard|chiselSoft","contour":bool,"contourRange":0.01..1=0.5,"texture":pattern id|name?,"textureScale":0.01..10=1,"textureDepth":-10..10=1,"textureInvert":bool,"textureLink":bool=true,"depth":0.01..10=1,"direction":"up|down","size":px=5,"soften":px,"angle":deg,"altitude":deg,"useGlobalLight":bool,"glossContour":name?,"contourName":name?,"add":bool}"##
         ),
         style_cmd!(
             "satin",
             "Satin…",
-            r##"{"color":object,"opacity":0..1=0.5,"blend":str,"angle":deg,"distance":px,"size":px,"invert":bool,"add":bool}"##
+            r##"{"hidden":bool,"color":object,"opacity":0..1=0.5,"blend":str,"angle":deg,"distance":px,"size":px,"invert":bool,"contour":name,"add":bool}"##
         ),
         CommandSpec {
             id: "layer.layerStyle.replace",

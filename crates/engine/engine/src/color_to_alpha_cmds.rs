@@ -99,7 +99,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Color to Alpha…",
         menu: &["Filter", "Other"],
         shortcut: None,
-        params: r##"{"color":object=#ffffff,"transparencyThreshold":0..1=0,"opacityThreshold":0..1=1}"##,
+        params: r##"{"color":object? (default {"rgb":"#FFFFFF"}),"transparencyThreshold":0..1=0,"opacityThreshold":0..1=1}"##,
         enabled,
         run,
         journal: true,
