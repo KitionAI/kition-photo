@@ -98,7 +98,11 @@ your draft of the image and leave the file as it is; only the person merges or d
   with `"invert": true` for the rest. Explicit `null` clears the selection for that call. Without it they act inside the current selection (made with
   `select.*` earlier in the same run), or everywhere when there is none.
 - Commands that use the **foreground or background color** take `foregroundColor` /
-  `backgroundColor` (`"#rrggbb"`) for that call.
+  `backgroundColor` (a colour object, `{"rgb": "#RRGGBB"}`) for that call.
+- **Every colour** a command takes or reads is the shared colour object: `{"rgb": "#RRGGBB"}`,
+  with `"alpha": 0.5` when translucent (also `rgbFloat`, `gray`, `cmyk`, `lab`). A `"#rrggbb"`
+  string or an `[r, g, b]` array is refused. **Angles** are degrees from 3 o'clock, clockwise on
+  the image positive (a light from the upper left is `-120`).
 - An image has **no parts**: its artboards are layer groups in the image's own coordinates. A
   step's `at.part` and `at.time` are refused.
 - Diagnostics' `target` is `{ "path": "layer:<id>" }`.
@@ -238,7 +242,7 @@ Agents cannot replay Last Filter, Transform Again or snapshot-based undo from un
 |---|---|
 | New empty layer | [`layer.new.layer`](/kits/photo/commands/layer.new.layer/) `{ "name": "..." }` |
 | Rectangular selection | [`select.rect`](/kits/photo/commands/select.rect/) `{ x, y, width, height }` |
-| Fill the selection | [`edit.fill`](/kits/photo/commands/edit.fill/) `{ "color": "#rrggbb" }` |
+| Fill the selection | [`edit.fill`](/kits/photo/commands/edit.fill/) `{ "color": {"rgb": "#RRGGBB"} }` |
 | Deselect | [`edit.deselectAll`](/kits/photo/commands/edit.deselectAll/) |
 | Type layer | [`text.add`](/kits/photo/commands/text.add/) `{ x, y, text, size, color }` |
 | Show a hidden layer | [`layer.showLayers`](/kits/photo/commands/layer.showLayers/) `{ "layer": id }` |
@@ -259,9 +263,9 @@ photo_run {
   "steps": [
     { "command": "layer.new.layer", "params": { "name": "Badge" } },
     { "command": "select.rect", "params": { "x": 220, "y": 120, "width": 60, "height": 40 } },
-    { "command": "edit.fill", "params": { "color": "#c0392b" } },
+    { "command": "edit.fill", "params": { "color": {"rgb": "#C0392B"} } },
     { "command": "edit.deselectAll", "params": {} },
-    { "command": "text.add", "params": { "x": 40, "y": 170, "text": "Summer sale", "size": 20, "color": "#000000" } }
+    { "command": "text.add", "params": { "x": 40, "y": 170, "text": "Summer sale", "size": 20, "color": {"rgb": "#000000"} } }
   ]
 }
 ```
