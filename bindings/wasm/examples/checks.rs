@@ -30,7 +30,7 @@ fn image() -> Result<Session, String> {
     session.execute("file.new", json!({ "width": 320, "height": 200, "background": "white" })).map_err(|error| error.to_string())?;
     // Something to see: a filled rectangle on the background.
     session.execute("select.rect", json!({ "x": 40, "y": 40, "width": 160, "height": 100 })).map_err(|error| error.to_string())?;
-    session.execute("edit.fill", json!({ "color": "#1f4e8c" })).map_err(|error| error.to_string())?;
+    session.execute("edit.fill", json!({ "color": {"rgb": "#1f4e8c"} })).map_err(|error| error.to_string())?;
     session.execute("edit.deselectAll", json!({})).map_err(|error| error.to_string())?;
     Ok(session)
 }
@@ -62,7 +62,7 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
         ("check-text-clipped.psd", -8, 80, "#000000"),
     ] {
         let mut s = image()?;
-        run(&mut s, "text.add", json!({"text":"Title","x":x,"y":y,"size":18,"color":color}))?;
+        run(&mut s, "text.add", json!({"text":"Title","x":x,"y":y,"size":18,"color":{"rgb": color}}))?;
         out.push((name, s));
     }
 
@@ -70,13 +70,13 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
     for (name, y, color) in [("check-text-subject-gap.psd", 30, "#000000"), ("check-text-over-subject.psd", 85, "#ffffff")] {
         let mut s = image()?;
         run(&mut s, "text.posterLayout", json!({"title":"Sky","layout":"full-bleed"}))?;
-        run(&mut s, "text.add", json!({"text":"Title","x":50,"y":y,"size":18,"color":color}))?;
+        run(&mut s, "text.add", json!({"text":"Title","x":50,"y":y,"size":18,"color":{"rgb": color}}))?;
         out.push((name, s));
     }
 
     let mut scrim = image()?;
-    run(&mut scrim, "shape.add", json!({"kind":"rect","rect":[195,55,110,65],"fill":"#111111"}))?;
-    run(&mut scrim, "text.add", json!({"text":"Title","x":215,"y":90,"size":18,"color":"#ffffff"}))?;
+    run(&mut scrim, "shape.add", json!({"kind":"rect","rect":[195,55,110,65],"fill":{"rgb": "#111111"}}))?;
+    run(&mut scrim, "text.add", json!({"text":"Title","x":215,"y":90,"size":18,"color":{"rgb": "#ffffff"}}))?;
     out.push(("check-hard-edged-scrim.psd", scrim));
 
     // Use the same embedded PNG for both placement checks. A 1.3x crop stays below
@@ -214,7 +214,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     let mut hidden = image()?;
     run(&mut hidden, "layer.new.layer", json!({ "name": "Badge" }))?;
     run(&mut hidden, "select.rect", json!({ "x": 220, "y": 120, "width": 60, "height": 40 }))?;
-    run(&mut hidden, "edit.fill", json!({ "color": "#c0392b" }))?;
+    run(&mut hidden, "edit.fill", json!({ "color": {"rgb": "#c0392b"} }))?;
     run(&mut hidden, "edit.deselectAll", json!({}))?;
     top(&mut hidden)?.visible = false;
     out.push(("check-hidden-layer.psd", hidden));
@@ -222,7 +222,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     let mut off_canvas = image()?;
     run(&mut off_canvas, "layer.new.layer", json!({ "name": "Stray" }))?;
     run(&mut off_canvas, "select.rect", json!({ "x": 10, "y": 10, "width": 30, "height": 30 }))?;
-    run(&mut off_canvas, "edit.fill", json!({ "color": "#27ae60" }))?;
+    run(&mut off_canvas, "edit.fill", json!({ "color": {"rgb": "#27ae60"} }))?;
     run(&mut off_canvas, "edit.deselectAll", json!({}))?;
     if let LayerContent::Raster(surface) = &top(&mut off_canvas)?.content {
         let moved = surface.translated(900, 0, surface.content_bounds());
@@ -231,7 +231,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     out.push(("check-off-canvas.psd", off_canvas));
 
     let mut empty_text = image()?;
-    let made = run(&mut empty_text, "text.add", json!({ "x": 20, "y": 30, "text": "Title", "size": 18, "color": "#000000" }))?;
+    let made = run(&mut empty_text, "text.add", json!({ "x": 20, "y": 30, "text": "Title", "size": 18, "color": {"rgb": "#000000"} }))?;
     run(&mut empty_text, "text.edit", json!({ "layer": made["layer"], "text": "" }))?;
     out.push(("check-empty-text.kphoto", empty_text));
 
@@ -239,7 +239,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     run(
         &mut substituted,
         "text.add",
-        json!({ "x": 20, "y": 30, "text": "Title", "size": 18, "color": "#000000", "font": "No Such Font Family 42" }),
+        json!({ "x": 20, "y": 30, "text": "Title", "size": 18, "color": {"rgb": "#000000"}, "font": "No Such Font Family 42" }),
     )?;
     out.push(("check-font-substituted.kphoto", substituted));
 

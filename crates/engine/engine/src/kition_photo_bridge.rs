@@ -208,7 +208,7 @@ mod tests {
 
     fn painted(session: &mut Session) {
         session.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
-        session.execute("paint.stroke", json!({"points": [[4, 4, 1], [50, 30, 1]], "size": 6, "color": "#ff0000"})).unwrap();
+        session.execute("paint.stroke", json!({"points": [[4, 4, 1], [50, 30, 1]], "size": 6, "color": {"rgb": "#ff0000"}})).unwrap();
     }
 
     /// A document that has made no replica yet saves through a fresh one, so every saved file

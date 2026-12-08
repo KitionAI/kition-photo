@@ -118,7 +118,7 @@ fn live_editing_acknowledgement_preserves_view_and_group_undo_keeps_peer_pixels(
     let mut seq = 0;
     command(&mut docs[0], "select.rect", json!({"x":2,"y":3,"width":16,"height":19}));
     command(&mut docs[0], "layer.groupLayers", json!({"layer":ink,"name":"Group"}));
-    command(&mut docs[1], "paint.stroke", json!({"layer":sky,"size":4,"points":[[10,10,1],[20,20,1]],"color":"#ff0033"}));
+    command(&mut docs[1], "paint.stroke", json!({"layer":sky,"size":4,"points":[[10,10,1],[20,20,1]],"color":{"rgb": "#ff0033"}}));
     let revision = docs[1].revision();
     submit(&mut docs, 1, &mut seq);
     assert_eq!(docs[1].revision(), revision, "an acknowledgement is not an edit");
@@ -143,9 +143,10 @@ fn live_editing_preview_survives_receive_and_prints_the_same_pdf() {
     let sky = active(&seed);
     let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
     command(&mut docs[0], "layer.select", json!({"layer":ink}));
-    let stroke = docs[0].stroke_begin("paint.stroke", json!({"layer":ink,"points":[[10,10,1]],"size":5,"color":"#ff0033"})).unwrap()["stroke"]
-        .as_u64()
-        .unwrap() as u32;
+    let stroke =
+        docs[0].stroke_begin("paint.stroke", json!({"layer":ink,"points":[[10,10,1]],"size":5,"color":{"rgb": "#ff0033"}})).unwrap()["stroke"]
+            .as_u64()
+            .unwrap() as u32;
     command(&mut docs[1], "layer.setProps", json!({"layer":sky,"name":"Cloud"}));
     let mut seq = 0;
     submit(&mut docs, 1, &mut seq);

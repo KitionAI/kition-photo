@@ -12,9 +12,9 @@ use serde_json::json;
 fn colour_pattern(s: &mut Session) -> String {
     s.execute("file.new", json!({"width": 8, "height": 8, "mode": "rgb", "depth": 8, "background": "white"})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 4, "height": 8})).unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#2040e0"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#2040e0"}})).unwrap();
     s.execute("select.inverse", json!({})).unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#e0d020"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#e0d020"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     let r = s.execute("edit.definePattern", json!({"name": "Blue Yellow"})).unwrap();
     r["pattern"].as_str().unwrap().to_string()

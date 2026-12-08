@@ -673,7 +673,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Swatches panel command specs.
 pub fn specs() -> Vec<CommandSpec> {
-    const COLOR: &str = r##""#rrggbb"|{"model":"rgb|hsb|cmyk|lab|gray","values":[rgb 0..255 | hue°,s%,b% | c%,m%,y%,k% | L,a,b | k%]}"##;
+    const COLOR: &str = r##"object|{"model":"rgb|hsb|cmyk|lab|gray","values":[rgb 0..255 | hue°,s%,b% | c%,m%,y%,k% | L,a,b | k%]}"##;
     let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
     let target = r##""swatch":name (or "index":n across all groups),"group":name? (narrows the name lookup)"##;
     vec![

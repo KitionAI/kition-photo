@@ -10,7 +10,7 @@ fn tmp(name: &str) -> String {
 
 fn session(mode: &str, depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 300, "height": 150, "mode": mode, "depth": depth, "name": "Print Me.psd", "background": "#3366cc"}))
+    s.execute("file.new", json!({"width": 300, "height": 150, "mode": mode, "depth": depth, "name": "Print Me.psd", "background": "backgroundColor", "backgroundColor": {"rgb": "#3366cc"}}))
         .unwrap();
     s
 }
@@ -113,7 +113,7 @@ fn package_copies_links_and_relinks() {
     let dir = tmp("package");
     let link = format!("{dir}/art.png");
     let mut src = Session::new();
-    src.execute("file.new", json!({"width": 20, "height": 20, "background": "#ff0000"})).unwrap();
+    src.execute("file.new", json!({"width": 20, "height": 20, "background": "backgroundColor", "backgroundColor": {"rgb": "#ff0000"}})).unwrap();
     crate::file_cmds::save_doc(&src.active().unwrap().doc, &link, None).unwrap();
     let mut s = session("rgb", 8);
     s.execute("file.placeLinked", json!({"path": link})).unwrap();

@@ -29,7 +29,7 @@ fn style_preset_new_from_an_explicit_effect_list() {
     let r = s
         .execute(
             "style.presets.new",
-            json!({"name": "Pending", "effects": [["stroke", {"size": 6, "color": "#123456"}]], "blend": "Multiply", "fillOpacity": 40}),
+            json!({"name": "Pending", "effects": [["stroke", {"size": 6, "color": {"rgb": "#123456"}}]], "blend": "Multiply", "fillOpacity": 40}),
         )
         .unwrap();
     assert_eq!(r["name"], json!("Pending"));
@@ -74,7 +74,7 @@ fn gradient_tool_uses_selected_preset_at_every_depth() {
         // Red 01 starts at #7f0000.
         assert!((left[0] - 127.0 / 255.0).abs() < 0.02 && left[1] < 0.01, "depth {depth}: {left:?}");
         // Explicit stops and a named preset override the selection.
-        s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0], "stops": [[0, "#00ff00"], [1, "#0000ff"]]})).unwrap();
+        s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0], "stops": [[0, {"rgb": "#00ff00"}], [1, {"rgb": "#0000ff"}]]})).unwrap();
         assert!(layer_px(&s, 0, 10)[1] > 0.98);
         s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0], "gradient": "Black, White"})).unwrap();
         assert!(layer_px(&s, 63, 10)[0] > 0.98);
@@ -103,15 +103,15 @@ fn preset_stop_edits_the_current_gradient() {
     let v = s.execute("gradient.presets.stop", json!({"action": "add", "location": 0.5})).unwrap();
     let stops = v["current"]["stops"].as_array().unwrap();
     assert_eq!(stops.len(), 3, "{v}");
-    assert_eq!(stops[1], json!([0.5, "#808080"]), "sorted by location, the ramp colour at 0.5");
+    assert_eq!(stops[1], json!([0.5, {"rgb": "#808080"}]), "sorted by location, the ramp colour at 0.5");
     // Recolour it and repaint: the tool gradient changed (mid of the stroke is the new colour).
-    s.execute("gradient.presets.stop", json!({"action": "color", "index": 1, "color": "#ff0000"})).unwrap();
+    s.execute("gradient.presets.stop", json!({"action": "color", "index": 1, "color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0]})).unwrap();
     let px = layer_px(&s, 32, 10);
     assert!(px[0] > 0.9 && px[1] < 0.1, "{px:?}");
     // A "foreground" stop stays live: repaint after changing the foreground picks it up.
     s.execute("gradient.presets.stop", json!({"action": "color", "index": 0, "color": "foreground"})).unwrap();
-    s.execute("tool.setColors", json!({"foreground": "#0000ff"})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#0000ff"}})).unwrap();
     s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0]})).unwrap();
     let px = layer_px(&s, 0, 10);
     assert!(px[2] > 0.9 && px[0] < 0.1, "{px:?}");
@@ -138,7 +138,7 @@ fn preset_stop_edits_the_current_gradient() {
 #[test]
 fn preset_stop_survives_a_complex_many_stop_ramp() {
     let mut s = session(8);
-    s.execute("gradient.presets.select", json!({"stops": [[0.0, "#000000"], [1.0, "#ffffff"]]})).unwrap();
+    s.execute("gradient.presets.select", json!({"stops": [[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#ffffff"}]]})).unwrap();
     for (i, c) in ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff"].iter().enumerate() {
         let t = (i + 1) as f64 / 6.0;
         s.execute("gradient.presets.stop", json!({"action": "add", "location": t, "color": c})).unwrap();
@@ -152,7 +152,7 @@ fn preset_stop_survives_a_complex_many_stop_ramp() {
     let mut in_order = locs.clone();
     in_order.sort_by(|a, b| a.partial_cmp(b).unwrap());
     assert_eq!(locs, in_order, "stops stay sorted after a crossing move: {stops:?}");
-    assert_eq!(stops[6], json!([1.0, "#ffffff"]));
+    assert_eq!(stops[6], json!([1.0, {"rgb": "#ffffff"}]));
     // The paint follows: near the moved stop the stroke is the stop's yellow.
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0]})).unwrap();
@@ -163,7 +163,7 @@ fn preset_stop_survives_a_complex_many_stop_ramp() {
         s.execute("gradient.presets.stop", json!({"action": "delete", "index": 1})).unwrap();
     }
     let stops = s.execute("gradient.presets.list", json!({})).unwrap()["current"]["stops"].as_array().unwrap().clone();
-    assert_eq!(stops, json!([[0.0, "#000000"], [1.0, "#ffffff"]]).as_array().unwrap().clone(), "{stops:?}");
+    assert_eq!(stops, json!([[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#ffffff"}]]).as_array().unwrap().clone(), "{stops:?}");
 }
 
 /// An opacity hole paints where it is put, follows a move, and once the gradient is fully
@@ -195,7 +195,7 @@ fn preset_stop_opacity_hole_moves_and_normalizes() {
 #[test]
 fn edited_preset_saves_and_roundtrips() {
     let mut s = session(8);
-    s.execute("gradient.presets.stop", json!({"action": "add", "location": 0.5, "color": "#ff0000"})).unwrap();
+    s.execute("gradient.presets.stop", json!({"action": "add", "location": 0.5, "color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("gradient.presets.new", json!({"name": "My Gradient"})).unwrap();
     s.execute("gradient.presets.select", json!({"preset": "Red 01"})).unwrap();
     s.execute("gradient.presets.select", json!({"preset": "My Gradient"})).unwrap();
@@ -215,7 +215,7 @@ fn paint_gradient_honours_explicit_transparency_stops() {
             json!({"colors": ["#07111d", "#07111d"]}),
             json!({"gradient": "Black, White"}),
             json!({"gradient": "Foreground to Transparent", "transparency": [[0, 65], [0.5, 65], [1, 0]]}),
-            json!({"stops": [[0, "#07111d"], [1, "#07111d"]]}),
+            json!({"stops": [[0, {"rgb": "#07111d"}], [1, {"rgb": "#07111d"}]]}),
             json!({}),
         ] {
             let mut s = Session::new();
@@ -267,7 +267,7 @@ fn gradient_new_rename_move_delete_groups() {
     let rev = s.prefs.rev();
     s.execute(
         "gradient.presets.select",
-        json!({"stops": [[0, "#112233"], [0.5, "foreground"], [1, "#ffffff"]], "transparency": [[0, 100], [1, 50]]}),
+        json!({"stops": [[0, {"rgb": "#112233"}], [0.5, "foreground"], [1, {"rgb": "#ffffff"}]], "transparency": [[0, 100], [1, 50]]}),
     )
     .unwrap();
     let r = s.execute("gradient.presets.new", json!({"name": "Mine", "group": "My Gradients"})).unwrap();
@@ -291,14 +291,14 @@ fn gradient_new_rename_move_delete_groups() {
     assert!(v["groups"].as_array().unwrap().iter().any(|g| g["name"] == "Blues"));
     // Bad params.
     assert!(s.execute("gradient.presets.select", json!({"preset": "nope"})).is_err());
-    assert!(s.execute("gradient.presets.select", json!({"stops": [[0, "#zzzzzz"], [1, "#000000"]]})).is_err());
+    assert!(s.execute("gradient.presets.select", json!({"stops": [[0, "#zzzzzz"], [1, {"rgb": "#000000"}]]})).is_err());
     assert!(s.execute("gradient.presets.edit", json!({"action": "explode"})).is_err());
 }
 
 #[test]
 fn presets_persist_through_preferences_json() {
     let mut s = Session::new();
-    s.execute("gradient.presets.new", json!({"name": "Saved", "stops": [[0, "#ff0000"], [1, "#0000ff"]]})).unwrap();
+    s.execute("gradient.presets.new", json!({"name": "Saved", "stops": [[0, {"rgb": "#ff0000"}], [1, {"rgb": "#0000ff"}]]})).unwrap();
     s.execute("tool.presets.new", json!({"name": "Big Brush", "tool": "brush", "options": {"brush": {"size": 300.0}}})).unwrap();
     s.execute("shape.presets.new", json!({"name": "Tri", "path": "M 0 0 L 10 0 L 5 10 Z"})).unwrap();
     s.execute("style.presets.edit", json!({"action": "deleteGroup", "group": "Buttons"})).unwrap();
@@ -445,7 +445,7 @@ fn shape_path_language_parses() {
 #[test]
 fn shapes_place_as_shape_layers() {
     let mut s = session(8);
-    let r = s.execute("shape.presets.place", json!({"preset": "Heart", "rect": [10, 10, 40, 20], "fill": "#ff0000"})).unwrap();
+    let r = s.execute("shape.presets.place", json!({"preset": "Heart", "rect": [10, 10, 40, 20], "fill": {"rgb": "#ff0000"}})).unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     let l = s.active().unwrap().doc.layer(id).unwrap().clone();
     assert_eq!(l.name, "Heart");

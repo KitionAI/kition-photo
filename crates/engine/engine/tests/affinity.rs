@@ -11,7 +11,7 @@ use serde_json::json;
 
 fn fixture() -> Vec<u8> {
     let mut src = Session::new();
-    src.execute("file.new", json!({"width": 2, "height": 1, "background": "#dc283c"})).unwrap();
+    src.execute("file.new", json!({"width": 2, "height": 1, "background": "backgroundColor", "backgroundColor": {"rgb": "#dc283c"}})).unwrap();
     let png = kition_photo_io::export(&src.active().unwrap().doc, "preview.png", &Default::default()).unwrap().bytes;
     // Observed v12 preview envelope, without a native object graph.
     let mut bytes = vec![0; 72];

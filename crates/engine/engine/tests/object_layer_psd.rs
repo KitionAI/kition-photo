@@ -305,7 +305,7 @@ fn editable_filters_survive_psd_in_every_colour_model() {
         s.execute("file.new", json!({"width": 32, "height": 24, "mode": mode, "depth": depth})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("select.rect", json!({"x": 4, "y": 4, "width": 20, "height": 12})).unwrap();
-        s.execute("edit.fill", json!({"color": "#c83c28"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#c83c28"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
         s.execute("filter.blur.gaussianBlur", json!({"radius": 1.5})).unwrap();
@@ -351,7 +351,7 @@ fn interop_samples() {
         s.execute("file.new", json!({"width": W, "height": H, "mode": mode, "depth": depth})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("select.rect", json!({"x": 10, "y": 8, "width": 50, "height": 40})).unwrap();
-        s.execute("edit.fill", json!({"color": "#c83c28"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#c83c28"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         let tag = format!("{mode}{depth}");
         keep(

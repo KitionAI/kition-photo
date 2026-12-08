@@ -50,7 +50,7 @@ fn tiled_adjustment_matches_one_pass_over_the_content() {
         ("vibrance", json!({"vibrance": 40})),
         ("selectiveColor", json!({"reds": [10, -20, 30, 5]})),
         // Dithered kinds vary by position, so they show a tile's pixels kept their coordinates.
-        ("gradientMap", json!({"stops": [[0, "#102030"], [1, "#f0e0a0"]], "dither": true})),
+        ("gradientMap", json!({"stops": [[0, {"rgb": "#102030"}], [1, {"rgb": "#f0e0a0"}]], "dither": true})),
         ("colorLookup", json!({"lut": "warm", "dither": true})),
     ];
     let mut formats = Vec::new();

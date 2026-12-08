@@ -217,7 +217,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 400, "height": 300})).unwrap();
         s.execute("layer.new.layer", json!({"name": "floor"})).unwrap();
-        s.execute("edit.fill", json!({"color": "#404040"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#404040"}})).unwrap();
         let floor = s.active().unwrap().active_layer.unwrap();
         // A trapezoid "floor" receding to the top.
         let planes = json!([{"corners": [[120, 120], [280, 120], [360, 280], [40, 280]]}, {"from": 0, "edge": "top", "angle": 90}]);

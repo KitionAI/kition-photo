@@ -48,7 +48,7 @@ fn image() -> Image {
     let a = layer_id(&doc.execute("layer.new.layer", json!({ "name": "A" })).unwrap());
     let b = layer_id(&doc.execute("layer.new.layer", json!({ "name": "B" })).unwrap());
     doc.execute("select.rect", json!({ "x": 40, "y": 30, "width": 10, "height": 8 })).unwrap();
-    doc.execute("tool.setColors", json!({ "foreground": "#ff0000", "background": "#00ff00" })).unwrap();
+    doc.execute("tool.setColors", json!({ "foreground": {"rgb": "#ff0000"}, "background": {"rgb": "#00ff00"} })).unwrap();
     Image { doc, a, b }
 }
 
@@ -120,7 +120,7 @@ fn the_pixel_selection_and_the_colors_come_back_after_an_agent_changed_them() {
     let revision = doc.revision();
     as_agent(|| {
         doc.execute("select.rect", json!({ "x": 2, "y": 2, "width": 5, "height": 5 })).unwrap();
-        doc.execute("tool.setColors", json!({ "foreground": "#0000ff" })).unwrap();
+        doc.execute("tool.setColors", json!({ "foreground": {"rgb": "#0000ff"} })).unwrap();
     });
     assert_ne!(editor(&doc), before);
     let edited = (doc.revision(), doc.dirty());
@@ -149,7 +149,7 @@ fn an_agents_fill_given_a_region_and_a_color_fills_there_with_it() {
     as_agent(|| {
         doc.execute(
             "edit.fill",
-            json!({ "layer": a, "contents": "foreground", "foregroundColor": "#0000ff", "region": { "ellipse": [10, 10, 8, 8] } }),
+            json!({ "layer": a, "contents": "foreground", "foregroundColor": {"rgb": "#0000ff"}, "region": { "ellipse": [10, 10, 8, 8] } }),
         )
     })
     .unwrap();

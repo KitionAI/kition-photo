@@ -18,7 +18,7 @@ test('reads the engine form sorted, with a midpoint per segment', () => {
 })
 
 test('writes the engine form, midpoints only when one is bent', () => {
-  assert.deepEqual(toEngine(blackWhite()), { stops: [[0, '#000000'], [1, '#ffffff']], transparency: [] })
+  assert.deepEqual(toEngine(blackWhite()), { stops: [[0, { rgb: '#000000' }], [1, { rgb: '#FFFFFF' }]], transparency: [] })
   const bent = setMidpoint(blackWhite(), 0, 0.25)
   assert.deepEqual(toEngine(bent).midpoints, [0.25])
 })

@@ -59,19 +59,7 @@ fn validate(p: &Value) -> Result<()> {
     if !p.is_object() {
         return Err(bad("params must be a JSON object"));
     }
-    match p.get("color") {
-        None => {}
-        Some(Value::String(s)) => {
-            crate::commands::parse_hex(s).ok_or_else(|| bad(format!("`color` must be \"#rrggbb\", not {s:?}")))?;
-        }
-        Some(Value::Array(a))
-            if (3..=4).contains(&a.len()) && !a.iter().all(|v| v.as_f64().is_some_and(|x| x.is_finite() && (0.0..=1.0).contains(&x))) =>
-        {
-            return Err(bad("`color` as an array must hold 3 or 4 numbers in 0..1"));
-        }
-        Some(Value::Array(a)) if (3..=4).contains(&a.len()) => {}
-        Some(_) => return Err(bad("`color` must be \"#rrggbb\" or [r, g, b] in 0..1")),
-    }
+    crate::color_arg::opt(ID, p, "color")?;
     threshold(p, "transparencyThreshold")?;
     threshold(p, "opacityThreshold")
 }
@@ -111,7 +99,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Color to Alpha…",
         menu: &["Filter", "Other"],
         shortcut: None,
-        params: r##"{"color":color=#ffffff,"transparencyThreshold":0..1=0,"opacityThreshold":0..1=1}"##,
+        params: r##"{"color":object=#ffffff,"transparencyThreshold":0..1=0,"opacityThreshold":0..1=1}"##,
         enabled,
         run,
         journal: true,
@@ -183,7 +171,7 @@ mod tests {
     #[test]
     fn thresholds_and_colour_params_apply() {
         let mut s = session(16, "rgb", true);
-        s.execute(ID, json!({"color": "#000000", "transparencyThreshold": 0.25, "opacityThreshold": 0.75})).unwrap();
+        s.execute(ID, json!({"color": {"rgb": "#000000"}, "transparencyThreshold": 0.25, "opacityThreshold": 0.75})).unwrap();
         // Black key: dark greys (opacity ≤ 0.25) vanish, light ones (≥ 0.75) stay as they were.
         assert_eq!(rgba(&s, 2, 0)[3], 0.0);
         assert_eq!(rgba(&s, W - 2, 0)[3], 1.0);
@@ -191,7 +179,7 @@ mod tests {
         assert!(mid[3] > 0.0 && mid[3] < 1.0, "{mid:?}");
         // The array form of the colour works too.
         let mut t = session(8, "rgb", true);
-        t.execute(ID, json!({"color": [1.0, 1.0, 1.0]})).unwrap();
+        t.execute(ID, json!({"color": {"rgbFloat": [1.0, 1.0, 1.0]}})).unwrap();
         assert!(rgba(&t, W - 1, 0)[3] < 0.02);
     }
 
@@ -262,7 +250,7 @@ mod tests {
             json!({"color": "#12"}),
             json!({"color": "#zzzzzz"}),
             json!({"color": [1.0, 1.0]}),
-            json!({"color": [1.0, 2.0, 0.0]}),
+            json!({"color": {"rgbFloat": [1.0, 2.0, 0.0]}}),
             json!({"color": [1.0, "a", 0.0]}),
             json!({"color": 16777215}),
             json!({"transparencyThreshold": -0.1}),
@@ -279,7 +267,7 @@ mod tests {
     fn object_layers_get_a_editable_filter_and_last_filter_repeats() {
         let mut s = session(8, "rgb", true);
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
-        s.execute(ID, json!({"color": "#ffffff"})).unwrap();
+        s.execute(ID, json!({"color": {"rgb": "#ffffff"}})).unwrap();
         let d = s.active().unwrap();
         let kition_photo_doc::LayerContent::Smart(sm) = &d.doc.layer(d.active_layer.unwrap()).unwrap().content else { panic!("not an object layer") };
         assert_eq!(sm.editable_filters.len(), 1);
@@ -296,7 +284,7 @@ mod tests {
     #[test]
     fn lenient_mapping_clamps_recorded_params() {
         assert_eq!(
-            params(&json!({"color": [2.0, -1.0, 0.5], "transparencyThreshold": -3, "opacityThreshold": 9})),
+            params(&json!({"color": {"rgbFloat": [2.0, -1.0, 0.5]}, "transparencyThreshold": -3, "opacityThreshold": 9})),
             FilterParams::ColorToAlpha { color: [1.0, 0.0, 0.5, 1.0], transparency_threshold: 0.0, opacity_threshold: 1.0 }
         );
         assert_eq!(params(&Value::Null), FilterParams::ColorToAlpha { color: WHITE, transparency_threshold: 0.0, opacity_threshold: 1.0 });

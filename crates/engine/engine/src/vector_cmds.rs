@@ -10,8 +10,8 @@
 //! ```
 //!
 //! A knot given as `[x, y]` is a corner with retracted handles; `in`/`out` default to the
-//! anchor. The serde form of `kition_photo_doc::Path` is accepted too. Colours are `"#rrggbb"`,
-//! `"#rrggbbaa"` or `[r,g,b,a]` (0..1); opacities are percentages (0..100).
+//! anchor. The serde form of `kition_photo_doc::Path` is accepted too. Colours are `kdm.Color`
+//! objects (`{"rgb": "#RRGGBB"}`, `alpha` when translucent); opacities are percentages (0..100).
 //!
 //! Every edit re-renders the shape layer's cache with `kition-photo-vector` in one undoable step.
 //! PSD blocks stay byte-identical while they still decode to the model (see `kition-photo-io`).
@@ -149,28 +149,12 @@ fn radii(p: &Value) -> Option<[f64; 4]> {
 }
 
 pub(crate) fn color(v: &Value) -> Option<Color> {
-    match v {
-        Value::Array(a) if a.len() >= 3 => {
-            let c: Vec<f32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-            Some(Color::rgba(c[0], c[1], c[2], c.get(3).copied().unwrap_or(1.0)))
-        }
-        Value::String(s) => {
-            let s = s.trim_start_matches('#');
-            let h = |i: usize| s.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|v| f32::from(v) / 255.0);
-            match s.len() {
-                6 => Some(Color::rgb(h(0)?, h(2)?, h(4)?)),
-                8 => Some(Color::rgba(h(0)?, h(2)?, h(4)?, h(6)?)),
-                _ => None,
-            }
-        }
-        _ => None,
-    }
+    v.is_object().then(|| serde_json::from_value::<Color>(v.clone()).ok()).flatten()
 }
 
-fn hex(c: &Color) -> String {
-    let [r, g, b] = c.to_rgb();
-    let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    if c.alpha < 1.0 { format!("#{:02x}{:02x}{:02x}{:02x}", q(r), q(g), q(b), q(c.alpha)) } else { format!("#{:02x}{:02x}{:02x}", q(r), q(g), q(b)) }
+/// A colour as the readout gives it: the `kdm.Color` the parameter takes back.
+fn hex(c: &Color) -> Value {
+    crate::color_arg::json(c)
 }
 
 fn op_from(s: &str) -> Option<PathOp> {
@@ -254,7 +238,7 @@ pub(crate) fn fill_json(f: &Fill) -> Value {
     }
 }
 
-/// `"#rrggbb"` / `[r,g,b,a]` / `{"gradient":{"stops":[[t,"#hex"],…],"angle","scale","style","reverse"}}` /
+/// a colour (`kdm.Color`) / `{"gradient":{"stops":[[t, colour],…],"angle","scale","style","reverse"}}` /
 /// `{"pattern":name,"scale"}`. `null` → `Ok(None)` (no fill).
 fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
     if v.is_null() {
@@ -1299,8 +1283,8 @@ pub(crate) fn leak(s: String) -> &'static str {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    let stroke = r##""stroke":{"width":px,"color":"#rrggbb"|fill,"opacity":0..100,"align":"inside|center|outside","cap":"butt|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
-    let fill = r##""fill":"#rrggbb"|[r,g,b,a]|{"gradient":{"stops":[[t,"#hex"]],"angle":deg,"scale":%,"style":"linear|radial|angle|reflected|diamond","reverse":bool}}|{"pattern":name}|null (no fill)"##;
+    let stroke = r##""stroke":{"width":px,"color":object|fill,"opacity":0..100,"align":"inside|center|outside","cap":"butt|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
+    let fill = r##""fill":object|{"gradient":{"stops":[[t,object]],"angle":deg,"scale":%,"style":"linear|radial|angle|reflected|diamond","reverse":bool}}|{"pattern":name}|null (no fill)"##;
     vec![
         spec!(
             "shape.add",
@@ -1423,7 +1407,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "path.fill",
             "Fill Path",
             [],
-            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer, default active),"color":"#rrggbb"=foreground,"opacity":0..100=100,"mode":"normal|multiply|…"="normal","feather":px=0,"antiAlias":bool=true}"##,
+            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer, default active),"color":object=foreground,"opacity":0..100=100,"mode":"normal|multiply|…"="normal","feather":px=0,"antiAlias":bool=true}"##,
             has_layer,
             path_fill
         ),
@@ -1431,7 +1415,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "path.stroke",
             "Stroke Path",
             [],
-            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer),"tool":"brush|pencil|eraser"="brush","size":0.5..5000 px?,"hardness":0..1?,"opacity":0..100?,"color":"#rrggbb"=foreground} (current brush settings otherwise)"##,
+            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer),"tool":"brush|pencil|eraser"="brush","size":0.5..5000 px?,"hardness":0..1?,"opacity":0..100?,"color":object=foreground} (current brush settings otherwise)"##,
             has_layer,
             path_stroke
         ),
@@ -1525,7 +1509,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.convertToShape",
             "Convert Selection to Shape",
             [],
-            r##"{"tolerance":px=2,"fill":"#rrggbb"=foreground,"name":str?} → shape.info"##,
+            r##"{"tolerance":px=2,"fill":object=foreground,"name":str?} → shape.info"##,
             has_selection,
             selection_to_shape
         ),

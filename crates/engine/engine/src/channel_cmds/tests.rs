@@ -104,7 +104,7 @@ fn load_transparency_mask_and_composite() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 20, "height": 10, "background": "transparent"})).unwrap();
     rect(&mut s, 0, 0, 5, 10, "replace");
-    s.execute("edit.fill", json!({"color": "#ffffff"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ffffff"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("select.loadSelection", json!({"channel": "transparency"})).unwrap();
     assert_eq!((sel_at(&s, 2, 2), sel_at(&s, 10, 2)), (1.0, 0.0));
@@ -197,12 +197,12 @@ fn painting_filtering_and_adjusting_into_an_alpha_channel() {
         s.execute("channel.new", json!({})).unwrap();
         let before = px(&s, 10, 10);
         // Targeted channel: the stroke goes into the channel, not the layer.
-        s.execute("paint.stroke", json!({"points": [[10, 10]], "size": 8, "hardness": 1.0, "color": "#ffffff"})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[10, 10]], "size": 8, "hardness": 1.0, "color": {"rgb": "#ffffff"}})).unwrap();
         assert!(chan(&s, 0, 10, 10) > 0.99, "depth {depth}");
         assert_eq!(chan(&s, 0, 30, 10), 0.0);
         assert_eq!(px(&s, 10, 10), before);
         // Erasing paints the background colour (white) on channels; use black foreground fill.
-        s.execute("edit.fill", json!({"color": "#808080"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#808080"}})).unwrap();
         assert!((chan(&s, 0, 30, 10) - 0.5).abs() < 0.01);
         // Adjustments apply to the channel (also where it was untouched).
         s.execute("image.adjustments.invert", json!({})).unwrap();
@@ -210,7 +210,7 @@ fn painting_filtering_and_adjusting_into_an_alpha_channel() {
         assert_eq!(px(&s, 10, 10), before, "layer untouched by the adjustment");
         // Filters too, limited by the selection.
         s.execute("channel.new", json!({})).unwrap();
-        s.execute("paint.stroke", json!({"points": [[20, 10]], "size": 6, "hardness": 1.0, "color": "#ffffff"})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[20, 10]], "size": 6, "hardness": 1.0, "color": {"rgb": "#ffffff"}})).unwrap();
         rect(&mut s, 0, 0, 20, 20, "replace");
         s.execute("filter.blur.gaussianBlur", json!({"radius": 3})).unwrap();
         assert!(chan(&s, 1, 16, 10) > 0.0, "blurred inside the selection");
@@ -218,7 +218,7 @@ fn painting_filtering_and_adjusting_into_an_alpha_channel() {
         // Explicit targets work without targeting the channel.
         s.execute("channel.target", json!({"channel": "composite"})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
-        s.execute("paint.bucket", json!({"x": 1, "y": 1, "color": "#ffffff", "target": {"channel": 1}, "tolerance": 0})).unwrap();
+        s.execute("paint.bucket", json!({"x": 1, "y": 1, "color": {"rgb": "#ffffff"}, "target": {"channel": 1}, "tolerance": 0})).unwrap();
         assert_eq!(chan(&s, 1, 1, 1), 1.0);
         assert!(s.execute("paint.stroke", json!({"points": [[1, 1]], "target": {"channel": 9}})).is_err());
         // Undo restores the channel.
@@ -231,13 +231,13 @@ fn painting_filtering_and_adjusting_into_an_alpha_channel() {
 fn single_colour_channel_target_limits_edits() {
     let mut s = session();
     s.execute("channel.target", json!({"channel": "red"})).unwrap();
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
     assert_eq!(px(&s, 5, 5), vec![0.0, 1.0, 1.0, 1.0]);
     s.execute("channel.target", json!({"channel": "blue"})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[20, 10]], "size": 6, "hardness": 1.0, "color": "#000000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[20, 10]], "size": 6, "hardness": 1.0, "color": {"rgb": "#000000"}})).unwrap();
     assert_eq!(px(&s, 20, 10), vec![0.0, 1.0, 0.0, 1.0]);
     s.execute("channel.target", json!({"channel": "composite"})).unwrap();
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
     assert_eq!(px(&s, 5, 5), vec![0.0, 0.0, 0.0, 1.0]);
 }
 
@@ -253,8 +253,8 @@ fn quick_mask_enter_paint_exit() {
     assert_eq!((q.opacity, q.indicates), (0.5, ColorIndicates::MaskedAreas));
     // Painting black masks; white unmasks. The layer is untouched.
     let before = px(&s, 5, 5);
-    s.execute("paint.stroke", json!({"points": [[5, 5]], "size": 4, "hardness": 1.0, "color": "#000000"})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[30, 10]], "size": 4, "hardness": 1.0, "color": "#ffffff"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[5, 5]], "size": 4, "hardness": 1.0, "color": {"rgb": "#000000"}})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[30, 10]], "size": 4, "hardness": 1.0, "color": {"rgb": "#ffffff"}})).unwrap();
     assert_eq!(px(&s, 5, 5), before);
     s.execute("select.editInQuickMaskMode", json!({})).unwrap();
     assert!(doc(&s).quick_mask.is_none());
@@ -276,7 +276,7 @@ fn quick_mask_enter_paint_exit() {
 #[test]
 fn quick_mask_without_selection_and_options() {
     let mut s = session();
-    s.execute("channel.options", json!({"channel": "quickMask", "color": "#0000ff", "opacity": 30})).unwrap();
+    s.execute("channel.options", json!({"channel": "quickMask", "color": {"rgb": "#0000ff"}, "opacity": 30})).unwrap();
     s.execute("select.editInQuickMaskMode", json!({"on": true})).unwrap();
     let q = doc(&s).quick_mask.clone().unwrap();
     assert_eq!(q.color, Color::rgb(0.0, 0.0, 1.0));
@@ -286,7 +286,7 @@ fn quick_mask_without_selection_and_options() {
     assert!(doc(&s).selection.is_none());
     // A filter in Quick Mask edits the mask.
     s.execute("select.editInQuickMaskMode", json!({})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[10, 10]], "size": 12, "hardness": 1.0, "color": "#000000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[10, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#000000"}})).unwrap();
     s.execute("filter.blur.gaussianBlur", json!({"radius": 2})).unwrap();
     let v = doc(&s).quick_mask.as_ref().unwrap().surface.sample_channel(16, 10, 0);
     assert!(v > 0.0 && v < 1.0, "feathered edge {v}");
@@ -299,14 +299,14 @@ fn channel_options_and_spot_channels() {
     let mut s = session();
     rect(&mut s, 0, 0, 10, 10, "replace");
     s.execute("channel.new", json!({"fill": "selection"})).unwrap();
-    s.execute("channel.options", json!({"channel": 0, "name": "Opt", "color": "#00ff00", "opacity": 25, "indicates": "selected"})).unwrap();
+    s.execute("channel.options", json!({"channel": 0, "name": "Opt", "color": {"rgb": "#00ff00"}, "opacity": 25, "indicates": "selected"})).unwrap();
     let c = &doc(&s).channels[0];
     assert_eq!((c.name.as_str(), c.color, c.indicates), ("Opt", Color::rgb(0.0, 1.0, 0.0), ColorIndicates::SelectedAreas));
     assert!((c.opacity - 0.25).abs() < 1e-6);
     assert_eq!(c.overlay_coverage(1.0), 1.0);
     s.execute("channel.options", json!({"channel": 0, "indicates": "spot", "solidity": 40})).unwrap();
     assert_eq!(doc(&s).channels[0].spot.map(|x| x.1), Some(0.4));
-    let r = s.execute("channel.newSpot", json!({"color": "#ff00ff", "solidity": 100})).unwrap();
+    let r = s.execute("channel.newSpot", json!({"color": {"rgb": "#ff00ff"}, "solidity": 100})).unwrap();
     let i = r["channel"].as_u64().unwrap() as usize;
     assert_eq!(doc(&s).channels[i].name, "Spot Color 1");
     assert_eq!(chan(&s, i, 5, 5), 1.0, "from the selection");
@@ -324,9 +324,9 @@ fn channel_options_and_spot_channels() {
 fn apply_image_hand_computed() {
     let mut s = session();
     // Target: 50% gray. Source: a second document, red #ff0000 / 50% gray.
-    s.execute("edit.fill", json!({"color": "#808080"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#808080"}})).unwrap();
     s.execute("file.new", json!({"width": 40, "height": 20})).unwrap();
-    s.execute("edit.fill", json!({"color": "#ff4000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff4000"}})).unwrap();
     s.set_active(0);
     let g = 128.0 / 255.0;
     s.execute("image.applyImage", json!({"source": {"document": 1}, "blending": "multiply"})).unwrap();
@@ -365,7 +365,7 @@ fn apply_image_hand_computed() {
 fn apply_image_onto_transparent_layer() {
     for depth in [8, 16, 32] {
         let mut s = session_depth(depth);
-        s.execute("edit.fill", json!({"color": "#c08040"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#c08040"}})).unwrap();
         let (r, g, b) = (192.0 / 255.0, 128.0 / 255.0, 64.0 / 255.0);
         // An empty layer has no pixels to blend with: it takes the source, whatever the mode.
         s.execute("layer.new.layer", json!({})).unwrap();
@@ -387,7 +387,7 @@ fn apply_image_onto_transparent_layer() {
 #[test]
 fn apply_image_into_alpha_channel() {
     let mut s = session();
-    s.execute("edit.fill", json!({"color": "#ffffff"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ffffff"}})).unwrap();
     s.execute("channel.new", json!({"fill": "white"})).unwrap();
     // Targeted channel: Normal blend of the inverted composite → black.
     s.execute("image.applyImage", json!({"source": {"channel": "composite", "invert": true}, "blending": "normal"})).unwrap();
@@ -434,7 +434,7 @@ fn calculations_results() {
 #[test]
 fn split_and_merge_channels() {
     let mut s = session();
-    s.execute("edit.fill", json!({"color": "#ff8000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff8000"}})).unwrap();
     s.execute("channel.new", json!({"fill": "white", "name": "A"})).unwrap();
     let r = s.execute("channel.split", json!({})).unwrap();
     assert_eq!(r["documents"].as_array().unwrap().len(), 4);
@@ -463,7 +463,7 @@ fn merge_rejects_a_repeated_source_and_keeps_unrelated_documents() {
     s.execute("channel.split", json!({})).unwrap();
     assert_eq!(s.documents().len(), 3);
     s.execute("file.new", json!({"width": 40, "height": 20})).unwrap();
-    s.execute("edit.fill", json!({"color": "#00ff00"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#00ff00"}})).unwrap();
     let keep = s.documents()[3].doc.id;
     let before: Vec<_> = s.documents().iter().map(|d| d.doc.id).collect();
     let err = s.execute("channel.merge", json!({"mode": "rgb", "documents": [0, 0, 1]})).unwrap_err();

@@ -7,7 +7,7 @@ fn session() -> (Session, u64, u64) {
     s.execute("file.new", json!({"width": 40, "height": 20})).unwrap();
     let bg = s.active().unwrap().doc.layers[0].id.0;
     let masked = s.execute("layer.new.layer", json!({"name": "Masked"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("select.rect", json!({"x": 20, "y": 0, "width": 20, "height": 20})).unwrap();
     s.execute("layer.layerMask.revealSelection", json!({})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
@@ -60,7 +60,7 @@ fn painting_in_mask_view_paints_the_mask() {
     s.execute(ID, json!({"mode": "gray"})).unwrap();
     let id = kition_photo_doc::LayerId(masked);
     let pixels_before = s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().clone();
-    s.execute("paint.stroke", json!({"points": [[30, 10]], "size": 6, "hardness": 1.0, "color": "#000000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[30, 10]], "size": 6, "hardness": 1.0, "color": {"rgb": "#000000"}})).unwrap();
     let l = s.active().unwrap().doc.layer(id).unwrap().clone();
     assert!(l.mask.as_ref().unwrap().value(30, 10) < 0.01, "the stroke went into the mask");
     let mut a = Vec::new();
@@ -69,7 +69,7 @@ fn painting_in_mask_view_paints_the_mask() {
     l.surface().unwrap().read_region_into(Rect::new(0, 0, 40, 20), &mut b);
     assert_eq!(a, b, "the layer's pixels are untouched");
     // An explicit target still wins.
-    s.execute("paint.stroke", json!({"points": [[5, 5]], "size": 4, "color": "#00ff00", "target": "pixels"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[5, 5]], "size": 4, "color": {"rgb": "#00ff00"}, "target": "pixels"})).unwrap();
     let l = s.active().unwrap().doc.layer(id).unwrap();
     assert!(l.surface().unwrap().sample_channel(5, 5, 1) > 0.9);
 }

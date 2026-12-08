@@ -1579,7 +1579,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Channel…",
             [],
             None,
-            r##"{"name":str?,"fill":"black|white|selection"="black","color":"#rrggbb"="#ff0000","opacity":0..100=50,"indicates":"masked|selected"="masked"}"##,
+            r##"{"name":str?,"fill":"black|white|selection"="black","color":object=red,"opacity":0..100=50,"indicates":"masked|selected"="masked"}"##,
             has_doc,
             new_channel
         ),
@@ -1588,7 +1588,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Spot Channel…",
             [],
             None,
-            r##"{"name":str?,"color":"#rrggbb"="#ff0000","solidity":0..100=0,"fromSelection":bool=true}"##,
+            r##"{"name":str?,"color":object=red,"solidity":0..100=0,"fromSelection":bool=true}"##,
             has_doc,
             new_spot
         ),
@@ -1627,7 +1627,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Channel Options…",
             [],
             None,
-            r##"{"channel":index|name|"quickMask","name":str?,"indicates":"masked|selected|spot"?,"color":"#rrggbb"?,"opacity":0..100?,"solidity":0..100?}"##,
+            r##"{"channel":index|name|"quickMask","name":str?,"indicates":"masked|selected|spot"?,"color":object?,"opacity":0..100?,"solidity":0..100?}"##,
             has_doc,
             options
         ),

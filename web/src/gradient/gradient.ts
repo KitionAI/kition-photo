@@ -1,3 +1,4 @@
+import { hexOf, toEngine as toEngineColor, type EngineColor } from '../engineColor.ts'
 /**
  * The gradient editor's model: colour
  * stops under the bar, opacity stops over it, and a midpoint between each pair of colour stops
@@ -11,7 +12,7 @@ export type OpacityStop = { at: number; opacity: number }
 export type GradientDraft = { stops: ColorStop[]; opacity: OpacityStop[]; midpoints: number[] }
 
 /** The engine's form: `[[location, colour], …]`, `[[location, opacity 0..100], …]`, one midpoint per segment. */
-export type EngineGradient = { stops: [number, string][]; transparency: [number, number][]; midpoints?: number[] }
+export type EngineGradient = { stops: [number, string | EngineColor][]; transparency: [number, number][]; midpoints?: number[] }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, Number.isFinite(value) ? value : low))
 const round = (value: number, places = 4) => Math.round(value * 10 ** places) / 10 ** places
@@ -32,8 +33,12 @@ const toHex = (rgb: number[]) => `#${rgb.map((value) => Math.round(clamp(value, 
 /** A draft from the engine's form (stops sorted by location; missing midpoints at 0.5). */
 export function fromEngine(gradient: Partial<EngineGradient> | null | undefined): GradientDraft {
   const stops = (gradient?.stops ?? [])
-    .filter((stop): stop is [number, string] => Array.isArray(stop) && typeof stop[0] === 'number' && typeof stop[1] === 'string')
-    .map(([at, color]) => ({ at: clamp(at, 0, 1), color }))
+    .filter((stop): stop is [number, unknown] => Array.isArray(stop) && typeof stop[0] === 'number')
+    // A stop's colour is `foreground`, `background` or a `kdm.Color` (`engineColor.ts`); the draft holds `#rrggbb`.
+    .flatMap(([at, color]) => {
+      const shown = color === 'foreground' || color === 'background' ? color : typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : hexOf(color)
+      return shown ? [{ at: clamp(at, 0, 1), color: shown }] : []
+    })
     .sort((a, b) => a.at - b.at)
   const opacity = (gradient?.transparency ?? [])
     .filter((stop): stop is [number, number] => Array.isArray(stop) && typeof stop[0] === 'number' && typeof stop[1] === 'number')
@@ -52,7 +57,8 @@ export function fromEngine(gradient: Partial<EngineGradient> | null | undefined)
 /** The engine's form of a draft: sorted, rounded, the midpoints only when one is not 0.5. */
 export function toEngine(draft: GradientDraft): EngineGradient {
   const order = sortedOrder(draft)
-  const stops = order.map((index) => [round(draft.stops[index].at), draft.stops[index].color] as [number, string])
+  const engineStop = (color: string) => (color === 'foreground' || color === 'background' ? color : toEngineColor(color))
+  const stops = order.map((index) => [round(draft.stops[index].at), engineStop(draft.stops[index].color)] as [number, string | EngineColor])
   const transparency = [...draft.opacity].sort((a, b) => a.at - b.at).map((stop) => [round(stop.at), round(stop.opacity, 2)] as [number, number])
   const midpoints = order.slice(1).map((_, index) => round(draft.midpoints[index] ?? 0.5))
   return midpoints.some((mid) => Math.abs(mid - 0.5) > 1e-6) ? { stops, transparency, midpoints } : { stops, transparency }

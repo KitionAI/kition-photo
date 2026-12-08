@@ -29,7 +29,7 @@ fn late_writer_actions_cannot_hide_journal_replay() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width":24,"height":16})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
-        s.execute("edit.fill", json!({"color":"#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"color":{"rgb": "#ff0000"}})).unwrap();
         s.execute("filter.blur.gaussianBlur", json!({"radius":2})).unwrap();
         s.execute("edit.transform", json!({"matrix":[1,0,0,1,4,0]})).unwrap();
         s.actions.list.push(crate::actions_cmds::Action { name: "Replay".into(), steps: vec![(command.into(), json!({}))] });

@@ -47,11 +47,6 @@ fn hex(s: &str) -> [f32; 3] {
     [b(0), b(2), b(4)]
 }
 
-fn hex_of(c: [f32; 3]) -> String {
-    let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", q(c[0]), q(c[1]), q(c[2]))
-}
-
 fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
@@ -137,32 +132,29 @@ impl GradientPreset {
             .map(|(t, c)| match c {
                 StopColor::Foreground => json!([t, "foreground"]),
                 StopColor::Background => json!([t, "background"]),
-                StopColor::Rgb(c) => json!([t, hex_of(*c)]),
+                StopColor::Rgb(c) => json!([t, crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0])]),
             })
             .collect();
         let opacity: Vec<Value> = self.opacity.iter().map(|(t, a)| json!([t, (a * 100.0).round()])).collect();
         json!({"name": self.name, "stops": stops, "transparency": opacity})
     }
 
-    /// Parse `{"stops":[[t,"#hex"|"foreground"|"background"],…],"transparency":[[t,0..100],…]}`.
+    /// Parse `{"stops":[[t, colour|"foreground"|"background"],…],"transparency":[[t,0..100],…]}`
+    /// (a colour is a `kdm.Color` object; a stop without its location is spaced evenly).
     pub fn from_params(name: &str, p: &Value, cmd: &str) -> Result<Self> {
         let arr = p.get("stops").and_then(Value::as_array).ok_or_else(|| bad(cmd, "missing `stops`"))?;
         let mut stops = Vec::new();
         for (i, s) in arr.iter().enumerate() {
+            let even = if arr.len() > 1 { i as f32 / (arr.len() - 1) as f32 } else { 0.0 };
             let (t, c) = match s {
-                Value::Array(a) if a.len() == 2 => (a[0].as_f64().map(|v| v as f32), a[1].as_str()),
-                Value::String(c) => (Some(if arr.len() > 1 { i as f32 / (arr.len() - 1) as f32 } else { 0.0 }), Some(c.as_str())),
-                _ => (None, None),
+                Value::Array(a) if a.len() == 2 => (a[0].as_f64().map(|v| v as f32), &a[1]),
+                Value::String(_) | Value::Object(_) => (Some(even), s),
+                _ => (None, s),
             };
-            let (Some(t), Some(c)) = (t, c) else { return Err(bad(cmd, "stops are [location, \"#rrggbb\"|\"foreground\"|\"background\"]")) };
-            let c = match c {
-                "foreground" => StopColor::Foreground,
-                "background" => StopColor::Background,
-                h if h.trim_start_matches('#').len() == 6 && h.trim_start_matches('#').chars().all(|c| c.is_ascii_hexdigit()) => {
-                    StopColor::Rgb(hex(h))
-                }
-                o => return Err(bad(cmd, format!("bad stop colour `{o}`"))),
+            let Some(t) = t else {
+                return Err(bad(cmd, format!("stops are [location, colour|\"foreground\"|\"background\"] (a colour is {})", crate::color_arg::HOW)));
             };
+            let c = stop_color_param(c, cmd)?;
             stops.push((t.clamp(0.0, 1.0), c));
         }
         if stops.len() < 2 {
@@ -450,12 +442,14 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// A preset stop colour: `"#rrggbb"`, `"foreground"` or `"background"`.
 fn stop_color_param(v: &Value, cmd: &str) -> Result<StopColor> {
-    let s = v.as_str().ok_or_else(|| bad(cmd, "a stop colour is \"#rrggbb\", \"foreground\" or \"background\""))?;
-    match s {
-        "foreground" => Ok(StopColor::Foreground),
-        "background" => Ok(StopColor::Background),
-        h if h.trim_start_matches('#').len() == 6 && h.trim_start_matches('#').chars().all(|c| c.is_ascii_hexdigit()) => Ok(StopColor::Rgb(hex(h))),
-        o => Err(bad(cmd, format!("bad stop colour `{o}`"))),
+    match v {
+        Value::String(word) if word == "foreground" => Ok(StopColor::Foreground),
+        Value::String(word) if word == "background" => Ok(StopColor::Background),
+        Value::Object(_) => {
+            let c = crate::color_arg::parse(cmd, "color", v)?;
+            Ok(StopColor::Rgb(c.to_rgb().map(|x| x.clamp(0.0, 1.0))))
+        }
+        o => Err(bad(cmd, format!("a stop colour is \"foreground\", \"background\" or {}; got {o}", crate::color_arg::HOW))),
     }
 }
 
@@ -637,7 +631,7 @@ pub(crate) fn unique_group<T>(groups: &[Group<T>], base: &str) -> String {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    let stops = r##""stops":[[t 0..1,"#rrggbb"|"foreground"|"background"],…],"transparency":[[t,opacity 0..100],…]?"##;
+    let stops = r##""stops":[[t 0..1,object|"foreground"|"background"],…],"transparency":[[t,opacity 0..100],…]?"##;
     let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
     vec![
         CommandSpec {
@@ -667,7 +661,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Gradient Stop",
             menu: &[],
             shortcut: None,
-            params: r##"{"action":"add|move|delete|color|opacity","kind":"color|opacity"="color","index":stop number,"location":0..1,"color":"#rrggbb"|"foreground"|"background" (add: default the colour there),"opacity":0..100} → {"current"}. Edits the Gradient tool's current gradient (no layer, midpoints stay centred)."##,
+            params: r##"{"action":"add|move|delete|color|opacity","kind":"color|opacity"="color","index":stop number,"location":0..1,"color":object|"foreground"|"background" (add: default the colour there),"opacity":0..100} → {"current"}. Edits the Gradient tool's current gradient (no layer, midpoints stay centred)."##,
             enabled: always,
             run: stop,
             journal: true,

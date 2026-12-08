@@ -45,7 +45,7 @@ fn every_kind_of_new_layer_goes_into_the_active_group() {
     run(&mut image, "layer.select", json!({ "layer": group }));
     run(&mut image, "text.add", json!({ "x": 4, "y": 30, "text": "Hi", "name": "Type" }));
     run(&mut image, "layer.select", json!({ "layer": group }));
-    run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": "#336699" }));
+    run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#336699"} }));
     run(&mut image, "layer.select", json!({ "layer": group }));
     run(&mut image, "layer.newAdjustmentLayer.invert", json!({}));
     let inspect = image.inspect().unwrap();

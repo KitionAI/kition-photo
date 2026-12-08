@@ -222,7 +222,7 @@ mod tests {
         assert!(s.execute(CMD, json!({})).is_err());
 
         let (mut s, _) = disc(8);
-        s.execute("shape.add", json!({"kind": "rect", "rect": [10, 10, 40, 20], "fill": "#ff0000"})).unwrap();
+        s.execute("shape.add", json!({"kind": "rect", "rect": [10, 10, 40, 20], "fill": {"rgb": "#ff0000"}})).unwrap();
         assert!(!s.is_enabled(CMD));
         assert!(s.execute(CMD, json!({})).is_err());
 

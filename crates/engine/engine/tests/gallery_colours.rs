@@ -16,8 +16,8 @@ fn image(s: &mut Session) -> Vec<f32> {
 
 fn one(filter: &str, bg: &str) -> Vec<f32> {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 16, "height": 16, "background": "#808080"})).unwrap();
-    s.execute("tool.setColors", json!({"background": bg})).unwrap();
+    s.execute("file.new", json!({"width": 16, "height": 16, "background": "backgroundColor", "backgroundColor": {"rgb": "#808080"}})).unwrap();
+    s.execute("tool.setColors", json!({"background": {"rgb": bg}})).unwrap();
     s.execute(&format!("filter.gallery.{filter}"), json!({})).unwrap();
     image(&mut s)
 }

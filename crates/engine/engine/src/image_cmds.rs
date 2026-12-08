@@ -246,16 +246,15 @@ fn anchor_factors(a: &str) -> (f64, f64) {
 }
 
 fn extension_color(s: &Session, p: &Value) -> [f32; 4] {
-    match p.get("extensionColor").and_then(Value::as_str).unwrap_or("background") {
-        "foreground" => s.tools.foreground,
-        "white" => [1.0; 4],
-        "black" => [0.0, 0.0, 0.0, 1.0],
-        "transparent" => [0.0; 4],
-        hex if hex.starts_with('#') => {
-            let h = hex.trim_start_matches('#');
-            let c = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map_or(0.0, |v| f32::from(v) / 255.0);
-            [c(0), c(2), c(4), 1.0]
-        }
+    match p.get("extensionColor") {
+        Some(v @ Value::Object(_)) => crate::commands::color_param(&serde_json::json!({ "c": v }), "c", s.tools.background),
+        Some(Value::String(word)) => match word.as_str() {
+            "foreground" => s.tools.foreground,
+            "white" => [1.0; 4],
+            "black" => [0.0, 0.0, 0.0, 1.0],
+            "transparent" => [0.0; 4],
+            _ => s.tools.background,
+        },
         _ => s.tools.background,
     }
 }
@@ -510,7 +509,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.canvasSize",
             "Canvas Size…",
             ["Image"],
-            r##"{"width":px,"height":px,"relative":bool=false,"anchor":"topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight"="center","extensionColor":"background|foreground|white|black|transparent|#rrggbb"="background"}"##,
+            r##"{"width":px,"height":px,"relative":bool=false,"anchor":"topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight"="center","extensionColor":"background|foreground|white|black|transparent"|object="background"}"##,
             has_doc,
             canvas_size
         ),
@@ -684,7 +683,11 @@ mod tests {
         for depth in [8, 16, 32] {
             for (w, resample) in [(60, "bicubic"), (41, "lanczos"), (15, "bilinear"), (77, "preserveDetails")] {
                 let mut s = Session::new();
-                s.execute("file.new", json!({"width": 30, "height": 20, "depth": depth, "background": "#336699"})).unwrap();
+                s.execute(
+                    "file.new",
+                    json!({"width": 30, "height": 20, "depth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#336699"}}),
+                )
+                .unwrap();
                 s.execute("edit.selectAll", json!({})).unwrap();
                 s.execute("image.imageSize", json!({"width": w, "resample": resample})).unwrap();
                 let d = doc(&s);
@@ -742,7 +745,7 @@ mod tests {
     fn nearest_neighbor_reduction_keeps_source_values() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
-        s.execute("tool.setColors", json!({"foreground": "#000000", "background": "#ffffff"})).unwrap();
+        s.execute("tool.setColors", json!({"foreground": {"rgb": "#000000"}, "background": {"rgb": "#ffffff"}})).unwrap();
         for y in 0..8 {
             for x in 0..8 {
                 if (x + y) % 2 == 0 {
@@ -767,7 +770,7 @@ mod tests {
     #[test]
     fn canvas_size_anchors_and_extends_background() {
         let mut s = session();
-        s.execute("image.canvasSize", json!({"width": 60, "height": 30, "anchor": "topLeft", "extensionColor": "#00ff00"})).unwrap();
+        s.execute("image.canvasSize", json!({"width": 60, "height": 30, "anchor": "topLeft", "extensionColor": {"rgb": "#00ff00"}})).unwrap();
         let d = doc(&s);
         assert_eq!(d.size, Size::new(60, 30));
         assert_eq!(d.layers[1].surface().unwrap().content_bounds(), Rect::new(10, 5, 20, 15));
@@ -818,7 +821,7 @@ mod tests {
         s.execute("layer.new.layer", json!({})).unwrap();
         for (x, y, c) in [(12, 8, "#ff0000"), (30, 3, "#0000ff")] {
             s.execute("select.rect", json!({"x": x, "y": y, "width": 1, "height": 1})).unwrap();
-            s.execute("edit.fill", json!({"color": c})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": c}})).unwrap();
         }
         s.execute("edit.deselectAll", json!({})).unwrap();
         s

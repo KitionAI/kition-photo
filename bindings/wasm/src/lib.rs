@@ -268,7 +268,7 @@ const EXPORT_SCHEMA: &str = r##"{
 "height":{"type":"integer","minimum":1,"maximum":30000,"description":"The height in pixels; alone, the width keeps the aspect ratio. Not with `scale`."},
 "quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg, webp. The quality, 1–100 (default 90); webp takes it only when not `lossless`."},
 "lossless":{"type":"boolean","default":false,"description":"Formats: webp. Lossless instead of `quality`."},
-"background":{"type":"string","description":"\"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour #rrggbb they are flattened onto (jpg's default is #ffffff; jpg takes no \"transparent\")."}
+"background":{"description":"\"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour object ({\"rgb\": \"#RRGGBB\"}) they are flattened onto (jpg's default is white; jpg takes no \"transparent\")."}
 }"##;
 
 /// The layer `file.export`'s `ids` names: one layer id as `file.inspect` lists it, a number or its
@@ -1214,7 +1214,7 @@ mod tests {
     }
 
     fn stroke(doc: &mut PhotoDocument, points: Value, color: &str) -> Result<(), String> {
-        doc.execute("paint.stroke", json!({ "points": points, "size": 6, "color": color })).map(|_| ())
+        doc.execute("paint.stroke", json!({ "points": points, "size": 6, "color": {"rgb": color} })).map(|_| ())
     }
 
     #[test]
@@ -1249,7 +1249,7 @@ mod tests {
     #[test]
     fn renders_an_exact_area() {
         let mut doc = PhotoDocument::create("new.psd", 100, 50).unwrap();
-        doc.execute("paint.stroke", json!({ "points": [[0, 0, 1], [99, 49, 1]], "size": 4, "color": "#000000" })).unwrap();
+        doc.execute("paint.stroke", json!({ "points": [[0, 0, 1], [99, 49, 1]], "size": 4, "color": {"rgb": "#000000"} })).unwrap();
         let full = doc.render(0.0, 0.0, 1.0, 100, 50).unwrap();
         let exact = doc.render_area(20, 5, 24, 9, 4, 4).unwrap();
         for row in 0..4 {

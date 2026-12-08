@@ -402,7 +402,11 @@ mod tests {
     #[test]
     fn every_constant_contents() {
         let mut s = session();
-        s.execute("tool.setColors", json!({"foreground": [1.0, 0.0, 0.0, 1.0], "background": [0.0, 0.0, 1.0, 1.0]})).unwrap();
+        s.execute(
+            "tool.setColors",
+            json!({"foreground": {"rgbFloat": [1.0, 0.0, 0.0], "alpha": 1.0}, "background": {"rgbFloat": [0.0, 0.0, 1.0], "alpha": 1.0}}),
+        )
+        .unwrap();
         for (c, want) in [
             ("foreground", [1.0, 0.0, 0.0, 1.0]),
             ("background", [0.0, 0.0, 1.0, 1.0]),
@@ -413,10 +417,10 @@ mod tests {
             s.execute(CMD, json!({"contents": c})).unwrap();
             assert!(close(px(&s, 5, 5), want), "{c}: {:?}", px(&s, 5, 5));
         }
-        s.execute(CMD, json!({"contents": "color", "color": "#00ff00"})).unwrap();
+        s.execute(CMD, json!({"contents": "color", "color": {"rgb": "#00ff00"}})).unwrap();
         assert!(close(px(&s, 5, 5), [0.0, 1.0, 0.0, 1.0]));
         // The old form: a colour, or the foreground.
-        s.execute(CMD, json!({"color": "#ffff00"})).unwrap();
+        s.execute(CMD, json!({"color": {"rgb": "#ffff00"}})).unwrap();
         assert!(close(px(&s, 5, 5), [1.0, 1.0, 0.0, 1.0]));
     }
 
@@ -464,7 +468,7 @@ mod tests {
         assert!(r["pattern"].is_string());
         assert!(px(&s, 5, 5)[3] > 0.0);
         // Smart Fill fills the hole from what is around it.
-        s.execute(CMD, json!({"contents": "color", "color": "#336699"})).unwrap();
+        s.execute(CMD, json!({"contents": "color", "color": {"rgb": "#336699"}})).unwrap();
         s.execute("select.rect", json!({"x": 15, "y": 10, "width": 6, "height": 6})).unwrap();
         s.execute(CMD, json!({"contents": "white"})).unwrap();
         s.execute(CMD, json!({"contents": "smart", "colorAdaptation": false})).unwrap();
@@ -484,7 +488,7 @@ mod tests {
             for i in 0..5 {
                 let mut p = p.clone();
                 if p.get("contents").is_none() {
-                    p["color"] = json!(if i % 2 == 0 { "#336699" } else { "#996633" });
+                    p["color"] = json!({"rgb": if i % 2 == 0 { "#336699" } else { "#996633" }});
                 }
                 let t = std::time::Instant::now();
                 s.execute(CMD, p).unwrap();
@@ -536,7 +540,7 @@ mod tests {
     /// selection tiles can lie far apart. Nothing here allocates more than a few tiles.
     fn huge_selection(size: (u32, u32), rects: &[Rect]) -> Session {
         let mut s = session();
-        s.execute(CMD, json!({"contents": "color", "color": "#336699"})).unwrap();
+        s.execute(CMD, json!({"contents": "color", "color": {"rgb": "#336699"}})).unwrap();
         let st = s.active_mut().unwrap();
         let doc = std::sync::Arc::make_mut(&mut st.doc);
         doc.size = kition_photo_geom::Size::new(size.0, size.1);

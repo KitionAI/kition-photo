@@ -95,7 +95,7 @@ mod tests {
     fn session_at(depth: u32) -> Session {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 8, "height": 6, "background": "transparent", "depth": depth})).unwrap();
-        s.execute("tool.setColors", json!({"foreground": "#ff0000", "background": "#0000ff"})).unwrap();
+        s.execute("tool.setColors", json!({"foreground": {"rgb": "#ff0000"}, "background": {"rgb": "#0000ff"}})).unwrap();
         s
     }
 
@@ -163,7 +163,7 @@ mod tests {
     #[test]
     fn params_cannot_change_the_colour_and_bad_params_fail_gracefully() {
         let mut s = session();
-        s.execute("edit.fillForeground", json!({"color": "#00ff00", "opacity": 10})).unwrap();
+        s.execute("edit.fillForeground", json!({"color": {"rgb": "#00ff00"}, "opacity": 10})).unwrap();
         assert_eq!(px(&s, 0, 0), [1.0, 0.0, 0.0, 1.0]);
         for id in IDS {
             assert!(s.execute(id, json!([1, 2])).is_err(), "{id}");

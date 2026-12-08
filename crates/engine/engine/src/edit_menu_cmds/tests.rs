@@ -22,7 +22,7 @@ fn fade_blends_last_step_at_all_depths() {
     for depth in [8, 16, 32] {
         let mut s = session(depth);
         assert!(!s.is_enabled("edit.fade"), "nothing to fade yet");
-        s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
         assert!(s.is_enabled("edit.fade"));
         let undo_steps = s.active().unwrap().history.past_len();
         s.execute("edit.fade", json!({"opacity": 25})).unwrap();
@@ -40,18 +40,18 @@ fn fade_blends_last_step_at_all_depths() {
 #[test]
 fn fade_with_blend_mode_and_invalidation() {
     let mut s = session(8);
-    s.execute("edit.fill", json!({"color": "#808080"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#808080"}})).unwrap();
     s.execute("image.adjustments.invert", json!({})).unwrap();
     // Difference of grey and inverted grey at 100%: |0.502 − 0.498| ≈ 0.
     s.execute("edit.fade", json!({"opacity": 100, "mode": "difference"})).unwrap();
     assert!(px(&s, 1, 1)[0] < 0.02);
     // Any other edit in between disables Fade.
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     assert!(!s.is_enabled("edit.fade"));
     assert!(s.execute("edit.fade", json!({})).is_err());
     // Queries don't.
-    s.execute("edit.fill", json!({"color": "#00ff00"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#00ff00"}})).unwrap();
     s.execute("file.inspect", json!({})).unwrap();
     assert!(s.is_enabled("edit.fade"));
     assert!(s.execute("edit.fade", json!({"mode": "nonsense"})).is_err());
@@ -62,8 +62,8 @@ fn purge_commands() {
     let mut s = session(8);
     assert!(!s.is_enabled("edit.purge.undo"));
     assert!(s.is_enabled("edit.purge.videoCache"));
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     let r = s.execute("edit.purge.undo", json!({})).unwrap();
     assert_eq!(r["purged"][0], "undo");
     assert!(r["bytes"].as_u64().unwrap() > 0);
@@ -77,7 +77,7 @@ fn purge_commands() {
     assert!(s.clipboard.is_none());
     assert!(!s.is_enabled("edit.purge.clipboard"));
     s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
     s.execute("edit.purge.histories", json!({})).unwrap();
     assert!(s.documents().iter().all(|d| !d.history.can_undo()));
     assert!(!s.is_enabled("edit.purge.histories"));
@@ -355,7 +355,7 @@ fn define_custom_shape_and_preset_manager() {
 fn define_brush_preset_wraps_define_from_selection() {
     let mut s = session(8);
     assert!(!s.is_enabled("edit.defineBrushPreset"));
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
     s.execute("select.rect", json!({"x": 2, "y": 2, "width": 10, "height": 10})).unwrap();
     s.execute("edit.defineBrushPreset", json!({})).unwrap();
     assert!(s.tools.presets.iter().any(|b| b.name == "Sampled Brush 1"));

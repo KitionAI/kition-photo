@@ -35,9 +35,9 @@ fn mixed(depth: u64, mode: &str) -> Session {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": W, "height": H, "depth": depth, "mode": mode})).unwrap();
     paint(&mut s, |x, y| [x as f32 / W as f32, y as f32 / H as f32, 0.3, 1.0]);
-    s.execute("text.add", json!({"x": 4, "y": 16, "text": "Fj", "size": 14, "color": "#102080"})).unwrap();
-    s.execute("shape.add", json!({"kind": "rect", "rect": [40, 4, 18, 9], "fill": "#ff8800"})).unwrap();
-    s.execute("shape.add", json!({"kind": "ellipse", "rect": [6, 24, 12, 10], "fill": "#00aa44"})).unwrap();
+    s.execute("text.add", json!({"x": 4, "y": 16, "text": "Fj", "size": 14, "color": {"rgb": "#102080"}})).unwrap();
+    s.execute("shape.add", json!({"kind": "rect", "rect": [40, 4, 18, 9], "fill": {"rgb": "#ff8800"}})).unwrap();
+    s.execute("shape.add", json!({"kind": "ellipse", "rect": [6, 24, 12, 10], "fill": {"rgb": "#00aa44"}})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     paint(&mut s, |x, y| if (28..60).contains(&x) && (18..38).contains(&y) { [0.9, 0.1, 0.6, 1.0] } else { [0.0; 4] });
     s.execute("path.set", json!({"path": {"subpaths": [{"knots": [[30, 20], [58, 22], [36, 37]]}]}})).unwrap();

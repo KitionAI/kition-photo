@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 fn doc(mode: &str, depth: u32) -> Session {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 40, "height": 30, "mode": mode, "depth": depth})).unwrap();
-    s.execute("tool.setColors", json!({"foreground": "#000000", "background": "#ff0000"})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#000000"}, "background": {"rgb": "#ff0000"}})).unwrap();
     s
 }
 
@@ -46,7 +46,7 @@ fn eraser_on_background_paints_background_colour_at_every_depth_and_mode() {
             // Exactly what the Brush paints with the background colour (CMYK and Gray documents
             // hold the colour converted into their mode).
             let mut brush = doc(mode, depth);
-            brush.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 8, "hardness": 1.0, "color": "#ff0000"})).unwrap();
+            brush.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 8, "hardness": 1.0, "color": {"rgb": "#ff0000"}})).unwrap();
             assert!(close(got, layer_px(&brush, 20, 10)), "{mode}/{depth}: got {got:?}");
             assert!(!close(got, before), "{mode}/{depth}: the stroke shows");
             if mode == "rgb" {
@@ -74,7 +74,7 @@ fn eraser_on_normal_layer_erases_to_transparency() {
     for depth in [8, 16, 32] {
         let mut s = doc("rgb", depth);
         s.execute("layer.new.layer", json!({})).unwrap();
-        s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": "#00ff00"})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
         assert_eq!(layer_px(&s, 20, 10)[3], 1.0);
         erase(&mut s, json!({})).unwrap();
         assert_eq!(layer_px(&s, 20, 10)[3], 0.0, "{depth}: erased to transparency");
@@ -85,7 +85,7 @@ fn eraser_on_normal_layer_erases_to_transparency() {
 fn eraser_on_transparency_locked_layer_paints_background_colour() {
     let mut s = doc("rgb", 16);
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": "#00ff00"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
     s.execute("layer.lockLayers", json!({"transparency": true})).unwrap();
     erase(&mut s, json!({})).unwrap();
     assert!(close(layer_px(&s, 20, 10), [1.0, 0.0, 0.0, 1.0]), "{:?}", layer_px(&s, 20, 10));
@@ -103,7 +103,7 @@ fn stroke_path_with_the_eraser_paints_background_colour_on_locked_layers() {
     // A transparency-locked layer: the same, and transparent pixels stay transparent.
     let mut s = doc("rgb", 16);
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": "#00ff00"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
     s.execute("layer.lockLayers", json!({"transparency": true})).unwrap();
     s.execute("path.set", path.clone()).unwrap();
     s.execute("path.stroke", json!({"tool": "eraser", "size": 6, "hardness": 1.0, "opacity": 100})).unwrap();
@@ -111,7 +111,7 @@ fn stroke_path_with_the_eraser_paints_background_colour_on_locked_layers() {
     assert_eq!(layer_px(&s, 20, 25)[3], 0.0);
     // Unlocked: erased to transparency.
     s.execute("layer.lockLayers", json!({"transparency": false})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": "#00ff00"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
     s.execute("path.stroke", json!({"tool": "eraser", "size": 6, "hardness": 1.0, "opacity": 100})).unwrap();
     assert_eq!(layer_px(&s, 20, 10)[3], 0.0);
 }

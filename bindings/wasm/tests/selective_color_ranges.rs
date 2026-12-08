@@ -37,7 +37,7 @@ fn the_adjustment_layer_takes_every_range() {
 fn the_destructive_adjustment_takes_every_range() {
     let mut image = PhotoDocument::create("ranges.psd", 32, 32).unwrap();
     image.execute("layer.new.layer", json!({})).unwrap();
-    image.execute("edit.fill", json!({ "color": "#3366cc" })).unwrap();
+    image.execute("edit.fill", json!({ "color": {"rgb": "#3366cc"} })).unwrap();
     image.execute("image.adjustments.selectiveColor", ranges()).unwrap_or_else(|error| panic!("{error}"));
 }
 

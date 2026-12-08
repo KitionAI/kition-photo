@@ -40,7 +40,7 @@ fn user_slices_and_options() {
         assert_eq!(me["origin"], "user");
         assert!(all.iter().filter(|v| v["origin"] == "auto").count() == 4);
         // Slice Options by number; then undo.
-        s.execute("slice.set", json!({"number": 3, "kind": "noImage", "cellText": "hi", "background": "#ff0000"})).unwrap();
+        s.execute("slice.set", json!({"number": 3, "kind": "noImage", "cellText": "hi", "background": {"rgb": "#ff0000"}})).unwrap();
         let sl = doc(&s).slices.get(id).unwrap();
         assert_eq!(sl.kind, SliceKind::NoImage);
         assert_eq!(sl.background, Some([255, 255, 0, 0]));

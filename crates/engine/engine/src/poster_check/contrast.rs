@@ -106,7 +106,7 @@ pub(super) fn check(doc: &Document, layer: &Layer, ink: &Surface, visible: Rect,
             d = d.fix("layer.setProps", Some(json!({"layer":layer.id.0,"fill":1,"opacity":1})));
         }
     } else if white.max(black) >= TARGET {
-        let color = if black >= white { "#000000" } else { "#ffffff" };
+        let color = if black >= white { json!({"rgb": "#000000"}) } else { json!({"rgb": "#FFFFFF"}) };
         let requested = if black >= white { [0.0; 3] } else { [1.0; 3] };
         if let super::LayerContent::Text(text) = &layer.content
             && text.char_runs().iter().any(|run| run.style.color.to_rgb() != requested)

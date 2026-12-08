@@ -193,7 +193,7 @@ fn gif_and_png8_keep_transparency_and_palette() {
     assert!(colors.len() <= 7, "8 colours including the transparent one, got {}", colors.len());
     // Transparency off: everything over the matte.
     let png8 = format!("{dir}/a.png");
-    s.execute("file.export.saveForWebLegacy", json!({"format": "png8", "transparency": false, "matte": "#00ff00", "path": png8})).unwrap();
+    s.execute("file.export.saveForWebLegacy", json!({"format": "png8", "transparency": false, "matte": {"rgb": "#00ff00"}, "path": png8})).unwrap();
     let img = decode(&png8).convert(kition_photo_codecs::ChannelLayout::Rgba, kition_photo_codecs::SampleType::U8);
     assert_eq!(&img.data()[..4], &[0, 255, 0, 255]);
 }

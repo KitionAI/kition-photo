@@ -7,10 +7,10 @@ fn image(depth: u32) -> Session {
     let mut s = Session::new();
     s.execute("file.new", json!({"width":64,"height":48,"depth":depth})).unwrap();
     s.execute("layer.new.layer", json!({"name":"Lower"})).unwrap();
-    s.execute("edit.fill", json!({"color":"#ffffff"})).unwrap();
+    s.execute("edit.fill", json!({"color":{"rgb": "#ffffff"}})).unwrap();
     s.execute("layer.new.layer", json!({"name":"Upper"})).unwrap();
     s.execute("select.rect", json!({"x":20,"y":16,"width":16,"height":16})).unwrap();
-    s.execute("edit.fill", json!({"color":"#cc3366"})).unwrap();
+    s.execute("edit.fill", json!({"color":{"rgb": "#cc3366"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s
 }
@@ -137,7 +137,7 @@ fn snapshot_jobs_discard_their_result_after_a_colleague_writes() {
         let mut colleague = Session::new();
         colleague.add_document((*s.active().unwrap().doc).clone(), None);
         colleague.execute("select.rect", json!({"x":2,"y":2,"width":4,"height":4})).unwrap();
-        colleague.execute("edit.fill", json!({"color":"#0000ff"})).unwrap();
+        colleague.execute("edit.fill", json!({"color":{"rgb": "#0000ff"}})).unwrap();
         let changed = colleague.active().unwrap().doc.clone();
         s.active_mut().unwrap().doc = changed.clone();
         let error = s.wait_job(job).expect_err("a stale job must not write its snapshot back");

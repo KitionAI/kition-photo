@@ -8,7 +8,7 @@ fn layered(depth: u32) -> Session {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 16, "height": 12, "depth": depth})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#ff0000"}})).unwrap();
     s
 }
 
@@ -63,7 +63,7 @@ fn clear_and_cut_fill_the_flattened_background_without_transparency() {
         for command in ["edit.delete", "edit.cut"] {
             let mut s = layered(depth);
             s.execute("layer.flattenImage", json!({})).unwrap();
-            s.execute("tool.setColors", json!({"background": "#00ff00"})).unwrap();
+            s.execute("tool.setColors", json!({"background": {"rgb": "#00ff00"}})).unwrap();
             s.execute("select.rect", json!({"x": 4, "y": 3, "width": 8, "height": 6})).unwrap();
             let history = history_len(&s);
 

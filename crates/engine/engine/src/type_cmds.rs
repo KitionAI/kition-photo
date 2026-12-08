@@ -56,22 +56,7 @@ fn f32p(p: &Value, k: &str) -> Option<f32> {
 }
 
 fn color(v: &Value) -> Option<Color> {
-    match v {
-        Value::Array(a) if a.len() >= 3 => {
-            let c: Vec<f32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-            Some(Color::rgba(c[0], c[1], c[2], c.get(3).copied().unwrap_or(1.0)))
-        }
-        Value::String(s) => {
-            let s = s.trim_start_matches('#');
-            let h = |i: usize| s.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|v| f32::from(v) / 255.0);
-            match s.len() {
-                6 => Some(Color::rgb(h(0)?, h(2)?, h(4)?)),
-                8 => Some(Color::rgba(h(0)?, h(2)?, h(4)?, h(6)?)),
-                _ => None,
-            }
-        }
-        _ => None,
-    }
+    crate::vector_cmds::color(v)
 }
 
 /// Normalises line breaks to `\n`.
@@ -560,7 +545,7 @@ fn antialias_param(p: &Value) -> Option<AntiAlias> {
     })
 }
 
-const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":"#rrggbb"|[r,g,b,a],"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":%,"verticalScale":%,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
+const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":object,"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":%,"verticalScale":%,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -917,7 +902,7 @@ mod tests {
     #[test]
     fn create_renders_and_is_undoable() {
         let mut s = session();
-        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hello", "size": 24, "color": "#ff0000"})).unwrap();
+        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hello", "size": 24, "color": {"rgb": "#ff0000"}})).unwrap();
         let id = r["layer"].as_u64().unwrap();
         let b = r["bounds"].as_array().unwrap();
         assert!(b[0].as_i64().unwrap() >= 9 && b[3].as_i64().unwrap() <= 56, "{b:?}");
@@ -1025,7 +1010,7 @@ mod tests {
     fn edit_replace_keeps_styles() {
         let mut s = session();
         let id = s.execute("text.add", json!({"x": 0, "y": 40, "text": "Hello world"})).unwrap()["layer"].as_u64().unwrap();
-        s.execute("text.setStyle", json!({"layer": id, "range": [6, 11], "fauxBold": true, "color": [0, 0, 1]})).unwrap();
+        s.execute("text.setStyle", json!({"layer": id, "range": [6, 11], "fauxBold": true, "color": {"rgbFloat": [0, 0, 1]}})).unwrap();
         let t = text_layer(&s, id);
         assert_eq!(t.runs.len(), 2);
         assert_eq!(t.runs[0].len, 6);

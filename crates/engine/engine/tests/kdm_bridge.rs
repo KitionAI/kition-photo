@@ -103,7 +103,7 @@ fn a_stroke_is_one_change_touching_only_its_tiles() {
     let layer = active(&s);
     let before = state(&s);
     let version = s.version().unwrap();
-    s.execute("paint.stroke", json!({"points": [[10, 10], [60, 20]], "size": 8, "color": "#ff0000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[10, 10], [60, 20]], "size": 8, "color": {"rgb": "#ff0000"}})).unwrap();
     assert_eq!(s.active().unwrap().history.undo_external(), 1, "one replica undo step");
     assert_ne!(s.version().unwrap(), version);
     let mut paths = Vec::new();
@@ -118,7 +118,7 @@ fn a_stroke_is_one_change_touching_only_its_tiles() {
     let mut a = new_session();
     a.execute("layer.new.layer", json!({})).unwrap();
     let mut b = peer(&mut a);
-    a.execute("paint.stroke", json!({"points": [[10, 10], [300, 200]], "size": 8, "color": "#ff0000"})).unwrap();
+    a.execute("paint.stroke", json!({"points": [[10, 10], [300, 200]], "size": 8, "color": {"rgb": "#ff0000"}})).unwrap();
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after the stroke");
 }
@@ -127,7 +127,7 @@ fn a_stroke_is_one_change_touching_only_its_tiles() {
 fn layer_commands_reproduce_in_a_second_session() {
     let mut a = new_session();
     a.execute("layer.new.layer", json!({"name": "One"})).unwrap();
-    a.execute("paint.stroke", json!({"points": [[10, 10], [300, 200]], "size": 12, "color": "#00ff00"})).unwrap();
+    a.execute("paint.stroke", json!({"points": [[10, 10], [300, 200]], "size": 12, "color": {"rgb": "#00ff00"}})).unwrap();
     let mut b = peer(&mut a);
     assert_same(&mut a, &mut b, "opened from the snapshot");
     let one = active(&a);
@@ -170,7 +170,7 @@ fn undo_after_a_remote_edit_keeps_it_and_reverts_only_the_local_one() {
     a.execute("layer.new.layer", json!({"name": "Shared"})).unwrap();
     let mut b = peer(&mut a);
     let shared_b = doc(&b).walk().into_iter().find(|(_, _, l)| l.name == "Shared").unwrap().2.id;
-    a.execute("paint.stroke", json!({"points": [[10, 10], [100, 100]], "size": 10, "color": "#0000ff"})).unwrap();
+    a.execute("paint.stroke", json!({"points": [[10, 10], [100, 100]], "size": 10, "color": {"rgb": "#0000ff"}})).unwrap();
     // One line of changes: b takes a's stroke, then edits the same layer and adds one.
     send(&mut a, &mut b);
     b.execute("layer.setProps", json!({"layer": shared_b.0, "opacity": 0.25})).unwrap();
@@ -348,7 +348,7 @@ fn layer_ids_survive_an_undo_that_reloads_the_view() {
 fn a_compound_command_is_one_undo_step_on_both_stacks() {
     // Crop with an angle rotates, then crops: one history step, one replica undo group.
     let mut a = new_session();
-    a.execute("paint.stroke", json!({"points": [[100, 100], [400, 300]], "size": 20, "color": "#123456"})).unwrap();
+    a.execute("paint.stroke", json!({"points": [[100, 100], [400, 300]], "size": 20, "color": {"rgb": "#123456"}})).unwrap();
     let mut b = peer(&mut a);
     let size = doc(&a).size;
     let past = a.active().unwrap().history.past_len();
@@ -420,9 +420,9 @@ fn video_session() -> (Session, LayerId) {
     let mut s = new_session();
     s.execute("timeline.add", json!({"duration": 3, "fps": 12})).unwrap();
     let id = LayerId(s.execute("layer.videoLayers.newBlankVideoLayer", json!({})).unwrap()["layer"].as_u64().unwrap());
-    s.execute("paint.stroke", json!({"points": [[10, 10], [200, 100]], "size": 12, "color": "#ff0000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[10, 10], [200, 100]], "size": 12, "color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("timeline.setFrame", json!({"frame": 1})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[300, 50], [500, 300]], "size": 12, "color": "#00ff00"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[300, 50], [500, 300]], "size": 12, "color": {"rgb": "#00ff00"}})).unwrap();
     s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
     let f = frames(&s, id).unwrap();
     assert_eq!(f.len(), 3);
@@ -566,7 +566,7 @@ fn blobs_since_ships_only_what_a_change_needs_and_still_converges_a_peer() {
     // Several strokes on the same tile: the store keeps the older ones for undo, but the one
     // change being sent only needs its own new tile.
     for (x, color) in [(10, "#ff0000"), (12, "#00ff00"), (14, "#0000ff")] {
-        a.execute("paint.stroke", json!({"points": [[x, 10], [x + 4, 14]], "size": 4, "color": color})).unwrap();
+        a.execute("paint.stroke", json!({"points": [[x, 10], [x + 4, 14]], "size": 4, "color": {"rgb": color}})).unwrap();
     }
     let new_blobs = a.blobs_since(&since).unwrap();
     assert!(!new_blobs.0.is_empty(), "the change needs at least its own tile");
@@ -584,7 +584,7 @@ fn blobs_since_ships_only_what_a_change_needs_and_still_converges_a_peer() {
 fn blobs_since_empty_is_enough_to_open_a_fresh_peer() {
     let mut a = new_session();
     a.execute("layer.new.layer", json!({})).unwrap();
-    a.execute("paint.stroke", json!({"points": [[10, 10], [60, 20]], "size": 8, "color": "#ff0000"})).unwrap();
+    a.execute("paint.stroke", json!({"points": [[10, 10], [60, 20]], "size": 8, "color": {"rgb": "#ff0000"}})).unwrap();
     let snapshot = a.snapshot().unwrap();
     let blobs = a.blobs_since(&Version::empty()).unwrap();
 
@@ -606,7 +606,7 @@ fn doc_id_is_none_until_a_replica_exists_then_matches_a_peer() {
     let id = s.doc_id();
     assert!(id.is_some());
     // Stable across further calls and further edits.
-    s.execute("paint.stroke", json!({"points": [[1, 1], [5, 5]], "size": 2, "color": "#000000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[1, 1], [5, 5]], "size": 2, "color": {"rgb": "#000000"}})).unwrap();
     assert_eq!(s.doc_id(), id);
 
     let b = peer(&mut s);

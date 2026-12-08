@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { toEngine } from './engineColor'
 import { TesseraIcons, getAsset, hostKeepsAssets, putAsset } from '@kition/sdk/editor'
 import {
   IconButton,
@@ -1211,7 +1212,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const key = sessionKey()
     const font = pendingTypeFont(doc)
     const create = (choice: Partial<ToolOptions> = {}) => generation === toolGenerationNow.current
-      ? run('text.add', { x: Math.round(draft.x), y: Math.round(draft.y), text, color: fg, orientation: draft.orientation, ...toolParams('Type', { ...options, ...choice }), coalesce: key })
+      ? run('text.add', { x: Math.round(draft.x), y: Math.round(draft.y), text, color: toEngine(fg), orientation: draft.orientation, ...toolParams('Type', { ...options, ...choice }), coalesce: key })
       : Promise.resolve(null)
     // A font selection is an editing intent even before metadata answers. Capture its result
     // for this draft; later option changes still belong to the next draft (UI38).
@@ -1311,7 +1312,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   /** A new paragraph box dragged out: an empty paragraph layer, edited at once (removed if left empty). */
   const placeParagraph = async (box: [number, number, number, number], orientation: 'horizontal' | 'vertical', navigation: number) => {
     const key = sessionKey()
-    const result = await run('text.add', { box, text: '', color: colorsNow.current.foreground, orientation, ...toolParams('Type', optionsNow.current), coalesce: key })
+    const result = await run('text.add', { box, text: '', color: toEngine(colorsNow.current.foreground), orientation, ...toolParams('Type', optionsNow.current), coalesce: key })
     const layer = createdLayer(result)
     if (layer == null || navigation !== textNavigation.current) return
     await typeSession.start({ layer, created: true, key, select: [0, 0] })

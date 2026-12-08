@@ -21,7 +21,7 @@ fn noto_color_emoji() -> Option<Vec<u8>> {
 /// The image's pixels after setting `text` with `style`, on white.
 fn pixels(text: &str, style: Value) -> Vec<[u8; 4]> {
     let mut image = PhotoDocument::create("emoji.psd", 200, 80).unwrap();
-    let mut params = json!({ "x": 10, "y": 60, "text": text, "size": 40, "color": "#000000" });
+    let mut params = json!({ "x": 10, "y": 60, "text": text, "size": 40, "color": {"rgb": "#000000"} });
     for (key, value) in style.as_object().unwrap() {
         params[key] = value.clone();
     }

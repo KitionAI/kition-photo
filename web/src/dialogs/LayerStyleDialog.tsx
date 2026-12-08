@@ -9,6 +9,7 @@ import { optionLabel, paramLabel } from './labels'
 import { BLEND_MODES } from './params'
 import { useStepsPreview, type PreviewStep } from './useCommandPreview'
 import { shownAngle, storedAngle } from '../angles'
+import { hexOf, toEngine } from '../engineColor'
 import { EFFECT_FIELDS, EFFECT_LABELS, blendingChange, effectGradient, isEffectKind, replaceEffects, setEffectGradient, setEffectParams, styleFromLayer, styleRows, toggleEffect, type EffectKind, type FxField, type StyleAnswer, type StyleState } from './layerStyle'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
 import { bakeMidpoints, cssGradient, fromEngine } from '../gradient/gradient'
@@ -107,7 +108,8 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
       case 'check':
         return <CheckRow key={field.key} label={name} checked={value === true} onChange={(next) => set({ [field.key]: next })} testId={fieldId(field.key)} />
       case 'color':
-        return <ColorRow key={field.key} label={name} value={typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'} onChange={(next) => set({ [field.key]: next })} testId={fieldId(field.key)} />
+        // The engine reads and takes a `kdm.Color`; the field shows `#rrggbb` (`engineColor.ts`).
+        return <ColorRow key={field.key} label={name} value={hexOf(value) ?? '#000000'} onChange={(next) => set({ [field.key]: toEngine(next) })} testId={fieldId(field.key)} />
       case 'pattern': {
         const options: (readonly [string, string])[] = [...(field.optional ? [['', t('layerStyle.noTexture')] as const] : []), ...patterns.map((pattern) => [pattern.name, phrase(pattern.name)] as const)]
         if (!options.length) return <p key={field.key} className="photo-dialog-hint">{t('dialog.noPatterns')}</p>

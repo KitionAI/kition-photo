@@ -45,7 +45,7 @@ fn undoing_a_fill_keeps_the_filled_layer_active() {
     s.execute("layer.new.layer", json!({})).unwrap();
     let new = target(&s).0.unwrap();
     s.execute("layer.select", json!({"layer": bg.0})).unwrap();
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     assert!(s.undo());
     assert_eq!(target(&s), one(bg), "the fill was on the background");
     // Undoing New Layer still goes back to the layer active before it.

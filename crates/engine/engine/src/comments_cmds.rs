@@ -453,7 +453,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Comment",
             menu: &[],
             shortcut: None,
-            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y] px,"label":str?},"body":str,"author":str?,"name":str?,"created":ISO 8601?,"color":"#rrggbb"?}"##,
+            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y] px,"label":str?},"body":str,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
             enabled: has_doc,
             run: add,
             journal: true,

@@ -36,19 +36,9 @@ fn s<'a>(p: &'a Value, k: &str, d: &'a str) -> &'a str {
 fn seed(p: &Value) -> u32 {
     i(p, "seed", 0) as u32
 }
-/// Straight RGBA colour from `[r, g, b(, a)]` (0–1) or `#rrggbb`.
+/// Straight RGBA colour from a `kdm.Color` object.
 fn colour(p: &Value, k: &str, d: [f32; 4]) -> [f32; 4] {
-    match p.get(k) {
-        Some(Value::Array(a)) if a.len() >= 3 => {
-            let c = |j: usize, dv: f32| a.get(j).and_then(Value::as_f64).map_or(dv, |v| v as f32);
-            [c(0, 0.0), c(1, 0.0), c(2, 0.0), c(3, 1.0)]
-        }
-        Some(Value::String(h)) if h.len() == 7 && h.starts_with('#') => {
-            let ch = |j: usize| h.get(j..j + 2).and_then(|s| u8::from_str_radix(s, 16).ok()).map_or(0.0, |v| v as f32 / 255.0);
-            [ch(1), ch(3), ch(5), 1.0]
-        }
-        _ => d,
-    }
+    crate::commands::color_param(p, k, d)
 }
 fn undefined(p: &Value, d: &str) -> UndefinedAreas {
     match s(p, "undefinedAreas", d) {
@@ -423,8 +413,8 @@ pub(crate) fn prepare(s: &Session, id: &str, p: &Value) -> Value {
     if uses_colours(id)
         && let Value::Object(m) = &mut out
     {
-        m.entry("foreground").or_insert_with(|| json!(s.tools.foreground));
-        m.entry("background").or_insert_with(|| json!(s.tools.background));
+        m.entry("foreground").or_insert_with(|| crate::color_arg::json_rgba(s.tools.foreground));
+        m.entry("background").or_insert_with(|| crate::color_arg::json_rgba(s.tools.background));
     }
     out
 }

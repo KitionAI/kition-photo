@@ -1,6 +1,8 @@
 //! Editing a Solid Color Fill is an undoable content edit, independent of its masks.
 
-use kition_photo_color::{Color, ColorMode};
+use kition_photo_color::Color;
+#[cfg(test)]
+use kition_photo_color::ColorMode;
 use kition_photo_doc::{Fill, LayerContent};
 use serde_json::{Value, json};
 
@@ -13,35 +15,11 @@ fn bad(msg: &str) -> EngineError {
     EngineError::BadParams { cmd: SET.into(), msg: msg.into() }
 }
 
-/// Parse an RGB picker value or a full colour in its stored model. A three-component RGB
-/// value preserves alpha; opening the picker must not make a translucent fill opaque.
-pub fn color_param(value: &Value, original: Color, mode: ColorMode) -> Result<Color> {
-    let color = match value {
-        Value::String(s) => {
-            let h = s.strip_prefix('#').unwrap_or(s);
-            let channel = |i: usize| h.get(i..i + 2).and_then(|v| u8::from_str_radix(v, 16).ok()).map(|v| f32::from(v) / 255.0);
-            if h.len() != 6 && h.len() != 8 {
-                return Err(bad("color must be #rrggbb or #rrggbbaa"));
-            }
-            let (Some(r), Some(g), Some(b)) = (channel(0), channel(2), channel(4)) else { return Err(bad("invalid hexadecimal color")) };
-            let alpha = if h.len() == 8 { channel(6).ok_or_else(|| bad("invalid alpha"))? } else { original.alpha };
-            Color::rgba(r, g, b, alpha).in_mode(mode)
-        }
-        Value::Array(a) if (3..=4).contains(&a.len()) => {
-            let channel = |i: usize| a.get(i).and_then(Value::as_f64).filter(|v| v.is_finite() && (0.0..=1.0).contains(v)).map(|v| v as f32);
-            let (Some(r), Some(g), Some(b)) = (channel(0), channel(1), channel(2)) else {
-                return Err(bad("RGB components must be finite numbers within 0..1"));
-            };
-            let alpha = if a.len() == 4 { channel(3).ok_or_else(|| bad("alpha must be a finite number within 0..1"))? } else { original.alpha };
-            Color::rgba(r, g, b, alpha).in_mode(mode)
-        }
-        Value::Object(_) => serde_json::from_value::<Color>(value.clone()).map_err(|_| bad("invalid stored Color"))?,
-        _ => return Err(bad("color must be hexadecimal RGB, [r,g,b,a?], or a stored Color")),
-    };
-    if !color.c.iter().all(|v| v.is_finite()) || !color.alpha.is_finite() || !(0.0..=1.0).contains(&color.alpha) {
-        return Err(bad("color must be finite and alpha within 0..1"));
-    }
-    Ok(color)
+/// The fill's new colour: a `kdm.Color` object, the one spelling (`{"rgb": "#RRGGBB"}`, `alpha`
+/// when translucent). A `"#rrggbb"` string or an `[r, g, b]` array is refused with how to write it.
+/// The colour is kept as written (its model and precision), so it reads back the same.
+pub fn color_param(value: &Value) -> Result<Color> {
+    crate::color_arg::parse(SET, "color", value)
 }
 
 fn set(s: &mut Session, p: &Value) -> Result<Value> {
@@ -57,7 +35,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Fill(Fill::Solid(original)) = layer.content else { return Err(bad("the target must be a Solid Color Fill layer")) };
-    let color = color_param(p.get("color").ok_or_else(|| bad("color is required"))?, original, st.doc.mode)?;
+    let color = color_param(p.get("color").ok_or_else(|| bad("color is required"))?)?;
     if color != original {
         check_pixels_unlocked(&st.doc, id)?;
         if st.doc.effective_locks(id).transparency && color.alpha != original.alpha {
@@ -78,7 +56,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Solid Color…",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"color":"#rrggbb"|"#rrggbbaa"|[r,g,b,a?]|{mode,c:[f32;4],alpha:f32}}; RGB values without alpha preserve it; stored Color preserves its model and precision"##,
+        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"color":{"rgb":"#RRGGBB","alpha"?:0..1}|{"rgbFloat":[r,g,b]}|{"gray"}|{"cmyk"}|{"lab"}} (kdm.Color, kept as written)"##,
         enabled: |s| s.active().map(|_| ()).ok_or_else(|| "no document open".into()),
         run: set,
         journal: true,
@@ -94,7 +72,9 @@ mod tests {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
             s.execute("file.new", json!({"width": 32, "height": 24, "depth": depth})).unwrap();
-            let id = s.execute("layer.newFillLayer.solidColor", json!({"color": "#12345680"})).unwrap()["layer"].as_u64().unwrap();
+            let id = s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#123456", "alpha": 0.5019608}})).unwrap()["layer"]
+                .as_u64()
+                .unwrap();
             s.execute("layer.layerMask.revealAll", json!({})).unwrap();
             s.execute("layer.vectorMask.revealAll", json!({})).unwrap();
             let before = s.active().unwrap().doc.clone();
@@ -112,7 +92,7 @@ mod tests {
             let count = s.active().unwrap().history.entries().len();
             s.execute(SET, json!({"color": color})).unwrap();
             assert_eq!(s.active().unwrap().history.entries().len(), count, "unchanged colour is not a history step");
-            s.execute(SET, json!({"color": "#abcdef"})).unwrap();
+            s.execute(SET, json!({"color": {"rgb": "#abcdef"}})).unwrap();
             let LayerContent::Fill(Fill::Solid(changed)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
                 panic!()
             };
@@ -123,7 +103,7 @@ mod tests {
     #[test]
     fn bad_params_wrong_layer_and_stale_document_leave_history_untouched() {
         let mut s = Session::new();
-        assert!(s.execute(SET, json!({"color": "#ffffff"})).is_err());
+        assert!(s.execute(SET, json!({"color": {"rgb": "#ffffff"}})).is_err());
         s.execute("file.new", json!({"width": 2, "height": 2})).unwrap();
         let pixels = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
         s.execute("layer.newFillLayer.solidColor", json!({})).unwrap();
@@ -134,12 +114,12 @@ mod tests {
             json!(null),
             json!({"color": true}),
             json!({"color": [1, "bad", 0]}),
-            json!({"color": [1, 0, 0, 2]}),
+            json!({"color": {"rgbFloat": [1, 0, 0], "alpha": 2}}),
             json!({"color": "#💥💥"}),
-            json!({"layer": "bad", "color": "#ffffff"}),
-            json!({"layer": pixels, "color": "#ffffff"}),
-            json!({"layer": u64::MAX, "color": "#ffffff"}),
-            json!({"document": u64::MAX, "color": "#ffffff"}),
+            json!({"layer": "bad", "color": {"rgb": "#ffffff"}}),
+            json!({"layer": pixels, "color": {"rgb": "#ffffff"}}),
+            json!({"layer": u64::MAX, "color": {"rgb": "#ffffff"}}),
+            json!({"document": u64::MAX, "color": {"rgb": "#ffffff"}}),
         ] {
             assert!(s.execute(SET, p.clone()).is_err(), "{p}");
             assert!(std::sync::Arc::ptr_eq(&before, &s.active().unwrap().doc));
@@ -151,14 +131,14 @@ mod tests {
     fn edits_respect_layer_and_transparency_locks() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 2, "height": 2})).unwrap();
-        s.execute("layer.newFillLayer.solidColor", json!({"color": "#12345680"})).unwrap();
+        s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#123456", "alpha": 0.5019608}})).unwrap();
         for locks in [json!({"all": true}), json!({"all": false, "pixels": true}), json!({"pixels": false, "transparency": true})] {
             s.execute("layer.setProps", json!({"locks": locks})).unwrap();
             let before = s.active().unwrap().doc.clone();
-            assert!(s.execute(SET, json!({"color": "#abcdef00"})).is_err());
+            assert!(s.execute(SET, json!({"color": {"rgb": "#abcdef", "alpha": 0}})).is_err());
             assert!(std::sync::Arc::ptr_eq(&before, &s.active().unwrap().doc));
         }
-        s.execute(SET, json!({"color": "#abcdef"})).unwrap();
+        s.execute(SET, json!({"color": {"rgb": "#abcdef"}})).unwrap();
     }
 
     #[test]
@@ -169,7 +149,9 @@ mod tests {
             if let Some(cmd) = mode_command {
                 s.execute(cmd, json!({})).unwrap();
             }
-            let id = s.execute("layer.newFillLayer.solidColor", json!({"color": "#12345680"})).unwrap()["layer"].as_u64().unwrap();
+            let id = s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#123456", "alpha": 0.5019608}})).unwrap()["layer"]
+                .as_u64()
+                .unwrap();
             let original = match s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content {
                 LayerContent::Fill(Fill::Solid(c)) => c,
                 _ => panic!(),
@@ -177,8 +159,8 @@ mod tests {
             assert_eq!(s.active().unwrap().doc.mode, mode);
             let count = s.active().unwrap().history.entries().len();
             for (value, rgb) in [
-                (json!("#336699"), Color::rgba(51.0 / 255.0, 102.0 / 255.0, 153.0 / 255.0, original.alpha)),
-                (json!([0.25, 0.5, 0.75]), Color::rgba(0.25, 0.5, 0.75, original.alpha)),
+                (json!({"rgb": "#336699"}), Color::rgba(51.0 / 255.0, 102.0 / 255.0, 153.0 / 255.0, original.alpha)),
+                (json!({"rgbFloat": [0.25, 0.5, 0.75]}), Color::rgba(0.25, 0.5, 0.75, original.alpha)),
             ] {
                 let expected = rgb.in_mode(mode);
                 let result = s.execute(SET, json!({"layer": id, "color": value})).unwrap();
@@ -192,11 +174,11 @@ mod tests {
             assert_eq!(s.active().unwrap().history.entries().len(), count + 2);
             // Reapplying the same RGB array is a no-op, including after mode conversion.
             let before_noop = s.active().unwrap().doc.clone();
-            s.execute(SET, json!({"layer": id, "color": [0.25, 0.5, 0.75]})).unwrap();
+            s.execute(SET, json!({"layer": id, "color": {"rgbFloat": [0.25, 0.5, 0.75]}})).unwrap();
             assert!(std::sync::Arc::ptr_eq(&before_noop, &s.active().unwrap().doc));
             assert_eq!(s.active().unwrap().history.entries().len(), count + 2);
             let expected = Color::rgba(0.25, 0.5, 0.75, 0.25).in_mode(mode);
-            s.execute(SET, json!({"layer": id, "color": [0.25, 0.5, 0.75, 0.25]})).unwrap();
+            s.execute(SET, json!({"layer": id, "color": {"rgbFloat": [0.25, 0.5, 0.75], "alpha": 0.25}})).unwrap();
             let LayerContent::Fill(Fill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
                 panic!()
             };

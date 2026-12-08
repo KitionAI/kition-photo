@@ -680,7 +680,7 @@ macro_rules! target_doc {
 }
 macro_rules! attrs_doc {
     () => {
-        r##""attrs":{model fields as in text.info ("fontSize":36,"fontFamily":"Inter","align":"center",…) or Character/Paragraph panel keys as in text.setStyle ("size":36,"font":"Inter","color":"#rrggbb","align":"center",…)}"##
+        r##""attrs":{model fields as in text.info ("fontSize":36,"fontFamily":"Inter","align":"center",…) or Character/Paragraph panel keys as in text.setStyle ("size":36,"font":"Inter","color":object,"align":"center",…)}"##
     };
 }
 

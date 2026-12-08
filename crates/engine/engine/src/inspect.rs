@@ -18,8 +18,8 @@ pub fn session(s: &Session) -> Value {
             "dirty": d.is_dirty(),
             "revision": d.revision,
         })).collect::<Vec<_>>(),
-        "foreground": s.tools.foreground,
-        "background": s.tools.background,
+        "foreground": crate::color_arg::json_rgba(s.tools.foreground),
+        "background": crate::color_arg::json_rgba(s.tools.background),
     })
 }
 

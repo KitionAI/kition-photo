@@ -257,10 +257,10 @@ mod tests {
         s.execute("file.new", json!({"width": 80, "height": 60, "background": "white"})).unwrap();
         s.execute("path.set", json!({"name": "work", "path": {"subpaths": [{"closed": false, "knots": [[40, 0], [40, 60]]}]}})).unwrap();
         s.execute("paint.symmetryFromPath", json!({"name": "work"})).unwrap();
-        let params = json!({"points": [[20, 20], [30, 30]], "size": 5, "hardness": 1.0, "color": "#ff0000", "smoothing": 0.0});
+        let params = json!({"points": [[20, 20], [30, 30]], "size": 5, "hardness": 1.0, "color": {"rgb": "#ff0000"}, "smoothing": 0.0});
         let mut live = crate::brush_cmds::LiveStroke::begin(
             &s,
-            &json!({"points": [[20, 20]], "size": 5, "hardness": 1.0, "color": "#ff0000", "smoothing": 0.0}),
+            &json!({"points": [[20, 20]], "size": 5, "hardness": 1.0, "color": {"rgb": "#ff0000"}, "smoothing": 0.0}),
         )
         .unwrap();
         live.push(&[StrokePoint::new(30.0, 30.0, 1.0)]).unwrap();
@@ -277,7 +277,7 @@ mod tests {
             assert!((0..4).all(|i| (expected[i] - actual[i]).abs() < 0.02), "preview/commit at ({x},{y}): {actual:?} vs {expected:?}");
         }
         s.execute("paint.symmetryDisable", json!({})).unwrap();
-        s.execute("paint.stroke", json!({"points": [[15, 35]], "size": 5, "hardness": 1.0, "color": "#0000ff"})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[15, 35]], "size": 5, "hardness": 1.0, "color": {"rgb": "#0000ff"}})).unwrap();
         assert!(s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().rgba(65, 35)[0] > 0.8, "white remains without a mirrored blue stroke");
     }
 
@@ -289,10 +289,11 @@ mod tests {
         symmetric.execute("file.new", json!({"width": 80, "height": 60, "background": "white"})).unwrap();
         symmetric.execute("path.set", json!({"name": "work", "path": {"subpaths": [{"closed": false, "knots": [[40, 0], [40, 60]]}]}})).unwrap();
         symmetric.execute("paint.symmetryFromPath", json!({"name": "work"})).unwrap();
-        let params = json!({"points": [[40, 15], [40, 40]], "size": 8, "hardness": 1.0, "opacity": 0.5, "color": "#000000", "smoothing": 0.0});
+        let params =
+            json!({"points": [[40, 15], [40, 40]], "size": 8, "hardness": 1.0, "opacity": 0.5, "color": {"rgb": "#000000"}, "smoothing": 0.0});
         let mut preview = crate::brush_cmds::LiveStroke::begin(
             &symmetric,
-            &json!({"points": [[40, 15]], "size": 8, "hardness": 1.0, "opacity": 0.5, "color": "#000000", "smoothing": 0.0}),
+            &json!({"points": [[40, 15]], "size": 8, "hardness": 1.0, "opacity": 0.5, "color": {"rgb": "#000000"}, "smoothing": 0.0}),
         )
         .unwrap();
         preview.push(&[StrokePoint::new(40.0, 40.0, 1.0)]).unwrap();
@@ -321,8 +322,7 @@ mod tests {
         symmetric.execute("file.new", json!({"width": 80, "height": 60, "background": "white"})).unwrap();
         symmetric.execute("path.set", json!({"name": "work", "path": {"subpaths": [{"closed": false, "knots": [[40, 0], [40, 60]]}]}})).unwrap();
         symmetric.execute("paint.symmetryFromPath", json!({"name": "work"})).unwrap();
-        let params =
-            json!({"points": [[40, 10], [40, 25], [30, 40]], "size": 7, "hardness": 1.0, "opacity": 0.5, "color": "#000000", "smoothing": 0.0});
+        let params = json!({"points": [[40, 10], [40, 25], [30, 40]], "size": 7, "hardness": 1.0, "opacity": 0.5, "color": {"rgb": "#000000"}, "smoothing": 0.0});
         let preview = crate::brush_cmds::LiveStroke::begin(&symmetric, &params).unwrap();
         plain.execute("paint.stroke", params.clone()).unwrap();
         symmetric.execute("paint.stroke", params).unwrap();

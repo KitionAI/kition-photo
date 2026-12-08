@@ -275,6 +275,21 @@ pub mod rgb3 {
     }
 }
 
+/// `#[serde(with = "kition_photo_color::rgba")]` on a straight `[r, g, b, a]` colour (display RGB,
+/// 0 to 1): a `kdm.Color`, its alpha the colour's `alpha`.
+pub mod rgba {
+    use super::Color;
+    use serde::{Deserialize, Serialize};
+    pub fn serialize<S: serde::Serializer>(v: &[f32; 4], s: S) -> Result<S::Ok, S::Error> {
+        Color::rgba(v[0], v[1], v[2], v[3]).serialize(s)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; 4], D::Error> {
+        let c = Color::deserialize(d)?;
+        let [r, g, b] = c.to_rgb();
+        Ok([r, g, b, c.alpha])
+    }
+}
+
 /// `#[serde(default, with = "kition_photo_color::rgb3_option")]` on an `Option<[f32; 3]>` colour.
 pub mod rgb3_option {
     use super::Rgb3;

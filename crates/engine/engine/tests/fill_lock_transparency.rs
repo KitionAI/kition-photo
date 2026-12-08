@@ -9,7 +9,7 @@ fn locked() -> Session {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 40, "height": 30})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[5, 10], [20, 10]], "size": 8, "hardness": 1.0, "color": "#ff0000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[5, 10], [20, 10]], "size": 8, "hardness": 1.0, "color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("layer.lockLayers", json!({"transparency": true})).unwrap();
     s
 }
@@ -22,9 +22,9 @@ fn px(s: &Session, x: i32, y: i32) -> [f32; 4] {
 #[test]
 fn bucket_keeps_alpha() {
     let mut s = locked();
-    s.execute("paint.bucket", json!({"x": 30, "y": 25, "color": "#0000ff", "antiAlias": false})).unwrap();
+    s.execute("paint.bucket", json!({"x": 30, "y": 25, "color": {"rgb": "#0000ff"}, "antiAlias": false})).unwrap();
     assert_eq!(px(&s, 30, 25)[3], 0.0, "transparent pixel became opaque");
-    s.execute("paint.bucket", json!({"x": 12, "y": 10, "color": "#0000ff", "antiAlias": false})).unwrap();
+    s.execute("paint.bucket", json!({"x": 12, "y": 10, "color": {"rgb": "#0000ff"}, "antiAlias": false})).unwrap();
     assert_eq!(px(&s, 12, 10), [0.0, 0.0, 1.0, 1.0], "the opaque stroke is still recoloured");
 }
 

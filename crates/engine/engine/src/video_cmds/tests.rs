@@ -58,7 +58,7 @@ fn scrub_keeps_content_a_raster() {
 
 fn write_png(path: &str, w: u32, h: u32, color: &str) {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": w, "height": h, "background": color})).unwrap();
+    s.execute("file.new", json!({"width": w, "height": h, "background": {"rgb": color}})).unwrap();
     let bytes = kition_photo_io::export(&s.active().unwrap().doc, "png", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
     std::fs::write(path, bytes).unwrap();
 }
@@ -152,7 +152,7 @@ fn edits_to_a_frame_survive_scrubbing_and_render() {
     let id = LayerId(r["layer"].as_u64().unwrap());
     s.execute("layer.videoLayers.insertBlankFrame", json!({})).unwrap();
     s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("timeline.setFrame", json!({"frame": 1})).unwrap();
     assert!(layer_px(&s, id)[3] < 0.01, "frame 1 stays blank");
     s.execute("timeline.setFrame", json!({"frame": 0})).unwrap();
@@ -164,7 +164,7 @@ fn edits_to_a_frame_survive_scrubbing_and_render() {
     assert!(layer_px(&s, id)[0] > 0.99);
 
     // Render Video picks up an edit made at the playhead without scrubbing first.
-    s.execute("edit.fill", json!({"color": "#0000ff"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
     let out = tmpdir("edited");
     s.execute("file.export.renderVideo", json!({"dir": out, "format": "png"})).unwrap();
     let stem = s.active().unwrap().doc.name.rsplit_once('.').map_or(s.active().unwrap().doc.name.clone(), |(a, _)| a.to_string());

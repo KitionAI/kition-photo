@@ -45,20 +45,20 @@ fn every_kind() -> Session {
     let mut s = Session::new();
     run(&mut s, "file.new", json!({"width": 96, "height": 64, "background": "white"}));
     run(&mut s, "layer.new.layer", json!({"name": "Ink"}));
-    run(&mut s, "paint.stroke", json!({"points": [[4, 4, 1], [40, 30, 1]], "size": 6, "color": "#ff0000"}));
+    run(&mut s, "paint.stroke", json!({"points": [[4, 4, 1], [40, 30, 1]], "size": 6, "color": {"rgb": "#ff0000"}}));
     run(&mut s, "select.rect", json!({"x": 10, "y": 8, "width": 30, "height": 20}));
     let ink = id_of(&s, "Ink");
     run(&mut s, "layer.layerMask.revealSelection", json!({"layer": ink}));
     run(&mut s, "edit.deselectAll", json!({}));
     run(&mut s, "layer.new.group", json!({"name": "Group"}));
     run(&mut s, "layer.new.layer", json!({"name": "Inside"}));
-    run(&mut s, "paint.stroke", json!({"points": [[50, 40, 1], [60, 50, 1]], "size": 4, "color": "#00ff00"}));
+    run(&mut s, "paint.stroke", json!({"points": [[50, 40, 1], [60, 50, 1]], "size": 4, "color": {"rgb": "#00ff00"}}));
     run(&mut s, "layer.newAdjustmentLayer.levels", json!({"gamma": 1.6, "inBlack": 20, "outWhite": 230}));
-    run(&mut s, "layer.newFillLayer.solidColor", json!({"color": "#204060"}));
-    run(&mut s, "text.add", json!({"text": "Title", "x": 4, "y": 30, "size": 14, "color": "#aa2200", "name": "Title"}));
-    run(&mut s, "shape.add", json!({"kind": "ellipse", "rect": [4, 4, 30, 20], "fill": "#ff0000", "name": "Shape"}));
+    run(&mut s, "layer.newFillLayer.solidColor", json!({"color": {"rgb": "#204060"}}));
+    run(&mut s, "text.add", json!({"text": "Title", "x": 4, "y": 30, "size": 14, "color": {"rgb": "#aa2200"}, "name": "Title"}));
+    run(&mut s, "shape.add", json!({"kind": "ellipse", "rect": [4, 4, 30, 20], "fill": {"rgb": "#ff0000"}, "name": "Shape"}));
     run(&mut s, "layer.new.layer", json!({"name": "Art"}));
-    run(&mut s, "paint.stroke", json!({"points": [[20, 20, 1], [30, 25, 1]], "size": 5, "color": "#0000ff"}));
+    run(&mut s, "paint.stroke", json!({"points": [[20, 20, 1], [30, 25, 1]], "size": 5, "color": {"rgb": "#0000ff"}}));
     let art = id_of(&s, "Art");
     run(&mut s, "layer.objectLayers.convertToObjectLayer", json!({"layer": art}));
     run(&mut s, "layer.new.artboard", json!({"name": "Board"}));
@@ -260,7 +260,7 @@ fn layers_brought_out_of_a_object_layer_take_fresh_ids() {
     run(&mut s, "file.new", json!({"width": 64, "height": 48, "background": "white"}));
     for name in ["A", "B", "C"] {
         run(&mut s, "layer.new.layer", json!({"name": name}));
-        run(&mut s, "paint.stroke", json!({"points": [[4, 4, 1], [30, 20, 1]], "size": 4, "color": "#ff0000"}));
+        run(&mut s, "paint.stroke", json!({"points": [[4, 4, 1], [30, 20, 1]], "size": 4, "color": {"rgb": "#ff0000"}}));
     }
     let a = id_of(&s, "A");
     let b = id_of(&s, "B");

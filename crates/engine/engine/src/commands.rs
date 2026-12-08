@@ -192,23 +192,12 @@ pub(crate) fn u32_id_param(cmd: &str, p: &Value, key: &str) -> Result<Option<u32
 fn f32_or(p: &Value, key: &str, default: f32) -> f32 {
     p.get(key).and_then(Value::as_f64).map(|v| v as f32).unwrap_or(default)
 }
+/// `p[key]` as straight RGBA from its `kdm.Color` object, `default` when absent (a string or an
+/// array was refused before the command ran: `color_arg::refuse_old_spellings`).
 pub(crate) fn color_param(p: &Value, key: &str, default: [f32; 4]) -> [f32; 4] {
     match p.get(key) {
-        Some(Value::Array(a)) if a.len() >= 3 => {
-            let v: Vec<f32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-            [v[0], v[1], v[2], v.get(3).copied().unwrap_or(1.0)]
-        }
-        Some(Value::String(s)) => parse_hex(s).unwrap_or(default),
+        Some(v @ Value::Object(_)) => serde_json::from_value::<Color>(v.clone()).map_or(default, |c| crate::color_arg::rgba(&c)),
         _ => default,
-    }
-}
-pub(crate) fn parse_hex(s: &str) -> Option<[f32; 4]> {
-    let s = s.trim_start_matches('#');
-    let b = |i: usize| u8::from_str_radix(s.get(i..i + 2)?, 16).ok().map(|v| v as f32 / 255.0);
-    match s.len() {
-        6 => Some([b(0)?, b(2)?, b(4)?, 1.0]),
-        8 => Some([b(0)?, b(2)?, b(4)?, b(6)?]),
-        _ => None,
     }
 }
 /// Layer › Create / Release Clipping Mask. With a `layer` param, just that layer. Otherwise
@@ -349,7 +338,7 @@ fn build() -> Vec<CommandSpec> {
             "New…",
             ["File"],
             Some("Cmd+N"),
-            r##"{"width":1..300000=1920,"height":1..300000=1080 (pixel counts are rounded),"mode":"rgb|gray|grayscale|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|backgroundColor|transparent|#rrggbb"="white","backgroundColor":[r,g,b]? (0..1; defaults to toolbox colour),"resolution":1..30000=72 (ppi),"name":str}"##,
+            r##"{"width":1..300000=1920,"height":1..300000=1080 (pixel counts are rounded),"mode":"rgb|gray|grayscale|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|backgroundColor|transparent"|object="white","backgroundColor":object? (a kdm.Color; defaults to the toolbox colour),"resolution":1..30000=72 (ppi),"name":str}"##,
             always,
             |s, p| {
                 use crate::document_preset_cmds::{MAX_DIMENSION, MAX_RESOLUTION, background_color, color_mode, sample_type};
@@ -368,6 +357,13 @@ fn build() -> Vec<CommandSpec> {
                 let depth = sample_type(p.get("depth").and_then(Value::as_u64).unwrap_or(8)).unwrap_or(SampleType::U8);
                 let name = p.get("name").and_then(Value::as_str).unwrap_or("Untitled").to_string();
                 let res = p.get("resolution").and_then(Value::as_f64).unwrap_or(72.0).clamp(1.0, MAX_RESOLUTION) as f32;
+                if let Some(v @ Value::Object(_)) = p.get("background") {
+                    let c = crate::color_arg::parse("file.new", "background", v)?;
+                    let mut doc = Document::with_background(name, Size::new(w, h), mode, depth, c);
+                    doc.resolution_dpi = res;
+                    let i = s.add_document(doc, None);
+                    return Ok(json!({ "document": i }));
+                }
                 let mut doc = match p.get("background").and_then(Value::as_str).unwrap_or("white") {
                     "backgroundColor" => {
                         let bgc = background_color(p, s.tools.background, "file.new")?;
@@ -379,10 +375,7 @@ fn build() -> Vec<CommandSpec> {
                         d
                     }
                     "black" => Document::with_background(name, Size::new(w, h), mode, depth, Color::BLACK),
-                    other => {
-                        let c = parse_hex(other).unwrap_or([1.0; 4]);
-                        Document::with_background(name, Size::new(w, h), mode, depth, Color::rgba(c[0], c[1], c[2], c[3]))
-                    }
+                    _ => Document::with_background(name, Size::new(w, h), mode, depth, Color::WHITE),
                 };
                 doc.resolution_dpi = res;
                 let i = s.add_document(doc, None);
@@ -409,7 +402,7 @@ fn build() -> Vec<CommandSpec> {
             "Fill…",
             ["Edit"],
             Some("Shift+F5"),
-            r##"{"contents":"foreground|background|color|smart|pattern|history|black|gray|white"="color","color":"#rrggbb"|[r,g,b,a]=foreground (contents=color),"pattern":id|name (contents=pattern),"scale":%=100,"angle":deg,"state":index? (contents=history; default the oldest state),"colorAdaptation":bool=true (contents=smart),"mode":"normal|multiply|…"="normal","opacity":0..100=100,"preserveTransparency":bool=false,"target":"pixels"|{"channel":i}|"quickMask"?}"##,
+            r##"{"contents":"foreground|background|color|smart|pattern|history|black|gray|white"="color","color":object=foreground (contents=color),"pattern":id|name (contents=pattern),"scale":%=100,"angle":deg,"state":index? (contents=history; default the oldest state),"colorAdaptation":bool=true (contents=smart),"mode":"normal|multiply|…"="normal","opacity":0..100=100,"preserveTransparency":bool=false,"target":"pixels"|{"channel":i}|"quickMask"?}"##,
             has_pixel_or_channel,
             crate::fill_cmds::fill
         ),
@@ -793,7 +786,7 @@ fn build() -> Vec<CommandSpec> {
             "Solid Color…",
             ["Layer", "New Fill Layer"],
             None,
-            r##"{"color":"#rrggbb"=foreground,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask, making a shape; else the selection is the layer mask)}"##,
+            r##"{"color":object=foreground,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask, making a shape; else the selection is the layer mask)}"##,
             has_doc,
             |s, p| {
                 let c = color_param(p, "color", s.tools.foreground);
@@ -813,7 +806,7 @@ fn build() -> Vec<CommandSpec> {
             "Gradient…",
             ["Layer", "New Fill Layer"],
             None,
-            r##"{"from":"#rrggbb","to":"#rrggbb","angle":deg=-90,"style":"linear|radial|angle|reflected|diamond","reverse":bool,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
+            r##"{"from":object,"to":object,"angle":deg=-90,"style":"linear|radial|angle|reflected|diamond","reverse":bool,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
             has_doc,
             |s, p| {
                 let a = color_param(p, "from", s.tools.foreground);
@@ -913,11 +906,11 @@ fn build() -> Vec<CommandSpec> {
             "Brush Stroke",
             [],
             None,
-            r##"{"points":[[x,y,pressure?,tiltX?,tiltY?,rotation?,timeMs?,wheel?],…],"brush":{…BrushSettings}?,"preset":name?,"size":0.5..5000 px?,"hardness":0..1?,"opacity":0..1?,"flow":0..1?,"spacing":0..10?,"color":"#rrggbb"?=foreground,"mode":"normal|multiply|screen|…"="normal","erase":bool?,"smoothing":0..1?,"zoom":number=1,"seed":u64?,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
+            r##"{"points":[[x,y,pressure?,tiltX?,tiltY?,rotation?,timeMs?,wheel?],…],"brush":{…BrushSettings}?,"preset":name?,"size":0.5..5000 px?,"hardness":0..1?,"opacity":0..1?,"flow":0..1?,"spacing":0..10?,"color":object?=foreground,"mode":"normal|multiply|screen|…"="normal","erase":bool?,"smoothing":0..1?,"zoom":number=1,"seed":u64?,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
             has_paintable,
             crate::brush_cmds::paint_stroke
         ),
-        cmd!("tool.setColors", "Set Colors", [], None, r##"{"foreground":"#rrggbb"?,"background":"#rrggbb"?}"##, always, |s, p| {
+        cmd!("tool.setColors", "Set Colors", [], None, r##"{"foreground":object?,"background":object?}"##, always, |s, p| {
             s.tools.foreground = color_param(p, "foreground", s.tools.foreground);
             s.tools.background = color_param(p, "background", s.tools.background);
             Ok(Value::Null)
@@ -1068,12 +1061,12 @@ fn build() -> Vec<CommandSpec> {
         (
             "blackWhite",
             "Black & White…",
-            r##"{"reds":-200..300=40,"yellows":-200..300=60,"greens":-200..300=40,"cyans":-200..300=60,"blues":-200..300=20,"magentas":-200..300=80,"tint":bool=false,"tintColor":"#rrggbb"}"##,
+            r##"{"reds":-200..300=40,"yellows":-200..300=60,"greens":-200..300=40,"cyans":-200..300=60,"blues":-200..300=20,"magentas":-200..300=80,"tint":bool=false,"tintColor":object}"##,
         ),
         (
             "photoFilter",
             "Photo Filter…",
-            r##"{"filter":"warming85|warmingLBA|warming81|cooling80|coolingLBB|cooling82|red|orange|yellow|green|cyan|blue|violet|magenta|sepia|deepRed|deepBlue|deepEmerald|deepYellow|underwater","color":"#rrggbb","density":0..100=25,"preserveLuminosity":bool=true}"##,
+            r##"{"filter":"warming85|warmingLBA|warming81|cooling80|coolingLBB|cooling82|red|orange|yellow|green|cyan|blue|violet|magenta|sepia|deepRed|deepBlue|deepEmerald|deepYellow|underwater","color":object,"density":0..100=25,"preserveLuminosity":bool=true}"##,
         ),
         (
             "channelMixer",
@@ -1083,11 +1076,7 @@ fn build() -> Vec<CommandSpec> {
         ("invert", "Invert", "{}"),
         ("posterize", "Posterize…", r##"{"levels":2..255=4}"##),
         ("threshold", "Threshold…", r##"{"level":1..255=128}"##),
-        (
-            "gradientMap",
-            "Gradient Map…",
-            r##"{"stops":json,"reverse":bool=false,"dither":bool=false} (stops [[location 0..1, "#rrggbb"], …], 2..64)"##,
-        ),
+        ("gradientMap", "Gradient Map…", r##"{"stops":json,"reverse":bool=false,"dither":bool=false} (stops [[location 0..1, object], …], 2..64)"##),
         (
             "selectiveColor",
             "Selective Color…",

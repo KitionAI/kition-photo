@@ -316,7 +316,7 @@ fn create_layer_splits_effects_and_keeps_the_look() {
     s.execute("layer.new.layer", json!({})).unwrap();
     paint(&mut s, |x, y| if (10..30).contains(&x) && (8..22).contains(&y) { [0.2, 0.5, 0.9, 1.0] } else { [0.0; 4] });
     s.execute("layer.layerStyle.dropShadow", json!({"blend": "normal", "distance": 4, "size": 2, "opacity": 60})).unwrap();
-    s.execute("layer.layerStyle.colorOverlay", json!({"color": "#ff8000", "opacity": 50, "add": true})).unwrap();
+    s.execute("layer.layerStyle.colorOverlay", json!({"color": {"rgb": "#ff8000"}, "opacity": 50, "add": true})).unwrap();
     let id = active(&s).id;
     let before = kition_photo_compose::flatten(doc(&s));
     let n0 = doc(&s).layers.len();
@@ -523,7 +523,7 @@ fn transfer_effects_moves_or_copies_between_layers() {
     s.execute("layer.new.layer", json!({})).unwrap();
     let a = active(&s).id;
     s.execute("layer.layerStyle.dropShadow", json!({})).unwrap();
-    s.execute("layer.layerStyle.colorOverlay", json!({"color": "#ff8000"})).unwrap();
+    s.execute("layer.layerStyle.colorOverlay", json!({"color": {"rgb": "#ff8000"}})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     let b = active(&s).id;
     let layer = |s: &Session, id| s.active().unwrap().doc.layer(id).unwrap().clone();

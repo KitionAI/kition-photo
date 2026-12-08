@@ -83,15 +83,8 @@ fn magic_wand(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn parse_color(p: &Value) -> [f32; 3] {
-    match p.get("color") {
-        Some(Value::Array(a)) if a.len() >= 3 => [0, 1, 2].map(|i| a[i].as_f64().unwrap_or(0.0) as f32),
-        Some(Value::String(h)) => {
-            let h = h.trim_start_matches('#');
-            let c = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map_or(0.0, |v| f32::from(v) / 255.0);
-            [c(0), c(2), c(4)]
-        }
-        _ => [0.0; 3],
-    }
+    let [r, g, b, _] = crate::commands::color_param(p, "color", [0.0, 0.0, 0.0, 1.0]);
+    [r, g, b]
 }
 
 /// Eyedropper samples from `key` (`[[x, y], …]` in document pixels): the colour under each point
@@ -549,7 +542,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.colorRange",
             "Color Range…",
             ["Select"],
-            r##"{"select":"sampledColors|reds|yellows|greens|cyans|blues|magentas|highlights|midtones|shadows|outOfGamut"="sampledColors","color":"#rrggbb"=foreground,"colors":["#rrggbb",…]?,"points":[[x,y],…]? (eyedropper samples),"subtractPoints":[[x,y],…]? (minus eyedropper),"order":["+"|"-",…]? (click order of points and subtractPoints; default all points first),"fuzziness":0..200=40 (tones: 0..100 %=20),"localized":bool=false,"range":0..100=100 (% of the longer side),"tonalRange":level|[lo,hi] (shadows 65, highlights 190, midtones [105,150]),"invert":bool=false,"sampleAllLayers":bool=true,"mode":"replace|add|subtract|intersect"="replace"}"##,
+            r##"{"select":"sampledColors|reds|yellows|greens|cyans|blues|magentas|highlights|midtones|shadows|outOfGamut"="sampledColors","color":object=foreground,"colors":[object,…]?,"points":[[x,y],…]? (eyedropper samples),"subtractPoints":[[x,y],…]? (minus eyedropper),"order":["+"|"-",…]? (click order of points and subtractPoints; default all points first),"fuzziness":0..200=40 (tones: 0..100 %=20),"localized":bool=false,"range":0..100=100 (% of the longer side),"tonalRange":level|[lo,hi] (shadows 65, highlights 190, midtones [105,150]),"invert":bool=false,"sampleAllLayers":bool=true,"mode":"replace|add|subtract|intersect"="replace"}"##,
             has_doc,
             color_range
         ),
@@ -703,11 +696,11 @@ mod tests {
     #[test]
     fn color_range_selects_by_colour() {
         let mut s = session();
-        s.execute("select.colorRange", json!({"color": "#ff0000", "fuzziness": 40})).unwrap();
+        s.execute("select.colorRange", json!({"color": {"rgb": "#ff0000"}, "fuzziness": 40})).unwrap();
         // The sampled colour itself is fully selected (as with the eyedropper).
         assert_eq!(coverage(&s, 10, 10), 1.0);
         assert_eq!(coverage(&s, 20, 20), 0.0);
-        s.execute("select.colorRange", json!({"color": "#ff0000", "fuzziness": 100})).unwrap();
+        s.execute("select.colorRange", json!({"color": {"rgb": "#ff0000"}, "fuzziness": 100})).unwrap();
         assert_eq!(coverage(&s, 10, 10), 1.0);
         assert_eq!(coverage(&s, 20, 20), 0.0);
     }
@@ -754,7 +747,7 @@ mod tests {
         let mut s = session_colours();
         // Several samples span one Lab box (the samples' Minimum/Maximum): red and blue take
         // both squares, black, grey and white stay out.
-        s.execute("select.colorRange", json!({"colors": ["#ff0000", "#0000ff"], "fuzziness": 100})).unwrap();
+        s.execute("select.colorRange", json!({"colors": [{"rgb": "#ff0000"}, {"rgb": "#0000ff"}], "fuzziness": 100})).unwrap();
         assert_eq!((coverage(&s, 10, 10), coverage(&s, 30, 10), coverage(&s, 10, 24)), (1.0, 1.0, 1.0));
         assert_eq!((coverage(&s, 2, 2), coverage(&s, 22, 24), coverage(&s, 32, 24)), (0.0, 0.0, 0.0));
         // Eyedropper point on the blue square; `invert` flips the result.

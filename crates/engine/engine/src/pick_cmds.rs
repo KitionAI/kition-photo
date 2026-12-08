@@ -125,7 +125,7 @@ mod tests {
         let bg = s.active().unwrap().doc.layers[0].id;
         s.execute("layer.new.layer", json!({"name": "A"})).unwrap();
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
-        s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         let a = s.active().unwrap().active_layer.unwrap();
         s.execute("layer.new.layer", json!({"name": "B"})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
@@ -148,7 +148,7 @@ mod tests {
         for (name, x) in [("A", 0), ("B", 20)] {
             s.execute("layer.new.layer", json!({"name": name})).unwrap();
             s.execute("select.rect", json!({"x": x, "y": x, "width": 10, "height": 10})).unwrap();
-            s.execute("edit.fill", json!({"color": "#00ff00"})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": "#00ff00"}})).unwrap();
             ids.push(s.active().unwrap().active_layer.unwrap());
         }
         s.execute("edit.deselectAll", json!({})).unwrap();
@@ -202,7 +202,7 @@ mod tests {
         let bg = s.active().unwrap().doc.layers[0].id;
         s.execute("layer.new.layer", json!({"name": "A"})).unwrap();
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
-        s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         let a = s.active().unwrap().active_layer.unwrap();
         let board = s.execute("layer.new.artboardFromLayers", json!({})).unwrap()["layer"].as_u64().unwrap();
@@ -235,7 +235,7 @@ mod tests {
         let (mut s, a, _) = two_squares();
         s.execute("layer.new.layer", json!({"name": "Top"})).unwrap();
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
-        s.execute("edit.fill", json!({"color": "#0000ff"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         let top = s.active().unwrap().active_layer.unwrap();
         let lock = |s: &mut Session, id: u64, locks: Value| s.execute("layer.setProps", json!({"layer": id, "locks": locks})).unwrap();

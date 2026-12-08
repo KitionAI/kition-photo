@@ -476,9 +476,13 @@ pub struct BrushSettings {
     /// Shortcut for Transfer › Opacity › Pen Pressure.
     #[serde(alias = "pressure_opacity")]
     pub pressure_opacity: bool,
-    /// Straight RGBA colour (display RGB). Commands fill it from the foreground colour.
+    /// Straight RGBA colour (display RGB). Commands fill it from the foreground colour; not part
+    /// of the brush a command reads or takes.
+    #[serde(skip)]
     pub color: [f32; 4],
-    /// Background colour for Color Dynamics' foreground/background jitter.
+    /// Background colour for Color Dynamics' foreground/background jitter (from the background
+    /// colour, like `color`).
+    #[serde(skip)]
     pub background: [f32; 4],
     /// Erase instead of paint.
     pub erase: bool,

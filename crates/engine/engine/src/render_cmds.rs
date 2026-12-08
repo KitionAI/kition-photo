@@ -18,19 +18,9 @@ fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
 
-/// `[r, g, b(, a)]` (0–1) or `#rrggbb` → `[r, g, b, a]`.
+/// A `kdm.Color` object → straight `[r, g, b, a]`.
 fn parse_colour(v: &Value) -> Option<[f32; 4]> {
-    match v {
-        Value::Array(a) if a.len() >= 3 => {
-            let c = |j: usize, d: f64| a.get(j).and_then(Value::as_f64).unwrap_or(d) as f32;
-            Some([c(0, 0.0), c(1, 0.0), c(2, 0.0), c(3, 1.0)])
-        }
-        Value::String(h) if h.len() == 7 && h.starts_with('#') => {
-            let ch = |j: usize| h.get(j..j + 2).and_then(|s| u8::from_str_radix(s, 16).ok()).map_or(0.0, |v| v as f32 / 255.0);
-            Some([ch(1), ch(3), ch(5), 1.0])
-        }
-        _ => None,
-    }
+    v.is_object().then(|| serde_json::from_value::<kition_photo_color::Color>(v.clone()).ok().map(|c| crate::color_arg::rgba(&c))).flatten()
 }
 
 /// Params as an object with the named colour keys normalized to arrays (invalid ones dropped).
@@ -236,7 +226,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Flame…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"flameType":"oneFlameAlongPath|multipleFlamesAlongPath|multipleFlamesPathDirections|multipleFlamesVariousLength|candleLight|multipleFlamesOneDirection","length":1..1000=150,"randomizeLength":bool,"width":1..1000=40,"angle":-180..180=0,"interval":1..1000=60,"adjustIntervalForLoops":bool=true,"useCustomColor":bool,"color":color,"turbulent":0..100=25,"jag":0..100=25,"opacity":0..100=75,"flameLines":1..100=20,"flameBottomAlignment":0..100=20,"flameStyle":"normal|violent|flat","flameShape":"parallel|toCenter|spread|oval|pointed","randomizeShapes":bool,"seed":u32=0,"quality":"draft|low|medium|high|fine","path":text|json,"newLayer":bool} → {layer,newLayer,bounds,primitives,usedPath,flames,flamesRequested,truncated,note?} (path: a saved path's name, "work", SVG path data ("M 20 110 L 20 20") or a path object as path.set takes it; default the work path, else the first saved path, else an arc across the lower canvas; at most 1,000,000 primitives / 100,000 flames, the rest counted in flamesRequested and truncated)"##,
+            params: r##"{"flameType":"oneFlameAlongPath|multipleFlamesAlongPath|multipleFlamesPathDirections|multipleFlamesVariousLength|candleLight|multipleFlamesOneDirection","length":1..1000=150,"randomizeLength":bool,"width":1..1000=40,"angle":-180..180=0,"interval":1..1000=60,"adjustIntervalForLoops":bool=true,"useCustomColor":bool,"color":object,"turbulent":0..100=25,"jag":0..100=25,"opacity":0..100=75,"flameLines":1..100=20,"flameBottomAlignment":0..100=20,"flameStyle":"normal|violent|flat","flameShape":"parallel|toCenter|spread|oval|pointed","randomizeShapes":bool,"seed":u32=0,"quality":"draft|low|medium|high|fine","path":text|json,"newLayer":bool} → {layer,newLayer,bounds,primitives,usedPath,flames,flamesRequested,truncated,note?} (path: a saved path's name, "work", SVG path data ("M 20 110 L 20 20") or a path object as path.set takes it; default the work path, else the first saved path, else an arc across the lower canvas; at most 1,000,000 primitives / 100,000 flames, the rest counted in flamesRequested and truncated)"##,
             enabled: has_doc,
             run: run_flame,
             journal: true,
@@ -246,7 +236,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Picture Frame…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"frame":"vineWithFlowers|vineWithLeaves|ivy|roses|daisies|berries|bamboo|waves|zigzag|dots|rope|scallops|doubleLine|snowflakes|stars|hearts","margin":0..30=4,"size":1..100=50,"arrangement":1..100=50,"lines":1..5=1,"thickness":1..100=30,"fade":0..100=0,"vineColor":color,"flowerColor":color,"leafColor":color,"seed":u32=0,"newLayer":bool} → {layer,newLayer,bounds,primitives,frame}"##,
+            params: r##"{"frame":"vineWithFlowers|vineWithLeaves|ivy|roses|daisies|berries|bamboo|waves|zigzag|dots|rope|scallops|doubleLine|snowflakes|stars|hearts","margin":0..30=4,"size":1..100=50,"arrangement":1..100=50,"lines":1..5=1,"thickness":1..100=30,"fade":0..100=0,"vineColor":object,"flowerColor":object,"leafColor":object,"seed":u32=0,"newLayer":bool} → {layer,newLayer,bounds,primitives,frame}"##,
             enabled: has_doc,
             run: run_frame,
             journal: true,
@@ -256,7 +246,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Tree…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"baseTreeType":1..34=1,"lightDirection":1..5=3,"leavesAmount":0..100=50,"leavesSize":0..200=100,"branchesHeight":50..300=100,"branchesThickness":50..200=100,"defaultLeaves":bool=true,"leavesColor":color,"customBranchColor":bool,"branchesColor":color,"flatShading":bool,"seed":u32=0,"x":0..1=0.5,"y":0..1=0.95,"size":0.05..2=0.8,"newLayer":bool} → {layer,newLayer,bounds,primitives,treeType}"##,
+            params: r##"{"baseTreeType":1..34=1,"lightDirection":1..5=3,"leavesAmount":0..100=50,"leavesSize":0..200=100,"branchesHeight":50..300=100,"branchesThickness":50..200=100,"defaultLeaves":bool=true,"leavesColor":object,"customBranchColor":bool,"branchesColor":object,"flatShading":bool,"seed":u32=0,"x":0..1=0.5,"y":0..1=0.95,"size":0.05..2=0.8,"newLayer":bool} → {layer,newLayer,bounds,primitives,treeType}"##,
             enabled: has_doc,
             run: run_tree,
             journal: true,

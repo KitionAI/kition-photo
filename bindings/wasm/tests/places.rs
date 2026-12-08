@@ -16,7 +16,7 @@ fn image() -> (PhotoDocument, u64, u64, u64) {
     let layer = |doc: &mut PhotoDocument, name: &str, rect: [i32; 4], color: &str| {
         let id = doc.execute("layer.new.layer", json!({ "name": name })).unwrap()["layer"].as_u64().unwrap();
         doc.execute("select.rect", json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] })).unwrap();
-        doc.execute("edit.fill", json!({ "color": color })).unwrap();
+        doc.execute("edit.fill", json!({ "color": {"rgb": color} })).unwrap();
         doc.execute("edit.deselectAll", json!({})).unwrap();
         id
     };
@@ -43,7 +43,8 @@ fn a_property_write_by_id_holds_the_fields_it_sets_and_no_position() {
 #[test]
 fn a_fill_in_a_region_holds_destination_content_and_effective_canvas_clipping() {
     let (doc, _, a, _) = image();
-    let under = doc.under("edit.fill", &json!({ "layer": a, "color": "#000000", "region": { "rect": [250, 10, 20, 300] } })).unwrap().unwrap();
+    let under =
+        doc.under("edit.fill", &json!({ "layer": a, "color": {"rgb": "#000000"}, "region": { "rect": [250, 10, 20, 300] } })).unwrap().unwrap();
     let premise = premise_of(&under, a);
     assert_eq!(premise.fields, Some(["kind", "locks", "data", "text"].map(str::to_owned).to_vec()));
     assert_eq!(premise_of(&under, "image").fields, Some(["mode", "depth", "~inheritedLocks"].map(str::to_owned).to_vec()));
@@ -148,7 +149,7 @@ fn a_name_names_one_layer_and_holds_that_it_still_does() {
 #[test]
 fn review_a_region_loaded_from_a_layer_holds_its_source_pixels() {
     let (doc, _, a, b) = image();
-    let under = doc.under("edit.fill", &json!({ "layer": a, "region": { "layer": b }, "color": "#000000" })).unwrap().unwrap();
+    let under = doc.under("edit.fill", &json!({ "layer": a, "region": { "layer": b }, "color": {"rgb": "#000000"} })).unwrap().unwrap();
     assert_eq!(premise_of(&under, b).fields, Some(vec!["kind".to_owned(), "tiles".to_owned(), "data".to_owned(), "text".to_owned()]));
 }
 
@@ -176,7 +177,7 @@ fn review_inherited_lock_inputs_belong_to_the_image_that_owns_the_ancestors() {
     doc.execute("layer.moveTo", json!({ "layer": a, "target": group, "position": "into" })).unwrap();
     let values = doc.derived(&[json!("image")], &["inheritedLocks".to_owned()]).unwrap();
     assert!(values.iter().any(|v| v.id == "image" && !v.values["inheritedLocks"].as_array().unwrap().is_empty()));
-    let under = doc.under("edit.fill", &json!({ "layer": a, "color": "#000000" })).unwrap().unwrap();
+    let under = doc.under("edit.fill", &json!({ "layer": a, "color": {"rgb": "#000000"} })).unwrap().unwrap();
     assert!(premise_of(&under, "image").fields.unwrap().contains(&"~inheritedLocks".to_owned()));
 }
 

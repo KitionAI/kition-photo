@@ -7,7 +7,7 @@
 //! the dialog fields' ranges; a key of the wrong type is an error.
 //!
 //! Units: Levels and Curves in 0–255 levels; percentages for the rest (as in the dialogs);
-//! colours as `"#rrggbb"` or `[r, g, b]` in 0–1.
+//! colours as `kdm.Color` objects (`{"rgb": "#RRGGBB"}`).
 
 use kition_photo_color::ColorMode;
 use kition_photo_doc::Adjustment;
@@ -351,27 +351,13 @@ fn num_in(cmd: &str, key: &str, v: &Value, lo: f32, hi: f32) -> Result<f32> {
 }
 
 fn color_of(cmd: &str, key: &str, v: &Value) -> Result<[f32; 3]> {
-    let err = || bad(cmd, format!("`{key}` must be \"#rrggbb\" or [r, g, b] in 0..1"));
-    match v {
-        Value::String(s) => {
-            let h = s.trim_start_matches('#');
-            let b = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|x| f32::from(x) / 255.0);
-            match (h.len(), b(0), b(2), b(4)) {
-                (6 | 8, Some(r), Some(g), Some(bb)) => Ok([r, g, bb]),
-                _ => Err(err()),
-            }
-        }
-        Value::Array(a) if a.len() >= 3 => {
-            let c = |i: usize| a.get(i).and_then(Value::as_f64).filter(|x| x.is_finite()).map(|x| (x as f32).clamp(0.0, 1.0)).ok_or_else(err);
-            Ok([c(0)?, c(1)?, c(2)?])
-        }
-        _ => Err(err()),
-    }
+    let c = crate::color_arg::parse(cmd, key, v)?;
+    Ok(c.to_rgb().map(|x| x.clamp(0.0, 1.0)))
 }
 
-pub fn hex(c: [f32; 3]) -> String {
-    let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", b(c[0]), b(c[1]), b(c[2]))
+/// An opaque RGB colour as the readout gives it: the `kdm.Color` the parameter takes back.
+pub fn hex(c: [f32; 3]) -> Value {
+    crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0])
 }
 
 fn merge(mut a: Value, b: Value) -> Value {
@@ -850,10 +836,10 @@ mod tests {
             "levels" => json!({"inBlack": 10, "inWhite": 240, "outBlack": 5, "outWhite": 250, "gamma": 1.2, "red": {"inBlack": 3, "gamma": 0.8}}),
             "curves" => json!({"points": [[0, 0], [128, 150], [255, 255]], "blue": [[0, 20], [255, 235]]}),
             "colorBalance" => json!({"shadows": [10, -5, 0], "midtones": [0, 20, -30], "highlights": [5, 5, 5], "preserveLuminosity": false}),
-            "blackWhite" => json!({"reds": 120, "blues": -40, "tint": true, "tintColor": "#d0a070"}),
-            "photoFilter" => json!({"color": "#3366cc", "density": 40, "preserveLuminosity": false}),
+            "blackWhite" => json!({"reds": 120, "blues": -40, "tint": true, "tintColor": {"rgb": "#d0a070"}}),
+            "photoFilter" => json!({"color": {"rgb": "#3366cc"}, "density": 40, "preserveLuminosity": false}),
             "channelMixer" => json!({"red": [80, 30, -10, 5], "blue": [0, 10, 90, 0]}),
-            "gradientMap" => json!({"stops": [[0, "#000000"], [0.5, "#ff0000"], [1, [1, 1, 1]]], "reverse": true, "dither": true}),
+            "gradientMap" => json!({"stops": [[0, {"rgb": "#000000"}], [0.5, {"rgb": "#ff0000"}], [1, [1, 1, 1]]], "reverse": true, "dither": true}),
             "selectiveColor" => json!({"method": "absolute", "reds": [10, 0, -20, 5]}),
             _ => json!({}),
         }
@@ -891,7 +877,9 @@ mod tests {
         assert!(matches!(a, Adjustment::BlackWhite { weights, tint: Some(_) } if weights[0] == 120.0 && weights[1] == 60.0));
         let a = from_params("hueSaturation", &json!({"blues": {"hue": 40}}), None, ColorMode::Rgb).unwrap();
         assert!(matches!(&a, Adjustment::HueSaturation { ranges, .. } if ranges[4].hue == 40.0 && ranges[0].is_neutral()));
-        let a = from_params("gradientMap", &json!({"stops": [[1, "#ffffff"], [0, "#000000"]], "dither": true}), None, ColorMode::Rgb).unwrap();
+        let a =
+            from_params("gradientMap", &json!({"stops": [[1, {"rgb": "#ffffff"}], [0, {"rgb": "#000000"}]], "dither": true}), None, ColorMode::Rgb)
+                .unwrap();
         assert!(matches!(&a, Adjustment::GradientMap { stops, dither: true, .. } if stops[0].0 == 0.0));
         // CMYK curves: ink channels; Lab: lightness without a composite.
         let a = from_params("curves", &json!({"black": [[0, 0], [255, 200]]}), None, ColorMode::Rgb).unwrap();
@@ -1161,11 +1149,11 @@ mod tests {
     fn curves_eyedropper_param_drives_the_command() {
         let mut s = crate::Session::new();
         s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
-        s.execute("edit.fill", json!({"color": [0.6, 0.5, 0.4]})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgbFloat": [0.6, 0.5, 0.4]}})).unwrap();
         s.execute("image.adjustments.curves", json!({"eyedropper": {"point": "white", "at": [2, 2]}})).unwrap();
         let px: Vec<f32> = serde_json::from_value(s.execute("file.pixel", json!({"x": 2, "y": 2})).unwrap()).unwrap();
         assert!(px.iter().take(3).all(|v| *v > 0.99), "the sample becomes white: {px:?}");
-        s.execute("image.adjustments.curves", json!({"eyedropper": {"point": "black", "color": [1.0, 1.0, 1.0]}})).unwrap();
+        s.execute("image.adjustments.curves", json!({"eyedropper": {"point": "black", "color": {"rgbFloat": [1.0, 1.0, 1.0]}}})).unwrap();
         let px: Vec<f32> = serde_json::from_value(s.execute("file.pixel", json!({"x": 2, "y": 2})).unwrap()).unwrap();
         assert!(px.iter().take(3).all(|v| *v < 0.01), "the given colour becomes black: {px:?}");
         for bad in [
@@ -1207,7 +1195,7 @@ mod tests {
         s.execute("file.new", json!({"width": 16, "height": 16, "mode": mode, "depth": depth})).unwrap();
         for (i, c) in ["#c83c28", "#3c8c50", "#2850b4", "#d2b464"].iter().enumerate() {
             s.execute("select.rect", json!({"x": (i % 2) * 8, "y": (i / 2) * 8, "width": 8, "height": 8})).unwrap();
-            s.execute("edit.fill", json!({"color": c})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": c}})).unwrap();
         }
         s.execute("edit.deselectAll", json!({})).unwrap();
         s
@@ -1250,7 +1238,7 @@ mod tests {
             let mut s = crate::Session::new();
             s.execute("file.new", json!({"width": 16, "height": 16, "depth": depth, "background": "white"})).unwrap();
             s.execute("select.rect", json!({"x": 0, "y": 0, "width": 8, "height": 16})).unwrap();
-            s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
             s.execute("edit.deselectAll", json!({})).unwrap();
             s.execute("image.adjustments.levels", params.clone()).unwrap();
             let px = pixels(&s);

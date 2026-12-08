@@ -223,7 +223,7 @@ fn fixture() -> (Vec<u8>, Vec<[u64; 2]>) {
     let layer = |doc: &mut PhotoDocument, name: &str| id(doc.execute("layer.new.layer", json!({ "name": name })).unwrap());
     let block = |doc: &mut PhotoDocument, rect: [i32; 4], color: &str| {
         doc.execute("select.rect", json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] })).unwrap();
-        doc.execute("edit.fill", json!({ "color": color })).unwrap();
+        doc.execute("edit.fill", json!({ "color": {"rgb": color} })).unwrap();
     };
     let a = layer(&mut doc, "A");
     block(&mut doc, [4, 4, 30, 24], "#c05040");
@@ -231,10 +231,10 @@ fn fixture() -> (Vec<u8>, Vec<[u64; 2]>) {
     block(&mut doc, [20, 12, 30, 24], "#4060a0");
     doc.execute("select.saveSelection", json!({ "name": "Saved" })).unwrap();
     doc.execute("edit.deselectAll", json!({})).unwrap();
-    let t1 = id(doc.execute("text.add", json!({ "text": "One", "x": 4, "y": 20, "size": 12, "color": "#000000" })).unwrap());
-    let t2 = id(doc.execute("text.add", json!({ "text": "Two words", "x": 20, "y": 40, "size": 10, "color": "#ff0000" })).unwrap());
-    let s1 = id(doc.execute("shape.add", json!({ "kind": "rect", "rect": [2, 30, 20, 12], "fill": "#00ff00" })).unwrap());
-    let s2 = id(doc.execute("shape.add", json!({ "kind": "ellipse", "rect": [40, 20, 16, 16], "fill": "#ff00ff" })).unwrap());
+    let t1 = id(doc.execute("text.add", json!({ "text": "One", "x": 4, "y": 20, "size": 12, "color": {"rgb": "#000000"} })).unwrap());
+    let t2 = id(doc.execute("text.add", json!({ "text": "Two words", "x": 20, "y": 40, "size": 10, "color": {"rgb": "#ff0000"} })).unwrap());
+    let s1 = id(doc.execute("shape.add", json!({ "kind": "rect", "rect": [2, 30, 20, 12], "fill": {"rgb": "#00ff00"} })).unwrap());
+    let s2 = id(doc.execute("shape.add", json!({ "kind": "ellipse", "rect": [40, 20, 16, 16], "fill": {"rgb": "#ff00ff"} })).unwrap());
     let o1 = layer(&mut doc, "O1");
     block(&mut doc, [10, 30, 12, 10], "#808000");
     doc.execute("layer.objectLayers.convertToObjectLayer", json!({ "layer": o1 })).unwrap();
@@ -283,7 +283,7 @@ fn variants() -> [(&'static str, State); 5] {
 fn outcome(bytes: &[u8], ids: [u64; 2], state: State, command: &str, params: &Value) -> Value {
     let mut doc = PhotoDocument::open(FILE, bytes).unwrap();
     doc.execute("select.rect", json!({ "x": state.region[0], "y": state.region[1], "width": state.region[2], "height": state.region[3] })).unwrap();
-    doc.execute("tool.setColors", json!({ "foreground": state.foreground, "background": state.background })).unwrap();
+    doc.execute("tool.setColors", json!({ "foreground": {"rgb": state.foreground}, "background": {"rgb": state.background} })).unwrap();
     let on: Vec<Value> = if state.one { vec![json!(ids[state.on[0]])] } else { state.on.iter().map(|i| json!(ids[*i])).collect() };
     doc.set_context(&CallContext { on, part: None, time: None }).unwrap();
     let answer = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| doc.execute(command, params.clone()))) {

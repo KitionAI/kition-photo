@@ -17,7 +17,7 @@ fn image() -> (PhotoDocument, u64, u64) {
     let layer = |doc: &mut PhotoDocument, name: &str, rect: [i32; 4], color: &str| {
         let id = doc.execute("layer.new.layer", json!({ "name": name })).unwrap()["layer"].as_u64().unwrap();
         doc.execute("select.rect", json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] })).unwrap();
-        doc.execute("edit.fill", json!({ "color": color })).unwrap();
+        doc.execute("edit.fill", json!({ "color": {"rgb": color} })).unwrap();
         doc.execute("edit.deselectAll", json!({})).unwrap();
         id
     };
@@ -73,7 +73,7 @@ fn the_view_is_the_calls_not_the_editors_and_nothing_changes() {
     let (revision, dirty) = (doc.revision(), doc.dirty());
     doc.set_context(&CallContext { on: vec![json!(b)], part: None, time: None }).unwrap();
     doc.execute("select.rect", json!({ "x": 0, "y": 0, "width": 5, "height": 5 })).unwrap();
-    doc.execute("tool.setColors", json!({ "foreground": "#00ff00" })).unwrap();
+    doc.execute("tool.setColors", json!({ "foreground": {"rgb": "#00ff00"} })).unwrap();
     let revision_after_editor = doc.revision();
     let second = doc.execute("file.render", call).unwrap();
     assert_eq!(first, second, "the same bytes");
@@ -86,8 +86,11 @@ fn the_bytes_do_not_depend_on_the_thread_pool() {
     // Larger than one 256-pixel render tile, with a soft stroke and a blend mode across tiles.
     let mut doc = PhotoDocument::create("art.psd", 1300, 900).unwrap();
     doc.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap();
-    doc.execute("paint.stroke", json!({ "points": [[10, 10, 1], [1290, 880, 1], [40, 870, 0.5]], "size": 90, "hardness": 0.2, "color": "#3366cc" }))
-        .unwrap();
+    doc.execute(
+        "paint.stroke",
+        json!({ "points": [[10, 10, 1], [1290, 880, 1], [40, 870, 0.5]], "size": 90, "hardness": 0.2, "color": {"rgb": "#3366cc"} }),
+    )
+    .unwrap();
     doc.execute("layer.setProps", json!({ "blend": "Multiply", "opacity": 0.7 })).unwrap();
     let mut answers = Vec::new();
     for threads in [1, 3, 8] {

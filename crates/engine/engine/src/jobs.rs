@@ -648,6 +648,8 @@ impl Session {
         if !(params.is_object() || params.is_null()) {
             return Err(EngineError::BadParams { cmd: id.to_string(), msg: "params must be a JSON object".into() });
         }
+        // A colour is a `kdm.Color` object in every parameter; the old spellings are refused.
+        crate::color_arg::refuse_old_spellings(id, &params)?;
         // Untrusted sessions gate every command, including the ones a command runs on its own
         // behalf (`file.automate.conditionalModeChange` runs `image.mode.*`), before any side
         // effect.

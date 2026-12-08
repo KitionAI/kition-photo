@@ -476,7 +476,7 @@ mod tests {
         s.execute("action.record", json!({"name": "Red"})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
-        s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         let _ = s.execute("file.pixel", json!({"x": 1, "y": 1}));
         let _ = s.execute("action.list", json!({}));
         s.execute("action.stop", json!({})).unwrap();

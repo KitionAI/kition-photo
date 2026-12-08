@@ -10,7 +10,7 @@ use serde_json::json;
 
 fn path_blur(speed: f64) -> Result<serde_json::Value, kition_photo_engine::EngineError> {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 16, "height": 16, "background": "#808080"})).unwrap();
+    s.execute("file.new", json!({"width": 16, "height": 16, "background": "backgroundColor", "backgroundColor": {"rgb": "#808080"}})).unwrap();
     s.execute("filter.blurGallery.pathBlur", json!({"paths": [{"points": [[0.2, 0.5], [0.8, 0.5]], "speed": speed}]}))
 }
 
@@ -32,7 +32,7 @@ fn path_blur_negative_entry_speed_does_not_panic() {
 fn path_blur_normal_entry_speed_still_blurs() {
     // Control: a documented in-range speed keeps working.
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 16, "height": 16, "background": "#808080"})).unwrap();
+    s.execute("file.new", json!({"width": 16, "height": 16, "background": "backgroundColor", "backgroundColor": {"rgb": "#808080"}})).unwrap();
     s.execute("filter.blurGallery.pathBlur", json!({"paths": [{"points": [[0.2, 0.5], [0.8, 0.5]], "speed": 120.0}]}))
         .expect("in-range speed must succeed");
 }

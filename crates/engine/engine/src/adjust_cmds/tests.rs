@@ -44,7 +44,7 @@ fn doc(s: &Session) -> &Document {
 fn destructive_adjustments_all_depths_and_modes_one_undo_step() {
     let cases: [(&str, Value); 4] = [
         ("image.adjustments.shadowsHighlights", json!({"shadowAmount": 80, "blackClip": 0, "whiteClip": 0})),
-        ("image.adjustments.replaceColor", json!({"color": "#4d66cc", "fuzziness": 200, "hue": 90, "saturation": 30})),
+        ("image.adjustments.replaceColor", json!({"color": {"rgb": "#4d66cc"}, "fuzziness": 200, "hue": 90, "saturation": 30})),
         ("image.adjustments.matchColor", json!({"neutralize": true, "intensity": 50})),
         ("image.adjustments.hdrToning", json!({"strength": 2, "exposure": 0.5})),
     ];
@@ -89,7 +89,7 @@ fn destructive_adjustments_respect_selection() {
 #[test]
 fn match_color_from_another_document() {
     let mut s = session(8, "rgb");
-    s.execute("file.new", json!({"width": 16, "height": 16, "background": "#e05010"})).unwrap();
+    s.execute("file.new", json!({"width": 16, "height": 16, "background": "backgroundColor", "backgroundColor": {"rgb": "#e05010"}})).unwrap();
     // The target is document 0.
     s.execute("file.activate", json!({"document": 0})).unwrap();
     let before = rgba(&s, 10, 10);

@@ -55,7 +55,7 @@ fn document_pixel_at_the_coordinate_limits() {
 #[test]
 fn file_new_at_the_size_limit_does_not_fill_every_tile() {
     // A 300000² white background used to fill ~360 GB of tiles before returning.
-    for background in ["white", "black", "backgroundColor", "#336699"] {
+    for background in [json!("white"), json!("black"), json!("backgroundColor"), json!({"rgb": "#336699"})] {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 300_000, "height": 300_000, "background": background})).unwrap();
         assert_eq!(px(&mut s, 299_999, 299_999)[3], 1.0, "{background}");
@@ -167,7 +167,7 @@ fn file_new_variants() {
     let d = &s.active().unwrap().doc;
     assert_eq!(d.mode, kition_photo_color::ColorMode::Cmyk);
     assert_eq!(d.depth, kition_photo_color::SampleType::U16);
-    s.execute("file.new", json!({"background": "#ff0000", "width": 4, "height": 4})).unwrap();
+    s.execute("file.new", json!({"background": "backgroundColor", "backgroundColor": {"rgb": "#ff0000"}, "width": 4, "height": 4})).unwrap();
     assert_eq!(px(&mut s, 1, 1), vec![1.0, 0.0, 0.0, 1.0]);
     assert_eq!(s.documents().len(), 3);
     s.execute("file.close", json!({})).unwrap();
@@ -225,8 +225,8 @@ fn new_adjustment_and_fill_layers_are_masked_by_the_selection() {
         for (id, params, blackens) in [
             ("layer.newAdjustmentLayer.invert", json!({}), true),
             ("layer.newAdjustmentLayer.hueSaturation", json!({"hue": 40, "saturation": 20}), false),
-            ("layer.newFillLayer.solidColor", json!({"color": "#000000"}), true),
-            ("layer.newFillLayer.gradient", json!({"from": "#000000", "to": "#000000"}), true),
+            ("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#000000"}}), true),
+            ("layer.newFillLayer.gradient", json!({"from": {"rgb": "#000000"}, "to": {"rgb": "#000000"}}), true),
             ("layer.newFillLayer.pattern", json!({"pattern": "Checkerboard"}), false),
         ] {
             let mut s = Session::new();
@@ -256,7 +256,7 @@ fn new_adjustment_and_fill_layers_have_white_masks_without_a_selection() {
     for depth in [8, 16, 32] {
         for (id, params) in [
             ("layer.newAdjustmentLayer.invert", json!({})),
-            ("layer.newFillLayer.solidColor", json!({"color": "#000000"})),
+            ("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#000000"}})),
             ("layer.newFillLayer.gradient", json!({})),
             ("layer.newFillLayer.pattern", json!({"pattern": "Checkerboard"})),
         ] {
@@ -287,7 +287,7 @@ fn a_new_adjustment_mask_can_be_painted_immediately() {
         s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth})).unwrap();
         s.execute("layer.newAdjustmentLayer.invert", json!({})).unwrap();
         assert_eq!(px(&mut s, 20, 20), vec![0.0, 0.0, 0.0, 1.0]);
-        s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "color": "#000000", "target": "mask"})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "color": {"rgb": "#000000"}, "target": "mask"})).unwrap();
         assert_eq!(px(&mut s, 20, 20), vec![1.0, 1.0, 1.0, 1.0]);
         assert_eq!(px(&mut s, 2, 2), vec![0.0, 0.0, 0.0, 1.0]);
         s.execute("edit.undo", json!({})).unwrap();
@@ -304,8 +304,8 @@ fn new_fill_and_adjustment_layers_take_the_active_path_as_their_vector_mask() {
     let square = json!({"subpaths": [{"closed": true, "knots": [[8, 8], [24, 8], [24, 24], [8, 24]]}]});
     for depth in [8, 16, 32] {
         for (id, params, blackens) in [
-            ("layer.newFillLayer.solidColor", json!({"color": "#000000"}), true),
-            ("layer.newFillLayer.gradient", json!({"from": "#000000", "to": "#000000"}), true),
+            ("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#000000"}}), true),
+            ("layer.newFillLayer.gradient", json!({"from": {"rgb": "#000000"}, "to": {"rgb": "#000000"}}), true),
             ("layer.newFillLayer.pattern", json!({"pattern": "Checkerboard"}), false),
             ("layer.newAdjustmentLayer.invert", json!({}), true),
         ] {
@@ -379,7 +379,7 @@ fn every_adjustment_command_runs() {
 #[test]
 fn threshold_and_hue_params() {
     let mut s = session_with_doc();
-    s.execute("edit.fill", json!({"color": "#404040"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#404040"}})).unwrap();
     s.execute("layer.newAdjustmentLayer.threshold", json!({"level": 128})).unwrap();
     assert_eq!(px(&mut s, 0, 0), vec![0.0, 0.0, 0.0, 1.0]);
     s.execute("layer.setAdjustment", json!({"level": 10})).unwrap();
@@ -391,7 +391,7 @@ fn paint_stroke_and_selection() {
     let mut s = session_with_doc();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 32, "height": 48})).unwrap();
-    let r = s.execute("paint.stroke", json!({"points": [[4, 20], [60, 20]], "size": 6, "color": "#0000ff"})).unwrap();
+    let r = s.execute("paint.stroke", json!({"points": [[4, 20], [60, 20]], "size": 6, "color": {"rgb": "#0000ff"}})).unwrap();
     assert!(r["damage"][2].as_i64().unwrap() > 0);
     assert_eq!(px(&mut s, 10, 20), vec![0.0, 0.0, 1.0, 1.0]);
     assert_eq!(px(&mut s, 50, 20), vec![1.0, 1.0, 1.0, 1.0], "outside selection stays white");
@@ -445,7 +445,7 @@ fn undo_and_redo_restore_the_targeted_layers() {
     assert!(s.redo());
     assert_eq!(target(&s), (new, vec![new]), "redo targets the new layer again");
     // So Fill paints the new layer, not the background.
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     let doc = &s.active().unwrap().doc;
     assert!(!doc.layer(new).unwrap().surface().unwrap().content_bounds().is_empty());
     let mut v = [0.0f32; 4];
@@ -499,7 +499,7 @@ fn selection_modes() {
 fn fill_clear_and_masks() {
     let mut s = session_with_doc();
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("edit.fill", json!({"color": "#00ff00"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#00ff00"}})).unwrap();
     assert_eq!(px(&mut s, 5, 5), vec![0.0, 1.0, 0.0, 1.0]);
     s.execute("layer.layerMask.hideAll", json!({})).unwrap();
     assert_eq!(px(&mut s, 5, 5), vec![1.0, 1.0, 1.0, 1.0]);
@@ -515,10 +515,10 @@ fn clipping_and_merge_and_flatten() {
     let mut s = session_with_doc();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 48})).unwrap();
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("edit.fill", json!({"color": "#0000ff"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
     s.execute("layer.addClippingMask", json!({})).unwrap();
     assert_eq!(px(&mut s, 5, 5), vec![0.0, 0.0, 1.0, 1.0]);
     assert_eq!(px(&mut s, 30, 5), vec![1.0, 1.0, 1.0, 1.0]);
@@ -579,7 +579,7 @@ fn canvas_flips_and_rotation() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 10, "height": 4})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 2, "height": 1})).unwrap();
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("image.imageRotation.flipCanvasHorizontal", json!({})).unwrap();
     assert_eq!(px(&mut s, 9, 0), vec![1.0, 0.0, 0.0, 1.0]);
@@ -625,13 +625,13 @@ fn image_rotation_rotates_every_layer_not_just_the_active_one() {
 #[test]
 fn fill_layers_and_colors() {
     let mut s = session_with_doc();
-    s.execute("tool.setColors", json!({"foreground": "#112233"})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#112233"}})).unwrap();
     s.execute("tool.swapColors", json!({})).unwrap();
     assert_eq!(s.tools.foreground, [1.0, 1.0, 1.0, 1.0]);
     s.execute("tool.defaultColors", json!({})).unwrap();
-    s.execute("layer.newFillLayer.solidColor", json!({"color": "#ff00ff"})).unwrap();
+    s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#ff00ff"}})).unwrap();
     assert_eq!(px(&mut s, 1, 1), vec![1.0, 0.0, 1.0, 1.0]);
-    s.execute("layer.newFillLayer.gradient", json!({"from": "#000000", "to": "#ffffff", "angle": 0})).unwrap();
+    s.execute("layer.newFillLayer.gradient", json!({"from": {"rgb": "#000000"}, "to": {"rgb": "#ffffff"}, "angle": 0})).unwrap();
     let l = px(&mut s, 0, 10)[0];
     let r = px(&mut s, 63, 10)[0];
     assert!(l < r);
@@ -644,7 +644,7 @@ fn fill_layer_pixel_rewrites_refresh_the_effect_maps() {
     // composite keeps the pre-rewrite drop shadow. Warm render vs. purged render must agree.
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
-    s.execute("layer.newFillLayer.gradient", json!({"from": "#000000", "to": "#ffffff", "angle": 0})).unwrap();
+    s.execute("layer.newFillLayer.gradient", json!({"from": {"rgb": "#000000"}, "to": {"rgb": "#ffffff"}, "angle": 0})).unwrap();
     s.edit("shadow", |doc, active| {
         doc.layer_mut(active.unwrap()).unwrap().effects.items.push(kition_photo_doc::Effect::default_drop_shadow());
         Ok(())
@@ -693,9 +693,9 @@ fn group_effect_maps_follow_child_visibility_and_opacity() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 64, "height": 48, "background": "transparent"})).unwrap();
     let a = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("paint.pencil", json!({"points": [[20, 24]], "size": 12, "color": "#ff0000"})).unwrap();
+    s.execute("paint.pencil", json!({"points": [[20, 24]], "size": 12, "color": {"rgb": "#ff0000"}})).unwrap();
     let b = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("paint.pencil", json!({"points": [[44, 24]], "size": 12, "color": "#0000ff"})).unwrap();
+    s.execute("paint.pencil", json!({"points": [[44, 24]], "size": 12, "color": {"rgb": "#0000ff"}})).unwrap();
     let g = s.execute("layer.new.group", json!({})).unwrap()["layer"].as_u64().unwrap();
     for l in [a, b] {
         s.execute("layer.moveTo", json!({"layer": l, "target": g, "position": "into"})).unwrap();
@@ -756,7 +756,7 @@ fn translate_moves_pixels_and_respects_locks() {
     let mut s = session_with_doc();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 4, "height": 4})).unwrap();
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("layer.translate", json!({"dx": 10, "dy": 5})).unwrap();
     assert_eq!(px(&mut s, 11, 6), vec![1.0, 0.0, 0.0, 1.0]);
@@ -796,7 +796,7 @@ fn edits_that_change_no_pixels_report_empty_damage() {
     // A new empty layer draws nothing either; filling it does recomposite.
     s.execute("layer.new.layer", json!({})).unwrap();
     assert_eq!(s.active().unwrap().last_damage, Some(kition_photo_geom::Rect::EMPTY));
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     assert_ne!(s.active().unwrap().last_damage, Some(kition_photo_geom::Rect::EMPTY));
 }
 
@@ -807,7 +807,7 @@ fn same_pixels_ignores_the_selection_but_not_layers() {
     s.execute("edit.selectAll", json!({})).unwrap();
     let b = s.active().unwrap().doc.clone();
     assert!(layer_multi_cmds::same_pixels(&a, &b));
-    s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     assert!(!layer_multi_cmds::same_pixels(&b, &s.active().unwrap().doc));
     // A pathologically deep group nest is treated as changed (bounded walk), never a crash.
     let mut deep = (*b).clone();
@@ -901,7 +901,7 @@ fn move_to_reorders_and_nests() {
 fn move_to_copy_places_a_duplicate_in_one_step() {
     let mut s = session_with_doc();
     let a = s.execute("layer.new.layer", json!({"name": "A"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#ff0000"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#ff0000"}})).unwrap();
     let b = s.execute("layer.new.layer", json!({"name": "B"})).unwrap()["layer"].as_u64().unwrap();
     let g = s.execute("layer.new.group", json!({"name": "G"})).unwrap()["layer"].as_u64().unwrap();
     let names = |s: &Session| s.active().unwrap().doc.layers.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
@@ -1127,8 +1127,8 @@ fn painting_can_target_the_layer_mask() {
     })
     .unwrap();
     // Adjustment layers are paintable through their mask only.
-    assert!(s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "color": "#000000"})).is_err());
-    s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "color": "#000000", "target": "mask"})).unwrap();
+    assert!(s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "color": {"rgb": "#000000"}})).is_err());
+    s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "color": {"rgb": "#000000"}, "target": "mask"})).unwrap();
     let m = |s: &Session, x, y| s.active().unwrap().doc.layer(id).unwrap().mask.as_ref().unwrap().surface.pixel(x, y)[0];
     assert!(m(&s, 20, 20) < 0.01, "painted black");
     assert!(m(&s, 2, 2) > 0.99, "rest still revealed");
@@ -1136,7 +1136,8 @@ fn painting_can_target_the_layer_mask() {
     s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "erase": true, "target": "mask"})).unwrap();
     assert!(m(&s, 20, 20) > 0.99);
     // Gradient into the mask.
-    s.execute("paint.gradient", json!({"from": [0, 0], "to": [40, 0], "colors": ["#000000", "#ffffff"], "target": "mask"})).unwrap();
+    s.execute("paint.gradient", json!({"from": [0, 0], "to": [40, 0], "colors": [{"rgb": "#000000"}, {"rgb": "#ffffff"}], "target": "mask"}))
+        .unwrap();
     assert!(m(&s, 2, 20) < 0.1 && m(&s, 38, 20) > 0.9);
 }
 

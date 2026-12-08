@@ -70,17 +70,17 @@ impl Gen {
                 id
             }
             11 => {
-                self.run("shape.add", json!({"kind": "roundedRect", "rect": [x, y, 220, 90], "fill": colour, "name": name}));
+                self.run("shape.add", json!({"kind": "roundedRect", "rect": [x, y, 220, 90], "fill": {"rgb": colour}, "name": name}));
                 self.active()
             }
             14 => {
-                self.run("layer.newFillLayer.solidColor", json!({"color": colour}));
+                self.run("layer.newFillLayer.solidColor", json!({"color": {"rgb": colour}}));
                 self.active()
             }
             _ => {
                 self.run("layer.new.layer", json!({"name": name}));
                 self.run("select.rect", json!({"x": x, "y": y, "width": 180 + i % 5 * 40, "height": 120 + i % 3 * 30}));
-                self.run("edit.fill", json!({"contents": "color", "color": colour}));
+                self.run("edit.fill", json!({"contents": "color", "color": {"rgb": colour}}));
                 self.run("edit.deselectAll", json!({}));
                 self.active()
             }
@@ -89,7 +89,7 @@ impl Gen {
             self.run("layer.layerStyle.dropShadow", json!({"layer": id, "distance": 6, "size": 10}));
             if i % 8 == 1 {
                 self.run("layer.select", json!({"layer": id}));
-                self.run("layer.layerStyle.stroke", json!({"size": 2, "color": "#ffffff", "add": true}));
+                self.run("layer.layerStyle.stroke", json!({"size": 2, "color": {"rgb": "#ffffff"}, "add": true}));
             }
         }
         if i % 6 == 2 {

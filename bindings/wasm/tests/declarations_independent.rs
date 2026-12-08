@@ -52,10 +52,10 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     let mut d = PhotoDocument::create("fx.psd", 400, 300).unwrap();
     let bg = d.inspect().unwrap()["layers"][0]["id"].as_u64().unwrap();
     let mut ex = |c: &str, p: Value| d.execute(c, p.clone()).unwrap_or_else(|e| panic!("{c} {p}: {e}"));
-    let fill = id(&ex("layer.newFillLayer.solidColor", json!({ "color": "#336699" })));
+    let fill = id(&ex("layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#336699"} })));
     let block = |ex: &mut dyn FnMut(&str, Value) -> Value, rect: [i32; 4], color: &str| {
         ex("select.rect", json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] }));
-        ex("edit.fill", json!({ "color": color }));
+        ex("edit.fill", json!({ "color": {"rgb": color} }));
         ex("edit.deselectAll", json!({}));
     };
     let p = id(&ex("layer.new.layer", json!({ "name": "Paint" })));
@@ -73,7 +73,7 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     block(&mut ex, [30, 210, 50, 50], "#208080");
     ex("layer.layerMask.revealAll", json!({ "layer": c }));
     ex("layer.select", json!({ "layer": g }));
-    let sh = id(&ex("shape.add", json!({ "kind": "rect", "rect": [260, 150, 80, 60], "fill": "#aa3388", "name": "Shape 1" })));
+    let sh = id(&ex("shape.add", json!({ "kind": "rect", "rect": [260, 150, 80, 60], "fill": {"rgb": "#aa3388"}, "name": "Shape 1" })));
     let adj = id(&ex("layer.newAdjustmentLayer.curves", json!({ "points": [[0, 0], [128, 160], [255, 255]] })));
     let t = id(&ex("text.add", json!({ "x": 20, "y": 40, "text": "Title", "size": 24 })));
     for (layer, under) in [(sh, g), (adj, sh), (t, adj)] {
@@ -2397,7 +2397,7 @@ const ROWS: &[Row] = &[
     // filter.other.colorToAlpha: layer ignored; editor area,channeltarget,quickmask; reads T.attr,T.locks,T.pixels,T.position,image.mode,image.size
     r(
         "filter.other.colorToAlpha",
-        r##"{"layer": "$P", "color": "#ffffff"}"##,
+        r##"{"layer": "$P", "color": {"rgb": "#ffffff"}}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -2799,19 +2799,19 @@ const ROWS: &[Row] = &[
     // image.adjustments.gradientMap: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.gradientMap",
-        r##"{"stops": [[0, "#000000"], [1, "#ffffff"]]}"##,
+        r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]]}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.gradientMap",
-        r##"{"stops": [[0, "#000000"], [1, "#ffffff"]], "target": "mask"}"##,
+        r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "target": "mask"}"##,
         "active,area",
         &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.gradientMap",
-        r##"{"stops": [[0, "#000000"], [1, "#ffffff"]], "target": {"channel": 0}}"##,
+        r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
@@ -2988,7 +2988,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:colors; editor:area; editor:active; $P not held; image not held
     r(
         "image.adjustments.replaceColor",
-        r##"{"color": "#ff0000", "fuzziness": 40, "hue": 30}"##,
+        r##"{"color": {"rgb": "#ff0000"}, "fuzziness": 40, "hue": 30}"##,
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -3316,17 +3316,22 @@ const ROWS: &[Row] = &[
     r("layer.layerMask.delete", r##"{"layer": "$C"}"##, "active", &[("$C", "kind,locks,mask,name", false)]),
     // layer.newFillLayer.solidColor: layer active-only; editor active,area,colors; reads image.mode,image.paths,others
     // was held less: $P not held
-    r("layer.newFillLayer.solidColor", r##"{"color": "#ff00ff"}"##, "active,area,colors", &[("$P", "clipped,kind", true)]),
+    r("layer.newFillLayer.solidColor", r##"{"color": {"rgb": "#ff00ff"}}"##, "active,area,colors", &[("$P", "clipped,kind", true)]),
     // was held less: $P not held
     r(
         "layer.newFillLayer.solidColor",
-        r##"{"color": "#ff00ff", "path": "Path 1"}"##,
+        r##"{"color": {"rgb": "#ff00ff"}, "path": "Path 1"}"##,
         "active,area,colors",
         &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
     // layer.newFillLayer.gradient: layer active-only; editor active,area,colors; reads image.mode,image.paths,others
     // was held less: $P not held
-    r("layer.newFillLayer.gradient", r##"{"from": "#000000", "to": "#ffffff", "angle": 0}"##, "active,area,colors", &[("$P", "clipped,kind", true)]),
+    r(
+        "layer.newFillLayer.gradient",
+        r##"{"from": {"rgb": "#000000"}, "to": {"rgb": "#ffffff"}, "angle": 0}"##,
+        "active,area,colors",
+        &[("$P", "clipped,kind", true)],
+    ),
     // was held less: $P not held
     r(
         "layer.newFillLayer.gradient",
@@ -3473,11 +3478,16 @@ const ROWS: &[Row] = &[
     ),
     // layer.newAdjustmentLayer.gradientMap: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
-    r("layer.newAdjustmentLayer.gradientMap", r##"{"stops": [[0, "#000000"], [1, "#ffffff"]]}"##, "active,area", &[("$P", "clipped,kind", true)]),
+    r(
+        "layer.newAdjustmentLayer.gradientMap",
+        r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]]}"##,
+        "active,area",
+        &[("$P", "clipped,kind", true)],
+    ),
     // was held less: $P not held
     r(
         "layer.newAdjustmentLayer.gradientMap",
-        r##"{"stops": [[0, "#000000"], [1, "#ffffff"]], "path": "Path 1"}"##,
+        r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "path": "Path 1"}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
@@ -3515,15 +3525,15 @@ const ROWS: &[Row] = &[
     r("layer.layerStyle.innerGlow", r##"{"layer": "$P", "source": "center"}"##, "active", &[("$P", "styleSettings,styles", false)]),
     // layer.layerStyle.stroke: layer id-else-active; editor active; reads T.effects,image.mode
     // was held more: $P: every field held, reads effects
-    r("layer.layerStyle.stroke", r##"{"layer": "$P", "size": 3, "color": "#00ff00"}"##, "active", &[("$P", "styleSettings,styles", false)]),
+    r("layer.layerStyle.stroke", r##"{"layer": "$P", "size": 3, "color": {"rgb": "#00ff00"}}"##, "active", &[("$P", "styleSettings,styles", false)]),
     // layer.layerStyle.colorOverlay: layer id-else-active; editor active; reads T.effects,image.mode
     // was held more: $P: every field held, reads effects
-    r("layer.layerStyle.colorOverlay", r##"{"layer": "$P", "color": "#0000ff"}"##, "active", &[("$P", "styleSettings,styles", false)]),
+    r("layer.layerStyle.colorOverlay", r##"{"layer": "$P", "color": {"rgb": "#0000ff"}}"##, "active", &[("$P", "styleSettings,styles", false)]),
     // layer.layerStyle.gradientOverlay: layer id-else-active; editor active; reads T.effects,image.mode
     // was held more: $P: every field held, reads effects
     r(
         "layer.layerStyle.gradientOverlay",
-        r##"{"layer": "$P", "from": "#000000", "to": "#ffffff"}"##,
+        r##"{"layer": "$P", "from": {"rgb": "#000000"}, "to": {"rgb": "#ffffff"}}"##,
         "active",
         &[("$P", "styleSettings,styles", false)],
     ),
@@ -3788,7 +3798,7 @@ const ROWS: &[Row] = &[
     r("layer.translate", r##"{"dx": 5}"##, "active,selection", &[("$P", "*", true), ("image", "~linkGroups", false)]),
     // layer.fill.setSolidColor: layer id-strict; editor active; reads T.content,T.locks,T.pixels,image.mode
     // was held more: $FILL: every field held, reads kind,locks,props.data; $FILL: position held
-    r("layer.fill.setSolidColor", r##"{"layer": "$FILL", "color": "#ff0000"}"##, "active", &[("$FILL", "kind,locks,data,text", false)]),
+    r("layer.fill.setSolidColor", r##"{"layer": "$FILL", "color": {"rgb": "#ff0000"}}"##, "active", &[("$FILL", "kind,locks,data,text", false)]),
     // layer.removeBackground: layer id-else-active; editor -; reads T.effects,T.locks,T.mask,T.pixels,image.size
     r("layer.removeBackground", r##"{"layer": "$P"}"##, "active", &[("$P", "*", true)]),
     // image.splitLayers: layer id-else-active; editor -; reads the layer's pixels, image.size
@@ -3944,13 +3954,18 @@ const ROWS: &[Row] = &[
     r("text.rasterize", r##"{"layer": "$T"}"##, "active", &[("$T", "*", true)]),
     // shape.add: layer ignored; editor active,colors; reads image.mode,image.size,others
     // was held less: editor:colors; editor:active; $P not held
-    r("shape.add", r##"{"kind": "rect", "rect": [10, 10, 40, 20], "fill": "#ff0000"}"##, "active,colors", &[("$P", "clipped,kind", true)]),
+    r("shape.add", r##"{"kind": "rect", "rect": [10, 10, 40, 20], "fill": {"rgb": "#ff0000"}}"##, "active,colors", &[("$P", "clipped,kind", true)]),
     // was held less: editor:colors; editor:active
     r("shape.add", r##"{"kind": "ellipse", "rect": [0, 0, 20, 20], "addTo": "$SH", "op": "subtract"}"##, "active,colors", &[("$SH", "*", true)]),
     // shape.edit: layer id-else-active; editor active,colors; reads T.content,image.mode,image.size
     // was held less: editor:colors
     // was held more: $SH: every field held, reads kind,name,props.data; $SH: position held
-    r("shape.edit", r##"{"layer": "$SH", "rect": [20, 20, 60, 40], "fill": "#00ff00"}"##, "active,colors", &[("$SH", "kind,name,data,text", false)]),
+    r(
+        "shape.edit",
+        r##"{"layer": "$SH", "rect": [20, 20, 60, 40], "fill": {"rgb": "#00ff00"}}"##,
+        "active,colors",
+        &[("$SH", "kind,name,data,text", false)],
+    ),
     // shape.rasterize: layer id-else-active; editor active; reads T.content,image.mode,image.size
     r("shape.rasterize", r##"{"layer": "$SH"}"##, "active", &[("$SH", "*", true)]),
     // path.set: layer none; editor -; reads image.paths
@@ -4004,7 +4019,7 @@ const ROWS: &[Row] = &[
     // was held more: $P: every field held, reads kind,locks,props.data,tiles; $P: position held
     r(
         "path.fill",
-        r##"{"name": "Path 1", "layer": "$P", "color": "#0000ff"}"##,
+        r##"{"name": "Path 1", "layer": "$P", "color": {"rgb": "#0000ff"}}"##,
         "active,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "paths,docState.workPath", false)],
     ),
@@ -4228,7 +4243,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:colors; editor:active; $P not held
     r(
         "shape.presets.place",
-        r##"{"preset": "Cloud", "rect": [10, 10, 100, 80], "fill": "#ff0000"}"##,
+        r##"{"preset": "Cloud", "rect": [10, 10, 100, 80], "fill": {"rgb": "#ff0000"}}"##,
         "active,colors",
         &[("$P", "clipped,kind", true)],
     ),
@@ -4245,7 +4260,7 @@ const ROWS: &[Row] = &[
     // edit.fill: layer id-else-active; editor area,channeltarget,colors,library,prefs,quickmask; reads T.locks,T.mask,T.pixels,docState.patterns,image.channels,image.size
     r(
         "edit.fill",
-        r##"{"layer": "$P", "contents": "color", "color": "#ff0000", "mode": "multiply", "opacity": 50}"##,
+        r##"{"layer": "$P", "contents": "color", "color": {"rgb": "#ff0000"}, "mode": "multiply", "opacity": 50}"##,
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4291,7 +4306,7 @@ const ROWS: &[Row] = &[
     r("select.toWorkPath", r##"{"tolerance": 2}"##, "", &[]),
     // select.convertToShape: layer active-only; editor active,area,colors; reads image.size
     // was held less: $P not held
-    r("select.convertToShape", r##"{"fill": "#00ff00", "name": "Sel Shape"}"##, "active,area,colors", &[("$P", "*", true)]),
+    r("select.convertToShape", r##"{"fill": {"rgb": "#00ff00"}, "name": "Sel Shape"}"##, "active,area,colors", &[("$P", "*", true)]),
     // edit.cut: layer active-only; editor active,area,colors; reads T.attr,T.content,T.locks,T.pixels
     // was held less: editor:colors; $P not held; image not held
     r(
@@ -4338,7 +4353,7 @@ const ROWS: &[Row] = &[
     // was held less: $P not held; image not held
     r(
         "edit.stroke",
-        r##"{"width": 3, "color": "#000000", "location": "outside"}"##,
+        r##"{"width": 3, "color": {"rgb": "#000000"}, "location": "outside"}"##,
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4492,7 +4507,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:area; image not held
     r(
         "channel.newSpot",
-        r##"{"name": "Spot Color 1", "color": "#00ff00", "solidity": 20}"##,
+        r##"{"name": "Spot Color 1", "color": {"rgb": "#00ff00"}, "solidity": 20}"##,
         "area",
         &[("image", "channels,~channelContents", false)],
     ),
@@ -4509,7 +4524,12 @@ const ROWS: &[Row] = &[
     // channel.setVisible: layer none; editor -; reads image.channels
     r("channel.setVisible", r##"{"channel": "Alpha 1", "visible": true}"##, "", &[("image", "channels,~channelContents", false)]),
     // channel.options: layer none; editor prefs,quickmask; reads image.channels
-    r("channel.options", r##"{"channel": "Alpha 1", "opacity": 60, "color": "#0000ff"}"##, "", &[("image", "channels,~channelContents", false)]),
+    r(
+        "channel.options",
+        r##"{"channel": "Alpha 1", "opacity": 60, "color": {"rgb": "#0000ff"}}"##,
+        "",
+        &[("image", "channels,~channelContents", false)],
+    ),
     r("channel.options", r##"{"channel": "quickMask", "opacity": 40}"##, "", &[("image", "channels,~channelContents", false)]),
     // channel.mergeSpot: layer none; editor channeltarget; reads composite,image.channels,image.mode
     // was held less: image: depth,docState.globalLight,docState.patterns,height,icc,layers,mode,width not held
@@ -4579,7 +4599,7 @@ const ROWS: &[Row] = &[
     // paint.stroke: layer id-else-active,ignored; editor active,area,channeltarget,colors,library,quickmask,tool; reads T.attr,T.locks,T.mask,T.pixels,T.position,image.channels
     r(
         "paint.stroke",
-        r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "color": "#ff0000", "size": 10}"##,
+        r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "color": {"rgb": "#ff0000"}, "size": 10}"##,
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4691,7 +4711,7 @@ const ROWS: &[Row] = &[
     // gradient.presets.importGrd: layer none; editor library; reads -
     r("gradient.presets.importGrd", r##"{"path": "/tmp/x.grd"}"##, "", &[]),
     // swatch.add: layer none; editor colors,library; reads -
-    r("swatch.add", r##"{"color": "#ff0000"}"##, "", &[]),
+    r("swatch.add", r##"{"color": {"rgb": "#ff0000"}}"##, "", &[]),
     // swatch.delete: layer none; editor library; reads -
     r("swatch.delete", r##"{"swatch": "Color Swatch 1"}"##, "", &[]),
     // swatch.rename: layer none; editor library; reads -
@@ -5082,7 +5102,7 @@ const ROWS: &[Row] = &[
     r("count.clear", r##"{"group": "all"}"##, "", &[("image", "docState.measurement", false)]),
     // count.newGroup: layer none; editor -; reads docState.measurement
     // was held less: image not held
-    r("count.newGroup", r##"{"name": "Cells", "color": "#00ff00"}"##, "", &[("image", "docState.measurement", false)]),
+    r("count.newGroup", r##"{"name": "Cells", "color": {"rgb": "#00ff00"}}"##, "", &[("image", "docState.measurement", false)]),
     // count.deleteGroup: layer none; editor -; reads docState.measurement
     // was held less: image not held
     r("count.deleteGroup", r##"{"group": 0}"##, "", &[("image", "docState.measurement", false)]),
@@ -5095,7 +5115,7 @@ const ROWS: &[Row] = &[
     r("measurementLog.export", r##"{"path": "/tmp/m.csv"}"##, "", &[]),
     r("measurementLog.export", r##"{}"##, "", &[]),
     // comment.add: layer none; editor -; reads the layers anchor.ids names (none here); writes a new thread
-    r("comment.add", r##"{"anchor": {"point": [10, 12]}, "body": "fix this", "color": "#ff0000"}"##, "", &[]),
+    r("comment.add", r##"{"anchor": {"point": [10, 12]}, "body": "fix this", "color": {"rgb": "#ff0000"}}"##, "", &[]),
     // comment.reply: layer none; editor -; reads the thread (that it is there); writes a new comment into its list
     r("comment.reply", r##"{"id": "$THREAD", "body": "done"}"##, "", &[("$THREAD", "-", false)]),
     // comment.edit: layer none; editor -; reads the thread's comments and the comment's author and body

@@ -25,7 +25,7 @@ fn pixel(image: &PhotoDocument, x: u32, y: u32) -> [u8; 4] {
 fn add_to_takes_the_object_form() {
     for (add_to, op) in [(json!({ "op": "subtract" }), None), (Value::Null, Some("subtract"))] {
         let mut image = PhotoDocument::create("shapes.psd", 64, 64).unwrap();
-        let made = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [0, 0, 40, 40], "fill": "#ff0000" }));
+        let made = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [0, 0, 40, 40], "fill": {"rgb": "#ff0000"} }));
         let id = made["layer"].clone();
         let layers = layer_count(&image);
         let mut params = json!({ "kind": "rect", "rect": [10, 10, 10, 10] });
@@ -54,7 +54,7 @@ fn even_odd_cuts_holes() {
         { "knots": [[0, 0], [40, 0], [40, 40], [0, 40]] },
         { "knots": [[10, 10], [30, 10], [30, 30], [10, 30]] },
     ] });
-    let made = run(&mut image, "shape.add", json!({ "kind": "path", "path": path, "fill": "#0000ff" }));
+    let made = run(&mut image, "shape.add", json!({ "kind": "path", "path": path, "fill": {"rgb": "#0000ff"} }));
     assert_eq!(made["path"]["fillRule"], "evenodd");
     assert_eq!(pixel(&image, 20, 20), [255, 255, 255, 255], "even-odd: the inner square is a hole");
     assert_eq!(pixel(&image, 5, 5), [0, 0, 255, 255]);
@@ -65,7 +65,7 @@ fn even_odd_cuts_holes() {
         { "knots": [[10, 10], [30, 10], [30, 30], [10, 30]] },
     ] });
     let mut image = PhotoDocument::create("donut.psd", 64, 64).unwrap();
-    let id = run(&mut image, "shape.add", json!({ "kind": "path", "path": plain, "fill": "#0000ff" }))["layer"].clone();
+    let id = run(&mut image, "shape.add", json!({ "kind": "path", "path": plain, "fill": {"rgb": "#0000ff"} }))["layer"].clone();
     assert_eq!(pixel(&image, 20, 20), [0, 0, 255, 255], "non-zero: filled");
     run(&mut image, "shape.edit", json!({ "layer": id, "fillRule": "evenodd" }));
     assert_eq!(pixel(&image, 20, 20), [255, 255, 255, 255], "even-odd after shape.edit: a hole");
@@ -74,7 +74,7 @@ fn even_odd_cuts_holes() {
 #[test]
 fn bounds_are_the_drawn_pixels() {
     let mut image = PhotoDocument::create("bounds.psd", 64, 64).unwrap();
-    let made = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [4, 6, 20, 10], "fill": "#000000" }));
+    let made = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [4, 6, 20, 10], "fill": {"rgb": "#000000"} }));
     assert_eq!(made["bounds"], json!([4, 6, 20, 10]), "{made}");
     // Subtracting the right half leaves the left half.
     let cut = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [14, 0, 40, 40], "addTo": { "layer": made["layer"], "op": "subtract" } }));

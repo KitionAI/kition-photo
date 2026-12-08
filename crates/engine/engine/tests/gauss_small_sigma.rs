@@ -9,9 +9,9 @@ fn px(s: &mut Session, x: i32, y: i32) -> Vec<f32> {
 fn edge_doc() -> Session {
     let mut s = Session::new();
     // Mid-tone, slightly chromatic halves so sharpening is not clipped away.
-    s.execute("file.new", json!({"width": 32, "height": 32, "background": "#602020"})).unwrap();
+    s.execute("file.new", json!({"width": 32, "height": 32, "background": "backgroundColor", "backgroundColor": {"rgb": "#602020"}})).unwrap();
     s.execute("select.rect", json!({"x": 16, "y": 0, "width": 16, "height": 32})).unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#206020"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#206020"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s
 }

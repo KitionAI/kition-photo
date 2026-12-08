@@ -17,7 +17,7 @@ fn poster() -> Session {
 }
 
 fn add(s: &mut Session, x: i32, y: i32, color: &str) -> LayerId {
-    LayerId(s.execute("text.add", json!({"text": "Title", "x": x, "y": y, "size": 18, "color": color})).unwrap()["layer"].as_u64().unwrap())
+    LayerId(s.execute("text.add", json!({"text": "Title", "x": x, "y": y, "size": 18, "color": {"rgb": color}})).unwrap()["layer"].as_u64().unwrap())
 }
 
 fn report(s: &Session) -> Vec<Diagnostic> {
@@ -39,7 +39,7 @@ fn apply(d: Diagnostic, s: &mut Session) {
 fn contrast_uses_the_rendered_backdrop_and_offers_a_working_recolor() {
     let mut s = image();
     s.execute("select.rect", json!({"x": 5, "y": 5, "width": 140, "height": 90})).unwrap();
-    s.execute("edit.fill", json!({"color": "#111111"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#111111"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     let id = add(&mut s, 18, 35, "#111111");
     apply(warning(&report(&s), "photo.text-low-contrast", id), &mut s);
@@ -195,7 +195,9 @@ fn distinguishes_a_severe_poster_crop_from_upscaling() {
 #[test]
 fn clearance_includes_the_transformed_paragraph_box_and_uses_the_short_edge() {
     let mut s = poster();
-    let id = LayerId(s.execute("text.add", json!({"text":"I", "box":[14,48,42,20],"size":12,"color":"#111111"})).unwrap()["layer"].as_u64().unwrap());
+    let id = LayerId(
+        s.execute("text.add", json!({"text":"I", "box":[14,48,42,20],"size":12,"color":{"rgb": "#111111"}})).unwrap()["layer"].as_u64().unwrap(),
+    );
     let d = warning(&report(&s), "photo.text-subject-gap", id);
     assert!(d.message.contains("7 px"));
     apply(d, &mut s);
@@ -208,7 +210,7 @@ fn clearance_includes_the_transformed_paragraph_box_and_uses_the_short_edge() {
 fn ordinary_image_with_type_next_to_or_over_a_subject_skips_subject_checks() {
     let mut s = image();
     s.execute("select.rect", json!({"x":60,"y":42,"width":80,"height":53})).unwrap();
-    s.execute("edit.fill", json!({"color":"#1f4e8c"})).unwrap();
+    s.execute("edit.fill", json!({"color":{"rgb": "#1f4e8c"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("text.add", json!({"text":"I","box":[14,48,42,20],"size":12})).unwrap();
     add(&mut s, 65, 77, "#ffffff");

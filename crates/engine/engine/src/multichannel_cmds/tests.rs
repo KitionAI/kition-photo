@@ -100,7 +100,7 @@ fn flattens_layers_and_keeps_alpha_channels() {
     let mut s = session("rgb", 8);
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 4, "height": 4})).unwrap();
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
     s.execute("select.saveSelection", json!({})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     let alpha = doc(&s).channels.len();
@@ -177,7 +177,7 @@ fn psd_round_trip_keeps_names_inks_and_values() {
 #[test]
 fn psd_stores_ink_as_dark() {
     let mut s = session("grayscale", 8);
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
     s.execute("image.mode.multichannel", json!({})).unwrap();
     let file = kition_photo_io::document_to_psd(doc(&s));
     let merged = file.decode_merged().unwrap();
@@ -199,7 +199,7 @@ fn kition_photo_round_trip() {
 #[test]
 fn flat_export_prints_the_inks() {
     let mut s = session("grayscale", 8);
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
     s.execute("image.mode.multichannel", json!({})).unwrap();
     let out = kition_photo_io::export(doc(&s), "x.png", &kition_photo_io::ExportOptions::default()).unwrap();
     let back = kition_photo_io::import("x.png", &out.bytes).unwrap().document;

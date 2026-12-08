@@ -158,7 +158,7 @@ fn straighten_layer_and_image() {
     let mut s = session(80, 60, 8);
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 10, "y": 28, "width": 60, "height": 4})).unwrap();
-    s.execute("edit.fill", json!({"color": "#000000"})).unwrap_or_default();
+    s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap_or_default();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("image.analysis.rulerTool", json!({"start": [10, 30], "end": [70, 25]})).unwrap();
     let before = s.active().unwrap().history.past_len();
@@ -197,7 +197,7 @@ fn count_groups_markers_and_undo() {
     assert_eq!(r["number"], 1);
     assert_eq!(r["groups"][0]["name"], "Count Group 1");
     s.execute("count.add", json!({"x": 20, "y": 20})).unwrap();
-    s.execute("count.newGroup", json!({"name": "Cells", "color": "#00ff00"})).unwrap();
+    s.execute("count.newGroup", json!({"name": "Cells", "color": {"rgb": "#00ff00"}})).unwrap();
     let r = s.execute("count.add", json!({"x": 50, "y": 50})).unwrap();
     assert_eq!(r["activeGroup"], 1);
     assert_eq!(r["groups"][1]["count"], 1);

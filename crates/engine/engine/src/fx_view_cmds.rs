@@ -80,10 +80,10 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 32, "height": 32})).unwrap();
         let a = s.execute("layer.new.layer", json!({"name": "a"})).unwrap()["layer"].as_u64().unwrap();
-        s.execute("edit.fill", json!({"contents": "color", "color": "#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#ff0000"}})).unwrap();
         s.execute("layer.layerStyle.dropShadow", json!({"layer": a})).unwrap();
         let b = s.execute("layer.new.layer", json!({"name": "b"})).unwrap()["layer"].as_u64().unwrap();
-        s.execute("edit.fill", json!({"contents": "color", "color": "#00ff00"})).unwrap();
+        s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#00ff00"}})).unwrap();
         s.execute("layer.layerStyle.stroke", json!({})).unwrap();
         (s, a, b)
     }

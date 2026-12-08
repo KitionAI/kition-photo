@@ -49,15 +49,6 @@ fn given(params: &Value, key: &str) -> bool {
     params.get(key).is_some_and(|value| !value.is_null())
 }
 
-fn hex_color(text: &str) -> Option<[f32; 3]> {
-    let hex = text.strip_prefix('#').unwrap_or(text);
-    if hex.len() != 6 || !hex.is_ascii() {
-        return None;
-    }
-    let channel = |at: usize| hex.get(at..at + 2).and_then(|pair| u8::from_str_radix(pair, 16).ok()).map(|v| f32::from(v) / 255.0);
-    Some([channel(0)?, channel(2)?, channel(4)?])
-}
-
 /// The formats `file.export` takes, as an error message lists them.
 fn format_list() -> String {
     FORMATS.iter().map(|(format, _)| *format).collect::<Vec<_>>().join(", ")
@@ -116,14 +107,17 @@ pub fn options(params: &Value, width: u32, height: u32) -> Result<Options, Strin
         None | Some(Value::Null) => (format != "jpg", [1.0; 3]),
         Some(Value::String(text)) if text == "transparent" => {
             if format == "jpg" {
-                return Err("jpg has no transparency: give `background` as a colour #rrggbb".to_owned());
+                return Err(r##"jpg has no transparency: give `background` as a colour object such as {"rgb": "#RRGGBB"}"##.to_owned());
             }
             (true, [1.0; 3])
         }
-        Some(Value::String(text)) => {
-            (false, hex_color(text).ok_or_else(|| format!("`background` must be a colour as #rrggbb or \"transparent\", not {text}"))?)
+        Some(v @ Value::Object(_)) => {
+            let c: kition_photo_engine::doc::Color = serde_json::from_value(v.clone()).map_err(|e| format!("`background`: {e}"))?;
+            (false, c.to_rgb().map(|x| x.clamp(0.0, 1.0)))
         }
-        Some(other) => return Err(format!("`background` must be a colour as #rrggbb or \"transparent\", not {other}")),
+        Some(other) => {
+            return Err(format!(r##"`background` must be a colour object such as {{"rgb": "#RRGGBB"}} or "transparent", not {other}"##));
+        }
     };
     Ok(Options { format, mime, quality: quality.round() as u8, lossless, size, transparency, matte })
 }
@@ -261,7 +255,7 @@ mod tests {
         ] {
             assert!(options(&bad, 10, 10).is_err(), "{bad}");
         }
-        let o = options(&json!({"format": "png", "background": "#ff8000"}), 10, 10).unwrap();
+        let o = options(&json!({"format": "png", "background": {"rgb": "#ff8000"}}), 10, 10).unwrap();
         assert_eq!((o.transparency, o.matte), (false, [1.0, 128.0 / 255.0, 0.0]));
         assert!(options(&json!({"format": "webp", "background": "transparent"}), 10, 10).unwrap().transparency);
     }
@@ -278,7 +272,7 @@ mod tests {
         ] {
             assert!(options(&bad, 10, 10).is_err(), "{bad}");
         }
-        assert!(options(&json!({"format": "jpg", "quality": 80, "background": "#000000"}), 10, 10).is_ok());
+        assert!(options(&json!({"format": "jpg", "quality": 80, "background": {"rgb": "#000000"}}), 10, 10).is_ok());
         assert!(options(&json!({"format": "webp", "lossless": true}), 10, 10).is_ok());
     }
 }

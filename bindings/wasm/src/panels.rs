@@ -288,7 +288,7 @@ mod tests {
     fn painted() -> (PhotoDocument, u32) {
         let mut doc = PhotoDocument::create("new.psd", 200, 100).unwrap();
         doc.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap();
-        doc.execute("paint.stroke", json!({ "points": [[10, 10, 1], [190, 90, 1]], "size": 8, "color": "#ff0000" })).unwrap();
+        doc.execute("paint.stroke", json!({ "points": [[10, 10, 1], [190, 90, 1]], "size": 8, "color": {"rgb": "#ff0000"} })).unwrap();
         let id = doc.inspect().unwrap()["activeLayer"].as_u64().unwrap() as u32;
         (doc, id)
     }
@@ -324,11 +324,11 @@ mod tests {
     #[test]
     fn thumbnails_fill_layers_from_their_fill() {
         let mut doc = PhotoDocument::create("new.psd", 200, 100).unwrap();
-        doc.execute("layer.newFillLayer.solidColor", json!({ "color": "#00ff00" })).unwrap();
+        doc.execute("layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#00ff00"} })).unwrap();
         let solid = doc.layer_thumbnail(active(&doc), 64).unwrap();
         assert_eq!(size(&solid), (64, 32));
         assert!(pixels(&solid).all(|p| p == [0, 255, 0, 255]), "a solid fill is opaque in its color");
-        doc.execute("layer.newFillLayer.gradient", json!({ "from": "#000000", "to": "#ffffff", "angle": 0 })).unwrap();
+        doc.execute("layer.newFillLayer.gradient", json!({ "from": {"rgb": "#000000"}, "to": {"rgb": "#ffffff"}, "angle": 0 })).unwrap();
         let gradient = doc.layer_thumbnail(active(&doc), 64).unwrap();
         assert!(pixels(&gradient).all(|p| p[3] == 255));
         assert!(pixels(&gradient).any(|p| p[0] < 64) && pixels(&gradient).any(|p| p[0] > 192), "the gradient runs dark to light");
@@ -345,9 +345,9 @@ mod tests {
     #[test]
     fn thumbnails_type_and_shape_layers_with_or_without_their_render_cache() {
         let mut doc = PhotoDocument::create("new.psd", 200, 100).unwrap();
-        doc.execute("text.add", json!({ "x": 10, "y": 70, "text": "Kition", "size": 60, "color": "#000000" })).unwrap();
+        doc.execute("text.add", json!({ "x": 10, "y": 70, "text": "Kition", "size": 60, "color": {"rgb": "#000000"} })).unwrap();
         let text = active(&doc);
-        doc.execute("shape.add", json!({ "kind": "rect", "rect": [120, 20, 60, 60], "fill": "#0000ff" })).unwrap();
+        doc.execute("shape.add", json!({ "kind": "rect", "rect": [120, 20, 60, 60], "fill": {"rgb": "#0000ff"} })).unwrap();
         let shape = active(&doc);
         for id in [text, shape] {
             assert!(pixels(&doc.layer_thumbnail(id, 64).unwrap()).any(|p| p[3] > 0), "layer {id} shows at once");
@@ -508,7 +508,7 @@ mod tests {
     fn the_navigator_image_matches_the_full_render() {
         let mut doc = PhotoDocument::create("big.psd", 1200, 800).unwrap();
         doc.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap();
-        doc.execute("paint.stroke", json!({ "points": [[0, 400, 1], [1200, 400, 1]], "size": 200, "color": "#0000ff" })).unwrap();
+        doc.execute("paint.stroke", json!({ "points": [[0, 400, 1], [1200, 400, 1]], "size": 200, "color": {"rgb": "#0000ff"} })).unwrap();
         let image = doc.navigator_image(120).unwrap();
         assert_eq!(size(&image), (120, 80));
         let at = |x: usize, y: usize| &image[8 + (y * 120 + x) * 4..][..4];
@@ -531,7 +531,7 @@ mod tests {
     fn histogram_timing() {
         let mut doc = PhotoDocument::create("big.psd", 4000, 3000).unwrap();
         doc.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap();
-        doc.execute("paint.stroke", json!({ "points": [[100, 100, 1], [3900, 2900, 1]], "size": 200, "color": "#ff0000" })).unwrap();
+        doc.execute("paint.stroke", json!({ "points": [[100, 100, 1], [3900, 2900, 1]], "size": 200, "color": {"rgb": "#ff0000"} })).unwrap();
         let ink = active(&doc);
         let start = std::time::Instant::now();
         doc.histogram("rgb").unwrap();
@@ -539,7 +539,7 @@ mod tests {
         let start = std::time::Instant::now();
         doc.layer_thumbnail(ink, 64).unwrap();
         let thumbnail = start.elapsed();
-        doc.execute("layer.newFillLayer.gradient", json!({ "from": "#000000", "to": "#ffffff", "angle": 0 })).unwrap();
+        doc.execute("layer.newFillLayer.gradient", json!({ "from": {"rgb": "#000000"}, "to": {"rgb": "#ffffff"}, "angle": 0 })).unwrap();
         let start = std::time::Instant::now();
         doc.layer_thumbnail(active(&doc), 64).unwrap();
         let fill = start.elapsed();

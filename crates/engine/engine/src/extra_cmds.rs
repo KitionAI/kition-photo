@@ -684,7 +684,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Stroke…",
             &["Edit"],
             None,
-            r##"{"width":1..250=1,"color":"#rrggbb"|[r,g,b,a]=foreground,"location":"inside|center|outside"="center","mode":"any layer blend mode"="normal","opacity":0..100=100,"preserveTransparency":bool=false}"##,
+            r##"{"width":1..250=1,"color":object=foreground,"location":"inside|center|outside"="center","mode":"any layer blend mode"="normal","opacity":0..100=100,"preserveTransparency":bool=false}"##,
             has_pixels,
             stroke
         ),
@@ -881,7 +881,7 @@ mod tests {
                     let mut s = session(depth);
                     s.tools.foreground = [0.0, 0.0, 0.0, 1.0];
                     s.tools.background = [1.0, 1.0, 1.0, 1.0];
-                    s.execute("edit.fill", json!({"contents": "color", "color": "#808080"})).unwrap();
+                    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#808080"}})).unwrap();
                     let p = match target {
                         "quickMask" => {
                             s.execute("select.editInQuickMaskMode", json!({"on": true})).unwrap();
@@ -986,7 +986,7 @@ mod tests {
             for (loc, inside, outside) in [("inside", 1.0, 0.0), ("outside", 0.0, 1.0), ("center", 1.0, 1.0)] {
                 let mut s = session(depth);
                 s.execute("select.rect", json!({"x": 10, "y": 10, "width": 10, "height": 10})).unwrap();
-                s.execute("edit.stroke", json!({"width": 2, "color": "#ff0000", "location": loc})).unwrap();
+                s.execute("edit.stroke", json!({"width": 2, "color": {"rgb": "#ff0000"}, "location": loc})).unwrap();
                 assert!((pixel(&s, 10, 15)[3] - inside).abs() < 0.02, "{depth} {loc} inside {:?}", pixel(&s, 10, 15));
                 assert!((pixel(&s, 9, 15)[3] - outside).abs() < 0.02, "{depth} {loc} outside {:?}", pixel(&s, 9, 15));
                 assert_eq!(pixel(&s, 15, 15)[3], 0.0, "centre untouched");
@@ -995,7 +995,7 @@ mod tests {
         // Without a selection the layer's opaque edge is stroked.
         let mut s = session(8);
         paint_square(&mut s, Rect::new(10, 10, 20, 20), [0.0, 0.0, 1.0, 1.0]);
-        s.execute("edit.stroke", json!({"width": 3, "color": "#00ff00", "location": "outside"})).unwrap();
+        s.execute("edit.stroke", json!({"width": 3, "color": {"rgb": "#00ff00"}, "location": "outside"})).unwrap();
         assert_eq!(pixel(&s, 8, 15), vec![0.0, 1.0, 0.0, 1.0]);
         assert_eq!(pixel(&s, 15, 15), vec![0.0, 0.0, 1.0, 1.0]);
     }
@@ -1022,7 +1022,7 @@ mod tests {
                     s.execute("file.new", json!({"width": 50, "height": 50, "depth": depth})).unwrap();
                     s.execute("layer.new.layer", json!({})).unwrap();
                     s.execute("select.rect", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
-                    s.execute("edit.stroke", json!({"width": param, "color": "#ff0000", "location": loc})).unwrap();
+                    s.execute("edit.stroke", json!({"width": param, "color": {"rgb": "#ff0000"}, "location": loc})).unwrap();
                     let (inside, outside) = band(loc, w);
                     // (edge pixel inside, step inward) for left, right, top and bottom; the other
                     // coordinate is the middle of the edge.
@@ -1151,7 +1151,7 @@ mod tests {
         let (w, h) = (rows[0].len(), rows.len());
         let mask = grid_selection(&rows, false);
         for depth in [8, 16, 32] {
-            let got = stroke_alpha(&mask, w, h, depth, json!({"width": 3, "color": "#000000", "location": "inside"}));
+            let got = stroke_alpha(&mask, w, h, depth, json!({"width": 3, "color": {"rgb": "#000000"}, "location": "inside"}));
             let wrong: Vec<String> = rows
                 .iter()
                 .enumerate()
@@ -1166,12 +1166,12 @@ mod tests {
             // A 5 px Inside stroke leaves a plus-shaped hole of 12 pixels in
             // the middle (rows 2, 4, 4, 2 wide), and 6 px fills the whole circle.
             let hole = [(8, 6), (9, 6), (7, 7), (8, 7), (9, 7), (10, 7), (7, 8), (8, 8), (9, 8), (10, 8), (8, 9), (9, 9)];
-            let five = stroke_alpha(&mask, w, h, depth, json!({"width": 5, "color": "#000000", "location": "inside"}));
+            let five = stroke_alpha(&mask, w, h, depth, json!({"width": 5, "color": {"rgb": "#000000"}, "location": "inside"}));
             for (i, m) in mask.iter().enumerate() {
                 let stroked = *m > 0.0 && !hole.contains(&(i % w, i / w));
                 assert_eq!(five[i] > 0.996, stroked, "{depth}-bit 5 px Inside at ({}, {})", i % w, i / w);
             }
-            let full = stroke_alpha(&mask, w, h, depth, json!({"width": 6, "color": "#000000", "location": "inside"}));
+            let full = stroke_alpha(&mask, w, h, depth, json!({"width": 6, "color": {"rgb": "#000000"}, "location": "inside"}));
             for (i, m) in mask.iter().enumerate() {
                 assert_eq!(full[i] > 0.996, *m > 0.0, "{depth}-bit 6 px Inside at ({}, {})", i % w, i / w);
             }
@@ -1193,7 +1193,7 @@ mod tests {
                 Ok(())
             })
             .unwrap();
-            s.execute("edit.stroke", json!({"width": 6, "color": "#000000", "location": "outside"})).unwrap();
+            s.execute("edit.stroke", json!({"width": 6, "color": {"rgb": "#000000"}, "location": "outside"})).unwrap();
             let mut wrong = Vec::new();
             for (y, row) in rows.iter().enumerate() {
                 for (x, c) in row.bytes().enumerate() {
@@ -1216,7 +1216,7 @@ mod tests {
             for (loc, w, inside) in [("inside", 3, 3), ("center", 3, 2), ("center", 1, 1)] {
                 let mut s = session(depth);
                 s.execute("edit.selectAll", json!({})).unwrap();
-                s.execute("edit.stroke", json!({"width": w, "color": "#ff0000", "location": loc})).unwrap();
+                s.execute("edit.stroke", json!({"width": w, "color": {"rgb": "#ff0000"}, "location": loc})).unwrap();
                 // 40 × 30 canvas: k px in from each side, in the middle of the side.
                 for name in ["left", "right", "top", "bottom"] {
                     for k in 0..6 {
@@ -1245,7 +1245,7 @@ mod tests {
             let past = s.active().unwrap().history.past_len();
             s.execute(
                 "edit.stroke",
-                json!({"width": 2, "color": "#ffffff", "location": "inside", "mode": "multiply", "opacity": 100, "preserveTransparency": true}),
+                json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "inside", "mode": "multiply", "opacity": 100, "preserveTransparency": true}),
             )
             .unwrap();
             assert_eq!(s.active().unwrap().history.past_len(), past + 1, "Stroke is one history step");
@@ -1253,10 +1253,10 @@ mod tests {
             assert!((edge[0] - 0.5).abs() < 0.015, "{depth}-bit Multiply must preserve gray: {edge:?}");
             assert_eq!(edge[3], 1.0);
 
-            s.execute("edit.stroke", json!({"width": 2, "color": "#ffffff", "location": "outside", "preserveTransparency": true})).unwrap();
+            s.execute("edit.stroke", json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "outside", "preserveTransparency": true})).unwrap();
             assert_eq!(pixel(&s, 9, 15)[3], 0.0, "{depth}-bit transparency lock prevents new outer pixels");
 
-            s.execute("edit.stroke", json!({"width": 2, "color": "#ffffff", "location": "outside", "opacity": 50})).unwrap();
+            s.execute("edit.stroke", json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "outside", "opacity": 50})).unwrap();
             let out = pixel(&s, 9, 15);
             assert!((out[3] - 0.5).abs() < 0.015, "{depth}-bit 50% stroke opacity: {out:?}");
             s.execute("edit.undo", json!({})).unwrap();
@@ -1514,8 +1514,8 @@ mod tests {
     #[test]
     fn rasterize_fill_and_all_in_one_step() {
         let mut s = session(8);
-        s.execute("layer.newFillLayer.solidColor", json!({"color": "#00ff00"})).unwrap();
-        s.execute("layer.newFillLayer.solidColor", json!({"color": "#0000ff"})).unwrap();
+        s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#00ff00"}})).unwrap();
+        s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#0000ff"}})).unwrap();
         s.execute("layer.rasterize.fillContent", json!({})).unwrap();
         assert!(matches!(active(&s).content, LayerContent::Raster(_)));
         assert_eq!(pixel(&s, 3, 3), vec![0.0, 0.0, 1.0, 1.0]);

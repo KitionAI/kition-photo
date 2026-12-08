@@ -204,18 +204,16 @@ pub(crate) struct Given {
     pub background: Option<[f32; 4]>,
 }
 
-/// `#rrggbb` (or `#rrggbbaa`) as the engine's color.
+/// A `kdm.Color` object (`{"rgb": "#RRGGBB"}`, with `alpha` when translucent) as the engine's
+/// straight RGBA; a `"#rrggbb"` string or an array is refused with how to write it.
 fn color(value: &Value, key: &str) -> Result<[f32; 4], String> {
-    let text = value.as_str().ok_or_else(|| invalid(format!("`{key}` is {value}: a color is \"#rrggbb\"")))?;
-    let hex = text.trim_start_matches('#');
-    let byte = |at: usize| hex.get(at..at + 2).and_then(|pair| u8::from_str_radix(pair, 16).ok()).map(|v| f32::from(v) / 255.0);
-    match hex.len() {
-        6 => Some([byte(0), byte(2), byte(4), Some(1.0)]),
-        8 => Some([byte(0), byte(2), byte(4), byte(6)]),
-        _ => None,
+    let how = r##"a color is a colour object such as {"rgb": "#RRGGBB"}"##;
+    if !value.is_object() {
+        return Err(invalid(format!("`{key}` is {value}: {how}")));
     }
-    .and_then(|parts| Some([parts[0]?, parts[1]?, parts[2]?, parts[3]?]))
-    .ok_or_else(|| invalid(format!("`{key}` is {value}: a color is \"#rrggbb\"")))
+    let c: kition_photo_engine::doc::Color = serde_json::from_value(value.clone()).map_err(|e| invalid(format!("`{key}` is {value}: {e}; {how}")))?;
+    let [r, g, b] = c.to_rgb();
+    Ok([r, g, b, c.alpha])
 }
 
 /// Four whole numbers `[x, y, width, height]`.

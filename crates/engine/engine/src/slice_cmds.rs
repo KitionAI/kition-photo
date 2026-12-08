@@ -142,15 +142,6 @@ pub(crate) fn rect_param(p: &Value) -> Option<Rect> {
     rect(f(p.get("x")?)?, f(p.get("y")?)?, f(p.get("width")?)?, f(p.get("height")?)?)
 }
 
-fn hex_color(s: &str) -> Option<[u8; 4]> {
-    let s = s.trim_start_matches('#');
-    let b = |i: usize| u8::from_str_radix(s.get(i..i + 2)?, 16).ok();
-    match s.len() {
-        6 => Some([255, b(0)?, b(2)?, b(4)?]),
-        _ => None,
-    }
-}
-
 /// Slice Options fields present in `p` applied to `sl`.
 fn apply_options(sl: &mut Slice, p: &Value, cmd: &str) -> Result<()> {
     let text = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
@@ -175,9 +166,13 @@ fn apply_options(sl: &mut Slice, p: &Value, cmd: &str) -> Result<()> {
             *slot = v.min(4) as u32;
         }
     }
-    match p.get("background").and_then(Value::as_str) {
-        Some("none") | Some("") => sl.background = None,
-        Some(c) => sl.background = Some(hex_color(c).ok_or_else(|| bad(cmd, "background is \"none\" or \"#rrggbb\""))?),
+    match p.get("background") {
+        Some(Value::String(word)) if word == "none" || word.is_empty() => sl.background = None,
+        Some(v @ Value::Object(_)) => {
+            let [r, g, b] = crate::color_arg::parse(cmd, "background", v)?.to_rgb().map(|x| (x.clamp(0.0, 1.0) * 255.0).round() as u8);
+            sl.background = Some([255, r, g, b]);
+        }
+        Some(other) => return Err(bad(cmd, format!("`background` is \"none\" or {}; got {other}", crate::color_arg::HOW))),
         None => {}
     }
     if let Some(a) = p.get("outsets").and_then(Value::as_array).filter(|a| a.len() == 4) {
@@ -254,7 +249,7 @@ pub fn resolved_json(doc: &Document, r: &ResolvedSlice) -> Value {
         "message": s.map_or("", |s| s.message.as_str()),
         "alt": s.map_or("", |s| s.alt.as_str()),
         "cellText": s.map_or("", |s| s.cell_text.as_str()),
-        "background": s.and_then(|s| s.background).map(|c| format!("#{:02x}{:02x}{:02x}", c[1], c[2], c[3])),
+        "background": s.and_then(|s| s.background).map(|c| crate::color_arg::json_rgba([f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0, f32::from(c[3]) / 255.0, 1.0])),
     })
 }
 
@@ -506,7 +501,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "slice.new",
             "Slice Tool",
             &[],
-            r##"{"rect":[x,y,w,h]? | "x":px? (with y, width, height instead of rect),"y":px?,"width":px?,"height":px?,"name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":str? (none or #rrggbb),"outsets":[t,l,b,r]?} → {slice, number}"##,
+            r##"{"rect":[x,y,w,h]? | "x":px? (with y, width, height instead of rect),"y":px?,"width":px?,"height":px?,"name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]?} → {slice, number}"##,
             unlocked,
             new_slice
         ),
@@ -522,7 +517,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "slice.set",
             "Slice Options…",
             &[],
-            r##"{"slice":id | "number":n (an auto slice is promoted), "name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":str? (none or #rrggbb),"outsets":[t,l,b,r]? (layer slices),"rect":[x,y,w,h]? (move/resize; a layer slice becomes a user slice)} → the slice"##,
+            r##"{"slice":id | "number":n (an auto slice is promoted), "name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]? (layer slices),"rect":[x,y,w,h]? (move/resize; a layer slice becomes a user slice)} → the slice"##,
             unlocked,
             set_slice
         ),

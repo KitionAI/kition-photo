@@ -223,23 +223,15 @@ fn indexed_color(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"colors": pal_len, "transparentIndex": transparent}))
 }
 
-fn hex(c: [u8; 3]) -> String {
-    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+/// A colour table entry as the readout gives it (`kdm.Color`).
+fn hex(c: [u8; 3]) -> Value {
+    crate::color_arg::json_rgba([f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0, 1.0])
 }
 
+/// A colour table entry from its `kdm.Color` object, on the 8-bit grid.
 fn parse_color(v: &Value) -> Option<[u8; 3]> {
-    match v {
-        Value::String(s) => {
-            let s = s.trim_start_matches('#');
-            let b = |i: usize| u8::from_str_radix(s.get(i..i + 2)?, 16).ok();
-            Some([b(0)?, b(2)?, b(4)?])
-        }
-        Value::Array(a) if a.len() >= 3 => {
-            let c = |i: usize| a[i].as_f64().map(|x| x.round().clamp(0.0, 255.0) as u8);
-            Some([c(0)?, c(1)?, c(2)?])
-        }
-        _ => None,
-    }
+    let c = crate::vector_cmds::color(v)?.to_rgb();
+    Some(c.map(|x| (x.clamp(0.0, 1.0) * 255.0).round() as u8))
 }
 
 /// Built-in Color Table presets.
@@ -285,7 +277,7 @@ fn color_table(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if let Some(a) = p.get("colors").and_then(Value::as_array) {
         let c: Option<Vec<[u8; 3]>> = a.iter().map(parse_color).collect();
-        let c = c.ok_or_else(|| bad(CMD, "colors: [\"#rrggbb\" | [r, g, b], …]"))?;
+        let c = c.ok_or_else(|| bad(CMD, format!("colors: [colour, …], each {}", crate::color_arg::HOW)))?;
         if c.is_empty() || c.len() > 256 {
             return Err(bad(CMD, "a color table has 1 to 256 entries"));
         }
@@ -469,7 +461,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.mode.colorTable",
             "Color Table…",
             ["Image", "Mode"],
-            r##"{"table":"custom|blackBody|grayscale|spectrum|systemMac|systemWindows|web"="custom","colors":json,"entries":json,"transparent":json} (colors: ["#rrggbb", …]; entries: {"index": "#rrggbb"}; transparent: index|null)"##,
+            r##"{"table":"custom|blackBody|grayscale|spectrum|systemMac|systemWindows|web"="custom","colors":json,"entries":json,"transparent":json} (colors: [object, …]; entries: {"index": object}; transparent: index|null)"##,
             |s| mode_is(s, &[ColorMode::Indexed], "Color Table needs an Indexed Color image"),
             color_table
         ),
@@ -485,7 +477,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.mode.duotone",
             "Duotone…",
             ["Image", "Mode"],
-            r##"{"type":"duotone|monotone|tritone|quadtone"="duotone","inks":json} (inks: [{"name","color":"#rrggbb","curve":[[in,out],…] in 0..100}, …])"##,
+            r##"{"type":"duotone|monotone|tritone|quadtone"="duotone","inks":json} (inks: [{"name","color":object,"curve":[[in,out],…] in 0..100}, …])"##,
             |s| mode_is(s, &[ColorMode::Grayscale, ColorMode::Duotone], "Duotone needs a Grayscale image (Image › Mode › Grayscale first)"),
             duotone
         ),

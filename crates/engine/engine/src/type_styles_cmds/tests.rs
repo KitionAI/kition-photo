@@ -76,7 +76,7 @@ fn character_style_lifecycle() {
 #[test]
 fn new_style_from_selection_and_redefine() {
     let (mut s, id) = session("Title");
-    s.execute("text.setStyle", json!({"layer": id, "size": 48, "color": "#ff0000"})).unwrap();
+    s.execute("text.setStyle", json!({"layer": id, "size": 48, "color": {"rgb": "#ff0000"}})).unwrap();
     let r = s.execute("text.characterStyle.new", json!({"layer": id, "apply": true})).unwrap();
     let cs = r["id"].as_u64().unwrap() as u32;
     let st = s.active().unwrap().doc.text_styles.char_style(cs).unwrap().clone();
@@ -163,7 +163,7 @@ fn disabled_states() {
 fn shared_attribute_names_accept_both_spellings() {
     let (mut s, _) = session("x");
     let r = s
-        .execute("text.characterStyle.new", json!({"fromSelection": false, "attrs": {"color": "#ff0000", "caps": "all", "kerning": "Off"}}))
+        .execute("text.characterStyle.new", json!({"fromSelection": false, "attrs": {"color": {"rgb": "#ff0000"}, "caps": "all", "kerning": "Off"}}))
         .unwrap();
     let id = r["id"].as_u64().unwrap() as u32;
     let st = s.active().unwrap().doc.text_styles.resolve_char(None, Some(id), FAMILY);

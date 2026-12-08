@@ -22,7 +22,7 @@ fn same_pixels(a: &Surface, b: &Surface, r: Rect) -> bool {
 #[test]
 fn stroke_backwards_compatible() {
     let mut s = session(80, 40);
-    let r = s.execute("paint.stroke", json!({"points": [[4, 20], [60, 20]], "size": 6, "color": "#0000ff"})).unwrap();
+    let r = s.execute("paint.stroke", json!({"points": [[4, 20], [60, 20]], "size": 6, "color": {"rgb": "#0000ff"}})).unwrap();
     assert_eq!(r["damage"].as_array().unwrap().len(), 4);
     assert_eq!(rgba(&s, 30, 20), [0.0, 0.0, 1.0, 1.0]);
     assert_eq!(rgba(&s, 30, 30)[3], 0.0);
@@ -80,7 +80,7 @@ fn paint_commands_bound_hostile_time_and_reject_oversized_brushes() {
 
 #[test]
 fn replay_is_deterministic() {
-    let params = json!({"points": [[10, 50], [60, 30, 0.7], [120, 60, 0.9], [180, 40]], "preset": "Spatter", "color": "#ff8800"});
+    let params = json!({"points": [[10, 50], [60, 30, 0.7], [120, 60, 0.9], [180, 40]], "preset": "Spatter", "color": {"rgb": "#ff8800"}});
     let run = || {
         let mut s = session(200, 100);
         s.execute("paint.stroke", params.clone()).unwrap();
@@ -110,7 +110,7 @@ fn replay_is_deterministic() {
 #[test]
 fn pencil_is_aliased_and_auto_erases() {
     let mut s = session(60, 30);
-    s.execute("paint.pencil", json!({"points": [[5, 10.3], [50, 10.3]], "size": 5, "color": "#000000"})).unwrap();
+    s.execute("paint.pencil", json!({"points": [[5, 10.3], [50, 10.3]], "size": 5, "color": {"rgb": "#000000"}})).unwrap();
     let surf = surface(&s);
     for y in 0..30 {
         for x in 0..60 {
@@ -118,7 +118,7 @@ fn pencil_is_aliased_and_auto_erases() {
             assert!(a == 0.0 || a == 1.0);
         }
     }
-    s.execute("tool.setColors", json!({"foreground": "#000000", "background": "#ffffff"})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#000000"}, "background": {"rgb": "#ffffff"}})).unwrap();
     // Starting on a foreground pixel: paints background.
     s.execute("paint.pencil", json!({"points": [[20, 10], [20, 25]], "size": 3, "autoErase": true})).unwrap();
     assert_eq!(rgba(&s, 20, 22), [1.0, 1.0, 1.0, 1.0]);
@@ -130,7 +130,7 @@ fn pencil_is_aliased_and_auto_erases() {
 #[test]
 fn mixer_brush_reservoir_and_cleaning() {
     let mut s = session(200, 30);
-    s.execute("tool.setColors", json!({"foreground": "#ff0000"})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#ff0000"}})).unwrap();
     s.execute(
         "paint.mixerBrush",
         json!({"points": [[5, 15], [195, 15]], "size": 8, "wet": 0, "load": 0, "mix": 0, "brush": {"pressureSize": false, "spacing": 0.25}}),
@@ -148,8 +148,8 @@ fn mixer_brush_reservoir_and_cleaning() {
 #[test]
 fn color_replacement_modes() {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 60, "height": 40, "background": "#33993f"})).unwrap();
-    s.execute("tool.setColors", json!({"foreground": "#ff0000"})).unwrap();
+    s.execute("file.new", json!({"width": 60, "height": 40, "background": "backgroundColor", "backgroundColor": {"rgb": "#33993f"}})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#ff0000"}})).unwrap();
     let before = rgba(&s, 30, 20);
     s.execute("paint.colorReplacement", json!({"points": [[10, 20], [50, 20]], "size": 20, "mode": "color", "tolerance": 20})).unwrap();
     let c = rgba(&s, 30, 20);
@@ -319,7 +319,7 @@ fn define_brush_from_selection() {
     assert!(s.tools.presets.iter().any(|p| p.name == "Blob"));
     // Paint with it.
     s.execute("edit.deselectAll", json!({})).unwrap();
-    s.execute("paint.stroke", json!({"points": [[30, 32]], "color": "#ff0000"})).unwrap();
+    s.execute("paint.stroke", json!({"points": [[30, 32]], "color": {"rgb": "#ff0000"}})).unwrap();
     assert!(rgba(&s, 30, 32)[3] > 0.9);
 }
 
@@ -328,8 +328,8 @@ fn works_on_cmyk_and_16_bit() {
     for (mode, depth) in [("cmyk", 8), ("rgb", 16), ("grayscale", 32)] {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 60, "height": 30, "mode": mode, "depth": depth})).unwrap();
-        s.execute("paint.stroke", json!({"points": [[5, 15], [55, 15]], "preset": "Chalk", "color": "#000000"})).unwrap();
-        s.execute("paint.pencil", json!({"points": [[5, 5], [55, 5]], "size": 2, "color": "#000000"})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[5, 15], [55, 15]], "preset": "Chalk", "color": {"rgb": "#000000"}})).unwrap();
+        s.execute("paint.pencil", json!({"points": [[5, 5], [55, 5]], "size": 2, "color": {"rgb": "#000000"}})).unwrap();
         assert!(rgba(&s, 30, 5)[0] < 0.2, "{mode}/{depth}: {:?}", rgba(&s, 30, 5));
     }
 }
@@ -346,14 +346,17 @@ fn brush_blend_mode_multiply() {
     };
     let mut s = session(40, 40);
     fill(&mut s);
-    s.execute("paint.stroke", json!({"points": [[5, 20], [35, 20]], "size": 12, "color": "#0000ff", "mode": "multiply", "brush": {"hardness": 1.0}}))
-        .unwrap();
+    s.execute(
+        "paint.stroke",
+        json!({"points": [[5, 20], [35, 20]], "size": 12, "color": {"rgb": "#0000ff"}, "mode": "multiply", "brush": {"hardness": 1.0}}),
+    )
+    .unwrap();
     let c = rgba(&s, 20, 20);
     assert!(c[0] < 0.1 && c[1] < 0.1 && c[2] < 0.1, "multiply blue×yellow ≈ black: {c:?}");
     // Normal mode paints opaque blue at the same spot.
     let mut s2 = session(40, 40);
     fill(&mut s2);
-    s2.execute("paint.stroke", json!({"points": [[5, 20], [35, 20]], "size": 12, "color": "#0000ff", "brush": {"hardness": 1.0}})).unwrap();
+    s2.execute("paint.stroke", json!({"points": [[5, 20], [35, 20]], "size": 12, "color": {"rgb": "#0000ff"}, "brush": {"hardness": 1.0}})).unwrap();
     let n = rgba(&s2, 20, 20);
     assert!(n[2] > 0.9 && n[0] < 0.1, "normal paints blue: {n:?}");
 }
@@ -364,7 +367,7 @@ fn eraser_on_background_layer_paints_the_background_colour() {
     // colour, not silently do nothing (opacity can't be removed there).
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 20, "height": 20, "background": "white"})).unwrap();
-    s.execute("tool.setColors", json!({"background": "#ff0000"})).unwrap();
+    s.execute("tool.setColors", json!({"background": {"rgb": "#ff0000"}})).unwrap();
     s.execute("paint.stroke", json!({"points": [[2, 10], [18, 10]], "size": 8, "erase": true, "brush": {"hardness": 1.0}})).unwrap();
     let st = s.active().unwrap();
     let c = st.doc.layers[0].surface().unwrap().rgba(10, 10);
@@ -455,7 +458,7 @@ fn live_brush_and_pencil_reject_invalid_batches_without_changing_the_preview() {
 #[test]
 fn live_pencil_matches_the_committed_pencil_and_auto_erases() {
     let mut s = session(80, 40);
-    s.execute("tool.setColors", json!({"foreground": "#000000", "background": "#ffffff"})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#000000"}, "background": {"rgb": "#ffffff"}})).unwrap();
     // A soft, low-flow session brush: the Pencil is still hard, aliased and full flow.
     s.execute("tool.setBrush", json!({"brush": {"size": 3, "hardness": 0.0, "flow": 0.3}})).unwrap();
     let pts = [[5.0, 5.0, 1.0], [30.2, 17.7, 0.6], [70.0, 33.0, 1.0]];
@@ -539,8 +542,9 @@ fn live_stroke_equals_the_commit_at_every_zoom_with_smoothing() {
             for (amount, pulled) in [(0.1, false), (0.5, false), (0.3, true)] {
                 let mut s = Session::new();
                 s.execute("file.new", json!({"width": 200, "height": 120, "depth": depth, "background": "white"})).unwrap();
-                s.execute("edit.fill", json!({"color": "#1a2550"})).unwrap();
-                s.execute("paint.stroke", json!({"points": [[20, 20], [180, 100]], "size": 8, "hardness": 1.0, "color": "#ffffff"})).unwrap();
+                s.execute("edit.fill", json!({"color": {"rgb": "#1a2550"}})).unwrap();
+                s.execute("paint.stroke", json!({"points": [[20, 20], [180, 100]], "size": 8, "hardness": 1.0, "color": {"rgb": "#ffffff"}}))
+                    .unwrap();
                 s.tools.foreground = [0.0, 0.0, 0.0, 1.0];
                 let brush = json!({"size": 40, "hardness": 0.0, "pressureSize": true, "smoothing": {"amount": amount, "pulledString": pulled}});
                 let p = json!({"points": [pts[0]], "brush": brush, "zoom": zoom, "target": "pixels"});
@@ -620,7 +624,7 @@ fn new_brush_controls_round_trip_through_set_brush() {
 #[test]
 fn mixer_brush_uses_the_brush_mixer_settings() {
     let mut s = session(200, 30);
-    s.execute("tool.setColors", json!({"foreground": "#ff0000"})).unwrap();
+    s.execute("tool.setColors", json!({"foreground": {"rgb": "#ff0000"}})).unwrap();
     // No wet/load params: the brush's Mixer settings (a dry brush with 0 % Load) apply.
     s.execute("tool.setBrush", json!({"brush": {"pressureSize": false, "spacing": 0.25, "mixer": {"wet": 0, "load": 0, "mix": 0}}})).unwrap();
     s.execute("paint.mixerBrush", json!({"points": [[5, 15], [195, 15]], "size": 8})).unwrap();

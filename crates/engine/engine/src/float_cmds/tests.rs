@@ -102,7 +102,7 @@ fn a_copy_leaves_the_original_at_every_depth_in_one_undo_step() {
         s.execute("file.new", json!({"width": 80, "height": 60, "background": "transparent", "depth": depth})).unwrap();
         let id = s.active().unwrap().active_layer.unwrap();
         s.execute("select.rect", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
-        s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         let steps = s.active().unwrap().history.past_len();
         s.execute("select.float", json!({"dx": 30, "dy": 0, "copy": true})).unwrap();
         s.execute("select.drop", json!({})).unwrap();

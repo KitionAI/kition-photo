@@ -333,7 +333,7 @@ fn smudge_moves_colour_along_the_stroke() {
         assert!(g(36) < 0.6, "depth {depth}: red dragged right ({})", g(36));
         assert!(g(36) < g(65));
         assert!(rgba(&s, 36, 2)[1] > 0.99, "off-stroke untouched");
-        s.execute("tool.setColors", json!({"foreground": "#0000ff"})).unwrap();
+        s.execute("tool.setColors", json!({"foreground": {"rgb": "#0000ff"}})).unwrap();
         s.execute("paint.smudge", json!({"points": [[80, 25], [95, 25]], "size": 6, "hardness": 100, "fingerPainting": true})).unwrap();
         assert!(rgba(&s, 81, 25)[0] < 0.7, "finger painting lays down the foreground colour");
     }
@@ -343,8 +343,8 @@ fn smudge_moves_colour_along_the_stroke() {
 fn history_brush_restores_earlier_pixels() {
     for depth in [8u64, 32] {
         let mut s = session(40, 20, depth, "rgb");
-        s.execute("paint.stroke", json!({"points": [[0, 10], [40, 10]], "size": 12, "hardness": 1.0, "color": "#ff0000"})).unwrap();
-        s.execute("paint.stroke", json!({"points": [[0, 10], [40, 10]], "size": 12, "hardness": 1.0, "color": "#00ff00"})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[0, 10], [40, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#ff0000"}})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[0, 10], [40, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
         assert!(rgba(&s, 20, 10)[1] > 0.99);
         // State 1 = after the red stroke.
         s.execute("paint.historyBrush", json!({"points": [[5, 10], [15, 10]], "size": 6, "hardness": 100, "state": 1})).unwrap();
@@ -890,7 +890,7 @@ fn smart_move_overlapping_at_the_edge_and_on_other_targets() {
     // On a transparent layer the old place becomes transparent like its surroundings.
     let mut s = session(96, 48, 8, "rgb");
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("paint.pencil", json!({"points": [[30, 24]], "size": 10, "color": "#1020e0"})).unwrap();
+    s.execute("paint.pencil", json!({"points": [[30, 24]], "size": 10, "color": {"rgb": "#1020e0"}})).unwrap();
     s.execute("select.rect", json!({"x": 20, "y": 14, "width": 20, "height": 20})).unwrap();
     s.execute("paint.smartMove", json!({"offset": [40, 0]})).unwrap();
     assert!(rgba(&s, 30, 24)[3] < 0.05, "old place cleared: {:?}", rgba(&s, 30, 24));

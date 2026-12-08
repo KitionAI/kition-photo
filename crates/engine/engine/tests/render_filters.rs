@@ -22,7 +22,7 @@ fn layer_pixels(s: &Session, area: Rect) -> Vec<f32> {
 #[test]
 fn fibers_fill_an_empty_layer() {
     let mut s = session(64, 48);
-    s.execute("filter.render.fibers", json!({"foreground": "#000000", "background": "#ffffff"})).unwrap();
+    s.execute("filter.render.fibers", json!({"foreground": {"rgb": "#000000"}, "background": {"rgb": "#ffffff"}})).unwrap();
     let px = layer_pixels(&s, Rect::new(0, 0, 64, 48));
     assert!(px.as_chunks::<4>().0.iter().all(|p| p[3] > 0.999), "fibers left transparent pixels on an empty layer");
     // Inside a selection only.

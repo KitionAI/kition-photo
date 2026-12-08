@@ -12,7 +12,7 @@ fn session(mode: &str, depth: u32) -> Session {
     s.execute("file.new", json!({"width": 48, "height": 32, "mode": mode, "depth": depth, "background": "white"})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 12, "y": 8, "width": 24, "height": 16})).unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#808080"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#808080"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s
 }
@@ -66,7 +66,7 @@ fn every_effect_command_stores_colours_in_the_document_mode() {
         for depth in [8, 16, 32] {
             for kind in KINDS {
                 let mut s = session(mode, depth);
-                s.execute(&format!("layer.layerStyle.{kind}"), json!({"color": "#ff3300"})).unwrap();
+                s.execute(&format!("layer.layerStyle.{kind}"), json!({"color": {"rgb": "#ff3300"}})).unwrap();
                 assert_in_mode(&s, mode, &format!("{mode}/{depth} {kind}"));
             }
         }
@@ -77,7 +77,7 @@ fn every_effect_command_stores_colours_in_the_document_mode() {
 fn the_layer_style_dialog_stores_colours_in_the_document_mode() {
     for mode in ["gray", "cmyk"] {
         let mut s = session(mode, 8);
-        let effects: Vec<Value> = KINDS.iter().map(|k| json!({"kind": k, "params": {"color": "#ff3300"}})).collect();
+        let effects: Vec<Value> = KINDS.iter().map(|k| json!({"kind": k, "params": {"color": {"rgb": "#ff3300"}}})).collect();
         s.execute("layer.layerStyle.replace", json!({ "effects": effects })).unwrap();
         assert_in_mode(&s, mode, &format!("{mode} layer.layerStyle.replace"));
     }
@@ -87,7 +87,7 @@ fn the_layer_style_dialog_stores_colours_in_the_document_mode() {
 fn a_red_color_overlay_is_grey_in_a_grayscale_document() {
     for depth in [8, 16, 32] {
         let mut s = session("gray", depth);
-        s.execute("layer.layerStyle.colorOverlay", json!({"color": "#ff0000"})).unwrap();
+        s.execute("layer.layerStyle.colorOverlay", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         let p = pixel(&mut s, 20, 15);
         // Red painted into a Gray document: 0.299.
         assert!((p[0] - 0.299).abs() < 0.01 && p[0] == p[1] && p[1] == p[2], "{depth}-bit: {p:?}");
@@ -98,12 +98,12 @@ fn a_red_color_overlay_is_grey_in_a_grayscale_document() {
 fn a_style_pasted_or_applied_into_a_grayscale_document_converts() {
     // Copied from an RGB document, pasted into a Gray one.
     let mut s = session("rgb", 8);
-    s.execute("layer.layerStyle.colorOverlay", json!({"color": "#ff0000"})).unwrap();
+    s.execute("layer.layerStyle.colorOverlay", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("layer.layerStyle.copyLayerStyle", json!({})).unwrap();
     s.execute("file.new", json!({"width": 48, "height": 32, "mode": "gray", "depth": 8, "background": "white"})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 12, "y": 8, "width": 24, "height": 16})).unwrap();
-    s.execute("edit.fill", json!({"contents": "color", "color": "#808080"})).unwrap();
+    s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#808080"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("layer.layerStyle.pasteLayerStyle", json!({})).unwrap();
     assert_in_mode(&s, "gray", "Paste Layer Style");

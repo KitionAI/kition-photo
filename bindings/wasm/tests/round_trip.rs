@@ -142,7 +142,7 @@ fn layers_survive_save_and_reopen() {
     let mut doc = new_doc();
     run(&mut doc, "layer.new.layer", json!({ "name": "Ink" }));
     let ink = active(&doc);
-    run(&mut doc, "paint.stroke", json!({ "points": [[4, 4, 1], [40, 30, 1]], "size": 6, "color": "#ff0000" }));
+    run(&mut doc, "paint.stroke", json!({ "points": [[4, 4, 1], [40, 30, 1]], "size": 6, "color": {"rgb": "#ff0000"} }));
     run(&mut doc, "layer.setProps", json!({ "layer": ink, "opacity": 0.6, "blend": "Multiply", "name": "Ink line" }));
     run(&mut doc, "layer.setLabelColor", json!({ "layer": ink, "color": "red" }));
     run(&mut doc, "layer.duplicate", json!({ "layer": ink }));
@@ -160,7 +160,7 @@ fn layers_survive_save_and_reopen() {
 fn painted(doc: &mut PhotoDocument, name: &str, color: &str) -> i64 {
     run(doc, "layer.new.layer", json!({ "name": name }));
     let id = active(doc);
-    run(doc, "paint.stroke", json!({ "points": [[6, 6, 1], [58, 40, 1]], "size": 10, "color": color }));
+    run(doc, "paint.stroke", json!({ "points": [[6, 6, 1], [58, 40, 1]], "size": 10, "color": {"rgb": color} }));
     id
 }
 
@@ -195,7 +195,7 @@ fn masks_and_clipping_survive_save_and_reopen() {
 #[test]
 fn type_layers_survive_save_and_reopen() {
     let mut doc = new_doc();
-    run(&mut doc, "text.add", json!({ "text": "Kition 中文 ✓", "x": 4, "y": 30, "size": 14, "color": "#aa2200", "name": "Title" }));
+    run(&mut doc, "text.add", json!({ "text": "Kition 中文 ✓", "x": 4, "y": 30, "size": 14, "color": {"rgb": "#aa2200"}, "name": "Title" }));
     let title = active(&doc);
     let info = run(&mut doc, "text.info", json!({ "layer": title }));
     assert!(info.to_string().contains("Kition 中文 ✓"), "{info}");
@@ -208,8 +208,8 @@ fn layer_styles_survive_save_and_reopen() {
     let mut doc = new_doc();
     let shape = painted(&mut doc, "Shape", "#8844ff");
     let before = composite(&doc);
-    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": shape, "distance": 4, "size": 3, "color": "#000000", "opacity": 60 }));
-    run(&mut doc, "layer.layerStyle.stroke", json!({ "layer": shape, "size": 2, "color": "#ffffff", "position": "outside" }));
+    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": shape, "distance": 4, "size": 3, "color": {"rgb": "#000000"}, "opacity": 60 }));
+    run(&mut doc, "layer.layerStyle.stroke", json!({ "layer": shape, "size": 2, "color": {"rgb": "#ffffff"}, "position": "outside" }));
     assert!(composite(&doc) != before, "the styles change the picture");
     assert_round_trip(&mut doc);
 }
@@ -219,7 +219,7 @@ fn smart_objects_and_fill_layers_survive_save_and_reopen() {
     let mut doc = new_doc();
     let art = painted(&mut doc, "Art", "#cc0066");
     run(&mut doc, "layer.objectLayers.convertToObjectLayer", json!({ "layer": art }));
-    run(&mut doc, "layer.newFillLayer.solidColor", json!({ "color": "#204060" }));
+    run(&mut doc, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#204060"} }));
     let fill = active(&doc);
     run(&mut doc, "layer.setProps", json!({ "layer": fill, "opacity": 0.4 }));
     let state = inspect(&doc);

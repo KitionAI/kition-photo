@@ -1252,13 +1252,13 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!("count.remove", "Remove Count", [], r##"{"index":n,"group":index?} | {"x":px,"y":px,"radius":px=6}"##, has_doc, count_remove, true),
         spec!("count.move", "Move Count", [], r##"{"index":n,"group":index?,"to":[x,y]} | {"x":px,"y":px,"to":[x,y]}"##, has_doc, count_move, true),
         spec!("count.clear", "Clear Count", [], r##"{"group":index|"all"=active}"##, has_doc, count_clear, true),
-        spec!("count.newGroup", "New Count Group", [], r##"{"name":str?,"color":"#rrggbb"|[r,g,b]?}"##, has_doc, count_new_group, true),
+        spec!("count.newGroup", "New Count Group", [], r##"{"name":str?,"color":object?}"##, has_doc, count_new_group, true),
         spec!("count.deleteGroup", "Delete Count Group", [], r##"{"group":index=active}"##, has_doc, count_delete_group, true),
         spec!(
             "count.setGroup",
             "Count Group Options",
             [],
-            r##"{"group":index=active,"name":str?,"color":"#rrggbb"|[r,g,b]?,"markerSize":1..10?,"labelSize":8..72?,"visible":bool?,"active":bool?}"##,
+            r##"{"group":index=active,"name":str?,"color":object?,"markerSize":1..10?,"labelSize":8..72?,"visible":bool?,"active":bool?}"##,
             has_doc,
             count_set_group,
             true

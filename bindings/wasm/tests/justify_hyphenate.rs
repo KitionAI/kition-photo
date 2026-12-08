@@ -27,7 +27,7 @@ fn justified_hyphenated_lines_reach_the_edge() {
     let made = run(
         &mut image,
         "text.add",
-        json!({ "x": 20, "y": 20, "box": [20, 20, 315, 640], "font": "Lora", "size": 15, "leading": 22, "color": "#000000", "align": "justify", "hyphenate": true, "text": TEXT }),
+        json!({ "x": 20, "y": 20, "box": [20, 20, 315, 640], "font": "Lora", "size": 15, "leading": 22, "color": {"rgb": "#000000"}, "align": "justify", "hyphenate": true, "text": TEXT }),
     );
     let info = run(&mut image, "text.info", json!({ "layer": made["layer"] }));
     let pixels = image.render(0.0, 0.0, 1.0, 400, 700).unwrap();

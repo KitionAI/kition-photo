@@ -27,7 +27,7 @@ fn create_makes_a_canvas_aligned_fill_layer_with_the_drag_as_handles() {
     let r = s
         .execute(
             CREATE,
-            json!({"from": [14, 16], "to": [34, 8], "style": "radial", "stops": [[0, "#ff0000"], [1, "#0000ff"]], "opacity": 50, "mode": "multiply"}),
+            json!({"from": [14, 16], "to": [34, 8], "style": "radial", "stops": [[0, {"rgb": "#ff0000"}], [1, {"rgb": "#0000ff"}]], "opacity": 50, "mode": "multiply"}),
         )
         .unwrap();
     assert_eq!(layer_count(&s), 2);
@@ -108,10 +108,10 @@ fn parity(depth: u32, background: &str, extra: Value, select: bool, tol: f32) {
 
 #[test]
 fn live_gradient_renders_like_the_classic_gradient() {
-    let stops = json!({"stops": [[0, "#ff2000"], [0.4, "#20c040"], [1, "#1010e0"]], "dither": false});
+    let stops = json!({"stops": [[0, {"rgb": "#ff2000"}], [0.4, {"rgb": "#20c040"}], [1, {"rgb": "#1010e0"}]], "dither": false});
     parity(32, "transparent", stops.clone(), false, 1e-4);
     parity(8, "transparent", stops.clone(), false, 0.51 / 255.0);
-    parity(8, "white", json!({"stops": [[0, "#ff2000"], [1, "#1010e0"]], "reverse": true, "dither": true}), true, 1.01 / 255.0);
+    parity(8, "white", json!({"stops": [[0, {"rgb": "#ff2000"}], [1, {"rgb": "#1010e0"}]], "reverse": true, "dither": true}), true, 1.01 / 255.0);
     parity(16, "transparent", json!({"gradient": "Foreground to Transparent", "dither": true}), false, 1.01 / 255.0);
     parity(32, "transparent", json!({"gradient": "Black, White", "transparency": [[0, 65], [1, 0]], "dither": false}), false, 1e-4);
 }
@@ -162,7 +162,7 @@ fn set_moves_handles_and_restyles_in_one_undo_step() {
 #[test]
 fn stops_add_move_recolour_delete_and_midpoints() {
     let mut s = session(8, "white");
-    s.execute(CREATE, json!({"from": [0, 0], "to": [48, 0], "stops": [[0, "#000000"], [1, "#ffffff"]], "dither": false})).unwrap();
+    s.execute(CREATE, json!({"from": [0, 0], "to": [48, 0], "stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "dither": false})).unwrap();
     let stops = |s: &Session| match active_fill(s) {
         Fill::Gradient { stops, midpoints, opacity_stops, .. } => (stops, midpoints, opacity_stops),
         _ => panic!("not a gradient fill"),
@@ -172,7 +172,7 @@ fn stops_add_move_recolour_delete_and_midpoints() {
     assert_eq!(g["stops"].as_array().unwrap().len(), 3);
     let (st, _, _) = stops(&s);
     assert!((st[1].1.c[0] - 0.5).abs() < 1e-3);
-    s.execute(STOP, json!({"action": "color", "index": 1, "color": "#ff0000"})).unwrap();
+    s.execute(STOP, json!({"action": "color", "index": 1, "color": {"rgb": "#ff0000"}})).unwrap();
     assert_eq!(stops(&s).0[1].1.to_rgb(), [1.0, 0.0, 0.0]);
     s.execute(STOP, json!({"action": "midpoint", "index": 0, "location": 0.25})).unwrap();
     assert_eq!(stops(&s).1, vec![0.25, 0.5]);
@@ -212,7 +212,7 @@ fn preview_equals_the_committed_edit() {
 #[test]
 fn classic_gradient_still_paints_pixels() {
     let mut s = session(8, "white");
-    s.execute("paint.gradient", json!({"from": [0, 0], "to": [48, 0], "colors": ["#000000", "#ffffff"], "dither": false})).unwrap();
+    s.execute("paint.gradient", json!({"from": [0, 0], "to": [48, 0], "colors": [{"rgb": "#000000"}, {"rgb": "#ffffff"}], "dither": false})).unwrap();
     assert_eq!(layer_count(&s), 1, "no fill layer");
     let d = s.active().unwrap();
     let px = d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().pixel(1, 5);
@@ -256,9 +256,9 @@ fn commands_fail_gracefully() {
         json!({"offset": [1]}),
         json!({"offset": ["a", "b"]}),
         json!({"reverse": 1}),
-        json!({"stops": [[0, "#000000"]]}),
-        json!({"stops": [[0, "#zzzzzz"], [1, "#ffffff"]]}),
-        json!({"stops": [[0, [1, 2]], [1, "#ffffff"]]}),
+        json!({"stops": [[0, {"rgb": "#000000"}]]}),
+        json!({"stops": [[0, "#zzzzzz"], [1, {"rgb": "#ffffff"}]]}),
+        json!({"stops": [[0, [1, 2]], [1, {"rgb": "#ffffff"}]]}),
         json!({"stops": "x"}),
         json!({"transparency": [[0]]}),
         json!({"midpoints": [0.5, 0.5, 0.5]}),
@@ -331,7 +331,7 @@ fn a_clamped_handle_drag_leaves_the_other_handle_alone() {
 #[test]
 fn stop_rejects_huge_indices_without_panicking() {
     let mut s = session(8, "white");
-    s.execute(CREATE, json!({"from": [0, 0], "to": [8, 8], "stops": [[0, "#000000"], [1, "#ffffff"]]})).unwrap();
+    s.execute(CREATE, json!({"from": [0, 0], "to": [8, 8], "stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]]})).unwrap();
     let before = active_fill(&s);
     let h = s.active().unwrap().history.past_len();
     for index in [u64::MAX, usize::MAX as u64, u64::MAX - 1, 1 << 32, 2] {
@@ -339,7 +339,7 @@ fn stop_rejects_huge_indices_without_panicking() {
             json!({"action": "midpoint", "index": index, "location": 0.5}),
             json!({"action": "move", "index": index, "location": 0.5}),
             json!({"action": "delete", "index": index}),
-            json!({"action": "color", "index": index, "color": "#ff0000"}),
+            json!({"action": "color", "index": index, "color": {"rgb": "#ff0000"}}),
             json!({"action": "move", "kind": "opacity", "index": index, "location": 0.5}),
             json!({"action": "delete", "kind": "opacity", "index": index}),
             json!({"action": "opacity", "kind": "opacity", "index": index, "opacity": 50}),

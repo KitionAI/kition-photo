@@ -1,5 +1,6 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
 import { BLEND_MODES } from './params.ts'
+import { hexOf, toEngine } from '../engineColor.ts'
 
 /**
  * The Layer Style dialog's model (the reference's `layer_style.rs`): the
@@ -151,7 +152,8 @@ export function setEffectParams(state: StyleState, index: number, patch: Record<
 
 /** The state with effect `index`'s gradient (a gradient overlay's) as the gradient editor left it. */
 export function setEffectGradient(state: StyleState, index: number, stops: readonly ColorStop[], opacity: readonly OpacityStop[]): StyleState {
-  return { ...state, entries: state.entries.map((entry, at) => (at === index ? { ...entry, params: { ...entry.params, stops, opacityStops: opacity, from: stops[0]?.color, to: stops.at(-1)?.color } } : entry)) }
+  const end = (stop: ColorStop | undefined) => (stop ? toEngine(stop.color) : undefined)
+  return { ...state, entries: state.entries.map((entry, at) => (at === index ? { ...entry, params: { ...entry.params, stops, opacityStops: opacity, from: end(stops[0]), to: end(stops.at(-1)) } } : entry)) }
 }
 
 /** A colour as the engine's snapshot keeps one (the shared `kdm.Color`). */
@@ -224,16 +226,15 @@ export function blendingChange(state: StyleState, start: StyleState): Record<str
 export function effectGradient(entry: StyleEntry): { stops: ColorStop[]; opacity: OpacityStop[] } {
   const stops = entry.params.stops as ColorStop[] | undefined
   if (stops?.length) return { stops: [...stops], opacity: [...((entry.params.opacityStops as OpacityStop[] | undefined) ?? [])] }
-  const fx = entry.fx as { kind?: string; gradient?: { stops?: [number, { c?: number[] }][]; opacityStops?: [number, number][] } } | null
+  const fx = entry.fx as { kind?: string; gradient?: { stops?: [number, unknown][]; opacityStops?: [number, number][] } } | null
   const own = fx?.kind === 'gradientOverlay' ? fx.gradient : undefined
   if (own?.stops?.length) {
-    const hex = (c: number[] | undefined) => `#${(c ?? [0, 0, 0]).slice(0, 3).map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`
-    return { stops: own.stops.map(([at, value]) => ({ at, color: hex(value?.c) })), opacity: (own.opacityStops ?? []).map(([at, value]) => ({ at, opacity: Math.round(value * 100) })) }
+    return { stops: own.stops.map(([at, value]) => ({ at, color: hexOf(value) ?? '#000000' })), opacity: (own.opacityStops ?? []).map(([at, value]) => ({ at, opacity: Math.round(value * 100) })) }
   }
   return {
     stops: [
-      { at: 0, color: typeof entry.params.from === 'string' ? entry.params.from : '#000000' },
-      { at: 1, color: typeof entry.params.to === 'string' ? entry.params.to : '#ffffff' },
+      { at: 0, color: hexOf(entry.params.from) ?? '#000000' },
+      { at: 1, color: hexOf(entry.params.to) ?? '#ffffff' },
     ],
     opacity: [],
   }

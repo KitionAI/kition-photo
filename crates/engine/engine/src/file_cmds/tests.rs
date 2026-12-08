@@ -20,7 +20,7 @@ fn doc(s: &Session) -> &Document {
 /// Writes a solid-colour PNG of `w × h` and returns its path.
 fn png(dir: &str, name: &str, w: u32, h: u32, color: &str) -> String {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": w, "height": h, "background": color})).unwrap();
+    s.execute("file.new", json!({"width": w, "height": h, "background": {"rgb": color}})).unwrap();
     let path = join(dir, name);
     save_doc(doc(&s), &path, None).unwrap();
     path
@@ -76,7 +76,7 @@ fn revert_reloads_as_one_undoable_step() {
     let id = doc(&s).id;
     assert!(s.is_enabled("file.revert"));
     s.execute("layer.new.layer", json!({})).unwrap();
-    s.execute("edit.fill", json!({"color": "#0000ff"})).unwrap();
+    s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
     assert!(s.active().unwrap().is_dirty());
     s.execute("file.revert", json!({})).unwrap();
     assert_eq!(doc(&s).layers.len(), 1);
@@ -315,7 +315,7 @@ fn flatten_all_layer_effects_and_masks() {
         let mut s = session(40, 40, depth);
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("select.rect", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
-        s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         let id = s.active().unwrap().active_layer.unwrap();
         s.edit("fx", |doc, _| {
@@ -569,7 +569,7 @@ fn batch_reports_inputs_that_share_an_output_name() {
     std::fs::create_dir_all(&input).unwrap();
     png(&input, "a.png", 8, 8, "#ff0000");
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 8, "height": 8, "background": "#0000ff"})).unwrap();
+    s.execute("file.new", json!({"width": 8, "height": 8, "background": "backgroundColor", "backgroundColor": {"rgb": "#0000ff"}})).unwrap();
     save_doc(doc(&s), &join(&input, "a.jpg"), None).unwrap();
     png(&input, "B.png", 8, 8, "#00ff00");
     png(&input, "b.tif", 8, 8, "#00ff00");
@@ -660,9 +660,9 @@ fn poster_cover_and_reframe() {
 #[test]
 fn cover_follows_an_off_centre_subject() {
     let mut scene = session(200, 100, 16);
-    scene.execute("edit.fill", json!({"color":"#223744"})).unwrap();
+    scene.execute("edit.fill", json!({"color":{"rgb": "#223744"}})).unwrap();
     scene.execute("select.rect", json!({"x":145,"y":40,"width":30,"height":40})).unwrap();
-    scene.execute("edit.fill", json!({"color":"#f29a35"})).unwrap();
+    scene.execute("edit.fill", json!({"color":{"rgb": "#f29a35"}})).unwrap();
     let source = doc(&scene);
     let transform =
         crate::poster_frame::cover(&flattened(source, source.pixel_format()), source.bounds(), kition_photo_doc::Size { width: 75, height: 100 })

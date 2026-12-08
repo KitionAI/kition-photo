@@ -71,7 +71,8 @@ fn every_preset_live_preview_matches_committed_pixels_and_undo_at_every_depth() 
                     let mut s = session(depth, mode);
                     s.execute("paint.setSymmetry", json!({"mode":preset.id(),"center":[40,30]})).unwrap();
                     let before = s.active().unwrap().doc.clone();
-                    let params = json!({"points":[[20,10],[24,14]],"size":5,"hardness":1.0,"color":"#000000","opacity":0.5,"smoothing":0.0,"seed":7});
+                    let params =
+                        json!({"points":[[20,10],[24,14]],"size":5,"hardness":1.0,"color":{"rgb": "#000000"},"opacity":0.5,"smoothing":0.0,"seed":7});
                     let live = LiveStroke::begin_with(&s, command, &params).unwrap();
                     let past = s.active().unwrap().history.past_len();
                     s.execute(command, params).unwrap();
@@ -109,14 +110,14 @@ fn dual_centre_overlap_has_one_opacity_ceiling_and_eraser_uses_the_same_copies()
         let mut plain = session(depth, "rgb");
         let mut symmetric = session(depth, "rgb");
         symmetric.execute("paint.setSymmetry", json!({"mode":"dual","center":[40,30]})).unwrap();
-        let params = json!({"points":[[40,30]],"size":9,"hardness":1.0,"opacity":0.5,"color":"#000000","smoothing":0.0});
+        let params = json!({"points":[[40,30]],"size":9,"hardness":1.0,"opacity":0.5,"color":{"rgb": "#000000"},"smoothing":0.0});
         plain.execute("paint.stroke", params.clone()).unwrap();
         symmetric.execute("paint.stroke", params).unwrap();
         let a = pixel(&plain, 40, 30);
         let b = pixel(&symmetric, 40, 30);
         assert!((0..4).all(|i| (a[i] - b[i]).abs() < 0.02));
         symmetric.execute("layer.new.layer", json!({})).unwrap();
-        symmetric.execute("edit.fill", json!({"color":"#000000"})).unwrap();
+        symmetric.execute("edit.fill", json!({"color":{"rgb": "#000000"}})).unwrap();
         let params = json!({"points":[[20,10],[25,15]],"size":7,"hardness":1.0,"erase":true,"smoothing":0.0});
         let mut live = LiveStroke::begin(&symmetric, &json!({"points":[[20,10]],"size":7,"hardness":1.0,"erase":true,"smoothing":0.0})).unwrap();
         live.push(&[StrokePoint::new(25.0, 15.0, 1.0)]).unwrap();
@@ -136,7 +137,7 @@ fn selection_transparency_lock_and_mask_targets_apply_to_all_passes() {
     let mut s = session(8, "rgb");
     s.execute("paint.setSymmetry", json!({"mode":"dual","center":[40,30]})).unwrap();
     s.execute("select.rect", json!({"x":0,"y":0,"width":40,"height":30})).unwrap();
-    s.execute("paint.stroke", json!({"points":[[20,10]],"size":5,"hardness":1.0,"color":"#000000"})).unwrap();
+    s.execute("paint.stroke", json!({"points":[[20,10]],"size":5,"hardness":1.0,"color":{"rgb": "#000000"}})).unwrap();
     assert!(pixel(&s, 20, 10)[0] < 0.2);
     assert!(pixel(&s, 60, 10)[0] > 0.9);
     s.execute("edit.deselectAll", json!({})).unwrap();
@@ -149,14 +150,14 @@ fn selection_transparency_lock_and_mask_targets_apply_to_all_passes() {
         Ok(())
     })
     .unwrap();
-    s.execute("paint.stroke", json!({"points":[[20,10]],"size":5,"color":"#000000","target":"mask"})).unwrap();
+    s.execute("paint.stroke", json!({"points":[[20,10]],"size":5,"color":{"rgb": "#000000"},"target":"mask"})).unwrap();
     let st = s.active().unwrap();
     let l = st.doc.layer(st.active_layer.unwrap()).unwrap();
     for (x, y) in [(20, 10), (60, 10), (20, 50), (60, 50)] {
         assert!(l.mask.as_ref().unwrap().surface.rgba(x, y)[0] < 0.8);
     }
     assert!(l.surface().unwrap().content_bounds().is_empty());
-    s.execute("paint.stroke", json!({"points":[[20,10]],"size":5,"color":"#ff0000"})).unwrap();
+    s.execute("paint.stroke", json!({"points":[[20,10]],"size":5,"color":{"rgb": "#ff0000"}})).unwrap();
     assert!(s.active().unwrap().doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().content_bounds().is_empty());
 }
 
@@ -166,7 +167,7 @@ fn streaming_across_dual_axes_keeps_one_opacity_and_matches_commit() {
     for depth in [8, 16, 32] {
         let mut s = session(depth, "rgb");
         s.execute("paint.setSymmetry", json!({"mode":"dual","center":[40,30]})).unwrap();
-        let params = json!({"points":[points[0]],"size":9,"hardness":1.0,"opacity":0.5,"color":"#000000","smoothing":0.0});
+        let params = json!({"points":[points[0]],"size":9,"hardness":1.0,"opacity":0.5,"color":{"rgb": "#000000"},"smoothing":0.0});
         let mut live = LiveStroke::begin(&s, &params).unwrap();
         for [x, y] in points.into_iter().skip(1) {
             live.push(&[StrokePoint::new(x, y, 1.0)]).unwrap();

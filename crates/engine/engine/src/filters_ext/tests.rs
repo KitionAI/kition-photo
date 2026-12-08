@@ -111,7 +111,7 @@ fn new_filters_work_at_16_and_32_bit() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 24, "height": 16, "depth": depth, "mode": mode})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
-        s.execute("edit.fill", json!({"color": "#3366cc"})).ok();
+        s.execute("edit.fill", json!({"color": {"rgb": "#3366cc"}})).ok();
         for id in IDS {
             s.execute(id, test_params(id)).unwrap_or_else(|e| panic!("{id} at {depth}-bit {mode}: {e}"));
         }
@@ -157,7 +157,7 @@ fn colour_filters_use_and_record_tool_colours() {
     s.tools.foreground = [1.0, 0.0, 0.0, 1.0];
     s.tools.background = [0.0, 0.0, 1.0, 1.0];
     let r = s.execute("filter.render.fibers", json!({"seed": 1})).unwrap();
-    assert_eq!(r["filter"]["foreground"], json!([1.0, 0.0, 0.0, 1.0]));
+    assert_eq!(r["filter"]["foreground"], json!({"rgb": "#FF0000"}));
     let px = pixels(&s);
     for p in px.as_chunks::<4>().0 {
         assert!(p[1] < 1e-2 && (p[0] + p[2] - 1.0).abs() < 2e-2, "{p:?}");

@@ -87,8 +87,7 @@ fn new_preset(s: &mut Session, p: &Value) -> Result<Value> {
         options["brush"] = serde_json::to_value(&s.tools.brush).unwrap_or(Value::Null);
     }
     if p.get("includeColor").and_then(Value::as_bool).unwrap_or(false) {
-        let f = s.tools.foreground;
-        options["foreground"] = json!(f);
+        options["foreground"] = crate::color_arg::json_rgba(s.tools.foreground);
     }
     let groups = [Group::new("", s.presets.tool_presets.clone())];
     let name = super::unique_name(&groups, str_param(p, "name").unwrap_or(&tool));
@@ -110,9 +109,8 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(b) = t.options.get("brush").filter(|b| b.is_object()) {
         super::call(s, "tool.setBrush", json!({"brush": b}))?;
     }
-    if let Some(c) = t.options.get("foreground").and_then(Value::as_array).filter(|a| a.len() >= 3) {
-        let v: Vec<f32> = c.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-        s.tools.foreground = [v[0], v[1], v[2], v.get(3).copied().unwrap_or(1.0)];
+    if let Some(c) = t.options.get("foreground").and_then(crate::vector_cmds::color) {
+        s.tools.foreground = crate::color_arg::rgba(&c);
     }
     Ok(json!({"name": t.name, "tool": t.tool, "options": t.options}))
 }

@@ -54,7 +54,7 @@ fn premise_fork_keeps_editor_state_and_is_isolated() {
 fn bounded_pixel_writes_declare_historical_content_and_effective_clipping() {
     let doc = PhotoDocument::create("region.kphoto", 32, 32).unwrap();
     let layer = doc.inspect().unwrap()["activeLayer"].clone();
-    let under = doc.under("edit.fill", &json!({"layer":layer,"color":"#123456","region":{"rect":[2,3,4,5]}})).unwrap().unwrap();
+    let under = doc.under("edit.fill", &json!({"layer":layer,"color":{"rgb": "#123456"},"region":{"rect":[2,3,4,5]}})).unwrap().unwrap();
     assert!(under.content.iter().any(|p| p.id == layer && p.field == "tiles"));
     for field in ["width", "height"] {
         assert!(under.content.iter().any(|p| p.id == "image" && p.field == field));

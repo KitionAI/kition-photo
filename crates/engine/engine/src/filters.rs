@@ -455,7 +455,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 48, "height": 32})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
-        s.execute("edit.fill", json!({"color": "#3366cc"})).ok();
+        s.execute("edit.fill", json!({"color": {"rgb": "#3366cc"}})).ok();
         s
     }
 

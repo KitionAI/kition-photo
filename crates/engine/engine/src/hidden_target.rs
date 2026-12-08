@@ -79,7 +79,7 @@ mod tests {
         s.execute("layer.setProps", json!({"layer": id, "visible": false})).unwrap();
         let steps = s.active().unwrap().history.entries().len();
         for (cmd, p) in [
-            ("paint.stroke", json!({"points": [[10, 10], [20, 20]], "color": "#ff0000"})),
+            ("paint.stroke", json!({"points": [[10, 10], [20, 20]], "color": {"rgb": "#ff0000"}})),
             ("paint.bucket", json!({"x": 10, "y": 10})),
             ("paint.gradient", json!({"from": [0, 0], "to": [60, 60]})),
             ("layer.translate", json!({"dx": 5, "dy": 0})),
@@ -90,7 +90,7 @@ mod tests {
         assert_eq!(s.active().unwrap().history.entries().len(), steps, "nothing changed");
         // Shown again, it paints.
         s.execute("layer.setProps", json!({"layer": id, "visible": true})).unwrap();
-        s.execute("paint.stroke", json!({"points": [[10, 10], [12, 12]], "color": "#ff0000", "size": 9})).unwrap();
+        s.execute("paint.stroke", json!({"points": [[10, 10], [12, 12]], "color": {"rgb": "#ff0000"}, "size": 9})).unwrap();
         assert_ne!(pixel(&mut s), json!([1.0, 1.0, 1.0, 1.0]));
     }
 

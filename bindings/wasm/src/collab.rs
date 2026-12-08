@@ -517,7 +517,7 @@ mod tests {
     }
 
     fn stroke(doc: &mut PhotoDocument) {
-        doc.execute("paint.stroke", json!({"points": [[4, 4, 1], [20, 10, 1]], "size": 4, "color": "#ff0000"})).unwrap();
+        doc.execute("paint.stroke", json!({"points": [[4, 4, 1], [20, 10, 1]], "size": 4, "color": {"rgb": "#ff0000"}})).unwrap();
     }
 
     #[test]
@@ -555,7 +555,7 @@ mod tests {
     fn execute_as_records_the_given_origin() {
         let mut doc = PhotoDocument::open("fixture.psd", &fixture()).unwrap();
         let origin = Origin::person("user:agent-1");
-        doc.execute_as("paint.stroke", json!({"points": [[1, 1, 1], [10, 10, 1]], "size": 3, "color": "#00ff00"}), &origin).unwrap();
+        doc.execute_as("paint.stroke", json!({"points": [[1, 1, 1], [10, 10, 1]], "size": 3, "color": {"rgb": "#00ff00"}}), &origin).unwrap();
         assert!(doc.can_undo());
     }
 
@@ -688,7 +688,7 @@ mod tests {
         let mut b = PhotoDocument::open_with_replica("shared.kphoto", &bytes, &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
         assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own replica");
 
-        a.execute("paint.stroke", json!({"points": [[30, 5, 1], [40, 25, 1]], "size": 5, "color": "#0000ff"})).unwrap();
+        a.execute("paint.stroke", json!({"points": [[30, 5, 1], [40, 25, 1]], "size": 5, "color": {"rgb": "#0000ff"}})).unwrap();
 
         let since = b.version().unwrap();
         let changes = a.export_changes(&since).unwrap();
@@ -714,7 +714,7 @@ mod tests {
         assert!(b.wanted_assets().is_empty(), "the file brought its tiles");
 
         for (x, color) in [(5, "#ff0000"), (10, "#00ff00"), (15, "#0000ff")] {
-            a.execute("paint.stroke", json!({"points": [[x, 5, 1], [x + 2, 8, 1]], "size": 3, "color": color})).unwrap();
+            a.execute("paint.stroke", json!({"points": [[x, 5, 1], [x + 2, 8, 1]], "size": 3, "color": {"rgb": color}})).unwrap();
         }
         let since = b.version().unwrap();
         let changes = a.export_changes(&since).unwrap();
@@ -816,7 +816,7 @@ mod tests {
 
     fn paint(doc: &mut PhotoDocument, origin: &Origin, from: [i32; 2], color: &str) {
         let [x, y] = from;
-        doc.execute_as("paint.stroke", json!({"points": [[x, y, 1], [x + 40, y + 40, 1]], "size": 8, "color": color}), origin).unwrap();
+        doc.execute_as("paint.stroke", json!({"points": [[x, y, 1], [x + 40, y + 40, 1]], "size": 8, "color": {"rgb": color}}), origin).unwrap();
     }
 
     /// The person paints one tile of Ink while the agent's draft paints another tile of the same

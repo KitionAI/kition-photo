@@ -1719,7 +1719,7 @@ mod tests {
         for (cmd, p) in [
             ("layer.translate", json!({"dx": 1})),
             ("paint.stroke", json!({"points": [[2, 2], [4, 4]]})),
-            ("edit.fill", json!({"color": "#00ff00"})),
+            ("edit.fill", json!({"color": {"rgb": "#00ff00"}})),
             ("edit.transform.flipHorizontal", json!({})),
         ] {
             assert!(s.execute(cmd, p).is_err(), "{cmd} edited a layer in a locked group");

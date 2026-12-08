@@ -164,7 +164,7 @@ pub fn declare(commands: &mut [KitCommand]) {
             for (key, which) in [("foregroundColor", "foreground"), ("backgroundColor", "background")] {
                 schema.insert(
                     key.to_owned(),
-                    json!({ "type": "string", "description": format!("The {which} color the command uses, \"#rrggbb\", for this call only; the current {which} color by default.") }),
+                    json!({ "type": "object", "description": format!("The {which} color the command uses, a colour object such as {{\"rgb\": \"#RRGGBB\"}}, for this call only; the current {which} color by default.") }),
                 );
             }
         }

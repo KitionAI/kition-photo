@@ -16,7 +16,7 @@ fn image() -> PhotoDocument {
     doc.execute("layer.delete", json!({ "layer": background })).unwrap();
     doc.execute("layer.select", json!({ "layer": block })).unwrap();
     doc.execute("select.rect", json!({ "x": 20, "y": 10, "width": 60, "height": 40 })).unwrap();
-    doc.execute("edit.fill", json!({ "color": "#ff0000" })).unwrap();
+    doc.execute("edit.fill", json!({ "color": {"rgb": "#ff0000"} })).unwrap();
     doc.execute("edit.deselectAll", json!({})).unwrap();
     doc
 }
@@ -91,11 +91,11 @@ fn transparency_is_kept_or_flattened_onto_the_matte() {
     let kept = doc.execute("file.export", json!({ "format": "png" })).unwrap();
     let (w, _, rgba) = decoded(&kept);
     assert_eq!(pixel(&rgba, w, 150, 80)[3], 0);
-    let matted = doc.execute("file.export", json!({ "format": "png", "background": "#00ff00" })).unwrap();
+    let matted = doc.execute("file.export", json!({ "format": "png", "background": {"rgb": "#00ff00"} })).unwrap();
     let (w, _, rgba) = decoded(&matted);
     assert_eq!(pixel(&rgba, w, 150, 80), [0, 255, 0, 255], "the matte under transparent pixels");
     assert_eq!(pixel(&rgba, w, 40, 20), [255, 0, 0, 255], "opaque pixels as they are");
-    let jpeg = doc.execute("file.export", json!({ "format": "jpg", "background": "#0000ff", "quality": 100 })).unwrap();
+    let jpeg = doc.execute("file.export", json!({ "format": "jpg", "background": {"rgb": "#0000ff"}, "quality": 100 })).unwrap();
     let (w, _, rgba) = decoded(&jpeg);
     let blue = pixel(&rgba, w, 150, 80);
     assert!(blue[2] > 240 && blue[0] < 16 && blue[1] < 16, "JPEG takes the matte: {blue:?}");
@@ -114,7 +114,7 @@ fn a_parameter_the_format_does_not_take_is_refused() {
         json!({ "format": "tiff", "lossless": true }),
         json!({ "format": "jpg", "background": "transparent" }),
         json!({ "format": "png", "transparency": false }),
-        json!({ "format": "png", "matte": "#000000" }),
+        json!({ "format": "png", "matte": {"rgb": "#000000"} }),
     ] {
         assert!(doc.execute("file.export", bad.clone()).is_err(), "{bad}");
     }

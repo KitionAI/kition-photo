@@ -36,17 +36,7 @@ fn b_of(p: &Value, k: &str) -> Option<bool> {
     p.get(k).and_then(Value::as_bool)
 }
 fn color_of(p: &Value, k: &str) -> Option<Color> {
-    match p.get(k) {
-        Some(Value::Array(a)) if a.len() >= 3 => {
-            Some(Color::rgb(a[0].as_f64().unwrap_or(0.0) as f32, a[1].as_f64().unwrap_or(0.0) as f32, a[2].as_f64().unwrap_or(0.0) as f32))
-        }
-        Some(Value::String(s)) => {
-            let s = s.trim_start_matches('#');
-            let h = |i: usize| s.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map_or(0.0, |v| f32::from(v) / 255.0);
-            (s.len() >= 6).then_some(Color::rgb(h(0), h(2), h(4)))
-        }
-        _ => None,
-    }
+    p.get(k).and_then(crate::vector_cmds::color)
 }
 fn color(p: &Value, k: &str, d: [f32; 3]) -> Color {
     let c = color_of(p, k).map_or(d, |c| c.to_rgb());
@@ -68,27 +58,27 @@ fn gradient(p: &Value) -> Gradient {
 pub fn effect_defaults(kind: &str) -> Value {
     match kind {
         "dropShadow" => {
-            json!({"blend": "Multiply", "color": "#000000", "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "Linear", "noise": 0, "knocksOut": true})
+            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "Linear", "noise": 0, "knocksOut": true})
         }
         "innerShadow" => {
-            json!({"blend": "Multiply", "color": "#000000", "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
+            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
         }
         "outerGlow" => {
-            json!({"blend": "Screen", "opacity": 75, "color": "#ffffbe", "spread": 0, "size": 5, "range": 50, "contour": "Linear", "noise": 0})
+            json!({"blend": "Screen", "opacity": 75, "color": {"rgb": "#FFFFBE"}, "spread": 0, "size": 5, "range": 50, "contour": "Linear", "noise": 0})
         }
         "innerGlow" => {
-            json!({"blend": "Screen", "opacity": 75, "color": "#ffffbe", "source": "edge", "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
+            json!({"blend": "Screen", "opacity": 75, "color": {"rgb": "#FFFFBE"}, "source": "edge", "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
         }
-        "stroke" => json!({"size": 3, "position": "outside", "blend": "Normal", "opacity": 100, "color": "#000000"}),
-        "colorOverlay" => json!({"blend": "Normal", "color": "#ff0000", "opacity": 100}),
+        "stroke" => json!({"size": 3, "position": "outside", "blend": "Normal", "opacity": 100, "color": {"rgb": "#000000"}}),
+        "colorOverlay" => json!({"blend": "Normal", "color": {"rgb": "#FF0000"}, "opacity": 100}),
         "gradientOverlay" => {
-            json!({"blend": "Normal", "opacity": 100, "from": "#000000", "to": "#ffffff", "reverse": false, "style": "linear", "angle": -90, "scale": 100})
+            json!({"blend": "Normal", "opacity": 100, "from": {"rgb": "#000000"}, "to": {"rgb": "#FFFFFF"}, "reverse": false, "style": "linear", "angle": -90, "scale": 100})
         }
         "patternOverlay" => json!({"blend": "Normal", "opacity": 100, "pattern": "", "angle": 0, "scale": 100, "link": true}),
         "bevelEmboss" => {
             json!({"style": "inner", "depth": 100, "direction": "up", "size": 5, "soften": 0, "angle": -120, "useGlobalLight": true, "altitude": 30})
         }
-        "satin" => json!({"blend": "Multiply", "color": "#000000", "opacity": 50, "angle": -19, "distance": 11, "size": 14, "invert": true}),
+        "satin" => json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 50, "angle": -19, "distance": 11, "size": 14, "invert": true}),
         _ => json!({}),
     }
 }
@@ -485,8 +475,9 @@ fn same_kind(a: &Effect, b: &Effect) -> bool {
     std::mem::discriminant(a) == std::mem::discriminant(b)
 }
 /// A colour as `#rrggbb` (in RGB, whatever the document's mode).
-fn hex_of(c: &Color) -> String {
-    crate::adjust_params::hex(c.to_rgb())
+/// A colour as the readout gives it: the `kdm.Color` the parameter takes back.
+fn hex_of(c: &Color) -> Value {
+    crate::color_arg::json(c)
 }
 
 /// A blend mode as the commands name it (`multiply`, `colorBurn`, `linearDodge`).
@@ -816,33 +807,33 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "dropShadow",
             "Drop Shadow…",
-            r##"{"color":"#rrggbb","opacity":0..100=75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..100,"size":px=5,"contour":"Linear|Cone|Cone (Inverted)|Domed|Domed (Inverted)|Diagonal (Descending)"="Linear","noise":0..100,"knocksOut":bool,"add":bool,"layer":id}"##
+            r##"{"color":object,"opacity":0..100=75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..100,"size":px=5,"contour":"Linear|Cone|Cone (Inverted)|Domed|Domed (Inverted)|Diagonal (Descending)"="Linear","noise":0..100,"knocksOut":bool,"add":bool,"layer":id}"##
         ),
         style_cmd!(
             "innerShadow",
             "Inner Shadow…",
-            r##"{"color":"#rrggbb","opacity":0..100=75,"blend":str,"angle":deg,"distance":px,"choke":0..100,"size":px,"contour":name,"noise":0..100,"add":bool}"##
+            r##"{"color":object,"opacity":0..100=75,"blend":str,"angle":deg,"distance":px,"choke":0..100,"size":px,"contour":name,"noise":0..100,"add":bool}"##
         ),
         style_cmd!(
             "outerGlow",
             "Outer Glow…",
-            r##"{"color":"#rrggbb","opacity":0..100=75,"blend":str="screen","technique":"softer|precise","spread":0..100,"size":px,"range":0..100,"contour":name,"noise":0..100,"add":bool}"##
+            r##"{"color":object,"opacity":0..100=75,"blend":str="screen","technique":"softer|precise","spread":0..100,"size":px,"range":0..100,"contour":name,"noise":0..100,"add":bool}"##
         ),
         style_cmd!(
             "innerGlow",
             "Inner Glow…",
-            r##"{"color":"#rrggbb","opacity":0..100=75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..100,"size":px,"contour":name,"noise":0..100,"add":bool}"##
+            r##"{"color":object,"opacity":0..100=75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..100,"size":px,"contour":name,"noise":0..100,"add":bool}"##
         ),
         style_cmd!(
             "stroke",
             "Stroke…",
-            r##"{"size":px=3,"position":"outside|inside|center","color":"#rrggbb","from":"#rrggbb","to":"#rrggbb","style":str,"angle":deg,"opacity":0..100,"blend":str,"add":bool}"##
+            r##"{"size":px=3,"position":"outside|inside|center","color":object,"from":object,"to":object,"style":str,"angle":deg,"opacity":0..100,"blend":str,"add":bool}"##
         ),
-        style_cmd!("colorOverlay", "Color Overlay…", r##"{"color":"#rrggbb","opacity":0..100=100,"blend":str,"add":bool}"##),
+        style_cmd!("colorOverlay", "Color Overlay…", r##"{"color":object,"opacity":0..100=100,"blend":str,"add":bool}"##),
         style_cmd!(
             "gradientOverlay",
             "Gradient Overlay…",
-            r##"{"from":"#rrggbb","to":"#rrggbb","style":"linear|radial|angle|reflected|diamond","angle":deg=-90,"scale":10..150=100,"reverse":bool,"opacity":0..100,"blend":str,"add":bool}"##
+            r##"{"from":object,"to":object,"style":"linear|radial|angle|reflected|diamond","angle":deg=-90,"scale":10..150=100,"reverse":bool,"opacity":0..100,"blend":str,"add":bool}"##
         ),
         style_cmd!(
             "patternOverlay",
@@ -857,7 +848,7 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "satin",
             "Satin…",
-            r##"{"color":"#rrggbb","opacity":0..100=50,"blend":str,"angle":deg,"distance":px,"size":px,"invert":bool,"add":bool}"##
+            r##"{"color":object,"opacity":0..100=50,"blend":str,"angle":deg,"distance":px,"size":px,"invert":bool,"add":bool}"##
         ),
         CommandSpec {
             id: "layer.layerStyle.replace",
@@ -948,7 +939,7 @@ mod tests {
         }
         s.execute(
             "layer.layerStyle.dropShadow",
-            json!({"color": "#ff8000", "opacity": 40, "distance": 9, "spread": 20, "size": 12, "angle": 45, "blend": "colorBurn", "noise": 5}),
+            json!({"color": {"rgb": "#ff8000"}, "opacity": 40, "distance": 9, "spread": 20, "size": 12, "angle": 45, "blend": "colorBurn", "noise": 5}),
         )
         .unwrap();
         let got = s.execute("layer.layerStyle.get", json!({})).unwrap();
@@ -956,7 +947,10 @@ mod tests {
         assert_eq!(items.len(), 9);
         let shadow = &items[0]["params"];
         assert_eq!(items[0]["kind"], "dropShadow");
-        assert_eq!((shadow["color"].as_str(), shadow["opacity"].as_f64(), shadow["distance"].as_f64()), (Some("#ff8000"), Some(40.0), Some(9.0)));
+        assert_eq!(
+            (shadow["color"].clone(), shadow["opacity"].as_f64(), shadow["distance"].as_f64()),
+            (json!({"rgb": "#FF8000"}), Some(40.0), Some(9.0))
+        );
         assert_eq!(
             (shadow["spread"].as_f64(), shadow["size"].as_f64(), shadow["angle"].as_f64(), shadow["noise"].as_f64()),
             (Some(20.0), Some(12.0), Some(45.0), Some(5.0))
@@ -1020,7 +1014,7 @@ mod tests {
             ("bevelEmboss", json!({"size": 1_000_000, "soften": 1_000_000})),
         ] {
             let mut s = session();
-            s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
             s.execute(&format!("layer.layerStyle.{cmd}"), p.clone()).unwrap();
             let start = std::time::Instant::now();
             s.execute("file.pixel", json!({"x": 0, "y": 0})).unwrap_or_else(|e| panic!("{cmd} {p}: {e}"));
@@ -1031,7 +1025,7 @@ mod tests {
     #[test]
     fn params_are_applied_and_replace_or_add() {
         let mut s = session();
-        s.execute("layer.layerStyle.stroke", json!({"size": 7, "position": "inside", "color": "#00ff00", "opacity": 50})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"size": 7, "position": "inside", "color": {"rgb": "#00ff00"}, "opacity": 50})).unwrap();
         match &effects(&s)[0] {
             Effect::Stroke(st) => {
                 assert_eq!(st.size, 7.0);
@@ -1052,7 +1046,7 @@ mod tests {
     #[test]
     fn clear_and_undo() {
         let mut s = session();
-        s.execute("layer.layerStyle.colorOverlay", json!({"color": "#ff0000"})).unwrap();
+        s.execute("layer.layerStyle.colorOverlay", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         s.execute("layer.layerStyle.clear", json!({})).unwrap();
         assert!(effects(&s).is_empty());
         s.execute("edit.undo", json!({})).unwrap();
@@ -1063,7 +1057,7 @@ mod tests {
     fn color_overlay_renders() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
-        s.execute("layer.layerStyle.colorOverlay", json!({"color": "#ff0000"})).unwrap();
+        s.execute("layer.layerStyle.colorOverlay", json!({"color": {"rgb": "#ff0000"}})).unwrap();
         let px: Vec<f32> = serde_json::from_value(s.execute("file.pixel", json!({"x": 3, "y": 3})).unwrap()).unwrap();
         assert!(px[0] > 0.99 && px[1] < 0.01, "{px:?}");
     }
@@ -1114,7 +1108,7 @@ mod tests {
                 "layer.layerStyle.replace",
                 json!({"effects": [
                     {"kind": "stroke", "fx": snapshot(&first), "params": {"opacity": 50}},
-                    {"kind": "stroke", "params": {"size": 2, "color": "#ffffff"}},
+                    {"kind": "stroke", "params": {"size": 2, "color": {"rgb": "#ffffff"}}},
                 ]}),
             )
             .unwrap();
@@ -1208,7 +1202,7 @@ mod tests {
         assert_eq!(r["params"]["size"], json!(3));
         s.execute(
             "layer.layerStyle.makeDefault",
-            json!({"kind": "stroke", "params": {"size": 9, "position": "inside", "blend": "Normal", "opacity": 100, "color": "#000000"}}),
+            json!({"kind": "stroke", "params": {"size": 9, "position": "inside", "blend": "Normal", "opacity": 100, "color": {"rgb": "#000000"}}}),
         )
         .unwrap();
         let r = s.execute("layer.layerStyle.defaultFor", json!({"kind": "stroke"})).unwrap();
@@ -1239,10 +1233,10 @@ mod tests {
         s.execute("file.new", json!({"width": 48, "height": 48})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("select.rect", json!({"x": 16, "y": 16, "width": 16, "height": 16})).unwrap();
-        s.execute("edit.fill", json!({"color": "#000000"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
-        s.execute("layer.layerStyle.stroke", json!({"size": 3, "color": "#000000", "position": "outside"})).unwrap();
-        s.execute("layer.layerStyle.stroke", json!({"size": 7, "color": "#ffffff", "position": "outside", "add": true})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"size": 3, "color": {"rgb": "#000000"}, "position": "outside"})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"size": 7, "color": {"rgb": "#ffffff"}, "position": "outside", "add": true})).unwrap();
         let px = |s: &mut Session, x: i32, y: i32| -> [f32; 4] {
             let mut v: Vec<f32> = serde_json::from_value(s.execute("file.pixel", json!({"x": x, "y": y})).unwrap()).unwrap();
             v.resize(4, 1.0);

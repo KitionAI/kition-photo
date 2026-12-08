@@ -21,25 +21,29 @@ fn layer(image: &PhotoDocument, id: &Value) -> Value {
 #[test]
 fn fill_layers_show_their_fill_and_bounds() {
     let mut image = PhotoDocument::create("fills.psd", 64, 48).unwrap();
-    let solid = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": "#336699" }))["layer"].clone();
+    let solid = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#336699"} }))["layer"].clone();
     let shown = layer(&image, &solid);
     assert_eq!(shown["fillContent"], "#336699", "{shown}");
     assert_eq!(shown["bounds"], json!([0, 0, 64, 48]), "a fill layer covers the canvas: {shown}");
 
-    let gradient =
-        run(&mut image, "layer.newFillLayer.gradient", json!({ "from": "#000000", "to": "#ffffff", "angle": 0, "style": "radial" }))["layer"].clone();
+    let gradient = run(
+        &mut image,
+        "layer.newFillLayer.gradient",
+        json!({ "from": {"rgb": "#000000"}, "to": {"rgb": "#ffffff"}, "angle": 0, "style": "radial" }),
+    )["layer"]
+        .clone();
     let shown = layer(&image, &gradient);
     let fill = &shown["fillContent"]["gradient"];
-    assert_eq!(fill["stops"], json!([[0.0, "#000000"], [1.0, "#ffffff"]]), "{shown}");
+    assert_eq!(fill["stops"], json!([[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#ffffff"}]]), "{shown}");
     assert_eq!(fill["style"], "radial", "{shown}");
 
     // Masked by the selection, or by a path as its vector mask: the bounds are the mask's.
     run(&mut image, "select.rect", json!({ "x": 8, "y": 4, "width": 20, "height": 10 }));
-    let masked = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": "#ff0000" }))["layer"].clone();
+    let masked = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#ff0000"} }))["layer"].clone();
     assert_eq!(layer(&image, &masked)["bounds"], json!([8, 4, 20, 10]));
     run(&mut image, "edit.deselectAll", json!({}));
     let path = json!({ "subpaths": [{ "knots": [[10, 20], [40, 20], [40, 30], [10, 30]] }] });
-    let shaped = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": "#00ff00", "path": path }))["layer"].clone();
+    let shaped = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#00ff00"}, "path": path }))["layer"].clone();
     assert_eq!(layer(&image, &shaped)["bounds"], json!([10, 20, 30, 10]));
 }
 
@@ -49,7 +53,7 @@ fn shape_layers_show_their_fill_and_stroke() {
     let made = run(
         &mut image,
         "shape.add",
-        json!({ "kind": "ellipse", "rect": [4, 4, 30, 20], "fill": "#ff0000", "stroke": { "width": 2, "color": "#0000ff" } }),
+        json!({ "kind": "ellipse", "rect": [4, 4, 30, 20], "fill": {"rgb": "#ff0000"}, "stroke": { "width": 2, "color": {"rgb": "#0000ff"} } }),
     );
     let shown = layer(&image, &made["layer"]);
     assert_eq!(shown["shape"]["fill"], "#ff0000", "{shown}");

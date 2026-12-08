@@ -18,7 +18,7 @@ fn image() -> (PhotoDocument, u64, u64) {
     let paint = doc.execute("layer.new.layer", json!({ "name": "Paint" })).unwrap()["layer"].as_u64().unwrap();
     for (x, y, color) in [(0, 0, "#d04020"), (80, 0, "#2060c0"), (0, 50, "#30a050"), (80, 50, "#e0c040")] {
         doc.execute("select.rect", json!({ "x": x, "y": y, "width": 80, "height": 50 })).unwrap();
-        doc.execute("edit.fill", json!({ "color": color })).unwrap();
+        doc.execute("edit.fill", json!({ "color": {"rgb": color} })).unwrap();
     }
     doc.execute("edit.deselectAll", json!({})).unwrap();
     let ink = doc.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap()["layer"].as_u64().unwrap();
@@ -60,7 +60,7 @@ fn live_matches_the_command(command: &str, params: Value, select_paint: bool) ->
             if command == "paint.historyBrush" {
                 // The History Brush paints back the state before this black stroke.
                 params["state"] = doc.inspect().unwrap()["historyIndex"].clone();
-                doc.execute("paint.stroke", json!({ "points": [[0, 25], [160, 75]], "size": 40, "color": "#000000" })).unwrap();
+                doc.execute("paint.stroke", json!({ "points": [[0, 25], [160, 75]], "size": 40, "color": {"rgb": "#000000"} })).unwrap();
             }
         }
     }
@@ -95,9 +95,9 @@ fn live_matches_the_command(command: &str, params: Value, select_paint: bool) ->
 fn a_live_brush_ends_as_paint_stroke() {
     // Soft, smoothed and scattered: the seed and the catch-up tail must reach the commit.
     for params in [
-        json!({ "size": 14, "color": "#ff0000" }),
-        json!({ "size": 20, "hardness": 0.2, "opacity": 0.6, "smoothing": 0.4, "color": "#0000ff" }),
-        json!({ "size": 16, "preset": "Spatter", "color": "#00aa00" }),
+        json!({ "size": 14, "color": {"rgb": "#ff0000"} }),
+        json!({ "size": 20, "hardness": 0.2, "opacity": 0.6, "smoothing": 0.4, "color": {"rgb": "#0000ff"} }),
+        json!({ "size": 16, "preset": "Spatter", "color": {"rgb": "#00aa00"} }),
     ] {
         assert!(live_matches_the_command("paint.stroke", params.clone(), false), "the brush's preview is its result: {params}");
     }
@@ -106,7 +106,7 @@ fn a_live_brush_ends_as_paint_stroke() {
 #[test]
 fn a_live_eraser_and_pencil_end_as_their_commands() {
     assert!(live_matches_the_command("paint.stroke", json!({ "size": 18, "erase": true }), true));
-    assert!(live_matches_the_command("paint.pencil", json!({ "size": 6, "color": "#112233" }), false));
+    assert!(live_matches_the_command("paint.pencil", json!({ "size": 6, "color": {"rgb": "#112233"} }), false));
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn cancelling_leaves_the_document_as_it_was() {
     let (mut doc, ..) = image();
     let before = pixels(&doc);
     let (revision, history, dirty) = (doc.revision(), steps(&doc), doc.dirty());
-    let answer = doc.stroke_begin("paint.stroke", json!({ "points": [FIRST], "size": 14, "color": "#ff0000" })).unwrap();
+    let answer = doc.stroke_begin("paint.stroke", json!({ "points": [FIRST], "size": 14, "color": {"rgb": "#ff0000"} })).unwrap();
     let stroke = u32::try_from(answer["stroke"].as_u64().unwrap()).unwrap();
     let damage = doc.stroke_push(stroke, &flat(&REST)).unwrap();
     assert!(damage[2] > damage[0] && damage[3] > damage[1], "{damage:?}");
@@ -182,7 +182,7 @@ fn hostile_input_is_an_error_and_never_a_panic() {
     assert_eq!(doc.stroke_cancel(1), [0; 4]);
     assert_eq!(pixels(&doc), before);
 
-    let answer = doc.stroke_begin("paint.stroke", json!({ "points": [FIRST], "size": 10, "color": "#000000" })).unwrap();
+    let answer = doc.stroke_begin("paint.stroke", json!({ "points": [FIRST], "size": 10, "color": {"rgb": "#000000"} })).unwrap();
     let stroke = u32::try_from(answer["stroke"].as_u64().unwrap()).unwrap();
     let shown = pixels(&doc);
     // Points: not triples, not numbers, off the range, too many at once; another stroke's number.
@@ -216,7 +216,7 @@ fn hostile_input_is_an_error_and_never_a_panic() {
 #[test]
 fn a_change_under_the_stroke_drops_its_preview() {
     let (mut doc, ..) = image();
-    let answer = doc.stroke_begin("paint.stroke", json!({ "points": [FIRST], "size": 14, "color": "#ff0000" })).unwrap();
+    let answer = doc.stroke_begin("paint.stroke", json!({ "points": [FIRST], "size": 14, "color": {"rgb": "#ff0000"} })).unwrap();
     let stroke = u32::try_from(answer["stroke"].as_u64().unwrap()).unwrap();
     doc.stroke_push(stroke, &flat(&REST)).unwrap();
     doc.execute("layer.new.layer", json!({ "name": "Other" })).unwrap();
@@ -294,17 +294,21 @@ fn commit_takes_the_preview(command: &str, params: Value, setup: impl Fn(&mut Ph
 #[test]
 fn the_commit_of_a_live_brush_or_pencil_takes_its_pixels() {
     let none = |_: &mut PhotoDocument, _: u64| {};
-    commit_takes_the_preview("paint.stroke", json!({ "size": 14, "color": "#ff0000" }), none);
-    commit_takes_the_preview("paint.stroke", json!({ "size": 20, "hardness": 0.2, "opacity": 0.6, "smoothing": 0.4, "color": "#0000ff" }), none);
-    commit_takes_the_preview("paint.stroke", json!({ "size": 16, "preset": "Spatter", "color": "#00aa00" }), none);
-    commit_takes_the_preview("paint.pencil", json!({ "size": 6, "color": "#112233" }), none);
+    commit_takes_the_preview("paint.stroke", json!({ "size": 14, "color": {"rgb": "#ff0000"} }), none);
+    commit_takes_the_preview(
+        "paint.stroke",
+        json!({ "size": 20, "hardness": 0.2, "opacity": 0.6, "smoothing": 0.4, "color": {"rgb": "#0000ff"} }),
+        none,
+    );
+    commit_takes_the_preview("paint.stroke", json!({ "size": 16, "preset": "Spatter", "color": {"rgb": "#00aa00"} }), none);
+    commit_takes_the_preview("paint.pencil", json!({ "size": 6, "color": {"rgb": "#112233"} }), none);
     // The Eraser on a layer with pixels, inside a selection.
     commit_takes_the_preview("paint.stroke", json!({ "size": 18, "erase": true }), |doc, paint| {
         doc.execute("layer.select", json!({ "layer": paint })).unwrap();
         doc.execute("select.rect", json!({ "x": 20, "y": 10, "width": 100, "height": 60 })).unwrap();
     });
     // On a layer mask (the mask target).
-    commit_takes_the_preview("paint.stroke", json!({ "size": 18, "color": "#000000", "target": "mask" }), |doc, paint| {
+    commit_takes_the_preview("paint.stroke", json!({ "size": 18, "color": {"rgb": "#000000"}, "target": "mask" }), |doc, paint| {
         doc.execute("layer.select", json!({ "layer": paint })).unwrap();
         doc.execute("layer.layerMask.revealAll", json!({})).unwrap();
     });
@@ -314,7 +318,7 @@ fn the_commit_of_a_live_brush_or_pencil_takes_its_pixels() {
 fn a_commit_unlike_its_stroke_paints_it_and_keeps_the_preview() {
     let (mut live, ..) = image();
     let (mut direct, ..) = image();
-    let params = json!({ "size": 14, "color": "#ff0000" });
+    let params = json!({ "size": 14, "color": {"rgb": "#ff0000"} });
     let mut begin = params.clone();
     begin["points"] = json!([FIRST]);
     let answer = live.stroke_begin("paint.stroke", begin).unwrap();
@@ -322,8 +326,8 @@ fn a_commit_unlike_its_stroke_paints_it_and_keeps_the_preview() {
     live.stroke_push(stroke, &flat(&REST)).unwrap();
     // One point fewer than the stroke drew, and another colour: painted as any command.
     for run in [
-        json!({ "size": 14, "color": "#ff0000", "points": [FIRST, REST[0]], "seed": answer["seed"] }),
-        json!({ "size": 14, "color": "#00ff00", "points": all_points(), "seed": answer["seed"] }),
+        json!({ "size": 14, "color": {"rgb": "#ff0000"}, "points": [FIRST, REST[0]], "seed": answer["seed"] }),
+        json!({ "size": 14, "color": {"rgb": "#00ff00"}, "points": all_points(), "seed": answer["seed"] }),
     ] {
         let adopted = kition_photo_engine::brush_cmds::adopted_strokes();
         live.execute("paint.stroke", run.clone()).unwrap();

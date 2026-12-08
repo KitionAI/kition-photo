@@ -85,9 +85,9 @@ mod tests {
         s.execute("file.new", json!({"width": 32, "height": 32})).unwrap();
         let bg = s.active().unwrap().doc.layers[0].id.0;
         let a = s.execute("layer.new.layer", json!({"name": "a"})).unwrap()["layer"].as_u64().unwrap();
-        s.execute("edit.fill", json!({"contents": "color", "color": "#ff0000"})).unwrap();
+        s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#ff0000"}})).unwrap();
         s.execute("layer.layerStyle.dropShadow", json!({"layer": a})).unwrap();
-        s.execute("layer.layerStyle.colorOverlay", json!({"layer": a, "color": "#0000ff"})).unwrap();
+        s.execute("layer.layerStyle.colorOverlay", json!({"layer": a, "color": {"rgb": "#0000ff"}})).unwrap();
         (s, a, bg)
     }
 

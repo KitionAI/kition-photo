@@ -106,10 +106,12 @@ pub struct Light {
     /// Spot: where the light points (fractions of the bounds).
     pub target_x: f32,
     pub target_y: f32,
-    /// Infinite: direction the light comes from (degrees, 0 = right, counter-clockwise) and elevation.
+    /// Infinite: direction the light comes from (degrees, 0 = right, counter-clockwise: the
+    /// command takes it clockwise and turns it, `filters::ccw`) and elevation.
     pub angle: f32,
     pub elevation: f32,
-    /// Linear RGB 0–1.
+    /// Linear RGB 0–1; a `kdm.Color` where a command takes or reads it.
+    #[serde(with = "kition_photo_color::rgb3")]
     pub color: [f32; 3],
     /// −100…100 (negative lights darken).
     pub intensity: f32,

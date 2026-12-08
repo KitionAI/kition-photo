@@ -75,39 +75,20 @@ pub fn style_name(s: GradientStyle) -> &'static str {
     }
 }
 
-/// A stop colour: `"#rrggbb"`, `"#rrggbbaa"`, `[r, g, b, a?]` (0..1), `"foreground"` or
-/// `"background"`.
+/// A stop colour: a `kdm.Color` object, `"foreground"` or `"background"`.
 fn parse_color(v: &Value, fg: [f32; 4], bg: [f32; 4]) -> Option<Color> {
     let c = match v {
         Value::String(s) if s == "foreground" => fg,
         Value::String(s) if s == "background" => bg,
-        Value::String(s) => {
-            let h = s.trim_start_matches('#');
-            let b = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|v| f32::from(v) / 255.0);
-            match h.len() {
-                6 => [b(0)?, b(2)?, b(4)?, 1.0],
-                8 => [b(0)?, b(2)?, b(4)?, b(6)?],
-                _ => return None,
-            }
-        }
-        Value::Array(a) if (3..=4).contains(&a.len()) => {
-            let f = |i: usize| a.get(i).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite());
-            [f(0)?, f(1)?, f(2)?, if a.len() == 4 { f(3)? } else { 1.0 }]
-        }
+        Value::Object(_) => return serde_json::from_value::<Color>(v.clone()).ok(),
         _ => return None,
     };
-    let c = c.map(|v| v.clamp(0.0, 1.0));
     Some(Color::rgba(c[0], c[1], c[2], c[3]))
 }
 
-fn hex(c: &Color) -> String {
-    let rgb = c.to_rgb();
-    let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    if c.alpha >= 1.0 {
-        format!("#{:02x}{:02x}{:02x}", q(rgb[0]), q(rgb[1]), q(rgb[2]))
-    } else {
-        format!("#{:02x}{:02x}{:02x}{:02x}", q(rgb[0]), q(rgb[1]), q(rgb[2]), q(c.alpha))
-    }
+/// A stop colour as the readout gives it: the `kdm.Color` a stop takes back.
+fn hex(c: &Color) -> Value {
+    crate::color_arg::json(c)
 }
 
 /// The gradient a `gradient.fill.add` uses: a preset (`"gradient"`), explicit `"stops"`,
@@ -570,7 +551,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient (Live)",
             menu: &[],
             shortcut: None,
-            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","gradient":preset name?,"stops":[[t,"#rrggbb"|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]? (default: the current gradient),"reverse":bool=false,"dither":bool=true,"opacity":0..100=100,"mode":"normal|multiply|…"="normal"} → {"layer":id}; a Gradient Fill layer above the active layer, masked by the selection"##,
+            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]? (default: the current gradient),"reverse":bool=false,"dither":bool=true,"opacity":0..100=100,"mode":"normal|multiply|…"="normal"} → {"layer":id}; a Gradient Fill layer above the active layer, masked by the selection"##,
             enabled: has_doc,
             run: create,
             journal: true,
@@ -580,7 +561,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Gradient Fill",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?,"from":[x,y]?,"to":[x,y]?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"scale":%?,"offset":[x%,y%]?,"reverse":bool?,"dither":bool?,"align":bool?,"stops":[[t,"#rrggbb"|"#rrggbbaa"|[r,g,b,a]|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]?,"midpoints":[0.05..0.95 per segment]?} → the gradient (see gradient.fill.get)"##,
+            params: r##"{"layer":id?,"from":[x,y]?,"to":[x,y]?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"scale":%?,"offset":[x%,y%]?,"reverse":bool?,"dither":bool?,"align":bool?,"stops":[[t,object|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]?,"midpoints":[0.05..0.95 per segment]?} → the gradient (see gradient.fill.get)"##,
             enabled: has_gradient_fill,
             run: set,
             journal: true,
@@ -590,7 +571,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Gradient Stop",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?,"action":"add|move|delete|color|opacity|midpoint","kind":"color|opacity"="color","index":stop (midpoint: segment) number,"location":0..1 (midpoint: of the segment),"color":"#rrggbb"|[r,g,b,a]|"foreground"|"background" (add: default the colour there),"opacity":0..100} → the gradient"##,
+            params: r##"{"layer":id?,"action":"add|move|delete|color|opacity|midpoint","kind":"color|opacity"="color","index":stop (midpoint: segment) number,"location":0..1 (midpoint: of the segment),"color":object|"foreground"|"background" (add: default the colour there),"opacity":0..100} → the gradient"##,
             enabled: has_gradient_fill,
             run: stop,
             journal: true,
@@ -600,7 +581,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient Fill Settings",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?} → {"style","angle","scale":%,"offset":[%,%],"reverse","dither","align","from":[x,y],"to":[x,y],"stops":[[t,"#hex"]],"transparency":[[t,%]],"midpoints":[…]}"##,
+            params: r##"{"layer":id?} → {"style","angle","scale":%,"offset":[%,%],"reverse","dither","align","from":[x,y],"to":[x,y],"stops":[[t,object]],"transparency":[[t,%]],"midpoints":[…]}"##,
             enabled: has_gradient_fill,
             run: get,
             journal: false,

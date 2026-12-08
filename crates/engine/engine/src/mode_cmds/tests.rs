@@ -49,7 +49,7 @@ fn rotate_arbitrary_grows_canvas_and_keeps_background() {
         let mut s = session(40, 20, depth, "rgb");
         s.execute("layer.new.layer", json!({})).unwrap();
         paint(&mut s, |x, y| if (15..25).contains(&x) && (5..15).contains(&y) { [1.0, 0.0, 0.0, 1.0] } else { [0.0; 4] });
-        s.execute("tool.setColors", json!({"background": "#00ff00"})).unwrap();
+        s.execute("tool.setColors", json!({"background": {"rgb": "#00ff00"}})).unwrap();
         let r = s.execute("image.rotation.arbitrary", json!({"angle": 90, "direction": "cw"})).unwrap();
         assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(20), Some(40)));
         let d = doc(&s);
@@ -184,13 +184,13 @@ fn color_table_presets_and_entries() {
     // Replace entry 0: pixels of index 0 change colour.
     let px0 = doc(&s).layers[0].surface().unwrap().rgba(0, 0);
     let i0 = before.nearest([px0[0], px0[1], px0[2]]);
-    s.execute("image.mode.colorTable", json!({"entries": {i0.to_string(): "#ff00ff"}})).unwrap();
+    s.execute("image.mode.colorTable", json!({"entries": {i0.to_string(): {"rgb": "#ff00ff"}}})).unwrap();
     assert_eq!(doc(&s).layers[0].surface().unwrap().rgba(0, 0), [1.0, 0.0, 1.0, 1.0]);
     s.execute("image.mode.colorTable", json!({"table": "blackBody"})).unwrap();
     assert_eq!(doc(&s).color_table.as_ref().unwrap().colors.len(), 256);
     s.execute("image.mode.colorTable", json!({"transparent": 0})).unwrap();
     assert!(s.execute("image.mode.colorTable", json!({"table": "nope"})).is_err());
-    assert!(s.execute("image.mode.colorTable", json!({"entries": {"999": "#000000"}})).is_err());
+    assert!(s.execute("image.mode.colorTable", json!({"entries": {"999": {"rgb": "#000000"}}})).is_err());
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn duotone_inks_and_display() {
     let r = s
         .execute(
             "image.mode.duotone",
-            json!({"type": "duotone", "inks": [{"name": "Black"}, {"name": "Orange", "color": "#ff8000", "curve": [[0, 0], [100, 80]]}]}),
+            json!({"type": "duotone", "inks": [{"name": "Black"}, {"name": "Orange", "color": {"rgb": "#ff8000"}, "curve": [[0, 0], [100, 80]]}]}),
         )
         .unwrap();
     assert_eq!(r["inks"], json!(["Black", "Orange"]));

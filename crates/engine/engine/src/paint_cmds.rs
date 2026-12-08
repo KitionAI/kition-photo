@@ -15,18 +15,7 @@ fn b(p: &Value, k: &str, d: bool) -> bool {
 }
 fn color(v: Option<&Value>, d: [f32; 4]) -> [f32; 4] {
     match v {
-        Some(Value::Array(a)) if a.len() >= 3 => {
-            let c: Vec<f32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-            [c[0], c[1], c[2], c.get(3).copied().unwrap_or(1.0)]
-        }
-        Some(Value::String(h)) => {
-            let h = h.trim_start_matches('#');
-            let c = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|v| f32::from(v) / 255.0);
-            match (c(0), c(2), c(4)) {
-                (Some(r), Some(g), Some(b)) => [r, g, b, c(6).unwrap_or(1.0)],
-                _ => d,
-            }
-        }
+        Some(v @ Value::Object(_)) => serde_json::from_value::<kition_photo_color::Color>(v.clone()).map_or(d, |c| crate::color_arg::rgba(&c)),
         _ => d,
     }
 }
@@ -136,7 +125,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Paint Bucket",
             menu: &[],
             shortcut: None,
-            params: r##"{"x":px,"y":px,"tolerance":0..255=32,"contiguous":bool=true,"antiAlias":bool=true,"sampleAllLayers":bool=false,"contents":"foreground|pattern"="foreground","color":"#rrggbb"=foreground,"pattern":id|name (contents=pattern),"scale":%=100,"angle":deg,"opacity":1..100=100,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
+            params: r##"{"x":px,"y":px,"tolerance":0..255=32,"contiguous":bool=true,"antiAlias":bool=true,"sampleAllLayers":bool=false,"contents":"foreground|pattern"="foreground","color":object=foreground,"pattern":id|name (contents=pattern),"scale":%=100,"angle":deg,"opacity":1..100=100,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
             enabled: crate::commands::has_paintable,
             run: bucket,
             journal: true,
@@ -146,7 +135,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient",
             menu: &[],
             shortcut: None,
-            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","colors":["#rrggbb",…]? (evenly spaced),"gradient":preset name?,"stops":[[t,"#rrggbb"|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]? (default: the current gradient, see gradient.presets.select),"reverse":bool=false,"dither":bool=true,"opacity":1..100=100,"mode":"normal|multiply|…"="normal","target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
+            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","colors":[object,…]? (evenly spaced),"gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]? (default: the current gradient, see gradient.presets.select),"reverse":bool=false,"dither":bool=true,"opacity":1..100=100,"mode":"normal|multiply|…"="normal","target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
             enabled: crate::commands::has_paintable,
             run: gradient,
             journal: true,
@@ -190,7 +179,7 @@ mod tests {
             for all in [None, Some(false), Some(true)] {
                 let (mut s, bottom) = bucket_layers(depth);
                 let before = s.active().unwrap().doc.layer(bottom).unwrap().clone();
-                let mut p = json!({"x": 2, "y": 2, "color": "#ff0000", "antiAlias": false, "tolerance": 0});
+                let mut p = json!({"x": 2, "y": 2, "color": {"rgb": "#ff0000"}, "antiAlias": false, "tolerance": 0});
                 if let Some(all) = all {
                     p["sampleAllLayers"] = json!(all);
                 }
@@ -225,7 +214,8 @@ mod tests {
         })
         .unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
-        s.execute("paint.bucket", json!({"x": 2, "y": 2, "color": "#ff0000", "antiAlias": false, "tolerance": 0, "sampleAllLayers": true})).unwrap();
+        s.execute("paint.bucket", json!({"x": 2, "y": 2, "color": {"rgb": "#ff0000"}, "antiAlias": false, "tolerance": 0, "sampleAllLayers": true}))
+            .unwrap();
         assert_eq!(px(&s, 4, 5), vec![1.0, 0.0, 0.0, 1.0], "hidden wall does not bound the fill");
         assert_eq!(px(&s, 8, 5), vec![1.0, 0.0, 0.0, 1.0]);
         assert_eq!(px(&s, 15, 5), vec![0.0; 4], "visible wall still bounds the fill");
@@ -244,7 +234,7 @@ mod tests {
             let selection = s.active().unwrap().doc.selection.clone();
             s.execute(
                 "paint.bucket",
-                json!({"x": 2, "y": 5, "color": "#ff0000", "antiAlias": false, "tolerance": 0, "opacity": 50, "sampleAllLayers": true}),
+                json!({"x": 2, "y": 5, "color": {"rgb": "#ff0000"}, "antiAlias": false, "tolerance": 0, "opacity": 50, "sampleAllLayers": true}),
             )
             .unwrap();
             let (feathered, full) = (px(&s, 2, 5), px(&s, 6, 5));
@@ -294,7 +284,7 @@ mod tests {
                     }
                     _ => panic!("expected a grayscale target"),
                 }
-                let p = json!({"x": 2, "y": 2, "color": "#000000", "antiAlias": false, "tolerance": 0, "target": target, "sampleAllLayers": all});
+                let p = json!({"x": 2, "y": 2, "color": {"rgb": "#000000"}, "antiAlias": false, "tolerance": 0, "target": target, "sampleAllLayers": all});
                 s.edit("target wall", |doc, active| {
                     let area = doc.bounds();
                     let (surf, _) = crate::channel_cmds::target_surface(doc, *active, &p).unwrap();
@@ -326,10 +316,11 @@ mod tests {
             Ok(())
         })
         .unwrap();
-        s.execute("paint.bucket", json!({"x": 2, "y": 2, "color": "#ff0000", "antiAlias": false})).unwrap();
+        s.execute("paint.bucket", json!({"x": 2, "y": 2, "color": {"rgb": "#ff0000"}, "antiAlias": false})).unwrap();
         assert_eq!(px(&s, 5, 5), vec![1.0, 0.0, 0.0, 1.0]);
         assert_eq!(px(&s, 15, 5), vec![1.0, 1.0, 1.0, 1.0]);
-        s.execute("paint.bucket", json!({"x": 2, "y": 2, "color": "#0000ff", "contiguous": false, "antiAlias": false, "tolerance": 0})).unwrap();
+        s.execute("paint.bucket", json!({"x": 2, "y": 2, "color": {"rgb": "#0000ff"}, "contiguous": false, "antiAlias": false, "tolerance": 0}))
+            .unwrap();
         assert_eq!(px(&s, 5, 5), vec![0.0, 0.0, 1.0, 1.0]);
     }
 
@@ -359,12 +350,13 @@ mod tests {
     #[test]
     fn gradient_tool_with_selection_and_reverse() {
         let mut s = session();
-        s.execute("paint.gradient", json!({"from": [0, 0], "to": [20, 0], "colors": ["#000000", "#ffffff"]})).unwrap();
+        s.execute("paint.gradient", json!({"from": [0, 0], "to": [20, 0], "colors": [{"rgb": "#000000"}, {"rgb": "#ffffff"}]})).unwrap();
         assert!(px(&s, 0, 5)[0] < 0.05 && px(&s, 19, 5)[0] > 0.95);
-        s.execute("paint.gradient", json!({"from": [0, 0], "to": [20, 0], "colors": ["#000000", "#ffffff"], "reverse": true})).unwrap();
+        s.execute("paint.gradient", json!({"from": [0, 0], "to": [20, 0], "colors": [{"rgb": "#000000"}, {"rgb": "#ffffff"}], "reverse": true}))
+            .unwrap();
         assert!(px(&s, 0, 5)[0] > 0.95);
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 5, "height": 10})).unwrap();
-        s.execute("paint.gradient", json!({"from": [0, 0], "to": [0, 10], "colors": ["#ff0000"]})).unwrap();
+        s.execute("paint.gradient", json!({"from": [0, 0], "to": [0, 10], "colors": [{"rgb": "#ff0000"}]})).unwrap();
         assert_eq!(px(&s, 2, 5)[..3], [1.0, 0.0, 0.0]);
         assert!(px(&s, 10, 5)[1] > 0.4, "outside the selection untouched");
         assert!(s.execute("paint.gradient", json!({"from": [0, 0]})).is_err());

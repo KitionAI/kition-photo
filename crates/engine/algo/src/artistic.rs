@@ -169,11 +169,11 @@ pub struct GalleryEffect {
     pub filter: GalleryFilter,
     #[serde(default)]
     pub values: BTreeMap<String, f32>,
-    #[serde(default = "black")]
+    #[serde(default = "black", with = "kition_photo_color::rgba")]
     pub foreground: [f32; 4],
-    #[serde(default = "white")]
+    #[serde(default = "white", with = "kition_photo_color::rgba")]
     pub background: [f32; 4],
-    #[serde(default = "neon")]
+    #[serde(default = "neon", with = "kition_photo_color::rgba")]
     pub color: [f32; 4],
 }
 

@@ -1,6 +1,7 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
 import { BLEND_MODES as LAYER_BLEND_MODES } from '../tools/options.ts'
 import { shownAngle, storedAngle } from '../angles.ts'
+import { hexOf, toEngine } from '../engineColor.ts'
 
 /**
  * A command's parameters as the generic dialog's fields: a slider for a
@@ -112,6 +113,8 @@ export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode):
     if (key === 'mode' || key === 'blend' || key === 'blending') return { key, kind: 'choice', options: BLEND_MODES, initial: typeof node.default === 'string' && BLEND_MODES.includes(node.default) ? node.default : 'normal' }
     return { key, kind: 'text', initial: typeof node.default === 'string' ? node.default : '' }
   }
+  // A colour (`kdm.Color`, an object in the schema) shows as a colour field; it sends the object.
+  if ((node.type === 'json' || node.type === 'object') && /colou?r$/i.test(key)) return { key, kind: 'color', initial: hexOf(node.default) ?? '#000000' }
   // Arrays, objects, JSON and either-or values keep the engine's defaults.
   return null
 }
@@ -193,7 +196,8 @@ export function paramsOf(fields: readonly ParamField[], values: ParamValues): Re
     const value = values[field.key]
     if (value === null || value === undefined) continue
     if (field.kind === 'text' && value === '') continue
-    out[field.key] = (field.kind === 'slider' || field.kind === 'number') && field.counterClockwise && typeof value === 'number' ? storedAngle(value) : value
+    if (field.kind === 'color' && typeof value === 'string') out[field.key] = toEngine(value)
+    else out[field.key] = (field.kind === 'slider' || field.kind === 'number') && field.counterClockwise && typeof value === 'number' ? storedAngle(value) : value
   }
   return out
 }

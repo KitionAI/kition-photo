@@ -13,19 +13,10 @@ use serde_json::{Map, Value, json};
 use crate::commands::CommandSpec;
 use crate::{EngineError, Result, Session};
 
-/// Straight RGBA colour from `[r, g, b(, a)]` (0–1) or `#rrggbb`.
+/// Straight RGBA colour from a `kdm.Color` object.
 fn colour(v: Option<&Value>) -> Option<[f32; 4]> {
-    match v? {
-        Value::Array(a) if a.len() >= 3 => {
-            let c = |j: usize, d: f32| a.get(j).and_then(Value::as_f64).map_or(d, |v| v as f32);
-            Some([c(0, 0.0), c(1, 0.0), c(2, 0.0), c(3, 1.0)])
-        }
-        Value::String(h) if h.len() == 7 && h.starts_with('#') => {
-            let ch = |j: usize| h.get(j..j + 2).and_then(|s| u8::from_str_radix(s, 16).ok()).map_or(0.0, |v| v as f32 / 255.0);
-            Some([ch(1), ch(3), ch(5), 1.0])
-        }
-        _ => None,
-    }
+    let v = v?;
+    v.is_object().then(|| serde_json::from_value::<kition_photo_color::Color>(v.clone()).ok().map(|c| crate::color_arg::rgba(&c))).flatten()
 }
 
 /// One effect from its params object (`fallback` supplies colours not given per effect).

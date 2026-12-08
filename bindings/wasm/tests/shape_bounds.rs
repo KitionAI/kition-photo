@@ -18,7 +18,7 @@ fn bounds_of(image: &PhotoDocument, layer: &Value) -> Value {
 
 fn shape(kind: &str, colour: &str) -> (PhotoDocument, Value, Value) {
     let mut image = PhotoDocument::create("shapes.psd", 1400, 1000).unwrap();
-    let mut params = json!({ "kind": kind, "rect": [200, 300, 600, 600], "fill": colour });
+    let mut params = json!({ "kind": kind, "rect": [200, 300, 600, 600], "fill": {"rgb": colour} });
     if kind == "roundedRect" {
         params["radii"] = json!(40);
     }

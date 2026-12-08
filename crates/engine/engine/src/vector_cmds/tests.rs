@@ -75,10 +75,10 @@ fn shape_create_fill_stroke_and_composite() {
     let r = s
         .execute(
             "shape.add",
-            json!({"kind": "rect", "rect": [20, 20, 60, 60], "fill": "#ff0000", "stroke": {"width": 4, "color": "#0000ff", "align": "outside"}}),
+            json!({"kind": "rect", "rect": [20, 20, 60, 60], "fill": {"rgb": "#ff0000"}, "stroke": {"width": 4, "color": {"rgb": "#0000ff"}, "align": "outside"}}),
         )
         .unwrap();
-    assert_eq!(r["fill"], "#ff0000");
+    assert_eq!(r["fill"], json!({"rgb": "#FF0000"}));
     assert_eq!(r["stroke"]["align"], "outside");
     assert_eq!(r["bounds"], json!([16, 16, 68, 68]));
     let f = kition_photo_compose::flatten(doc(&s));
@@ -116,7 +116,7 @@ fn shape_edit_live_params_and_undo() {
     let r = s
         .execute(
             "shape.edit",
-            json!({"layer": id, "stroke": {"cap": "round", "dashes": [2, 1]}, "fill": {"gradient": {"stops": [[0, "#000000"], [1, "#ffffff"]], "angle": 0}}}),
+            json!({"layer": id, "stroke": {"cap": "round", "dashes": [2, 1]}, "fill": {"gradient": {"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "angle": 0}}}),
         )
         .unwrap();
     assert_eq!(r["stroke"]["width"], 3.0);
@@ -130,7 +130,7 @@ fn shape_edit_live_params_and_undo() {
     assert!(shape(&s, id).stroke.is_some());
     // Editing a non-shape layer fails.
     let bg = doc(&s).layers[0].id.0;
-    assert!(s.execute("shape.edit", json!({"layer": bg, "fill": "#000000"})).is_err());
+    assert!(s.execute("shape.edit", json!({"layer": bg, "fill": {"rgb": "#000000"}})).is_err());
 }
 
 #[test]
@@ -250,8 +250,8 @@ fn selection_to_work_path_roundtrip_iou() {
         s.execute("path.toSelection", json!({"name": "src"})).unwrap();
     }
     // Selection → shape layer.
-    let r = s.execute("select.convertToShape", json!({"fill": "#00ff00"})).unwrap();
-    assert_eq!(r["fill"], "#00ff00");
+    let r = s.execute("select.convertToShape", json!({"fill": {"rgb": "#00ff00"}})).unwrap();
+    assert_eq!(r["fill"], json!({"rgb": "#00FF00"}));
     assert_eq!(r["path"]["subpaths"].as_array().unwrap().len(), 3);
 }
 
@@ -260,14 +260,14 @@ fn fill_and_stroke_path_on_pixel_layer() {
     let mut s = session(100, 100, 16);
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("path.set", json!({"path": {"subpaths": [{"knots": [[10, 10], [60, 10], [60, 60], [10, 60]]}]}})).unwrap();
-    s.execute("path.fill", json!({"color": "#ff0000", "opacity": 50})).unwrap();
+    s.execute("path.fill", json!({"color": {"rgb": "#ff0000"}, "opacity": 50})).unwrap();
     let d = doc(&s);
     let l = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap();
     let px = l.surface().unwrap().rgba(30, 30);
     assert!((px[0] - 1.0).abs() < 1e-3 && (px[3] - 0.5).abs() < 0.01, "{px:?}");
     assert_eq!(l.surface().unwrap().rgba(80, 80)[3], 0.0);
     // Stroke with a hard 4 px pencil along the square outline.
-    s.execute("path.stroke", json!({"tool": "pencil", "size": 4, "color": "#0000ff", "opacity": 100})).unwrap();
+    s.execute("path.stroke", json!({"tool": "pencil", "size": 4, "color": {"rgb": "#0000ff"}, "opacity": 100})).unwrap();
     let d = doc(&s);
     let surf = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
     assert!(surf.rgba(10, 35)[2] > 0.9);
@@ -328,15 +328,16 @@ fn copy_and_paste_shape_fill_and_stroke() {
     assert!(!s.is_enabled("path.style.pasteFill"));
     assert!(s.execute("path.style.copyFill", json!({})).is_err());
     assert!(s.execute("path.style.pasteFill", json!({})).is_err());
-    let source = s.execute("shape.add", json!({"kind":"rect","rect":[10,10,20,20],"fill":"#ff0000","stroke":{"width":3,"color":"#0000ff"}})).unwrap()
-        ["layer"]
+    let source = s
+        .execute("shape.add", json!({"kind":"rect","rect":[10,10,20,20],"fill":{"rgb": "#ff0000"},"stroke":{"width":3,"color":{"rgb": "#0000ff"}}}))
+        .unwrap()["layer"]
         .as_u64()
         .unwrap();
     assert!(s.is_enabled("path.style.copyFill"));
     assert!(s.is_enabled("path.style.copyStroke"));
     s.execute("path.style.copyFill", json!({})).unwrap();
     s.execute("path.style.copyStroke", json!({})).unwrap();
-    let target = s.execute("shape.add", json!({"kind":"rect","rect":[40,40,20,20],"fill":"#00ff00"})).unwrap()["layer"].as_u64().unwrap();
+    let target = s.execute("shape.add", json!({"kind":"rect","rect":[40,40,20,20],"fill":{"rgb": "#00ff00"}})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.is_enabled("path.style.pasteFill"));
     assert!(s.is_enabled("path.style.pasteStroke"));
     s.execute("path.style.pasteFill", json!({})).unwrap();
@@ -362,8 +363,8 @@ fn path_fill_handles_extreme_coordinates_and_feather() {
         }),
     )
     .unwrap();
-    s.execute("path.fill", json!({"name": "P", "color": "#ff0000"})).unwrap();
-    s.execute("path.fill", json!({"name": "P", "color": "#ff0000", "feather": 1_073_741_824.0})).unwrap();
+    s.execute("path.fill", json!({"name": "P", "color": {"rgb": "#ff0000"}})).unwrap();
+    s.execute("path.fill", json!({"name": "P", "color": {"rgb": "#ff0000"}, "feather": 1_073_741_824.0})).unwrap();
 
     let layer = doc(&s).layer(s.active().unwrap().active_layer.unwrap()).unwrap();
     assert_eq!(layer.surface().unwrap().tile_count(), 1);
@@ -392,7 +393,7 @@ fn rasterizing_a_vector_mask_keeps_what_the_masks_show() {
             s.execute("layer.new.layer", json!({})).unwrap();
             let id = s.active().unwrap().active_layer.unwrap();
             s.execute("path.set", json!({"name": "all", "path": {"subpaths": [{"knots": [[0, 0], [64, 0], [64, 64], [0, 64]]}]}})).unwrap();
-            s.execute("path.fill", json!({"name": "all", "color": "#000000"})).unwrap();
+            s.execute("path.fill", json!({"name": "all", "color": {"rgb": "#000000"}})).unwrap();
             if let Some((feather, density)) = pm {
                 s.execute("select.rect", json!({"x": 0, "y": 0, "width": 40, "height": 64})).unwrap();
                 s.execute("layer.layerMask.revealSelection", json!({})).unwrap();
@@ -435,7 +436,7 @@ fn vector_mask_commands_and_compositing() {
     let id = s.active().unwrap().active_layer.unwrap().0;
     // Fill the layer black via a full-canvas path fill (works regardless of edit.fill).
     s.execute("path.set", json!({"name": "all", "path": {"subpaths": [{"knots": [[0, 0], [100, 0], [100, 100], [0, 100]]}]}})).unwrap();
-    s.execute("path.fill", json!({"name": "all", "color": "#000000"})).unwrap();
+    s.execute("path.fill", json!({"name": "all", "color": {"rgb": "#000000"}})).unwrap();
     // Reveal All: nothing hidden.
     s.execute("layer.vectorMask.revealAll", json!({})).unwrap();
     let f = kition_photo_compose::flatten(doc(&s));

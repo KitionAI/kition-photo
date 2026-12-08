@@ -120,7 +120,7 @@ fn sketch_filters_record_and_use_the_current_colours() {
     s.tools.foreground = [1.0, 0.0, 0.0, 1.0];
     s.tools.background = [0.0, 0.0, 1.0, 1.0];
     let r = s.execute("filter.gallery.stamp", json!({})).unwrap();
-    assert_eq!(r["filter"]["effects"][0]["foreground"], json!([1.0, 0.0, 0.0, 1.0]));
+    assert_eq!(r["filter"]["effects"][0]["foreground"], json!({"rgb": "#FF0000"}));
     // Stamp is two-tone: every pixel is (close to) red or blue.
     let px = pixels(&s);
     assert!(px.chunks(4).all(|c| c[1] < 0.05), "no green in a red/blue stamp");

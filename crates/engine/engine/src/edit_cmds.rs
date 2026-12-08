@@ -641,7 +641,7 @@ mod tests {
             assert!(!s.is_enabled("file.newFromClipboard") && !s.is_enabled("edit.paste"), "nothing copied yet");
             assert!(s.execute("file.newFromClipboard", json!({})).is_err());
             s.execute("file.new", json!({"width": 100, "height": 100, "depth": depth})).unwrap();
-            s.execute("edit.fill", json!({"color": "#ff0000"})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
             s.execute("select.rect", json!({"x": 10, "y": 20, "width": 30, "height": 15})).unwrap();
             s.execute("edit.copy", json!({})).unwrap();
             // With a document open: a second document, sized to the copy, its pixels at the origin.
@@ -720,7 +720,7 @@ mod tests {
         s.execute("file.new", json!({"width": 40, "height": 40, "depth": depth})).unwrap();
         let src = LayerId(s.execute("layer.new.layer", json!({"name": "src"})).unwrap()["layer"].as_u64().unwrap());
         s.execute("select.rect", json!({"x": 5, "y": 5, "width": 10, "height": 10})).unwrap();
-        s.execute("edit.fill", json!({"color": "#3366cc"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#3366cc"}})).unwrap();
         s.execute("edit.copy", json!({})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         let m = LayerId(s.execute("layer.new.layer", json!({"name": "m"})).unwrap()["layer"].as_u64().unwrap());
@@ -880,7 +880,11 @@ mod tests {
         // whole layer gave: the colour, with the selection's coverage as alpha.
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 40, "height": 30, "depth": depth, "background": "#336699"})).unwrap();
+            s.execute(
+                "file.new",
+                json!({"width": 40, "height": 30, "depth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#336699"}}),
+            )
+            .unwrap();
             s.edit("partial selection", |doc, _| {
                 let mut m = kition_photo_raster::Surface::new(PixelFormat::GRAY8);
                 m.fill_rect(Rect::new(5, 5, 15, 15), &[1.0]);

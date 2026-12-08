@@ -183,15 +183,19 @@ mod tests {
     /// all over, hidden). The Blue layer is active.
     fn session(depth: u32) -> (Session, LayerId, LayerId, LayerId) {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 64, "height": 64, "depth": depth, "background": "#ff0000"})).unwrap();
+        s.execute(
+            "file.new",
+            json!({"width": 64, "height": 64, "depth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#ff0000"}}),
+        )
+        .unwrap();
         let bg = s.active().unwrap().doc.layers[0].id;
         s.execute("layer.new.layer", json!({"name": "Hidden"})).unwrap();
-        s.execute("edit.fill", json!({"color": "#00ff00"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#00ff00"}})).unwrap();
         let hidden = s.active().unwrap().active_layer.unwrap();
         s.execute("layer.setProps", json!({"layer": hidden.0, "visible": false})).unwrap();
         s.execute("layer.new.layer", json!({"name": "Blue"})).unwrap();
         s.execute("select.rect", json!({"x": 16, "y": 16, "width": 32, "height": 32})).unwrap();
-        s.execute("edit.fill", json!({"color": "#0000ff"})).unwrap();
+        s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         let blue = s.active().unwrap().active_layer.unwrap();
         (s, bg, hidden, blue)
@@ -303,7 +307,7 @@ mod tests {
         s.execute("layer.setProps", json!({"layer": blue.0, "visible": true})).unwrap();
         // A fill layer below is not a pixel layer.
         s.execute("layer.select", json!({"layer": hidden.0})).unwrap();
-        s.execute("layer.newFillLayer.solidColor", json!({"color": "#ffffff"})).unwrap();
+        s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#ffffff"}})).unwrap();
         s.execute("layer.select", json!({"layer": blue.0})).unwrap();
         assert!(s.execute("layer.stampDown", json!({})).is_err());
         assert!(s.active().unwrap().revision > rev);

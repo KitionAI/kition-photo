@@ -35,14 +35,8 @@ pub(crate) fn sample_type(depth: u64) -> Option<SampleType> {
 
 /// A saved Background Color must not follow later changes to the toolbox colour.
 pub(crate) fn background_color(p: &Value, fallback: [f32; 4], cmd: &str) -> Result<[f32; 4]> {
-    let c: [f32; 3] = match p.get("backgroundColor") {
-        Some(v) => serde_json::from_value(v.clone()).map_err(|_| bad(cmd, "`backgroundColor` must be [r,g,b] in 0..1"))?,
-        None => [fallback[0], fallback[1], fallback[2]],
-    };
-    if !c.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)) {
-        return Err(bad(cmd, "`backgroundColor` must be [r,g,b] in 0..1"));
-    }
-    Ok([c[0], c[1], c[2], 1.0])
+    let [r, g, b, _] = crate::color_arg::rgba_or(cmd, p, "backgroundColor", fallback)?;
+    Ok([r, g, b, 1.0])
 }
 
 /// Validate creation before dispatch can commit a floating selection or add a document.
@@ -62,11 +56,9 @@ pub(crate) fn validate_new_params(s: &Session, p: &Value) -> Result<()> {
             "mode" => (value.as_str().and_then(color_mode).is_some(), "rgb, gray, grayscale, cmyk or lab".into()),
             "depth" => (value.as_u64().and_then(sample_type).is_some(), "8, 16 or 32".into()),
             "background" => (
-                value.as_str().is_some_and(|v| {
-                    matches!(v, "white" | "black" | "transparent" | "backgroundColor")
-                        || (v.strip_prefix('#').unwrap_or(v).bytes().all(|b| b.is_ascii_hexdigit()) && crate::commands::parse_hex(v).is_some())
-                }),
-                "white, black, transparent, backgroundColor or a valid hex colour".into(),
+                value.as_str().is_some_and(|v| matches!(v, "white" | "black" | "transparent" | "backgroundColor"))
+                    || (value.is_object() && crate::color_arg::parse(cmd, "background", value).is_ok()),
+                format!("white, black, transparent, backgroundColor or {}", crate::color_arg::HOW),
             ),
             "backgroundColor" => {
                 background_color(p, s.tools.background, cmd)?;
@@ -93,8 +85,11 @@ pub struct DocumentSettings {
     pub resolution: f32,
     pub mode: String,
     pub depth: u8,
-    pub background: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `white`, `black`, `transparent`, `backgroundColor` (the colour in `backgroundColor`), or a
+    /// `kdm.Color` object.
+    pub background: Value,
+    /// A `kdm.Color` in the preset and in `file.new`'s parameters.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "kition_photo_color::rgb3_option")]
     pub background_color: Option<[f32; 3]>,
     /// Display units only; width/height are always pixels and resolution is always ppi.
     pub unit: String,
@@ -112,9 +107,8 @@ impl DocumentSettings {
         if color_mode(&self.mode).is_none() || sample_type(self.depth.into()).is_none() {
             return Err("Use RGB, Grayscale, CMYK or Lab at 8, 16 or 32 bits".into());
         }
-        if !matches!(self.background.as_str(), "white" | "black" | "transparent" | "backgroundColor")
-            && crate::commands::parse_hex(&self.background).is_none()
-        {
+        let word = self.background.as_str().is_some_and(|v| matches!(v, "white" | "black" | "transparent" | "backgroundColor"));
+        if !word && !(self.background.is_object() && serde_json::from_value::<kition_photo_color::Color>(self.background.clone()).is_ok()) {
             return Err("Unknown background choice or invalid colour".into());
         }
         if self.background == "backgroundColor" && self.background_color.is_none() {
@@ -152,7 +146,7 @@ impl DocumentSettings {
         }
         if fields.get("background").and_then(Value::as_str) == Some("backgroundColor") {
             let c = background_color(&Value::Object(fields.clone()), s.tools.background, cmd)?;
-            fields.insert("backgroundColor".into(), json!([c[0], c[1], c[2]]));
+            fields.insert("backgroundColor".into(), crate::color_arg::json_rgba(c));
         }
         let settings: Self = serde_json::from_value(Value::Object(fields)).map_err(|e| bad(cmd, format!("invalid settings: {e}")))?;
         settings.validate().map_err(|e| bad(cmd, e))?;
@@ -164,7 +158,7 @@ impl DocumentSettings {
         let mut p = json!({"width":self.width,"height":self.height,"resolution":self.resolution,
             "mode":self.mode,"depth":self.depth,"background":self.background});
         if let Some(c) = self.background_color {
-            p["backgroundColor"] = json!(c);
+            p["backgroundColor"] = crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0]);
         }
         p
     }
@@ -263,7 +257,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Save Document Preset",
             menu: &[],
             shortcut: None,
-            params: r##"{"name":str (trimmed, ASCII case-insensitive unique, 1..255 characters),"settings":{"width":px,"height":px,"resolution":ppi=72,"mode":"rgb|gray|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|transparent|backgroundColor|#rrggbb"="white","backgroundColor":[r,g,b]?,"unit":"px|in|cm|mm|pt|pica"="px","resolutionUnit":"in|cm"="in"}}"##,
+            params: r##"{"name":str (trimmed, ASCII case-insensitive unique, 1..255 characters),"settings":{"width":px,"height":px,"resolution":ppi=72,"mode":"rgb|gray|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|transparent|backgroundColor"|object="white","backgroundColor":object?,"unit":"px|in|cm|mm|pt|pica"="px","resolutionUnit":"in|cm"="in"}}"##,
             enabled: always,
             run: save,
             journal: true,
@@ -287,7 +281,7 @@ mod tests {
 
     fn settings() -> Value {
         json!({"width":16,"height":24,"resolution":254.5,"mode":"lab","depth":16,
-            "background":"backgroundColor","backgroundColor":[0.125,0.375,0.625],"unit":"mm","resolutionUnit":"cm"})
+            "background":"backgroundColor","backgroundColor":{"rgbFloat": [0.125, 0.375, 0.625]},"unit":"mm","resolutionUnit":"cm"})
     }
 
     fn saved(s: &mut Session, name: &str, settings: Value) -> Value {
@@ -334,11 +328,11 @@ mod tests {
     #[test]
     fn background_choice_and_captured_colour_are_independent_of_the_toolbox() {
         for (background, expected) in [
-            ("white", [1.0, 1.0, 1.0, 1.0]),
-            ("black", [0.0, 0.0, 0.0, 1.0]),
-            ("transparent", [0.0; 4]),
-            ("#ff0000", [1.0, 0.0, 0.0, 1.0]),
-            ("backgroundColor", [0.125, 0.375, 0.625, 1.0]),
+            (json!("white"), [1.0, 1.0, 1.0, 1.0]),
+            (json!("black"), [0.0, 0.0, 0.0, 1.0]),
+            (json!("transparent"), [0.0; 4]),
+            (json!({"rgb": "#ff0000"}), [1.0, 0.0, 0.0, 1.0]),
+            (json!("backgroundColor"), [0.125, 0.375, 0.625, 1.0]),
         ] {
             let mut s = Session::new();
             s.tools.background = [0.125, 0.375, 0.625, 1.0];

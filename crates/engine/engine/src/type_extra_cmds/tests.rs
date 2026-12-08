@@ -7,7 +7,7 @@ fn session(depth: u32) -> Session {
 }
 
 fn text_layer(s: &mut Session, text: &str) -> LayerId {
-    let r = s.execute("text.add", json!({"x": 20, "y": 70, "text": text, "size": 36, "color": "#000000"})).unwrap();
+    let r = s.execute("text.add", json!({"x": 20, "y": 70, "text": text, "size": 36, "color": {"rgb": "#000000"}})).unwrap();
     LayerId(r["layer"].as_u64().unwrap())
 }
 
@@ -86,7 +86,11 @@ fn vertical_orientation_params_match_horizontal() {
 #[test]
 fn vertical_orientation_renders_columns_inside_the_canvas() {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 1000, "height": 600, "background": "#fff8e7", "name": "flyer"})).unwrap();
+    s.execute(
+        "file.new",
+        json!({"width": 1000, "height": 600, "background": "backgroundColor", "backgroundColor": {"rgb": "#fff8e7"}, "name": "flyer"}),
+    )
+    .unwrap();
     // The issue's repro (its font may be missing here: fallback fonts then cover the text).
     let r = s
         .execute("text.add", json!({"x": 900, "y": 30, "text": "縦書きテスト", "size": 40, "font": "Noto Sans CJK JP", "name": "vertical"}))

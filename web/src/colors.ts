@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { rgbToHex, useKitStore } from '@kition/sdk/editor'
+import { useKitStore } from '@kition/sdk/editor'
+import { hexOf, toEngine } from './engineColor'
 
 /** A query as the editor's `query` runs it: a command answered as JSON, null when refused or failed. */
 type Query = <R>(id: string, params?: Record<string, unknown>) => Promise<R | null>
@@ -29,11 +30,11 @@ const validColors = (raw: unknown): PhotoColors | undefined => {
 const validLibrary = (raw: unknown) => (typeof raw === 'string' && raw.length > 0 ? raw : undefined)
 const same = (a: PhotoColors, b: PhotoColors) => a.foreground === b.foreground && a.background === b.background
 
-/** `#rrggbb` from the engine's colour (`[r, g, b, a]`, 0 to 1), or null for anything else. */
-function hexOfEngine(value: unknown): string | null {
-  if (!Array.isArray(value) || value.length < 3 || !value.slice(0, 3).every((channel) => typeof channel === 'number' && Number.isFinite(channel))) return null
-  return rgbToHex(value.slice(0, 3).map((channel: number) => channel * 255) as [number, number, number])
-}
+/** `#rrggbb` from the engine's colour (a `kdm.Color`), or null for anything else. */
+const hexOfEngine = hexOf
+
+/** `tool.setColors`' parameters for `#rrggbb` colours: each a colour object. */
+const engineColors = (colors: Partial<PhotoColors>) => Object.fromEntries(Object.entries(colors).map(([key, hex]) => [key, toEngine(hex as string)]))
 
 /** Whether this page has said its swatches stay with it (said once). */
 let saidLocal = false
@@ -63,7 +64,7 @@ export function usePhotoColors(doc: unknown, revision: number, query: Query, say
     onExternal: (next) => {
       writes.current += 1
       shown.current = next
-      void query('tool.setColors', { ...next })
+      void query('tool.setColors', engineColors(next))
     },
   })
   shown.current = colors
@@ -109,7 +110,7 @@ export function usePhotoColors(doc: unknown, revision: number, query: Query, say
     library.current = null
     void (async () => {
       writes.current += 1
-      await query('tool.setColors', { ...shown.current })
+      await query('tool.setColors', engineColors(shown.current))
       const data = storedLibraryNow.current
       if (data) await takeSwatches(data)
       else await readSwatches()
@@ -133,7 +134,7 @@ export function usePhotoColors(doc: unknown, revision: number, query: Query, say
       writes.current += 1
       shown.current = { ...shown.current, ...patch }
       store(shown.current)
-      void query('tool.setColors', patch)
+      void query('tool.setColors', engineColors(patch))
     },
     [query, store],
   )

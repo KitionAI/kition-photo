@@ -304,7 +304,7 @@ mod tests {
     fn sky_without_sky_changes_nothing() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 40, "height": 40})).unwrap();
-        s.execute("edit.fill", json!({"color": "#504020"})).ok();
+        s.execute("edit.fill", json!({"color": {"rgb": "#504020"}})).ok();
         let r = s.execute("select.sky", json!({})).unwrap();
         assert_eq!(r["changed"], json!(false));
         assert!(s.active().unwrap().doc.selection.is_none());
