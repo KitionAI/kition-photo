@@ -322,7 +322,7 @@ fn describe(id: &str) -> &'static str {
             "Wraps (active pixel layer, inside the selection if any) around a sphere, bulging (`amount` > 0) or hollowing (< 0); `mode` limits it to one axis."
         }
         "filter.distort.wave" => {
-            "Displaces (active pixel layer, inside the selection if any) with summed waves: `generators` count, wavelength and amplitude ranges in px, `type` sine/triangle/square; `undefinedAreas` wrap or repeat edge pixels."
+            "Displaces (active pixel layer, inside the selection if any) with summed waves: `generators` count, wavelength and amplitude ranges in px, `kind` sine/triangle/square; `undefinedAreas` wrap or repeat edge pixels."
         }
         "filter.distort.ripple" => {
             "Adds water-like ripples (active pixel layer, inside the selection if any): `amount` −999–999 is the ripples' strength (not a share; negative turns them the other way), `size` small/medium/large."
@@ -358,7 +358,7 @@ fn describe(id: &str) -> &'static str {
             "Overlays four offset copies, giving a shaken, doubled look (active pixel layer, inside the selection if any); no settings."
         }
         "filter.pixelate.mezzotint" => {
-            "Converts (active pixel layer, inside the selection if any) into a random pattern of dots, lines or strokes (`type`) at full saturation; `seed` fixes it."
+            "Converts (active pixel layer, inside the selection if any) into a random pattern of dots, lines or strokes (`kind`) at full saturation; `seed` fixes it."
         }
         "filter.pixelate.pointillize" => {
             "Paints (active pixel layer, inside the selection if any) as random colored dots of about `cellSize` px (3–300) on the `background` color."
@@ -367,7 +367,7 @@ fn describe(id: &str) -> &'static str {
             "Scatters pixels randomly to soften focus (active pixel layer, inside the selection if any); `mode` normal, darkenOnly, lightenOnly or anisotropic."
         }
         "filter.stylize.extrude" => {
-            "Pushes (active pixel layer, inside the selection if any) out as 3D blocks or pyramids (`type`) of `size` px and `depth` 1–255, random or brightness-based."
+            "Pushes (active pixel layer, inside the selection if any) out as 3D blocks or pyramids (`kind`) of `size` px and `depth` 1–255, random or brightness-based."
         }
         "filter.stylize.oilPaint" => {
             "Restyles (active pixel layer, inside the selection if any) as brush strokes: `stylization` and `scale` set stroke length and size, `cleanliness` smoothness, `bristleDetail`, and optional lighting at `angle` with `shine`."
@@ -630,7 +630,7 @@ fn describe(id: &str) -> &'static str {
         "shape.rasterize" => "Converts shape layer `layer` (else the active one) into pixels.",
         "path.list" => "Lists the document's saved paths, the work path, the clipping path and the active layer's path.",
         "path.info" => "Answers path `name` (the work path, a saved path, or `layer` for the active shape or vector mask) as subpaths of knots.",
-        "path.set" => "Replaces path `name` with `path` (subpaths of knots), or combines it in with `op` (combine, subtract, intersect, exclude).",
+        "path.set" => "Replaces path `name` with `path` (subpaths of knots), or combines it in with `operation` (combine, subtract, intersect, exclude).",
         "path.delete" => "Deletes path `name` (default the work path).",
         "path.transform" => "Moves, scales, rotates or skews path `name` (or a shape layer's path) by `matrix` or translate/scale/rotate values.",
         "path.clippingPath.set" => {
@@ -688,7 +688,7 @@ fn describe(id: &str) -> &'static str {
             "Selects areas like the Quick Selection brush: grows from brush `points` of `size` px to similar color and texture; `mode` replaces, adds to, subtracts from or intersects the current selection."
         }
         "select.object" => {
-            "Selects the main object inside the rectangle `rect` [x,y,w,h] by segmentation; `mode` replaces, adds to, subtracts from or intersects the current selection."
+            "Selects the main object inside `area` {x, y, width, height} by segmentation; `mode` replaces, adds to, subtracts from or intersects the current selection."
         }
         "select.subject" => "Selects the main subject of the image automatically.",
         "select.edgeRefine" => {
@@ -1367,7 +1367,7 @@ fn describe(id: &str) -> &'static str {
             "Turns the layer effects of `layer` (the active layer by default) into pixel layers of their own, one per effect (below the layer, or clipped above it), and removes them from the layer; answers {layers} (how many were made)."
         }
         "layer.layerStyle.scaleEffects" => {
-            "Scales the sizes and distances of every layer effect on `layer` (the active layer by default) by `scale` percent (1–1000), as Layer › Layer Style › Scale Effects; the effects' colours and angles stay."
+            "Scales the sizes and distances of every layer effect on `layer` (the active layer by default) by `scale`, a ratio (0.01–10, 2 doubles them), as Layer › Layer Style › Scale Effects; the effects' colours and angles stay."
         }
         "layer.layerStyle.transferEffects" => {
             "Moves the layer effects of layer `from` to layer `to` (dragging fx in the Layers panel); all of them by default, replacing `to`'s style, or only the one at index `effect`, replacing `to`'s effect of that kind; with `copy` they stay on `from` too."
@@ -1400,7 +1400,7 @@ fn describe(id: &str) -> &'static str {
         "brush.texturePattern" => "Gives the current brush a Texture of pattern `pattern` at `scale` %, or turns it off (`enabled`).",
         "edit.transform.warp" => "Warps the active layer with a preset style (`bend`, distortion) or a custom `mesh`/`grid` of control points.",
         "layer.objectLayers.warp" => {
-            "The Layer › Object Layers › Warp command (changes the document); takes `layer`, `rect`, `style`, `bend`, `horizontalDistortion`, `verticalDistortion`, `orientation`."
+            "The Layer › Object Layers › Warp command (changes the document); takes `layer`, `frame`, `style`, `bend`, `horizontalDistortion`, `verticalDistortion`, `orientation`."
         }
         "edit.transform.splitWarpCrosswise" => "Splits a custom warp grid both ways at `at`, adding control points; answers the updated warp.",
         "edit.transform.splitWarpHorizontally" => "Splits a custom warp grid with a horizontal line at `at`; answers the updated warp.",
@@ -1554,7 +1554,7 @@ fn describe(id: &str) -> &'static str {
         "style.presets.reset" => "Restores the default style presets, or adds them with `append`.",
         "shape.presets.list" => "Answers the custom shape preset library by group.",
         "shape.presets.place" => {
-            "Adds custom shape `preset` as a new shape layer in `rect` (default centered, half the canvas) with `fill` and `stroke`, or adds it to an existing shape."
+            "Adds custom shape `preset` as a new shape layer in `frame` {x, y, width, height} (default centered, half the canvas) with `fill` and `stroke`, or adds it to an existing shape."
         }
         "shape.presets.new" => "Saves a path (work path, saved path, shape layer or path string) as custom shape preset `name`.",
         "shape.presets.edit" => {
