@@ -57,7 +57,7 @@ fn gradient_builtins_and_listing() {
     assert_eq!(names[0], "Basics");
     assert!(names.contains(&"Blues") && names.contains(&"Grays"));
     assert_eq!(v["current"]["name"], "Foreground to Background");
-    assert_eq!(groups[0]["presets"][1]["transparency"][1], json!([1.0, 0.0]));
+    assert_eq!(groups[0]["presets"][1]["opacityStops"][1], json!([1.0, 0.0]));
 }
 
 #[test]
@@ -116,8 +116,8 @@ fn preset_stop_edits_the_current_gradient() {
     let px = layer_px(&s, 0, 10);
     assert!(px[2] > 0.9 && px[0] < 0.1, "{px:?}");
     // Opacity stops materialize the two opaque ends on first edit.
-    let v = s.execute("gradient.presets.stop", json!({"action": "add", "kind": "opacity", "location": 0.5, "opacity": 40})).unwrap();
-    assert_eq!(v["current"]["transparency"], json!([[0.0, 100.0], [0.5, 40.0], [1.0, 100.0]]), "{v}");
+    let v = s.execute("gradient.presets.stop", json!({"action": "add", "kind": "opacity", "location": 0.5, "opacity": 0.4})).unwrap();
+    assert_eq!(v["current"]["opacityStops"], json!([[0.0, 1.0], [0.5, 0.4], [1.0, 1.0]]), "{v}");
     s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0]})).unwrap();
     // Paint on a fresh layer: the background already holds opaque paint to composite onto.
     s.execute("layer.new.layer", json!({})).unwrap();
@@ -141,7 +141,7 @@ fn preset_stop_survives_a_complex_many_stop_ramp() {
     s.execute("gradient.presets.select", json!({"stops": [[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#ffffff"}]]})).unwrap();
     for (i, c) in ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff"].iter().enumerate() {
         let t = (i + 1) as f64 / 6.0;
-        s.execute("gradient.presets.stop", json!({"action": "add", "location": t, "color": c})).unwrap();
+        s.execute("gradient.presets.stop", json!({"action": "add", "location": t, "color": {"rgb": c}})).unwrap();
     }
     let v = s.execute("gradient.presets.list", json!({})).unwrap();
     assert_eq!(v["current"]["stops"].as_array().unwrap().len(), 7, "{v}");
@@ -188,7 +188,7 @@ fn preset_stop_opacity_hole_moves_and_normalizes() {
     // Deleting it returns the gradient to fully opaque, stored as no opacity stops at all.
     s.execute("gradient.presets.stop", json!({"action": "delete", "kind": "opacity", "index": 1})).unwrap();
     let v = s.execute("gradient.presets.list", json!({})).unwrap();
-    assert_eq!(v["current"]["transparency"], json!([]), "{v}");
+    assert_eq!(v["current"]["opacityStops"], json!([]), "{v}");
 }
 
 /// The edited current gradient saves as a preset, and re-selecting it paints the same pixels.
@@ -205,22 +205,22 @@ fn edited_preset_saves_and_roundtrips() {
     assert!(px[0] > 0.9 && px[1] < 0.1, "{px:?}");
 }
 
-/// Explicit `transparency` stops apply with `colors`, a `gradient` preset, explicit
+/// Explicit `opacityStops` apply with `colors`, a `gradient` preset, explicit
 /// `stops` and the current gradient alike.
 #[test]
-fn paint_gradient_honours_explicit_transparency_stops() {
-    let transparency = json!([[0, 65], [1, 0]]);
+fn paint_gradient_honours_explicit_opacity_stops() {
+    let opacity_stops = json!([[0, 0.65], [1, 0]]);
     for depth in [8, 16, 32] {
         for extra in [
-            json!({"colors": ["#07111d", "#07111d"]}),
+            json!({"colors": [{"rgb": "#07111d"}, {"rgb": "#07111d"}]}),
             json!({"gradient": "Black, White"}),
-            json!({"gradient": "Foreground to Transparent", "transparency": [[0, 65], [0.5, 65], [1, 0]]}),
+            json!({"gradient": "Foreground to Transparent", "opacityStops": [[0, 0.65], [0.5, 0.65], [1, 0]]}),
             json!({"stops": [[0, {"rgb": "#07111d"}], [1, {"rgb": "#07111d"}]]}),
             json!({}),
         ] {
             let mut s = Session::new();
             s.execute("file.new", json!({"width": 16, "height": 16, "depth": depth, "background": "transparent"})).unwrap();
-            let mut p = json!({"from": [0, 0], "to": [0, 15], "transparency": transparency});
+            let mut p = json!({"from": [0, 0], "to": [0, 15], "opacityStops": opacity_stops});
             for (k, v) in extra.as_object().unwrap() {
                 p[k] = v.clone();
             }
@@ -233,11 +233,15 @@ fn paint_gradient_honours_explicit_transparency_stops() {
     // `colors` keeps its colour; a malformed stop list is an error, not a silent opaque fill.
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 16, "height": 16, "background": "transparent"})).unwrap();
-    s.execute("paint.gradient", json!({"from": [0, 0], "to": [0, 15], "colors": ["#07111d", "#07111d"], "transparency": transparency})).unwrap();
+    s.execute(
+        "paint.gradient",
+        json!({"from": [0, 0], "to": [0, 15], "colors": [{"rgb": "#07111d"}, {"rgb": "#07111d"}], "opacityStops": opacity_stops}),
+    )
+    .unwrap();
     let top = layer_px(&s, 8, 0);
     assert!((top[2] - 29.0 / 255.0).abs() < 0.01, "{top:?}");
-    for bad in [json!("65"), json!([[0]]), json!([[0, "a"]])] {
-        assert!(s.execute("paint.gradient", json!({"from": [0, 0], "to": [0, 15], "colors": ["#000000"], "transparency": bad})).is_err());
+    for bad in [json!("0.65"), json!([[0]]), json!([[0, "a"]])] {
+        assert!(s.execute("paint.gradient", json!({"from": [0, 0], "to": [0, 15], "colors": [{"rgb": "#000000"}], "opacityStops": bad})).is_err());
     }
 }
 

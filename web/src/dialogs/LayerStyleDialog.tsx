@@ -121,7 +121,7 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
       }
       case 'gradient': {
         const gradient = effectGradient(entry)
-        const draft = fromEngine({ stops: gradient.stops.map((stop) => [stop.at, stop.color]), transparency: gradient.opacity.map((stop) => [stop.at, stop.opacity]) })
+        const draft = fromEngine({ stops: gradient.stops.map((stop) => [stop.at, stop.color]), opacityStops: gradient.opacity.map((stop) => [stop.at, storedRatio(stop.opacity)]) })
         const index = selected.kind === 'blending' ? -1 : selected.index
         const apply = (next: typeof draft) => {
           const baked = bakeMidpoints(next, '#000000', '#ffffff')
@@ -130,7 +130,7 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
               stateNow.current,
               index,
               baked.stops.map(([at, color]) => ({ at, color: typeof color === 'string' ? color : (hexOf(color) ?? '#000000') })),
-              baked.transparency.map(([at, opacity]) => ({ at, opacity })),
+              baked.opacityStops.map(([at, opacity]) => ({ at, opacity: shownPercent(opacity) })),
             ),
           )
         }

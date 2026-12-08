@@ -135,11 +135,11 @@ impl GradientPreset {
                 StopColor::Rgb(c) => json!([t, crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0])]),
             })
             .collect();
-        let opacity: Vec<Value> = self.opacity.iter().map(|(t, a)| json!([t, (a * 100.0).round()])).collect();
-        json!({"name": self.name, "stops": stops, "transparency": opacity})
+        let opacity: Vec<Value> = self.opacity.iter().map(|(t, a)| json!([t, kition_photo_color::short(*a)])).collect();
+        json!({"name": self.name, "stops": stops, "opacityStops": opacity})
     }
 
-    /// Parse `{"stops":[[t, colour|"foreground"|"background"],…],"transparency":[[t,0..100],…]}`
+    /// Parse `{"stops":[[t, colour|"foreground"|"background"],…],"opacityStops":[[t,0..1],…]}`
     /// (a colour is a `kdm.Color` object; a stop without its location is spaced evenly).
     pub fn from_params(name: &str, p: &Value, cmd: &str) -> Result<Self> {
         let arr = p.get("stops").and_then(Value::as_array).ok_or_else(|| bad(cmd, "missing `stops`"))?;
@@ -161,13 +161,13 @@ impl GradientPreset {
             return Err(bad(cmd, "a gradient needs at least 2 colour stops"));
         }
         stops.sort_by(|a, b| a.0.total_cmp(&b.0));
-        GradientPreset { name: name.into(), stops, opacity: Vec::new() }.with_transparency(p, cmd)
+        GradientPreset { name: name.into(), stops, opacity: Vec::new() }.with_opacity_stops(p, cmd)
     }
 
-    /// This gradient with its transparency stops replaced by explicit `"transparency"` stops,
-    /// when `p` has them (see [`transparency_param`]).
-    pub fn with_transparency(mut self, p: &Value, cmd: &str) -> Result<Self> {
-        if let Some(opacity) = transparency_param(p, cmd)? {
+    /// This gradient with its opacity stops replaced by explicit `"opacityStops"`, when `p` has
+    /// them (see [`opacity_stops_param`]).
+    pub fn with_opacity_stops(mut self, p: &Value, cmd: &str) -> Result<Self> {
+        if let Some(opacity) = opacity_stops_param(p, cmd)? {
             self.opacity = opacity;
         }
         Ok(self)
@@ -202,20 +202,23 @@ pub fn apply_opacity(cs: Stops, opacity: &[(f32, f32)]) -> Stops {
         .collect()
 }
 
-/// Explicit `"transparency":[[location 0..1, opacity 0..100], …]` as sorted `(location,
-/// opacity 0..1)` stops (`[]` = opaque); `None` when `p` has none.
-pub fn transparency_param(p: &Value, cmd: &str) -> Result<Option<Vec<(f32, f32)>>> {
-    let Some(v) = p.get("transparency") else { return Ok(None) };
-    let arr = v.as_array().ok_or_else(|| bad(cmd, "`transparency` is [[location, opacity %], …]"))?;
+/// Explicit `"opacityStops":[[location 0..1, opacity 0..1], …]` as sorted `(location, opacity)`
+/// stops (`[]` = opaque); `None` when `p` has none.
+pub fn opacity_stops_param(p: &Value, cmd: &str) -> Result<Option<Vec<(f32, f32)>>> {
+    let Some(v) = p.get("opacityStops") else { return Ok(None) };
+    let arr = v.as_array().ok_or_else(|| bad(cmd, format!("`opacityStops` is [[location 0..1, opacity 0..1], …], got {v}")))?;
     if arr.len() > 1024 {
         return Err(bad(cmd, "too many opacity stops (max 1024)"));
     }
     let mut stops = Vec::with_capacity(arr.len());
     for s in arr {
-        let pair = s.as_array().filter(|a| a.len() == 2).ok_or_else(|| bad(cmd, "an opacity stop is [location 0..1, opacity 0..100]"))?;
+        let pair = s
+            .as_array()
+            .filter(|a| a.len() == 2)
+            .ok_or_else(|| bad(cmd, format!("an `opacityStops` stop is [location 0..1, opacity 0..1], got {s}")))?;
         let f = |i: usize| pair.get(i).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite());
         let (Some(t), Some(o)) = (f(0), f(1)) else { return Err(bad(cmd, "opacity stops are numbers")) };
-        stops.push((t.clamp(0.0, 1.0), (o / 100.0).clamp(0.0, 1.0)));
+        stops.push((t.clamp(0.0, 1.0), o.clamp(0.0, 1.0)));
     }
     stops.sort_by(|a, b| a.0.total_cmp(&b.0));
     Ok(Some(stops))
@@ -366,7 +369,7 @@ const CMD_SELECT: &str = "gradient.presets.select";
 pub const STOP: &str = "gradient.presets.stop";
 
 /// Gradient for the Gradient tool: `"gradient": preset name`, else explicit `"stops"`, else the
-/// current gradient (Gradients panel selection); explicit `"transparency"` stops replace its
+/// current gradient (Gradients panel selection); explicit `"opacityStops"` replace its
 /// own. `None` when the caller gave `colors` (the legacy evenly spaced form `paint.gradient`
 /// handles itself).
 pub fn tool_stops(s: &Session, p: &Value) -> Result<Option<Stops>> {
@@ -376,11 +379,11 @@ pub fn tool_stops(s: &Session, p: &Value) -> Result<Option<Stops>> {
     }
     let g = if let Some(name) = str_param(p, "gradient") {
         let (gi, ii) = find(&s.presets.gradients, name, None).ok_or_else(|| bad(CMD, format!("no gradient preset \"{name}\"")))?;
-        s.presets.gradients[gi].items[ii].clone().with_transparency(p, CMD)?
+        s.presets.gradients[gi].items[ii].clone().with_opacity_stops(p, CMD)?
     } else if p.get("stops").is_some() {
         GradientPreset::from_params("Custom", p, CMD)?
     } else {
-        s.presets.gradient.clone().with_transparency(p, CMD)?
+        s.presets.gradient.clone().with_opacity_stops(p, CMD)?
     };
     Ok(Some(g.resolve(s.tools.foreground, s.tools.background)))
 }
@@ -481,12 +484,11 @@ pub fn apply_preset_stop(g: &GradientPreset, p: &Value, fg: [f32; 4], bg: [f32; 
     };
     let ramp = g.resolve(fg, bg);
     if opacity_kind {
-        // Opacity stops: an empty list means "opaque" (two 100 % stops when first edited).
+        // Opacity stops: an empty list means "opaque" (two opaque stops when first edited).
         let mut os = if out.opacity.is_empty() { vec![(0.0, 1.0), (1.0, 1.0)] } else { out.opacity.clone() };
         os.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let opacity = || {
-            p.get("opacity").and_then(Value::as_f64).map(|v| (v as f32 / 100.0).clamp(0.0, 1.0)).ok_or_else(|| bad(cmd, "missing `opacity` (0..100)"))
-        };
+        let opacity =
+            || p.get("opacity").and_then(Value::as_f64).map(|v| (v as f32).clamp(0.0, 1.0)).ok_or_else(|| bad(cmd, "missing `opacity` (0..1)"));
         match action {
             "add" => {
                 let t = location()?;
@@ -580,7 +582,7 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     let g = preset_param(s, p, CMD)?;
     let stops = g.doc_stops(s.tools.foreground, s.tools.background);
     let angle = p.get("angle").and_then(Value::as_f64).unwrap_or(-90.0) as f32;
-    let scale = (p.get("scale").and_then(Value::as_f64).unwrap_or(100.0) as f32 / 100.0).clamp(0.1, 1.5);
+    let scale = (p.get("scale").and_then(Value::as_f64).unwrap_or(1.0) as f32).clamp(0.1, 1.5);
     let style = crate::layer_style::gradient_style(p.get("style").and_then(Value::as_str).unwrap_or("linear"));
     let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
     let id = s.edit("New Gradient Fill Layer", |doc, active| {
@@ -631,7 +633,7 @@ pub(crate) fn unique_group<T>(groups: &[Group<T>], base: &str) -> String {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    let stops = r##""stops":[[t 0..1,object|"foreground"|"background"],…],"transparency":[[t,opacity 0..100],…]?"##;
+    let stops = r##""stops":[[t 0..1,object|"foreground"|"background"],…],"opacityStops":[[t 0..1,opacity 0..1],…]?"##;
     let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
     vec![
         CommandSpec {
@@ -639,7 +641,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient Presets",
             menu: &[],
             shortcut: None,
-            params: "{} → {groups:[{name,presets:[{name,stops,transparency}]}],current}",
+            params: "{} → {groups:[{name,presets:[{name,stops,opacityStops}]}],current}",
             enabled: always,
             run: list,
             journal: false,
@@ -661,7 +663,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Gradient Stop",
             menu: &[],
             shortcut: None,
-            params: r##"{"action":"add|move|delete|color|opacity","kind":"color|opacity"="color","index":stop number,"location":0..1,"color":object|"foreground"|"background" (add: default the colour there),"opacity":0..100} → {"current"}. Edits the Gradient tool's current gradient (no layer, midpoints stay centred)."##,
+            params: r##"{"action":"add|move|delete|color|opacity","kind":"color|opacity"="color","index":stop number,"location":0..1,"color":object|"foreground"|"background" (add: default the colour there),"opacity":0..1} → {"current"}. Edits the Gradient tool's current gradient (no layer, midpoints stay centred)."##,
             enabled: always,
             run: stop,
             journal: true,
@@ -672,7 +674,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: leak(format!(
-                r##"{{"preset":name?=current|{stops},"angle":deg=-90,"style":"linear|radial|angle|reflected|diamond"="linear","scale":10..150=100,"reverse":bool}} → {{layer}}"##
+                r##"{{"preset":name?=current|{stops},"angle":deg=-90,"style":"linear|radial|angle|reflected|diamond"="linear","scale":0.1..1.5=1,"reverse":bool}} → {{layer}}"##
             )),
             enabled: super::has_doc,
             run: apply,

@@ -598,7 +598,7 @@ fn describe(id: &str) -> &'static str {
             "Adds, moves, deletes or recolors one color or opacity stop (`kind`, `index`, `location` 0–1) of gradient fill layer `layer`, or moves a midpoint."
         }
         "gradient.fill.get" => {
-            "Answers the settings of gradient fill layer `layer`: style, angle, scale, offset, endpoints, color stops, transparency stops and midpoints."
+            "Answers the settings of gradient fill layer `layer`: style, angle, scale and offset (ratios), endpoints, color stops, opacity stops (`opacityStops`) and midpoints."
         }
         "layer.fill.setSolidColor" => {
             "Changes the color of a solid-color fill layer `layer` (else the active one) to `color` (hex, rgba array or color object)."
@@ -1515,7 +1515,7 @@ fn describe(id: &str) -> &'static str {
         "view.thirtyTwoBitPreviewOptions" => {
             "Sets how a 32-bit document is shown on screen: `method` exposure-and-gamma or highlight compression; view only."
         }
-        "gradient.presets.list" => "Answers the gradient preset library by group (stops and transparency) and the current gradient.",
+        "gradient.presets.list" => "Answers the gradient preset library by group (colour stops and opacity stops) and the current gradient.",
         "gradient.presets.select" => {
             "Makes gradient preset `preset` (or custom `stops`) current for the Gradient tool and new fills; can also change a selected gradient fill layer."
         }
@@ -1950,7 +1950,7 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"profile":{"type":"string"},"proof":{"type":"string"},"proofColors":{"type":"boolean"}}}"#
         }
         "gradient.presets.list" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"current":{"type":"object","additionalProperties":true,"properties":{"name":{"type":"string"},"stops":{"type":"array","items":{"type":"json"}},"transparency":{"type":"array"}}},"groups":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"name":{"type":"string"},"presets":{"type":"json"}}}}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"current":{"type":"object","additionalProperties":true,"properties":{"name":{"type":"string"},"stops":{"type":"array","items":{"type":"json"}},"opacityStops":{"type":"array"}}},"groups":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"name":{"type":"string"},"presets":{"type":"json"}}}}}}"#
         }
         "pattern.presets.list" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"current":{"type":"json"},"groups":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"name":{"type":"string"},"patterns":{"type":"json"}}}}}}"#

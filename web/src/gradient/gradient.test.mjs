@@ -5,10 +5,10 @@ import { addColorStop, addOpacityStop, bakeMidpoints, bend, colorAt, cssGradient
 
 const FG = '#000000'
 const BG = '#ffffff'
-const blackWhite = () => fromEngine({ stops: [[0, '#000000'], [1, '#ffffff']], transparency: [] })
+const blackWhite = () => fromEngine({ stops: [[0, '#000000'], [1, '#ffffff']], opacityStops: [] })
 
 test('reads the engine form sorted, with a midpoint per segment', () => {
-  const draft = fromEngine({ stops: [[1, '#ffffff'], [0, 'foreground'], [0.5, '#ff0000']], transparency: [[1, 0], [0, 100]], midpoints: [0.3] })
+  const draft = fromEngine({ stops: [[1, '#ffffff'], [0, 'foreground'], [0.5, '#ff0000']], opacityStops: [[1, 0], [0, 1]], midpoints: [0.3] })
   assert.deepEqual(draft.stops.map((stop) => stop.at), [0, 0.5, 1])
   assert.deepEqual(draft.opacity, [{ at: 0, opacity: 100 }, { at: 1, opacity: 0 }])
   assert.deepEqual(draft.midpoints, [0.3, 0.5])
@@ -18,7 +18,7 @@ test('reads the engine form sorted, with a midpoint per segment', () => {
 })
 
 test('writes the engine form, midpoints only when one is bent', () => {
-  assert.deepEqual(toEngine(blackWhite()), { stops: [[0, { rgb: '#000000' }], [1, { rgb: '#FFFFFF' }]], transparency: [] })
+  assert.deepEqual(toEngine(blackWhite()), { stops: [[0, { rgb: '#000000' }], [1, { rgb: '#FFFFFF' }]], opacityStops: [] })
   const bent = setMidpoint(blackWhite(), 0, 0.25)
   assert.deepEqual(toEngine(bent).midpoints, [0.25])
 })

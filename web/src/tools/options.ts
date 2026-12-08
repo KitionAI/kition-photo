@@ -421,7 +421,7 @@ const PARAMS: Partial<Record<PhotoToolId, (o: ToolOptions) => Record<string, unk
   MagicWand: fillSampling,
   MagicEraser: (o) => ({ ...fillSampling(o), opacity: o.eraserOpacity }),
   PaintBucket: (o) => ({ contents: o.fillSource, opacity: o.fillOpacity, ...fillSampling(o) }),
-  Gradient: (o) => ({ style: o.gradientStyle, mode: o.gradientMode, opacity: o.fillOpacity, reverse: o.reverse, dither: o.dither }),
+  Gradient: (o) => ({ style: o.gradientStyle, mode: o.gradientMode, opacity: fraction(o.fillOpacity), reverse: o.reverse, dither: o.dither }),
   Patch: (o) => ({ mode: o.patchMode }),
   SmartMove: (o) => ({ mode: o.camMode, structure: o.structure, color: o.colorAdapt, sampleAllLayers: o.sampleAllLayers }),
   Crop: (o) => ({ deleteCroppedPixels: o.deleteCropped }),

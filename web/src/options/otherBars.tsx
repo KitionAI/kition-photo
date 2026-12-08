@@ -42,7 +42,7 @@ function GradientSwatch() {
   const editGradient = useGradientEditor()
   const [asked, setAsked] = useState(0)
   const current = useEngineQuery<{ current: EngineGradient }>('gradient.presets.list', undefined, asked)?.current
-  const draft = fromEngine(current ?? { stops: [[0, 'foreground'], [1, 'background']], transparency: [] })
+  const draft = fromEngine(current ?? { stops: [[0, 'foreground'], [1, 'background']], opacityStops: [] })
   const title = editGradient ? t('gradient.edit') : phrase('The current gradient (pick one in Window › Gradients)')
   return (
     <SwatchButton
@@ -57,7 +57,7 @@ function GradientSwatch() {
         void editGradient({ title: t('gradient.title'), value: draft, midpoints: false }).then(async (chosen) => {
           if (!chosen) return
           const baked = bakeMidpoints(chosen, foreground, background)
-          await query('gradient.presets.select', { stops: baked.stops, transparency: baked.transparency, applyToLayer: false })
+          await query('gradient.presets.select', { stops: baked.stops, opacityStops: baked.opacityStops, applyToLayer: false })
           setAsked((count) => count + 1)
         })
       }}

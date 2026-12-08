@@ -159,7 +159,30 @@ fn numeric_limits(id: &str, schema: &mut Map<String, Value>) {
             }
         }
     }
+    // Other amounts that are a share of a whole: ratios, 1 is 100% (signed ones -1 to 1).
+    for (command, keys) in RATIOS {
+        if *command == id {
+            for key in *keys {
+                if let Some(node) = schema.get_mut(*key).and_then(Value::as_object_mut) {
+                    if !matches!(node.get("type").and_then(Value::as_str), Some("number" | "integer")) {
+                        node.insert("type".to_owned(), json!("number"));
+                    }
+                    node.insert("unit".to_owned(), json!("ratio"));
+                }
+            }
+        }
+    }
 }
+
+/// The ratio parameters of commands other than the layer effects (`unit: ratio`).
+const RATIOS: &[(&str, &[&str])] = &[
+    ("paint.gradient", &["opacity"]),
+    ("gradient.fill.add", &["opacity"]),
+    ("gradient.fill.set", &["scale"]),
+    ("gradient.fill.stop", &["opacity"]),
+    ("gradient.presets.stop", &["opacity"]),
+    ("gradient.presets.apply", &["scale"]),
+];
 
 /// The top-level keys a parameter notation names: `"key":`, `"key",`, `"key")`, and
 /// `key:` after `{` or `,`. Alternatives and defaults of a value (`"left"|"right"`,

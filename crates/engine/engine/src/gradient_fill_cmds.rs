@@ -18,7 +18,7 @@ use kition_photo_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, blend_from_str, layer_param};
-use crate::presets::gradients::{GradientPreset, transparency_param};
+use crate::presets::gradients::{GradientPreset, opacity_stops_param};
 use crate::{EngineError, Result, Session};
 
 pub const CREATE: &str = "gradient.fill.add";
@@ -28,8 +28,8 @@ pub const GET: &str = "gradient.fill.get";
 
 /// Largest coordinate accepted for a start/end point (pixels).
 const MAX_COORD: f32 = 1.0e7;
-/// Scale range of a gradient fill (a fraction): 10–150 % (the PSD stores a
-/// percentage). A handle drag past it clamps, so the far handle stops where the scale does.
+/// Scale range of a gradient fill (a ratio): 0.1 to 1.5 (the PSD stores a percentage, which
+/// its codec converts). A handle drag past it clamps, so the far handle stops where the scale does.
 const SCALE_RANGE: (f32, f32) = (0.1, 1.5);
 
 fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
@@ -92,7 +92,7 @@ fn hex(c: &Color) -> Value {
 }
 
 /// The gradient a `gradient.fill.add` uses: a preset (`"gradient"`), explicit `"stops"`,
-/// else the current gradient (Gradients panel); explicit `"transparency"` stops replace its own.
+/// else the current gradient (Gradients panel); explicit `"opacityStops"` replace its own.
 fn preset_param(s: &Session, p: &Value, cmd: &str) -> Result<GradientPreset> {
     if let Some(name) = p.get("gradient").and_then(Value::as_str) {
         let groups = &s.presets.gradients;
@@ -102,12 +102,12 @@ fn preset_param(s: &Session, p: &Value, cmd: &str) -> Result<GradientPreset> {
             .find(|g| g.name.eq_ignore_ascii_case(name))
             .cloned()
             .ok_or_else(|| bad(cmd, format!("no gradient preset \"{name}\" (see gradient.presets.list)")))?
-            .with_transparency(p, cmd);
+            .with_opacity_stops(p, cmd);
     }
     if p.get("stops").is_some() {
         return GradientPreset::from_params("Custom", p, cmd);
     }
-    s.presets.gradient.clone().with_transparency(p, cmd)
+    s.presets.gradient.clone().with_opacity_stops(p, cmd)
 }
 
 /// The fill and frame of gradient fill layer `id`.
@@ -164,14 +164,17 @@ pub fn apply_set(layer: &Layer, f: &Fill, canvas: Rect, p: &Value, fg: [f32; 4],
         }
     }
     if p.get("scale").is_some() {
-        let v = num(p, "scale").filter(|v| *v > 0.0).ok_or_else(|| bad(CMD, "`scale` is a positive percentage"))?;
-        *scale = clamp_scale(v / 100.0);
+        let v = num(p, "scale")
+            .filter(|v| *v > 0.0)
+            .ok_or_else(|| bad(CMD, format!("`scale` is a ratio from 0.1 to 1.5 (1 is 100%), got {}", p["scale"])))?;
+        *scale = clamp_scale(v);
     }
     if let Some(o) = p.get("offset") {
-        let a = o.as_array().filter(|a| a.len() == 2).ok_or_else(|| bad(CMD, "`offset` is [x%, y%]"))?;
-        let c = |i: usize| a.get(i).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite() && v.abs() <= 1.0e5);
-        let (Some(x), Some(y)) = (c(0), c(1)) else { return Err(bad(CMD, "`offset` needs finite percentages")) };
-        *offset = (x / 100.0, y / 100.0);
+        let how = || bad(CMD, format!("`offset` is [x, y], ratios of the frame's width and height (-1000 to 1000), got {o}"));
+        let a = o.as_array().filter(|a| a.len() == 2).ok_or_else(how)?;
+        let c = |i: usize| a.get(i).and_then(Value::as_f64).map(|v| v as f32).filter(|v| v.is_finite() && v.abs() <= 1.0e3);
+        let (Some(x), Some(y)) = (c(0), c(1)) else { return Err(how()) };
+        *offset = (x, y);
     }
     if let Some(v) = p.get("reverse") {
         *reverse = v.as_bool().ok_or_else(|| bad(CMD, "`reverse` is a boolean"))?;
@@ -252,7 +255,7 @@ pub fn apply_set(layer: &Layer, f: &Fill, canvas: Rect, p: &Value, fg: [f32; 4],
         }
         *stops = new;
     }
-    if let Some(new) = transparency_param(p, CMD)? {
+    if let Some(new) = opacity_stops_param(p, CMD)? {
         *opacity_stops = new;
     }
     if let Some(v) = p.get("midpoints") {
@@ -280,7 +283,7 @@ pub fn new_layer(s: &Session, doc: &Document, p: &Value) -> Result<Layer> {
     let (stops, opacity_stops) = g.fill_stops(s.tools.foreground, s.tools.background);
     let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
     let dither = p.get("dither").and_then(Value::as_bool).unwrap_or(true);
-    let opacity = num(p, "opacity").unwrap_or(100.0).clamp(0.0, 100.0) / 100.0;
+    let opacity = num(p, "opacity").unwrap_or(1.0).clamp(0.0, 1.0);
     let blend = match p.get("mode").and_then(Value::as_str) {
         None | Some("") => kition_photo_color::BlendMode::Normal,
         Some(m) => blend_from_str(m).ok_or_else(|| bad(CMD, format!("unknown blend mode `{m}`")))?,
@@ -393,17 +396,17 @@ pub fn apply_stop(f: &Fill, p: &Value, fg: [f32; 4], bg: [f32; 4]) -> Result<Fil
     let location = || num(p, "location").map(|v| v.clamp(0.0, 1.0)).ok_or_else(|| bad(CMD, "missing `location` (0..1)"));
     let ramp = gf::Ramp::new(f).ok_or_else(|| bad(CMD, "not a gradient fill"))?;
     if opacity_kind {
-        // Opacity stops: an empty list means "opaque" (two 100 % stops when first edited).
+        // Opacity stops: an empty list means "opaque" (two opaque stops when first edited).
         let mut os = opacity_stops.clone();
         if os.is_empty() {
             os = vec![(0.0, 1.0), (1.0, 1.0)];
         }
         os.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let opacity = || num(p, "opacity").map(|v| (v / 100.0).clamp(0.0, 1.0)).ok_or_else(|| bad(CMD, "missing `opacity` (0..100)"));
+        let opacity = || num(p, "opacity").map(|v| v.clamp(0.0, 1.0)).ok_or_else(|| bad(CMD, "missing `opacity` (0..1)"));
         match action {
             "add" => {
                 let t = location()?;
-                let a = num(p, "opacity").map_or_else(|| ramp.sample(t)[3] / ramp_color_alpha(f, t), |v| (v / 100.0).clamp(0.0, 1.0));
+                let a = num(p, "opacity").map_or_else(|| ramp.sample(t)[3] / ramp_color_alpha(f, t), |v| v.clamp(0.0, 1.0));
                 os.push((t, a.clamp(0.0, 1.0)));
             }
             "move" => {
@@ -519,15 +522,15 @@ pub fn describe_fill(f: &Fill, frame: Rect) -> Value {
     json!({
         "style": style_name(*style),
         "angle": angle,
-        "scale": scale * 100.0,
-        "offset": [offset.0 * 100.0, offset.1 * 100.0],
+        "scale": kition_photo_color::short(*scale),
+        "offset": [kition_photo_color::short(offset.0), kition_photo_color::short(offset.1)],
         "reverse": reverse,
         "dither": dither,
         "align": align,
         "from": from,
         "to": to,
         "stops": stops.iter().map(|(t, c)| json!([t, hex(c)])).collect::<Vec<_>>(),
-        "transparency": opacity_stops.iter().map(|(t, a)| json!([t, a * 100.0])).collect::<Vec<_>>(),
+        "opacityStops": opacity_stops.iter().map(|(t, a)| json!([t, kition_photo_color::short(*a)])).collect::<Vec<_>>(),
         "midpoints": midpoints,
     })
 }
@@ -551,7 +554,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient (Live)",
             menu: &[],
             shortcut: None,
-            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]? (default: the current gradient),"reverse":bool=false,"dither":bool=true,"opacity":0..100=100,"mode":"normal|multiply|…"="normal"} → {"layer":id}; a Gradient Fill layer above the active layer, masked by the selection"##,
+            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"opacityStops":[[t 0..1,opacity 0..1],…]? (default: the current gradient),"reverse":bool=false,"dither":bool=true,"opacity":0..1=1,"mode":"normal|multiply|…"="normal"} → {"layer":id}; a Gradient Fill layer above the active layer, masked by the selection"##,
             enabled: has_doc,
             run: create,
             journal: true,
@@ -561,7 +564,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Gradient Fill",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?,"from":[x,y]?,"to":[x,y]?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"scale":%?,"offset":[x%,y%]?,"reverse":bool?,"dither":bool?,"align":bool?,"stops":[[t,object|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]?,"midpoints":[0.05..0.95 per segment]?} → the gradient (see gradient.fill.get)"##,
+            params: r##"{"layer":id?,"from":[x,y]?,"to":[x,y]?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"scale":0.1..1.5 ratio?,"offset":[x,y] (ratios of the frame)?,"reverse":bool?,"dither":bool?,"align":bool?,"stops":[[t,object|"foreground"|"background"],…]?,"opacityStops":[[t 0..1,opacity 0..1],…]?,"midpoints":[0.05..0.95 per segment]?} → the gradient (see gradient.fill.get)"##,
             enabled: has_gradient_fill,
             run: set,
             journal: true,
@@ -571,7 +574,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Gradient Stop",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?,"action":"add|move|delete|color|opacity|midpoint","kind":"color|opacity"="color","index":stop (midpoint: segment) number,"location":0..1 (midpoint: of the segment),"color":object|"foreground"|"background" (add: default the colour there),"opacity":0..100} → the gradient"##,
+            params: r##"{"layer":id?,"action":"add|move|delete|color|opacity|midpoint","kind":"color|opacity"="color","index":stop (midpoint: segment) number,"location":0..1 (midpoint: of the segment),"color":object|"foreground"|"background" (add: default the colour there),"opacity":0..1} → the gradient"##,
             enabled: has_gradient_fill,
             run: stop,
             journal: true,
@@ -581,7 +584,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient Fill Settings",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?} → {"style","angle","scale":%,"offset":[%,%],"reverse","dither","align","from":[x,y],"to":[x,y],"stops":[[t,object]],"transparency":[[t,%]],"midpoints":[…]}"##,
+            params: r##"{"layer":id?} → {"style","angle","scale":ratio,"offset":[ratio,ratio],"reverse","dither","align","from":[x,y],"to":[x,y],"stops":[[t,object]],"opacityStops":[[t,opacity 0..1]],"midpoints":[…]}"##,
             enabled: has_gradient_fill,
             run: get,
             journal: false,

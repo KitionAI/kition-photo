@@ -27,7 +27,7 @@ fn create_makes_a_canvas_aligned_fill_layer_with_the_drag_as_handles() {
     let r = s
         .execute(
             CREATE,
-            json!({"from": [14, 16], "to": [34, 8], "style": "radial", "stops": [[0, {"rgb": "#ff0000"}], [1, {"rgb": "#0000ff"}]], "opacity": 50, "mode": "multiply"}),
+            json!({"from": [14, 16], "to": [34, 8], "style": "radial", "stops": [[0, {"rgb": "#ff0000"}], [1, {"rgb": "#0000ff"}]], "opacity": 0.5, "mode": "multiply"}),
         )
         .unwrap();
     assert_eq!(layer_count(&s), 2);
@@ -113,15 +113,15 @@ fn live_gradient_renders_like_the_classic_gradient() {
     parity(8, "transparent", stops.clone(), false, 0.51 / 255.0);
     parity(8, "white", json!({"stops": [[0, {"rgb": "#ff2000"}], [1, {"rgb": "#1010e0"}]], "reverse": true, "dither": true}), true, 1.01 / 255.0);
     parity(16, "transparent", json!({"gradient": "Foreground to Transparent", "dither": true}), false, 1.01 / 255.0);
-    parity(32, "transparent", json!({"gradient": "Black, White", "transparency": [[0, 65], [1, 0]], "dither": false}), false, 1e-4);
+    parity(32, "transparent", json!({"gradient": "Black, White", "opacityStops": [[0, 0.65], [1, 0]], "dither": false}), false, 1e-4);
 }
 
-/// Explicit `transparency` stops replace those of a preset or the current gradient.
+/// Explicit `opacityStops` replace those of a preset or the current gradient.
 #[test]
-fn create_honours_explicit_transparency_stops() {
+fn create_honours_explicit_opacity_stops() {
     for extra in [json!({"gradient": "Foreground to Transparent"}), json!({"gradient": "black, white"}), json!({})] {
         let mut s = session(8, "transparent");
-        let mut p = json!({"from": [0, 0], "to": [48, 0], "transparency": [[1, 0], [0, 65]]});
+        let mut p = json!({"from": [0, 0], "to": [48, 0], "opacityStops": [[1, 0], [0, 0.65]]});
         for (k, v) in extra.as_object().unwrap() {
             p[k] = v.clone();
         }
@@ -144,9 +144,9 @@ fn set_moves_handles_and_restyles_in_one_undo_step() {
     let g = s.execute(SET, json!({"style": "angle"})).unwrap();
     assert_eq!(g["style"], "angle");
     assert!((g["to"][1].as_f64().unwrap() - 22.0).abs() < 1e-3, "{g}");
-    let g = s.execute(SET, json!({"angle": 45, "scale": 80, "offset": [10, -5], "reverse": true, "dither": false, "midpoints": [0.3]})).unwrap();
+    let g = s.execute(SET, json!({"angle": 45, "scale": 0.8, "offset": [0.1, -0.05], "reverse": true, "dither": false, "midpoints": [0.3]})).unwrap();
     assert_eq!(g["angle"], 45.0);
-    assert!((g["scale"].as_f64().unwrap() - 80.0).abs() < 1e-3);
+    assert!((g["scale"].as_f64().unwrap() - 0.8).abs() < 1e-5);
     assert_eq!(g["reverse"], true);
     // Each edit is one step: three undos restore the original.
     for _ in 0..3 {
@@ -185,7 +185,7 @@ fn stops_add_move_recolour_delete_and_midpoints() {
     assert_eq!(stops(&s).0.len(), 2);
     assert!(s.execute(STOP, json!({"action": "delete", "index": 0})).is_err(), "keeps 2 stops");
     // Opacity stops start from an opaque pair.
-    s.execute(STOP, json!({"action": "opacity", "kind": "opacity", "index": 1, "opacity": 25})).unwrap();
+    s.execute(STOP, json!({"action": "opacity", "kind": "opacity", "index": 1, "opacity": 0.25})).unwrap();
     assert_eq!(stops(&s).2, vec![(0.0, 1.0), (1.0, 0.25)]);
     s.execute(STOP, json!({"action": "add", "kind": "opacity", "location": 0.5})).unwrap();
     assert!((stops(&s).2[1].1 - 0.625).abs() < 1e-4);
@@ -260,7 +260,7 @@ fn commands_fail_gracefully() {
         json!({"stops": [[0, "#zzzzzz"], [1, {"rgb": "#ffffff"}]]}),
         json!({"stops": [[0, [1, 2]], [1, {"rgb": "#ffffff"}]]}),
         json!({"stops": "x"}),
-        json!({"transparency": [[0]]}),
+        json!({"opacityStops": [[0]]}),
         json!({"midpoints": [0.5, 0.5, 0.5]}),
         json!({"midpoints": ["x"]}),
         json!({"style": "spiral"}),
@@ -280,22 +280,22 @@ fn commands_fail_gracefully() {
         json!({"action": "midpoint", "index": 0}),
         json!({"action": "add", "kind": "sparkle", "location": 0.5}),
         json!({"action": "color", "kind": "opacity", "index": 0}),
-        json!({"action": "opacity", "kind": "opacity", "index": 7, "opacity": 3}),
+        json!({"action": "opacity", "kind": "opacity", "index": 7, "opacity": 0.03}),
         json!({"action": "delete", "kind": "opacity", "index": 0}),
         json!({"action": "move", "index": -1, "location": 0.5}),
     ] {
         assert!(s.execute(STOP, p.clone()).is_err(), "stop {p}");
     }
     // Huge-but-finite values clamp instead of failing.
-    s.execute(SET, json!({"scale": 1e30, "angle": 1e9, "offset": [1e4, -1e4]})).unwrap();
+    s.execute(SET, json!({"scale": 1e30, "angle": 1e9, "offset": [1e2, -1e2]})).unwrap();
     let g = s.execute(GET, json!({})).unwrap();
     assert!(g["scale"].as_f64().unwrap().is_finite() && g["from"][0].as_f64().unwrap().is_finite());
-    // Scale stays within 10–150 %, also for a handle dragged far away.
-    assert!((g["scale"].as_f64().unwrap() - 150.0).abs() < 1e-3, "{g}");
+    // Scale stays within 0.1 to 1.5, also for a handle dragged far away.
+    assert!((g["scale"].as_f64().unwrap() - 1.5).abs() < 1e-5, "{g}");
     let g = s.execute(SET, json!({"from": [0, 0], "to": [1e6, 0]})).unwrap();
-    assert!((g["scale"].as_f64().unwrap() - 150.0).abs() < 1e-3, "{g}");
-    let g = s.execute(SET, json!({"scale": 1})).unwrap();
-    assert!((g["scale"].as_f64().unwrap() - 10.0).abs() < 1e-3, "{g}");
+    assert!((g["scale"].as_f64().unwrap() - 1.5).abs() < 1e-5, "{g}");
+    let g = s.execute(SET, json!({"scale": 0.01})).unwrap();
+    assert!((g["scale"].as_f64().unwrap() - 0.1).abs() < 1e-5, "{g}");
 }
 
 /// Dragging one handle past the scale range stops it; the other handle stays put.
@@ -309,9 +309,9 @@ fn a_clamped_handle_drag_leaves_the_other_handle_alone() {
         {
             let mut s = session(8, "white");
             s.execute(CREATE, json!({"from": from, "to": to, "style": style})).unwrap();
-            // End dragged almost onto the start: far below 10 %.
+            // End dragged almost onto the start: far below 0.1.
             let g = s.execute(SET, json!({"to": short})).unwrap();
-            assert!((g["scale"].as_f64().unwrap() - 10.0).abs() < 1e-3, "{style}: {g}");
+            assert!((g["scale"].as_f64().unwrap() - 0.1).abs() < 1e-5, "{style}: {g}");
             assert!(close(pt(&g, "from"), from), "{style}: start moved to {:?}", pt(&g, "from"));
             // The end stops on the line towards the pointer.
             let e = pt(&g, "to");
@@ -342,7 +342,7 @@ fn stop_rejects_huge_indices_without_panicking() {
             json!({"action": "color", "index": index, "color": {"rgb": "#ff0000"}}),
             json!({"action": "move", "kind": "opacity", "index": index, "location": 0.5}),
             json!({"action": "delete", "kind": "opacity", "index": index}),
-            json!({"action": "opacity", "kind": "opacity", "index": index, "opacity": 50}),
+            json!({"action": "opacity", "kind": "opacity", "index": index, "opacity": 0.5}),
         ] {
             let r = s.execute(STOP, p.clone());
             assert!(matches!(r, Err(EngineError::BadParams { .. })), "{p}: {r:?}");

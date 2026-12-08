@@ -16,6 +16,7 @@ import { useDialogs } from '../dialogs/DialogHost'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
 import { cssGradient, fromEngine, toEngine } from '../gradient/gradient'
 import { hexOf, toEngine as toEngineColor } from '../engineColor'
+import { shownPercent, storedRatio } from '../percent'
 import { shownAngle, storedAngle } from '../angles'
 
 const AlignCenterHorizontal = TesseraIcons.AlignCenterHorizontalIcon
@@ -423,7 +424,7 @@ function ShapeSections({ layer }: { layer: number }) {
   )
 }
 
-type GradientFill = { stops: [number, string][]; transparency: [number, number][]; midpoints: number[]; style: string; angle: number; scale: number; reverse: boolean }
+type GradientFill = { stops: [number, string][]; opacityStops: [number, number][]; midpoints: number[]; style: string; angle: number; scale: number; reverse: boolean }
 
 /**
  * A gradient fill layer's gradient: its swatch opens the gradient
@@ -454,7 +455,7 @@ function GradientFillSection({ layer, foreground, background }: { layer: number;
             void editGradient({ title: t('gradient.title'), value: draft, midpoints: true }).then((chosen) => {
               if (!chosen) return
               const engine = toEngine(chosen)
-              set({ stops: engine.stops, transparency: engine.transparency, midpoints: engine.midpoints ?? chosen.midpoints.map(() => 0.5) }, 'stops')
+              set({ stops: engine.stops, opacityStops: engine.opacityStops, midpoints: engine.midpoints ?? chosen.midpoints.map(() => 0.5) }, 'stops')
             })
           }}
           data-testid="photo-props-gradient-fill"
@@ -472,7 +473,7 @@ function GradientFillSection({ layer, foreground, background }: { layer: number;
       </Row>
       <Row>
         <NumberField label={phrase('Angle')} value={Math.round(shownAngle(fill.angle) * 10) / 10} min={-180} max={180} step={0.1} unit="°" onChange={(angle, final) => set({ angle: storedAngle(angle) }, 'angle', final)} testId="photo-props-gradient-angle" />
-        <NumberField label={phrase('Scale')} value={Math.round(fill.scale)} min={10} max={1000} unit="%" onChange={(scale, final) => set({ scale }, 'scale', final)} testId="photo-props-gradient-scale" />
+        <NumberField label={phrase('Scale')} value={Math.round(shownPercent(fill.scale))} min={10} max={1000} unit="%" onChange={(scale, final) => set({ scale: storedRatio(scale) }, 'scale', final)} testId="photo-props-gradient-scale" />
       </Row>
     </Section>
   )

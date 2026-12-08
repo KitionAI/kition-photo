@@ -92,7 +92,7 @@ fn gradient(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let (fg, bg) = (s.tools.foreground, s.tools.background);
     // A preset (`gradient`), explicit `stops`, or the current gradient (Gradients panel); the
-    // legacy `colors` list spaces its colours evenly. Explicit `transparency` applies to all.
+    // legacy `colors` list spaces its colours evenly. Explicit `opacityStops` apply to all.
     let stops: Vec<(f32, [f32; 4])> = match gradients::tool_stops(s, p)? {
         Some(st) => st,
         None => {
@@ -100,11 +100,11 @@ fn gradient(s: &mut Session, p: &Value) -> Result<Value> {
                 p.get("colors").and_then(Value::as_array).map(|a| a.iter().map(|v| color(Some(v), fg)).collect()).unwrap_or_else(|| vec![fg, bg]);
             let n = colors.len();
             let cs = colors.into_iter().enumerate().map(|(i, c)| (if n > 1 { i as f32 / (n - 1) as f32 } else { 0.0 }, c)).collect();
-            gradients::apply_opacity(cs, &gradients::transparency_param(p, "paint.gradient")?.unwrap_or_default())
+            gradients::apply_opacity(cs, &gradients::opacity_stops_param(p, "paint.gradient")?.unwrap_or_default())
         }
     };
     let reverse = b(p, "reverse", false);
-    let opacity = f(p, "opacity", 100.0) / 100.0;
+    let opacity = f(p, "opacity", 1.0).clamp(0.0, 1.0);
     let blend = p.get("mode").and_then(Value::as_str).and_then(blend_from_str).unwrap_or(kition_photo_color::BlendMode::Normal);
     let dither = b(p, "dither", true); // Gradients dither by default (reduces banding).
     s.edit("Gradient", |doc, active| {
@@ -135,7 +135,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient",
             menu: &[],
             shortcut: None,
-            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","colors":[object,…]? (evenly spaced),"gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"transparency":[[t,0..100],…]? (default: the current gradient, see gradient.presets.select),"reverse":bool=false,"dither":bool=true,"opacity":1..100=100,"mode":"normal|multiply|…"="normal","target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
+            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","colors":[object,…]? (evenly spaced),"gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"opacityStops":[[t 0..1,opacity 0..1],…]? (default: the current gradient, see gradient.presets.select),"reverse":bool=false,"dither":bool=true,"opacity":0..1=1,"mode":"normal|multiply|…"="normal","target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
             enabled: crate::commands::has_paintable,
             run: gradient,
             journal: true,

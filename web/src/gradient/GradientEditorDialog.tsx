@@ -10,7 +10,7 @@ import { addColorStop, addOpacityStop, cssGradient, fromEngine, midpointPlaces, 
 export const GRADIENT_EDITOR = 'photo-gradient-editor'
 
 type Selected = { which: 'color' | 'opacity'; index: number } | { which: 'midpoint'; index: number } | null
-type Preset = { name: string; stops: [number, string][]; transparency: [number, number][] }
+type Preset = { name: string; stops: [number, string][]; opacityStops: [number, number][] }
 
 /** How far (px) a stop dragged off its row is taken away on release. */
 const DRAG_OFF = 28
