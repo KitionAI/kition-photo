@@ -58,7 +58,7 @@
           "x": 24,
           "y": 50,
           "text": "SALE",
-          "size": 18,
+          "fontSize": 18,
           "color": { "rgb": "#ffffff" },
           "name": "Title"
         },
@@ -748,7 +748,7 @@
           "x": 10,
           "y": 50,
           "text": "你好世界",
-          "size": 22,
+          "fontSize": 22,
           "color": { "rgb": "#204060" },
           "name": "中文标题"
         }

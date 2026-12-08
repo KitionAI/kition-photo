@@ -55,7 +55,7 @@ fn render_filters_and_fill_path_refuse_a_locked_layer() {
 #[test]
 fn filters_keep_alpha_on_a_transparency_locked_layer() {
     let mut s = layered();
-    s.execute("layer.lockLayers", json!({"transparency": true})).unwrap();
+    s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
     let alpha = |s: &Session, x, y| {
         let st = s.active().unwrap();
         st.active_layer.and_then(|id| st.doc.layer(id)).unwrap().surface().unwrap().rgba(x, y)[3]

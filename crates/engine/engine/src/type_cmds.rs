@@ -805,14 +805,14 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "List Fonts",
             menu: &[],
             shortcut: None,
-            params: r##"{"family":str? (faces of one family)}"##,
+            params: r##"{"fontFamily":str? (faces of one family)} → {families} | {faces:[{fontFamily,fontStyle,postscriptName,weight,italic,axes}]}"##,
             enabled: |_| Ok(()),
             journal: false,
             run: |_, p| {
                 let mut eng = kition_photo_text::shared().lock().unwrap_or_else(|e| e.into_inner());
-                match p.get("family").and_then(Value::as_str) {
+                match p.get("fontFamily").and_then(Value::as_str) {
                     Some(f) => {
-                        let faces: Vec<Value> = eng.fonts.faces(f).into_iter().map(|x| json!({ "family": x.family, "style": x.style, "postscriptName": x.postscript_name, "weight": x.weight, "italic": x.italic, "axes": x.axes })).collect();
+                        let faces: Vec<Value> = eng.fonts.faces(f).into_iter().map(|x| json!({ "fontFamily": x.family, "fontStyle": x.style, "postscriptName": x.postscript_name, "weight": x.weight, "italic": x.italic, "axes": x.axes })).collect();
                         Ok(json!({ "faces": faces }))
                     }
                     None => Ok(json!({ "families": eng.fonts.families() })),
@@ -1076,7 +1076,7 @@ mod tests {
         assert!(s.execute("text.edit", json!({"layer": id, "text": "x"})).is_err());
         let fonts = s.execute("text.fonts", json!({})).unwrap();
         assert!(fonts["families"].as_array().unwrap().iter().any(|f| f == "Inter"));
-        let faces = s.execute("text.fonts", json!({"family": "Inter"})).unwrap();
+        let faces = s.execute("text.fonts", json!({"fontFamily": "Inter"})).unwrap();
         assert!(!faces["faces"].as_array().unwrap().is_empty());
     }
 

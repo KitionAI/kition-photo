@@ -141,7 +141,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 2, "height": 2})).unwrap();
         s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#123456", "alpha": 0.5019608}})).unwrap();
-        for locks in [json!({"all": true}), json!({"all": false, "pixels": true}), json!({"pixels": false, "transparency": true})] {
+        for locks in [json!({"all": true}), json!({"all": false, "pixels": true}), json!({"pixels": false, "opacity": true})] {
             s.execute("layer.setProps", json!({"locks": locks})).unwrap();
             let before = s.active().unwrap().doc.clone();
             assert!(s.execute(SET, json!({"color": {"rgb": "#abcdef", "alpha": 0}})).is_err());

@@ -64,7 +64,7 @@ fn clear_and_cut_keep_transparency_locked_alpha() {
         for depth in [8, 16, 32] {
             let mut s = image(depth);
             let id = s.active().unwrap().active_layer.unwrap();
-            s.execute("layer.lockLayers", json!({"transparency":true})).unwrap();
+            s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
             let before = pixels(&s, id);
             s.execute(command, json!({"layer":id.0})).unwrap();
             let after = pixels(&s, id);

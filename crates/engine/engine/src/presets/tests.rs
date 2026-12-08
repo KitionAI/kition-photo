@@ -271,7 +271,7 @@ fn gradient_new_rename_move_delete_groups() {
     let rev = s.prefs.rev();
     s.execute(
         "gradient.presets.select",
-        json!({"stops": [[0, {"rgb": "#112233"}], [0.5, "foreground"], [1, {"rgb": "#ffffff"}]], "transparency": [[0, 100], [1, 50]]}),
+        json!({"stops": [[0, {"rgb": "#112233"}], [0.5, "foreground"], [1, {"rgb": "#ffffff"}]], "opacityStops": [[0, 1], [1, 0.5]]}),
     )
     .unwrap();
     let r = s.execute("gradient.presets.new", json!({"name": "Mine", "group": "My Gradients"})).unwrap();
@@ -286,7 +286,7 @@ fn gradient_new_rename_move_delete_groups() {
     let mine = v["groups"].as_array().unwrap().iter().find(|g| g["name"] == "My Gradients").unwrap().clone();
     assert_eq!(mine["presets"][0]["name"], "Mine 2");
     assert_eq!(mine["presets"][1]["stops"][1], json!([0.5, "foreground"]));
-    assert_eq!(mine["presets"][1]["transparency"][1], json!([1.0, 50.0]));
+    assert_eq!(mine["presets"][1]["opacityStops"][1], json!([1.0, 0.5]));
     s.execute("gradient.presets.edit", json!({"action": "delete", "preset": ["Ours", "Mine 2"]})).unwrap();
     s.execute("gradient.presets.edit", json!({"action": "deleteGroup", "group": "My Gradients"})).unwrap();
     s.execute("gradient.presets.edit", json!({"action": "deleteGroup", "group": "Blues"})).unwrap();

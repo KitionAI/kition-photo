@@ -2333,7 +2333,7 @@ for (const controls of ['options', 'properties', 'cross controls']) {
         for (const send of sends.splice(0)) send()
       } }
       Worker.prototype.postMessage = function (message, ...args) {
-        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.family === 'JetBrains Mono') {
+        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.fontFamily === 'JetBrains Mono') {
           if (!listened.has(this)) {
             listened.add(this)
             this.addEventListener('message', (event) => { if (ids.delete(event.data.id)) window.fontGate.replies++ })
@@ -2376,7 +2376,7 @@ for (const control of ['options', 'properties']) {
       const post = Worker.prototype.postMessage
       window.reloadFontGate = { held: false, restore: () => { Worker.prototype.postMessage = post } }
       Worker.prototype.postMessage = function (message, ...args) {
-        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.family === 'JetBrains Mono') {
+        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.fontFamily === 'JetBrains Mono') {
           window.reloadFontGate.held = true
           // The old engine's disposal must settle this pending query without applying it.
         } else post.call(this, message, ...args)
@@ -2681,7 +2681,7 @@ for (const tool of ['Type', 'VerticalType']) {
           for (const send of sends.splice(0)) send()
         } }
         Worker.prototype.postMessage = function (message, ...args) {
-          if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.family === 'JetBrains Mono') {
+          if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.fontFamily === 'JetBrains Mono') {
             window.draftFontGate.held = true
             sends.push(() => post.call(this, message, ...args))
           } else post.call(this, message, ...args)
@@ -2726,7 +2726,7 @@ for (const interruption of ['permission restoration', 'document replacement']) {
         for (const send of sends.splice(0)) if (!discard) send()
       } }
       Worker.prototype.postMessage = function (message, ...args) {
-        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.family === 'JetBrains Mono') {
+        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.fontFamily === 'JetBrains Mono') {
           window.cancelFontGate.held = true
           sends.push(() => post.call(this, message, ...args))
         } else post.call(this, message, ...args)
@@ -2780,7 +2780,7 @@ for (const control of ['options', 'properties']) {
         for (const send of sends.splice(0)) send()
       } }
       Worker.prototype.postMessage = function (message, ...args) {
-        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.family === 'JetBrains Mono') {
+        if (message?.request?.method === 'execute' && message.request.command === 'text.fonts' && message.request.params.fontFamily === 'JetBrains Mono') {
           window.savedFontGate.held = true
           sends.push(() => post.call(this, message, ...args))
         } else post.call(this, message, ...args)

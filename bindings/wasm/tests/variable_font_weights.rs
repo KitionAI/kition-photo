@@ -21,7 +21,7 @@ fn inter_variable() -> Option<Vec<u8>> {
 /// The ink of "Weight" set in Inter with `style` (darkness summed over the image).
 fn ink(style: Value) -> f64 {
     let mut image = PhotoDocument::create("weights.psd", 360, 90).unwrap();
-    let mut params = json!({ "x": 10, "y": 64, "text": "Weight", "font": "Inter", "size": 48, "color": {"rgb": "#000000"} });
+    let mut params = json!({ "x": 10, "y": 64, "text": "Weight", "fontFamily": "Inter", "fontSize": 48, "color": {"rgb": "#000000"} });
     for (key, value) in style.as_object().unwrap() {
         params[key] = value.clone();
     }

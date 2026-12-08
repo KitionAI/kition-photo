@@ -10,7 +10,7 @@ fn locked() -> Session {
     s.execute("file.new", json!({"width": 40, "height": 30})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("paint.stroke", json!({"points": [[5, 10], [20, 10]], "size": 8, "hardness": 1.0, "color": {"rgb": "#ff0000"}})).unwrap();
-    s.execute("layer.lockLayers", json!({"transparency": true})).unwrap();
+    s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
     s
 }
 

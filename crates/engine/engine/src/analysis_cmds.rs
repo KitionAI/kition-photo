@@ -1102,7 +1102,7 @@ fn place_scale_marker(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, format!("the image is {h} px tall; a scale marker needs at least {MIN_SCALE_MARKER_HEIGHT} px")));
     }
     let font_size = p.get("fontSize").and_then(Value::as_f64).unwrap_or(12.0).clamp(1.0, 1000.0);
-    let font = p.get("font").and_then(Value::as_str).map(str::to_string);
+    let font = p.get("fontFamily").and_then(Value::as_str).map(str::to_string);
     let show_text = p.get("displayText").and_then(Value::as_bool).unwrap_or(true);
     let text_top = match p.get("textPosition").and_then(Value::as_str).unwrap_or("bottom") {
         "top" => true,
@@ -1225,7 +1225,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.analysis.placeScaleMarker",
             "Place Scale Marker…",
             ["Image", "Analysis"],
-            r##"{"length":logical units=nice ≈ width/5,"font":str?,"fontSize":pt=12,"displayText":bool=true,"textPosition":"top|bottom"="bottom","color":"black|white"="black"}"##,
+            r##"{"length":logical units=nice ≈ width/5,"fontFamily":str?,"fontSize":pt=12,"displayText":bool=true,"textPosition":"top|bottom"="bottom","color":"black|white"="black"}"##,
             has_doc,
             place_scale_marker,
             true

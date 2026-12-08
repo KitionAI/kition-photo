@@ -21,7 +21,7 @@ fn noto_color_emoji() -> Option<Vec<u8>> {
 /// The image's pixels after setting `text` with `style`, on white.
 fn pixels(text: &str, style: Value) -> Vec<[u8; 4]> {
     let mut image = PhotoDocument::create("emoji.psd", 200, 80).unwrap();
-    let mut params = json!({ "x": 10, "y": 60, "text": text, "size": 40, "color": {"rgb": "#000000"} });
+    let mut params = json!({ "x": 10, "y": 60, "text": text, "fontSize": 40, "color": {"rgb": "#000000"} });
     for (key, value) in style.as_object().unwrap() {
         params[key] = value.clone();
     }
@@ -55,14 +55,14 @@ fn colour_emoji_draw_in_colour() {
     kition_photo_text::no_system_access();
     kition_photo_kit::add_font(&bytes);
     // 😀 🌈 🔥 in the emoji family: yellow faces with radial gradients, a rainbow, a flame.
-    let drawn = pixels("\u{1F600}\u{1F308}\u{1F525}", json!({ "font": "Noto Color Emoji" }));
+    let drawn = pixels("\u{1F600}\u{1F308}\u{1F525}", json!({ "fontFamily": "Noto Color Emoji" }));
     assert!(colourful(&drawn) > 1500, "{} coloured pixels", colourful(&drawn));
     assert!(shades(&drawn) > 40, "{} shades: gradients flattened", shades(&drawn));
     // The grinning face is yellow.
     let yellow = drawn[..].iter().filter(|p| p[0] > 200 && p[1] > 150 && p[2] < 100).count();
     assert!(yellow > 300, "{yellow} yellow pixels");
     // An emoji in Inter text falls back to the emoji font and draws in colour too.
-    let mixed = pixels("Hi \u{1F600}", json!({ "font": "Inter" }));
+    let mixed = pixels("Hi \u{1F600}", json!({ "fontFamily": "Inter" }));
     assert!(colourful(&mixed) > 300, "{} coloured pixels in mixed text", colourful(&mixed));
     // The text colour still draws the letters.
     assert!(mixed.iter().any(|p| p[0] < 40 && p[1] < 40 && p[2] < 40));

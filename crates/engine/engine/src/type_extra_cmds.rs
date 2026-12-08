@@ -420,7 +420,7 @@ fn paste_lorem(s: &mut Session, p: &Value) -> Result<Value> {
     // No type layer active: a paragraph text box over most of the canvas.
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let (w, h) = (d.doc.size.width as f64, d.doc.size.height as f64);
-    let size = p.get("size").and_then(Value::as_f64).unwrap_or((h / 20.0 * 72.0 / f64::from(d.doc.resolution_dpi)).clamp(6.0, 72.0));
+    let size = p.get("fontSize").and_then(Value::as_f64).unwrap_or((h / 20.0 * 72.0 / f64::from(d.doc.resolution_dpi)).clamp(6.0, 72.0));
     let r = s.execute("text.add", json!({"box": [w * 0.1, h * 0.1, w * 0.8, h * 0.8], "text": LOREM_IPSUM, "fontSize": size}))?;
     Ok(json!({"layer": r["layer"]}))
 }
@@ -602,7 +602,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "text.pasteLoremIpsum",
             "Paste Lorem Ipsum",
             &["Type"],
-            r##"{"layer":id?,"at":char? (default end),"new":bool=false (new paragraph text layer)}"##,
+            r##"{"layer":id?,"at":char? (default end),"new":bool=false (new paragraph text layer),"fontSize":pt? (new layer only)}"##,
             has_doc,
             paste_lorem
         ),
