@@ -883,10 +883,14 @@ fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
         if f.command == kition_photo_io::object_layer_map::UNSUPPORTED_FILTER {
             return Err(bad(CMD, "this editable filter isn't implemented in Kition Photo: it is kept as is (it can be hidden, moved or deleted)"));
         }
-        match (&mut f.params, new) {
+        let mut merged = f.params.clone();
+        match (&mut merged, new) {
             (Value::Object(old), Value::Object(n)) => old.extend(n),
             (slot, n) => *slot = n,
         }
+        // A word parameter outside the filter's words is refused, as the filter command refuses it.
+        crate::filters::check_words(&f.command, &merged)?;
+        f.params = merged;
         Ok(())
     })
 }

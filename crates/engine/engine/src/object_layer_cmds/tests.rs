@@ -251,6 +251,24 @@ fn editable_filter_commands_check_an_explicit_layer_target() {
     assert_eq!(active(&s), curves);
 }
 
+/// An editable filter's word parameters take only the filter's words, as the filter command does:
+/// Extrude's `kind` is refused, not drawn as blocks, and the filter keeps its parameters.
+#[test]
+fn an_unknown_word_in_an_editable_filter_is_refused() {
+    let mut s = session(8);
+    paint(&mut s);
+    let so = convert(&mut s);
+    assert!(s.execute("filter.stylize.extrude", json!({"kind": "cubes", "size": 4, "depth": 4})).is_err());
+    s.execute("filter.stylize.extrude", json!({"kind": "pyramids", "size": 4, "depth": 4})).unwrap();
+    let error = s.execute("layer.editableFilter.setParams", json!({"layer": so, "params": {"kind": "cubes"}})).unwrap_err().to_string();
+    assert!(error.contains("kind") && error.contains("cubes") && error.contains("blocks, pyramids"), "{error}");
+    match &s.active().unwrap().doc.layer(LayerId(so)).unwrap().content {
+        LayerContent::Smart(sm) => assert_eq!(sm.editable_filters[0].params["kind"], json!("pyramids")),
+        other => panic!("not smart: {}", other.kind_name()),
+    }
+    s.execute("layer.editableFilter.setParams", json!({"layer": so, "params": {"kind": "blocks"}})).unwrap();
+}
+
 #[test]
 fn selection_becomes_the_filter_mask() {
     let mut s = session(8);

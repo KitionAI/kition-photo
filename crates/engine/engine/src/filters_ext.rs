@@ -100,7 +100,11 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             seed: seed(p),
         },
         "filter.stylize.extrude" => FilterParams::Extrude {
-            kind: if s(p, "kind", "blocks") == "pyramids" { ExtrudeType::Pyramids } else { ExtrudeType::Blocks },
+            // Any other word is refused before this (`filters::check_words`).
+            kind: match s(p, "kind", "blocks") {
+                "pyramids" => ExtrudeType::Pyramids,
+                _ => ExtrudeType::Blocks,
+            },
             size: f(p, "size", 30.0).clamp(2.0, 255.0),
             depth: f(p, "depth", 30.0).clamp(1.0, 255.0),
             level_based: s(p, "depthMode", "random") == "levelBased",
