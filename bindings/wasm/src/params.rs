@@ -241,6 +241,8 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("filter.distort.spherize", &["amount"]),
     ("select.edgeRefine", &["amount"]),
     ("layer.matting.colorDecontaminate", &["amount"]),
+    ("image.adjustments.hdrToning", &["vibrance", "saturation"]),
+    ("file.automate.mergeToHdrPro", &["vibrance", "saturation"]),
     ("adjustment:vibrance", &["vibrance", "saturation"]),
     ("adjustment:hueSaturation", &["saturation", "lightness"]),
     ("adjustment:blackWhite", &["reds", "yellows", "greens", "cyans", "blues", "magentas"]),

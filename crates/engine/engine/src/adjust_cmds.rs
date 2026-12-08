@@ -371,8 +371,8 @@ fn hdr_toning(s: &mut Session, p: &Value) -> Result<Value> {
         detail: num(p, "detail", d.detail).clamp(-100.0, 300.0),
         shadow: num(p, "shadow", d.shadow).clamp(-100.0, 100.0),
         highlight: num(p, "highlight", d.highlight).clamp(-100.0, 100.0),
-        vibrance: num(p, "vibrance", d.vibrance).clamp(-100.0, 100.0),
-        saturation: num(p, "saturation", d.saturation).clamp(-100.0, 100.0),
+        vibrance: num(p, "vibrance", d.vibrance / 100.0).clamp(-1.0, 1.0) * 100.0,
+        saturation: num(p, "saturation", d.saturation / 100.0).clamp(-1.0, 1.0) * 100.0,
         curve,
     };
     // HDR Toning flattens the image first (one history step).
@@ -435,7 +435,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.adjustments.hdrToning",
             "HDR Toning…",
             ["Image", "Adjustments"],
-            r##"{"radius":1..500=30,"strength":0.1..4=0.5,"gamma":0.1..2=1,"exposure":-5..5=0,"detail":-100..300=30,"shadow":-100..100=0,"highlight":-100..100=0,"vibrance":-100..100=0,"saturation":-100..100=20,"curve":[[in,out],…] 0..255} (flattens the image)"##,
+            r##"{"radius":1..500=30,"strength":0.1..4=0.5,"gamma":0.1..2=1,"exposure":-5..5=0,"detail":-100..300=30,"shadow":-100..100=0,"highlight":-100..100=0,"vibrance":-1..1=0,"saturation":-1..1=0.2,"curve":[[in,out],…] 0..255} (flattens the image)"##,
             has_doc,
             hdr_toning
         ),
