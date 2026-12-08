@@ -246,8 +246,9 @@ mod tests {
             assert!(std::sync::Arc::ptr_eq(&before, &s.active().unwrap().doc));
             assert_eq!(s.active().unwrap().history.entries().len(), count);
         }
-        // Stored non-RGB colours are not subject to the RGB picker component limits.
-        let wide = Color { mode: ColorMode::Lab, c: [1.1, -0.1, 0.6, 0.0], alpha: 0.75 };
+        // Stored non-RGB colours are not subject to the RGB picker component limits: a Lab colour at
+        // the ends of the Lab range (L 100, a -128) is kept as it is.
+        let wide = Color { mode: ColorMode::Lab, c: [1.0, 0.0, 0.6, 0.0], alpha: 0.75 };
         s.execute(SET, json!({"color": wide})).unwrap();
         let active = s.active().unwrap().active_layer.unwrap();
         let LayerContent::Fill(Fill::Solid(stored)) = s.active().unwrap().doc.layer(active).unwrap().content else { panic!() };

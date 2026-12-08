@@ -15,7 +15,7 @@ fn images(dir: &str, n: usize, w: u32, h: u32) -> Vec<String> {
             let v = (i as f32 * 40.0 + 20.0) / 255.0;
             s.execute(
                 "file.new",
-                json!({"width": w, "height": h, "background": format!("#{:02x}{:02x}{:02x}", (v * 255.0) as u8, (v * 255.0) as u8, (v * 255.0) as u8)}),
+                json!({"width": w, "height": h, "background": {"rgb": format!("#{:02x}{:02x}{:02x}", (v * 255.0) as u8, (v * 255.0) as u8, (v * 255.0) as u8)}}),
             )
             .unwrap();
             let path = format!("{dir}/img{i}.png");

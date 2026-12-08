@@ -26,23 +26,6 @@ fn num(p: &Value, k: &str) -> Option<f32> {
 fn flag(p: &Value, k: &str, d: bool) -> bool {
     p.get(k).and_then(Value::as_bool).unwrap_or(d)
 }
-fn color(v: Option<&Value>, d: [f32; 4]) -> [f32; 4] {
-    match v {
-        Some(Value::Array(a)) if a.len() >= 3 => {
-            let c: Vec<f32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-            [c[0], c[1], c[2], c.get(3).copied().unwrap_or(1.0)]
-        }
-        Some(Value::String(h)) => {
-            let h = h.trim_start_matches('#');
-            let c = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map(|v| f32::from(v) / 255.0);
-            match (c(0), c(2), c(4)) {
-                (Some(r), Some(g), Some(b)) if h.len() == 6 || h.len() == 8 => [r, g, b, c(6).unwrap_or(1.0)],
-                _ => d,
-            }
-        }
-        _ => d,
-    }
-}
 fn always(_: &Session) -> std::result::Result<(), String> {
     Ok(())
 }
@@ -202,7 +185,7 @@ pub fn resolve_brush(s: &Session, p: &Value, cmd: &str) -> Result<BrushSettings>
     if let Some(v) = num(p, "smoothing") {
         b.smoothing.amount = v.clamp(0.0, 1.0);
     }
-    b.color = color(p.get("color"), s.tools.foreground);
+    b.color = crate::color_arg::rgba_or(cmd, p, "color", s.tools.foreground)?;
     b.background = s.tools.background;
     b.erase = flag(p, "erase", false);
     b.seed = match p.get("seed").and_then(Value::as_u64) {
@@ -599,7 +582,7 @@ fn mixer_brush(s: &mut Session, p: &Value) -> Result<Value> {
     let (clean, load_after) = (flag(p, "cleanAfterStroke", true), flag(p, "loadAfterStroke", true));
     let mut state = s.tools.mixer.clone();
     if load_after || state.reservoir.is_none() {
-        state.load(color(p.get("color"), s.tools.foreground));
+        state.load(crate::color_arg::rgba_or(cmd, p, "color", s.tools.foreground)?);
     }
     let id = if crate::channel_cmds::is_channel_target(p) { None } else { Some(layer_id(s, p)?) };
     let stroke = Stroke { brush, points: pts };

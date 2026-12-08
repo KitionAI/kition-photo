@@ -103,7 +103,7 @@ fn preset_stop_edits_the_current_gradient() {
     let v = s.execute("gradient.presets.stop", json!({"action": "add", "location": 0.5})).unwrap();
     let stops = v["current"]["stops"].as_array().unwrap();
     assert_eq!(stops.len(), 3, "{v}");
-    assert_eq!(stops[1], json!([0.5, {"rgb": "#808080"}]), "sorted by location, the ramp colour at 0.5");
+    assert_eq!(stops[1], json!([0.5, {"rgbFloat": [0.5, 0.5, 0.5]}]), "sorted by location, the ramp colour at 0.5");
     // Recolour it and repaint: the tool gradient changed (mid of the stroke is the new colour).
     s.execute("gradient.presets.stop", json!({"action": "color", "index": 1, "color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0]})).unwrap();
@@ -152,7 +152,7 @@ fn preset_stop_survives_a_complex_many_stop_ramp() {
     let mut in_order = locs.clone();
     in_order.sort_by(|a, b| a.partial_cmp(b).unwrap());
     assert_eq!(locs, in_order, "stops stay sorted after a crossing move: {stops:?}");
-    assert_eq!(stops[6], json!([1.0, {"rgb": "#ffffff"}]));
+    assert_eq!(stops[6], json!([1.0, {"rgb": "#FFFFFF"}]));
     // The paint follows: near the moved stop the stroke is the stop's yellow.
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("paint.gradient", json!({"from": [0, 0], "to": [63, 0]})).unwrap();
@@ -163,7 +163,7 @@ fn preset_stop_survives_a_complex_many_stop_ramp() {
         s.execute("gradient.presets.stop", json!({"action": "delete", "index": 1})).unwrap();
     }
     let stops = s.execute("gradient.presets.list", json!({})).unwrap()["current"]["stops"].as_array().unwrap().clone();
-    assert_eq!(stops, json!([[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#ffffff"}]]).as_array().unwrap().clone(), "{stops:?}");
+    assert_eq!(stops, json!([[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#FFFFFF"}]]).as_array().unwrap().clone(), "{stops:?}");
 }
 
 /// An opacity hole paints where it is put, follows a move, and once the gradient is fully

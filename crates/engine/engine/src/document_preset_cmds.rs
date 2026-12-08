@@ -35,7 +35,14 @@ pub(crate) fn sample_type(depth: u64) -> Option<SampleType> {
 
 /// A saved Background Color must not follow later changes to the toolbox colour.
 pub(crate) fn background_color(p: &Value, fallback: [f32; 4], cmd: &str) -> Result<[f32; 4]> {
+    // An explicit null is not a colour: leave the parameter out for the toolbox background colour.
+    if p.get("backgroundColor").is_some_and(Value::is_null) {
+        return Err(bad(cmd, format!("`backgroundColor` takes {}; got null (leave it out for the background colour)", crate::color_arg::HOW)));
+    }
     let [r, g, b, _] = crate::color_arg::rgba_or(cmd, p, "backgroundColor", fallback)?;
+    if ![r, g, b].iter().all(|v| (0.0..=1.0).contains(v)) {
+        return Err(bad(cmd, "`backgroundColor`: each component must be within 0 to 1"));
+    }
     Ok([r, g, b, 1.0])
 }
 

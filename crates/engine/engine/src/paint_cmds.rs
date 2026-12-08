@@ -13,12 +13,6 @@ fn f(p: &Value, k: &str, d: f32) -> f32 {
 fn b(p: &Value, k: &str, d: bool) -> bool {
     p.get(k).and_then(Value::as_bool).unwrap_or(d)
 }
-fn color(v: Option<&Value>, d: [f32; 4]) -> [f32; 4] {
-    match v {
-        Some(v @ Value::Object(_)) => serde_json::from_value::<kition_photo_color::Color>(v.clone()).map_or(d, |c| crate::color_arg::rgba(&c)),
-        _ => d,
-    }
-}
 fn point(p: &Value, k: &str) -> Option<(f32, f32)> {
     let a = p.get(k)?.as_array()?;
     Some((a.first()?.as_f64()? as f32, a.get(1)?.as_f64()? as f32))
@@ -26,7 +20,7 @@ fn point(p: &Value, k: &str) -> Option<(f32, f32)> {
 
 fn bucket(s: &mut Session, p: &Value) -> Result<Value> {
     let fg = s.tools.foreground;
-    let c = color(p.get("color"), fg);
+    let c = crate::color_arg::rgba_or("paint.bucket", p, "color", fg)?;
     let (x, y) = (f(p, "x", 0.0).floor() as i32, f(p, "y", 0.0).floor() as i32);
     let (tol, contiguous, aa, opacity) =
         (f(p, "tolerance", 32.0), b(p, "contiguous", true), b(p, "antiAlias", true), f(p, "opacity", 1.0).clamp(0.0, 1.0));
@@ -110,8 +104,14 @@ fn gradient(s: &mut Session, p: &Value) -> Result<Value> {
     let stops: Vec<(f32, [f32; 4])> = match gradients::tool_stops(s, p)? {
         Some(st) => st,
         None => {
-            let colors: Vec<[f32; 4]> =
-                p.get("colors").and_then(Value::as_array).map(|a| a.iter().map(|v| color(Some(v), fg)).collect()).unwrap_or_else(|| vec![fg, bg]);
+            let colors: Vec<[f32; 4]> = match p.get("colors").and_then(Value::as_array) {
+                Some(a) => a
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| crate::color_arg::parse("paint.gradient", &format!("colors.{i}"), v).map(|c| crate::color_arg::rgba(&c)))
+                    .collect::<Result<_>>()?,
+                None => vec![fg, bg],
+            };
             let n = colors.len();
             let cs = colors.into_iter().enumerate().map(|(i, c)| (if n > 1 { i as f32 / (n - 1) as f32 } else { 0.0 }, c)).collect();
             gradients::apply_opacity(cs, &gradients::opacity_stops_param(p, "paint.gradient")?.unwrap_or_default())
@@ -384,7 +384,7 @@ mod tests {
             let mut s = session();
             s.execute(
                 "paint.gradient",
-                json!({"from": [0, 0], "to": [19, 0], "colors": [[0.5, 0.5, 0.5, 1.0], [0.5, 0.5, 0.5, 1.0]], "dither": dither}),
+                json!({"from": [0, 0], "to": [19, 0], "colors": [{"rgbFloat": [0.5, 0.5, 0.5]}, {"rgbFloat": [0.5, 0.5, 0.5]}], "dither": dither}),
             )
             .unwrap();
             (0..19).map(|x| px(&s, x, 5)[0]).collect::<Vec<f32>>()

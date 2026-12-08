@@ -333,6 +333,7 @@ pub enum FilterParams {
     Pointillize {
         cell_size: f32,
         seed: u32,
+        #[serde(with = "kition_photo_color::rgba")]
         background: [f32; 4],
     },
 
@@ -367,7 +368,9 @@ pub enum FilterParams {
         count: u32,
         max_offset: f32,
         fill: TileFill,
+        #[serde(with = "kition_photo_color::rgba")]
         foreground: [f32; 4],
+        #[serde(with = "kition_photo_color::rgba")]
         background: [f32; 4],
         seed: u32,
     },
@@ -411,7 +414,9 @@ pub enum FilterParams {
         variance: f32,
         strength: f32,
         seed: u32,
+        #[serde(with = "kition_photo_color::rgba")]
         foreground: [f32; 4],
+        #[serde(with = "kition_photo_color::rgba")]
         background: [f32; 4],
     },
     /// Brightness 10–300 %, centre as a fraction of the bounds.
@@ -525,6 +530,7 @@ pub enum FilterParams {
     /// transparency (see [`color_to_alpha`]). Thresholds 0–1: opacities at or below
     /// `transparency_threshold` become 0, at or above `opacity_threshold` 1, linear in between.
     ColorToAlpha {
+        #[serde(with = "kition_photo_color::rgba")]
         color: [f32; 4],
         transparency_threshold: f32,
         opacity_threshold: f32,

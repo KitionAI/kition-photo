@@ -17,13 +17,15 @@ fn session(mode: &str, depth: u32) -> Session {
     s
 }
 
-/// The modes of every colour stored in the active layer's effects (any `{mode, c, alpha}`).
+/// The modes of every colour stored in the active layer's effects (any `kdm.Color`: `{"rgb"}` or
+/// `{"rgbFloat"}` is Rgb, `{"gray"}` Grayscale, `{"cmyk"}` Cmyk, `{"lab"}` Lab).
 fn effect_colour_modes(s: &Session) -> Vec<String> {
     fn walk(v: &Value, out: &mut Vec<String>) {
         match v {
             Value::Object(o) => {
-                if let (Some(m), true, true) = (o.get("mode").and_then(Value::as_str), o.contains_key("c"), o.contains_key("alpha")) {
-                    out.push(m.to_string());
+                let bases = [("rgb", "Rgb"), ("rgbFloat", "Rgb"), ("gray", "Grayscale"), ("cmyk", "Cmyk"), ("lab", "Lab")];
+                if let Some((_, m)) = bases.iter().find(|(key, _)| o.contains_key(*key)) {
+                    out.push((*m).to_string());
                 }
                 o.values().for_each(|v| walk(v, out));
             }

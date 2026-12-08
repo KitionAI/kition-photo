@@ -483,8 +483,11 @@ fn blobs_stay_bounded_by_the_history() {
     let mut largest = 0usize;
     for i in 0..500 {
         let (x, y) = (rng.below(900) as i64, rng.below(900) as i64);
-        s.execute("paint.stroke", json!({"points": [[x, y], [x + 60, y + 40]], "size": 10, "color": format!("#{:06x}", rng.below(0xffffff))}))
-            .unwrap();
+        s.execute(
+            "paint.stroke",
+            json!({"points": [[x, y], [x + 60, y + 40]], "size": 10, "color": {"rgb": format!("#{:06x}", rng.below(0xffffff))}}),
+        )
+        .unwrap();
         if i % 50 == 49 {
             largest = largest.max(s.blobs().unwrap().0.len());
         }

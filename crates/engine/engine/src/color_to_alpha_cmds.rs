@@ -59,7 +59,13 @@ fn validate(p: &Value) -> Result<()> {
     if !p.is_object() {
         return Err(bad("params must be a JSON object"));
     }
-    crate::color_arg::opt(ID, p, "color")?;
+    if let Some(c) = crate::color_arg::opt(ID, p, "color")? {
+        // The key is a colour of the image's 0–1 range: an rgbFloat beyond it is refused, not clamped.
+        let rgba = crate::color_arg::rgba(&c);
+        if !rgba.iter().all(|v| (0.0..=1.0).contains(v)) {
+            return Err(bad(format!("`color`: each component must be within 0 to 1; got {}", crate::color_arg::json(&c))));
+        }
+    }
     threshold(p, "transparencyThreshold")?;
     threshold(p, "opacityThreshold")
 }
