@@ -200,7 +200,7 @@ pub fn resolve(s: &Session, p: &Value, first: (f64, f64), cmd: &str) -> Result<(
     }
     let Some(src) = slot.source else { return Err(bad(cmd, "missing `source` ([x,y]) or `offset` ([dx,dy]); or set one with cloneSource.set")) };
     let src = (src[0], src[1]);
-    let anchor = match (aligned, slot.anchor) {
+    let anchor = match (aligned, slot.destination) {
         (true, Some(a)) => (a[0], a[1]),
         _ => first,
     };
@@ -291,13 +291,13 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some((x, y)) = pt(p, "source") {
         // A new sample point re-pairs with the next stroke.
         slot.source = Some([x, y]);
-        slot.anchor = None;
+        slot.destination = None;
         slot.layer = p.get("layer").and_then(Value::as_u64).or(active_layer);
     }
     if let Some((dx, dy)) = pt(p, "offset") {
         // Offset X/Y fields: keep the anchor (or the source as anchor) and move the source.
-        let a = slot.anchor.or(slot.source).ok_or_else(|| bad(CMD, "set a `source` before an offset"))?;
-        slot.anchor = Some(a);
+        let a = slot.destination.or(slot.source).ok_or_else(|| bad(CMD, "set a `source` before an offset"))?;
+        slot.destination = Some(a);
         slot.source = Some([a[0] + dx, a[1] + dy]);
     }
     let num = |k: &str| p.get(k).and_then(Value::as_f64);
