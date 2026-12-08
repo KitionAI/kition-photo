@@ -69,7 +69,7 @@ fn general(base: &BrushSettings) -> Vec<BrushPreset> {
                 ..base.clone()
             },
         ),
-        g("Calligraphy Flat", BrushSettings { size: 28.0, hardness: 1.0, roundness: 0.2, angle: 45.0, spacing: 0.05, ..base.clone() }),
+        g("Calligraphy Flat", BrushSettings { size: 28.0, hardness: 1.0, roundness: 0.2, angle: -45.0, spacing: 0.05, ..base.clone() }),
     ]
 }
 

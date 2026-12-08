@@ -75,7 +75,7 @@ pub fn map_file_with(f: &AbrFile, group: &str, ctl: &kition_photo_raster::Interr
                     BrushSettings {
                         size: f32::from((*diameter).max(1)),
                         hardness: (f32::from(*hardness) / 100.0).clamp(0.0, 1.0),
-                        angle: f32::from(*angle),
+                        angle: kition_photo_doc::flip_angle(f32::from(*angle)),
                         roundness: (f32::from(*roundness) / 100.0).clamp(0.01, 1.0),
                         ..base
                     },
@@ -360,7 +360,7 @@ impl Mapper<'_> {
             if let Some(v) = pct(t, "Hrdn") {
                 b.hardness = v.clamp(0.0, 1.0);
             }
-            b.angle = num(t, "Angl").unwrap_or(0.0) as f32;
+            b.angle = kition_photo_doc::flip_angle(num(t, "Angl").unwrap_or(0.0) as f32);
             b.roundness = pct(t, "Rndn").unwrap_or(1.0).clamp(0.01, 1.0);
             // `Intr` off = the Spacing checkbox is off: the pointer's speed sets the spacing.
             b.spacing = pct(t, "Spcn").unwrap_or(0.25).clamp(0.01, 10.0);
@@ -427,7 +427,7 @@ impl Mapper<'_> {
                 }
                 dual.hardness = pct(t, "Hrdn").unwrap_or(1.0).clamp(0.0, 1.0);
                 dual.roundness = pct(t, "Rndn").unwrap_or(1.0).clamp(0.01, 1.0);
-                dual.angle = num(t, "Angl").unwrap_or(0.0) as f32;
+                dual.angle = kition_photo_doc::flip_angle(num(t, "Angl").unwrap_or(0.0) as f32);
                 dual.spacing = pct(t, "Spcn").unwrap_or(dual.spacing).clamp(0.01, 10.0);
             }
             dual.mode = mask_mode(enum_value(db, "BlnM")).unwrap_or(MaskMode::Multiply);

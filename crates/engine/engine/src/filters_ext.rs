@@ -18,6 +18,7 @@ use kition_photo_geom::Rect;
 use serde_json::{Value, json};
 
 use crate::commands::CommandSpec;
+use crate::filters::ccw;
 use crate::{EngineError, Result, Session};
 
 fn f(p: &Value, k: &str, d: f32) -> f32 {
@@ -123,7 +124,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             scale: f(p, "scale", 1.0).clamp(0.1, 10.0),
             bristle_detail: f(p, "bristleDetail", 5.0).clamp(0.0, 10.0),
             lighting: b(p, "lighting", true),
-            angle: f(p, "angle", -60.0),
+            angle: ccw(f(p, "angle", 60.0)),
             shine: f(p, "shine", 1.0).clamp(0.0, 10.0),
         },
         "filter.stylize.tiles" => FilterParams::Tiles {
@@ -195,7 +196,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             },
         },
         "filter.render.relight" => FilterParams::Relight {
-            angle: f(p, "angle", 45.0).clamp(-180.0, 180.0),
+            angle: ccw(f(p, "angle", -45.0).clamp(-180.0, 180.0)),
             elevation: f(p, "elevation", 40.0).clamp(0.0, 90.0),
             intensity: f(p, "intensity", 40.0).clamp(0.0, 100.0),
             ambient: f(p, "ambient", 55.0).clamp(0.0, 100.0),
@@ -203,30 +204,38 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             softness: f(p, "softness", 25.0).clamp(1.0, 100.0),
         },
         "filter.render.lightingEffects" => FilterParams::LightingEffects {
-            lights: list::<Light>(p, "lights").unwrap_or_else(|| {
-                vec![Light {
-                    kind: match s(p, "lightType", "spot") {
-                        "point" => LightKind::Point,
-                        "infinite" => LightKind::Infinite,
-                        _ => LightKind::Spot,
-                    },
-                    x: f(p, "lightX", 0.25),
-                    y: f(p, "lightY", 0.2),
-                    z: f(p, "lightZ", 0.6).clamp(0.0, 10.0),
-                    target_x: f(p, "targetX", 0.5),
-                    target_y: f(p, "targetY", 0.55),
-                    angle: f(p, "angle", 135.0),
-                    elevation: f(p, "elevation", 45.0).clamp(0.0, 90.0),
-                    color: {
-                        let c = colour(p, "color", WHITE);
-                        [c[0], c[1], c[2]]
-                    },
-                    intensity: f(p, "intensity", 75.0).clamp(-100.0, 100.0),
-                    cone: f(p, "cone", 45.0).clamp(1.0, 89.0),
-                    hotspot: f(p, "hotspot", 50.0).clamp(0.0, 100.0),
-                    radius: f(p, "radius", 0.8).clamp(0.01, 10.0),
-                }]
-            }),
+            // A light's angle turns clockwise on screen; the renderer counts counter-clockwise.
+            lights: list::<Light>(p, "lights")
+                .map(|mut lights| {
+                    for light in &mut lights {
+                        light.angle = ccw(light.angle);
+                    }
+                    lights
+                })
+                .unwrap_or_else(|| {
+                    vec![Light {
+                        kind: match s(p, "lightType", "spot") {
+                            "point" => LightKind::Point,
+                            "infinite" => LightKind::Infinite,
+                            _ => LightKind::Spot,
+                        },
+                        x: f(p, "lightX", 0.25),
+                        y: f(p, "lightY", 0.2),
+                        z: f(p, "lightZ", 0.6).clamp(0.0, 10.0),
+                        target_x: f(p, "targetX", 0.5),
+                        target_y: f(p, "targetY", 0.55),
+                        angle: ccw(f(p, "angle", -135.0)),
+                        elevation: f(p, "elevation", 45.0).clamp(0.0, 90.0),
+                        color: {
+                            let c = colour(p, "color", WHITE);
+                            [c[0], c[1], c[2]]
+                        },
+                        intensity: f(p, "intensity", 75.0).clamp(-100.0, 100.0),
+                        cone: f(p, "cone", 45.0).clamp(1.0, 89.0),
+                        hotspot: f(p, "hotspot", 50.0).clamp(0.0, 100.0),
+                        radius: f(p, "radius", 0.8).clamp(0.01, 10.0),
+                    }]
+                }),
             gloss: f(p, "gloss", 0.0).clamp(-100.0, 100.0),
             metallic: f(p, "metallic", 0.0).clamp(-100.0, 100.0),
             exposure: f(p, "exposure", 0.0).clamp(-100.0, 100.0),
@@ -311,7 +320,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
             blur: blur(15.0),
             center_x: f(p, "centerX", 0.5),
             center_y: f(p, "centerY", 0.5),
-            angle: f(p, "angle", 0.0),
+            angle: ccw(f(p, "angle", 0.0)),
             focus: f(p, "focus", 0.1).clamp(0.0, 2.0),
             transition: f(p, "transition", 0.15).clamp(0.001, 2.0),
         },
@@ -504,7 +513,7 @@ fn validate_relight(p: &Value) -> Result<()> {
     if !p.is_object() {
         return Err(relight_bad("params must be a JSON object"));
     }
-    relight_num(p, "angle", 45.0, -180.0, 180.0)?;
+    relight_num(p, "angle", -45.0, -180.0, 180.0)?;
     relight_num(p, "elevation", 40.0, 0.0, 90.0)?;
     relight_num(p, "intensity", 40.0, 0.0, 100.0)?;
     relight_num(p, "ambient", 55.0, 0.0, 100.0)?;
@@ -575,7 +584,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.stylize.oilPaint",
             "Oil Paint…",
             ["Filter", "Stylize"],
-            r##"{"stylization":0.1..10=4,"cleanliness":0..10=5,"scale":0.1..10=1,"bristleDetail":0..10=5,"lighting":bool=true,"angle":-180..180=-60,"shine":0..10=1}"##
+            r##"{"stylization":0.1..10=4,"cleanliness":0..10=5,"scale":0.1..10=1,"bristleDetail":0..10=5,"lighting":bool=true,"angle":-180..180=60,"shine":0..10=1}"##
         ),
         cmd!(
             "filter.stylize.tiles",
@@ -621,14 +630,14 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.render.lightingEffects",
             "Lighting Effects…",
             ["Filter", "Render"],
-            r##"{"lightType":"spot|point|infinite","intensity":-100..100=75,"lightX":0..1=0.25,"lightY":0..1=0.2,"lightZ":0..2=0.6,"targetX":0..1=0.5,"targetY":0..1=0.55,"cone":1..89=45,"hotspot":0..100=50,"angle":-180..180=135,"elevation":0..90=45,"gloss":-100..100=0,"metallic":-100..100=0,"exposure":-100..100=0,"ambience":-100..100=8,"texture":"none|red|green|blue|alpha|luminance","height":0..100=50,"whiteIsHigh":bool=true,"lights":json}"##
+            r##"{"lightType":"spot|point|infinite","intensity":-100..100=75,"lightX":0..1=0.25,"lightY":0..1=0.2,"lightZ":0..2=0.6,"targetX":0..1=0.5,"targetY":0..1=0.55,"cone":1..89=45,"hotspot":0..100=50,"angle":-180..180=-135,"elevation":0..90=45,"gloss":-100..100=0,"metallic":-100..100=0,"exposure":-100..100=0,"ambience":-100..100=8,"texture":"none|red|green|blue|alpha|luminance","height":0..100=50,"whiteIsHigh":bool=true,"lights":json}"##
         ),
         CommandSpec {
             id: "filter.render.relight",
             label: "Relight…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"angle":-180..180=45,"elevation":0..90=40,"intensity":0..100=40,"ambient":0..100=55,"warmth":-100..100=0,"softness":1..100=25}"##,
+            params: r##"{"angle":-180..180=-45,"elevation":0..90=40,"intensity":0..100=40,"ambient":0..100=55,"warmth":-100..100=0,"softness":1..100=25}"##,
             enabled: relight_enabled,
             run: run_relight,
             journal: true,

@@ -308,6 +308,7 @@ pub struct DualBrush {
     pub size: f32,
     pub hardness: f32,
     pub roundness: f32,
+    /// Degrees, x+ toward y+ positive (clockwise on screen), as the main tip's.
     pub angle: f32,
     pub spacing: f32,
     pub scatter: f32,
@@ -485,7 +486,8 @@ pub struct BrushSettings {
     pub mode: BlendMode,
     // --- Brush Tip Shape ---
     pub tip: TipShape,
-    /// Degrees, counter-clockwise.
+    /// Degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen); `.abr` stores them
+    /// counter-clockwise and its reader converts.
     pub angle: f32,
     /// 0..1 (1 = circle).
     pub roundness: f32,

@@ -56,6 +56,13 @@ fn preset(id: &str) -> Option<(&'static str, FilterParams)> {
     })
 }
 
+/// A command's angle (degrees, x+ toward y+ positive: clockwise on screen) as the algorithms
+/// that count counter-clockwise (y up) take it: Motion Blur, Emboss, Oil Paint's light, Relight,
+/// Lighting Effects' infinite light and Tilt-Shift.
+pub(crate) fn ccw(angle: f32) -> f32 {
+    if angle == 0.0 { 0.0 } else { -angle }
+}
+
 /// Builds the algorithm parameters for a filter command id from JSON params
 /// (dialog units).
 pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
@@ -65,7 +72,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
     Some(match id {
         "filter.blur.gaussianBlur" => FilterParams::GaussianBlur { radius: f(p, "radius", 1.0).clamp(0.1, 1000.0) },
         "filter.blur.boxBlur" => FilterParams::BoxBlur { radius: f(p, "radius", 1.0).clamp(1.0, 2000.0) },
-        "filter.blur.motionBlur" => FilterParams::MotionBlur { angle: f(p, "angle", 0.0), distance: f(p, "distance", 10.0).clamp(1.0, 2000.0) },
+        "filter.blur.motionBlur" => FilterParams::MotionBlur { angle: ccw(f(p, "angle", 0.0)), distance: f(p, "distance", 10.0).clamp(1.0, 2000.0) },
         "filter.blur.radialBlur" => FilterParams::RadialBlur {
             amount: f(p, "amount", 10.0).clamp(1.0, 100.0),
             method: if s(p, "method", "spin") == "zoom" { RadialMethod::Zoom } else { RadialMethod::Spin },
@@ -107,7 +114,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         "filter.other.offset" => FilterParams::Offset { horizontal: i(p, "horizontal", 0), vertical: i(p, "vertical", 0), undefined: undefined(p) },
         "filter.pixelate.mosaic" => FilterParams::Mosaic { cell_size: f(p, "cellSize", 10.0).clamp(2.0, 200.0) },
         "filter.stylize.emboss" => FilterParams::Emboss {
-            angle: f(p, "angle", 135.0),
+            angle: ccw(f(p, "angle", -135.0)),
             height: f(p, "height", 3.0).clamp(1.0, 100.0),
             amount: f(p, "amount", 100.0).clamp(1.0, 500.0),
         },
@@ -377,7 +384,7 @@ pub fn specs() -> Vec<CommandSpec> {
         filter_cmd!("filter.noise.median", "Median…", ["Filter", "Noise"], r##"{"radius":1..500=1}"##),
         filter_cmd!("filter.noise.dustAndScratches", "Dust & Scratches…", ["Filter", "Noise"], r##"{"radius":1..500=1,"threshold":0..255=0}"##),
         filter_cmd!("filter.pixelate.mosaic", "Mosaic…", ["Filter", "Pixelate"], r##"{"cellSize":2..200=10}"##),
-        filter_cmd!("filter.stylize.emboss", "Emboss…", ["Filter", "Stylize"], r##"{"angle":-180..180=135,"height":1..100=3,"amount":1..500=100}"##),
+        filter_cmd!("filter.stylize.emboss", "Emboss…", ["Filter", "Stylize"], r##"{"angle":-180..180=-135,"height":1..100=3,"amount":1..500=100}"##),
         filter_cmd!("filter.stylize.findEdges", "Find Edges", ["Filter", "Stylize"], "{}"),
         filter_cmd!("filter.stylize.solarize", "Solarize", ["Filter", "Stylize"], "{}"),
         filter_cmd!("filter.distort.twirl", "Twirl…", ["Filter", "Distort"], r##"{"angle":-999..999=50}"##),

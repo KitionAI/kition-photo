@@ -132,9 +132,9 @@ fn ruler_protractor_and_record() {
     let r = s.execute("image.analysis.rulerTool", json!({"start": [10, 50], "end": [40, 10]})).unwrap();
     let i = &r["info"];
     assert_eq!(i["l1"], 50.0);
-    assert_eq!(i["w"], 30.0);
-    assert_eq!(i["h"], -40.0);
-    assert!((i["angle"].as_f64().unwrap() - 53.1301).abs() < 1e-3);
+    assert_eq!(i["width"], 30.0);
+    assert_eq!(i["height"], -40.0);
+    assert!((i["angle"].as_f64().unwrap() + 53.1301).abs() < 1e-3);
     // The ruler doesn't add history and doesn't dirty the document.
     assert_eq!(s.active().unwrap().history.past_len(), 0);
     assert!(!s.active().unwrap().is_dirty());

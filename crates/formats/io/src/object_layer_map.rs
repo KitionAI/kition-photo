@@ -252,7 +252,7 @@ fn known_params(class: &str, f: Option<&Descriptor>) -> Option<(&'static str, J)
         ("adaptCorrect", None) => json!({}),
         (_, None) => return None,
         ("GsnB" | "boxblur" | "Mdn " | "HghP" | "Mxm " | "Mnm ", Some(f)) => json!({"radius": px(f, "Rds ")?}),
-        ("MtnB", Some(f)) => json!({"angle": int(f, "Angl")?, "distance": px(f, "Dstn")?}),
+        ("MtnB", Some(f)) => json!({"angle": int(f, "Angl")?.saturating_neg(), "distance": px(f, "Dstn")?}),
         ("UnsM", Some(f)) => json!({"amount": px(f, "Amnt")?, "radius": px(f, "Rds ")?, "threshold": int(f, "Thsh")?}),
         ("AdNs", Some(f)) => {
             let dist = match enum_of(f, "Dstr")? {
@@ -267,7 +267,7 @@ fn known_params(class: &str, f: Option<&Descriptor>) -> Option<(&'static str, J)
             json!({"amount": px(f, "Nose")?, "distribution": dist, "monochromatic": mono, "seed": int(f, "FlRs").unwrap_or(0)})
         }
         ("Msc ", Some(f)) => json!({"cellSize": px(f, "ClSz")?}),
-        ("Embs", Some(f)) => json!({"angle": int(f, "Angl")?, "height": int(f, "Hght")?, "amount": int(f, "Amnt")?}),
+        ("Embs", Some(f)) => json!({"angle": int(f, "Angl")?.saturating_neg(), "height": int(f, "Hght")?, "amount": int(f, "Amnt")?}),
         ("Lvls", Some(f)) => levels_params(f)?,
         ("Crvs", Some(f)) => curves_params(f)?,
         _ => return None,
@@ -366,6 +366,12 @@ fn pi(p: &J, key: &str, default: f64) -> Value {
     Value::Integer(pf(p, key, default).round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32)
 }
 
+/// An angle parameter (x+ toward y+ positive: clockwise on screen) as the filter descriptor's
+/// counter-clockwise integer degrees; the reader turns it back (`known_params`).
+fn pi_ccw(p: &J, key: &str, default: f64) -> Value {
+    Value::Integer((-pf(p, key, default)).round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32)
+}
+
 fn channel_ref(code: &[u8; 4]) -> Value {
     Value::Reference(vec![ReferenceItem::Enumerated {
         class: Class { name: UnicodeString::new_nul(""), class_id: Id::new("Chnl") },
@@ -423,7 +429,7 @@ fn fltr_for(k: &Known, p: &J) -> Result<Option<Descriptor>, String> {
             }
             d.with("Rds ", unit(b"#Pxl", pf(p, "radius", 1.0)))
         }
-        "MtnB" => d.with("Angl", pi(p, "angle", 0.0)).with("Dstn", unit(b"#Pxl", pf(p, "distance", 10.0))),
+        "MtnB" => d.with("Angl", pi_ccw(p, "angle", 0.0)).with("Dstn", unit(b"#Pxl", pf(p, "distance", 10.0))),
         "UnsM" => d
             .with("Amnt", unit(b"#Prc", pf(p, "amount", 50.0)))
             .with("Rds ", unit(b"#Pxl", pf(p, "radius", 1.0)))
@@ -436,7 +442,7 @@ fn fltr_for(k: &Known, p: &J) -> Result<Option<Descriptor>, String> {
                 .with("FlRs", pi(p, "seed", 0.0))
         }
         "Msc " => d.with("ClSz", unit(b"#Pxl", pf(p, "cellSize", 10.0))),
-        "Embs" => d.with("Angl", pi(p, "angle", 135.0)).with("Hght", pi(p, "height", 3.0)).with("Amnt", pi(p, "amount", 100.0)),
+        "Embs" => d.with("Angl", pi_ccw(p, "angle", -135.0)).with("Hght", pi(p, "height", 3.0)).with("Amnt", pi(p, "amount", 100.0)),
         "Lvls" => d.with("Adjs", adjustments(p, false)?),
         "Crvs" => d.with("Adjs", adjustments(p, true)?),
         "adaptCorrect" => {

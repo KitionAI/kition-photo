@@ -443,7 +443,8 @@ impl DabBuilder {
             let r = |st: u64| rand01(seed, i, st);
             // Shape.
             let mut diameter = base_d;
-            let mut angle = b.angle;
+            // The settings turn clockwise on screen; the dab and the dynamics below count counter-clockwise.
+            let mut angle = -b.angle;
             let mut roundness = b.roundness.clamp(0.01, 1.0);
             let (mut fx, mut fy) = (b.flip_x, b.flip_y);
             if sd.enabled {
@@ -582,7 +583,7 @@ impl DualBuilder {
                 center: c,
                 radius,
                 alpha: 1.0,
-                angle: d.angle.to_radians(),
+                angle: (-d.angle).to_radians(),
                 roundness: d.roundness.clamp(0.01, 1.0),
                 flip_x: flip,
                 flip_y: false,

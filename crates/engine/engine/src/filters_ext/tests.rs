@@ -311,7 +311,7 @@ fn relight_records_a_editable_filter_and_can_be_hidden() {
         d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 32, 32))
     };
     s.execute("filter.convertForEditableFilters", json!({})).unwrap();
-    s.execute("filter.render.relight", json!({"angle": 180, "intensity": 70})).unwrap();
+    s.execute("filter.render.relight", json!({"angle": -180, "intensity": 70})).unwrap();
     let (is_relight, lit) = {
         let d = s.active().unwrap();
         let layer = d.doc.layer(d.active_layer.unwrap()).unwrap();
@@ -344,7 +344,7 @@ fn relight_honours_the_selection() {
     let mut s = relight_session(48, 32);
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 12, "height": 12})).unwrap();
     let before = pixels(&s);
-    s.execute("filter.render.relight", json!({"angle": 180, "intensity": 70})).unwrap();
+    s.execute("filter.render.relight", json!({"angle": -180, "intensity": 70})).unwrap();
     let after = pixels(&s);
     let far = (28 * 48 + 40) * 4;
     assert_eq!(after[far..far + 4], before[far..far + 4]);

@@ -604,16 +604,16 @@ fn selection_rows(d: &Document) -> Result<(Feature, Vec<Feature>)> {
 
 // ------------------------------------------------------------------ ruler
 
-/// Ruler readout: X/Y (start), W/H, angle A and lengths L1/L2, as in the options bar.
+/// Ruler readout: X/Y (start), the width and height it spans (signed), angle A and lengths L1/L2.
 pub fn ruler_info(r: &Ruler, sc: &MeasurementScale) -> Value {
     let (dx, dy) = (r.end[0] - r.start[0], r.end[1] - r.start[1]);
     let l1 = dx.hypot(dy);
     let f = sc.factor();
     match r.protractor {
         None => {
-            // Counter-clockwise from the +x axis with y up, −180…180.
-            let a = (-dy).atan2(dx).to_degrees();
-            json!({"x": r.start[0], "y": r.start[1], "w": dx, "h": dy, "angle": round4(a), "l1": round4(l1), "l2": Value::Null, "length": round4(l1 * f), "units": sc.units, "protractor": false})
+            // From the +x axis, x+ toward y+ positive (clockwise on screen), −180…180.
+            let a = dy.atan2(dx).to_degrees();
+            json!({"x": r.start[0], "y": r.start[1], "width": dx, "height": dy, "angle": round4(a), "l1": round4(l1), "l2": Value::Null, "length": round4(l1 * f), "units": sc.units, "protractor": false})
         }
         Some(q) => {
             let (ex, ey) = (q[0] - r.start[0], q[1] - r.start[1]);
@@ -624,7 +624,7 @@ pub fn ruler_info(r: &Ruler, sc: &MeasurementScale) -> Value {
             if a > 180.0 {
                 a = 360.0 - a;
             }
-            json!({"x": r.start[0], "y": r.start[1], "w": dx, "h": dy, "angle": round4(a), "l1": round4(l1), "l2": round4(l2), "length": round4(l1 * f), "units": sc.units, "protractor": true})
+            json!({"x": r.start[0], "y": r.start[1], "width": dx, "height": dy, "angle": round4(a), "l1": round4(l1), "l2": round4(l2), "length": round4(l1 * f), "units": sc.units, "protractor": true})
         }
     }
 }
