@@ -578,8 +578,8 @@ fn adopt(s: &mut Session, p: &Value, label: &str, mut live: LiveStroke) -> Resul
     Ok(damage_json(s, dmg))
 }
 
-fn pct(p: &Value, k: &str, d: f32) -> f32 {
-    num(p, k).unwrap_or(d).clamp(0.0, 100.0) / 100.0
+fn ratio(p: &Value, k: &str, d: f32) -> f32 {
+    num(p, k).unwrap_or(d).clamp(0.0, 1.0)
 }
 
 fn mixer_brush(s: &mut Session, p: &Value) -> Result<Value> {
@@ -589,10 +589,10 @@ fn mixer_brush(s: &mut Session, p: &Value) -> Result<Value> {
     // The brush's Mixer Brush options, overridden by the scalar params.
     let bm = &brush.mixer;
     let m = MixerSettings {
-        wet: pct(p, "wet", bm.wet * 100.0),
-        load: pct(p, "load", bm.load * 100.0),
-        mix: pct(p, "mix", bm.mix * 100.0),
-        flow: pct(p, "flow", bm.flow * 100.0),
+        wet: ratio(p, "wet", bm.wet),
+        load: ratio(p, "load", bm.load),
+        mix: ratio(p, "mix", bm.mix),
+        flow: ratio(p, "flow", bm.flow),
         sample_all_layers: flag(p, "sampleAllLayers", bm.sample_all_layers),
     };
     let sample_all = m.sample_all_layers;
@@ -640,7 +640,7 @@ fn color_replacement(s: &mut Session, p: &Value) -> Result<Value> {
         mode: parse(p, cmd, "mode")?.unwrap_or(ReplaceMode::Color),
         sampling: parse(p, cmd, "sampling")?.unwrap_or(Sampling::Continuous),
         limits: parse(p, cmd, "limits")?.unwrap_or(Limits::Contiguous),
-        tolerance: pct(p, "tolerance", 30.0),
+        tolerance: ratio(p, "tolerance", 0.3),
         anti_alias: flag(p, "antiAlias", true),
         color: brush.color,
         background: s.tools.background,
@@ -967,7 +967,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "paint.mixerBrush",
             "Mixer Brush",
-            r##"{"points":[…],"brush":{…}?,"preset":name?,"size":0.5..5000 px?,"wet":0..100=brush.mixer.wet,"load":0..100=brush.mixer.load,"mix":0..100=brush.mixer.mix,"flow":0..100=brush.mixer.flow,"color":object?=foreground,"sampleAllLayers":bool=brush.mixer.sampleAllLayers,"cleanAfterStroke":bool=true,"loadAfterStroke":bool=true,"seed":u64?}"##,
+            r##"{"points":[…],"brush":{…}?,"preset":name?,"size":0.5..5000 px?,"wet":0..1=brush.mixer.wet,"load":0..1=brush.mixer.load,"mix":0..1=brush.mixer.mix,"flow":0..1=brush.mixer.flow,"color":object?=foreground,"sampleAllLayers":bool=brush.mixer.sampleAllLayers,"cleanAfterStroke":bool=true,"loadAfterStroke":bool=true,"seed":u64?}"##,
             has_paintable,
             mixer_brush,
             true
@@ -975,7 +975,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "paint.colorReplacement",
             "Color Replacement",
-            r##"{"points":[…],"brush":{…}?,"size":px?,"mode":"hue|saturation|color|luminosity"="color","sampling":"continuous|once|backgroundSwatch"="continuous","limits":"contiguous|discontiguous|findEdges"="contiguous","tolerance":0..100=30,"antiAlias":bool=true,"color":object?=foreground,"seed":u64?}"##,
+            r##"{"points":[…],"brush":{…}?,"size":px?,"mode":"hue|saturation|color|luminosity"="color","sampling":"continuous|once|backgroundSwatch"="continuous","limits":"contiguous|discontiguous|findEdges"="contiguous","tolerance":0..1=0.3,"antiAlias":bool=true,"color":object?=foreground,"seed":u64?}"##,
             crate::commands::has_paintable,
             color_replacement,
             true

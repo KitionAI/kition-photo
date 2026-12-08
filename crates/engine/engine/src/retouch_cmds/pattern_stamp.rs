@@ -80,11 +80,11 @@ fn stamp_scale(p: &Value, cmd: &str) -> Result<f32> {
     match p.get("scale") {
         None => Ok(1.0),
         Some(v) => {
-            let s = v.as_f64().ok_or_else(|| bad(cmd, "`scale` must be a number (1..1000 %)"))?;
-            if !s.is_finite() || !(1.0..=1000.0).contains(&s) {
-                return Err(bad(cmd, "scale must be 1..1000 %"));
+            let s = v.as_f64().ok_or_else(|| bad(cmd, format!("`scale` must be a ratio 0.01..10 (1 = 100%), got {v}")))?;
+            if !s.is_finite() || !(0.01..=10.0).contains(&s) {
+                return Err(bad(cmd, format!("`scale` must be a ratio 0.01..10 (1 = 100%), got {s}")));
             }
-            Ok((s as f32) / 100.0)
+            Ok(s as f32)
         }
     }
 }

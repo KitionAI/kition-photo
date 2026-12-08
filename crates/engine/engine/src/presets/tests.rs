@@ -554,13 +554,13 @@ fn clone_source_slots_and_identity_matches_offset() {
         assert_eq!(v["active"], 2);
         assert_eq!(v["sources"][2]["source"], json!([10.0, 10.0]));
         // Stroke at (40, 30) without params samples the active slot: offset (−30, −20).
-        s.execute("paint.cloneStamp", json!({"points": [[40, 30]], "size": 5, "hardness": 100})).unwrap();
+        s.execute("paint.cloneStamp", json!({"points": [[40, 30]], "size": 5, "hardness": 1})).unwrap();
         let px = layer_px(&s, 40, 30);
         assert!((px[0] - 10.0 / 63.0).abs() < 0.01 && (px[1] - 10.0 / 47.0).abs() < 0.01, "depth {depth}: {px:?}");
         // Aligned: the pairing stuck, the next stroke keeps the offset.
         let v = s.execute("cloneSource.list", json!({})).unwrap();
         assert_eq!(v["sources"][2]["offset"], json!([-30.0, -20.0]));
-        s.execute("paint.cloneStamp", json!({"points": [[50, 40]], "size": 3, "hardness": 100})).unwrap();
+        s.execute("paint.cloneStamp", json!({"points": [[50, 40]], "size": 3, "hardness": 1})).unwrap();
         let px = layer_px(&s, 50, 40);
         assert!((px[0] - 20.0 / 63.0).abs() < 0.01, "{px:?}");
     }
@@ -570,7 +570,7 @@ fn clone_source_slots_and_identity_matches_offset() {
 fn clone_source_flip_scale_rotation() {
     let mut s = clone_doc(16);
     s.execute("cloneSource.set", json!({"source": [20, 20], "flipH": true})).unwrap();
-    s.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 100})).unwrap();
+    s.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 1})).unwrap();
     // Flipped: 2 px right of the anchor samples 2 px left of the source.
     let px = layer_px(&s, 42, 24);
     assert!((px[0] - 18.0 / 63.0).abs() < 0.02, "{px:?}");
@@ -578,7 +578,7 @@ fn clone_source_flip_scale_rotation() {
     s.execute("cloneSource.set", json!({"source": [20, 20], "width": 200, "height": 200})).unwrap();
     let mut s2 = clone_doc(16);
     s2.presets.clone = s.presets.clone.clone();
-    s2.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 100})).unwrap();
+    s2.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 1})).unwrap();
     // 200 %: 4 px right of the anchor samples 2 px right of the source.
     let px = layer_px(&s2, 44, 24);
     assert!((px[0] - 22.0 / 63.0).abs() < 0.02, "{px:?}");
@@ -586,14 +586,14 @@ fn clone_source_flip_scale_rotation() {
     // below the source.
     let mut s3 = clone_doc(32);
     s3.execute("cloneSource.set", json!({"source": [20, 20], "rotation": -90})).unwrap();
-    s3.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 100})).unwrap();
+    s3.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 1})).unwrap();
     let px = layer_px(&s3, 43, 24);
     assert!((px[0] - 20.0 / 63.0).abs() < 0.02 && (px[1] - 23.0 / 47.0).abs() < 0.02, "{px:?}");
     // Explicit params override the slot; healing follows the slot too.
     let mut s4 = clone_doc(8);
     s4.execute("cloneSource.set", json!({"source": [20, 20], "rotation": -45})).unwrap();
     s4.execute("paint.healingBrush", json!({"points": [[40, 24]], "size": 7})).unwrap();
-    s4.execute("paint.cloneStamp", json!({"points": [[10, 40]], "offset": [5, 0], "rotation": 0, "size": 3, "hardness": 100})).unwrap();
+    s4.execute("paint.cloneStamp", json!({"points": [[10, 40]], "offset": [5, 0], "rotation": 0, "size": 3, "hardness": 1})).unwrap();
     let px = layer_px(&s4, 10, 40);
     assert!((px[0] - 15.0 / 63.0).abs() < 0.01, "{px:?}");
 }

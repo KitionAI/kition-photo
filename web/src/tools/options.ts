@@ -360,9 +360,9 @@ export function withOptions(state: OptionsState, id: PhotoToolId, patch: Partial
 }
 
 const fraction = (percent: number) => percent / 100
-const tip = (o: ToolOptions) => ({ size: o.size, hardness: o.hardness })
-const smudgeLike = (o: ToolOptions) => ({ ...tip(o), strength: o.strength, sampleAllLayers: o.sampleAllLayers })
-const tone = (o: ToolOptions) => ({ ...tip(o), range: o.range, exposure: o.exposure, protectTones: o.protectTones })
+const tip = (o: ToolOptions) => ({ size: o.size, hardness: fraction(o.hardness) })
+const smudgeLike = (o: ToolOptions) => ({ ...tip(o), strength: fraction(o.strength), sampleAllLayers: o.sampleAllLayers })
+const tone = (o: ToolOptions) => ({ ...tip(o), range: o.range, exposure: fraction(o.exposure), protectTones: o.protectTones })
 const clone = (o: ToolOptions) => ({ ...tip(o), aligned: o.aligned, sampleLayer: o.cloneSample })
 const fillSampling = (o: ToolOptions) => ({ tolerance: o.tolerance, antiAlias: o.antiAlias, contiguous: o.contiguous, sampleAllLayers: o.sampleAllLayers })
 const brush = (o: ToolOptions) => ({
@@ -385,23 +385,22 @@ const lasso = (o: ToolOptions) => ({ feather: o.feather, antiAlias: o.antiAlias 
 const type = (o: ToolOptions) => ({ font: o.font, fontStyle: o.fontStyle, size: o.fontSize, align: o.textAlign, antialias: o.textAntiAlias })
 
 /**
- * The parameters a tool's command takes from its options, in the command's own units: Brush,
- * Eraser, Pencil, and Background Eraser take fractions (0 to 1), the retouching tools percentages
- * (0 to 100). The Pencil and Mixer Brush take what their command lacks a parameter for through
+ * The parameters a tool's command takes from its options: every share is a ratio (0 to 1) the bar
+ * shows as a percentage. The Pencil and Mixer Brush take what their command lacks a parameter for through
  * the `brush` patch (`resolve_brush`). Shapes and the Pen add what depends on the colours.
  */
 const PARAMS: Partial<Record<PhotoToolId, (o: ToolOptions) => Record<string, unknown>>> = {
   Brush: brush,
   Eraser: brush,
   Pencil: (o) => ({ size: o.size, opacity: fraction(o.opacity), mode: o.mode, autoErase: o.autoErase, brush: { smoothing: { amount: fraction(o.smoothing) } } }),
-  MixerBrush: (o) => ({ size: o.size, brush: { hardness: fraction(o.hardness) }, wet: o.wet, load: o.load, mix: o.mix, flow: o.mixerFlow, sampleAllLayers: o.mixerSampleAll }),
-  BackgroundEraser: (o) => ({ size: o.size, hardness: fraction(o.hardness), sampling: o.bgSampling, limits: o.bgLimits, tolerance: o.bgTolerance, protectForegroundColor: o.protectForeground }),
+  MixerBrush: (o) => ({ size: o.size, brush: { hardness: fraction(o.hardness) }, wet: fraction(o.wet), load: fraction(o.load), mix: fraction(o.mix), flow: fraction(o.mixerFlow), sampleAllLayers: o.mixerSampleAll }),
+  BackgroundEraser: (o) => ({ size: o.size, hardness: fraction(o.hardness), sampling: o.bgSampling, limits: o.bgLimits, tolerance: fraction(o.bgTolerance), protectForegroundColor: o.protectForeground }),
   CloneStamp: clone,
   // The tools added to the rail.
   SingleRowMarquee: (o) => ({ feather: o.feather }),
   SingleColumnMarquee: (o) => ({ feather: o.feather }),
-  ColorReplacement: (o) => ({ size: o.size, brush: { hardness: fraction(o.hardness) }, sampling: o.bgSampling, limits: o.bgLimits, tolerance: o.bgTolerance, antiAlias: o.antiAlias }),
-  PatternStamp: (o) => ({ size: o.size, hardness: o.hardness, aligned: o.aligned }),
+  ColorReplacement: (o) => ({ size: o.size, brush: { hardness: fraction(o.hardness) }, sampling: o.bgSampling, limits: o.bgLimits, tolerance: fraction(o.bgTolerance), antiAlias: o.antiAlias }),
+  PatternStamp: (o) => ({ size: o.size, hardness: fraction(o.hardness), aligned: o.aligned }),
   Healing: clone,
   SpotHealing: (o) => ({ ...tip(o), type: o.spotType, sampleAllLayers: o.sampleAllLayers }),
   HistoryBrush: tip,

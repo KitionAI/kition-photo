@@ -139,7 +139,7 @@ fn mixer_brush_reservoir_and_cleaning() {
     assert!(rgba(&s, 10, 15)[3] > 0.95 && rgba(&s, 190, 15)[3] < 0.5, "low load dries out");
     assert!(s.tools.mixer.pickup.is_none(), "cleaned after stroke");
     // Wet, not cleaned: the pickup persists into the session.
-    s.execute("paint.mixerBrush", json!({"points": [[5, 5], [100, 5]], "size": 8, "wet": 100, "mix": 80, "cleanAfterStroke": false})).unwrap();
+    s.execute("paint.mixerBrush", json!({"points": [[5, 5], [100, 5]], "size": 8, "wet": 1, "mix": 0.8, "cleanAfterStroke": false})).unwrap();
     assert!(s.tools.mixer.pickup.is_some());
     // Sample All Layers path runs.
     s.execute("paint.mixerBrush", json!({"points": [[5, 25], [50, 25]], "size": 6, "sampleAllLayers": true})).unwrap();
@@ -151,7 +151,7 @@ fn color_replacement_modes() {
     s.execute("file.new", json!({"width": 60, "height": 40, "background": "backgroundColor", "backgroundColor": {"rgb": "#33993f"}})).unwrap();
     s.execute("tool.setColors", json!({"foreground": {"rgb": "#ff0000"}})).unwrap();
     let before = rgba(&s, 30, 20);
-    s.execute("paint.colorReplacement", json!({"points": [[10, 20], [50, 20]], "size": 20, "mode": "color", "tolerance": 20})).unwrap();
+    s.execute("paint.colorReplacement", json!({"points": [[10, 20], [50, 20]], "size": 20, "mode": "color", "tolerance": 0.2})).unwrap();
     let c = rgba(&s, 30, 20);
     let lum = |c: [f32; 4]| kition_photo_color::blend::lum([c[0], c[1], c[2]]);
     assert!(c[0] > c[1], "{c:?}");
@@ -630,7 +630,7 @@ fn mixer_brush_uses_the_brush_mixer_settings() {
     s.execute("paint.mixerBrush", json!({"points": [[5, 15], [195, 15]], "size": 8})).unwrap();
     assert!(rgba(&s, 10, 15)[3] > 0.95 && rgba(&s, 190, 15)[3] < 0.5, "the brush's 0 % Load dries out");
     // A param still overrides the brush.
-    s.execute("paint.mixerBrush", json!({"points": [[5, 5], [195, 5]], "size": 8, "load": 100})).unwrap();
+    s.execute("paint.mixerBrush", json!({"points": [[5, 5], [195, 5]], "size": 8, "load": 1})).unwrap();
     assert!(rgba(&s, 190, 5)[3] > 0.95);
 }
 

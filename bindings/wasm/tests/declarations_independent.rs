@@ -4702,7 +4702,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:colors; editor:area; $P not held; image not held
     r(
         "paint.backgroundEraser",
-        r##"{"points": [[60, 60], [120, 100]], "tolerance": 50}"##,
+        r##"{"points": [[60, 60], [120, 100]], "tolerance": 0.5}"##,
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4829,7 +4829,7 @@ const ROWS: &[Row] = &[
     // was held more: $P: every field held, reads kind,locks,props.data,tiles; $P: position held
     r(
         "paint.blur",
-        r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "strength": 50}"##,
+        r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "strength": 0.5}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),

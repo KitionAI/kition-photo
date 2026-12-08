@@ -87,8 +87,8 @@ test('the Pencil sends its opacity as a fraction, Auto Erase, and Smoothing thro
   assert.deepEqual(toolParams('Pencil', withPatch({ opacity: 40, autoErase: true, smoothing: 30 })), { size: 20, opacity: 0.4, mode: 'normal', autoErase: true, brush: { smoothing: { amount: 0.3 } } })
 })
 
-test("the Mixer Brush sends percentages and the brush's own Flow and Sample All Layers", () => {
-  assert.deepEqual(toolParams('MixerBrush', withPatch({ wet: 10, load: 20, mix: 30, mixerFlow: 40, mixerSampleAll: true, hardness: 80 })), { size: 20, brush: { hardness: 0.8 }, wet: 10, load: 20, mix: 30, flow: 40, sampleAllLayers: true })
+test("the Mixer Brush sends ratios and the brush's own Flow and Sample All Layers", () => {
+  assert.deepEqual(toolParams('MixerBrush', withPatch({ wet: 10, load: 20, mix: 30, mixerFlow: 40, mixerSampleAll: true, hardness: 80 })), { size: 20, brush: { hardness: 0.8 }, wet: 0.1, load: 0.2, mix: 0.3, flow: 0.4, sampleAllLayers: true })
 })
 
 test('the Background Eraser sends its sampling, limits, tolerance, and protection', () => {
@@ -97,18 +97,18 @@ test('the Background Eraser sends its sampling, limits, tolerance, and protectio
     hardness: 1,
     sampling: 'once',
     limits: 'findEdges',
-    tolerance: 20,
+    tolerance: 0.2,
     protectForegroundColor: true,
   })
 })
 
-test('retouching tools send percentages and their own options', () => {
-  assert.deepEqual(toolParams('Sponge', withPatch({ spongeMode: 'saturate', vibrance: false })), { size: 20, hardness: 100, mode: 'saturate', vibrance: false })
-  assert.deepEqual(toolParams('Sharpen', withPatch({ strength: 70, protectDetail: false })), { size: 20, hardness: 100, strength: 70, sampleAllLayers: false, protectDetail: false })
+test('retouching tools send ratios and their own options', () => {
+  assert.deepEqual(toolParams('Sponge', withPatch({ spongeMode: 'saturate', vibrance: false })), { size: 20, hardness: 1, mode: 'saturate', vibrance: false })
+  assert.deepEqual(toolParams('Sharpen', withPatch({ strength: 70, protectDetail: false })), { size: 20, hardness: 1, strength: 0.7, sampleAllLayers: false, protectDetail: false })
   assert.equal(toolParams('Smudge', withPatch({ fingerPainting: true })).fingerPainting, true)
-  assert.deepEqual(toolParams('Dodge', withPatch({ range: 'shadows', exposure: 30, protectTones: false })), { size: 20, hardness: 100, range: 'shadows', exposure: 30, protectTones: false })
-  assert.deepEqual(toolParams('CloneStamp', withPatch({ aligned: false, cloneSample: 'all' })), { size: 20, hardness: 100, aligned: false, sampleLayer: 'all' })
-  assert.deepEqual(toolParams('SpotHealing', withPatch({ spotType: 'proximityMatch' })), { size: 20, hardness: 100, type: 'proximityMatch', sampleAllLayers: false })
+  assert.deepEqual(toolParams('Dodge', withPatch({ range: 'shadows', exposure: 30, protectTones: false })), { size: 20, hardness: 1, range: 'shadows', exposure: 0.3, protectTones: false })
+  assert.deepEqual(toolParams('CloneStamp', withPatch({ aligned: false, cloneSample: 'all' })), { size: 20, hardness: 1, aligned: false, sampleLayer: 'all' })
+  assert.deepEqual(toolParams('SpotHealing', withPatch({ spotType: 'proximityMatch' })), { size: 20, hardness: 1, type: 'proximityMatch', sampleAllLayers: false })
 })
 
 test('selection tools send feather, anti-alias, and the Magnetic Lasso its edge detection', () => {

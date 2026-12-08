@@ -170,7 +170,7 @@ fn background_eraser_erases_the_sampled_colour_at_every_depth_and_mode() {
             // Start on white, drag across the black square: only white goes.
             s.execute(
                 "paint.backgroundEraser",
-                json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "sampling": "once", "limits": "discontiguous", "tolerance": 10}),
+                json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "sampling": "once", "limits": "discontiguous", "tolerance": 0.1}),
             )
             .unwrap();
             assert_eq!(history_len(&s), h + 1);
@@ -189,7 +189,7 @@ fn background_eraser_options() {
     let mut s = session("rgb", 8);
     s.execute(
         "paint.backgroundEraser",
-        json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "sampling": "continuous", "limits": "discontiguous", "tolerance": 10}),
+        json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "sampling": "continuous", "limits": "discontiguous", "tolerance": 0.1}),
     )
     .unwrap();
     assert_eq!(alpha(&s, 20, 20), 0.0);
@@ -198,7 +198,7 @@ fn background_eraser_options() {
     s.execute("tool.setColors", json!({"foreground": {"rgb": "#000000"}})).unwrap();
     s.execute(
         "paint.backgroundEraser",
-        json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "limits": "discontiguous", "tolerance": 10, "protectForegroundColor": true}),
+        json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "limits": "discontiguous", "tolerance": 0.1, "protectForegroundColor": true}),
     )
     .unwrap();
     assert_eq!(alpha(&s, 20, 20), 1.0);
@@ -208,7 +208,7 @@ fn background_eraser_options() {
     s.execute("tool.setColors", json!({"background": {"rgb": "#000000"}})).unwrap();
     s.execute(
         "paint.backgroundEraser",
-        json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "sampling": "backgroundSwatch", "limits": "discontiguous", "tolerance": 10}),
+        json!({"points": [[4, 20], [40, 20]], "size": 16, "hardness": 1, "sampling": "backgroundSwatch", "limits": "discontiguous", "tolerance": 0.1}),
     )
     .unwrap();
     assert_eq!(alpha(&s, 20, 20), 0.0);

@@ -46,20 +46,20 @@ fn main() {
     for size in [50.0, 100.0, 200.0, 300.0] {
         let (x, y) = spot();
         let t = Instant::now();
-        s.execute("paint.healingBrush", json!({"points": [[x, y]], "offset": [-150, -130], "size": size, "hardness": 50})).unwrap();
+        s.execute("paint.healingBrush", json!({"points": [[x, y]], "offset": [-150, -130], "size": size, "hardness": 0.5})).unwrap();
         println!("healingBrush                size {size:>4}: {:>8.1?}", t.elapsed());
     }
     for kind in ["smart", "proximityMatch", "createTexture"] {
         for size in [50.0, 100.0, 200.0, 300.0] {
             let (x, y) = spot();
             let t = Instant::now();
-            s.execute("paint.spotHealing", json!({"points": [[x, y]], "size": size, "hardness": 50, "type": kind})).unwrap();
+            s.execute("paint.spotHealing", json!({"points": [[x, y]], "size": size, "hardness": 0.5, "type": kind})).unwrap();
             println!("spotHealing {kind:<15} size {size:>4}: {:>8.1?}", t.elapsed());
         }
     }
     // A short multi-dab heal stroke (spacing 25 %): the whole stroke is solved at once.
     let t = Instant::now();
-    s.execute("paint.healingBrush", json!({"points": [[2300, 3500], [2700, 3500]], "offset": [0, -300], "size": 100, "hardness": 50})).unwrap();
+    s.execute("paint.healingBrush", json!({"points": [[2300, 3500], [2700, 3500]], "offset": [0, -300], "size": 100, "hardness": 0.5})).unwrap();
     println!("healingBrush stroke 400 px long, size 100: {:.1?}", t.elapsed());
     // Patch: an elliptical selection of each size, dragged 300 px; the whole selection is solved.
     for size in [100, 250, 500, 1000] {

@@ -83,13 +83,13 @@ fn parse_brush(s: &Session, p: &Value, cmd: &str) -> Result<(Stroke, Option<Laye
     }
     crate::brush_cmds::check_coords(&pts, cmd)?;
     let base = s.tools.brush.clone();
-    let pct = |k: &str, d: f32, lo: f32, hi: f32| num(p, k, d).clamp(lo, hi) / 100.0;
+    let ratio = |k: &str, d: f32, lo: f32, hi: f32| num(p, k, d).clamp(lo, hi);
     let brush = BrushSettings {
         size: num(p, "size", base.size).max(1.0),
-        hardness: pct("hardness", base.hardness * 100.0, 0.0, 100.0),
-        opacity: pct("opacity", 100.0, 1.0, 100.0),
-        flow: pct("flow", 100.0, 1.0, 100.0),
-        spacing: pct("spacing", 25.0, 1.0, 1000.0),
+        hardness: ratio("hardness", base.hardness, 0.0, 1.0),
+        opacity: ratio("opacity", 1.0, 0.01, 1.0),
+        flow: ratio("flow", 1.0, 0.01, 1.0),
+        spacing: ratio("spacing", 0.25, 0.01, 10.0),
         erase: false,
         ..base
     };
@@ -793,7 +793,7 @@ impl DabTool {
                 let tool = Self::Tone {
                     burn,
                     range: tone_range(p, cmd)?,
-                    exposure: num(p, "exposure", 50.0).clamp(1.0, 100.0) / 100.0,
+                    exposure: num(p, "exposure", 0.5).clamp(0.01, 1.0),
                     protect: flag(p, "protectTones", true),
                 };
                 (tool, if burn { "Burn Tool" } else { "Dodge Tool" })
@@ -810,7 +810,7 @@ impl DabTool {
                 let sharpen = cmd == "paint.sharpen";
                 let tool = Self::Focus {
                     sharpen,
-                    strength: num(p, "strength", 50.0).clamp(1.0, 100.0) / 100.0,
+                    strength: num(p, "strength", 0.5).clamp(0.01, 1.0),
                     protect: flag(p, "protectDetail", true),
                     sigma: (stroke.brush.size * 0.03).clamp(1.0, 4.0),
                 };
@@ -818,7 +818,7 @@ impl DabTool {
             }
             "paint.smudge" => {
                 let finger = flag(p, "fingerPainting", false).then_some(s.tools.foreground);
-                (Self::Smudge { strength: num(p, "strength", 50.0).clamp(1.0, 100.0) / 100.0, finger, max_size: stroke.brush.size }, "Smudge Tool")
+                (Self::Smudge { strength: num(p, "strength", 0.5).clamp(0.01, 1.0), finger, max_size: stroke.brush.size }, "Smudge Tool")
             }
             o => return Err(bad(o, "not a sequential-dab tool")),
         })
@@ -1043,7 +1043,7 @@ impl<'a> AllLayers<'a> {
 /// The brush every retouching command shares, plus the tool's own params.
 macro_rules! brush_params {
     ($extra:literal) => {
-        concat!("{", r#""points":[[x,y,pressure?],…],"size":1..5000 px=tool size,"hardness":0..100=tool hardness,"opacity":1..100=100,"flow":1..100=100,"spacing":1..1000 (% of size)=25,"layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target"#, $extra, "}")
+        concat!("{", r#""points":[[x,y,pressure?],…],"size":1..5000 px=tool size,"hardness":0..1=tool hardness,"opacity":0.01..1=1,"flow":0.01..1=1,"spacing":0.01..10 (share of size)=0.25,"layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target"#, $extra, "}")
     };
 }
 
@@ -1068,7 +1068,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: brush_params!(
-                r#","pattern":id|name?=Patterns panel current,"scale":1..1000 %=100,"angle":deg=0,"aligned":bool=true,"impressionist":bool=false,"mode":"normal|multiply|…"="normal","phase":[px,py]? → {"damage","phase","aligned","pattern"}"#
+                r#","pattern":id|name?=Patterns panel current,"scale":0.01..10=1,"angle":deg=0,"aligned":bool=true,"impressionist":bool=false,"mode":"normal|multiply|…"="normal","phase":[px,py]? → {"damage","phase","aligned","pattern"}"#
             ),
             enabled: pattern_stamp::enabled,
             run: pattern_stamp::run,
@@ -1121,7 +1121,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Dodge",
             menu: &[],
             shortcut: None,
-            params: brush_params!(r#","range":"shadows|midtones|highlights"="midtones","exposure":1..100=50,"protectTones":bool=true"#),
+            params: brush_params!(r#","range":"shadows|midtones|highlights"="midtones","exposure":0.01..1=0.5,"protectTones":bool=true"#),
             enabled: has_pixel_layer,
             run: |s, p| dab_cmd(s, p, "paint.dodge"),
             journal: true,
@@ -1131,7 +1131,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Burn",
             menu: &[],
             shortcut: None,
-            params: brush_params!(r#","range":"shadows|midtones|highlights"="midtones","exposure":1..100=50,"protectTones":bool=true"#),
+            params: brush_params!(r#","range":"shadows|midtones|highlights"="midtones","exposure":0.01..1=0.5,"protectTones":bool=true"#),
             enabled: has_pixel_layer,
             run: |s, p| dab_cmd(s, p, "paint.burn"),
             journal: true,
@@ -1151,7 +1151,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Blur",
             menu: &[],
             shortcut: None,
-            params: brush_params!(r#","strength":1..100=50,"sampleAllLayers":bool=false"#),
+            params: brush_params!(r#","strength":0.01..1=0.5,"sampleAllLayers":bool=false"#),
             enabled: has_pixel_layer,
             run: |s, p| dab_cmd(s, p, "paint.blur"),
             journal: true,
@@ -1161,7 +1161,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Sharpen",
             menu: &[],
             shortcut: None,
-            params: brush_params!(r#","strength":1..100=50,"protectDetail":bool=true,"sampleAllLayers":bool=false"#),
+            params: brush_params!(r#","strength":0.01..1=0.5,"protectDetail":bool=true,"sampleAllLayers":bool=false"#),
             enabled: has_pixel_layer,
             run: |s, p| dab_cmd(s, p, "paint.sharpen"),
             journal: true,
@@ -1172,7 +1172,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: brush_params!(
-                r#","strength":1..100=50,"fingerPainting":bool=false (starts with the foreground colour),"sampleAllLayers":bool=false"#
+                r#","strength":0.01..1=0.5,"fingerPainting":bool=false (starts with the foreground colour),"sampleAllLayers":bool=false"#
             ),
             enabled: has_pixel_layer,
             run: |s, p| dab_cmd(s, p, "paint.smudge"),

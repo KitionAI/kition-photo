@@ -115,12 +115,12 @@ fn live_retouching_strokes_end_as_their_commands() {
         ("paint.cloneStamp", json!({ "size": 16, "offset": [60, 30] })),
         ("paint.healingBrush", json!({ "size": 16, "offset": [60, 30] })),
         ("paint.historyBrush", json!({ "size": 16 })),
-        ("paint.dodge", json!({ "size": 24, "exposure": 60 })),
+        ("paint.dodge", json!({ "size": 24, "exposure": 0.6 })),
         ("paint.burn", json!({ "size": 24 })),
         ("paint.sponge", json!({ "size": 24, "mode": "saturate" })),
-        ("paint.blur", json!({ "size": 24, "strength": 80 })),
+        ("paint.blur", json!({ "size": 24, "strength": 0.8 })),
         ("paint.sharpen", json!({ "size": 24 })),
-        ("paint.smudge", json!({ "size": 24, "strength": 70 })),
+        ("paint.smudge", json!({ "size": 24, "strength": 0.7 })),
     ] {
         live_matches_the_command(command, params, true);
     }

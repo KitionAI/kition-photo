@@ -102,7 +102,7 @@ fn clone_stamp_copies_exactly_at_all_depths() {
     for depth in DEPTHS {
         let mut s = session(96, 64, depth, "rgb");
         paint_layer(&mut s, |x, y| [x as f32 / 96.0, y as f32 / 64.0, ((x * 7 + y * 3) % 11) as f32 / 11.0, 1.0]);
-        let r = s.execute("paint.cloneStamp", json!({"points": [[60, 30], [80, 30]], "source": [20, 20], "size": 10, "hardness": 100})).unwrap();
+        let r = s.execute("paint.cloneStamp", json!({"points": [[60, 30], [80, 30]], "source": [20, 20], "size": 10, "hardness": 1})).unwrap();
         assert_eq!(r["offset"], json!([-40, -10]));
         assert!(r["nextSource"].is_null(), "aligned keeps the offset");
         for x in [60, 70, 80] {
@@ -134,7 +134,7 @@ fn clone_stamp_samples_pre_stroke_state_and_non_aligned_returns_source() {
     // Source 4 px to the right of the stroke start, stroke runs right: without pre-stroke sampling the
     // stroke would re-clone its own output and smear.
     let r = s
-        .execute("paint.cloneStamp", json!({"points": [[10, 10], [50, 10]], "source": [14, 10], "size": 6, "hardness": 100, "aligned": false}))
+        .execute("paint.cloneStamp", json!({"points": [[10, 10], [50, 10]], "source": [14, 10], "size": 6, "hardness": 1, "aligned": false}))
         .unwrap();
     assert_eq!(r["nextSource"], json!([14.0, 10.0]));
     for x in [20, 30, 45] {
@@ -142,7 +142,7 @@ fn clone_stamp_samples_pre_stroke_state_and_non_aligned_returns_source() {
     }
     assert!(s.execute("paint.cloneStamp", json!({"points": [[1, 1]]})).is_err(), "source is required");
     // An explicit offset works too.
-    s.execute("paint.cloneStamp", json!({"points": [[70, 10]], "offset": [-60, 0], "size": 4, "hardness": 100})).unwrap();
+    s.execute("paint.cloneStamp", json!({"points": [[70, 10]], "offset": [-60, 0], "size": 4, "hardness": 1})).unwrap();
     assert!((rgba(&s, 70, 10)[0] - 14.0 / 80.0).abs() < 1e-3, "samples the current state (x=10 was cloned from x=14)");
 }
 
@@ -152,16 +152,16 @@ fn clone_stamp_sample_all_layers_onto_empty_layer_and_opacity() {
     paint_layer(&mut s, |x, _| if x < 32 { [1.0, 0.0, 0.0, 1.0] } else { [1.0, 1.0, 1.0, 1.0] });
     s.execute("layer.new.layer", json!({})).unwrap();
     // Current layer is empty: sampling "current" clones transparency (a no-op) …
-    s.execute("paint.cloneStamp", json!({"points": [[48, 16]], "source": [16, 16], "size": 8, "hardness": 100})).unwrap();
+    s.execute("paint.cloneStamp", json!({"points": [[48, 16]], "source": [16, 16], "size": 8, "hardness": 1})).unwrap();
     assert_eq!(rgba(&s, 48, 16)[3], 0.0);
     // … sampling all layers clones the visible red.
-    s.execute("paint.cloneStamp", json!({"points": [[48, 16]], "source": [16, 16], "size": 8, "hardness": 100, "sampleLayer": "all"})).unwrap();
+    s.execute("paint.cloneStamp", json!({"points": [[48, 16]], "source": [16, 16], "size": 8, "hardness": 1, "sampleLayer": "all"})).unwrap();
     let p = rgba(&s, 48, 16);
     assert!(p[0] > 0.99 && p[1] < 0.01 && p[3] > 0.99, "{p:?}");
     // currentAndBelow on the bottom layer ignores layers above.
     s.execute(
         "paint.cloneStamp",
-        json!({"points": [[40, 5]], "source": [8, 5], "size": 4, "hardness": 100, "opacity": 50, "sampleLayer": "currentAndBelow"}),
+        json!({"points": [[40, 5]], "source": [8, 5], "size": 4, "hardness": 1, "opacity": 0.5, "sampleLayer": "currentAndBelow"}),
     )
     .unwrap();
     let p = rgba(&s, 40, 5);
@@ -174,7 +174,7 @@ fn clone_stamp_respects_selection_and_cmyk() {
     let mut s = session(64, 32, 8, "cmyk");
     paint_layer(&mut s, |x, _| if x < 32 { [0.0, 0.0, 1.0, 1.0] } else { [1.0, 1.0, 0.0, 1.0] });
     s.execute("select.rect", json!({"x": 40, "y": 0, "width": 8, "height": 32})).unwrap();
-    s.execute("paint.cloneStamp", json!({"points": [[36, 16], [56, 16]], "offset": [-30, 0], "size": 8, "hardness": 100})).unwrap();
+    s.execute("paint.cloneStamp", json!({"points": [[36, 16], [56, 16]], "offset": [-30, 0], "size": 8, "hardness": 1})).unwrap();
     // CMYK pixels display through the CMYK profile, so sRGB blue/yellow come back as their
     // (less saturated) in-gamut CMYK equivalents.
     let (inside, outside) = (rgba(&s, 44, 16), rgba(&s, 52, 16));
@@ -195,7 +195,7 @@ fn healing_brush_takes_destination_colour_and_source_texture() {
                 [0.9, 0.6, 0.3, 1.0]
             }
         });
-        s.execute("paint.healingBrush", json!({"points": [[96, 32]], "source": [32, 32], "size": 30, "hardness": 100})).unwrap();
+        s.execute("paint.healingBrush", json!({"points": [[96, 32]], "source": [32, 32], "size": 30, "hardness": 1})).unwrap();
         // Inside the healed disc: mean ≈ destination colour, variance ≈ source texture.
         let pts: Vec<(i32, i32)> = (-8..=8).flat_map(|dy| (-8..=8).map(move |dx| (96 + dx, 32 + dy))).collect();
         let vals: Vec<[f32; 4]> = pts.iter().map(|&(x, y)| rgba(&s, x, y)).collect();
@@ -234,7 +234,7 @@ fn spot_healing_removes_blemish_all_types() {
             (e / n as f32).sqrt()
         };
         let before = err(&s);
-        s.execute("paint.spotHealing", json!({"points": [[80, 60]], "size": 20, "hardness": 100, "type": kind})).unwrap();
+        s.execute("paint.spotHealing", json!({"points": [[80, 60]], "size": 20, "hardness": 1, "type": kind})).unwrap();
         let after = err(&s);
         assert!(after < 0.05 && after < before * 0.2, "{kind} depth {depth}: rmse {before} → {after}");
         // Far away untouched.
@@ -248,19 +248,19 @@ fn dodge_brightens_midtones_more_than_shadows_and_burn_darkens() {
     for depth in DEPTHS {
         let mut s = session(80, 20, depth, "rgb");
         paint_layer(&mut s, |x, _| if x < 40 { [0.5, 0.5, 0.5, 1.0] } else { [0.08, 0.08, 0.08, 1.0] });
-        s.execute("paint.dodge", json!({"points": [[5, 10], [75, 10]], "size": 10, "hardness": 100})).unwrap();
+        s.execute("paint.dodge", json!({"points": [[5, 10], [75, 10]], "size": 10, "hardness": 1})).unwrap();
         let (mid, shadow) = (rgba(&s, 20, 10)[0] - 0.5, rgba(&s, 60, 10)[0] - 0.08);
         assert!(mid > 0.05, "depth {depth}: midtone +{mid}");
         assert!(mid > 2.0 * shadow.max(0.0), "depth {depth}: midtone +{mid} shadow +{shadow}");
-        s.execute("paint.burn", json!({"points": [[5, 15], [35, 15]], "size": 6, "hardness": 100, "exposure": 80})).unwrap();
+        s.execute("paint.burn", json!({"points": [[5, 15], [35, 15]], "size": 6, "hardness": 1, "exposure": 0.8})).unwrap();
         assert!(rgba(&s, 20, 15)[0] < 0.45);
         // Shadows range dodges the dark side more than the grey.
-        s.execute("paint.dodge", json!({"points": [[5, 3], [75, 3]], "size": 4, "hardness": 100, "range": "shadows"})).unwrap();
+        s.execute("paint.dodge", json!({"points": [[5, 3], [75, 3]], "size": 4, "hardness": 1, "range": "shadows"})).unwrap();
         assert!(rgba(&s, 60, 3)[0] - 0.08 > rgba(&s, 20, 3)[0] - 0.5);
     }
     // Grayscale document too.
     let mut s = session(20, 20, 8, "gray");
-    s.execute("paint.burn", json!({"points": [[10, 10]], "size": 6, "hardness": 100, "range": "highlights"})).unwrap();
+    s.execute("paint.burn", json!({"points": [[10, 10]], "size": 6, "hardness": 1, "range": "highlights"})).unwrap();
     assert!(rgba(&s, 10, 10)[0] < 0.9);
     assert_eq!(s.active().unwrap().doc.mode, ColorMode::Grayscale);
 }
@@ -271,13 +271,13 @@ fn dodge_does_not_compound_within_a_stroke() {
     let once = |pts: Value| {
         let mut s = session(80, 20, 8, "rgb");
         paint_layer(&mut s, |_, _| [0.5, 0.5, 0.5, 1.0]);
-        s.execute("paint.dodge", json!({"points": pts, "size": 10, "hardness": 100})).unwrap();
+        s.execute("paint.dodge", json!({"points": pts, "size": 10, "hardness": 1})).unwrap();
         (rgba(&s, 40, 10)[0], s)
     };
     let (single, mut s) = once(json!([[5, 10], [75, 10]]));
     let (scrubbed, _) = once(json!([[5, 10], [75, 10], [5, 10], [75, 10]]));
     assert!(single > 0.55 && (single - scrubbed).abs() < 1.0 / 255.0, "{single} {scrubbed}");
-    s.execute("paint.dodge", json!({"points": [[5, 10], [75, 10]], "size": 10, "hardness": 100})).unwrap();
+    s.execute("paint.dodge", json!({"points": [[5, 10], [75, 10]], "size": 10, "hardness": 1})).unwrap();
     assert!(rgba(&s, 40, 10)[0] > single + 0.02);
 }
 
@@ -288,10 +288,10 @@ fn sponge_reduces_and_increases_saturation() {
         paint_layer(&mut s, |_, _| [0.8, 0.4, 0.3, 1.0]);
         let sat = |p: [f32; 4]| kition_photo_algo::retouch::saturation([p[0], p[1], p[2]]);
         let s0 = sat(rgba(&s, 10, 10));
-        s.execute("paint.sponge", json!({"points": [[2, 10], [38, 10]], "size": 8, "hardness": 100})).unwrap();
+        s.execute("paint.sponge", json!({"points": [[2, 10], [38, 10]], "size": 8, "hardness": 1})).unwrap();
         let s1 = sat(rgba(&s, 10, 10));
         assert!(s1 < s0 * 0.8, "depth {depth}: {s0} → {s1}");
-        s.execute("paint.sponge", json!({"points": [[2, 3], [38, 3]], "size": 4, "hardness": 100, "mode": "saturate", "vibrance": false})).unwrap();
+        s.execute("paint.sponge", json!({"points": [[2, 3], [38, 3]], "size": 4, "hardness": 1, "mode": "saturate", "vibrance": false})).unwrap();
         assert!(sat(rgba(&s, 10, 3)) > s0);
     }
 }
@@ -307,17 +307,16 @@ fn blur_reduces_local_variance_and_sharpen_increases_it() {
             v.iter().map(|a| (a - m).powi(2)).sum::<f32>() / v.len() as f32
         };
         let v0 = var(&s, 10);
-        s.execute("paint.blur", json!({"points": [[5, 15], [25, 15]], "size": 20, "hardness": 100, "strength": 100})).unwrap();
+        s.execute("paint.blur", json!({"points": [[5, 15], [25, 15]], "size": 20, "hardness": 1, "strength": 1})).unwrap();
         assert!(var(&s, 10) < v0 * 0.5, "depth {depth}: {v0} → {}", var(&s, 10));
         assert!((var(&s, 45) - v0).abs() < 1e-3, "outside untouched");
         // Sharpen a low-contrast checkerboard: contrast grows; Protect Detail caps it at the local range.
         let mut s = session(60, 30, depth, "rgb");
         paint_layer(&mut s, |x, y| if (x + y) % 2 == 0 { [0.45, 0.45, 0.45, 1.0] } else { [0.55, 0.55, 0.55, 1.0] });
         let v0 = var(&s, 10);
-        s.execute("paint.sharpen", json!({"points": [[5, 15], [25, 15]], "size": 20, "hardness": 100, "strength": 100, "protectDetail": false}))
-            .unwrap();
+        s.execute("paint.sharpen", json!({"points": [[5, 15], [25, 15]], "size": 20, "hardness": 1, "strength": 1, "protectDetail": false})).unwrap();
         assert!(var(&s, 10) > v0 * 1.5, "depth {depth}: {v0} → {}", var(&s, 10));
-        s.execute("paint.sharpen", json!({"points": [[35, 15], [55, 15]], "size": 20, "hardness": 100, "strength": 100})).unwrap();
+        s.execute("paint.sharpen", json!({"points": [[35, 15], [55, 15]], "size": 20, "hardness": 1, "strength": 1})).unwrap();
         let hi = (10..20).flat_map(|y| (40..50).map(move |x| (x, y))).map(|(x, y)| rgba(&s, x, y)[0]).fold(0.0, f32::max);
         assert!(hi <= 0.55 + tol(depth), "protect detail: {hi}");
     }
@@ -328,13 +327,13 @@ fn smudge_moves_colour_along_the_stroke() {
     for depth in DEPTHS {
         let mut s = session(100, 30, depth, "rgb");
         paint_layer(&mut s, |x, _| if x < 30 { [1.0, 0.0, 0.0, 1.0] } else { [1.0, 1.0, 1.0, 1.0] });
-        s.execute("paint.smudge", json!({"points": [[20, 15], [70, 15]], "size": 12, "hardness": 100, "strength": 80})).unwrap();
+        s.execute("paint.smudge", json!({"points": [[20, 15], [70, 15]], "size": 12, "hardness": 1, "strength": 0.8})).unwrap();
         let g = |x| rgba(&s, x, 15)[1];
         assert!(g(36) < 0.6, "depth {depth}: red dragged right ({})", g(36));
         assert!(g(36) < g(65));
         assert!(rgba(&s, 36, 2)[1] > 0.99, "off-stroke untouched");
         s.execute("tool.setColors", json!({"foreground": {"rgb": "#0000ff"}})).unwrap();
-        s.execute("paint.smudge", json!({"points": [[80, 25], [95, 25]], "size": 6, "hardness": 100, "fingerPainting": true})).unwrap();
+        s.execute("paint.smudge", json!({"points": [[80, 25], [95, 25]], "size": 6, "hardness": 1, "fingerPainting": true})).unwrap();
         assert!(rgba(&s, 81, 25)[0] < 0.7, "finger painting lays down the foreground colour");
     }
 }
@@ -347,11 +346,11 @@ fn history_brush_restores_earlier_pixels() {
         s.execute("paint.stroke", json!({"points": [[0, 10], [40, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
         assert!(rgba(&s, 20, 10)[1] > 0.99);
         // State 1 = after the red stroke.
-        s.execute("paint.historyBrush", json!({"points": [[5, 10], [15, 10]], "size": 6, "hardness": 100, "state": 1})).unwrap();
+        s.execute("paint.historyBrush", json!({"points": [[5, 10], [15, 10]], "size": 6, "hardness": 1, "state": 1})).unwrap();
         let p = rgba(&s, 10, 10);
         assert!(p[0] > 0.99 && p[1] < 0.01, "depth {depth}: {p:?}");
         // Default = the Open snapshot: white.
-        s.execute("paint.historyBrush", json!({"points": [[25, 10], [35, 10]], "size": 6, "hardness": 100})).unwrap();
+        s.execute("paint.historyBrush", json!({"points": [[25, 10], [35, 10]], "size": 6, "hardness": 1})).unwrap();
         assert!(rgba(&s, 30, 10).iter().all(|v| *v > 0.99));
         assert!(rgba(&s, 20, 10)[1] > 0.99, "between the dabs still green");
         assert!(s.execute("paint.historyBrush", json!({"points": [[5, 10]], "state": 99})).is_err());
@@ -453,7 +452,7 @@ fn targeted_session() -> (Session, usize) {
 }
 
 fn retouch_params(id: &str, history_state: usize, target: Value) -> Value {
-    let mut p = json!({"points": [[20, 20], [40, 20]], "size": 12, "hardness": 100, "strength": 100, "exposure": 100, "target": target});
+    let mut p = json!({"points": [[20, 20], [40, 20]], "size": 12, "hardness": 1, "strength": 1, "exposure": 1, "target": target});
     match id {
         "paint.cloneStamp" | "paint.healingBrush" => p["offset"] = json!([-13, 3]),
         "paint.historyBrush" => p["state"] = json!(history_state),
@@ -531,7 +530,7 @@ fn retouch_tools_paint_the_quick_mask() {
     let b = s.active().unwrap().doc.bounds();
     let px0 = read_all(active_layer(&s).surface().unwrap(), b);
     let q0 = read_all(&s.active().unwrap().doc.quick_mask.as_ref().unwrap().surface, b);
-    s.execute("paint.smudge", json!({"points": [[20, 20], [45, 20]], "size": 12, "hardness": 100, "strength": 90})).unwrap();
+    s.execute("paint.smudge", json!({"points": [[20, 20], [45, 20]], "size": 12, "hardness": 1, "strength": 0.9})).unwrap();
     assert_eq!(read_all(active_layer(&s).surface().unwrap(), b), px0, "layer pixels untouched");
     assert_ne!(read_all(&s.active().unwrap().doc.quick_mask.as_ref().unwrap().surface, b), q0, "the Quick Mask changed");
 }
@@ -567,7 +566,7 @@ fn sample_all_layers_blur_and_sharpen_work_on_an_empty_layer() {
     let checker = |x: i32, y: i32| if (x + y) % 2 == 0 { [0.4, 0.4, 0.4, 1.0] } else { [0.6, 0.6, 0.6, 1.0] };
     for (id, extra) in [("paint.blur", json!({})), ("paint.sharpen", json!({"protectDetail": false}))] {
         let stroke = |all: bool| {
-            let mut p = json!({"points": [[10, 15], [40, 15]], "size": 16, "hardness": 100, "strength": 100, "sampleAllLayers": all});
+            let mut p = json!({"points": [[10, 15], [40, 15]], "size": 16, "hardness": 1, "strength": 1, "sampleAllLayers": all});
             p.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             p
         };
@@ -593,7 +592,7 @@ fn sample_all_layers_blur_and_sharpen_work_on_an_empty_layer() {
 #[test]
 fn sample_all_layers_smudge_drags_colour_from_below() {
     let edge = |x: i32, _: i32| if x < 30 { [1.0, 0.0, 0.0, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
-    let stroke = |all: bool| json!({"points": [[20, 15], [70, 15]], "size": 12, "hardness": 100, "strength": 80, "sampleAllLayers": all});
+    let stroke = |all: bool| json!({"points": [[20, 15], [70, 15]], "size": 12, "hardness": 1, "strength": 0.8, "sampleAllLayers": all});
     let mut s = two_layers(edge);
     s.execute("paint.smudge", stroke(false)).unwrap();
     assert_eq!(rgba(&s, 40, 15)[3], 0.0, "without Sample All Layers the layer stays empty");
@@ -614,7 +613,7 @@ fn sample_all_layers_spot_healing_heals_onto_an_empty_layer() {
             let mut s = session(100, 30, depth, "rgb");
             paint_layer(&mut s, blemished(46));
             s.execute("layer.new.layer", json!({})).unwrap();
-            s.execute("paint.spotHealing", json!({"points": [[50, 24]], "size": 12, "hardness": 100, "sampleAllLayers": all})).unwrap();
+            s.execute("paint.spotHealing", json!({"points": [[50, 24]], "size": 12, "hardness": 1, "sampleAllLayers": all})).unwrap();
             s
         };
         assert_eq!(rgba(&heal(false), 50, 24)[3], 0.0, "depth {depth}: without Sample All Layers the layer stays empty");
@@ -631,7 +630,7 @@ fn smudge_across_a_transparent_edge_has_no_dark_fringe() {
         let mut s = session(100, 30, depth, "rgb");
         s.execute("layer.new.layer", json!({})).unwrap();
         paint_layer(&mut s, |x, _| if x < 30 { [1.0, 0.8, 0.0, 1.0] } else { [0.0, 0.0, 0.0, 0.0] });
-        s.execute("paint.smudge", json!({"points": [[20, 15], [70, 15]], "size": 12, "hardness": 50, "strength": 80})).unwrap();
+        s.execute("paint.smudge", json!({"points": [[20, 15], [70, 15]], "size": 12, "hardness": 0.5, "strength": 0.8})).unwrap();
         let mut n = 0;
         for x in 30..80 {
             let p = rgba(&s, x, 15);
@@ -983,7 +982,7 @@ fn clone_and_heal_with_a_far_source_are_plain_errors() {
 }
 
 fn stamp(s: &mut Session, extra: Value) -> Result<Value> {
-    let mut p = json!({"points": [[16, 16]], "size": 16, "hardness": 100, "pattern": "Checkerboard", "scale": 100, "aligned": true});
+    let mut p = json!({"points": [[16, 16]], "size": 16, "hardness": 1, "pattern": "Checkerboard", "scale": 1, "aligned": true});
     if let Some(obj) = extra.as_object() {
         for (k, v) in obj {
             p[k] = v.clone();
@@ -1027,7 +1026,7 @@ fn pattern_stamp_paints_the_tile_at_every_depth_and_undoes() {
 #[test]
 fn pattern_stamp_integer_scale_reproduces_the_tile_in_the_dab() {
     let mut s = session(32, 32, 8, "rgb");
-    stamp(&mut s, json!({"points": [[8, 8]], "size": 16, "hardness": 100, "phase": [0, 0]})).unwrap();
+    stamp(&mut s, json!({"points": [[8, 8]], "size": 16, "hardness": 1, "phase": [0, 0]})).unwrap();
     for (x, y) in [(8, 8), (10, 8), (8, 12)] {
         let got = rgba(&s, x, y);
         let want = checker_at(x, y);
@@ -1037,9 +1036,9 @@ fn pattern_stamp_integer_scale_reproduces_the_tile_in_the_dab() {
 
 #[test]
 fn pattern_stamp_scaled_tiles_have_no_gaps() {
-    for scale in [50.0, 200.0] {
+    for scale in [0.5, 2.0] {
         let mut s = session(64, 48, 8, "rgb");
-        stamp(&mut s, json!({"points": [[24, 24]], "size": 24, "hardness": 100, "scale": scale, "phase": [0, 0]})).unwrap();
+        stamp(&mut s, json!({"points": [[24, 24]], "size": 24, "hardness": 1, "scale": scale, "phase": [0, 0]})).unwrap();
         let mut holes = 0;
         for y in 20..28 {
             for x in 20..28 {
@@ -1055,9 +1054,9 @@ fn pattern_stamp_scaled_tiles_have_no_gaps() {
 #[test]
 fn pattern_stamp_aligned_keeps_document_phase_across_strokes() {
     let mut s = session(80, 40, 8, "rgb");
-    stamp(&mut s, json!({"points": [[10, 16]], "size": 8, "hardness": 100, "aligned": true, "phase": [0, 0]})).unwrap();
+    stamp(&mut s, json!({"points": [[10, 16]], "size": 8, "hardness": 1, "aligned": true, "phase": [0, 0]})).unwrap();
     let a = rgba(&s, 10, 16);
-    stamp(&mut s, json!({"points": [[18, 16]], "size": 8, "hardness": 100, "aligned": true, "phase": [0, 0]})).unwrap();
+    stamp(&mut s, json!({"points": [[18, 16]], "size": 8, "hardness": 1, "aligned": true, "phase": [0, 0]})).unwrap();
     let b = rgba(&s, 18, 16);
     assert!((a[0] - checker_at(10, 16)).abs() <= tol(8), "{a:?}");
     assert!((b[0] - checker_at(18, 16)).abs() <= tol(8), "{b:?}");
@@ -1067,10 +1066,10 @@ fn pattern_stamp_aligned_keeps_document_phase_across_strokes() {
 #[test]
 fn pattern_stamp_unaligned_restarts_at_each_stroke() {
     let mut s = session(80, 40, 8, "rgb");
-    let r1 = stamp(&mut s, json!({"points": [[10, 16]], "size": 8, "hardness": 100, "aligned": false})).unwrap();
+    let r1 = stamp(&mut s, json!({"points": [[10, 16]], "size": 8, "hardness": 1, "aligned": false})).unwrap();
     assert_eq!(r1["phase"], json!([10.0, 16.0]));
     let a = rgba(&s, 10, 16);
-    let r2 = stamp(&mut s, json!({"points": [[40, 16]], "size": 8, "hardness": 100, "aligned": false})).unwrap();
+    let r2 = stamp(&mut s, json!({"points": [[40, 16]], "size": 8, "hardness": 1, "aligned": false})).unwrap();
     assert_eq!(r2["phase"], json!([40.0, 16.0]));
     let b = rgba(&s, 40, 16);
     assert!((a[0] - b[0]).abs() <= tol(8), "each stroke's first point is the tile origin: {a:?} vs {b:?}");
@@ -1079,7 +1078,7 @@ fn pattern_stamp_unaligned_restarts_at_each_stroke() {
 #[test]
 fn pattern_stamp_impressionist_is_seeded_and_replayable() {
     let pts = json!([[20, 20], [36, 22], [52, 20]]);
-    let params = json!({"points": pts, "size": 12, "hardness": 80, "pattern": "Bricks", "impressionist": true, "aligned": true});
+    let params = json!({"points": pts, "size": 12, "hardness": 0.8, "pattern": "Bricks", "impressionist": true, "aligned": true});
     let mut a = session(80, 40, 8, "rgb");
     a.execute("paint.patternStamp", params.clone()).unwrap();
     let mut samples = [[0.0f32; 4]; 3];
@@ -1109,7 +1108,7 @@ fn pattern_stamp_impressionist_is_seeded_and_replayable() {
 #[test]
 fn pattern_stamp_tile_seam_matches_an_untilled_reference() {
     let mut s = session(96, 96, 8, "rgb");
-    stamp(&mut s, json!({"points": [[64, 48]], "size": 32, "hardness": 100, "phase": [0, 0]})).unwrap();
+    stamp(&mut s, json!({"points": [[64, 48]], "size": 32, "hardness": 1, "phase": [0, 0]})).unwrap();
     let pat = s.patterns.items.iter().find(|p| p.name == "Checkerboard").cloned().expect("builtin");
     let tile = kition_photo_compose::pattern::Tile::new(&pat).expect("tile");
     let place = kition_photo_compose::pattern::Placement::new(kition_photo_geom::Rect::EMPTY, false, (0.0, 0.0), 1.0, 0.0);
@@ -1134,7 +1133,7 @@ fn pattern_stamp_rejects_hostile_input() {
     assert!(s.execute("paint.patternStamp", json!({"points": [[1e7, 0]], "pattern": "Checkerboard", "size": 8})).is_err());
     assert!(s.execute("paint.patternStamp", json!({"points": [[f64::NAN, 0]], "pattern": "Checkerboard", "size": 8})).is_err());
     assert!(
-        s.execute("paint.patternStamp", json!({"points": [[0, 0], [9000, 9000]], "pattern": "Checkerboard", "size": 5000, "hardness": 100})).is_err()
+        s.execute("paint.patternStamp", json!({"points": [[0, 0], [9000, 9000]], "pattern": "Checkerboard", "size": 5000, "hardness": 1})).is_err()
     );
     let fmt = kition_photo_color::PixelFormat::new(kition_photo_color::ColorMode::Rgb, kition_photo_color::SampleType::U8, false);
     s.patterns.items.push(kition_photo_doc::Pattern {
@@ -1155,10 +1154,10 @@ fn pattern_stamp_rejects_hostile_input() {
 fn live_clone_matches_the_commit() {
     let mut s = session(96, 64, 8, "rgb");
     paint_layer(&mut s, texture);
-    let p = json!({"points": [[50, 30], [60, 34], [70, 30], [80, 36]], "source": [20, 20], "size": 14, "hardness": 40, "opacity": 70});
+    let p = json!({"points": [[50, 30], [60, 34], [70, 30], [80, 36]], "source": [20, 20], "size": 14, "hardness": 0.4, "opacity": 0.7});
     let pts = |v: &[[f64; 2]]| v.iter().map(|q| StrokePoint::new(q[0], q[1], 1.0)).collect::<Vec<_>>();
     let mut live =
-        LiveRetouch::begin(&s, "paint.cloneStamp", &json!({"points": [[50, 30]], "source": [20, 20], "size": 14, "hardness": 40, "opacity": 70}))
+        LiveRetouch::begin(&s, "paint.cloneStamp", &json!({"points": [[50, 30]], "source": [20, 20], "size": 14, "hardness": 0.4, "opacity": 0.7}))
             .unwrap();
     live.push(&pts(&[[60.0, 34.0], [70.0, 30.0]])).unwrap();
     live.push(&pts(&[[80.0, 36.0]])).unwrap();
@@ -1189,7 +1188,7 @@ macro_rules! live_coordinate_regression {
                 let (doc, revision, history) = (st.doc.clone(), st.revision, st.history.past_len());
                 let id = st.active_layer.unwrap();
                 for cmd in [$($cmd),+] {
-                    let p = json!({"points": [[8, 16]], "source": [4, 8], "size": 4, "hardness": 100});
+                    let p = json!({"points": [[8, 16]], "source": [4, 8], "size": 4, "hardness": 1});
                     let mut live = <$live>::begin(&s, cmd, &p).unwrap();
                     let mut control = <$live>::begin(&s, cmd, &p).unwrap();
                     // The first regression case fails fast even without the guard, before any
@@ -1247,7 +1246,7 @@ fn live_dodge_matches_the_commit_across_cells() {
     paint_layer(&mut s, texture);
     let all = [[10.0, 40.0], [100.0, 60.0], [180.0, 40.0], [60.0, 30.0], [150.0, 70.0]];
     let pts = |v: &[[f64; 2]]| v.iter().map(|q| StrokePoint::new(q[0], q[1], 1.0)).collect::<Vec<_>>();
-    let opts = |p: &[[f64; 2]]| json!({"points": p, "size": 40, "hardness": 30, "exposure": 60, "range": "midtones"});
+    let opts = |p: &[[f64; 2]]| json!({"points": p, "size": 40, "hardness": 0.3, "exposure": 0.6, "range": "midtones"});
     let mut live = LiveDab::begin(&s, "paint.dodge", &opts(&all[..1])).unwrap();
     live.push(&pts(&all[1..3])).unwrap();
     live.push(&pts(&all[3..])).unwrap();
