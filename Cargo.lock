@@ -1586,6 +1586,7 @@ dependencies = [
  "kition-photo-color",
  "kition-photo-geom",
  "kition-photo-raster",
+ "libm",
  "rayon",
  "rustfft",
  "serde",
