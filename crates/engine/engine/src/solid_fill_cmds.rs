@@ -17,7 +17,11 @@ fn bad(msg: &str) -> EngineError {
 
 /// The fill's new colour: a `kdm.Color` object, the one spelling (`{"rgb": "#RRGGBB"}`, `alpha`
 /// when translucent). A `"#rrggbb"` string or an `[r, g, b]` array is refused with how to write it.
-/// The colour is kept as written (its model and precision), so it reads back the same.
+/// Two rules of the colour picker hold for the one spelling: a colour given without `alpha` keeps
+/// the layer's alpha, and an RGB colour (`rgb`, `rgbFloat`) is converted to a CMYK, Lab or gray
+/// document's mode when it is written, as the picker's RGB fields do. A colour in the document's
+/// model, or in another model than RGB (`cmyk`, `lab`, `gray`), is kept as written. The colour read
+/// back goes back unchanged.
 pub fn color_param(value: &Value) -> Result<Color> {
     crate::color_arg::parse(SET, "color", value)
 }
@@ -35,7 +39,12 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Fill(Fill::Solid(original)) = layer.content else { return Err(bad("the target must be a Solid Color Fill layer")) };
-    let color = color_param(p.get("color").ok_or_else(|| bad("color is required"))?)?;
+    let given = p.get("color").ok_or_else(|| bad("color is required"))?;
+    let mut color = color_param(given)?;
+    if given.get("alpha").is_none() {
+        color.alpha = original.alpha;
+    }
+    let color = if color.model() == kition_photo_color::ColorMode::Rgb { color.in_mode(st.doc.mode) } else { color };
     if color != original {
         check_pixels_unlocked(&st.doc, id)?;
         if st.doc.effective_locks(id).transparency && color.alpha != original.alpha {
@@ -56,7 +65,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Solid Color…",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"color":{"rgb":"#RRGGBB","alpha"?:0..1}|{"rgbFloat":[r,g,b]}|{"gray"}|{"cmyk"}|{"lab"}} (kdm.Color, kept as written)"##,
+        params: r##"{"layer":id? (default active),"document":id? (reject a stale dialog),"color":{"rgb":"#RRGGBB","alpha"?:0..1}|{"rgbFloat":[r,g,b]}|{"gray"}|{"cmyk"}|{"lab"}} (kdm.Color; without alpha the layer keeps its alpha; an RGB colour is converted to the document's mode)"##,
         enabled: |s| s.active().map(|_| ()).ok_or_else(|| "no document open".into()),
         run: set,
         journal: true,
