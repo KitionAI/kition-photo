@@ -127,8 +127,9 @@ fn run_stroke(
     Ok(dmg)
 }
 
+/// The pixels a stroke changed, as the `area` member of its answer.
 fn damage_json(r: Rect) -> Value {
-    json!([r.x0, r.y0, r.width(), r.height()])
+    crate::inspect::area(r)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -261,7 +262,7 @@ fn clone_result(dmg: Rect, off: (i32, i32), aligned: bool, p: &Value, stroke: &S
     let source = point(p, "source").unwrap_or((f.x + off.0 as f64, f.y + off.1 as f64));
     // Aligned: the offset persists (next stroke samples at its own first point + offset).
     // Non-aligned: every stroke restarts at the original source point.
-    json!({ "damage": damage_json(dmg), "offset": [off.0, off.1], "aligned": aligned, "nextSource": if aligned { Value::Null } else { json!([source.0, source.1]) } })
+    json!({ "area": damage_json(dmg), "offset": [off.0, off.1], "aligned": aligned, "nextSource": if aligned { Value::Null } else { json!([source.0, source.1]) } })
 }
 
 fn blend_param(p: &Value, cmd: &str) -> Result<BlendMode> {
@@ -525,7 +526,7 @@ fn history_brush(s: &mut Session, p: &Value) -> Result<Value> {
         let paint = Region::read(&src, bounds);
         Ok(apply_coverage(surf, bounds, &cov, stroke.brush.opacity, sel, lock, &paint, mode))
     })?;
-    Ok(json!({ "damage": damage_json(dmg) }))
+    Ok(json!({ "area": damage_json(dmg) }))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -650,7 +651,7 @@ fn spot_healing(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let all = sample_all_layers(p);
     let dmg = run_stroke(s, "Spot Healing Brush", id, p, |pre, surf, sel, lock| Ok(spot_heal_surface(surf, pre, &stroke, kind, all, sel, lock)))?;
-    Ok(json!({ "damage": damage_json(dmg) }))
+    Ok(json!({ "area": damage_json(dmg) }))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -901,7 +902,7 @@ fn dab_cmd(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
             None => effect(work, fp),
         }))
     })?;
-    Ok(json!({ "damage": damage_json(dmg) }))
+    Ok(json!({ "area": damage_json(dmg) }))
 }
 
 /// A Dodge, Burn, Sponge, Blur, Sharpen or Smudge stroke shown while it is drawn: each new dab
@@ -1056,7 +1057,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: brush_params!(
-                r#","source":[sx,sy] (sampled under the first point) | "offset":[dx,dy],"scaleX":0.01..10?,"scaleY":0.01..10?,"rotation":deg?,"flipH":bool?,"flipV":bool? (override the clone source),"aligned":bool=true,"sampleLayer":"current|currentAndBelow|all"="current","mode":"normal|multiply|…"="normal" → {"damage","offset","aligned","nextSource"}"#
+                r#","source":[sx,sy] (sampled under the first point) | "offset":[dx,dy],"scaleX":0.01..10?,"scaleY":0.01..10?,"rotation":deg?,"flipH":bool?,"flipV":bool? (override the clone source),"aligned":bool=true,"sampleLayer":"current|currentAndBelow|all"="current","mode":"normal|multiply|…"="normal" → {"area","offset","aligned","nextSource"}"#
             ),
             enabled: has_pixel_layer,
             run: clone_stamp,
@@ -1068,7 +1069,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: brush_params!(
-                r#","pattern":id|name?=Patterns panel current,"scale":0.01..10=1,"angle":deg=0,"aligned":bool=true,"impressionist":bool=false,"mode":"normal|multiply|…"="normal","phase":[px,py]? → {"damage","phase","aligned","pattern"}"#
+                r#","pattern":id|name?=Patterns panel current,"scale":0.01..10=1,"angle":deg=0,"aligned":bool=true,"impressionist":bool=false,"mode":"normal|multiply|…"="normal","phase":[px,py]? → {"area","phase","aligned","pattern"}"#
             ),
             enabled: pattern_stamp::enabled,
             run: pattern_stamp::run,
@@ -1080,7 +1081,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: brush_params!(
-                r#","source":[sx,sy] | "offset":[dx,dy],"scaleX":0.01..10?,"scaleY":0.01..10?,"rotation":deg?,"flipH":bool?,"flipV":bool? (override the clone source),"aligned":bool=true,"sampleLayer":"current|currentAndBelow|all"="current","mode":"normal|…"="normal" → {"damage","offset","aligned","nextSource"}"#
+                r#","source":[sx,sy] | "offset":[dx,dy],"scaleX":0.01..10?,"scaleY":0.01..10?,"rotation":deg?,"flipH":bool?,"flipV":bool? (override the clone source),"aligned":bool=true,"sampleLayer":"current|currentAndBelow|all"="current","mode":"normal|…"="normal" → {"area","offset","aligned","nextSource"}"#
             ),
             enabled: has_pixel_layer,
             run: healing_brush,
@@ -1101,7 +1102,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Patch",
             menu: &[],
             shortcut: None,
-            params: r#"{"offset":[dx,dy] (how far the selection was dragged),"mode":"source|destination"="source","layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target} → {"damage","offset"}"#,
+            params: r#"{"offset":[dx,dy] (how far the selection was dragged),"mode":"source|destination"="source","layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target} → {"area","offset"}"#,
             enabled: patch::enabled,
             run: patch::patch,
             journal: true,
@@ -1111,7 +1112,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Smart Move",
             menu: &[],
             shortcut: None,
-            params: r#"{"offset":[dx,dy] (how far the selection was dragged),"mode":"move|extend"="move","structure":1..7=4 (7 keeps the content up to its edge, lower blends a wider edge band),"color":0..10=0 (how far the content's colour adapts to its new place),"sampleAllLayers":bool=false,"layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target} → {"damage","offset","mode"} (a background job; the selection moves with the content)"#,
+            params: r#"{"offset":[dx,dy] (how far the selection was dragged),"mode":"move|extend"="move","structure":1..7=4 (7 keeps the content up to its edge, lower blends a wider edge band),"color":0..10=0 (how far the content's colour adapts to its new place),"sampleAllLayers":bool=false,"layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target} → {"area","offset","mode"} (a background job; the selection moves with the content)"#,
             enabled: smart_move::enabled,
             run: smart_move::smart_move,
             journal: true,

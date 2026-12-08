@@ -392,7 +392,7 @@ fn paint_stroke_and_selection() {
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 32, "height": 48})).unwrap();
     let r = s.execute("paint.stroke", json!({"points": [[4, 20], [60, 20]], "size": 6, "color": {"rgb": "#0000ff"}})).unwrap();
-    assert!(r["damage"][2].as_i64().unwrap() > 0);
+    assert!(r["area"]["width"].as_i64().unwrap() > 0);
     assert_eq!(px(&mut s, 10, 20), vec![0.0, 0.0, 1.0, 1.0]);
     assert_eq!(px(&mut s, 50, 20), vec![1.0, 1.0, 1.0, 1.0], "outside selection stays white");
     s.execute("edit.deselectAll", json!({})).unwrap();

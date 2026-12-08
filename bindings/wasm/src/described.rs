@@ -630,7 +630,9 @@ fn describe(id: &str) -> &'static str {
         "shape.rasterize" => "Converts shape layer `layer` (else the active one) into pixels.",
         "path.list" => "Lists the document's saved paths, the work path, the clipping path and the active layer's path.",
         "path.info" => "Answers path `name` (the work path, a saved path, or `layer` for the active shape or vector mask) as subpaths of knots.",
-        "path.set" => "Replaces path `name` with `path` (subpaths of knots), or combines it in with `operation` (combine, subtract, intersect, exclude).",
+        "path.set" => {
+            "Replaces path `name` with `path` (subpaths of knots), or combines it in with `operation` (combine, subtract, intersect, exclude)."
+        }
         "path.delete" => "Deletes path `name` (default the work path).",
         "path.transform" => "Moves, scales, rotates or skews path `name` (or a shape layer's path) by `matrix` or translate/scale/rotate values.",
         "path.clippingPath.set" => {

@@ -309,7 +309,7 @@ pub(super) fn smart_move(s: &mut Session, p: &Value) -> Result<Value> {
                 st.last_damage = Some(damage);
             }
             let mode = if plan.mode == Mode::Move { "move" } else { "extend" };
-            Ok(json!({ "damage": damage_json(damage), "offset": [dx, dy], "mode": mode }))
+            Ok(json!({ "area": damage_json(damage), "offset": [dx, dy], "mode": mode }))
         },
     )
 }

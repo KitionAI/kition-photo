@@ -8,7 +8,7 @@ import { LIVE_COMMANDS, areaOf, liveStroke } from './stroke.ts'
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** A fake engine: frames run when `nextFrame` is called; pushes wait for `release`. */
-function fakeEngine({ begin = { stroke: 7, damage: [0, 0, 10, 10], seed: 42 }, refuseBegin = false, refusePush = false } = {}) {
+function fakeEngine({ begin = { stroke: 7, area: { x: 0, y: 0, width: 10, height: 10 }, seed: 42 }, refuseBegin = false, refusePush = false } = {}) {
   const calls = []
   const frames = []
   const waiting = []
@@ -86,7 +86,7 @@ test("a frame's points go in one call, one call at a time, and each changed area
 })
 
 test('Escape draws the area again from the document', async () => {
-  const fake = fakeEngine({ begin: { stroke: 3, damage: [0, 0, 0, 0], seed: null } })
+  const fake = fakeEngine({ begin: { stroke: 3, area: { x: 0, y: 0, width: 0, height: 0 }, seed: null } })
   const stroke = liveStroke(fake.engine, 'paint.dodge', { points: [[1, 1, 1]] }, () => assert.fail('no failure'))
   await tick()
   assert.equal(fake.calls.filter(([kind]) => kind === 'repaint').length, 0, 'an empty area is not drawn')

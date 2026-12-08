@@ -23,7 +23,7 @@ fn same_pixels(a: &Surface, b: &Surface, r: Rect) -> bool {
 fn stroke_backwards_compatible() {
     let mut s = session(80, 40);
     let r = s.execute("paint.stroke", json!({"points": [[4, 20], [60, 20]], "size": 6, "color": {"rgb": "#0000ff"}})).unwrap();
-    assert_eq!(r["damage"].as_array().unwrap().len(), 4);
+    assert_eq!(r["area"].as_object().unwrap().len(), 4);
     assert_eq!(rgba(&s, 30, 20), [0.0, 0.0, 1.0, 1.0]);
     assert_eq!(rgba(&s, 30, 30)[3], 0.0);
     // [x, y, pressure] with the default pressure-size brush: light pressure → thinner line.
@@ -703,11 +703,11 @@ fn out_of_range_scatter_is_rejected_and_the_maximum_still_paints() {
         let mut s = new();
         s.execute("tool.setBrush", json!({ "brush": patch })).unwrap();
         let r = s.execute("paint.stroke", stroke.clone()).unwrap();
-        let d: Vec<i64> = r["damage"].as_array().unwrap().iter().map(|v| v.as_i64().unwrap()).collect();
+        let d: Vec<i64> = ["x", "y", "width", "height"].iter().map(|k| r["area"][k].as_i64().unwrap()).collect();
         assert!(d[0].abs() < 1000 && d[1].abs() < 1000 && d[2] > 0 && d[3] > 0, "{r}");
     }
     // Control: 200 % scatter paints where it did before the cap.
     let mut s = new();
     s.execute("tool.setBrush", json!({ "brush": scatter(2.0) })).unwrap();
-    assert_eq!(s.execute("paint.stroke", stroke).unwrap(), json!({"damage": [17, 14, 23, 23]}));
+    assert_eq!(s.execute("paint.stroke", stroke).unwrap(), json!({"area": {"x": 17, "y": 14, "width": 23, "height": 23}}));
 }

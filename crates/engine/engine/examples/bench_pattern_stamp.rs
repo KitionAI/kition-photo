@@ -33,7 +33,7 @@ fn main() {
         Ok(r) => {
             let ms = t.elapsed().as_secs_f64() * 1000.0;
             println!("patternStamp aligned hardness 1 size 200, 5800 px stroke: {ms:.1} ms");
-            println!("damage={}", r.get("damage").unwrap_or(&json!(null)));
+            println!("area={}", r.get("area").unwrap_or(&json!(null)));
         }
         Err(e) => {
             eprintln!("paint.patternStamp: {e}");

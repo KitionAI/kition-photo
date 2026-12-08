@@ -85,7 +85,7 @@ fn damage(s: &mut Session, dmg: Rect, erased: bool) -> Value {
     {
         st.last_damage = Some(dmg);
     }
-    json!({ "erased": erased, "damage": [dmg.x0, dmg.y0, dmg.width(), dmg.height()] })
+    json!({ "erased": erased, "area": crate::inspect::area(dmg) })
 }
 
 /// `paint.magicEraser`: erase the wand region around `(x, y)`.

@@ -4970,12 +4970,7 @@ const ROWS: &[Row] = &[
     r("pattern.presets.select", r##"{"pattern": "Dots"}"##, "active", &[("$P", "*", true), ("image", "patterns", false)]),
     // pattern.presets.apply: layer active-only; editor active,area,library; reads docState.patterns,image.paths,others
     // was held less: $P not held
-    r(
-        "pattern.presets.apply",
-        r##"{"pattern": "Dots", "scale": 1}"##,
-        "active,area",
-        &[("$P", "clipped,kind", true), ("image", "patterns", false)],
-    ),
+    r("pattern.presets.apply", r##"{"pattern": "Dots", "scale": 1}"##, "active,area", &[("$P", "clipped,kind", true), ("image", "patterns", false)]),
     // pattern.presets.new: layer none; editor area,library; reads composite,image.size
     r("pattern.presets.new", r##"{"name": "Mine"}"##, "area", &[]),
     // pattern.presets.edit: layer none; editor library; reads docState.patterns

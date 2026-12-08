@@ -27,7 +27,7 @@ export const LIVE_COMMANDS: ReadonlySet<string> = new Set([
 
 /** What a live stroke needs from the editor: the engine's calls and the canvas's repaint. */
 export type StrokeEngine = {
-  /** `strokeBegin`: the answer as JSON (`{stroke, damage, seed}`). */
+  /** `strokeBegin`: the answer as JSON (`{stroke, area: {x, y, width, height}, seed}`). */
   begin: (command: string, params: Record<string, unknown>) => Promise<string>
   /** `strokePush`: the area that changed, `[x0, y0, x1, y1]`. */
   push: (stroke: number, points: Float64Array) => Promise<ArrayLike<number>>
@@ -114,11 +114,11 @@ export function liveStroke(engine: StrokeEngine, command: string, params: Record
   }
   const begun = engine.begin(command, params).then(
     (text) => {
-      const answer = JSON.parse(text) as { stroke?: number; damage?: number[]; seed?: unknown }
+      const answer = JSON.parse(text) as { stroke?: number; area?: { x: number; y: number; width: number; height: number }; seed?: unknown }
       if (typeof answer.stroke !== 'number') throw new Error('the engine began no stroke')
       stroke = answer.stroke
       seed = answer.seed ?? null
-      const area = areaOf(answer.damage)
+      const area = answer.area ? areaOf([answer.area.x, answer.area.y, answer.area.x + answer.area.width, answer.area.y + answer.area.height]) : null
       if (closed) return
       run(async () => {
         if (area) await engine.repaint(area)

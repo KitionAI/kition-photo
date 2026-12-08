@@ -899,7 +899,7 @@ pub mod web {
         }
 
         /// Begins a live stroke of `command` with `params` (JSON, with the points so far): answers
-        /// `{stroke, damage, seed}` as JSON ([`crate::PhotoDocument::stroke_begin`]).
+        /// `{stroke, area, seed}` as JSON ([`crate::PhotoDocument::stroke_begin`]).
         #[wasm_bindgen(js_name = strokeBegin)]
         pub fn stroke_begin(&mut self, command: &str, params: &str) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(error)?;

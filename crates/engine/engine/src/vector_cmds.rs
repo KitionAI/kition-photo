@@ -1081,7 +1081,7 @@ fn path_stroke(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(dmg)
     })?;
-    Ok(json!({ "damage": [dmg.x0, dmg.y0, dmg.width(), dmg.height()] }))
+    Ok(json!({ "area": crate::inspect::area(dmg) }))
 }
 
 // ---------------------------------------------------------------------------

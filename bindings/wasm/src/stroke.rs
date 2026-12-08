@@ -149,7 +149,7 @@ impl PhotoDocument {
     }
 
     /// Begins a live stroke of `command` with `params`, the params its release commits with the
-    /// points so far (at least one). Answers `{stroke, damage: [x0, y0, x1, y1], seed}`: the
+    /// points so far (at least one). Answers `{stroke, area: {x, y, width, height}, seed}`: the
     /// stroke's number for the calls that follow, what it painted, and the jitter seed the commit
     /// uses (the Brush's and Pencil's; null for the others). A stroke already under way is dropped.
     /// Refused, changing nothing, when the command has no live preview or could not run now.
@@ -185,13 +185,14 @@ impl PhotoDocument {
         let stamp = self.stamp().ok_or_else(|| disabled("no image is open"))?;
         self.strokes.last = self.strokes.last.wrapping_add(1).max(1);
         let id = self.strokes.last;
-        let damage = corners(paint.bounds());
+        let [x0, y0, x1, y1] = corners(paint.bounds());
+        let area = kition_photo_engine::inspect::area_of([x0, y0, x1 - x0, y1 - y0]);
         let seed = params.get("seed").cloned().filter(|_| brush).unwrap_or(Value::Null);
         if let Some(fields) = params.as_object_mut() {
             fields.remove("points");
         }
         self.strokes.live = Some(Live { id, command: command.to_owned(), params, points, stamp, paint });
-        Ok(json!({ "stroke": id, "damage": damage, "seed": seed }))
+        Ok(json!({ "stroke": id, "area": area, "seed": seed }))
     }
 
     /// Repaint the pending points on the agreed image while retaining the pointer's stroke

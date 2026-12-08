@@ -208,7 +208,7 @@ pub(super) fn patch(s: &mut Session, p: &Value) -> Result<Value> {
         let sel = pre.selection.as_ref().ok_or_else(|| bad(CMD, "select the area to patch first"))?;
         Ok(patch_surface(surf, sel, &plan, lock, 1))
     })?;
-    Ok(json!({ "damage": damage_json(dmg), "offset": [plan.offset.0, plan.offset.1] }))
+    Ok(json!({ "area": damage_json(dmg), "offset": [plan.offset.0, plan.offset.1] }))
 }
 
 /// The live preview of `paint.patch` with params `p`: the active document with the patch applied

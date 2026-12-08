@@ -69,7 +69,7 @@ pub(super) fn run(s: &mut Session, p: &Value) -> Result<Value> {
         st.last_damage = Some(dmg);
     }
     Ok(json!({
-        "damage": damage_json(dmg),
+        "area": damage_json(dmg),
         "phase": [phase.0, phase.1],
         "aligned": aligned,
         "pattern": pat.id,
