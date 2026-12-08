@@ -79,7 +79,7 @@ pub struct WarpPin {
     pub dst: [f64; 2],
     /// Fixed rotation of the mesh around the pin (degrees); `None` = automatic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rotate: Option<f64>,
+    pub rotation: Option<f64>,
     /// Pin depth: where the mesh overlaps itself, triangles nearest a higher pin draw on top.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub depth: i32,
@@ -109,7 +109,7 @@ pub struct PinWarp {
 
 impl PinWarp {
     pub fn is_identity(&self) -> bool {
-        self.pins.iter().all(|p| p.src == p.dst && p.rotate.is_none_or(|r| r.rem_euclid(360.0) == 0.0))
+        self.pins.iter().all(|p| p.src == p.dst && p.rotation.is_none_or(|r| r.rem_euclid(360.0) == 0.0))
     }
 }
 
@@ -748,10 +748,10 @@ pub const ITERATIONS: usize = 40;
 pub fn deform(src: &Surface, bounds: Rect, w: &PinWarp, iterations: usize) -> (PinWarpSolver, Vec<[f64; 2]>, Vec<usize>) {
     let mesh = build_mesh(src, bounds, w.density, w.expansion);
     let pin_src: Vec<[f64; 2]> = w.pins.iter().map(|p| p.src).collect();
-    let fixed: Vec<bool> = w.pins.iter().map(|p| p.rotate.is_some()).collect();
+    let fixed: Vec<bool> = w.pins.iter().map(|p| p.rotation.is_some()).collect();
     let solver = PinWarpSolver::new(mesh, &pin_src, &fixed);
     let dst: Vec<[f64; 2]> = w.pins.iter().map(|p| p.dst).collect();
-    let rot: Vec<Option<f64>> = w.pins.iter().map(|p| p.rotate).collect();
+    let rot: Vec<Option<f64>> = w.pins.iter().map(|p| p.rotation).collect();
     let (v, _) = solver.solve(&dst, &rot, w.mode, iterations, None);
     let depths: Vec<i32> = w.pins.iter().map(|p| p.depth).collect();
     let order = solver.draw_order(&depths, &pin_src);
@@ -841,8 +841,8 @@ mod tests {
             for pins in [
                 vec![],
                 vec![
-                    WarpPin { src: [28.0, 20.0], dst: [28.0, 20.0], rotate: None, depth: 0 },
-                    WarpPin { src: [60.0, 62.0], dst: [60.0, 62.0], rotate: None, depth: 0 },
+                    WarpPin { src: [28.0, 20.0], dst: [28.0, 20.0], rotation: None, depth: 0 },
+                    WarpPin { src: [60.0, 62.0], dst: [60.0, 62.0], rotation: None, depth: 0 },
                 ],
             ] {
                 let w = PinWarp { pins, mode: PinWarpMode::Normal, density: PinWarpDensity::Normal, expansion: 2.0 };
@@ -862,7 +862,7 @@ mod tests {
         let s = blob(SampleType::U8);
         let b = s.content_bounds();
         let w = PinWarp {
-            pins: vec![WarpPin { src: [28.0, 30.0], dst: [38.0, 25.0], rotate: None, depth: 0 }],
+            pins: vec![WarpPin { src: [28.0, 30.0], dst: [38.0, 25.0], rotation: None, depth: 0 }],
             mode: PinWarpMode::Normal,
             density: PinWarpDensity::Normal,
             expansion: -200.0,
@@ -881,8 +881,8 @@ mod tests {
         let b = s.content_bounds();
         let pin = |dst: [f64; 2]| PinWarp {
             pins: vec![
-                WarpPin { src: [28.0, 20.0], dst: [28.0, 20.0], rotate: None, depth: 0 },
-                WarpPin { src: [60.0, 62.0], dst, rotate: None, depth: 0 },
+                WarpPin { src: [28.0, 20.0], dst: [28.0, 20.0], rotation: None, depth: 0 },
+                WarpPin { src: [60.0, 62.0], dst, rotation: None, depth: 0 },
             ],
             mode: PinWarpMode::Normal,
             density: PinWarpDensity::Normal,
@@ -899,7 +899,7 @@ mod tests {
         let s = blob(SampleType::U8);
         let b = s.content_bounds();
         let w = PinWarp {
-            pins: vec![WarpPin { src: [28.0, 30.0], dst: [38.0, 25.0], rotate: None, depth: 0 }],
+            pins: vec![WarpPin { src: [28.0, 30.0], dst: [38.0, 25.0], rotation: None, depth: 0 }],
             mode: PinWarpMode::Rigid,
             density: PinWarpDensity::Normal,
             expansion: 2.0,
@@ -912,7 +912,7 @@ mod tests {
         assert_eq!(out.content_bounds(), b.translate(10, -5));
         assert_eq!(out.pixel(30, 20), s.pixel(20, 25));
         // A fixed rotation turns the whole mesh about the pin.
-        let w = PinWarp { pins: vec![WarpPin { src: [28.0, 30.0], dst: [28.0, 30.0], rotate: Some(90.0), depth: 0 }], ..w };
+        let w = PinWarp { pins: vec![WarpPin { src: [28.0, 30.0], dst: [28.0, 30.0], rotation: Some(90.0), depth: 0 }], ..w };
         let (solver, v, _) = deform(&s, b, &w, ITERATIONS);
         let i = (0..v.len()).max_by(|&a, &c| solver.mesh.verts[a][0].total_cmp(&solver.mesh.verts[c][0])).unwrap();
         let (x, d) = (solver.mesh.verts[i], v[i]);

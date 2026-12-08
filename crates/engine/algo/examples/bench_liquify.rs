@@ -94,9 +94,9 @@ fn main() {
     // Pin warp on a 24 MP layer.
     let pw = PinWarp {
         pins: vec![
-            WarpPin { src: [1000.0, 2000.0], dst: [1000.0, 2000.0], rotate: None, depth: 0 },
-            WarpPin { src: [5000.0, 2000.0], dst: [4800.0, 1200.0], rotate: None, depth: 0 },
-            WarpPin { src: [3000.0, 3500.0], dst: [3100.0, 3500.0], rotate: None, depth: 0 },
+            WarpPin { src: [1000.0, 2000.0], dst: [1000.0, 2000.0], rotation: None, depth: 0 },
+            WarpPin { src: [5000.0, 2000.0], dst: [4800.0, 1200.0], rotation: None, depth: 0 },
+            WarpPin { src: [3000.0, 3500.0], dst: [3100.0, 3500.0], rotation: None, depth: 0 },
         ],
         mode: PinWarpMode::Normal,
         density: PinWarpDensity::Normal,

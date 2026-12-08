@@ -1445,7 +1445,7 @@ fn describe(id: &str) -> &'static str {
             "Deforms the active layer by moving `pins` on a triangle mesh (`mode` rigid, normal, distort; mesh `density`); pins not moved hold their area in place."
         }
         "layer.objectLayers.pinWarp" => {
-            "The Layer › Object Layers › Pin Warp command (changes the document); takes `pins`, `src`, `dst`, `rotate`, `depth`, `mode` (mesh over the opaque region, as-rigid-as-possible; on an object layer it becomes an editable filter)."
+            "The Layer › Object Layers › Pin Warp command (changes the document); takes `pins`, `src`, `dst`, `rotation`, `depth`, `mode` (mesh over the opaque region, as-rigid-as-possible; on an object layer it becomes an editable filter)."
         }
         "edit.perspectiveWarp" => {
             "Changes the perspective of the active layer by moving the corners of defined `planes`; optionally straightens lines."
