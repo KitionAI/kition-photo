@@ -52,7 +52,7 @@ fn gradient(canvas: Rect, photo: Rect, side: bool, start: [f32; 3], end: [f32; 3
     if hi < length {
         stops.push((1., tint(end, 0.28)));
     }
-    Fill::gradient(stops, if side { 0. } else { -90. }, 1., GradientStyle::Linear, false)
+    Fill::gradient(stops, if side { 0. } else { 90. }, 1., GradientStyle::Linear, false)
 }
 
 fn window(canvas: Rect, photo: Rect) -> LayerMask {

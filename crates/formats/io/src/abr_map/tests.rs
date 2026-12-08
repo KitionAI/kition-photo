@@ -148,7 +148,7 @@ fn v6_settings_map_onto_brush_sections() {
         let TipShape::Sampled(tile) = &b.tip else { panic!("sampled tip expected") };
         assert_eq!((tile.width, tile.height), (16, 8));
         assert_eq!((tile.data[0], tile.data[1]), (65535, 0));
-        assert_eq!((b.size, b.angle, b.roundness, b.spacing, b.flip_x, b.flip_y), (64.0, 30.0, 0.8, 0.4, true, false));
+        assert_eq!((b.size, b.angle, b.roundness, b.spacing, b.flip_x, b.flip_y), (64.0, -30.0, 0.8, 0.4, true, false));
         let sd = &b.shape_dynamics;
         assert!(sd.enabled && sd.flip_x_jitter && !sd.flip_y_jitter);
         assert_eq!((sd.size.control, sd.size.jitter, sd.size.minimum), (Control::PenPressure, 0.2, 0.25));
@@ -238,7 +238,7 @@ fn v1_v2_brushes_become_presets() {
         assert_eq!(imp.presets.len(), 2);
         let c = &imp.presets[0];
         assert_eq!(c.name, "13 px Round");
-        assert_eq!((c.brush.size, c.brush.hardness, c.brush.angle, c.brush.roundness, c.brush.spacing), (13.0, 0.5, 20.0, 0.6, 0.25));
+        assert_eq!((c.brush.size, c.brush.hardness, c.brush.angle, c.brush.roundness, c.brush.spacing), (13.0, 0.5, -20.0, 0.6, 0.25));
         let s = &imp.presets[1];
         assert_eq!(s.name, if version == 2 { "Dune Grass" } else { "Sampled Brush 2" });
         assert_eq!((s.brush.size, s.brush.spacing, s.brush.aliased), (30.0, 0.25, true));

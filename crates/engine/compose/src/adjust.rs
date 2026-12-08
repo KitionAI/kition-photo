@@ -347,7 +347,14 @@ pub fn black_white_gray(c: [f32; 3], weights: &[f32; 6]) -> f32 {
     } else {
         5 // red + blue = magenta
     };
-    (min + (mid - min) * weights[secondary] + (max - mid) * weights[primary]).clamp(0.0, 1.0)
+    // Applied in whole percent where a weight is one (as the dialog and the .psd hold them), with
+    // the same order of operations, so a grade renders the same to the last bit at every ratio
+    // that is a whole percent.
+    let percent = |w: f32| {
+        let p = w * 100.0;
+        if (p - p.round()).abs() < 1e-3 { p.round() } else { p }
+    };
+    (min + (mid - min) * percent(weights[secondary]) / 100.0 + (max - mid) * percent(weights[primary]) / 100.0).clamp(0.0, 1.0)
 }
 
 /// Ordered-dither offset in -0.5..0.5 (4×4 Bayer matrix) for document pixel (x, y).

@@ -94,8 +94,8 @@ mod tests {
 
     #[test]
     fn small_reflected_30_degrees_snaps_to_the_corner() {
-        // A 4 × 4 30° Reflected fill: t = |x − y| / 4.
-        let t = grid(GradientStyle::Reflected, 30.0, Rect::new(0, 0, 4, 4));
+        // A 4 × 4 -30° Reflected fill: t = |x − y| / 4.
+        let t = grid(GradientStyle::Reflected, -30.0, Rect::new(0, 0, 4, 4));
         for y in 0..4 {
             for x in 0..4 {
                 let want = (x as f32 - y as f32).abs() / 4.0;

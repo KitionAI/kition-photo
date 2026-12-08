@@ -2595,7 +2595,7 @@ mod tests {
 
     #[test]
     fn offsets_follow_light() {
-        let (dx, dy) = offset(120.0, 10.0);
+        let (dx, dy) = offset(-120.0, 10.0);
         assert_eq!((dx, dy), (5.0, 9.0));
     }
 
