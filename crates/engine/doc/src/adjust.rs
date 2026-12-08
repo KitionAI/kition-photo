@@ -124,10 +124,6 @@ impl HueRange {
     }
 }
 
-fn default_hue_ranges() -> [HueRange; 6] {
-    HueRange::defaults()
-}
-
 /// Adjustment layers (Layer → New Adjustment Layer).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Adjustment {
@@ -140,20 +136,16 @@ pub enum Adjustment {
     Levels {
         master: LevelsChannel,
         per_channel: [LevelsChannel; 3],
-        #[serde(default)]
         space: ToneSpace,
         /// The black ink channel when `space` is [`ToneSpace::Cmyk`].
-        #[serde(default)]
         black: LevelsChannel,
     },
     /// Master curve then R, G, B curves (or the channels `space` names).
     Curves {
         master: Vec<CurvePoint>,
         per_channel: [Vec<CurvePoint>; 3],
-        #[serde(default)]
         space: ToneSpace,
         /// The black ink curve when `space` is [`ToneSpace::Cmyk`] (empty = identity).
-        #[serde(default)]
         black: Vec<CurvePoint>,
     },
     Exposure {
@@ -171,7 +163,6 @@ pub enum Adjustment {
         saturation: f32,
         lightness: f32,
         colorize: bool,
-        #[serde(default = "default_hue_ranges")]
         ranges: [HueRange; 6],
     },
     ColorBalance {
@@ -202,10 +193,8 @@ pub enum Adjustment {
         lut: Option<Arc<Vec<f32>>>,
         size: u32,
         /// Tetrahedral instead of trilinear interpolation.
-        #[serde(default)]
         tetrahedral: bool,
         /// Ordered dither of ±½ an 8-bit step to hide banding (the "Dither" option).
-        #[serde(default)]
         dither: bool,
     },
     Invert,
@@ -220,7 +209,6 @@ pub enum Adjustment {
         stops: Vec<(f32, [f32; 3])>,
         reverse: bool,
         /// Ordered dither of ±½ an 8-bit step to hide banding.
-        #[serde(default)]
         dither: bool,
     },
     /// Per range (reds, yellows, greens, cyans, blues, magentas, whites, neutrals, blacks) the
@@ -299,16 +287,6 @@ mod tests {
         assert!(odd.weight(10.0).is_finite() && odd.weight(200.0).is_finite());
         let nan = HueRange { bounds: [f32::NAN; 4], ..HueRange::neutral(0) };
         assert!(nan.weight(10.0).is_finite());
-    }
-
-    #[test]
-    fn old_files_get_neutral_new_fields() {
-        let a: Adjustment = serde_json::from_str(r#"{"HueSaturation":{"hue":1.0,"saturation":2.0,"lightness":3.0,"colorize":false}}"#).unwrap();
-        assert!(matches!(a, Adjustment::HueSaturation { ranges, .. } if ranges == HueRange::defaults()));
-        let c: Adjustment = serde_json::from_str(r#"{"Curves":{"master":[],"per_channel":[[],[],[]]}}"#).unwrap();
-        assert!(matches!(c, Adjustment::Curves { space: ToneSpace::Rgb, .. }));
-        let g: Adjustment = serde_json::from_str(r#"{"GradientMap":{"stops":[],"reverse":true}}"#).unwrap();
-        assert!(matches!(g, Adjustment::GradientMap { dither: false, .. }));
     }
 
     #[test]
