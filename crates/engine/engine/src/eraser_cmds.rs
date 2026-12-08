@@ -96,7 +96,7 @@ fn magic_eraser(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let (x, y) = (coord("x")?.floor() as i32, coord("y")?.floor() as i32);
     let tolerance = number(p, CMD, "tolerance", 32.0, 0.0..=255.0)? as f32;
-    let opacity = number(p, CMD, "opacity", 100.0, 1.0..=100.0)? as f32 / 100.0;
+    let opacity = number(p, CMD, "opacity", 1.0, 0.01..=1.0)? as f32;
     let (anti_alias, contiguous, sample_all) = (flag(p, "antiAlias", true), flag(p, "contiguous", true), flag(p, "sampleAllLayers", false));
     let id = active_pixel_layer(s, CMD)?;
     {
@@ -177,7 +177,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Magic Eraser",
             menu: &[],
             shortcut: None,
-            params: r##"{"x":px,"y":px,"tolerance":0..255=32,"antiAlias":bool=true,"contiguous":bool=true,"sampleAllLayers":bool=false,"opacity":1..100=100}"##,
+            params: r##"{"x":px,"y":px,"tolerance":0..255=32,"antiAlias":bool=true,"contiguous":bool=true,"sampleAllLayers":bool=false,"opacity":0.01..1=1}"##,
             enabled: has_pixel_layer,
             run: magic_eraser,
             journal: true,

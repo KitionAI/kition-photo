@@ -6,6 +6,7 @@ import { DialogFrame } from './DialogFrame'
 import { CheckRow, ChoiceRow, ColorRow, SliderRow } from './controls'
 import { dialogTitle, optionLabel } from './labels'
 import { BLEND_MODES } from './params'
+import { storedRatio } from '../percent'
 
 /**
  * Fill and Stroke (Edit › Fill… and Stroke…): what to fill with or the line's width,
@@ -26,7 +27,7 @@ let keptStroke: StrokeState | null = null
 
 /** Fill's parameters: the contents and what it needs (a colour, a pattern), and the blending. */
 export function fillParams(state: FillState, foreground: string): Record<string, unknown> {
-  const params: Record<string, unknown> = { contents: state.contents, mode: state.mode, opacity: state.opacity, preserveTransparency: state.preserveTransparency }
+  const params: Record<string, unknown> = { contents: state.contents, mode: state.mode, opacity: storedRatio(state.opacity), preserveTransparency: state.preserveTransparency }
   if (state.contents === 'color') params.color = toEngine(state.color ?? foreground)
   if (state.contents === 'pattern' && state.pattern) params.pattern = state.pattern
   if (state.contents === 'smart') params.colorAdaptation = state.colorAdaptation
@@ -93,7 +94,7 @@ export function StrokeDialog({ command, info, colors, onClose }: Props) {
     <DialogFrame
       command={command.id}
       title={dialogTitle(words, command.title)}
-      params={{ width: state.width, color: toEngine(color), location: state.location, mode: state.mode, opacity: state.opacity, preserveTransparency: state.preserveTransparency }}
+      params={{ width: state.width, color: toEngine(color), location: state.location, mode: state.mode, opacity: storedRatio(state.opacity), preserveTransparency: state.preserveTransparency }}
       previewing={false}
       okDisabled={!info.hasSelection}
       onClose={(committed) => {

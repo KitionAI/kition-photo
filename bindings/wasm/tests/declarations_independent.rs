@@ -4911,7 +4911,7 @@ const ROWS: &[Row] = &[
     // pattern.export: layer none; editor library; reads docState.patterns
     r("pattern.export", r##"{"path": "/tmp/out.pat", "patterns": ["Dots"]}"##, "", &[("image", "patterns", false)]),
     // brush.texturePattern: layer none; editor library,tool; reads docState.patterns
-    r("brush.texturePattern", r##"{"pattern": "Dots", "scale": 50}"##, "", &[("image", "patterns", false)]),
+    r("brush.texturePattern", r##"{"pattern": "Dots", "scale": 0.5}"##, "", &[("image", "patterns", false)]),
     // gradient.presets.select: layer active-only; editor active,colors,library; reads image.mode,others
     // was held less: editor:colors; editor:active; $P not held
     r("gradient.presets.select", r##"{"preset": "Black, White"}"##, "active,colors", &[("$P", "*", true)]),

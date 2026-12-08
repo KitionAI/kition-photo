@@ -137,9 +137,11 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => {
             (v.as_f64()
                 .filter(|x| x.is_finite())
-                .ok_or_else(|| EngineError::BadParams { cmd: "edit.stroke".into(), msg: "opacity must be a finite number from 0 to 100".into() })?
-                .clamp(0.0, 100.0)
-                / 100.0) as f32
+                .ok_or_else(|| EngineError::BadParams {
+                    cmd: "edit.stroke".into(),
+                    msg: format!("`opacity` must be a number from 0 to 1 (1 is 100%), not {v}"),
+                })?
+                .clamp(0.0, 1.0)) as f32
         }
     };
     let preserve = match p.get("preserveTransparency") {
@@ -684,7 +686,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Stroke…",
             &["Edit"],
             None,
-            r##"{"width":1..250=1,"color":object=foreground,"location":"inside|center|outside"="center","mode":"any layer blend mode"="normal","opacity":0..100=100,"preserveTransparency":bool=false}"##,
+            r##"{"width":1..250=1,"color":object=foreground,"location":"inside|center|outside"="center","mode":"any layer blend mode"="normal","opacity":0..1=1,"preserveTransparency":bool=false}"##,
             has_pixels,
             stroke
         ),
@@ -1245,7 +1247,7 @@ mod tests {
             let past = s.active().unwrap().history.past_len();
             s.execute(
                 "edit.stroke",
-                json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "inside", "mode": "multiply", "opacity": 100, "preserveTransparency": true}),
+                json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "inside", "mode": "multiply", "opacity": 1, "preserveTransparency": true}),
             )
             .unwrap();
             assert_eq!(s.active().unwrap().history.past_len(), past + 1, "Stroke is one history step");
@@ -1256,7 +1258,7 @@ mod tests {
             s.execute("edit.stroke", json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "outside", "preserveTransparency": true})).unwrap();
             assert_eq!(pixel(&s, 9, 15)[3], 0.0, "{depth}-bit transparency lock prevents new outer pixels");
 
-            s.execute("edit.stroke", json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "outside", "opacity": 50})).unwrap();
+            s.execute("edit.stroke", json!({"width": 2, "color": {"rgb": "#ffffff"}, "location": "outside", "opacity": 0.5})).unwrap();
             let out = pixel(&s, 9, 15);
             assert!((out[3] - 0.5).abs() < 0.015, "{depth}-bit 50% stroke opacity: {out:?}");
             s.execute("edit.undo", json!({})).unwrap();

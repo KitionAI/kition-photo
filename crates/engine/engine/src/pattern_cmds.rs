@@ -309,7 +309,7 @@ pub(crate) fn placement(p: &Value) -> (f32, f32, bool, (f32, f32)) {
         .get("phase")
         .and_then(Value::as_array)
         .map_or((0.0, 0.0), |a| (a.first().and_then(Value::as_f64).unwrap_or(0.0) as f32, a.get(1).and_then(Value::as_f64).unwrap_or(0.0) as f32));
-    ((num("scale", 100.0) / 100.0).clamp(0.01, 10.0), num("angle", 0.0), p.get("link").and_then(Value::as_bool).unwrap_or(true), phase)
+    (num("scale", 1.0).clamp(0.01, 10.0), num("angle", 0.0), p.get("link").and_then(Value::as_bool).unwrap_or(true), phase)
 }
 
 fn new_fill_layer(s: &mut Session, p: &Value) -> Result<Value> {
@@ -344,7 +344,7 @@ fn brush_texture(s: &mut Session, p: &Value) -> Result<Value> {
     t.pattern = kition_photo_paint::Pattern::Tile(tile);
     t.enabled = p.get("enabled").and_then(Value::as_bool).unwrap_or(true);
     if let Some(sc) = p.get("scale").and_then(Value::as_f64) {
-        t.scale = (sc as f32 / 100.0).clamp(0.01, 10.0);
+        t.scale = (sc as f32).clamp(0.01, 10.0);
     }
     Ok(json!({"pattern": pat.id}))
 }
@@ -425,7 +425,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Pattern…",
             menu: &["Layer", "New Fill Layer"],
             shortcut: None,
-            params: r##"{"pattern":id|name?=first library pattern,"scale":1..1000=100,"angle":deg=0,"link":bool=true,"phase":[x,y]?,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
+            params: r##"{"pattern":id|name?=first library pattern,"scale":0.01..10=1,"angle":deg=0,"link":bool=true,"phase":[x,y]?,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
             enabled: has_doc,
             journal: true,
             run: new_fill_layer,
@@ -435,7 +435,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Brush Texture Pattern",
             menu: &[],
             shortcut: None,
-            params: r##"{"pattern":id|name,"scale":1..1000?,"enabled":bool=true} (sets the session brush's Texture to that pattern)"##,
+            params: r##"{"pattern":id|name,"scale":0.01..10?,"enabled":bool=true} (sets the session brush's Texture to that pattern)"##,
             enabled: has_pattern,
             journal: true,
             run: brush_texture,
@@ -559,7 +559,7 @@ mod tests {
         s.execute("layer.layerStyle.stroke", json!({"size": 4, "color": {"rgb": "#ffffff"}, "add": true})).unwrap();
         let st = s.active().unwrap();
         assert_eq!(st.doc.layer(st.active_layer.unwrap()).unwrap().effects.items.len(), 2);
-        s.execute("brush.texturePattern", json!({"pattern": "Dots", "scale": 50})).unwrap();
+        s.execute("brush.texturePattern", json!({"pattern": "Dots", "scale": 0.5})).unwrap();
         assert!(s.tools.brush.texture.enabled);
         assert!(matches!(s.tools.brush.texture.pattern, kition_photo_paint::Pattern::Tile(_)));
     }

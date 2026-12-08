@@ -28,7 +28,8 @@ fn bucket(s: &mut Session, p: &Value) -> Result<Value> {
     let fg = s.tools.foreground;
     let c = color(p.get("color"), fg);
     let (x, y) = (f(p, "x", 0.0).floor() as i32, f(p, "y", 0.0).floor() as i32);
-    let (tol, contiguous, aa, opacity) = (f(p, "tolerance", 32.0), b(p, "contiguous", true), b(p, "antiAlias", true), f(p, "opacity", 100.0) / 100.0);
+    let (tol, contiguous, aa, opacity) =
+        (f(p, "tolerance", 32.0), b(p, "contiguous", true), b(p, "antiAlias", true), f(p, "opacity", 1.0).clamp(0.0, 1.0));
     let all = b(p, "sampleAllLayers", false) && crate::channel_cmds::target_of(p) == crate::channel_cmds::Target::Pixels;
     // Other visible layers can define the region, but the fill still writes only to the target.
     let region = if all {
@@ -125,7 +126,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Paint Bucket",
             menu: &[],
             shortcut: None,
-            params: r##"{"x":px,"y":px,"tolerance":0..255=32,"contiguous":bool=true,"antiAlias":bool=true,"sampleAllLayers":bool=false,"contents":"foreground|pattern"="foreground","color":object=foreground,"pattern":id|name (contents=pattern),"scale":%=100,"angle":deg,"opacity":1..100=100,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
+            params: r##"{"x":px,"y":px,"tolerance":0..255=32,"contiguous":bool=true,"antiAlias":bool=true,"sampleAllLayers":bool=false,"contents":"foreground|pattern"="foreground","color":object=foreground,"pattern":id|name (contents=pattern),"scale":0.01..10=1,"angle":deg,"opacity":0..1=1,"target":"pixels"|"mask"|"quickMask"|{"channel":i}=Channels panel target}"##,
             enabled: crate::commands::has_paintable,
             run: bucket,
             journal: true,
@@ -234,7 +235,7 @@ mod tests {
             let selection = s.active().unwrap().doc.selection.clone();
             s.execute(
                 "paint.bucket",
-                json!({"x": 2, "y": 5, "color": {"rgb": "#ff0000"}, "antiAlias": false, "tolerance": 0, "opacity": 50, "sampleAllLayers": true}),
+                json!({"x": 2, "y": 5, "color": {"rgb": "#ff0000"}, "antiAlias": false, "tolerance": 0, "opacity": 0.5, "sampleAllLayers": true}),
             )
             .unwrap();
             let (feathered, full) = (px(&s, 2, 5), px(&s, 6, 5));

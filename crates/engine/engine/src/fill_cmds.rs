@@ -65,13 +65,14 @@ fn mode(p: &Value) -> Result<BlendMode> {
     }
 }
 
-/// Opacity in percent (0–100) → 0..1.
+/// Opacity, a ratio (0 to 1; 1 is 100%).
 fn opacity(p: &Value) -> Result<f32> {
     match p.get("opacity") {
         None | Some(Value::Null) => Ok(1.0),
         Some(v) => {
-            let o = v.as_f64().filter(|o| o.is_finite()).ok_or_else(|| bad(format!("`opacity` must be a number 0..100, not {v}")))?;
-            Ok((o.clamp(0.0, 100.0) / 100.0) as f32)
+            let o =
+                v.as_f64().filter(|o| o.is_finite()).ok_or_else(|| bad(format!("`opacity` must be a number from 0 to 1 (1 is 100%), not {v}")))?;
+            Ok(o.clamp(0.0, 1.0) as f32)
         }
     }
 }
@@ -431,17 +432,17 @@ mod tests {
         s.execute(CMD, json!({"contents": "white"})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         // Preserve Transparency: the empty right half stays empty.
-        s.execute(CMD, json!({"contents": "black", "opacity": 50, "preserveTransparency": true})).unwrap();
+        s.execute(CMD, json!({"contents": "black", "opacity": 0.5, "preserveTransparency": true})).unwrap();
         assert!(close(px(&s, 5, 5), [0.5, 0.5, 0.5, 1.0]), "{:?}", px(&s, 5, 5));
         assert_eq!(px(&s, 30, 5)[3], 0.0);
         // Multiply with white leaves the grey.
         s.execute(CMD, json!({"contents": "white", "mode": "multiply", "preserveTransparency": true})).unwrap();
         assert!(close(px(&s, 5, 5), [0.5, 0.5, 0.5, 1.0]));
         // Without it, the transparent half is filled.
-        s.execute(CMD, json!({"contents": "white", "opacity": 100})).unwrap();
+        s.execute(CMD, json!({"contents": "white", "opacity": 1})).unwrap();
         assert_eq!(px(&s, 30, 5), [1.0; 4]);
         // Dissolve paints whole pixels only.
-        s.execute(CMD, json!({"contents": "black", "mode": "dissolve", "opacity": 50})).unwrap();
+        s.execute(CMD, json!({"contents": "black", "mode": "dissolve", "opacity": 0.5})).unwrap();
         let st = s.active().unwrap();
         let surf = st.doc.layer(st.active_layer.unwrap()).unwrap().surface().unwrap();
         let blacks = (0..40).flat_map(|x| (0..30).map(move |y| (x, y))).filter(|&(x, y)| surf.rgba(x, y)[0] < 0.01).count();
@@ -499,7 +500,7 @@ mod tests {
         };
         time(&mut s, "colour, no selection", json!({}));
         time(&mut s, "colour, preserve transparency", json!({"preserveTransparency": true}));
-        time(&mut s, "colour 50% multiply", json!({"opacity": 50, "mode": "multiply"}));
+        time(&mut s, "colour 50% multiply", json!({"opacity": 0.5, "mode": "multiply"}));
         s.execute("select.rect", json!({"x": 100, "y": 100, "width": 5000, "height": 3000})).unwrap();
         time(&mut s, "colour, 15 MP rectangle selection", json!({}));
         s.execute("edit.deselectAll", json!({})).unwrap();

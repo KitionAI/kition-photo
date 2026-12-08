@@ -233,8 +233,8 @@ pub(crate) fn fill_json(f: &Fill) -> Value {
         Fill::Solid(c) => json!(hex(c)),
         Fill::Gradient { stops, angle, scale, style, reverse, .. } => json!({ "gradient": {
             "stops": stops.iter().map(|(t, c)| json!([t, hex(c)])).collect::<Vec<_>>(),
-            "angle": angle, "scale": scale * 100.0, "style": format!("{style:?}").to_ascii_lowercase(), "reverse": reverse } }),
-        Fill::Pattern { name, scale, .. } => json!({ "pattern": name, "scale": scale * 100.0 }),
+            "angle": angle, "scale": kition_photo_color::short(*scale), "style": format!("{style:?}").to_ascii_lowercase(), "reverse": reverse } }),
+        Fill::Pattern { name, scale, .. } => json!({ "pattern": name, "scale": kition_photo_color::short(*scale) }),
     }
 }
 

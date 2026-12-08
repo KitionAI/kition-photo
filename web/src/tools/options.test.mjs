@@ -119,9 +119,9 @@ test('selection tools send feather, anti-alias, and the Magnetic Lasso its edge 
 })
 
 test('fills, crop, eyedropper, notes, and type send their options', () => {
-  assert.deepEqual(toolParams('PaintBucket', withPatch({ fillSource: 'pattern', fillOpacity: 60 })), { contents: 'pattern', opacity: 60, tolerance: 32, antiAlias: true, contiguous: true, sampleAllLayers: false })
+  assert.deepEqual(toolParams('PaintBucket', withPatch({ fillSource: 'pattern', fillOpacity: 60 })), { contents: 'pattern', opacity: 0.6, tolerance: 32, antiAlias: true, contiguous: true, sampleAllLayers: false })
   assert.deepEqual(toolParams('Gradient', withPatch({ gradientStyle: 'radial', reverse: true, gradientMode: 'screen' })), { style: 'radial', mode: 'screen', opacity: 1, reverse: true, dither: true })
-  assert.deepEqual(toolParams('MagicEraser', withPatch({ eraserOpacity: 30 })).opacity, 30)
+  assert.deepEqual(toolParams('MagicEraser', withPatch({ eraserOpacity: 30 })).opacity, 0.3)
   assert.deepEqual(toolParams('Crop', withPatch({ deleteCropped: false })), { deleteCroppedPixels: false })
   assert.deepEqual(toolParams('Eyedropper', defaults), { size: 'point', sampleLayer: 'all' })
   assert.deepEqual(toolParams('Eyedropper', withPatch({ sampleSize: '5' })).size, 5)

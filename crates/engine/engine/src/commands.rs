@@ -402,7 +402,7 @@ fn build() -> Vec<CommandSpec> {
             "Fill…",
             ["Edit"],
             Some("Shift+F5"),
-            r##"{"contents":"foreground|background|color|smart|pattern|history|black|gray|white"="color","color":object=foreground (contents=color),"pattern":id|name (contents=pattern),"scale":%=100,"angle":deg,"state":index? (contents=history; default the oldest state),"colorAdaptation":bool=true (contents=smart),"mode":"normal|multiply|…"="normal","opacity":0..100=100,"preserveTransparency":bool=false,"target":"pixels"|{"channel":i}|"quickMask"?}"##,
+            r##"{"contents":"foreground|background|color|smart|pattern|history|black|gray|white"="color","color":object=foreground (contents=color),"pattern":id|name (contents=pattern),"scale":0.01..10=1,"angle":deg,"state":index? (contents=history; default the oldest state),"colorAdaptation":bool=true (contents=smart),"mode":"normal|multiply|…"="normal","opacity":0..1=1,"preserveTransparency":bool=false,"target":"pixels"|{"channel":i}|"quickMask"?}"##,
             has_pixel_or_channel,
             crate::fill_cmds::fill
         ),

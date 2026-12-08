@@ -74,7 +74,7 @@ fn magic_eraser_options() {
 
     // Opacity 50: half erased.
     let mut s = session("rgb", 16);
-    s.execute("paint.magicEraser", json!({"x": 2, "y": 2, "opacity": 50, "antiAlias": false})).unwrap();
+    s.execute("paint.magicEraser", json!({"x": 2, "y": 2, "opacity": 0.5, "antiAlias": false})).unwrap();
     assert!((alpha(&s, 2, 2) - 0.5).abs() < 0.01);
 
     // Tolerance: a near-white grey is erased only within tolerance.

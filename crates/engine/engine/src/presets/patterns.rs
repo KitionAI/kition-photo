@@ -185,7 +185,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Pattern Fill Layer from Preset",
             menu: &[],
             shortcut: None,
-            params: r##"{"pattern":id|name?=selected,"scale":1..1000=100,"angle":deg=0} → {layer}"##,
+            params: r##"{"pattern":id|name?=selected,"scale":0.01..10=1,"angle":deg=0} → {layer}"##,
             enabled: super::has_doc,
             run: apply,
             journal: true,

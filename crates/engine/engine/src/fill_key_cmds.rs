@@ -33,7 +33,7 @@ fn fill(s: &mut Session, p: &Value, cmd: &str, background: bool, preserve: bool)
         q.remove(k);
     }
     let c = if background { s.tools.background } else { s.tools.foreground };
-    q.insert("color".into(), json!([c[0], c[1], c[2], 1.0]));
+    q.insert("color".into(), crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0]));
     q.insert("preserveTransparency".into(), json!(preserve));
     let edit_fill = crate::commands::find("edit.fill").ok_or_else(|| EngineError::Other("Fill is unavailable".into()))?;
     (edit_fill.run)(s, &Value::Object(q))
