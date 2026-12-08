@@ -22,9 +22,9 @@ fn fixture(pattern: bool) -> Vec<u8> {
         doc.execute("layer.newFillLayer.pattern", json!({"pattern":"Checkerboard"})).unwrap();
         doc.execute("layer.delete", json!({})).unwrap();
         doc.execute("layer.select", json!({"layer":id})).unwrap();
-        doc.execute("layer.layerStyle.patternOverlay", json!({"pattern":"Checkerboard","opacity":100})).unwrap();
+        doc.execute("layer.layerStyle.patternOverlay", json!({"pattern":"Checkerboard","opacity":1})).unwrap();
     } else {
-        doc.execute("layer.layerStyle.dropShadow", json!({"useGlobalLight":true,"distance":8,"size":0,"opacity":100})).unwrap();
+        doc.execute("layer.layerStyle.dropShadow", json!({"useGlobalLight":true,"distance":8,"size":0,"opacity":1})).unwrap();
     }
     doc.save(Some(FILE)).unwrap()
 }

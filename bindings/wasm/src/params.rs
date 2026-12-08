@@ -141,17 +141,23 @@ fn numeric_limits(id: &str, schema: &mut Map<String, Value>) {
         "layer.layerMask.feather" => bound("feather", 0.0, None),
         _ => {}
     }
+    // A layer effect's amounts are ratios: 1 is 100%.
     if id.starts_with("layer.layerStyle.") {
         for key in ["opacity", "spread", "choke", "noise"] {
-            bound(key, 0.0, Some(100.0));
+            bound(key, 0.0, Some(1.0));
         }
         for key in ["range", "contourRange"] {
-            bound(key, 1.0, Some(100.0));
+            bound(key, 0.01, Some(1.0));
         }
-        for key in ["scale", "textureScale"] {
-            bound(key, 1.0, Some(1000.0));
+        for key in ["scale", "textureScale", "depth"] {
+            bound(key, 0.01, Some(10.0));
         }
-        bound("textureDepth", -1000.0, Some(1000.0));
+        bound("textureDepth", -10.0, Some(10.0));
+        for key in ["opacity", "spread", "choke", "noise", "range", "contourRange", "scale", "textureScale", "depth", "textureDepth"] {
+            if let Some(node) = schema.get_mut(key).and_then(Value::as_object_mut) {
+                node.insert("unit".to_owned(), json!("ratio"));
+            }
+        }
     }
 }
 

@@ -78,7 +78,7 @@ fn clear_and_cut_keep_transparency_locked_alpha() {
 
 fn shadow(s: &mut Session) {
     s.execute("layer.layerStyle.globalLight", json!({"angle":0,"altitude":60})).unwrap();
-    s.execute("layer.layerStyle.dropShadow", json!({"useGlobalLight":true,"distance":8,"size":0,"opacity":100})).unwrap();
+    s.execute("layer.layerStyle.dropShadow", json!({"useGlobalLight":true,"distance":8,"size":0,"opacity":1})).unwrap();
 }
 
 fn assert_appearance(before: &[[f32; 4]], after: &[[f32; 4]], what: &str) {
@@ -116,7 +116,7 @@ fn flatten_effects_keeps_document_patterns() {
     let fill = s.active().unwrap().active_layer.unwrap();
     s.execute("layer.delete", json!({"layer":fill.0})).unwrap();
     s.execute("layer.select", json!({"layer":id.0})).unwrap();
-    s.execute("layer.layerStyle.patternOverlay", json!({"pattern":"Checkerboard","opacity":100})).unwrap();
+    s.execute("layer.layerStyle.patternOverlay", json!({"pattern":"Checkerboard","opacity":1})).unwrap();
     let before = composite(&s);
     s.execute("file.scripts.flattenAllLayerEffects", json!({})).unwrap();
     assert_appearance(&before, &composite(&s), "Pattern Overlay");

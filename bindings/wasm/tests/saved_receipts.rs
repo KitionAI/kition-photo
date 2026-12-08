@@ -189,9 +189,9 @@ fn command_schemas_expose_numeric_limits() {
         ("file.new", "resolution", json!(1), json!(30000)),
         ("layer.vectorMask.edit", "density", json!(0), json!(100)),
         ("layer.vectorMask.edit", "feather", json!(0), Value::Null),
-        ("layer.layerStyle.dropShadow", "opacity", json!(0), json!(100)),
-        ("layer.layerStyle.dropShadow", "spread", json!(0), json!(100)),
-        ("layer.layerStyle.gradientOverlay", "scale", json!(1), json!(1000)),
+        ("layer.layerStyle.dropShadow", "opacity", json!(0), json!(1)),
+        ("layer.layerStyle.dropShadow", "spread", json!(0), json!(1)),
+        ("layer.layerStyle.gradientOverlay", "scale", json!(0.01), json!(10)),
     ] {
         let schema = doc.commands().into_iter().find(|command| command.id == id).unwrap().schema.unwrap();
         assert_eq!(schema[field]["minimum"].as_f64(), min.as_f64(), "{id}.{field}: {}", schema[field]);

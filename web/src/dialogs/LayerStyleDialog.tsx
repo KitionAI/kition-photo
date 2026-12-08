@@ -9,6 +9,7 @@ import { optionLabel, paramLabel } from './labels'
 import { BLEND_MODES } from './params'
 import { useStepsPreview, type PreviewStep } from './useCommandPreview'
 import { shownAngle, storedAngle } from '../angles'
+import { shownPercent, storedRatio } from '../percent'
 import { hexOf, toEngine } from '../engineColor'
 import { EFFECT_FIELDS, EFFECT_LABELS, blendingChange, effectGradient, isEffectKind, replaceEffects, setEffectGradient, setEffectParams, styleFromLayer, styleRows, toggleEffect, type EffectKind, type FxField, type StyleAnswer, type StyleState } from './layerStyle'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
@@ -98,8 +99,10 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
         const number = typeof value === 'number' ? value : Number(value ?? 0)
         // An effect's angle is stored clockwise and shown counter-clockwise (`angles.ts`).
         const angle = field.key === 'angle'
-        const shown = Number.isFinite(number) ? (angle ? shownAngle(number) : number) : 0
-        return <SliderRow key={field.key} label={field.unit ? `${name} (${field.unit})` : name} value={shown} min={field.min} max={field.max} softMax={field.softMax} onChange={(next) => set({ [field.key]: angle ? storedAngle(next) : next })} testId={fieldId(field.key)} />
+        // A percentage field holds a stored ratio (`percent.ts`).
+        const percent = field.unit === '%'
+        const shown = Number.isFinite(number) ? (angle ? shownAngle(number) : percent ? shownPercent(number) : number) : 0
+        return <SliderRow key={field.key} label={field.unit ? `${name} (${field.unit})` : name} value={shown} min={field.min} max={field.max} softMax={field.softMax} onChange={(next) => set({ [field.key]: angle ? storedAngle(next) : percent ? storedRatio(next) : next })} testId={fieldId(field.key)} />
       }
       case 'choice': {
         const shown = typeof value === 'string' && field.options.includes(value) ? value : (field.options.find((option) => option.toLowerCase() === String(value ?? '').toLowerCase()) ?? field.options[0])

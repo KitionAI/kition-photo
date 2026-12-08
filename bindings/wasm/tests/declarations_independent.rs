@@ -3516,7 +3516,7 @@ const ROWS: &[Row] = &[
     r("layer.layerStyle.dropShadow", r##"{"layer": "$P", "distance": 8, "size": 6}"##, "active", &[("$P", "styleSettings,styles", false)]),
     // layer.layerStyle.innerShadow: layer id-else-active; editor active; reads T.effects,image.mode
     // was held more: $P: every field held, reads effects
-    r("layer.layerStyle.innerShadow", r##"{"layer": "$P", "choke": 10}"##, "active", &[("$P", "styleSettings,styles", false)]),
+    r("layer.layerStyle.innerShadow", r##"{"layer": "$P", "choke": 0.1}"##, "active", &[("$P", "styleSettings,styles", false)]),
     // layer.layerStyle.outerGlow: layer id-else-active; editor active; reads T.effects,image.mode
     // was held more: $P: every field held, reads effects
     r("layer.layerStyle.outerGlow", r##"{"layer": "$P", "size": 10}"##, "active", &[("$P", "styleSettings,styles", false)]),

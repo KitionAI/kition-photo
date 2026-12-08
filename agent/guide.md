@@ -204,7 +204,9 @@ opacity bytes and 16.16 DPI. Mask density also settles to a PSD byte. Surface `p
 declares density and opacity 0–1 and feather at least zero through JSON `members` limits.
 The kit checks nested vector-mask density/feather and effect fraction/range limits atomically;
 the SDK's `members` declarations address immediate members only. Command schemas carry the
-numeric ranges for canvas sizes, resolution, mask controls and effect percentages/scales.
+numeric ranges for canvas sizes, resolution, mask controls and effect amounts. A layer effect's
+opacity, spread, choke, noise, range, scale and depth are ratios (`"unit": "ratio"`, 1 is 100%):
+`{"opacity": 0.75}`, not 75.
 
 A created layer must be placed in `image.layers`; only a group can hold child layers.
 Missing raster/group defaults are filled before the receipt; other kinds require `data`.

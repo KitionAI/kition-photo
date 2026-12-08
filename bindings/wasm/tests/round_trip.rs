@@ -208,7 +208,7 @@ fn layer_styles_survive_save_and_reopen() {
     let mut doc = new_doc();
     let shape = painted(&mut doc, "Shape", "#8844ff");
     let before = composite(&doc);
-    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": shape, "distance": 4, "size": 3, "color": {"rgb": "#000000"}, "opacity": 60 }));
+    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": shape, "distance": 4, "size": 3, "color": {"rgb": "#000000"}, "opacity": 0.6 }));
     run(&mut doc, "layer.layerStyle.stroke", json!({ "layer": shape, "size": 2, "color": {"rgb": "#ffffff"}, "position": "outside" }));
     assert!(composite(&doc) != before, "the styles change the picture");
     assert_round_trip(&mut doc);

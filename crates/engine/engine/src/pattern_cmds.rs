@@ -550,7 +550,7 @@ mod tests {
         let mut s = session(16);
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
-        s.execute("layer.layerStyle.patternOverlay", json!({"pattern": "Checkerboard", "opacity": 100})).unwrap();
+        s.execute("layer.layerStyle.patternOverlay", json!({"pattern": "Checkerboard", "opacity": 1})).unwrap();
         let st = s.active().unwrap();
         assert_eq!(st.doc.patterns.len(), 1);
         let p = pixel(&s, 1, 1);

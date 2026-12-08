@@ -180,8 +180,8 @@ export function gradientSnapshot(entry: StyleEntry): unknown {
   }
   return {
     kind: 'gradientOverlay',
-    common: { enabled: entry.enabled, blend: String(entry.params.blend ?? 'normal'), opacity: Number(entry.params.opacity ?? 100) / 100 },
-    gradient: { stops: gradientStops, opacityStops, style: String(entry.params.style ?? 'linear'), angle: Number(entry.params.angle ?? -90), scale: Number(entry.params.scale ?? 100) / 100, reverse: entry.params.reverse === true, align: true, offset: [0, 0] },
+    common: { enabled: entry.enabled, blend: String(entry.params.blend ?? 'normal'), opacity: Number(entry.params.opacity ?? 1) },
+    gradient: { stops: gradientStops, opacityStops, style: String(entry.params.style ?? 'linear'), angle: Number(entry.params.angle ?? -90), scale: Number(entry.params.scale ?? 1), reverse: entry.params.reverse === true, align: true, offset: [0, 0] },
     dither: entry.params.dither === true,
   }
 }

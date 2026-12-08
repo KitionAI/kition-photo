@@ -47,7 +47,7 @@ fn gradient(p: &Value) -> Gradient {
         stops: vec![(0.0, color(p, "from", [0.0; 3])), (1.0, color(p, "to", [1.0; 3]))],
         style: gradient_style(p.get("style").and_then(Value::as_str).unwrap_or("linear")),
         angle: f(p, "angle", -90.0),
-        scale: f(p, "scale", 100.0) / 100.0,
+        scale: f(p, "scale", 1.0),
         reverse: b(p, "reverse", false),
         ..Gradient::default()
     }
@@ -58,27 +58,29 @@ fn gradient(p: &Value) -> Gradient {
 pub fn effect_defaults(kind: &str) -> Value {
     match kind {
         "dropShadow" => {
-            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "Linear", "noise": 0, "knocksOut": true})
+            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 0.75, "angle": -120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "Linear", "noise": 0, "knocksOut": true})
         }
         "innerShadow" => {
-            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
+            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 0.75, "angle": -120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
         }
         "outerGlow" => {
-            json!({"blend": "Screen", "opacity": 75, "color": {"rgb": "#FFFFBE"}, "spread": 0, "size": 5, "range": 50, "contour": "Linear", "noise": 0})
+            json!({"blend": "Screen", "opacity": 0.75, "color": {"rgb": "#FFFFBE"}, "spread": 0, "size": 5, "range": 0.5, "contour": "Linear", "noise": 0})
         }
         "innerGlow" => {
-            json!({"blend": "Screen", "opacity": 75, "color": {"rgb": "#FFFFBE"}, "source": "edge", "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
+            json!({"blend": "Screen", "opacity": 0.75, "color": {"rgb": "#FFFFBE"}, "source": "edge", "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
         }
-        "stroke" => json!({"size": 3, "position": "outside", "blend": "Normal", "opacity": 100, "color": {"rgb": "#000000"}}),
-        "colorOverlay" => json!({"blend": "Normal", "color": {"rgb": "#FF0000"}, "opacity": 100}),
+        "stroke" => json!({"size": 3, "position": "outside", "blend": "Normal", "opacity": 1, "color": {"rgb": "#000000"}}),
+        "colorOverlay" => json!({"blend": "Normal", "color": {"rgb": "#FF0000"}, "opacity": 1}),
         "gradientOverlay" => {
-            json!({"blend": "Normal", "opacity": 100, "from": {"rgb": "#000000"}, "to": {"rgb": "#FFFFFF"}, "reverse": false, "style": "linear", "angle": -90, "scale": 100})
+            json!({"blend": "Normal", "opacity": 1, "from": {"rgb": "#000000"}, "to": {"rgb": "#FFFFFF"}, "reverse": false, "style": "linear", "angle": -90, "scale": 1})
         }
-        "patternOverlay" => json!({"blend": "Normal", "opacity": 100, "pattern": "", "angle": 0, "scale": 100, "link": true}),
+        "patternOverlay" => json!({"blend": "Normal", "opacity": 1, "pattern": "", "angle": 0, "scale": 1, "link": true}),
         "bevelEmboss" => {
-            json!({"style": "inner", "depth": 100, "direction": "up", "size": 5, "soften": 0, "angle": -120, "useGlobalLight": true, "altitude": 30})
+            json!({"style": "inner", "depth": 1, "direction": "up", "size": 5, "soften": 0, "angle": -120, "useGlobalLight": true, "altitude": 30})
         }
-        "satin" => json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 50, "angle": -19, "distance": 11, "size": 14, "invert": true}),
+        "satin" => {
+            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 0.5, "angle": -19, "distance": 11, "size": 14, "invert": true})
+        }
         _ => json!({}),
     }
 }
@@ -217,7 +219,7 @@ fn overlay_gradient(g: &mut Gradient, p: &Value) {
         g.angle = x;
     }
     if let Some(x) = f_of(p, "scale") {
-        g.scale = (x / 100.0).clamp(0.01, 10.0);
+        g.scale = x.clamp(0.01, 10.0);
     }
     if let Some(x) = b_of(p, "reverse") {
         g.reverse = x;
@@ -249,7 +251,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             c.blend = x;
         }
         if let Some(x) = f_of(p, "opacity") {
-            c.opacity = (x / 100.0).clamp(0.0, 1.0);
+            c.opacity = x.clamp(0.0, 1.0);
         }
     }
     let inner_shadow = matches!(fx, Effect::InnerShadow(_));
@@ -269,14 +271,14 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
                 s.distance = x;
             }
             if let Some(x) = f_of(p, if inner { "choke" } else { "spread" }) {
-                s.spread = (x / 100.0).clamp(0.0, 1.0);
+                s.spread = x.clamp(0.0, 1.0);
             }
             if let Some(x) = f_of(p, "size") {
                 s.size = x;
             }
             set_contour(p, &mut s.contour);
             if let Some(x) = f_of(p, "noise") {
-                s.noise = (x / 100.0).clamp(0.0, 1.0);
+                s.noise = x.clamp(0.0, 1.0);
             }
             if !inner && let Some(x) = b_of(p, "knocksOut") {
                 s.knocks_out = x;
@@ -292,17 +294,17 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
                 g.technique = if t == "precise" { GlowTechnique::Precise } else { GlowTechnique::Softer };
             }
             if let Some(x) = f_of(p, if inner { "choke" } else { "spread" }) {
-                g.spread = (x / 100.0).clamp(0.0, 1.0);
+                g.spread = x.clamp(0.0, 1.0);
             }
             if let Some(x) = f_of(p, "size") {
                 g.size = x;
             }
             set_contour(p, &mut g.contour);
             if let Some(x) = f_of(p, "range") {
-                g.range = (x / 100.0).clamp(0.01, 1.0);
+                g.range = x.clamp(0.01, 1.0);
             }
             if let Some(x) = f_of(p, "noise") {
-                g.noise = (x / 100.0).clamp(0.0, 1.0);
+                g.noise = x.clamp(0.0, 1.0);
             }
             if inner && let Some(s) = p.get("source").and_then(Value::as_str) {
                 g.source = if s == "center" { GlowSource::Center } else { GlowSource::Edge };
@@ -344,7 +346,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
                 *id = String::new();
             }
             if let Some(x) = f_of(p, "scale") {
-                *scale = (x / 100.0).clamp(0.01, 10.0);
+                *scale = x.clamp(0.01, 10.0);
             }
             if let Some(x) = f_of(p, "angle") {
                 *angle = x;
@@ -396,7 +398,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
                 };
             }
             if let Some(x) = f_of(p, "depth") {
-                bv.depth = x / 100.0;
+                bv.depth = x;
             }
             if let Some(d) = p.get("direction").and_then(Value::as_str) {
                 bv.up = d != "down";
@@ -424,7 +426,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             if let Some(x) = b_of(p, "contour") {
                 bv.contour = x.then(|| kition_photo_doc::BevelContour {
                     contour: builtin_contour(p.get("contourName").and_then(Value::as_str).unwrap_or("Linear")).unwrap_or(Contour::Linear),
-                    range: (f(p, "contourRange", 50.0) / 100.0).clamp(0.01, 1.0),
+                    range: f(p, "contourRange", 0.5).clamp(0.01, 1.0),
                     anti_alias: false,
                 });
             } else if let Some(c) = &mut bv.contour
@@ -436,8 +438,8 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
                 bv.texture = Some(kition_photo_doc::BevelTexture {
                     name: t.to_string(),
                     id: t.to_string(),
-                    scale: (f(p, "textureScale", 100.0) / 100.0).clamp(0.01, 10.0),
-                    depth: (f(p, "textureDepth", 100.0) / 100.0).clamp(-10.0, 10.0),
+                    scale: f(p, "textureScale", 1.0).clamp(0.01, 10.0),
+                    depth: f(p, "textureDepth", 1.0).clamp(-10.0, 10.0),
                     invert: b(p, "textureInvert", false),
                     link: b(p, "textureLink", true),
                     phase: (0.0, 0.0),
@@ -448,7 +450,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
 }
 
 /// Builds an effect of `kind` from JSON params (dialog units: opacity,
-/// spread, range in percent; sizes in px; angles in degrees).
+/// spread, range, scale and depth as ratios, 1 is 100%; sizes in px; angles in degrees).
 pub fn effect_from_params(kind: &str, p: &Value) -> Option<Effect> {
     let mut fx = fresh_effect(kind)?;
     overlay_effect(&mut fx, p);
@@ -496,7 +498,12 @@ fn style_name(g: GradientStyle) -> &'static str {
     }
 }
 
-/// Rounds to two decimals, so a percentage read back is what a person typed.
+/// A ratio (0 to 1; 1 is 100%) as the shortest decimal of its `f32`, so the value written reads back.
+fn ratio(x: f32) -> f64 {
+    kition_photo_color::short(x)
+}
+
+/// Rounds to two decimals, so a size or an angle read back is what a person typed.
 fn r2(x: f32) -> f64 {
     (f64::from(x) * 100.0).round() / 100.0
 }
@@ -508,7 +515,7 @@ pub fn effect_params(e: &Effect) -> Value {
     fn common(c: &FxCommon, v: &mut Value) {
         v["enabled"] = json!(c.enabled);
         v["blend"] = json!(blend_name(c.blend));
-        v["opacity"] = json!(r2(c.opacity * 100.0));
+        v["opacity"] = json!(ratio(c.opacity));
     }
     fn paint(p: &FxPaint, v: &mut Value) {
         match p {
@@ -540,10 +547,10 @@ pub fn effect_params(e: &Effect) -> Value {
             v["angle"] = json!(r2(sh.angle));
             v["useGlobalLight"] = json!(sh.use_global_light);
             v["distance"] = json!(r2(sh.distance));
-            v[if inner { "choke" } else { "spread" }] = json!(r2(sh.spread * 100.0));
+            v[if inner { "choke" } else { "spread" }] = json!(ratio(sh.spread));
             v["size"] = json!(r2(sh.size));
             v["contour"] = contour_param(&sh.contour);
-            v["noise"] = json!(r2(sh.noise * 100.0));
+            v["noise"] = json!(ratio(sh.noise));
             if !inner {
                 v["knocksOut"] = json!(sh.knocks_out);
             }
@@ -553,11 +560,11 @@ pub fn effect_params(e: &Effect) -> Value {
             common(&g.common, &mut v);
             paint(&g.paint, &mut v);
             v["technique"] = json!(if g.technique == GlowTechnique::Precise { "precise" } else { "softer" });
-            v[if inner { "choke" } else { "spread" }] = json!(r2(g.spread * 100.0));
+            v[if inner { "choke" } else { "spread" }] = json!(ratio(g.spread));
             v["size"] = json!(r2(g.size));
-            v["range"] = json!(r2(g.range * 100.0));
+            v["range"] = json!(ratio(g.range));
             v["contour"] = contour_param(&g.contour);
-            v["noise"] = json!(r2(g.noise * 100.0));
+            v["noise"] = json!(ratio(g.noise));
             if inner {
                 v["source"] = json!(if g.source == GlowSource::Center { "center" } else { "edge" });
             }
@@ -584,14 +591,14 @@ pub fn effect_params(e: &Effect) -> Value {
             }
             v["style"] = json!(style_name(g.style));
             v["angle"] = json!(r2(g.angle));
-            v["scale"] = json!(r2(g.scale * 100.0));
+            v["scale"] = json!(ratio(g.scale));
             v["reverse"] = json!(g.reverse);
             v["dither"] = json!(dither);
         }
         Effect::PatternOverlay { common: c, name, scale, angle, link, phase, .. } => {
             common(c, &mut v);
             v["pattern"] = json!(name);
-            v["scale"] = json!(r2(scale * 100.0));
+            v["scale"] = json!(ratio(scale));
             v["angle"] = json!(r2(*angle));
             v["link"] = json!(link);
             v["phaseX"] = json!(r2(phase.0));
@@ -620,7 +627,7 @@ pub fn effect_params(e: &Effect) -> Value {
                 BevelTechnique::ChiselHard => "chiselHard",
                 BevelTechnique::ChiselSoft => "chiselSoft",
             });
-            v["depth"] = json!(r2(bv.depth * 100.0));
+            v["depth"] = json!(ratio(bv.depth));
             v["direction"] = json!(if bv.up { "up" } else { "down" });
             v["size"] = json!(r2(bv.size));
             v["soften"] = json!(r2(bv.soften));
@@ -629,12 +636,12 @@ pub fn effect_params(e: &Effect) -> Value {
             v["useGlobalLight"] = json!(bv.use_global_light);
             v["contour"] = json!(bv.contour.is_some());
             if let Some(c) = &bv.contour {
-                v["contourRange"] = json!(r2(c.range * 100.0));
+                v["contourRange"] = json!(ratio(c.range));
             }
             if let Some(t) = &bv.texture {
                 v["texture"] = json!(t.name);
-                v["textureScale"] = json!(r2(t.scale * 100.0));
-                v["textureDepth"] = json!(r2(t.depth * 100.0));
+                v["textureScale"] = json!(ratio(t.scale));
+                v["textureDepth"] = json!(ratio(t.depth));
                 v["textureInvert"] = json!(t.invert);
                 v["textureLink"] = json!(t.link);
             }
@@ -806,48 +813,48 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "dropShadow",
             "Drop Shadow…",
-            r##"{"color":object,"opacity":0..100=75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..100,"size":px=5,"contour":"Linear|Cone|Cone (Inverted)|Domed|Domed (Inverted)|Diagonal (Descending)"="Linear","noise":0..100,"knocksOut":bool,"add":bool,"layer":id}"##
+            r##"{"color":object,"opacity":0..1=0.75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..1,"size":px=5,"contour":"Linear|Cone|Cone (Inverted)|Domed|Domed (Inverted)|Diagonal (Descending)"="Linear","noise":0..1,"knocksOut":bool,"add":bool,"layer":id}"##
         ),
         style_cmd!(
             "innerShadow",
             "Inner Shadow…",
-            r##"{"color":object,"opacity":0..100=75,"blend":str,"angle":deg,"distance":px,"choke":0..100,"size":px,"contour":name,"noise":0..100,"add":bool}"##
+            r##"{"color":object,"opacity":0..1=0.75,"blend":str,"angle":deg,"distance":px,"choke":0..1,"size":px,"contour":name,"noise":0..1,"add":bool}"##
         ),
         style_cmd!(
             "outerGlow",
             "Outer Glow…",
-            r##"{"color":object,"opacity":0..100=75,"blend":str="screen","technique":"softer|precise","spread":0..100,"size":px,"range":0..100,"contour":name,"noise":0..100,"add":bool}"##
+            r##"{"color":object,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","spread":0..1,"size":px,"range":0.01..1=0.5,"contour":name,"noise":0..1,"add":bool}"##
         ),
         style_cmd!(
             "innerGlow",
             "Inner Glow…",
-            r##"{"color":object,"opacity":0..100=75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..100,"size":px,"contour":name,"noise":0..100,"add":bool}"##
+            r##"{"color":object,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..1,"size":px,"contour":name,"noise":0..1,"add":bool}"##
         ),
         style_cmd!(
             "stroke",
             "Stroke…",
-            r##"{"size":px=3,"position":"outside|inside|center","color":object,"from":object,"to":object,"style":str,"angle":deg,"opacity":0..100,"blend":str,"add":bool}"##
+            r##"{"size":px=3,"position":"outside|inside|center","color":object,"from":object,"to":object,"style":str,"angle":deg,"opacity":0..1,"blend":str,"add":bool}"##
         ),
-        style_cmd!("colorOverlay", "Color Overlay…", r##"{"color":object,"opacity":0..100=100,"blend":str,"add":bool}"##),
+        style_cmd!("colorOverlay", "Color Overlay…", r##"{"color":object,"opacity":0..1=1,"blend":str,"add":bool}"##),
         style_cmd!(
             "gradientOverlay",
             "Gradient Overlay…",
-            r##"{"from":object,"to":object,"style":"linear|radial|angle|reflected|diamond","angle":deg=-90,"scale":10..150=100,"reverse":bool,"opacity":0..100,"blend":str,"add":bool}"##
+            r##"{"from":object,"to":object,"style":"linear|radial|angle|reflected|diamond","angle":deg=-90,"scale":0.1..1.5=1,"reverse":bool,"opacity":0..1,"blend":str,"add":bool}"##
         ),
         style_cmd!(
             "patternOverlay",
             "Pattern Overlay…",
-            r##"{"pattern":id|name?=first library pattern,"opacity":0..100=100,"blend":str,"scale":1..1000=100,"angle":deg=0,"link":bool=true,"phaseX":px,"phaseY":px,"add":bool}"##
+            r##"{"pattern":id|name?=first library pattern,"opacity":0..1=1,"blend":str,"scale":0.01..10=1,"angle":deg=0,"link":bool=true,"phaseX":px,"phaseY":px,"add":bool}"##
         ),
         style_cmd!(
             "bevelEmboss",
             "Bevel & Emboss…",
-            r##"{"style":"inner|outer|emboss|pillow|stroke","technique":"smooth|chiselHard|chiselSoft","contour":bool,"contourRange":1..100=50,"texture":pattern id|name?,"textureScale":1..1000=100,"textureDepth":-1000..1000=100,"textureInvert":bool,"textureLink":bool=true,"depth":1..1000=100,"direction":"up|down","size":px=5,"soften":px,"angle":deg,"altitude":deg,"add":bool}"##
+            r##"{"style":"inner|outer|emboss|pillow|stroke","technique":"smooth|chiselHard|chiselSoft","contour":bool,"contourRange":0.01..1=0.5,"texture":pattern id|name?,"textureScale":0.01..10=1,"textureDepth":-10..10=1,"textureInvert":bool,"textureLink":bool=true,"depth":0.01..10=1,"direction":"up|down","size":px=5,"soften":px,"angle":deg,"altitude":deg,"add":bool}"##
         ),
         style_cmd!(
             "satin",
             "Satin…",
-            r##"{"color":object,"opacity":0..100=50,"blend":str,"angle":deg,"distance":px,"size":px,"invert":bool,"add":bool}"##
+            r##"{"color":object,"opacity":0..1=0.5,"blend":str,"angle":deg,"distance":px,"size":px,"invert":bool,"add":bool}"##
         ),
         CommandSpec {
             id: "layer.layerStyle.replace",
@@ -938,7 +945,7 @@ mod tests {
         }
         s.execute(
             "layer.layerStyle.dropShadow",
-            json!({"color": {"rgb": "#ff8000"}, "opacity": 40, "distance": 9, "spread": 20, "size": 12, "angle": 45, "blend": "colorBurn", "noise": 5}),
+            json!({"color": {"rgb": "#ff8000"}, "opacity": 0.4, "distance": 9, "spread": 0.2, "size": 12, "angle": 45, "blend": "colorBurn", "noise": 0.05}),
         )
         .unwrap();
         let got = s.execute("layer.layerStyle.get", json!({})).unwrap();
@@ -948,11 +955,11 @@ mod tests {
         assert_eq!(items[0]["kind"], "dropShadow");
         assert_eq!(
             (shadow["color"].clone(), shadow["opacity"].as_f64(), shadow["distance"].as_f64()),
-            (json!({"rgb": "#FF8000"}), Some(40.0), Some(9.0))
+            (json!({"rgb": "#FF8000"}), Some(0.4), Some(9.0))
         );
         assert_eq!(
             (shadow["spread"].as_f64(), shadow["size"].as_f64(), shadow["angle"].as_f64(), shadow["noise"].as_f64()),
-            (Some(20.0), Some(12.0), Some(45.0), Some(5.0))
+            (Some(0.2), Some(12.0), Some(45.0), Some(0.05))
         );
         assert_eq!(shadow["blend"], "colorBurn");
         assert_eq!(got["enabled"], true);
@@ -980,7 +987,7 @@ mod tests {
     #[test]
     fn bevel_command_sets_technique_contour_and_texture() {
         let mut s = session();
-        s.execute("layer.layerStyle.bevelEmboss", json!({"style": "pillow", "technique": "chiselHard", "contour": true, "contourRange": 70, "texture": "Bubbles", "textureDepth": -200, "textureInvert": true})).unwrap();
+        s.execute("layer.layerStyle.bevelEmboss", json!({"style": "pillow", "technique": "chiselHard", "contour": true, "contourRange": 0.7, "texture": "Bubbles", "textureDepth": -2, "textureInvert": true})).unwrap();
         let fx = effects(&s);
         let Effect::BevelEmboss(b) = &fx[0] else { panic!("{fx:?}") };
         assert_eq!((b.style, b.technique), (kition_photo_doc::BevelStyle::PillowEmboss, BevelTechnique::ChiselHard));
@@ -1024,7 +1031,7 @@ mod tests {
     #[test]
     fn params_are_applied_and_replace_or_add() {
         let mut s = session();
-        s.execute("layer.layerStyle.stroke", json!({"size": 7, "position": "inside", "color": {"rgb": "#00ff00"}, "opacity": 50})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"size": 7, "position": "inside", "color": {"rgb": "#00ff00"}, "opacity": 0.5})).unwrap();
         match &effects(&s)[0] {
             Effect::Stroke(st) => {
                 assert_eq!(st.size, 7.0);
@@ -1106,7 +1113,7 @@ mod tests {
             .execute(
                 "layer.layerStyle.replace",
                 json!({"effects": [
-                    {"kind": "stroke", "fx": snapshot(&first), "params": {"opacity": 50}},
+                    {"kind": "stroke", "fx": snapshot(&first), "params": {"opacity": 0.5}},
                     {"kind": "stroke", "params": {"size": 2, "color": {"rgb": "#ffffff"}}},
                 ]}),
             )
@@ -1164,12 +1171,12 @@ mod tests {
         let Effect::DropShadow(_) = &before[0] else { panic!("{before:?}") };
         let fx0 = snapshot(&before[0]);
         // Unknown contour names are carried, not clobbered to Linear.
-        s.execute("layer.layerStyle.replace", json!({"effects": [{"kind": "dropShadow", "fx": fx0, "params": {"contour": "Cone", "noise": 30}}]}))
+        s.execute("layer.layerStyle.replace", json!({"effects": [{"kind": "dropShadow", "fx": fx0, "params": {"contour": "Cone", "noise": 0.3}}]}))
             .unwrap();
         let fx = effects(&s);
         let Effect::DropShadow(sh) = &fx[0] else { panic!("{fx:?}") };
         assert_eq!(sh.contour, builtin_contour("Cone").unwrap(), "known preset applies");
-        assert!((sh.noise - 0.3).abs() < 1e-6, "noise in percent");
+        assert!((sh.noise - 0.3).abs() < 1e-6, "noise as a ratio");
         // An imported contour with an unknown name survives the same round trip.
         let imported = Contour::Custom {
             name: "Imported contour".into(),
@@ -1201,7 +1208,7 @@ mod tests {
         assert_eq!(r["params"]["size"], json!(3));
         s.execute(
             "layer.layerStyle.makeDefault",
-            json!({"kind": "stroke", "params": {"size": 9, "position": "inside", "blend": "Normal", "opacity": 100, "color": {"rgb": "#000000"}}}),
+            json!({"kind": "stroke", "params": {"size": 9, "position": "inside", "blend": "Normal", "opacity": 1, "color": {"rgb": "#000000"}}}),
         )
         .unwrap();
         let r = s.execute("layer.layerStyle.defaultFor", json!({"kind": "stroke"})).unwrap();

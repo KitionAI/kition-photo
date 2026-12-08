@@ -64,13 +64,13 @@ pub fn builtin() -> Vec<Group<StylePreset>> {
             "Basics",
             vec![
                 s("Default Style (None)", json!([]), None),
-                s("Drop Shadow", json!([["dropShadow", {"distance": 6, "size": 8, "opacity": 60}]]), None),
-                s("Soft Shadow", json!([["dropShadow", {"distance": 2, "size": 16, "opacity": 45}]]), None),
+                s("Drop Shadow", json!([["dropShadow", {"distance": 6, "size": 8, "opacity": 0.6}]]), None),
+                s("Soft Shadow", json!([["dropShadow", {"distance": 2, "size": 16, "opacity": 0.45}]]), None),
                 s("Black Stroke", json!([["stroke", {"size": 3, "color": {"rgb": "#000000"}, "position": "outside"}]]), None),
                 s("White Stroke", json!([["stroke", {"size": 3, "color": {"rgb": "#FFFFFF"}, "position": "outside"}]]), None),
-                s("Inner Shadow", json!([["innerShadow", {"distance": 4, "size": 6, "opacity": 55}]]), None),
-                s("Outer Glow", json!([["outerGlow", {"size": 14, "color": {"rgb": "#FFE9A8"}, "opacity": 80}]]), None),
-                s("Emboss", json!([["bevelEmboss", {"style": "emboss", "size": 4, "depth": 120}]]), None),
+                s("Inner Shadow", json!([["innerShadow", {"distance": 4, "size": 6, "opacity": 0.55}]]), None),
+                s("Outer Glow", json!([["outerGlow", {"size": 14, "color": {"rgb": "#FFE9A8"}, "opacity": 0.8}]]), None),
+                s("Emboss", json!([["bevelEmboss", {"style": "emboss", "size": 4, "depth": 1.2}]]), None),
             ],
         ),
         Group::new(
@@ -78,32 +78,32 @@ pub fn builtin() -> Vec<Group<StylePreset>> {
             vec![
                 s(
                     "Neon Blue",
-                    json!([["colorOverlay", {"color": {"rgb": "#D8F4FF"}}], ["innerGlow", {"color": {"rgb": "#3FB6FF"}, "size": 6, "opacity": 90, "blend": "normal"}], ["outerGlow", {"color": {"rgb": "#1E90FF"}, "size": 22, "opacity": 90}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#D8F4FF"}}], ["innerGlow", {"color": {"rgb": "#3FB6FF"}, "size": 6, "opacity": 0.9, "blend": "normal"}], ["outerGlow", {"color": {"rgb": "#1E90FF"}, "size": 22, "opacity": 0.9}]]),
                     None,
                 ),
                 s(
                     "Neon Pink",
-                    json!([["colorOverlay", {"color": {"rgb": "#FFE1F3"}}], ["innerGlow", {"color": {"rgb": "#FF4FB4"}, "size": 6, "opacity": 90, "blend": "normal"}], ["outerGlow", {"color": {"rgb": "#FF2D95"}, "size": 22, "opacity": 90}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#FFE1F3"}}], ["innerGlow", {"color": {"rgb": "#FF4FB4"}, "size": 6, "opacity": 0.9, "blend": "normal"}], ["outerGlow", {"color": {"rgb": "#FF2D95"}, "size": 22, "opacity": 0.9}]]),
                     None,
                 ),
                 s(
                     "Chrome",
-                    json!([["gradientOverlay", {"from": {"rgb": "#3A3F47"}, "to": {"rgb": "#F4F6F8"}, "angle": -90}], ["bevelEmboss", {"style": "inner", "size": 6, "depth": 250, "soften": 1}], ["stroke", {"size": 1, "color": {"rgb": "#2A2D33"}, "position": "outside"}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#3A3F47"}, "to": {"rgb": "#F4F6F8"}, "angle": -90}], ["bevelEmboss", {"style": "inner", "size": 6, "depth": 2.5, "soften": 1}], ["stroke", {"size": 1, "color": {"rgb": "#2A2D33"}, "position": "outside"}]]),
                     None,
                 ),
                 s(
                     "Gold",
-                    json!([["gradientOverlay", {"from": {"rgb": "#8A5A12"}, "to": {"rgb": "#FFE08A"}, "angle": -90}], ["bevelEmboss", {"style": "inner", "size": 5, "depth": 180}], ["dropShadow", {"distance": 3, "size": 5, "opacity": 50}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#8A5A12"}, "to": {"rgb": "#FFE08A"}, "angle": -90}], ["bevelEmboss", {"style": "inner", "size": 5, "depth": 1.8}], ["dropShadow", {"distance": 3, "size": 5, "opacity": 0.5}]]),
                     None,
                 ),
                 s(
                     "Comic Outline",
-                    json!([["colorOverlay", {"color": {"rgb": "#FFD23F"}}], ["stroke", {"size": 4, "color": {"rgb": "#111111"}, "position": "outside"}], ["dropShadow", {"distance": 6, "size": 0, "opacity": 100, "angle": -135}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#FFD23F"}}], ["stroke", {"size": 4, "color": {"rgb": "#111111"}, "position": "outside"}], ["dropShadow", {"distance": 6, "size": 0, "opacity": 1, "angle": -135}]]),
                     None,
                 ),
                 s(
                     "Letterpress",
-                    json!([["colorOverlay", {"color": {"rgb": "#5B6168"}}], ["innerShadow", {"distance": 2, "size": 2, "opacity": 70}], ["dropShadow", {"distance": 1, "size": 0, "color": {"rgb": "#FFFFFF"}, "opacity": 60, "blend": "screen", "angle": -90}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#5B6168"}}], ["innerShadow", {"distance": 2, "size": 2, "opacity": 0.7}], ["dropShadow", {"distance": 1, "size": 0, "color": {"rgb": "#FFFFFF"}, "opacity": 0.6, "blend": "screen", "angle": -90}]]),
                     None,
                 ),
                 s("Hollow", json!([["stroke", {"size": 2, "color": {"rgb": "#222222"}, "position": "inside"}]]), Some(0.0)),
@@ -114,32 +114,32 @@ pub fn builtin() -> Vec<Group<StylePreset>> {
             vec![
                 s(
                     "Glass",
-                    json!([["gradientOverlay", {"from": {"rgb": "#2B6CB0"}, "to": {"rgb": "#90CDF4"}, "angle": -90}], ["innerGlow", {"color": {"rgb": "#FFFFFF"}, "size": 6, "opacity": 45, "blend": "screen"}], ["bevelEmboss", {"style": "inner", "size": 8, "depth": 100, "soften": 4}], ["dropShadow", {"distance": 3, "size": 8, "opacity": 40}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#2B6CB0"}, "to": {"rgb": "#90CDF4"}, "angle": -90}], ["innerGlow", {"color": {"rgb": "#FFFFFF"}, "size": 6, "opacity": 0.45, "blend": "screen"}], ["bevelEmboss", {"style": "inner", "size": 8, "depth": 1, "soften": 4}], ["dropShadow", {"distance": 3, "size": 8, "opacity": 0.4}]]),
                     None,
                 ),
                 s(
                     "Gel Green",
-                    json!([["gradientOverlay", {"from": {"rgb": "#1F7A3A"}, "to": {"rgb": "#7BE495"}, "angle": -90}], ["innerShadow", {"distance": 2, "size": 5, "opacity": 35}], ["bevelEmboss", {"style": "inner", "size": 10, "depth": 150, "soften": 6}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#1F7A3A"}, "to": {"rgb": "#7BE495"}, "angle": -90}], ["innerShadow", {"distance": 2, "size": 5, "opacity": 0.35}], ["bevelEmboss", {"style": "inner", "size": 10, "depth": 1.5, "soften": 6}]]),
                     None,
                 ),
                 s(
                     "Pressed",
-                    json!([["colorOverlay", {"color": {"rgb": "#D7DBE0"}}], ["innerShadow", {"distance": 3, "size": 6, "opacity": 60}], ["stroke", {"size": 1, "color": {"rgb": "#9AA1A9"}, "position": "inside"}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#D7DBE0"}}], ["innerShadow", {"distance": 3, "size": 6, "opacity": 0.6}], ["stroke", {"size": 1, "color": {"rgb": "#9AA1A9"}, "position": "inside"}]]),
                     None,
                 ),
                 s(
                     "Pill Red",
-                    json!([["gradientOverlay", {"from": {"rgb": "#9B1C1C"}, "to": {"rgb": "#F87171"}, "angle": -90}], ["bevelEmboss", {"style": "pillow", "size": 6, "depth": 120}], ["dropShadow", {"distance": 2, "size": 4, "opacity": 45}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#9B1C1C"}, "to": {"rgb": "#F87171"}, "angle": -90}], ["bevelEmboss", {"style": "pillow", "size": 6, "depth": 1.2}], ["dropShadow", {"distance": 2, "size": 4, "opacity": 0.45}]]),
                     None,
                 ),
                 s(
                     "Flat Shadow",
-                    json!([["colorOverlay", {"color": {"rgb": "#3B82F6"}}], ["dropShadow", {"distance": 5, "size": 0, "opacity": 35, "angle": -90}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#3B82F6"}}], ["dropShadow", {"distance": 5, "size": 0, "opacity": 0.35, "angle": -90}]]),
                     None,
                 ),
                 s(
                     "Satin Plum",
-                    json!([["colorOverlay", {"color": {"rgb": "#7E3A8C"}}], ["satin", {"color": {"rgb": "#1B0420"}, "opacity": 55, "size": 18, "distance": 14}], ["bevelEmboss", {"style": "inner", "size": 4, "depth": 80}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#7E3A8C"}}], ["satin", {"color": {"rgb": "#1B0420"}, "opacity": 0.55, "size": 18, "distance": 14}], ["bevelEmboss", {"style": "inner", "size": 4, "depth": 0.8}]]),
                     None,
                 ),
             ],

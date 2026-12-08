@@ -7,7 +7,7 @@ import { dialogFor } from './routes.ts'
 const answer = {
   enabled: true,
   items: [
-    { kind: 'dropShadow', enabled: true, params: { enabled: true, color: '#000000', opacity: 75, distance: 5 }, fx: { DropShadow: { distance: 5 } } },
+    { kind: 'dropShadow', enabled: true, params: { enabled: true, color: '#000000', opacity: 0.75, distance: 5 }, fx: { DropShadow: { distance: 5 } } },
     { kind: 'stroke', enabled: false, params: { enabled: false, size: 3 }, fx: { Stroke: { size: 3 } } },
     { kind: 'stroke', enabled: true, params: { enabled: true, size: 9 }, fx: { Stroke: { size: 9 } } },
     { kind: 'notAnEffect', enabled: true, params: {} },
@@ -96,7 +96,7 @@ test("a gradient overlay's gradient goes in its snapshot; its end colours stay o
       {
         kind: 'gradientOverlay',
         enabled: true,
-        params: { from: '#000000', to: '#ffffff', style: 'linear', angle: 90, scale: 100, opacity: 100, blend: 'normal' },
+        params: { from: '#000000', to: '#ffffff', style: 'linear', angle: 90, scale: 1, opacity: 1, blend: 'normal' },
         fx: { kind: 'gradientOverlay', common: { enabled: true, blend: 'normal', opacity: 1 }, gradient: { stops: [], opacityStops: [], style: 'linear', angle: 90, scale: 1, reverse: false, align: true, offset: [0, 0] }, dither: false },
       },
     ],
@@ -120,7 +120,7 @@ test("a gradient overlay's gradient goes in its snapshot; its end colours stay o
   assert.equal(gradient.style, 'linear', 'the rest of the snapshot stays')
   assert.equal(effectGradient(state.entries[0]).stops.length, 3)
   // An overlay added in the dialog (no snapshot) gets one built from its fields.
-  const added = toggleEffect(styleFromLayer(null, layer), 'gradientOverlay', null, true, { blend: 'multiply', opacity: 80, style: 'radial', angle: 45, scale: 100 })
+  const added = toggleEffect(styleFromLayer(null, layer), 'gradientOverlay', null, true, { blend: 'multiply', opacity: 0.8, style: 'radial', angle: 45, scale: 1 })
   const built = replaceEffects(setEffectGradient(added.state, 0, [{ at: 0, color: '#112233' }, { at: 1, color: '#445566' }], []))[0].fx
   assert.deepEqual(built.common, { enabled: true, blend: 'multiply', opacity: 0.8 })
   assert.equal(built.gradient.style, 'radial')
