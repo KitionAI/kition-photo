@@ -17,7 +17,7 @@
         "expect": {
           "activeLayer": {
             "name": "Banner",
-            "kind": "Shape"
+            "kind": "shape"
           },
           "pixels": [
             {

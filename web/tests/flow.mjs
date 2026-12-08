@@ -542,7 +542,7 @@ try {
   const topLayer = async (index) => (await details()).layers[index]
   const panelLayer = await topLayer(0)
   await selectLayer(panelLayer.id)
-  await kit.getByTestId('photo-layers-blend').selectOption('Multiply')
+  await kit.getByTestId('photo-layers-blend').selectOption('multiply')
   const opacityInput = kit.locator('[data-kit-ui-id="control:layers.opacity"] input')
   await opacityInput.fill('40')
   await opacityInput.press('Enter')
@@ -551,7 +551,7 @@ try {
     return layer.blend === 'multiply' && Math.abs(layer.opacity - 0.4) < 0.01
   }, 40)
   step('the Layers panel sets the blend mode and Opacity', blended, JSON.stringify(findLayer((await details()).layers, panelLayer.id), ['blend', 'opacity']))
-  await kit.getByTestId('photo-layers-blend').selectOption('Normal')
+  await kit.getByTestId('photo-layers-blend').selectOption('normal')
   await opacityInput.fill('100')
   await opacityInput.press('Enter')
   await until(async () => findLayer((await details()).layers, panelLayer.id).opacity === 1, 40)

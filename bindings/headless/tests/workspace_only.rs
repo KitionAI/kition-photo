@@ -97,7 +97,7 @@ fn holds(bytes: &[u8], needle: &[u8]) -> bool {
 fn png(rgb: [u8; 3]) -> Vec<u8> {
     let mut doc = PhotoDocument::create("pixel.png", 16, 16).unwrap();
     doc.execute("edit.selectAll", json!({})).unwrap();
-    doc.execute("edit.fill", json!({ "color": format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]) })).unwrap();
+    doc.execute("edit.fill", json!({ "color": {"rgb": format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2])} })).unwrap();
     doc.save(Some("pixel.png")).unwrap()
 }
 

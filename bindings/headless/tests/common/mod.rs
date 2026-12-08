@@ -55,7 +55,7 @@ pub fn image_doc(name: &str, layers: usize) -> PhotoDocument {
         let [x, y, w, h] = block(n);
         doc.execute("select.rect", json!({ "x": x, "y": y, "width": w, "height": h })).unwrap();
         let shade = 40 + (n * 9) % 200;
-        doc.execute("edit.fill", json!({ "color": format!("#{shade:02x}{:02x}{:02x}", 255 - shade, (shade * 3) % 256) })).unwrap();
+        doc.execute("edit.fill", json!({ "color": {"rgb": format!("#{shade:02x}{:02x}{:02x}", 255 - shade, (shade * 3) % 256)} })).unwrap();
     }
     doc.execute("edit.deselectAll", json!({})).unwrap();
     doc

@@ -2546,7 +2546,7 @@ for (const target of ['foreground', 'background']) {
     await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     await expect(e.kit.getByTestId(`photo-${target}`)).toHaveValue('#0000ff')
     const colors = await e.run('session.inspect')
-    expect(colors[target].slice(0, 3)).toEqual([0, 0, 1])
+    expect(colors[target]).toEqual({ rgb: '#0000FF' })
     await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
   })
 }

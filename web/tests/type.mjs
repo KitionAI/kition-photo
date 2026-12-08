@@ -261,7 +261,10 @@ try {
     const colourAt = async (index) => {
       const runs = (await info(twoLines)).runs
       const run = runs.find((item) => index >= item.start && index < item.end)
-      return run?.style.color.c.slice(0, 3).map((value) => Math.round(value * 255)).join()
+      // A run's colour is a kdm.Color: {"rgb": "#RRGGBB"} or {"rgbFloat": [r, g, b]}.
+      const color = run?.style.color
+      if (typeof color?.rgb === 'string') return [1, 3, 5].map((at) => parseInt(color.rgb.slice(at, at + 2), 16)).join()
+      return color?.rgbFloat?.map((value) => Math.round(value * 255)).join()
     }
     const coloured = await until(async () => (await colourAt(9)) === '255,0,0', 50)
     const others = [await colourAt(0), await colourAt(5)]
