@@ -537,7 +537,7 @@ mod tests {
         s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         s.execute("layer.layerStyle.patternOverlay", json!({"pattern": "Diagonal Lines"})).unwrap();
-        s.execute("layer.layerStyle.stroke", json!({"size": 3, "color": {"rgb": "#00ff00"}, "add": true})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"width": 3, "color": {"rgb": "#00ff00"}, "add": true})).unwrap();
         let out = pixel(&s, 8, 15);
         assert!(out[1] > 0.9 && out[0] < 0.1, "stroke outside: {out:?}");
     }
@@ -553,7 +553,7 @@ mod tests {
         let p = pixel(&s, 1, 1);
         assert!((p[0] - 0.8).abs() < 0.01 && (p[2] - 0.8).abs() < 0.01, "{p:?}");
         assert!(s.execute("layer.layerStyle.patternOverlay", json!({"pattern": "missing"})).is_err());
-        s.execute("layer.layerStyle.stroke", json!({"size": 4, "color": {"rgb": "#ffffff"}, "add": true})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"width": 4, "color": {"rgb": "#ffffff"}, "add": true})).unwrap();
         let st = s.active().unwrap();
         assert_eq!(st.doc.layer(st.active_layer.unwrap()).unwrap().effects.items.len(), 2);
         s.execute("brush.texturePattern", json!({"pattern": "Dots", "scale": 0.5})).unwrap();

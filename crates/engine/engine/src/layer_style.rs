@@ -87,7 +87,7 @@ pub fn effect_defaults(kind: &str) -> Value {
         "innerGlow" => {
             json!({"blend": "screen", "opacity": 0.75, "color": {"rgb": "#FFFFBE"}, "source": "edge", "choke": 0, "size": 5, "contour": "linear", "noise": 0})
         }
-        "stroke" => json!({"size": 3, "position": "outside", "blend": "normal", "opacity": 1, "color": {"rgb": "#000000"}}),
+        "stroke" => json!({"width": 3, "position": "outside", "blend": "normal", "opacity": 1, "color": {"rgb": "#000000"}}),
         "colorOverlay" => json!({"blend": "normal", "color": {"rgb": "#FF0000"}, "opacity": 1}),
         "gradientOverlay" => {
             json!({"blend": "normal", "opacity": 1, "from": {"rgb": "#000000"}, "to": {"rgb": "#FFFFFF"}, "reverse": false, "style": "linear", "angle": -90, "scale": 1})
@@ -335,7 +335,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) -> std::result::Result<(), Str
         }
         Effect::Stroke(s) => {
             common(&mut s.common, p)?;
-            if let Some(x) = f_of(p, "size") {
+            if let Some(x) = f_of(p, "width") {
                 s.size = x;
             }
             let positions = [("inside", StrokePosition::Inside), ("center", StrokePosition::Center), ("outside", StrokePosition::Outside)];
@@ -592,7 +592,7 @@ pub fn effect_params(e: &Effect) -> Value {
         }
         Effect::Stroke(st) => {
             common(&st.common, &mut v);
-            v["size"] = json!(r2(st.size));
+            v["width"] = json!(r2(st.size));
             v["position"] = json!(match st.position {
                 StrokePosition::Inside => "inside",
                 StrokePosition::Center => "center",
@@ -854,7 +854,7 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "stroke",
             "Stroke…",
-            r##"{"size":px=3,"position":"outside|inside|center","color":object,"from":object,"to":object,"style":str,"angle":deg,"opacity":0..1,"blend":str,"add":bool}"##
+            r##"{"width":px=3,"position":"outside|inside|center","color":object,"from":object,"to":object,"style":str,"angle":deg,"opacity":0..1,"blend":str,"add":bool}"##
         ),
         style_cmd!("colorOverlay", "Color Overlay…", r##"{"color":object,"opacity":0..1=1,"blend":str,"add":bool}"##),
         style_cmd!(
@@ -1052,7 +1052,7 @@ mod tests {
     #[test]
     fn params_are_applied_and_replace_or_add() {
         let mut s = session();
-        s.execute("layer.layerStyle.stroke", json!({"size": 7, "position": "inside", "color": {"rgb": "#00ff00"}, "opacity": 0.5})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"width": 7, "position": "inside", "color": {"rgb": "#00ff00"}, "opacity": 0.5})).unwrap();
         match &effects(&s)[0] {
             Effect::Stroke(st) => {
                 assert_eq!(st.size, 7.0);
@@ -1062,9 +1062,9 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        s.execute("layer.layerStyle.stroke", json!({"size": 2})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"width": 2})).unwrap();
         assert_eq!(effects(&s).len(), 1, "replaces");
-        s.execute("layer.layerStyle.stroke", json!({"size": 4, "add": true})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"width": 4, "add": true})).unwrap();
         assert_eq!(effects(&s).len(), 2, "adds a second instance");
         s.execute("layer.layerStyle.dropShadow", json!({"blend": "normal", "distance": 12})).unwrap();
         assert!(matches!(&effects(&s)[2], Effect::DropShadow(sh) if sh.common.blend == BlendMode::Normal && sh.distance == 12.0));
@@ -1135,7 +1135,7 @@ mod tests {
                 "layer.layerStyle.replace",
                 json!({"effects": [
                     {"kind": "stroke", "fx": snapshot(&first), "params": {"opacity": 0.5}},
-                    {"kind": "stroke", "params": {"size": 2, "color": {"rgb": "#ffffff"}}},
+                    {"kind": "stroke", "params": {"width": 2, "color": {"rgb": "#ffffff"}}},
                 ]}),
             )
             .unwrap();
@@ -1226,15 +1226,15 @@ mod tests {
         // Factory default first: Reset without a saved default gives the factory set.
         let r = s.execute("layer.layerStyle.defaultFor", json!({"kind": "stroke"})).unwrap();
         assert_eq!(r["user"], json!(false));
-        assert_eq!(r["params"]["size"], json!(3));
+        assert_eq!(r["params"]["width"], json!(3));
         s.execute(
             "layer.layerStyle.makeDefault",
-            json!({"kind": "stroke", "params": {"size": 9, "position": "inside", "blend": "normal", "opacity": 1, "color": {"rgb": "#000000"}}}),
+            json!({"kind": "stroke", "params": {"width": 9, "position": "inside", "blend": "normal", "opacity": 1, "color": {"rgb": "#000000"}}}),
         )
         .unwrap();
         let r = s.execute("layer.layerStyle.defaultFor", json!({"kind": "stroke"})).unwrap();
         assert_eq!(r["user"], json!(true));
-        assert_eq!(r["params"]["size"], json!(9));
+        assert_eq!(r["params"]["width"], json!(9));
         // Bad kinds and params are graceful errors.
         assert!(s.execute("layer.layerStyle.makeDefault", json!({"kind": "nope", "params": {}})).is_err());
         assert!(s.execute("layer.layerStyle.makeDefault", json!({"kind": "stroke", "params": "x"})).is_err());
@@ -1244,13 +1244,13 @@ mod tests {
     #[test]
     fn layer_style_defaults_persist_with_presets() {
         let mut s = session();
-        s.execute("layer.layerStyle.makeDefault", json!({"kind": "stroke", "params": {"size": 9}})).unwrap();
+        s.execute("layer.layerStyle.makeDefault", json!({"kind": "stroke", "params": {"width": 9}})).unwrap();
         let blob = s.presets.to_json(&s);
         let mut t = Session::new();
         t.load_presets_json(blob);
         let r = t.execute("layer.layerStyle.defaultFor", json!({"kind": "stroke"})).unwrap();
         assert_eq!(r["user"], json!(true));
-        assert_eq!(r["params"]["size"], json!(9));
+        assert_eq!(r["params"]["width"], json!(9));
     }
 
     #[test]
@@ -1262,8 +1262,8 @@ mod tests {
         s.execute("select.rect", json!({"x": 16, "y": 16, "width": 16, "height": 16})).unwrap();
         s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
-        s.execute("layer.layerStyle.stroke", json!({"size": 3, "color": {"rgb": "#000000"}, "position": "outside"})).unwrap();
-        s.execute("layer.layerStyle.stroke", json!({"size": 7, "color": {"rgb": "#ffffff"}, "position": "outside", "add": true})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"width": 3, "color": {"rgb": "#000000"}, "position": "outside"})).unwrap();
+        s.execute("layer.layerStyle.stroke", json!({"width": 7, "color": {"rgb": "#ffffff"}, "position": "outside", "add": true})).unwrap();
         let px = |s: &mut Session, x: i32, y: i32| -> [f32; 4] {
             let mut v: Vec<f32> = serde_json::from_value(s.execute("file.pixel", json!({"x": x, "y": y})).unwrap()).unwrap();
             v.resize(4, 1.0);

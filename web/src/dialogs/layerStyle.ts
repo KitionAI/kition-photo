@@ -95,7 +95,7 @@ export const EFFECT_FIELDS: Readonly<Record<EffectKind, readonly FxField[]>> = {
   colorOverlay: [BLEND, color('color'), OPACITY],
   gradientOverlay: [BLEND, OPACITY, { key: 'gradient', kind: 'gradient' }, check('reverse'), choice('style', ['linear', 'radial', 'angle', 'reflected', 'diamond']), ANGLE, slider('scale', 10, 150, '%'), check('dither')],
   patternOverlay: [BLEND, OPACITY, { key: 'pattern', kind: 'pattern', optional: false }, slider('scale', 1, 1000, '%', 200), ANGLE, check('link')],
-  stroke: [SIZE, choice('position', ['outside', 'inside', 'center']), BLEND, OPACITY, color('color')],
+  stroke: [slider('width', 0, 250, 'px'), choice('position', ['outside', 'inside', 'center']), BLEND, OPACITY, color('color')],
 }
 
 /** A gradient stop: where (0 to 1) and what colour (`#rrggbb`); an opacity stop: where and how opaque (0 to 100). */

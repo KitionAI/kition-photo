@@ -87,8 +87,8 @@ pub(crate) fn builtin_specs() -> Vec<Group<Spec>> {
                 s("Default Style (None)", json!([]), None),
                 s("Drop Shadow", json!([["dropShadow", {"distance": 6, "size": 8, "opacity": 0.6}]]), None),
                 s("Soft Shadow", json!([["dropShadow", {"distance": 2, "size": 16, "opacity": 0.45}]]), None),
-                s("Black Stroke", json!([["stroke", {"size": 3, "color": {"rgb": "#000000"}, "position": "outside"}]]), None),
-                s("White Stroke", json!([["stroke", {"size": 3, "color": {"rgb": "#FFFFFF"}, "position": "outside"}]]), None),
+                s("Black Stroke", json!([["stroke", {"width": 3, "color": {"rgb": "#000000"}, "position": "outside"}]]), None),
+                s("White Stroke", json!([["stroke", {"width": 3, "color": {"rgb": "#FFFFFF"}, "position": "outside"}]]), None),
                 s("Inner Shadow", json!([["innerShadow", {"distance": 4, "size": 6, "opacity": 0.55}]]), None),
                 s("Outer Glow", json!([["outerGlow", {"size": 14, "color": {"rgb": "#FFE9A8"}, "opacity": 0.8}]]), None),
                 s("Emboss", json!([["bevelEmboss", {"style": "emboss", "size": 4, "depth": 1.2}]]), None),
@@ -109,7 +109,7 @@ pub(crate) fn builtin_specs() -> Vec<Group<Spec>> {
                 ),
                 s(
                     "Chrome",
-                    json!([["gradientOverlay", {"from": {"rgb": "#3A3F47"}, "to": {"rgb": "#F4F6F8"}, "angle": -90}], ["bevelEmboss", {"style": "innerBevel", "size": 6, "depth": 2.5, "soften": 1}], ["stroke", {"size": 1, "color": {"rgb": "#2A2D33"}, "position": "outside"}]]),
+                    json!([["gradientOverlay", {"from": {"rgb": "#3A3F47"}, "to": {"rgb": "#F4F6F8"}, "angle": -90}], ["bevelEmboss", {"style": "innerBevel", "size": 6, "depth": 2.5, "soften": 1}], ["stroke", {"width": 1, "color": {"rgb": "#2A2D33"}, "position": "outside"}]]),
                     None,
                 ),
                 s(
@@ -119,7 +119,7 @@ pub(crate) fn builtin_specs() -> Vec<Group<Spec>> {
                 ),
                 s(
                     "Comic Outline",
-                    json!([["colorOverlay", {"color": {"rgb": "#FFD23F"}}], ["stroke", {"size": 4, "color": {"rgb": "#111111"}, "position": "outside"}], ["dropShadow", {"distance": 6, "size": 0, "opacity": 1, "angle": -135}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#FFD23F"}}], ["stroke", {"width": 4, "color": {"rgb": "#111111"}, "position": "outside"}], ["dropShadow", {"distance": 6, "size": 0, "opacity": 1, "angle": -135}]]),
                     None,
                 ),
                 s(
@@ -127,7 +127,7 @@ pub(crate) fn builtin_specs() -> Vec<Group<Spec>> {
                     json!([["colorOverlay", {"color": {"rgb": "#5B6168"}}], ["innerShadow", {"distance": 2, "size": 2, "opacity": 0.7}], ["dropShadow", {"distance": 1, "size": 0, "color": {"rgb": "#FFFFFF"}, "opacity": 0.6, "blend": "screen", "angle": -90}]]),
                     None,
                 ),
-                s("Hollow", json!([["stroke", {"size": 2, "color": {"rgb": "#222222"}, "position": "inside"}]]), Some(0.0)),
+                s("Hollow", json!([["stroke", {"width": 2, "color": {"rgb": "#222222"}, "position": "inside"}]]), Some(0.0)),
             ],
         ),
         Group::new(
@@ -145,7 +145,7 @@ pub(crate) fn builtin_specs() -> Vec<Group<Spec>> {
                 ),
                 s(
                     "Pressed",
-                    json!([["colorOverlay", {"color": {"rgb": "#D7DBE0"}}], ["innerShadow", {"distance": 3, "size": 6, "opacity": 0.6}], ["stroke", {"size": 1, "color": {"rgb": "#9AA1A9"}, "position": "inside"}]]),
+                    json!([["colorOverlay", {"color": {"rgb": "#D7DBE0"}}], ["innerShadow", {"distance": 3, "size": 6, "opacity": 0.6}], ["stroke", {"width": 1, "color": {"rgb": "#9AA1A9"}, "position": "inside"}]]),
                     None,
                 ),
                 s(

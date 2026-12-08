@@ -3015,7 +3015,7 @@ const ROWS: &[Row] = &[
     ),
     // image.rotation.arbitrary: layer none; editor area,colors,quickmask; reads docState.notes,image.channels,image.dpi,image.paths,image.size,others
     // was held less: editor:colors; image not held
-    r("image.rotation.arbitrary", r##"{"angle": 15, "direction": "cw"}"##, "colors", &[("image", "height,width", false)]),
+    r("image.rotation.arbitrary", r##"{"angle": 15, "direction": "clockwise"}"##, "colors", &[("image", "height,width", false)]),
     // image.mode.indexedColor: layer none; editor quickmask; reads composite,image.channels,image.mode
     // was held less: image not held
     r(

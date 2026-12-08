@@ -485,7 +485,7 @@ for (const grouped of [false, true]) {
     ])
     await e.kit.getByTestId('photo-tool-Brush').click()
     // Apply style after the tool exists; document styles must not be captured by a stale tool.
-    await e.run('layer.layerStyle.stroke', { size: 12, position: 'outside', color: { rgb: '#0000ff' }, opacity: 1, blend: 'Normal' })
+    await e.run('layer.layerStyle.stroke', { width: 12, position: 'outside', color: { rgb: '#0000ff' }, opacity: 1, blend: 'normal' })
     if (grouped) {
       const doc = await e.state()
       const ink = doc.layers.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.name === 'Styled ink')

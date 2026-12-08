@@ -257,7 +257,7 @@ fn arbitrary_rotation_moves_marks_and_unlinked_vector_masks() {
     })
     .unwrap();
     let before = doc(&s).clone();
-    s.execute("image.rotation.arbitrary", json!({"angle": 90, "direction": "cw"})).unwrap();
+    s.execute("image.rotation.arbitrary", json!({"angle": 90, "direction": "clockwise"})).unwrap();
     let d = doc(&s);
     let a = Turn::Cw90.affine(f64::from(W), f64::from(H));
     let vm = |d: &Document| d.walk().into_iter().find_map(|(_, _, l)| l.vector_mask.as_ref().map(|v| v.path.subpaths[0].knots[0].anchor)).unwrap();

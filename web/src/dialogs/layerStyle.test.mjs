@@ -8,8 +8,8 @@ const answer = {
   hidden: false,
   items: [
     { kind: 'dropShadow', hidden: false, params: { hidden: false, color: '#000000', opacity: 0.75, distance: 5 }, fx: { DropShadow: { distance: 5 } } },
-    { kind: 'stroke', hidden: true, params: { hidden: true, size: 3 }, fx: { Stroke: { size: 3 } } },
-    { kind: 'stroke', hidden: false, params: { hidden: false, size: 9 }, fx: { Stroke: { size: 9 } } },
+    { kind: 'stroke', hidden: true, params: { hidden: true, width: 3 }, fx: { Stroke: { width: 3 } } },
+    { kind: 'stroke', hidden: false, params: { hidden: false, width: 9 }, fx: { Stroke: { width: 9 } } },
     { kind: 'notAnEffect', hidden: false, params: {} },
   ],
 }

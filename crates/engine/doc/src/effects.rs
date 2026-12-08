@@ -170,6 +170,8 @@ pub enum StrokePosition {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StrokeFx {
     pub common: FxCommon,
+    /// The stroke's width in pixels, stored and read as `width`.
+    #[serde(rename = "width")]
     pub size: f32,
     pub position: StrokePosition,
     pub paint: FxPaint,

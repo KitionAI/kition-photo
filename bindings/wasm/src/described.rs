@@ -227,7 +227,7 @@ fn describe(id: &str) -> &'static str {
         "layer.layerStyle.innerGlow" => {
             "Sets the Inner Glow layer effect on the active layer (or `layer`): color, opacity, blend, technique, source, choke."
         }
-        "layer.layerStyle.stroke" => "Sets the Stroke layer effect on the active layer (or `layer`): size, position, color, from, to, style.",
+        "layer.layerStyle.stroke" => "Sets the Stroke layer effect on the active layer (or `layer`): width (px), position, color, from, to, style.",
         "layer.layerStyle.colorOverlay" => "Sets the Color Overlay layer effect on the active layer (or `layer`): color, opacity, blend, add.",
         "layer.layerStyle.gradientOverlay" => {
             "Sets the Gradient Overlay layer effect on the active layer (or `layer`): from, to, style, angle, scale, reverse."
@@ -840,7 +840,7 @@ fn describe(id: &str) -> &'static str {
             "Shows only the selected layers in the Layers panel (`on`, else toggle); a view filter, no document change. Answers {isolated, layers}."
         }
         "select.transformSelection" => {
-            "Moves, scales, rotates or distorts the selection outline itself (`dx`/`dy`, `scaleX`/`scaleY`, `rotate`, skew, `matrix` or `corners`); the pixels stay."
+            "Moves, scales, rotates or distorts the selection outline itself (`dx`/`dy`, `scaleX`/`scaleY`, `rotation`, skew, `matrix` or `quad`); the pixels stay."
         }
         "paint.bucket" => "Painting: Paint Bucket on the active layer along `points` with the current brush.",
         "paint.gradient" => "Painting: Gradient on the active layer along `points` with the current brush.",
@@ -1372,7 +1372,9 @@ fn describe(id: &str) -> &'static str {
             "Answers which editor the active layer's content opens in ({layer, editor}: adjustment:<kind>, fill, text, objectLayer or shape); fails on pixel layers."
         }
         "layer.setLabelColor" => "Sets the color label of `layer` in the Layers panel (`none` removes it); for organizing, no effect on pixels.",
-        "image.rotation.arbitrary" => "Rotates the whole canvas and every layer by `angle` degrees in `direction`; the canvas grows to fit.",
+        "image.rotation.arbitrary" => {
+            "Rotates the whole canvas and every layer by `angle` degrees in `direction` (`clockwise` or `counterclockwise`); the canvas grows to fit."
+        }
         "image.mode.indexedColor" => {
             "Converts to indexed color with at most `colors` (2–256) from a `palette`, with `dither` and `forced` colors; for GIF-style images. Flattens."
         }

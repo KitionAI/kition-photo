@@ -399,7 +399,7 @@ fn rotated_crop(s: &mut Session, r: Rect, angle: f64, delete: bool) -> Result<Va
     let (Some(x1), Some(y1)) = (end(x, r.width()), end(y, r.height())) else { return Err(far()) };
     let target = Rect::new(x, y, x1, y1);
     crate::analysis_cmds::compound(s, "Crop", |s| {
-        crate::mode_cmds::rotate_arbitrary(s, &json!({"angle": angle, "direction": "ccw"}))?;
+        crate::mode_cmds::rotate_arbitrary(s, &json!({"angle": angle, "direction": "counterclockwise"}))?;
         s.edit("Crop", |doc, _| {
             crop_doc(doc, CMD, target, delete)?;
             doc.selection = None;
@@ -853,7 +853,7 @@ mod tests {
             let red = layer_rgba(&s, 1, 3, 12);
             assert!(red[0] > 0.9 && red[1] < 0.1 && red[3] > 0.9, "{depth}: {red:?}");
             let mut reference = marked("rgb", depth);
-            reference.execute("image.rotation.arbitrary", json!({"angle": 90, "direction": "ccw"})).unwrap();
+            reference.execute("image.rotation.arbitrary", json!({"angle": 90, "direction": "counterclockwise"})).unwrap();
             reference.execute("image.crop", json!({"x": 5, "y": 15, "width": 10, "height": 20})).unwrap();
             for l in 0..2 {
                 for y in 0..20 {

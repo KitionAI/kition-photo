@@ -59,10 +59,10 @@ pub(crate) fn rotate_arbitrary(s: &mut Session, p: &Value) -> Result<Value> {
     if !angle.is_finite() || angle.abs() > 3600.0 {
         return Err(bad(CMD, "angle out of range"));
     }
-    let deg = match str_or(p, "direction", "cw") {
-        "cw" => angle,
-        "ccw" => -angle,
-        d => return Err(bad(CMD, format!("direction `{d}` (cw|ccw)"))),
+    let deg = match str_or(p, "direction", "clockwise") {
+        "clockwise" => angle,
+        "counterclockwise" => -angle,
+        d => return Err(bad(CMD, format!("`direction`: got \"{d}\"; write one of clockwise, counterclockwise"))),
     };
     if deg.rem_euclid(360.0).abs() < 1e-9 {
         return Ok(json!({"width": s.active().map(|d| d.doc.size.width), "height": s.active().map(|d| d.doc.size.height)}));
@@ -439,7 +439,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.rotation.arbitrary",
             "Arbitrary…",
             ["Image", "Image Rotation"],
-            r##"{"angle":-359.99..359.99=0,"direction":"cw|ccw"="cw","interpolation":"bicubic|bilinear|nearest"="bicubic"}"##,
+            r##"{"angle":-359.99..359.99=0,"direction":"clockwise|counterclockwise"="clockwise","interpolation":"bicubic|bilinear|nearest"="bicubic"}"##,
             has_doc,
             rotate_arbitrary
         ),

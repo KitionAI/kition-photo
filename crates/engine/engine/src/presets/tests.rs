@@ -29,7 +29,7 @@ fn style_preset_new_from_an_explicit_effect_list() {
     let r = s
         .execute(
             "style.presets.new",
-            json!({"name": "Pending", "effects": [["stroke", {"size": 6, "color": {"rgb": "#123456"}}]], "blend": "multiply", "fillOpacity": 0.4}),
+            json!({"name": "Pending", "effects": [["stroke", {"width": 6, "color": {"rgb": "#123456"}}]], "blend": "multiply", "fillOpacity": 0.4}),
         )
         .unwrap();
     assert_eq!(r["name"], json!("Pending"));

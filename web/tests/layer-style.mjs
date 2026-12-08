@@ -142,7 +142,7 @@ try {
   // Stroke by its check box, Color Overlay by its name, a colour from the Color Picker, the opacity halved.
   await kit.getByTestId(`${dialog}-check-stroke`).check()
   await until(async () => (await selected('stroke')) === 'true')
-  await clickTrack(`${dialog}-field-size`, 0.04)
+  await clickTrack(`${dialog}-field-width`, 0.04)
   await kit.getByTestId(`${dialog}-row-colorOverlay`).click()
   await until(async () => (await selected('colorOverlay')) === 'true')
   await kit.getByTestId(`${dialog}-field-color`).click()
@@ -199,8 +199,8 @@ try {
   await kit.locator('[data-kit-ui-id="menu:Layer/Layer Style"]').first().hover()
   await kit.getByTestId('photo-cmd-layer.layerStyle.stroke').click()
   await until(async () => (await count(dialog)) === 1, 40)
-  const strokeSize = Number(await kit.getByTestId(`${dialog}-field-size-track`).getAttribute('aria-valuenow'))
-  step('Layer › Layer Style › Stroke… opens on the stroke with its own size, switched on', (await selected('stroke')) === 'true' && (await kit.getByTestId(`${dialog}-check-stroke`).isChecked()) && strokeSize === stroke.params.size, `${strokeSize} vs ${stroke.params.size}`)
+  const strokeSize = Number(await kit.getByTestId(`${dialog}-field-width-track`).getAttribute('aria-valuenow'))
+  step('Layer › Layer Style › Stroke… opens on the stroke with its own size, switched on', (await selected('stroke')) === 'true' && (await kit.getByTestId(`${dialog}-check-stroke`).isChecked()) && strokeSize === stroke.params.width, `${strokeSize} vs ${stroke.params.width}`)
   // A gradient overlay from the gradient editor: a stop added in the middle.
   await kit.getByTestId(`${dialog}-check-gradientOverlay`).check()
   await until(async () => (await selected('gradientOverlay')) === 'true')

@@ -50,14 +50,14 @@ fn rotate_arbitrary_grows_canvas_and_keeps_background() {
         s.execute("layer.new.layer", json!({})).unwrap();
         paint(&mut s, |x, y| if (15..25).contains(&x) && (5..15).contains(&y) { [1.0, 0.0, 0.0, 1.0] } else { [0.0; 4] });
         s.execute("tool.setColors", json!({"background": {"rgb": "#00ff00"}})).unwrap();
-        let r = s.execute("image.rotation.arbitrary", json!({"angle": 90, "direction": "cw"})).unwrap();
+        let r = s.execute("image.rotation.arbitrary", json!({"angle": 90, "direction": "clockwise"})).unwrap();
         assert_eq!((r["width"].as_u64(), r["height"].as_u64()), (Some(20), Some(40)));
         let d = doc(&s);
         assert_eq!(d.layers[0].name, "Background");
         // The red square stays centred.
         assert!(d.layers[1].surface().unwrap().rgba(10, 20)[0] > 0.9, "{depth}");
         s.execute("edit.undo", json!({})).unwrap();
-        s.execute("image.rotation.arbitrary", json!({"angle": 30, "direction": "ccw"})).unwrap();
+        s.execute("image.rotation.arbitrary", json!({"angle": 30, "direction": "counterclockwise"})).unwrap();
         let d = doc(&s);
         assert_eq!(d.size, rotated_size(Size::new(40, 20), 30.0));
         assert!(d.size.width > 40 && d.size.height > 20);

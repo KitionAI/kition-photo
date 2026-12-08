@@ -150,7 +150,7 @@ fn quad(p: &Value) -> Option<[[f64; 2]; 4]> {
 fn affine_params(p: &Value, r: [f64; 4]) -> Result<Homography> {
     let [px, py] = reference_point(p, r)?;
     let (sx, sy) = (f(p, "scaleX", 1.0), f(p, "scaleY", 1.0));
-    let a = f(p, "rotate", 0.0).to_radians();
+    let a = f(p, "rotation", 0.0).to_radians();
     let (kx, ky) = (f(p, "skewX", 0.0).to_radians().tan(), f(p, "skewY", 0.0).to_radians().tan());
     let (dx, dy) = (f(p, "dx", 0.0), f(p, "dy", 0.0));
     let t = |x: f64, y: f64| Homography([1.0, 0.0, x, 0.0, 1.0, y, 0.0, 0.0, 1.0]);
@@ -247,7 +247,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Transform Selection",
             menu: &["Select"],
             shortcut: None,
-            params: r##"{"frame":{"x":px,"y":px,"width":px,"height":px}? (the box transformed; default = selection bounds),"quad":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":ratio=1,"scaleY":ratio=1,"rotate":deg=0,"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"origin":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":-1..1? (default 0.5),"horizontalDistortion":-1..1? (default 0),"verticalDistortion":-1..1? (default 0),"orientation":"horizontal|vertical"? (default horizontal),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
+            params: r##"{"frame":{"x":px,"y":px,"width":px,"height":px}? (the box transformed; default = selection bounds),"quad":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":ratio=1,"scaleY":ratio=1,"rotation":deg=0 (x+ toward y+, clockwise on screen),"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"origin":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":-1..1? (default 0.5),"horizontalDistortion":-1..1? (default 0),"verticalDistortion":-1..1? (default 0),"orientation":"horizontal|vertical"? (default horizontal),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
             enabled: has_selection,
             run: transform_selection,
             journal: true,
@@ -359,7 +359,7 @@ mod tests {
         assert_eq!(s.active().unwrap().doc.layers[0].surface().unwrap().read_region(Rect::new(0, 0, 100, 100)), px0);
         s.undo();
         assert_eq!(sel_bounds(&s), Some(Rect::new(20, 30, 40, 40)));
-        s.execute("select.transformSelection", json!({"rotate": 90})).unwrap();
+        s.execute("select.transformSelection", json!({"rotation": 90})).unwrap();
         let b = sel_bounds(&s).unwrap();
         assert!(b.width().abs_diff(10) <= 2 && b.height().abs_diff(20) <= 2, "{b:?}");
         s.undo();

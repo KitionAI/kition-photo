@@ -777,7 +777,7 @@
         "stroke": {
           "members": {
             "common": { "type": "FxCommon" },
-            "size": { "kind": "number", "unit": "px" },
+            "width": { "kind": "number", "unit": "px", "description": "The stroke's width." },
             "position": { "values": ["outside", "inside", "center"] },
             "paint": { "type": "FxPaint" }
           }
