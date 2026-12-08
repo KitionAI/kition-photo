@@ -519,12 +519,22 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
         .map(|ln| json!({ "start": char_at(text, ln.range.start), "end": char_at(text, ln.range.end), "baseline": ln.baseline, "x0": ln.x0, "x1": ln.x1, "ascent": ln.ascent, "descent": ln.descent }))
         .collect();
     let area = t.cache.as_ref().map(|c| c.content_bounds()).filter(|r| !r.is_empty()).map(crate::inspect::area);
+    // Paragraph text's frame as text.edit takes it: where the box's top-left lands in the
+    // document, and the box's size.
+    let frame = match t.shape {
+        TextShape::Box { x, y, width, height } => {
+            let (m, bx, by) = (t.transform.m, f64::from(x), f64::from(y));
+            Some(crate::inspect::area_of([m[0] * bx + m[2] * by + m[4], m[1] * bx + m[3] * by + m[5], f64::from(width), f64::from(height)]))
+        }
+        TextShape::Point => None,
+    };
     Ok(crate::inspect::without_nulls(json!({
         "layer": id.0,
         "text": text,
         // In the stored form (`kition_photo_doc::stored`), as the document holds them.
         "shape": stored::to_value(&t.shape).unwrap_or(Value::Null),
         "transform": t.transform.m,
+        "frame": frame,
         "antialias": stored::to_value(&t.antialias).unwrap_or(Value::Null),
         "orientation": stored::to_value(&t.orientation).unwrap_or(Value::Null),
         "warp": t.warp.as_ref().map(crate::type_extra_cmds::text_warp_json),
@@ -793,7 +803,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Type Layer Info",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?} → text, runs/paragraphs (char offsets + styles), shape, transform, laid-out lines (text space px), area {x, y, width, height} in document pixels"##,
+            params: r##"{"layer":id?} → text, runs/paragraphs (char offsets + styles), shape, transform, frame? {x, y, width, height} (paragraph text, as text.edit takes it), laid-out lines (text space px), area {x, y, width, height} in document pixels"##,
             enabled: has_doc,
             journal: false,
             run: |s, p| info(s, p),

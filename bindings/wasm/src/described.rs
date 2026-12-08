@@ -612,7 +612,7 @@ fn describe(id: &str) -> &'static str {
         }
         "text.rasterize" => "Converts type layer `layer` (else the active one) into pixels.",
         "text.info" => {
-            "Answers type layer `layer`'s text, its style runs, one entry per paragraph with its paragraph style, its laid-out lines and its frame, and its drawn `area` {x, y, width, height} in document pixels."
+            "Answers type layer `layer`'s text, its style runs, one entry per paragraph with its paragraph style, its laid-out lines, paragraph text's `frame` {x, y, width, height} as text.edit takes it, and its drawn `area` {x, y, width, height} in document pixels."
         }
         "text.fonts" => "Lists the font families (or one family's faces) type commands can use.",
         "edit.transform" => "Scales, rotates, skews or moves `layer` (else the active layer) or the selection to a target frame or by a matrix.",
