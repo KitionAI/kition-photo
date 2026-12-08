@@ -54,7 +54,7 @@ pub fn lens_params(cmd: &str, p: &Value, frame: Rect, info: Option<&exif::Camera
         vertical: num(p, "vertical", 0.0).clamp(-100.0, 100.0),
         horizontal: num(p, "horizontal", 0.0).clamp(-100.0, 100.0),
         angle: num(p, "angle", 0.0),
-        scale: num(p, "scale", 100.0).clamp(50.0, 150.0),
+        scale: num(p, "scale", 1.0).clamp(0.5, 1.5),
         ..Default::default()
     };
     lc.edge = match p.get("edge").and_then(Value::as_str).unwrap_or("transparency") {
@@ -435,7 +435,7 @@ fn lens_batch(_s: &mut Session, p: &Value) -> Result<Value> {
     Ok(r)
 }
 
-const LENS_DOC: &str = r##"{"profile":"none|auto|generic","focalLength":mm=0,"correctDistortion":bool=true,"correctVignette":bool=true,"correctCA":bool=true,"autoScale":bool=false,"distortion":-100..100=0,"redCyan":-100..100=0,"blueYellow":-100..100=0,"vignetteAmount":-100..100=0,"vignetteMidpoint":0..100=50,"vertical":-100..100=0,"horizontal":-100..100=0,"angle":-180..180=0,"scale":50..150=100,"edge":"transparency|edgeExtension|black|white","straighten":[[x,y],[x,y]]?}"##;
+const LENS_DOC: &str = r##"{"profile":"none|auto|generic","focalLength":mm=0,"correctDistortion":bool=true,"correctVignette":bool=true,"correctCA":bool=true,"autoScale":bool=false,"distortion":-100..100=0,"redCyan":-100..100=0,"blueYellow":-100..100=0,"vignetteAmount":-100..100=0,"vignetteMidpoint":0..100=50,"vertical":-100..100=0,"horizontal":-100..100=0,"angle":-180..180=0,"scale":0.5..1.5=1,"edge":"transparency|edgeExtension|black|white","straighten":[[x,y],[x,y]]?}"##;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -537,7 +537,7 @@ mod tests {
         let r = s.execute(LENS, json!({"profile": "auto", "autoScale": true, "edge": "edgeExtension"})).unwrap();
         assert_eq!(r["params"]["profile"], "generic");
         assert_eq!(r["params"]["focalLength"], 24.0);
-        assert!(r["scale"].as_f64().unwrap() >= 100.0);
+        assert!(r["scale"].as_f64().unwrap() >= 1.0);
         let r = s.execute(LENS, json!({"straighten": [[0, 0], [100, 5]]})).unwrap();
         assert!((r["angle"].as_f64().unwrap() + 2.862).abs() < 0.01, "{r}");
         assert!(s.execute(LENS, json!({"edge": "rainbow"})).is_err());

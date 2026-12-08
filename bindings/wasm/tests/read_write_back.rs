@@ -1,9 +1,9 @@
 //! What a command reads goes back unchanged: a layer style, a gradient fill, a swatch, a brush tip,
 //! a Hue/Saturation adjustment, a type layer's warp, a solid fill's colour, a channel, a paragraph
 //! style, a shape's frame and stroke, a slice's frame, an artboard's frame, paragraph text's
-//! frame, Pin Warp's pins and Adaptive Wide Angle's scale, each read and written back through its
-//! command in the shape it was read, read again the same, and (for what the document holds) saved
-//! as the same bytes.
+//! frame, Pin Warp's pins, Adaptive Wide Angle's and Lens Correction's scale, each read and
+//! written back through its command in the shape it was read, read again the same, and (for what
+//! the document holds) saved as the same bytes.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_kit::KitDocument;
@@ -297,5 +297,13 @@ fn adaptive_wide_angles_scale_goes_back_unchanged() {
     let mut doc = new_doc();
     let (id, before) = filtered_object_layer(&mut doc, "filter.adaptiveWideAngle", json!({ "model": "perspective", "scale": 0.9 }));
     assert_eq!(before[0]["params"]["scale"].as_f64(), Some(0.9), "{before}");
+    filter_params_go_back(&mut doc, &id, &before);
+}
+
+#[test]
+fn lens_corrections_scale_goes_back_unchanged() {
+    let mut doc = new_doc();
+    let (id, before) = filtered_object_layer(&mut doc, "filter.lensCorrection", json!({ "scale": 0.8, "angle": 3 }));
+    assert_eq!(before[0]["params"]["scale"].as_f64(), Some(0.8), "{before}");
     filter_params_go_back(&mut doc, &id, &before);
 }

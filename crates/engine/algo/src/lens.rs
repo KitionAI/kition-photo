@@ -109,7 +109,7 @@ pub struct LensCorrection {
     pub horizontal: f64,
     /// Angle in degrees (positive turns the image clockwise).
     pub angle: f64,
-    /// Scale in percent (50..=150).
+    /// Scale, a ratio (0.5..=1.5; 1 is 100%).
     pub scale: f64,
     pub edge: EdgeMode,
 }
@@ -129,7 +129,7 @@ impl Default for LensCorrection {
             vertical: 0.0,
             horizontal: 0.0,
             angle: 0.0,
-            scale: 100.0,
+            scale: 1.0,
             edge: EdgeMode::Transparency,
         }
     }
@@ -191,7 +191,7 @@ impl LensMap {
             vig_mid: lc.vignette_midpoint.clamp(0.0, 100.0) / 100.0,
             hinv,
             rot: (a.sin(), a.cos()),
-            scale: (lc.scale / 100.0).clamp(0.05, 20.0),
+            scale: lc.scale.clamp(0.05, 20.0),
         }
     }
 
@@ -227,7 +227,7 @@ impl LensMap {
     }
 }
 
-/// Smallest scale (percent) at which the corrected image covers the whole frame (Auto Scale).
+/// Smallest scale (a ratio) at which the corrected image covers the whole frame (Auto Scale).
 pub fn auto_scale(lc: &LensCorrection, frame: Rect) -> f64 {
     let covers = |scale: f64| {
         let m = LensMap::new(&LensCorrection { scale, ..lc.clone() }, frame);
@@ -244,7 +244,7 @@ pub fn auto_scale(lc: &LensCorrection, frame: Rect) -> f64 {
         return lc.scale;
     }
     let (mut lo, mut hi) = (lc.scale, lc.scale);
-    while !covers(hi) && hi < 400.0 {
+    while !covers(hi) && hi < 4.0 {
         hi *= 1.25;
     }
     for _ in 0..30 {
@@ -503,7 +503,7 @@ mod tests {
         assert!((straighten_angle([0.0, 0.0], [3.0, 100.0]) - 1.718).abs() < 0.01);
         let lc = LensCorrection { angle: 5.0, ..Default::default() };
         let s = auto_scale(&lc, frame);
-        assert!(s > 105.0 && s < 130.0, "{s}");
+        assert!(s > 1.05 && s < 1.3, "{s}");
         let rot = LensMap::new(&LensCorrection { scale: s, ..lc }, frame);
         assert!((0.0..=300.0).contains(&rot.sample(0.0, 0.0).unwrap().p[0]));
     }
