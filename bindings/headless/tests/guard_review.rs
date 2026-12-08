@@ -314,7 +314,7 @@ async fn review_reparenting_holds_inherited_locks_but_not_group_display_opacity(
         let group = doc.execute("layer.new.group", json!({ "name": "Group" })).unwrap()["layer"].clone();
         doc.execute(
             "layer.setProps",
-            if locks { json!({ "layer": group, "locks": { "transparency": true } }) } else { json!({ "layer": group, "opacity": 0.5 }) },
+            if locks { json!({ "layer": group, "locks": { "opacity": true } }) } else { json!({ "layer": group, "opacity": 0.5 }) },
         )
         .unwrap();
         let f = fixture(doc);

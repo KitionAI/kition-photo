@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RASTERIZE_KINDS, paintsPixels, rasterizeNeeded, rasterizeThenPaint, withRasterizePrompt } from './rasterize.ts'
 
-const NO_LOCKS = { transparency: false, pixels: false, position: false, artboard: false, all: false }
+const NO_LOCKS = { opacity: false, pixels: false, position: false, artboard: false, all: false }
 const layer = (id, kind, extra = {}) => ({ id, kind, depth: 0, locks: NO_LOCKS, ...extra })
 const info = (layers, activeLayer, channels = {}) => ({ layers, activeLayer, channels: { target: { kind: 'composite' }, quickMask: null, ...channels } })
 

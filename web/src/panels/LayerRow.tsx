@@ -192,7 +192,7 @@ export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, d
               {effectsOpen ? <ChevronDown size={11} aria-hidden="true" /> : <ChevronRight size={11} aria-hidden="true" />}
             </Button>
           ) : null}
-          {layer.locks.transparency || layer.locks.position || layer.locks.all ? <Lock size={12} aria-label={label('Lock:')} /> : null}
+          {layer.locks.opacity || layer.locks.position || layer.locks.all ? <Lock size={12} aria-label={label('Lock:')} /> : null}
         </span>
       </div>
       {layer.effects && effectsOpen ? (

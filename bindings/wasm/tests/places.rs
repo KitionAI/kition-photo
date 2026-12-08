@@ -173,7 +173,7 @@ fn review_editable_filters_hold_the_source_and_filter_stack() {
 fn review_inherited_lock_inputs_belong_to_the_image_that_owns_the_ancestors() {
     let (mut doc, _, a, _) = image();
     let group = doc.execute("layer.new.group", json!({ "name": "Locked" })).unwrap()["layer"].clone();
-    doc.execute("layer.setProps", json!({ "layer": group, "locks": { "transparency": true } })).unwrap();
+    doc.execute("layer.setProps", json!({ "layer": group, "locks": { "opacity": true } })).unwrap();
     doc.execute("layer.moveTo", json!({ "layer": a, "target": group, "position": "into" })).unwrap();
     let values = doc.derived(&[json!("image")], &["inheritedLocks".to_owned()]).unwrap();
     assert!(values.iter().any(|v| v.id == "image" && !v.values["inheritedLocks"].as_array().unwrap().is_empty()));

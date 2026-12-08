@@ -208,7 +208,7 @@
           "kind": "json",
           "optional": true,
           "members": {
-            "transparency": { "kind": "boolean" },
+            "opacity": { "kind": "boolean", "description": "Lock Transparent Pixels: painting keeps each pixel's opacity." },
             "pixels": { "kind": "boolean" },
             "position": { "kind": "boolean" },
             "artboard": { "kind": "boolean" },

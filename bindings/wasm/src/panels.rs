@@ -555,7 +555,7 @@ mod tests {
     #[test]
     fn inspects_locks_and_layer_styles() {
         let (mut doc, ink) = painted();
-        assert_eq!(top_layer(&doc)["locks"], json!({ "transparency": false, "pixels": false, "position": false, "artboard": false, "all": false }));
+        assert_eq!(top_layer(&doc)["locks"], json!({ "opacity": false, "pixels": false, "position": false, "artboard": false, "all": false }));
         doc.execute("layer.setProps", json!({ "layer": ink, "locks": { "position": true } })).unwrap();
         assert_eq!(top_layer(&doc)["locks"]["position"], true);
         doc.execute("layer.layerStyle.dropShadow", json!({ "add": true })).unwrap();

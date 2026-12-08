@@ -614,7 +614,7 @@ fn build() -> Vec<CommandSpec> {
             "Layer Properties",
             [],
             None,
-            r##"{"layer":id?,"name":str?,"hidden":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparency","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
+            r##"{"layer":id?,"name":str?,"hidden":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"opacity","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
             has_layer,
             |s, p| {
                 let id = layer_param(s, p)?;
@@ -669,12 +669,17 @@ fn build() -> Vec<CommandSpec> {
                         for (k, v) in m {
                             let v = v.as_bool().unwrap_or(false);
                             match k.as_str() {
-                                "transparency" => l.locks.transparency = v,
+                                "opacity" => l.locks.transparency = v,
                                 "pixels" => l.locks.pixels = v,
                                 "position" => l.locks.position = v,
                                 "artboard" => l.locks.artboard = v,
                                 "all" => l.locks.all = v,
-                                other => return Err(bad("layer.setProps", format!("unknown lock `{other}`"))),
+                                other => {
+                                    return Err(bad(
+                                        "layer.setProps",
+                                        format!("locks: unknown lock `{other}`; write opacity, pixels, position, artboard or all"),
+                                    ));
+                                }
                             }
                         }
                     }

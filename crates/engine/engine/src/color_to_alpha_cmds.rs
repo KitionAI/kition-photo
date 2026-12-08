@@ -212,7 +212,7 @@ mod tests {
     #[test]
     fn locked_layers_and_unsupported_documents_are_refused() {
         let mut s = session(8, "rgb", true);
-        s.execute("layer.lockLayers", json!({"transparency": true})).unwrap();
+        s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
         assert!(!s.is_enabled(ID));
         let before = pixels(&s);
         assert!(s.execute(ID, json!({})).is_err());

@@ -1413,7 +1413,7 @@ The `content.json` of a new 2 × 2 image with a white background (File › New),
       "opacity": 1,
       "fillOpacity": 1,
       "clipped": false,
-      "locks": { "transparency": true, "pixels": false, "position": true, "artboard": false, "all": false },
+      "locks": { "opacity": true, "pixels": false, "position": true, "artboard": false, "all": false },
       "extra": {
         "label": "none",
         "excludedChannels": 0,
