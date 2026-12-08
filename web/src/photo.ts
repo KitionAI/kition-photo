@@ -91,7 +91,7 @@ type InspectedLayer = {
   kind?: string
   visible?: boolean
   opacity?: number
-  fill?: number
+  fillOpacity?: number
   blend?: string
   selected?: boolean
   clipped?: boolean
@@ -146,7 +146,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
       kind: layer.kind ?? '',
       visible: layer.visible ?? true,
       opacity: layer.opacity,
-      fill: layer.fill,
+      fill: layer.fillOpacity,
       blend: layer.blend,
       selected: layer.selected ?? false,
       depth,

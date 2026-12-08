@@ -614,7 +614,7 @@ fn build() -> Vec<CommandSpec> {
             "Layer Properties",
             [],
             None,
-            r##"{"layer":id?,"name":str?,"visible":bool?,"opacity":0..1?,"fill":0..1?,"blend":"Multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparency","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
+            r##"{"layer":id?,"name":str?,"visible":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"Multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparency","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
             has_layer,
             |s, p| {
                 let id = layer_param(s, p)?;
@@ -648,7 +648,7 @@ fn build() -> Vec<CommandSpec> {
                     if let Some(v) = p.get("opacity").and_then(Value::as_f64) {
                         l.opacity = (v as f32).clamp(0.0, 1.0);
                     }
-                    if let Some(v) = p.get("fill").and_then(Value::as_f64) {
+                    if let Some(v) = p.get("fillOpacity").and_then(Value::as_f64) {
                         l.fill_opacity = (v as f32).clamp(0.0, 1.0);
                     }
                     if let Some(v) = p.get("blend").and_then(Value::as_str) {

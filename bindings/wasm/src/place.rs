@@ -485,7 +485,7 @@ fn premises(doc: &PhotoDocument, command: &str, params: &Value, id: LayerId) -> 
                 ("name", "name"),
                 ("visible", "visible"),
                 ("opacity", "opacity"),
-                ("fill", "fillOpacity"),
+                ("fillOpacity", "fillOpacity"),
                 ("blend", "blend"),
                 ("clipped", "clipped"),
                 ("locked", "locks"),

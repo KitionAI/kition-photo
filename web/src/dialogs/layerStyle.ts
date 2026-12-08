@@ -1,6 +1,7 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
 import { BLEND_MODES } from './params.ts'
 import { hexOf, toEngine } from '../engineColor.ts'
+import { shownPercent, storedRatio } from '../percent.ts'
 
 /**
  * The Layer Style dialog's model (the reference's `layer_style.rs`): the
@@ -219,7 +220,7 @@ export function blendingChange(state: StyleState, start: StyleState): Record<str
   const now = state.blending
   const was = start.blending
   if (now.blend === was.blend && now.opacity === was.opacity && now.fill === was.fill) return null
-  return { blend: now.blend, opacity: now.opacity, fillOpacity: now.fill }
+  return { blend: now.blend, opacity: storedRatio(now.opacity), fillOpacity: storedRatio(now.fill) }
 }
 
 /** The gradient a gradient overlay shows: the editor's stops, else its two end colours. */
@@ -229,7 +230,7 @@ export function effectGradient(entry: StyleEntry): { stops: ColorStop[]; opacity
   const fx = entry.fx as { kind?: string; gradient?: { stops?: [number, unknown][]; opacityStops?: [number, number][] } } | null
   const own = fx?.kind === 'gradientOverlay' ? fx.gradient : undefined
   if (own?.stops?.length) {
-    return { stops: own.stops.map(([at, value]) => ({ at, color: hexOf(value) ?? '#000000' })), opacity: (own.opacityStops ?? []).map(([at, value]) => ({ at, opacity: Math.round(value * 100) })) }
+    return { stops: own.stops.map(([at, value]) => ({ at, color: hexOf(value) ?? '#000000' })), opacity: (own.opacityStops ?? []).map(([at, value]) => ({ at, opacity: shownPercent(value) })) }
   }
   return {
     stops: [

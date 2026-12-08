@@ -103,7 +103,7 @@ pub(super) fn check(doc: &Document, layer: &Layer, ink: &Surface, visible: Rect,
         type_layer.opacity = 1.0;
         type_layer.fill_opacity = 1.0;
         if measure(&opaque, &backdrop, ink, visible).is_some_and(|sample| sample.low >= TARGET) {
-            d = d.fix("layer.setProps", Some(json!({"layer":layer.id.0,"fill":1,"opacity":1})));
+            d = d.fix("layer.setProps", Some(json!({"layer":layer.id.0,"fillOpacity":1,"opacity":1})));
         }
     } else if white.max(black) >= TARGET {
         let color = if black >= white { json!({"rgb": "#000000"}) } else { json!({"rgb": "#FFFFFF"}) };

@@ -24,7 +24,7 @@ export function pixels(doc) { return doc.render(0, 0, 1, doc.width, doc.height) 
 // Stable file semantics, excluding session IDs, selection/focus and history, which a PSD does not store.
 export function structure(state) {
   const layer = (item) => Object.fromEntries([
-    ...['name', 'kind', 'opacity', 'blend', 'visible', 'clipped', 'fill', 'hasMask'].map((key) => [key, item[key]]),
+    ...['name', 'kind', 'opacity', 'blend', 'visible', 'clipped', 'fillOpacity', 'hasMask'].map((key) => [key, item[key]]),
     ...(item.children ? [['children', item.children.map(layer)]] : []),
   ])
   return { width: state.width, height: state.height, mode: state.mode, depth: state.depth, layers: state.layers.map(layer) }

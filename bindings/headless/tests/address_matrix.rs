@@ -112,7 +112,7 @@ fn edits(change: Change, id: u64, target: u64, scope: usize) -> Vec<(&'static st
     let props = |p: Value| vec![("layer.setProps", p)];
     match change {
         Same => props(json!({"layer":id,"opacity":0.4})),
-        Other => props(json!({"layer":id,"fill":0.7})),
+        Other => props(json!({"layer":id,"fillOpacity":0.7})),
         Rename => props(json!({"layer":id,"name":"Colleague"})),
         Delete => vec![("layer.delete", json!({"layer":id}))],
         Reorder => {

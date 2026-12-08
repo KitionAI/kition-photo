@@ -3704,7 +3704,7 @@ const ROWS: &[Row] = &[
     r("layer.layerStyle.convertToLayer", r##"{"layer": "$P"}"##, "active", &[("$P", "*", false)]),
     // layer.layerStyle.scaleEffects: layer id-else-active; editor active; reads T.effects
     // was held less: $P not held
-    r("layer.layerStyle.scaleEffects", r##"{"scale": 200}"##, "active", &[("$P", "styleSettings,styles", false)]),
+    r("layer.layerStyle.scaleEffects", r##"{"scale": 2}"##, "active", &[("$P", "styleSettings,styles", false)]),
     // layer.layerStyle.transferEffects: layer none; editor -; reads others
     r("layer.layerStyle.transferEffects", r##"{"from": "$P", "to": "$C", "copy": true}"##, "", &[("$C", "*", true), ("$P", "*", true)]),
     // layer.newFillLayer.pattern: layer active-only,none; editor active,area,library,prefs; reads docState.patterns,image.paths,others

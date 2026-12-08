@@ -87,7 +87,7 @@ test('blending options run only when they changed', () => {
   const start = styleFromLayer(answer, layer)
   assert.equal(blendingChange(start, start), null)
   const changed = { ...start, blending: { ...start.blending, fill: 40 } }
-  assert.deepEqual(blendingChange(changed, start), { blend: 'linearDodge', opacity: 50, fillOpacity: 40 })
+  assert.deepEqual(blendingChange(changed, start), { blend: 'linearDodge', opacity: 0.5, fillOpacity: 0.4 })
 })
 
 test("a gradient overlay's gradient goes in its snapshot; its end colours stay out", () => {

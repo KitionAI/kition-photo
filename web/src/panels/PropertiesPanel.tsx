@@ -319,12 +319,12 @@ function MaskSection({ layer }: { layer: PhotoLayer }) {
 function Blending({ layer }: { layer: PhotoLayer }) {
   const { run, phrase } = useKitEditor()
   const gestures = useGestures(`layer-${layer.id}`)
-  const set = (key: 'opacity' | 'fill') => (value: number, final: boolean) => void run('layer.setProps', { layer: layer.id, [key]: value / 100, coalesce: gestures.key(key, final) })
+  const set = (key: 'opacity' | 'fillOpacity') => (value: number, final: boolean) => void run('layer.setProps', { layer: layer.id, [key]: storedRatio(value), coalesce: gestures.key(key, final) })
   return (
     <div className="photo-props-fields">
       <EditingControls>
         <NumberField label={phrase('Opacity')} value={Math.round((layer.opacity ?? 1) * 100)} min={0} max={100} unit="%" track onChange={set('opacity')} testId="photo-props-opacity" uiId="control:properties.opacity" />
-        <NumberField label={phrase('Fill')} value={Math.round((layer.fill ?? 1) * 100)} min={0} max={100} unit="%" track onChange={set('fill')} testId="photo-props-fill" uiId="control:properties.fill" />
+        <NumberField label={phrase('Fill')} value={Math.round((layer.fill ?? 1) * 100)} min={0} max={100} unit="%" track onChange={set('fillOpacity')} testId="photo-props-fill" uiId="control:properties.fill" />
       </EditingControls>
     </div>
   )

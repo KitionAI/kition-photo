@@ -109,7 +109,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
         "locks": serde_json::to_value(l.locks).unwrap_or(Value::Null),
         "labelColor": l.label.id(),
         "opacity": l.opacity,
-        "fill": l.fill_opacity,
+        "fillOpacity": l.fill_opacity,
         "blend": kition_photo_doc::stored::to_value(&l.blend).unwrap_or(Value::Null),
         "clipped": l.clipped,
         "hasMask": l.mask.is_some(),

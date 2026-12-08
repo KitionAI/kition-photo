@@ -126,14 +126,14 @@ fn global_light_blending_options_scale_effects() {
     paint(&mut s, disc);
     s.execute("layer.layerStyle.globalLight", json!({"angle": 200, "altitude": 45})).unwrap();
     assert_eq!((doc(&s).global_light.angle, doc(&s).global_light.altitude), (-160.0, 45.0));
-    s.execute("layer.layerStyle.blendingOptions", json!({"blend": "Multiply", "opacity": 50, "fillOpacity": 25})).unwrap();
+    s.execute("layer.layerStyle.blendingOptions", json!({"blend": "Multiply", "opacity": 0.5, "fillOpacity": 0.25})).unwrap();
     let l = active(&s);
     assert_eq!((l.blend, l.opacity, l.fill_opacity), (BlendMode::Multiply, 0.5, 0.25));
     assert!(s.execute("layer.layerStyle.blendingOptions", json!({"blend": "nope"})).is_err());
     assert!(s.execute("layer.layerStyle.blendingOptions", json!({"blend": "Pass Through"})).is_err());
     assert!(!s.is_enabled("layer.layerStyle.scaleEffects"));
     s.execute("layer.layerStyle.dropShadow", json!({"distance": 10, "size": 4})).unwrap();
-    s.execute("layer.layerStyle.scaleEffects", json!({"scale": 200})).unwrap();
+    s.execute("layer.layerStyle.scaleEffects", json!({"scale": 2})).unwrap();
     match &active(&s).effects.items[0] {
         Effect::DropShadow(sh) => assert_eq!((sh.distance, sh.size), (20.0, 8.0)),
         e => panic!("{e:?}"),
@@ -166,7 +166,7 @@ fn blending_options_blend_if() {
         assert_eq!(ins["blendIf"][0], json!({"channel": 0, "thisLayer": [50, 50, 255, 255], "underlying": [0, 10, 245, 255]}));
         assert_eq!(ins["blendIf"][1]["channel"], 3);
         // Blending options without `blendIf` (the dialog's blend/opacity/fill) leave it alone.
-        s.execute("layer.layerStyle.blendingOptions", json!({"opacity": 90})).unwrap();
+        s.execute("layer.layerStyle.blendingOptions", json!({"opacity": 0.9})).unwrap();
         assert!(!active(&s).blend_if.is_default());
         // One undo step per call.
         s.execute("edit.undo", json!({})).unwrap();
