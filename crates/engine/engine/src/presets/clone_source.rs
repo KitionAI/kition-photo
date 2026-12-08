@@ -25,7 +25,7 @@ pub struct CloneSource {
     /// Sample point (document px) set by ⌥-click.
     pub source: Option<[f64; 2]>,
     /// Destination point paired with `source` (first aligned stroke after setting it).
-    pub anchor: Option<[f64; 2]>,
+    pub destination: Option<[f64; 2]>,
     /// Layer the source was set on (informational, like the panel's document/layer line).
     pub layer: Option<u64>,
     /// Horizontal and vertical scale as ratios (1 is 100%).
@@ -38,7 +38,7 @@ pub struct CloneSource {
 
 impl Default for CloneSource {
     fn default() -> Self {
-        CloneSource { source: None, anchor: None, layer: None, scale: [1.0, 1.0], rotation: 0.0, flip_h: false, flip_v: false }
+        CloneSource { source: None, destination: None, layer: None, scale: [1.0, 1.0], rotation: 0.0, flip_h: false, flip_v: false }
     }
 }
 
@@ -50,13 +50,13 @@ impl CloneSource {
             && !self.flip_h
             && !self.flip_v
     }
-    /// The panel's Offset X/Y: source − anchor (once a stroke paired them).
+    /// The panel's Offset X/Y: source − destination (once a stroke paired them).
     pub fn offset(&self) -> Option<[f64; 2]> {
-        Some([self.source?[0] - self.anchor?[0], self.source?[1] - self.anchor?[1]])
+        Some([self.source?[0] - self.destination?[0], self.source?[1] - self.destination?[1]])
     }
     fn to_json(&self, i: usize) -> Value {
         json!({
-            "index": i, "source": self.source, "anchor": self.anchor, "offset": self.offset(), "layer": self.layer,
+            "index": i, "source": self.source, "destination": self.destination.map(|[x, y]| json!({"x": x, "y": y})), "offset": self.offset(), "layer": self.layer,
             "scaleX": self.scale[0], "scaleY": self.scale[1], "rotation": self.rotation, "flipH": self.flip_h, "flipV": self.flip_v,
         })
     }
@@ -171,7 +171,7 @@ fn pt(p: &Value, k: &str) -> Option<(f64, f64)> {
 pub fn mapping(s: &mut Session, p: &Value, first: (f64, f64), cmd: &str) -> Result<Mapping> {
     let (m, anchor) = resolve(s, p, first, cmd)?;
     if let Some(a) = anchor {
-        s.presets.clone.active_mut().anchor = Some(a);
+        s.presets.clone.active_mut().destination = Some(a);
     }
     Ok(m)
 }
