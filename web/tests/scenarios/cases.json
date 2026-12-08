@@ -64,7 +64,7 @@
         },
         "expect": {
           "activeLayer": {
-            "kind": "Type",
+            "kind": "text",
             "name": "Title"
           },
           "document": {
@@ -457,7 +457,7 @@
         "command": "layer.setProps",
         "params": {
           "opacity": 0.5,
-          "blend": "Multiply"
+          "blend": "multiply"
         },
         "tolerance": {
           "opacity": 0.00392156862745098
@@ -465,7 +465,7 @@
         "expect": {
           "activeLayer": {
             "opacity": 0.5,
-            "blend": "Multiply"
+            "blend": "multiply"
           },
           "pixels": [
             {

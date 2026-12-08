@@ -905,14 +905,14 @@ fn describe(id: &str) -> &'static str {
             "Generates cloud noise and blends it with Difference over (active pixel layer, inside the selection if any); repeating it builds marble-like veins."
         }
         "image.reframe" => {
-            "Frame an embedded photo for a poster, preserving the subject. Choose layout automatically or set band, full-bleed or minimal. Returns the chosen layout and the subject and free rectangles in canvas pixels."
+            "Frame an embedded photo for a poster, preserving the subject. Choose layout automatically or set band, fullBleed or minimal. Returns the chosen layout and the subject and free rectangles in canvas pixels."
         }
         "image.splitLayers" => {
             "Split a flat picture layer (`layer`, else the active one) into an editable group: a hidden Original, sky, background and foreground masks over one completed plate, one masked layer per subject (box each with `subjects` rect, optional include/exclude points) and an overlay of small bright marks. Returns layer ids, names, roles, bounds and quality warnings."
         }
         "image.applyLook" => "Apply a named photographic grade as editable layers. The amount ranges from zero to one.",
         "text.posterLayout" => {
-            "Compose editable poster type in the band, full-bleed or minimal layout. Give a title on the first call. To enlarge the default title, set emphasis to 1.25. Set position to top-right to move a full-bleed title and its supporting copy into the safe upper-right quadrant. Omitted copy is retained."
+            "Compose editable poster type in the band, fullBleed or minimal layout. Give a title on the first call. To enlarge the default title, set emphasis to 1.25. Set position to topRight to move a fullBleed title and its supporting copy into the safe upper-right quadrant. Omitted copy is retained."
         }
         "file.closeAll" => "Closes every open document; unsaved changes are lost unless saved first.",
         "file.closeOthers" => "Closes every document except `document` (index from 0; default the active one).",

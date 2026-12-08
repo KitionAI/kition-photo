@@ -39,18 +39,18 @@ fn cover_thumbnail() -> Rgba8Image {
     let bytes = kition_photo_io::export(&source, "balloons.png", &Default::default()).unwrap().bytes;
     session.execute("file.new", json!({"width":960, "height":540})).unwrap();
     crate::file_cmds::place_bytes(&mut session, "balloons.png", bytes, None, &json!({"cover":true})).unwrap();
-    let first = session.execute("text.posterLayout", json!({"title":"晴空来信","subtitle":"沿着晨风去旅行","layout":"full-bleed"})).unwrap();
+    let first = session.execute("text.posterLayout", json!({"title":"晴空来信","subtitle":"沿着晨风去旅行","layout":"fullBleed"})).unwrap();
     let doc = reopen(&session.active().unwrap().doc);
     let title_id = child(&doc, "title").id;
     let mut revised = Session::new();
     revised.add_document(doc, None);
-    let moved = revised.execute("text.posterLayout", json!({"position":"top-right"})).unwrap();
-    assert_eq!(moved["position"], "top-right");
+    let moved = revised.execute("text.posterLayout", json!({"position":"topRight"})).unwrap();
+    assert_eq!(moved["position"], "topRight");
     assert_eq!(moved["group"], first["group"]);
     let doc = reopen(&revised.active().unwrap().doc);
     assert_eq!(child(&doc, "title").id, title_id);
     let frame = crate::poster_frame::areas(&doc).unwrap();
-    assert_eq!(frame.layout, "full-bleed");
+    assert_eq!(frame.layout, "fullBleed");
     let quadrant = safe_area(&doc).intersect(&Rect::new(480, 0, 960, 270));
     let mut backdrop = doc.clone();
     for (role, copy) in [("title", "晴空来信"), ("subtitle", "沿着晨风去旅行")] {
@@ -82,7 +82,7 @@ fn cover_thumbnail() -> Rgba8Image {
     assert!(extent.height() >= 16 && extent.width() >= 80 && strong >= 200, "thumbnail strokes: {extent:?}, {strong} pixels");
     let mut persistent = Session::new();
     persistent.add_document(doc, None);
-    assert_eq!(persistent.execute("text.posterLayout", json!({})).unwrap()["position"], "top-right");
+    assert_eq!(persistent.execute("text.posterLayout", json!({})).unwrap()["position"], "topRight");
     assert_eq!(persistent.execute("text.posterLayout", json!({"position":"auto"})).unwrap()["position"], "auto");
     pixels.to_rgba8()
 }
@@ -114,14 +114,14 @@ fn top_right_preserves_the_gap_between_subjects_and_explains_a_blocked_quadrant(
     let doc = balloon_scene();
     let left = Rect::new(400, 0, 510, 300);
     let right = Rect::new(850, 0, 960, 300);
-    let mut frame = Frame { layout: "full-bleed", subjects: vec![left, right], subject: left.union(&right), free: Rect::EMPTY, tagline: None };
-    let p = Poster::read(&doc, &json!({"title":"Flight","position":"top-right"})).unwrap();
+    let mut frame = Frame { layout: "fullBleed", subjects: vec![left, right], subject: left.union(&right), free: Rect::EMPTY, tagline: None };
+    let p = Poster::read(&doc, &json!({"title":"Flight","position":"topRight"})).unwrap();
     let rows = p.place(&doc, &frame).unwrap();
     assert!(Rect::new(left.x1 + 22, 33, right.x0 - 22, 270).contains_rect(&rows[0].ink));
     frame.subjects = vec![frame.subject];
     let err = p.place(&doc, &frame).err().unwrap().to_string();
-    assert!(err.contains("top-right") && err.contains("subject clearance"));
-    for args in [json!({"position":"nearby"}), json!({"position":25}), json!({"layout":"band","position":"top-right"})] {
+    assert!(err.contains("topRight") && err.contains("subject clearance"));
+    for args in [json!({"position":"nearby"}), json!({"position":25}), json!({"layout":"band","position":"topRight"})] {
         assert!(settings(None, &args).is_err());
     }
 }

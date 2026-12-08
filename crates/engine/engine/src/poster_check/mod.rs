@@ -81,7 +81,7 @@ fn reflow(d: Diagnostic) -> Diagnostic {
 // Intentional full-bleed/minimal framing is recorded on the photo. Older posters
 // have no preference. A severe cover crop is independent of absolute pixel enlargement.
 fn crop(layer: &Layer, obj: &ObjectLayer, canvas: Rect, found: &mut Found) {
-    if layer.psd_blocks.iter().any(|(k, data)| k == b"kFrm" && matches!(data.strip_suffix(&[0]).unwrap_or(data), b"full-bleed" | b"minimal")) {
+    if layer.psd_blocks.iter().any(|(k, data)| k == b"kFrm" && matches!(data.strip_suffix(&[0]).unwrap_or(data), b"fullBleed" | b"minimal")) {
         return;
     }
     let Some(ink) = &obj.cache else { return };

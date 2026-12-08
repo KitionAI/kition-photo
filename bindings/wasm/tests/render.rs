@@ -91,7 +91,7 @@ fn the_bytes_do_not_depend_on_the_thread_pool() {
         json!({ "points": [[10, 10, 1], [1290, 880, 1], [40, 870, 0.5]], "size": 90, "hardness": 0.2, "color": {"rgb": "#3366cc"} }),
     )
     .unwrap();
-    doc.execute("layer.setProps", json!({ "blend": "Multiply", "opacity": 0.7 })).unwrap();
+    doc.execute("layer.setProps", json!({ "blend": "multiply", "opacity": 0.7 })).unwrap();
     let mut answers = Vec::new();
     for threads in [1, 3, 8] {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();

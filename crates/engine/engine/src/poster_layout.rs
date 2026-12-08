@@ -25,7 +25,7 @@ enum Style {
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "camelCase")]
 enum Position {
     #[default]
     Auto,
@@ -92,19 +92,19 @@ fn settings(group: Option<&Layer>, params: &Value) -> Result<(Settings, f32)> {
     if let Some(value) = params.get("layout") {
         settings.layout = match value.as_str() {
             Some("auto") => None,
-            Some(layout @ ("band" | "full-bleed" | "minimal")) => Some(layout.to_owned()),
-            _ => return Err(bad("layout must be auto, band, full-bleed or minimal")),
+            Some(layout @ ("band" | "fullBleed" | "minimal")) => Some(layout.to_owned()),
+            _ => return Err(bad("layout must be auto, band, fullBleed or minimal")),
         };
     }
     if let Some(value) = params.get("position") {
-        settings.position = serde_json::from_value(value.clone()).map_err(|_| bad("position must be auto or top-right"))?;
+        settings.position = serde_json::from_value(value.clone()).map_err(|_| bad("position must be auto or topRight"))?;
         if settings.position == Position::TopRight {
             if matches!(params.get("layout").and_then(Value::as_str), Some("band" | "minimal")) {
-                return Err(bad("top-right placement requires the full-bleed layout"));
+                return Err(bad("topRight placement requires the fullBleed layout"));
             }
-            settings.layout = Some("full-bleed".into());
+            settings.layout = Some("fullBleed".into());
         }
-    } else if params.get("layout").is_some() && settings.layout.as_deref() != Some("full-bleed") {
+    } else if params.get("layout").is_some() && settings.layout.as_deref() != Some("fullBleed") {
         settings.position = Position::Auto;
     }
     Ok((settings, prior_emphasis))
@@ -273,7 +273,7 @@ fn apply(doc: &mut Document, settings: &Settings, layout: &str, subject: Rect, m
     if let Some(i) = index {
         backdrop.layers.truncate(i);
     }
-    let palette = palette::choose(&backdrop, &rows, layout == "full-bleed" && doc.size.width > doc.size.height);
+    let palette = palette::choose(&backdrop, &rows, layout == "fullBleed" && doc.size.width > doc.size.height);
     let scrim = palette.scrim(doc, subject, &rows);
     for row in &mut rows {
         row.text.runs[0].style.color = palette.ink(row.role.key);
@@ -325,7 +325,7 @@ pub(crate) fn layout(s: &mut Session, p: &Value) -> Result<Value> {
         let mut frame = crate::poster_frame::prepare(doc, requested)?;
         let rows = match poster.place(doc, &frame) {
             Ok(rows) => rows,
-            Err(_) if matches!(requested, None | Some("auto")) && frame.layout == "full-bleed" => {
+            Err(_) if matches!(requested, None | Some("auto")) && frame.layout == "fullBleed" => {
                 frame = crate::poster_frame::prepare(doc, Some("band"))?;
                 poster.place(doc, &frame)?
             }

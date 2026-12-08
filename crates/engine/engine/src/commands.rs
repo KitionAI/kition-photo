@@ -231,10 +231,10 @@ pub(crate) fn layer_param(s: &Session, p: &Value) -> Result<LayerId> {
         None => s.active().and_then(|d| d.active_layer).ok_or(EngineError::Other("no active layer".into())),
     }
 }
+/// A blend mode by its word (`"multiply"`, `"linearDodge"`, `"passThrough"`); no label or other
+/// spelling.
 pub fn blend_from_str(s: &str) -> Option<BlendMode> {
-    let norm = |x: &str| x.to_ascii_lowercase().replace([' ', '_', '-', '(', ')'], "");
-    let want = norm(s);
-    std::iter::once(BlendMode::PassThrough).chain(BlendMode::LAYER_MODES).find(|m| norm(m.label()) == want || norm(&format!("{m:?}")) == want)
+    BlendMode::from_word(s)
 }
 
 /// The active selection as the mask of a layer being created, or None without a selection.
@@ -614,7 +614,7 @@ fn build() -> Vec<CommandSpec> {
             "Layer Properties",
             [],
             None,
-            r##"{"layer":id?,"name":str?,"hidden":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"Multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparency","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
+            r##"{"layer":id?,"name":str?,"hidden":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparency","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
             has_layer,
             |s, p| {
                 let id = layer_param(s, p)?;
@@ -1175,7 +1175,7 @@ fn build() -> Vec<CommandSpec> {
         "Compose Poster Typography",
         [],
         None,
-        r#"{"title":str?,"subtitle":str?,"tagline":str?,"credits":str?,"date":str?,"style":str?,"emphasis":number?,"layout":"band|full-bleed|minimal"?,"position":"auto|top-right"?}"#,
+        r#"{"title":str?,"subtitle":str?,"tagline":str?,"credits":str?,"date":str?,"style":str?,"emphasis":number?,"layout":"band|fullBleed|minimal"?,"position":"auto|topRight"?}"#,
         has_doc,
         crate::poster_layout::layout
     ));
@@ -1184,7 +1184,7 @@ fn build() -> Vec<CommandSpec> {
         "Reframe Photo",
         [],
         None,
-        r#"{"layer":id?,"aspect":str?,"layout":"band|full-bleed|minimal"?}"#,
+        r#"{"layer":id?,"aspect":str?,"layout":"band|fullBleed|minimal"?}"#,
         has_doc,
         crate::poster_frame::reframe
     ));

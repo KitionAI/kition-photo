@@ -108,7 +108,7 @@ async fn timings(name: &str, bytes: &[u8], what: &str) {
     let f = Fixture::from_bytes(name, bytes, CallOptions::default());
     let (details, _) = f.inspect().await;
     let layers = layers_of(&details);
-    let pixel: Vec<&Value> = layers.iter().filter(|layer| layer["kind"] == "Pixel").collect();
+    let pixel: Vec<&Value> = layers.iter().filter(|layer| layer["kind"] == "raster").collect();
     let target = pixel.first().map_or_else(|| layers[0]["id"].as_u64().unwrap(), |layer| layer["id"].as_u64().unwrap());
     let other = layers.iter().map(|layer| layer["id"].as_u64().unwrap()).find(|id| *id != target).unwrap();
     let step = json!({ "command": "layer.setProps", "params": { "layer": target, "opacity": 0.5 } });

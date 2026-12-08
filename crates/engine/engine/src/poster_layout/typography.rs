@@ -259,7 +259,7 @@ pub(super) fn place(doc: &Document, poster: &Poster, layout: &str, areas: &[Rect
         dpi: doc.resolution_dpi,
         edge: doc.size.width.min(doc.size.height) as f32,
         align,
-        cover: layout == "full-bleed" && doc.size.width > doc.size.height,
+        cover: layout == "fullBleed" && doc.size.width > doc.size.height,
         minimal: layout == "minimal",
         band_height: (layout == "band").then_some(doc.bounds().y1),
     };

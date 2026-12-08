@@ -218,7 +218,7 @@ fn fade(s: &mut Session, p: &Value) -> Result<Value> {
         surf.prune();
         Ok(())
     })?;
-    Ok(json!({"faded": src.label, "opacity": kition_photo_color::short(opacity), "mode": mode.label()}))
+    Ok(json!({"faded": src.label, "opacity": kition_photo_color::short(opacity), "mode": mode.word()}))
 }
 
 // ------------------------------------------------------------------ Purge

@@ -1381,7 +1381,7 @@ mod tests {
         assert_eq!(damage(&s), Some(Rect::new(10, 7, 25, 20)), "where the layer was and is");
         s.execute("layer.setProps", json!({"layer": a.0, "hidden": true})).unwrap();
         assert_eq!(damage(&s), Some(Rect::new(15, 7, 25, 17)));
-        s.execute("layer.setProps", json!({"layer": a.0, "opacity": 0.5, "blend": "Multiply"})).unwrap();
+        s.execute("layer.setProps", json!({"layer": a.0, "opacity": 0.5, "blend": "multiply"})).unwrap();
         assert_eq!(damage(&s), Some(Rect::new(15, 7, 25, 17)));
         // Clipping changes reach the layers around: everything.
         s.execute("layer.setProps", json!({"layer": a.0, "clipped": true})).unwrap();

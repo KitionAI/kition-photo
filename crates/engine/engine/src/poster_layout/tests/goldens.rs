@@ -59,7 +59,7 @@ fn coastal_session(template: &str) -> Session {
 
 const REFERENCES: [(&str, &str); 3] = [
     ("band", "coastal-band.COMPOSITE.KITION.png"),
-    ("full-bleed", "coastal.COMPOSITE.KITION.png"),
+    ("fullBleed", "coastal.COMPOSITE.KITION.png"),
     ("minimal", "coastal-minimal.COMPOSITE.KITION.png"),
 ];
 

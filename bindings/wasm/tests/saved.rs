@@ -67,7 +67,7 @@ fn steps() -> Vec<(&'static str, Value)> {
         ("layer.new.layer", json!({ "name": "Ink" })),
         ("paint.stroke", json!({ "points": [[10, 10, 1], [300, 200, 0.6]], "size": 12, "color": {"rgb": "#336699"} })),
         ("edit.fill", json!({ "color": {"rgb": "#ff8800"} })),
-        ("layer.setProps", json!({ "opacity": 0.37, "blend": "Multiply", "name": "Renamed" })),
+        ("layer.setProps", json!({ "opacity": 0.37, "blend": "multiply", "name": "Renamed" })),
         ("layer.translate", json!({ "dx": 7, "dy": -3 })),
         ("filter.blur.gaussianBlur", json!({ "radius": 2.5 })),
         ("image.adjustments.levels", json!({ "gamma": 1.3 })),

@@ -69,7 +69,7 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
     // The photograph's blue subject starts at (40, 40). Put lettering above it or inside it.
     for (name, y, color) in [("check-text-subject-gap.psd", 30, "#000000"), ("check-text-over-subject.psd", 85, "#ffffff")] {
         let mut s = image()?;
-        run(&mut s, "text.posterLayout", json!({"title":"Sky","layout":"full-bleed"}))?;
+        run(&mut s, "text.posterLayout", json!({"title":"Sky","layout":"fullBleed"}))?;
         run(&mut s, "text.add", json!({"text":"Title","x":50,"y":y,"size":18,"color":{"rgb": color}}))?;
         out.push((name, s));
     }

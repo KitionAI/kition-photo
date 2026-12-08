@@ -26,8 +26,8 @@ fn scene(striped: bool) -> Document {
 
 fn compose(doc: &mut Document, p: &Value, subject: Rect, free: Rect) -> Result<Value> {
     let poster = Poster::read(doc, p)?;
-    let rows = poster.place(doc, &Frame { layout: "full-bleed", subject, subjects: vec![subject], free, tagline: None })?;
-    apply(doc, &poster.settings, "full-bleed", subject, rows)
+    let rows = poster.place(doc, &Frame { layout: "fullBleed", subject, subjects: vec![subject], free, tagline: None })?;
+    apply(doc, &poster.settings, "fullBleed", subject, rows)
 }
 
 fn group(doc: &Document) -> &Layer {

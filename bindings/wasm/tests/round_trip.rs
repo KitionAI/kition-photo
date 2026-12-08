@@ -47,7 +47,7 @@ fn lasting(doc: &mut PhotoDocument) -> Value {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|layer| layer["kind"] == "Type")
+        .filter(|layer| layer["kind"] == "text")
         .map(|layer| run(doc, "text.info", json!({ "layer": layer["id"] })))
         .collect();
     let mut types = Value::Array(types);
@@ -143,7 +143,7 @@ fn layers_survive_save_and_reopen() {
     run(&mut doc, "layer.new.layer", json!({ "name": "Ink" }));
     let ink = active(&doc);
     run(&mut doc, "paint.stroke", json!({ "points": [[4, 4, 1], [40, 30, 1]], "size": 6, "color": {"rgb": "#ff0000"} }));
-    run(&mut doc, "layer.setProps", json!({ "layer": ink, "opacity": 0.6, "blend": "Multiply", "name": "Ink line" }));
+    run(&mut doc, "layer.setProps", json!({ "layer": ink, "opacity": 0.6, "blend": "multiply", "name": "Ink line" }));
     run(&mut doc, "layer.setLabelColor", json!({ "layer": ink, "color": "red" }));
     run(&mut doc, "layer.duplicate", json!({ "layer": ink }));
     let copy = active(&doc);
@@ -199,7 +199,7 @@ fn type_layers_survive_save_and_reopen() {
     let title = active(&doc);
     let info = run(&mut doc, "text.info", json!({ "layer": title }));
     assert!(info.to_string().contains("Kition 中文 ✓"), "{info}");
-    assert_eq!(layer(&inspect(&doc), "Title")["kind"], "Type");
+    assert_eq!(layer(&inspect(&doc), "Title")["kind"], "text");
     assert_round_trip(&mut doc);
 }
 
@@ -223,7 +223,7 @@ fn smart_objects_and_fill_layers_survive_save_and_reopen() {
     let fill = active(&doc);
     run(&mut doc, "layer.setProps", json!({ "layer": fill, "opacity": 0.4 }));
     let state = inspect(&doc);
-    assert_eq!(layer(&state, "Art")["kind"], "Object", "{state}");
+    assert_eq!(layer(&state, "Art")["kind"], "smart", "{state}");
     assert_round_trip(&mut doc);
     // The object layer's contents survive: converted back to layers, the reopened file gives the
     // same layers and picture as the document it was saved from.

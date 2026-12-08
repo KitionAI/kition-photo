@@ -104,7 +104,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
     let mut v = json!({
         "id": l.id.0,
         "name": l.name,
-        "kind": l.content.kind_name(),
+        "kind": l.content.kind_word(),
         "hidden": !l.visible,
         "locks": serde_json::to_value(l.locks).unwrap_or(Value::Null),
         "labelColor": l.label.id(),
@@ -199,7 +199,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
     if !l.effects.items.is_empty() {
         v["effects"] = json!({
             "enabled": l.effects.enabled,
-            "items": l.effects.items.iter().map(|e| json!({"kind": e.label(), "key": crate::layer_style::kind_of(e), "enabled": e.enabled()})).collect::<Vec<_>>(),
+            "items": l.effects.items.iter().map(|e| json!({"kind": crate::layer_style::kind_of(e), "enabled": e.enabled()})).collect::<Vec<_>>(),
         });
     }
     // Video layer (Layer › Video Layers): the frame stack behind the displayed content.

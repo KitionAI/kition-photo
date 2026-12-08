@@ -80,9 +80,9 @@ fn agent_completes_ten_scripted_tasks() {
     run(&mut c, "layer.layerStyle.dropShadow", json!({"distance": 4, "size": 3}));
     let doc = inspect(&mut c);
     let t = top_layer(&doc);
-    assert_eq!(t["kind"], "Type", "task 1: {t}");
+    assert_eq!(t["kind"], "text", "task 1: {t}");
     assert_eq!(t["text"]["text"], "Hello", "task 1: {t}");
-    assert_eq!(t["effects"]["items"][0]["kind"], "Drop Shadow", "task 1: {t}");
+    assert_eq!(t["effects"]["items"][0]["kind"], "dropShadow", "task 1: {t}");
     let out = dir.join("card.png");
     tool(&mut c, "doc.save", json!({"path": "card.png"}));
     let card = kition_photo_codecs::decode(&std::fs::read(&out).unwrap()).unwrap();
@@ -98,7 +98,7 @@ fn agent_completes_ten_scripted_tasks() {
     assert!(after[1] > before[1] + 0.05, "task 2: curves should brighten green {before:?} -> {after:?}");
     let doc = inspect(&mut c);
     let kinds: Vec<&str> = doc["layers"].as_array().unwrap().iter().filter_map(|l| l["kind"].as_str()).collect();
-    assert_eq!(kinds, ["Adjustment", "Adjustment", "Pixel"], "task 2");
+    assert_eq!(kinds, ["adjustment", "adjustment", "raster"], "task 2");
 
     // 3. Undo/redo: remove both adjustments, restore one.
     run(&mut c, "edit.undo", json!({}));

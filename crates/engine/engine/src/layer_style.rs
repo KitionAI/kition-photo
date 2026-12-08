@@ -58,28 +58,28 @@ fn gradient(p: &Value) -> Gradient {
 pub fn effect_defaults(kind: &str) -> Value {
     match kind {
         "dropShadow" => {
-            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 0.75, "angle": -120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "Linear", "noise": 0, "knocksOut": true})
+            json!({"blend": "multiply", "color": {"rgb": "#000000"}, "opacity": 0.75, "angle": -120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "linear", "noise": 0, "knocksOut": true})
         }
         "innerShadow" => {
-            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 0.75, "angle": -120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
+            json!({"blend": "multiply", "color": {"rgb": "#000000"}, "opacity": 0.75, "angle": -120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "linear", "noise": 0})
         }
         "outerGlow" => {
-            json!({"blend": "Screen", "opacity": 0.75, "color": {"rgb": "#FFFFBE"}, "spread": 0, "size": 5, "range": 0.5, "contour": "Linear", "noise": 0})
+            json!({"blend": "screen", "opacity": 0.75, "color": {"rgb": "#FFFFBE"}, "spread": 0, "size": 5, "range": 0.5, "contour": "linear", "noise": 0})
         }
         "innerGlow" => {
-            json!({"blend": "Screen", "opacity": 0.75, "color": {"rgb": "#FFFFBE"}, "source": "edge", "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
+            json!({"blend": "screen", "opacity": 0.75, "color": {"rgb": "#FFFFBE"}, "source": "edge", "choke": 0, "size": 5, "contour": "linear", "noise": 0})
         }
-        "stroke" => json!({"size": 3, "position": "outside", "blend": "Normal", "opacity": 1, "color": {"rgb": "#000000"}}),
-        "colorOverlay" => json!({"blend": "Normal", "color": {"rgb": "#FF0000"}, "opacity": 1}),
+        "stroke" => json!({"size": 3, "position": "outside", "blend": "normal", "opacity": 1, "color": {"rgb": "#000000"}}),
+        "colorOverlay" => json!({"blend": "normal", "color": {"rgb": "#FF0000"}, "opacity": 1}),
         "gradientOverlay" => {
-            json!({"blend": "Normal", "opacity": 1, "from": {"rgb": "#000000"}, "to": {"rgb": "#FFFFFF"}, "reverse": false, "style": "linear", "angle": -90, "scale": 1})
+            json!({"blend": "normal", "opacity": 1, "from": {"rgb": "#000000"}, "to": {"rgb": "#FFFFFF"}, "reverse": false, "style": "linear", "angle": -90, "scale": 1})
         }
-        "patternOverlay" => json!({"blend": "Normal", "opacity": 1, "pattern": "", "angle": 0, "scale": 1, "link": true}),
+        "patternOverlay" => json!({"blend": "normal", "opacity": 1, "pattern": "", "angle": 0, "scale": 1, "link": true}),
         "bevelEmboss" => {
             json!({"style": "inner", "depth": 1, "direction": "up", "size": 5, "soften": 0, "angle": -120, "useGlobalLight": true, "altitude": 30})
         }
         "satin" => {
-            json!({"blend": "Multiply", "color": {"rgb": "#000000"}, "opacity": 0.5, "angle": -19, "distance": 11, "size": 14, "invert": true})
+            json!({"blend": "multiply", "color": {"rgb": "#000000"}, "opacity": 0.5, "angle": -19, "distance": 11, "size": 14, "invert": true})
         }
         _ => json!({}),
     }
@@ -88,18 +88,18 @@ pub fn effect_defaults(kind: &str) -> Value {
 /// Built-in contour presets (our own transfer curves; imported PSD contours keep
 /// their own points). Points are (input, output) in 0..=1, sorted by input.
 pub const CONTOURS: &[(&str, &[(f32, f32)])] = &[
-    ("Linear", &[(0.0, 0.0), (1.0, 1.0)]),
-    ("Cone", &[(0.0, 0.0), (0.5, 1.0), (1.0, 1.0)]),
-    ("Cone (Inverted)", &[(0.0, 1.0), (0.5, 0.0), (1.0, 0.0)]),
-    ("Domed", &[(0.0, 0.0), (0.25, 1.0), (0.75, 1.0), (1.0, 0.0)]),
-    ("Domed (Inverted)", &[(0.0, 1.0), (0.25, 0.0), (0.75, 0.0), (1.0, 1.0)]),
-    ("Diagonal (Descending)", &[(0.0, 1.0), (1.0, 0.0)]),
+    ("linear", &[(0.0, 0.0), (1.0, 1.0)]),
+    ("cone", &[(0.0, 0.0), (0.5, 1.0), (1.0, 1.0)]),
+    ("coneInverted", &[(0.0, 1.0), (0.5, 0.0), (1.0, 0.0)]),
+    ("domed", &[(0.0, 0.0), (0.25, 1.0), (0.75, 1.0), (1.0, 0.0)]),
+    ("domedInverted", &[(0.0, 1.0), (0.25, 0.0), (0.75, 0.0), (1.0, 1.0)]),
+    ("diagonalDescending", &[(0.0, 1.0), (1.0, 0.0)]),
 ];
 
-/// The built-in contour called `name` (`Linear` is the identity); `None` for
+/// The built-in contour named by the word `name` (`linear` is the identity); `None` for
 /// names we don't ship, so imported contours are carried rather than clobbered.
 pub fn builtin_contour(name: &str) -> Option<Contour> {
-    if name.eq_ignore_ascii_case("Linear") {
+    if name == "linear" {
         return Some(Contour::Linear);
     }
     CONTOURS.iter().skip(1).find(|(n, _)| *n == name).map(|(n, pts)| Contour::Custom {
@@ -108,10 +108,10 @@ pub fn builtin_contour(name: &str) -> Option<Contour> {
     })
 }
 
-/// The param naming a contour (`"Linear"` or a preset/custom contour's name).
+/// The param naming a contour (`"linear"`, a built-in's word, or an imported contour's name).
 pub fn contour_param(c: &Contour) -> Value {
     match c {
-        Contour::Linear => json!("Linear"),
+        Contour::Linear => json!("linear"),
         Contour::Custom { name, .. } => json!(name),
     }
 }
@@ -425,7 +425,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             }
             if let Some(x) = b_of(p, "contour") {
                 bv.contour = x.then(|| kition_photo_doc::BevelContour {
-                    contour: builtin_contour(p.get("contourName").and_then(Value::as_str).unwrap_or("Linear")).unwrap_or(Contour::Linear),
+                    contour: builtin_contour(p.get("contourName").and_then(Value::as_str).unwrap_or("linear")).unwrap_or(Contour::Linear),
                     range: f(p, "contourRange", 0.5).clamp(0.01, 1.0),
                     anti_alias: false,
                 });
@@ -813,7 +813,7 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "dropShadow",
             "Drop Shadow…",
-            r##"{"color":object,"opacity":0..1=0.75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..1,"size":px=5,"contour":"Linear|Cone|Cone (Inverted)|Domed|Domed (Inverted)|Diagonal (Descending)"="Linear","noise":0..1,"knocksOut":bool,"add":bool,"layer":id}"##
+            r##"{"color":object,"opacity":0..1=0.75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..1,"size":px=5,"contour":"linear|cone|coneInverted|domed|domedInverted|diagonalDescending"="linear","noise":0..1,"knocksOut":bool,"add":bool,"layer":id}"##
         ),
         style_cmd!(
             "innerShadow",
@@ -1171,11 +1171,11 @@ mod tests {
         let Effect::DropShadow(_) = &before[0] else { panic!("{before:?}") };
         let fx0 = snapshot(&before[0]);
         // Unknown contour names are carried, not clobbered to Linear.
-        s.execute("layer.layerStyle.replace", json!({"effects": [{"kind": "dropShadow", "fx": fx0, "params": {"contour": "Cone", "noise": 0.3}}]}))
+        s.execute("layer.layerStyle.replace", json!({"effects": [{"kind": "dropShadow", "fx": fx0, "params": {"contour": "cone", "noise": 0.3}}]}))
             .unwrap();
         let fx = effects(&s);
         let Effect::DropShadow(sh) = &fx[0] else { panic!("{fx:?}") };
-        assert_eq!(sh.contour, builtin_contour("Cone").unwrap(), "known preset applies");
+        assert_eq!(sh.contour, builtin_contour("cone").unwrap(), "known preset applies");
         assert!((sh.noise - 0.3).abs() < 1e-6, "noise as a ratio");
         // An imported contour with an unknown name survives the same round trip.
         let imported = Contour::Custom {
@@ -1194,7 +1194,7 @@ mod tests {
         assert_eq!(after.contour, imported);
         // Linear applies by name.
         let mut back = carried;
-        overlay_effect(&mut back, &json!({"contour": "Linear"}));
+        overlay_effect(&mut back, &json!({"contour": "linear"}));
         let Effect::DropShadow(lin) = &back else { panic!() };
         assert_eq!(lin.contour, Contour::Linear);
     }
@@ -1208,7 +1208,7 @@ mod tests {
         assert_eq!(r["params"]["size"], json!(3));
         s.execute(
             "layer.layerStyle.makeDefault",
-            json!({"kind": "stroke", "params": {"size": 9, "position": "inside", "blend": "Normal", "opacity": 1, "color": {"rgb": "#000000"}}}),
+            json!({"kind": "stroke", "params": {"size": 9, "position": "inside", "blend": "normal", "opacity": 1, "color": {"rgb": "#000000"}}}),
         )
         .unwrap();
         let r = s.execute("layer.layerStyle.defaultFor", json!({"kind": "stroke"})).unwrap();

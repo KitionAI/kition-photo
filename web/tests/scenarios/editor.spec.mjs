@@ -240,10 +240,10 @@ test('UI05 / SC01, SC06: compose a poster with Chinese editable text', async ({ 
     await cdp.send('Input.insertText', { text: '极光' })
   } else await field.fill('极光')
   await field.press('Enter')
-  await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+  await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
   expect(await e.run('text.info')).toMatchObject({ text: '极光' })
   await e.reopen()
-  const typeLayer = (await e.state()).layers.find((item) => item.kind === 'Type')
+  const typeLayer = (await e.state()).layers.find((item) => item.kind === 'text')
   await e.kit.getByTestId(`photo-layer-${typeLayer.id}`).click()
   expect(await e.run('text.info')).toMatchObject({ text: '极光' })
 })
@@ -307,10 +307,10 @@ for (const [key, isComposing, keyCode] of [['Enter', true, 13], ['Escape', true,
     // WebKit's legacy 229 signal when compositionend precedes the confirming keydown.
     await field.dispatchEvent('keydown', { key, isComposing, keyCode, bubbles: true })
     await expect(field).toBeVisible()
-    expect((await e.state()).layers.filter((item) => item.kind === 'Type')).toHaveLength(0)
+    expect((await e.state()).layers.filter((item) => item.kind === 'text')).toHaveLength(0)
     await field.fill('极光')
     await field.press('Enter')
-    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
     expect(await e.run('text.info')).toMatchObject({ text: '极光' })
     await e.reopen()
   })
@@ -345,11 +345,11 @@ for (const commit of ['Enter', 'toolbar']) {
     await field.fill('Undo this title')
     if (commit === 'Enter') await field.press('Enter')
     else await e.kit.getByTestId('photo-option-commit').click()
-    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
     await e.undo()
-    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(0)
+    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(0)
     await e.redo()
-    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
     await e.reopen()
   })
 }
@@ -361,7 +361,7 @@ test('UI11: clicking another field commits text without stealing its focus', asy
   await e.kit.getByTestId('photo-text-field').fill('Keep the focus')
   const zoom = e.kit.getByTestId('kit-zoom')
   await zoom.click()
-  await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+  await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
   await expect(zoom).toBeFocused()
   await zoom.fill('75')
   await zoom.press('Enter')
@@ -381,7 +381,7 @@ test('UI12: cancelling text discards the draft and keeps tool shortcuts availabl
   await e.page.keyboard.press('b')
   await expect(e.kit.getByTestId('photo-tool-Brush')).toHaveAttribute('aria-pressed', 'true')
   expect((await e.state()).revision).toBe(before.revision)
-  expect((await e.state()).layers.filter((item) => item.kind === 'Type')).toHaveLength(0)
+  expect((await e.state()).layers.filter((item) => item.kind === 'text')).toHaveLength(0)
 })
 
 test('UI13: thick shape strokes repaint beyond the dragged rectangle', async ({ editor: e }) => {
@@ -924,7 +924,7 @@ for (const commit of ['Enter', 'toolbar']) {
       await surface.evaluate(() => window.textGate.release())
       expect(held.requests, 'Committing or moving focus must not create duplicate text').toBe(1)
       if (nextAction === 'undo') expect(held.reachable, 'Editor shortcuts must be reachable before the worker replies').toBe(true)
-      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
       if (nextAction === 'edit another field') {
         await expect(zoom).toBeFocused()
         await zoom.fill('75')
@@ -932,10 +932,10 @@ for (const commit of ['Enter', 'toolbar']) {
         await expect(zoom).toHaveValue('75%')
         await e.menu('edit.undo')
       } else await e.undo()
-      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(0)
+      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(0)
       if (nextAction === 'edit another field') await e.menu('edit.redo')
       else await e.redo()
-      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
       expect(await e.run('text.info')).toMatchObject({ text: 'One pending title' })
       await e.reopen()
     })
@@ -967,7 +967,7 @@ for (const tool of ['Type', 'VerticalType']) {
         expect((await e.state()).revision).toBe(before.revision)
         expect(structure(await e.state())).toEqual(structure(before))
       } else {
-        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
         const verify = async () => {
           const info = await e.run('text.info')
           expect(info).toMatchObject({ text: 'Keep this draft', orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
@@ -978,12 +978,12 @@ for (const tool of ['Type', 'VerticalType']) {
         expect(text.transform).toEqual([1, 0, 0, 1, 24, 50])
         // Only one history step: changing draft options and finishing must not duplicate text.
         await e.undo()
-        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(0)
+        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(0)
         await e.redo()
-        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
         expect((await verify()).transform).toEqual(text.transform)
         await e.reopen()
-        await e.kit.getByTestId(`photo-layer-${(await e.state()).layers.find((item) => item.kind === 'Type').id}`).click()
+        await e.kit.getByTestId(`photo-layer-${(await e.state()).layers.find((item) => item.kind === 'text').id}`).click()
         expect((await verify()).transform).toEqual(text.transform)
       }
       // A fresh draft must start empty and cancelling it must not alter the committed document.
@@ -1035,7 +1035,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await size.fill('42')
       await size.press('Enter')
     } finally { await surface.evaluate(() => window.optionsGate.release()) }
-    const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+    const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
     await expect.poll(async () => (await texts()).length).toBe(2)
     expect(await e.run('text.info', { layer: originalId }), 'Editing options while text is pending must not mutate the older title').toEqual(original)
     const pendingId = (await texts()).find((item) => item.id !== originalId).id
@@ -1057,7 +1057,7 @@ for (const tool of ['Type', 'VerticalType']) {
     const bytes = await e.saved()
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
     try {
-      const infos = engineInspect(saved).layers.filter((item) => item.kind === 'Type').map((item) => engineExecute(saved, 'text.info', { layer: item.id }))
+      const infos = engineInspect(saved).layers.filter((item) => item.kind === 'text').map((item) => engineExecute(saved, 'text.info', { layer: item.id }))
       expect(infos).toHaveLength(3)
       expect(infos.find((item) => item.text === 'Existing title').runs).toEqual(original.runs)
       expect(infos.find((item) => item.text === 'Pending title')).toMatchObject(content)
@@ -1106,7 +1106,7 @@ for (const cancel of ['Escape', 'toolbar']) {
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
-        const titles = engineInspect(saved).layers.filter((item) => item.kind === 'Type').map((item) => engineExecute(saved, 'text.info', { layer: item.id }).text).sort()
+        const titles = engineInspect(saved).layers.filter((item) => item.kind === 'text').map((item) => engineExecute(saved, 'text.info', { layer: item.id }).text).sort()
         expect(titles).toEqual([...expected].sort())
       } finally { saved.free() }
       return bytes
@@ -1120,9 +1120,9 @@ for (const cancel of ['Escape', 'toolbar']) {
     await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
     const bytes = await checkStored(['Keep this title', 'Save after cancellation'])
     await e.undo()
-    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
     await e.redo()
-    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(2)
+    await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(2)
     await e.reopen('Scenario.psd', bytes)
   })
 }
@@ -1136,7 +1136,7 @@ for (const history of ['undo', 'redo']) {
       const field = e.kit.getByTestId('photo-text-field')
       await field.fill('History title')
       await field.press('Enter')
-      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await expect.poll(async () => (await texts()).length).toBe(1)
       if (history === 'redo') {
         await e.undo()
@@ -1191,13 +1191,13 @@ for (const history of ['undo', 'redo']) {
         await e.page.evaluate(() => window.historyHostGate.release())
       }
       const first = sdk.PhotoDocument.open('Scenario.psd', Buffer.from(await e.page.evaluate(() => window.historyHostGate.first)))
-      try { expect(engineInspect(first).layers.filter((item) => item.kind === 'Type')).toHaveLength(history === 'undo' ? 1 : 0) } finally { first.free() }
+      try { expect(engineInspect(first).layers.filter((item) => item.kind === 'text')).toHaveLength(history === 'undo' ? 1 : 0) } finally { first.free() }
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version), { message: 'Save must include history already requested, even before its revision arrives' }).toBe(version + 2)
       await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
-        const titles = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+        const titles = engineInspect(saved).layers.filter((item) => item.kind === 'text')
         expect(titles).toHaveLength(history === 'undo' ? 0 : 1)
         if (titles.length) expect(engineExecute(saved, 'text.info', { layer: titles[0].id })).toMatchObject({ text: 'History title', transform: [1, 0, 0, 1, 24, 50] })
       } finally { saved.free() }
@@ -1244,7 +1244,7 @@ for (const tool of ['Type', 'VerticalType']) {
           return { version: file.version, bytes: [...new Uint8Array(file.bytes)] }
         })).toEqual(original)
         expect(await e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(true)
-        const texts = (await e.state()).layers.filter((item) => item.kind === 'Type')
+        const texts = (await e.state()).layers.filter((item) => item.kind === 'text')
         expect(texts).toHaveLength(1)
         expect(await e.run('text.info', { layer: texts[0].id })).toMatchObject({ text: 'Keep after write failure', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
       } finally { await e.page.evaluate(() => window.failedWrite.restore()) }
@@ -1254,14 +1254,14 @@ for (const tool of ['Type', 'VerticalType']) {
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
-        const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+        const texts = engineInspect(saved).layers.filter((item) => item.kind === 'text')
         expect(texts).toHaveLength(1)
         expect(engineExecute(saved, 'text.info', { layer: texts[0].id }).text).toBe('Keep after write failure')
       } finally { saved.free() }
       await e.menu('edit.undo')
-      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(0)
+      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(0)
       await e.menu('edit.redo')
-      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(1)
+      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
       await e.reopen('Scenario.psd', bytes)
     })
   }
@@ -1302,7 +1302,7 @@ for (const next of ['draft save', 'committed save', 'committed without save']) {
       await field.fill('Second write')
       if (next !== 'draft save') {
         await field.press('Enter')
-        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(2)
+        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(2)
       }
       if (next !== 'committed without save') {
         await e.page.keyboard.press(await shortcut(e.page, 'ControlOrMeta+s'))
@@ -1312,7 +1312,7 @@ for (const next of ['draft save', 'committed save', 'committed without save']) {
     } finally { await e.page.evaluate(() => window.hostWriteGate.release()) }
     const first = sdk.PhotoDocument.open('Scenario.psd', Buffer.from(await e.page.evaluate(() => window.hostWriteGate.first)))
     try {
-      const texts = engineInspect(first).layers.filter((item) => item.kind === 'Type')
+      const texts = engineInspect(first).layers.filter((item) => item.kind === 'text')
       expect(texts).toHaveLength(1)
       expect(engineExecute(first, 'text.info', { layer: texts[0].id }).text).toBe('First write')
     } finally { first.free() }
@@ -1329,7 +1329,7 @@ for (const next of ['draft save', 'committed save', 'committed without save']) {
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
     try {
-      const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+      const texts = engineInspect(saved).layers.filter((item) => item.kind === 'text')
       expect(texts).toHaveLength(2)
       const content = texts.map((item) => engineExecute(saved, 'text.info', { layer: item.id })).map(({ text, transform }) => ({ text, transform })).sort((a, b) => a.text.localeCompare(b.text))
       expect(content).toEqual([{ text: 'First write', transform: [1, 0, 0, 1, 24, 50] }, { text: 'Second write', transform: [1, 0, 0, 1, 90, 80] }])
@@ -1362,14 +1362,14 @@ for (const tool of ['Type', 'VerticalType']) {
       const content = { text: 'Save from options', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 30 } }] }
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
-        const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+        const texts = engineInspect(saved).layers.filter((item) => item.kind === 'text')
         expect(texts, 'The first toolbar write must include the draft').toHaveLength(1)
         expect(engineExecute(saved, 'text.info', { layer: texts[0].id })).toMatchObject(content)
       } finally { saved.free() }
       await expect(field).toHaveCount(0)
       await expect(save).toHaveCount(0)
       await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
-      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await e.menu('edit.undo')
       await expect.poll(async () => (await texts()).length).toBe(0)
       await e.menu('edit.redo')
@@ -1410,7 +1410,7 @@ for (const tool of ['Type', 'VerticalType']) {
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
     try {
-      const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+      const texts = engineInspect(saved).layers.filter((item) => item.kind === 'text')
       expect(texts).toHaveLength(1)
       expect(engineExecute(saved, 'text.info', { layer: texts[0].id })).toMatchObject({ text: 'Retry toolbar save', orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
     } finally { saved.free() }
@@ -1481,7 +1481,7 @@ test('UI34: toolbar Save waits for text and shares repeated save shortcuts', asy
   const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
   const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
   try {
-    const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+    const texts = engineInspect(saved).layers.filter((item) => item.kind === 'text')
     expect(texts).toHaveLength(1)
     expect(engineExecute(saved, 'text.info', { layer: texts[0].id })).toMatchObject({ text: 'One toolbar write' })
   } finally { saved.free() }
@@ -1531,7 +1531,7 @@ for (const latest of ['tool switch', 'new canvas draft']) {
       requests = await surface.evaluate(() => window.textIntentGate.requests)
     } finally { await surface.evaluate(() => window.textIntentGate.release()) }
     expect(requests).toBe(1)
-    const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+    const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
     await expect.poll(async () => (await texts()).length).toBe(1)
     if (latest === 'tool switch') {
       await expect(e.kit.getByTestId('photo-tool-Brush')).toHaveAttribute('aria-pressed', 'true')
@@ -1589,7 +1589,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect(e.kit.getByTestId(`photo-tool-${tool}`)).toHaveAttribute('aria-pressed', 'true')
       if (trigger === 'Enter' || trigger === 'save shortcut') await expect(field).toBeFocused()
       expect((await e.state()).revision).toBe(before.revision)
-      expect((await e.state()).layers.filter((item) => item.kind === 'Type')).toHaveLength(0)
+      expect((await e.state()).layers.filter((item) => item.kind === 'text')).toHaveLength(0)
       expect(await e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version)
       // Restore permission and keep editing the same draft; one retry creates one title/write.
       await e.page.evaluate(() => window.devHost.configure({}))
@@ -1602,7 +1602,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await e.page.keyboard.press(await shortcut(e.page, 'ControlOrMeta+s'))
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 1)
       await expect(field).toHaveCount(0)
-      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await expect.poll(async () => (await texts()).length).toBe(1)
       const content = { text: 'Preserve this text recovered', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 30 } }] }
       expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject(content)
@@ -1610,7 +1610,7 @@ for (const tool of ['Type', 'VerticalType']) {
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
-        const layers = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+        const layers = engineInspect(saved).layers.filter((item) => item.kind === 'text')
         expect(layers).toHaveLength(1)
         expect(engineExecute(saved, 'text.info', { layer: layers[0].id })).toMatchObject(content)
       } finally { saved.free() }
@@ -1641,14 +1641,14 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect(field).toHaveCount(0)
       await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
       const expected = text.trim() ? 1 : 0
-      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await expect.poll(async () => (await texts()).length).toBe(expected)
       const content = { text, transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 48 } }] }
       // Decode the first write: a later save/reopen must not conceal a commit/save ordering bug.
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
-        const savedTexts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
+        const savedTexts = engineInspect(saved).layers.filter((item) => item.kind === 'text')
         expect(savedTexts).toHaveLength(expected)
         if (expected) expect(engineExecute(saved, 'text.info', { layer: savedTexts[0].id })).toMatchObject(content)
       } finally { saved.free() }
@@ -1749,7 +1749,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await e.page.keyboard.type(' retained')
       await e.page.keyboard.press('Enter')
       await expect(field).toHaveCount(0)
-      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await expect.poll(async () => (await texts()).length).toBe(1)
       const checkText = async () => expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: 'Draft retained', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 48 } }] })
       await checkText()
@@ -1784,11 +1784,11 @@ for (const tool of ['Type', 'VerticalType']) {
       await e.click(90, 80)
       await expect(field, 'A new canvas draft must not inherit the previous draft text').toHaveValue('')
       await expect(field, 'A new canvas draft must accept typing without a second click').toBeFocused()
-      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(empty ? 0 : 1)
+      await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(empty ? 0 : 1)
       if (empty) expect((await e.state()).revision).toBe(before.revision)
       const readTitles = async () => {
         const titles = []
-        for (const item of (await e.state()).layers.filter((item) => item.kind === 'Type')) {
+        for (const item of (await e.state()).layers.filter((item) => item.kind === 'text')) {
           const info = await e.run('text.info', { layer: item.id })
           titles.push({ text: info.text, transform: info.transform, size: info.runs[0].style.fontSize, orientation: info.orientation })
         }
@@ -1796,7 +1796,7 @@ for (const tool of ['Type', 'VerticalType']) {
       }
       const expectTitles = async (expected) => {
         // Keyboard history is asynchronous: wait for its layer list before querying IDs.
-        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'Type').length).toBe(expected.length)
+        await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(expected.length)
         expect(await readTitles()).toEqual(expected)
       }
       const title = (text, x, y) => ({ text, transform: [1, 0, 0, 1, x, y], size: route === 'direct' ? 48 : 30, orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
@@ -2134,7 +2134,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect(field).toHaveAttribute('readonly', '')
       await expect(e.kit.getByTestId('photo-option-commit')).toBeDisabled()
       expect((await e.state()).revision).toBe(before.revision)
-      expect((await e.state()).layers.filter((item) => item.kind === 'Type')).toHaveLength(0)
+      expect((await e.state()).layers.filter((item) => item.kind === 'text')).toHaveLength(0)
       expect(await e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version)
       await e.page.evaluate(() => window.devHost.configure({}))
       await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
@@ -2144,7 +2144,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await field.press(await shortcut(e.page, 'ControlOrMeta+s'))
       await expect(field).toHaveCount(0)
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBeGreaterThan(version)
-      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+      const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await expect.poll(async () => (await texts()).length).toBe(1)
       expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: `${title} restored`, orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
       await e.undo()
@@ -2693,7 +2693,7 @@ for (const tool of ['Type', 'VerticalType']) {
         if (route === 'Save') await e.kit.getByTestId('photo-save').click()
         else await field.press('Enter')
       } finally { await surface.evaluate(() => window.draftFontGate.release()) }
-      const titles = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
+      const titles = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await expect.poll(async () => (await titles()).length).toBe(1)
       const info = await e.run('text.info', { layer: (await titles())[0].id })
       expect(info).toMatchObject({ text: 'Pending font', orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontFamily: 'JetBrains Mono' } }] })
@@ -2738,7 +2738,7 @@ for (const interruption of ['permission restoration', 'document replacement']) {
       await expect.poll(() => surface.evaluate(() => window.cancelFontGate.held)).toBe(true)
       await field.press('Enter')
       await expect(field).toHaveCount(0)
-      expect((await e.state()).layers.filter((item) => item.kind === 'Type')).toHaveLength(0)
+      expect((await e.state()).layers.filter((item) => item.kind === 'text')).toHaveLength(0)
       if (replaced) await replaceExternal(e, [layer('Replacement')], 'Replacement')
       else {
         await e.page.evaluate(() => window.devHost.configure({ disable: ['tool:*'], hide: ['action:redo'] }))
@@ -2749,14 +2749,14 @@ for (const interruption of ['permission restoration', 'document replacement']) {
     } finally { await surface.evaluate((_, discard) => window.cancelFontGate.release(discard), replaced) }
     await expect(field).toHaveValue('Retained font draft')
     await expect(field).toBeEditable()
-    expect((await e.state()).layers.filter((item) => item.kind === 'Type')).toHaveLength(0)
+    expect((await e.state()).layers.filter((item) => item.kind === 'text')).toHaveLength(0)
     // Explicit retry uses the current document and the latest selected font.
     await e.kit.getByTestId('photo-option-font').selectOption('JetBrains Mono')
     await expect(e.kit.getByTestId('photo-option-font')).toHaveValue('JetBrains Mono')
     await field.press(await shortcut(e.page, 'ControlOrMeta+s'))
     await expect(field).toHaveCount(0)
     await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
-    const titles = (await e.state()).layers.filter((item) => item.kind === 'Type')
+    const titles = (await e.state()).layers.filter((item) => item.kind === 'text')
     expect(titles).toHaveLength(1)
     expect(await e.run('text.info', { layer: titles[0].id })).toMatchObject({ text: 'Retained font draft', runs: [{ style: { fontFamily: 'JetBrains Mono' } }] })
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))

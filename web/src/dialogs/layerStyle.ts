@@ -32,8 +32,21 @@ export const EFFECT_LABELS: Readonly<Record<EffectKind, string>> = {
 
 export const isEffectKind = (value: unknown): value is EffectKind => typeof value === 'string' && (EFFECT_KINDS as readonly string[]).includes(value)
 
-/** The engine's built-in contours. */
-export const CONTOURS = ['Linear', 'Cone', 'Cone (Inverted)', 'Domed', 'Domed (Inverted)', 'Diagonal (Descending)'] as const
+/** The engine's built-in contours, by the words the engine takes, with the labels a person sees. */
+export const CONTOUR_LABELS: Readonly<Record<string, string>> = {
+  linear: 'Linear',
+  cone: 'Cone',
+  coneInverted: 'Cone (Inverted)',
+  domed: 'Domed',
+  domedInverted: 'Domed (Inverted)',
+  diagonalDescending: 'Diagonal (Descending)',
+}
+export const CONTOURS = Object.keys(CONTOUR_LABELS)
+
+/** A built-in contour's English label, or null for another word. */
+export function contourLabel(word: string): string | null {
+  return CONTOUR_LABELS[word] ?? null
+}
 
 /** A field of an effect: a slider (with its unit), a choice, a check box, a colour, a pattern, or the gradient. */
 export type FxField =

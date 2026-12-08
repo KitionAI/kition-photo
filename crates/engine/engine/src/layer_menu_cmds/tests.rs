@@ -126,11 +126,11 @@ fn global_light_blending_options_scale_effects() {
     paint(&mut s, disc);
     s.execute("layer.layerStyle.globalLight", json!({"angle": 200, "altitude": 45})).unwrap();
     assert_eq!((doc(&s).global_light.angle, doc(&s).global_light.altitude), (-160.0, 45.0));
-    s.execute("layer.layerStyle.blendingOptions", json!({"blend": "Multiply", "opacity": 0.5, "fillOpacity": 0.25})).unwrap();
+    s.execute("layer.layerStyle.blendingOptions", json!({"blend": "multiply", "opacity": 0.5, "fillOpacity": 0.25})).unwrap();
     let l = active(&s);
     assert_eq!((l.blend, l.opacity, l.fill_opacity), (BlendMode::Multiply, 0.5, 0.25));
     assert!(s.execute("layer.layerStyle.blendingOptions", json!({"blend": "nope"})).is_err());
-    assert!(s.execute("layer.layerStyle.blendingOptions", json!({"blend": "Pass Through"})).is_err());
+    assert!(s.execute("layer.layerStyle.blendingOptions", json!({"blend": "passThrough"})).is_err());
     assert!(!s.is_enabled("layer.layerStyle.scaleEffects"));
     s.execute("layer.layerStyle.dropShadow", json!({"distance": 10, "size": 4})).unwrap();
     s.execute("layer.layerStyle.scaleEffects", json!({"scale": 2})).unwrap();

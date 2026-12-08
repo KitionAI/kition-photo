@@ -79,11 +79,11 @@ fn poster_commands_offer_the_same_optional_layouts() {
         let command = commands.iter().find(|command| command.id == id).unwrap();
         let layout = &command.schema.as_ref().unwrap()["layout"];
         assert_eq!(layout["type"], "string", "{id}");
-        assert_eq!(layout["enum"], json!(["band", "full-bleed", "minimal"]), "{id}");
+        assert_eq!(layout["enum"], json!(["band", "fullBleed", "minimal"]), "{id}");
         assert_ne!(layout["required"], true, "{id}");
         if id == "text.posterLayout" {
             let position = &command.schema.as_ref().unwrap()["position"];
-            assert_eq!(position["enum"], json!(["auto", "top-right"]));
+            assert_eq!(position["enum"], json!(["auto", "topRight"]));
             assert_ne!(position["required"], true);
         }
     }

@@ -77,9 +77,9 @@ fn band_keeps_the_source_and_editable_field_through_native_and_psd_reflow() {
         let field = back.layer(field_id).unwrap();
         assert_eq!(field.name, "Blue-black paper");
         assert_eq!(field.mask.as_ref().unwrap().density, 0.8);
-        assert_eq!(prepare(&mut back, Some("full-bleed")).unwrap().layout, "full-bleed");
+        assert_eq!(prepare(&mut back, Some("fullBleed")).unwrap().layout, "fullBleed");
         assert_eq!(back.layers.len(), 1);
-        assert_eq!(prepare(&mut back, None).unwrap().layout, "full-bleed");
+        assert_eq!(prepare(&mut back, None).unwrap().layout, "fullBleed");
         assert_eq!(prepare(&mut back, Some("auto")).unwrap().free, frame.free);
         let actual = kition_photo_compose::flatten(&back);
         let max_difference = actual.px.iter().flatten().zip(expected.px.iter().flatten()).map(|(a, b)| (a - b).abs()).fold(0., f32::max);
@@ -99,10 +99,10 @@ fn automatic_threshold_and_subject_clearance_choose_the_template() {
     let unsafe_crop = placement::choose(source, size, wide, "auto").unwrap();
     assert!(unsafe_crop.band);
     assert!(Rect::from_size(size).inflate(-4).contains_rect(&placement::mapped(wide, unsafe_crop.transform)));
-    assert!(placement::choose(source, size, wide, "full-bleed").is_err());
+    assert!(placement::choose(source, size, wide, "fullBleed").is_err());
     let at_edge = Rect::new(50, 0, 80, 90);
     assert!(placement::choose(source, size, at_edge, "auto").unwrap().band);
-    assert!(placement::choose(source, size, at_edge, "full-bleed").is_err());
+    assert!(placement::choose(source, size, at_edge, "fullBleed").is_err());
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn poster_layout_uses_the_saved_preview_of_an_offline_linked_photo() {
     let mut s = Session::new();
     s.add_document(doc, None);
     let reply = s.execute("text.posterLayout", json!({"title":"Coastal light"})).unwrap();
-    assert_eq!(reply["layout"], "full-bleed");
+    assert_eq!(reply["layout"], "fullBleed");
     assert_eq!(*smart(&s.active().unwrap().doc), linked);
     assert!(reply["layers"].as_array().unwrap().iter().any(|l| l["role"] == "title"));
 }

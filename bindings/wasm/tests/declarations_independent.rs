@@ -3745,7 +3745,7 @@ const ROWS: &[Row] = &[
     // layer.setProps: layer id-else-active; editor active; reads -
     r(
         "layer.setProps",
-        r##"{"layer": "$P", "opacity": 0.5, "blend": "Multiply", "hidden": false}"##,
+        r##"{"layer": "$P", "opacity": 0.5, "blend": "multiply", "hidden": false}"##,
         "active",
         &[("$P", "blend,opacity,hidden", false)],
     ),

@@ -294,7 +294,7 @@ fn embedded_object_layers_can_be_edited_saved_and_unpacked_without_file_authorit
     let unpacked = run(&mut h, "layer.objectLayers.convertToLayers", json!({"layer": outer}))["layer"].clone();
     run(&mut h, "layer.objectLayers.convertToLayers", json!({"layer": unpacked}));
     let doc = ok(&mut h, "doc.inspect", json!({}));
-    assert!(doc["layers"].as_array().unwrap().iter().all(|l| l["kind"] == "Pixel"));
+    assert!(doc["layers"].as_array().unwrap().iter().all(|l| l["kind"] == "raster"));
 }
 
 #[test]

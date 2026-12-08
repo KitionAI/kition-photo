@@ -1,4 +1,5 @@
 import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
+import { EFFECT_LABELS, isEffectKind } from './dialogs/layerStyle.ts'
 
 /** A layer's locks (Layers panel Lock buttons). */
 export type PhotoLocks = { transparency: boolean; pixels: boolean; position: boolean; artboard: boolean; all: boolean }
@@ -134,16 +135,27 @@ function adjustmentOf(layer: InspectedLayer): NonNullable<PhotoLayer['adjustment
   }
 }
 
+/** A layer's kind as the engine names it (`raster`, `text`…), with the label the editor shows and tests by. */
+const LAYER_KIND_LABELS: Readonly<Record<string, string>> = {
+  raster: 'Pixel',
+  group: 'Group',
+  adjustment: 'Adjustment',
+  fill: 'Fill',
+  text: 'Type',
+  shape: 'Shape',
+  smart: 'Object',
+}
+
 function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, folded: boolean, out: PhotoLayer[]) {
   for (const [index, layer] of (layers ?? []).entries()) {
     const locks = { ...NO_LOCKS, ...layer.locks }
     // The engine's and upstream's rule (`is_background`): the bottom pixel layer named Background, its position and transparency locked.
-    const background = depth === 0 && index === (layers?.length ?? 0) - 1 && layer.kind === 'Pixel' && layer.name === 'Background' && locks.position && locks.transparency
-    const items = (layer.effects?.items ?? []).map((item) => ({ kind: item.kind ?? '', key: item.key ?? '', enabled: item.enabled ?? true }))
+    const background = depth === 0 && index === (layers?.length ?? 0) - 1 && layer.kind === 'raster' && layer.name === 'Background' && locks.position && locks.transparency
+    const items = (layer.effects?.items ?? []).map((item) => ({ kind: isEffectKind(item.kind) ? EFFECT_LABELS[item.kind] : (item.kind ?? ''), key: item.kind ?? '', enabled: item.enabled ?? true }))
     out.push({
       id: layer.id,
       name: layer.name ?? '',
-      kind: layer.kind ?? '',
+      kind: LAYER_KIND_LABELS[layer.kind ?? ''] ?? layer.kind ?? '',
       visible: !(layer.hidden ?? false),
       opacity: layer.opacity,
       fill: layer.fillOpacity,
@@ -159,7 +171,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
       maskDensity: Math.round((layer.maskDensity ?? 1) * 1000) / 10,
       maskFeather: layer.maskFeather ?? 0,
       linked: layer.linkGroup != null,
-      expanded: layer.kind === 'Group' ? (layer.expanded ?? true) : undefined,
+      expanded: layer.kind === 'group' ? (layer.expanded ?? true) : undefined,
       folded,
       effects: items.length ? { enabled: layer.effects?.enabled ?? true, items } : null,
       bounds: layer.bounds ?? null,

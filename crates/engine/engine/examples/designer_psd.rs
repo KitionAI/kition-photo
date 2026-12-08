@@ -109,7 +109,7 @@ impl Gen {
             self.run("layer.setProps", json!({"layer": id, "hidden": true}));
         }
         if i % 12 == 10 {
-            self.run("layer.setProps", json!({"layer": id, "blend": "Multiply"}));
+            self.run("layer.setProps", json!({"layer": id, "blend": "multiply"}));
         }
         if i % 13 == 6 {
             self.run("layer.select", json!({"layer": id}));

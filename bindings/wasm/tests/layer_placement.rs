@@ -52,7 +52,7 @@ fn every_kind_of_new_layer_goes_into_the_active_group() {
     let kinds = inspect["layers"].as_array().unwrap().iter().find(|layer| layer["name"] == "Kinds").unwrap();
     let mut inside: Vec<&str> = kinds["children"].as_array().unwrap().iter().map(|layer| layer["kind"].as_str().unwrap()).collect();
     inside.sort_unstable();
-    assert_eq!(inside, ["Adjustment", "Fill", "Shape", "Type"], "{kinds}");
+    assert_eq!(inside, ["adjustment", "fill", "shape", "text"], "{kinds}");
 
     // A duplicated group still goes above the group, not into it.
     let copy = id(&run(&mut image, "layer.duplicate", json!({ "layer": group })));

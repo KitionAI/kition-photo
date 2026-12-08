@@ -99,6 +99,26 @@ fn pct(d: &Descriptor, key: &str, default: f32) -> f32 {
 fn color(d: &Descriptor, key: &str) -> Color {
     get_desc(d, key).and_then(color_from_desc).unwrap_or(Color::BLACK)
 }
+/// The built-in contours' words and the names a `.psd` gives them.
+const CONTOUR_NAMES: [(&str, &str); 6] = [
+    ("linear", "Linear"),
+    ("cone", "Cone"),
+    ("coneInverted", "Cone (Inverted)"),
+    ("domed", "Domed"),
+    ("domedInverted", "Domed (Inverted)"),
+    ("diagonalDescending", "Diagonal (Descending)"),
+];
+
+/// A contour's name as the model keeps it: a built-in's word, else the file's own name.
+fn contour_word(file_name: String) -> String {
+    CONTOUR_NAMES.iter().find(|(_, name)| *name == file_name).map_or(file_name, |(word, _)| (*word).to_owned())
+}
+
+/// A contour's name as a `.psd` writes it: a built-in's file name, else the name as it is.
+fn contour_file_name(name: &str) -> String {
+    CONTOUR_NAMES.iter().find(|(word, _)| *word == name).map_or_else(|| name.to_owned(), |(_, file)| (*file).to_owned())
+}
+
 fn contour(d: &Descriptor, key: &str) -> Contour {
     let Some(c) = get_desc(d, key) else { return Contour::Linear };
     let name = match c.get("Nm  ") {
@@ -114,12 +134,16 @@ fn contour(d: &Descriptor, key: &str) -> Contour {
         }
     }
     let linear = points.len() == 2 && points[0].input == 0.0 && points[0].output == 0.0 && points[1].input == 1.0 && points[1].output == 1.0;
-    if points.is_empty() || (linear && (name.is_empty() || name == "Linear")) { Contour::Linear } else { Contour::Custom { name, points } }
+    if points.is_empty() || (linear && (name.is_empty() || name == "Linear")) {
+        Contour::Linear
+    } else {
+        Contour::Custom { name: contour_word(name), points }
+    }
 }
 fn contour_value(c: &Contour) -> Value {
     let (name, points) = match c {
         Contour::Linear => ("Linear".to_string(), vec![CurvePoint { input: 0.0, output: 0.0 }, CurvePoint { input: 1.0, output: 1.0 }]),
-        Contour::Custom { name, points } => (name.clone(), points.clone()),
+        Contour::Custom { name, points } => (contour_file_name(name), points.clone()),
     };
     let pts = points
         .iter()
@@ -642,7 +666,7 @@ mod tests {
                 distance: 9.0,
                 spread: 0.25,
                 contour: Contour::Custom {
-                    name: "Cone".into(),
+                    name: "cone".into(),
                     points: vec![
                         CurvePoint { input: 0.0, output: 0.0 },
                         CurvePoint { input: 0.5, output: 1.0 },

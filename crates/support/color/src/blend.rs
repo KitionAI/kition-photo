@@ -72,6 +72,46 @@ impl BlendMode {
         BlendMode::Luminosity,
     ];
 
+    /// The mode's word in storage, command parameters and readouts (`"linearDodge"`).
+    pub fn word(self) -> &'static str {
+        match self {
+            BlendMode::PassThrough => "passThrough",
+            BlendMode::Normal => "normal",
+            BlendMode::Dissolve => "dissolve",
+            BlendMode::Darken => "darken",
+            BlendMode::Multiply => "multiply",
+            BlendMode::ColorBurn => "colorBurn",
+            BlendMode::LinearBurn => "linearBurn",
+            BlendMode::DarkerColor => "darkerColor",
+            BlendMode::Lighten => "lighten",
+            BlendMode::Screen => "screen",
+            BlendMode::ColorDodge => "colorDodge",
+            BlendMode::LinearDodge => "linearDodge",
+            BlendMode::LighterColor => "lighterColor",
+            BlendMode::Overlay => "overlay",
+            BlendMode::SoftLight => "softLight",
+            BlendMode::HardLight => "hardLight",
+            BlendMode::VividLight => "vividLight",
+            BlendMode::LinearLight => "linearLight",
+            BlendMode::PinLight => "pinLight",
+            BlendMode::HardMix => "hardMix",
+            BlendMode::Difference => "difference",
+            BlendMode::Exclusion => "exclusion",
+            BlendMode::Subtract => "subtract",
+            BlendMode::Divide => "divide",
+            BlendMode::Hue => "hue",
+            BlendMode::Saturation => "saturation",
+            BlendMode::Color => "color",
+            BlendMode::Luminosity => "luminosity",
+        }
+    }
+
+    /// The mode a word names ([`BlendMode::word`]); no other spelling.
+    pub fn from_word(word: &str) -> Option<BlendMode> {
+        std::iter::once(BlendMode::PassThrough).chain(BlendMode::LAYER_MODES).find(|m| m.word() == word)
+    }
+
+    /// The menu label a person sees ("Linear Dodge (Add)"); never a value a command takes.
     pub fn label(self) -> &'static str {
         match self {
             BlendMode::PassThrough => "Pass Through",

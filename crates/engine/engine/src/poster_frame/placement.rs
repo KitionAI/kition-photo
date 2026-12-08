@@ -64,11 +64,11 @@ pub(super) fn choose(source: Rect, target: Size, subject: Rect, layout: &str) ->
     let band = match layout {
         "band" => true,
         "auto" | "minimal" => cover_scale > 1.3 * contain_scale || !safe,
-        "full-bleed" if !safe => {
+        "fullBleed" if !safe => {
             return Err(EngineError::Other("Full-bleed needs more room around the subject. Choose band or auto.".into()));
         }
-        "full-bleed" => false,
-        _ => return Err(EngineError::Other("layout must be auto, band, full-bleed or minimal".into())),
+        "fullBleed" => false,
+        _ => return Err(EngineError::Other("layout must be auto, band, fullBleed or minimal".into())),
     };
     if !band {
         return cover(source, target, subject).map(|transform| Placement { transform, band });

@@ -662,6 +662,20 @@ impl LayerContent {
         }
     }
 
+    /// The layer's kind as storage, readouts and parameters name it (`raster`, `group`,
+    /// `adjustment`, `fill`, `text`, `shape`, `smart`); [`LayerContent::kind_name`] is the label.
+    pub fn kind_word(&self) -> &'static str {
+        match self {
+            LayerContent::Raster(_) => "raster",
+            LayerContent::Group(_) => "group",
+            LayerContent::Adjustment(_) => "adjustment",
+            LayerContent::Fill(_) => "fill",
+            LayerContent::Text(_) => "text",
+            LayerContent::Shape(_) => "shape",
+            LayerContent::Smart(_) => "smart",
+        }
+    }
+
     /// English indefinite article for this layer kind ("an" for Adjustment and Object, "a" for all others).
     pub fn article(&self) -> &'static str {
         match self {

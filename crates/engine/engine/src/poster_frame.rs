@@ -69,7 +69,7 @@ fn measured(doc: &Document, l: &Layer, placed_subjects: Option<Vec<Rect>>) -> Re
             let gap = canvas.width().min(canvas.height()).div_ceil(25) as i32;
             let preview = Affine { m: [img.w as f64 / f64::from(canvas.width()), 0., 0., img.h as f64 / f64::from(canvas.height()), 0., 0.] };
             let obstacles: Vec<_> = subjects.iter().map(|r| placement::mapped(r.inflate(gap), preview)).collect();
-            ("full-bleed", project(quiet_block(&img, &obstacles), &img, canvas), None)
+            ("fullBleed", project(quiet_block(&img, &obstacles), &img, canvas), None)
         }
     };
     let layout = if tag(l, b"kFrm") == Some("minimal") { "minimal" } else { layout };
@@ -129,8 +129,8 @@ fn apply(doc: &mut Document, id: LayerId, requested: &str, size_changed: bool, a
                     match requested {
                         "auto" => {}
                         "minimal" => frame.layout = "minimal",
-                        "full-bleed"
-                            if frame.layout == "full-bleed"
+                        "fullBleed"
+                            if frame.layout == "fullBleed"
                                 && (cache.content_bounds() == doc.bounds()
                                     || doc
                                         .bounds()

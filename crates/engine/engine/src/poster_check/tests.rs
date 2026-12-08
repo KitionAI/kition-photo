@@ -176,7 +176,7 @@ fn distinguishes_a_severe_poster_crop_from_upscaling() {
             .as_u64()
             .unwrap(),
     );
-    s.execute("text.posterLayout", json!({"title":"Low tide", "layout":"full-bleed"})).unwrap();
+    s.execute("text.posterLayout", json!({"title":"Low tide", "layout":"fullBleed"})).unwrap();
     let forced = crate::check::check_document(&s.active().unwrap().doc);
     assert!(forced.iter().all(|d| d.code != "photo.severe-poster-crop"));
     let doc = std::sync::Arc::make_mut(&mut s.active_mut().unwrap().doc);
@@ -334,12 +334,12 @@ fn both_subjects_survive_full_bleed_and_text_can_use_the_space_between_them() {
         s.execute("edit.fill", json!({"color":color})).unwrap();
     }
     s.execute("edit.deselectAll", json!({})).unwrap();
-    let frame = s.execute("image.reframe", json!({"layout":"full-bleed"})).unwrap();
-    assert_eq!(frame["layout"], "full-bleed");
+    let frame = s.execute("image.reframe", json!({"layout":"fullBleed"})).unwrap();
+    assert_eq!(frame["layout"], "fullBleed");
     assert_eq!(frame["scale"], 100.);
     assert_eq!(frame["subjects"].as_array().unwrap().len(), 2);
     // The corresponding portrait crop cannot retain both subjects.
-    assert!(s.execute("image.reframe", json!({"layout":"full-bleed","aspect":"9:16"})).is_err());
+    assert!(s.execute("image.reframe", json!({"layout":"fullBleed","aspect":"9:16"})).is_err());
     // An empty poster group opts the document into design diagnostics.
     let mut group = Layer::group("Layout", vec![]);
     group.psd_blocks.push((*b"kPst", std::sync::Arc::new(b"{}".to_vec())));

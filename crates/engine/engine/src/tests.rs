@@ -210,7 +210,7 @@ fn adjustment_layers_change_composite() {
     s.execute("layer.newAdjustmentLayer.invert", json!({})).unwrap();
     assert_eq!(px(&mut s, 3, 3), vec![0.0, 0.0, 0.0, 1.0]);
     let doc = s.execute("file.inspect", json!({})).unwrap();
-    assert_eq!(doc["layers"][0]["kind"], "Adjustment");
+    assert_eq!(doc["layers"][0]["kind"], "adjustment");
     assert_eq!(doc["layers"][0]["name"], "Invert 1");
     s.execute("layer.setProps", json!({"hidden": true})).unwrap();
     assert_eq!(px(&mut s, 3, 3), vec![1.0, 1.0, 1.0, 1.0]);
@@ -570,7 +570,7 @@ fn arrange_and_group() {
     assert!(s.execute("arrange.bringForward", json!({})).is_err());
     s.execute("layer.groupLayers", json!({})).unwrap();
     let doc = s.execute("file.inspect", json!({})).unwrap();
-    assert_eq!(doc["layers"][0]["kind"], "Group");
+    assert_eq!(doc["layers"][0]["kind"], "group");
     assert_eq!(doc["layers"][0]["children"][0]["name"], "A");
 }
 
