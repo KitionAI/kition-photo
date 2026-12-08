@@ -643,7 +643,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }
     const active = stateNow.current?.layers.find((layer) => layer.id === stateNow.current?.activeLayer)
     if (!active || active.background) return
-    void run('layer.setProps', { [target.layer]: typed.percent / 100 })
+    void run('layer.setProps', { [target.layer === 'fill' ? 'fillOpacity' : 'opacity']: typed.percent / 100 })
   }
 
   // The crop frame and Free Transform's box, as the canvas marks them; the selected layer's mark

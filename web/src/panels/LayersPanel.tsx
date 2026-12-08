@@ -331,7 +331,8 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
     const coalesce = gestures.current.get(key) ?? gestureKey(`layers-${key}`)
     gestures.current.set(key, coalesce)
     if (final) gestures.current.delete(key)
-    setProps(active.id, { [key]: value / 100, coalesce })
+    // The engine names the fill opacity `fillOpacity`; the panel keeps its Fill gesture key.
+    setProps(active.id, { [key === 'fill' ? 'fillOpacity' : key]: value / 100, coalesce })
   }
 
   const onSet = (layer: PhotoLayer) => selected.length > 1 && layer.selected
