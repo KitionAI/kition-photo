@@ -270,7 +270,7 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `angle` | number | degrees | required | degrees, counter-clockwise from 3 o'clock. |
+| `angle` | number | degrees | required | degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
 | `altitude` | number | degrees | required |  |
 
 `Image.docState.clippingPath` members:
@@ -299,7 +299,7 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `scale` | object: `pixelLength`, `logicalLength`, `units` |  | required | `pixelLength` pixels are `logicalLength` `units`. |
-| `countGroups` | array of object: `name`, `color`, `markerSize`, `labelSize`, `visible`, `points` |  | required |  |
+| `countGroups` | array of object: `name`, `color`, `markerSize`, `labelSize`, `hidden`, `points` |  | required |  |
 | `activeCountGroup` | integer |  | required | The count group new markers go to, by its place. |
 | `ruler` | object: `start`, `end`, `protractor` |  |  |  |
 
@@ -349,7 +349,7 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) | The image (`image`) or layers by their object ids, and a point in pixels of the image. |
-| `color` | json | [`Color`](#color) | optional, The colour of the thread's note in a `.psd`. |
+| `color` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The colour of the thread's note in a `.psd`. |
 | `comments` | list | `Comment` |  |
 | `popup` | json | [number, number, number, number] | optional, The rectangle `[left, top, right, bottom]` of the note's popup in a `.psd`, all 0 for its default place. |
 | `resolved` | boolean |  | optional |
@@ -366,14 +366,14 @@ tool id `comp:` + `number`.
 | `comment` | string |  | optional |
 | `name` | string |  |  |
 | `number` | integer |  | optional, read-only |
-| `states` | json | array of object: `layer`, `visible`, `position`, `appearance` | optional, What the comp records of each layer. |
+| `states` | json | array of object: `layer`, `hidden`, `position`, `appearance` | optional, What the comp records of each layer. |
 
 `Comp.states[]` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `layer` | string |  | required | The layer, by its object id; empty when the layer was gone. |
-| `visible` | boolean |  |  |  |
+| `hidden` | boolean |  |  |  |
 | `position` | [integer, integer] |  |  | The top left of the layer's content `[x, y]`. |
 | `appearance` | object: `blend`, `opacity`, `fillOpacity`, `effects` |  |  |  |
 
@@ -389,17 +389,17 @@ tool id `` + `number`.
 | `extra` | json | members `vectorMask`, `label`, `linkGroup`, `excludedChannels`, `blendIf`, `advanced`, `psdBlocksKept`, `video` | optional, The rest of the layer: labels, links, blending options, kept `.psd` blocks, video. |
 | `fillOpacity` | number |  | ≥ 0, ≤ 1 |
 | `frames` | list | `Surface` |  |
+| `hidden` | boolean |  |  |
 | `kind` | enum | one of `raster`, `group`, `adjustment`, `fill`, `text`, `shape`, `smart` |  |
-| `locks` | json | members `transparency`, `pixels`, `position`, `artboard`, `all` | optional, What the layer's own locks keep from change. |
+| `locks` | json | members `opacity`, `pixels`, `position`, `artboard`, `all` | optional, What the layer's own locks keep from change. |
 | `mask` | ref | `Surface` | optional, owns |
 | `name` | string |  |  |
 | `number` | integer |  | optional, read-only |
 | `opacity` | number |  | ≥ 0, ≤ 1 |
-| `styleSettings` | json | members `enabled`, `psdKept`, `reference` | optional, The layer style's settings; its effects are the layer's `styles`. |
+| `styleSettings` | json | members `hidden`, `psdKept`, `reference` | optional, The layer style's settings; its effects are the layer's `styles`. |
 | `styles` | list | `Style` |  |
 | `text` | ref | `TextBody` | optional, owns |
 | `tiles` | map | every entry [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) | The layer's pixels: each tile by its column and row, `"x,y"` (256 pixels a side), as the tile codec's bytes (`application/x-kition-photo-tile+zstd`). |
-| `visible` | boolean |  |  |
 
 `Layer.data` variants:
 
@@ -458,7 +458,7 @@ Told apart by `kind`:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `transparency` | boolean |  | required |  |
+| `opacity` | boolean |  | required | Lock Transparent Pixels: painting keeps each pixel's opacity. |
 | `pixels` | boolean |  | required |  |
 | `position` | boolean |  | required |  |
 | `artboard` | boolean |  | required |  |
@@ -468,7 +468,7 @@ Told apart by `kind`:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `enabled` | boolean |  | required |  |
+| `hidden` | boolean |  | required | Whether the whole style is switched off. |
 | `psdKept` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  |  | The layer style's block in the `.psd`, kept to write it back. |
 | `reference` | [number, number] |  |  | Where linked patterns of the style anchor their tiling, `[x, y]` in pixels; left out for the layer's top left. |
 
@@ -519,7 +519,7 @@ tool id `pattern:` + `key`.
 | `linked` | boolean |  | required | A mask: whether it moves with the layer. |
 | `density` | number (≥ 0, ≤ 1) | fraction | required | A mask's density. |
 | `feather` | number (≥ 0) | pixels | required | A mask's feather. |
-| `color` | [`Color`](#color) |  |  | A channel's overlay colour. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  | A channel's overlay colour. |
 | `opacity` | number (≥ 0, ≤ 1) | fraction | required | A channel's overlay opacity. |
 | `spot` | object: `color`, `solidity` |  |  | A spot channel's ink. |
 | `indicates` | one of `maskedAreas`, `selectedAreas` |  |  | Which areas a channel's overlay colour marks. |
@@ -528,7 +528,7 @@ tool id `pattern:` + `key`.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `color` | [`Color`](#color) |  | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `solidity` | number | fraction | required |  |
 
 ### `TextBody`
@@ -565,8 +565,8 @@ Told apart by `kind`:
 - `vibrance`: `vibrance`: number; `saturation`: number
 - `hueSaturation`: `hue`: number; `saturation`: number; `lightness`: number; `colorize`: boolean; `ranges`: [[`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange)]
 - `colorBalance`: `shadows`: [number, number, number]; `midtones`: [number, number, number]; `highlights`: [number, number, number]; `preserveLuminosity`: boolean
-- `blackWhite`: `weights`: [number, number, number, number, number, number]; `tint`: [number, number, number] (optional)
-- `photoFilter`: `color`: [number, number, number]; `density`: number; `preserveLuminosity`: boolean
+- `blackWhite`: `weights`: [number, number, number, number, number, number]; `tint`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) (optional)
+- `photoFilter`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `density`: number; `preserveLuminosity`: boolean
 - `channelMixer`: `matrix`: [[number, number, number, number], [number, number, number, number], [number, number, number, number]]; `monochrome`: boolean
 - `colorLookup`: `name`: string; `lut`: array of number (optional); `size`: integer; `tetrahedral`: boolean; `dither`: boolean
 - `invert`: no further members
@@ -581,7 +581,7 @@ Told apart by `kind`:
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `offset` | number | fraction | required |  |
-| `color` | [number, number, number] |  | required | Red, green and blue. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | An RGB colour. |
 
 ### `AdvancedBlending`
 
@@ -610,7 +610,7 @@ A group that is an artboard: its children are clipped to its rectangle.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `rect` | [`Rect`](#rect) |  | required |  |
+| `frame` | [`Frame`](#frame) |  | required | The board's box. |
 | `background` | object tagged by `kind`: `white`, `black`, `transparent`, `custom` |  | required | The artboard's background: white, black, transparent, or a colour (its members beside `kind`). |
 | `preset` | string |  | required | The size preset it was made from, if any. |
 
@@ -620,7 +620,7 @@ Told apart by `kind`:
 - `white`: no further members
 - `black`: no further members
 - `transparent`: no further members
-- `custom`: [`Color`](#color)
+- `custom`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 
 ### `Auto`
 
@@ -636,21 +636,21 @@ A bevel and emboss.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `enabled` | boolean |  | required |  |
+| `hidden` | boolean |  | required | Whether the effect is switched off. |
 | `style` | one of `outerBevel`, `innerBevel`, `emboss`, `pillowEmboss`, `strokeEmboss` |  | required |  |
 | `technique` | one of `smooth`, `chiselHard`, `chiselSoft` |  | required |  |
 | `depth` | number | fraction | required | From 0 to 10. |
 | `up` | boolean |  | required | Whether the bevel rises (else it sinks). |
 | `size` | number | pixels | required |  |
 | `soften` | number | pixels | required |  |
-| `angle` | number | degrees | required | The direction the light comes from, degrees, counter-clockwise from 3 o'clock. |
+| `angle` | number | degrees | required | The direction the light comes from, degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
 | `altitude` | number | degrees | required | The light's height above the image. |
 | `useGlobalLight` | boolean |  | required |  |
 | `glossContour` | [`Contour`](#contour) |  | required |  |
-| `highlight` | [`FxCommon`](#fxcommon) |  | required |  |
-| `highlightColor` | [`Color`](#color) |  | required |  |
-| `shadow` | [`FxCommon`](#fxcommon) |  | required |  |
-| `shadowColor` | [`Color`](#color) |  | required |  |
+| `highlight` | [`BevelLight`](#bevellight) |  | required |  |
+| `highlightColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
+| `shadow` | [`BevelLight`](#bevellight) |  | required |  |
+| `shadowColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `contour` | object: `contour`, `range`, `antiAlias` |  |  | The contour that shapes the bevel's height. |
 | `texture` | object: `name`, `id`, `scale`, `depth`, `invert`, `link`, `phase` |  |  | A pattern of the image whose lightness is added to the height. |
 
@@ -673,6 +673,16 @@ A bevel and emboss.
 | `invert` | boolean |  | required |  |
 | `link` | boolean |  | required | Whether the pattern tiles from the layer (else the canvas). |
 | `phase` | [number, number] |  | required | The pattern's origin offset `[x, y]` in pixels. |
+
+### `BevelLight`
+
+The highlight or the shadow of a Bevel & Emboss.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required | Whether this part is painted. |
+| `blend` | [`BlendMode`](#blendmode) |  | required |  |
+| `opacity` | number | fraction | required |  |
 
 ### `BlendIf`
 
@@ -715,11 +725,11 @@ Some of a character style's members, as a style sets them over its basis.
 | `postscriptName` | string, or [`Auto`](#auto) |  |  |  |
 | `weight` | integer |  |  | 100 to 900. |
 | `italic` | boolean |  |  |  |
-| `sizePt` | number | points |  |  |
-| `color` | [`Color`](#color) |  |  |  |
+| `fontSize` | number | points |  |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  |  |
 | `tracking` | number |  |  | In 1/1000 em. |
-| `leadingPt` | number, or [`Auto`](#auto) |  |  |  |
-| `baselineShiftPt` | number | points |  |  |
+| `leading` | number, or [`Auto`](#auto) |  |  |  |
+| `baselineShift` | number | points |  |  |
 | `horizontalScale` | number | fraction |  |  |
 | `verticalScale` | number | fraction |  |  |
 | `underline` | boolean |  |  |  |
@@ -751,7 +761,7 @@ Some of a character style's members, as a style sets them over its basis.
 
 ### `CharStyle`
 
-A run's character style, whole; `leadingPt` is left out for automatic leading.
+A run's character style, whole; `leading` is left out for automatic leading.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -760,11 +770,11 @@ A run's character style, whole; `leadingPt` is left out for automatic leading.
 | `postscriptName` | string |  |  |  |
 | `weight` | integer |  | required | 100 to 900. |
 | `italic` | boolean |  | required |  |
-| `sizePt` | number | points | required |  |
-| `color` | [`Color`](#color) |  | required |  |
+| `fontSize` | number | points | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `tracking` | number |  | required | In 1/1000 em. |
-| `leadingPt` | number | points |  |  |
-| `baselineShiftPt` | number | points | required |  |
+| `leading` | number | points |  |  |
+| `baselineShift` | number | points | required |  |
 | `horizontalScale` | number | fraction | required |  |
 | `verticalScale` | number | fraction | required |  |
 | `underline` | boolean |  | required |  |
@@ -794,16 +804,6 @@ A run's character style, whole; `leadingPt` is left out for automatic leading.
 | --- | --- | --- | --- | --- |
 | `axis` | string |  | required | A variation axis tag. |
 | `value` | number |  | required | In the axis's own units. |
-
-### `Color`
-
-A colour in a colour model, its components and alpha as fractions.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `mode` | [`ColorMode`](#colormode) |  | required | The colour model the components are in. |
-| `c` | [number, number, number, number] |  | required | The components in the model's order (red, green, blue; cyan, magenta, yellow, black; L, a, b; gray), each a fraction of its range, unused ones 0. |
-| `alpha` | number | fraction | required | The opacity. |
 
 ### `ColorMode`
 
@@ -863,7 +863,7 @@ A filter applied to an object layer that stays editable.
 | `params` | object |  | required | The command's parameters, as the command takes them. |
 | `blend` | [`BlendMode`](#blendmode) |  | required |  |
 | `opacity` | number | fraction | required |  |
-| `visible` | boolean |  | required |  |
+| `hidden` | boolean |  | required |  |
 
 ### `Effect`
 
@@ -877,11 +877,11 @@ Told apart by `kind`:
 - `innerShadow`: [`Shadow`](#shadow)
 - `outerGlow`: [`Glow`](#glow)
 - `innerGlow`: [`Glow`](#glow)
-- `stroke`: `common`: [`FxCommon`](#fxcommon); `size`: number; `position`: one of `outside`, `inside`, `center`; `paint`: [`FxPaint`](#fxpaint)
-- `colorOverlay`: `common`: [`FxCommon`](#fxcommon); `color`: [`Color`](#color)
+- `stroke`: `common`: [`FxCommon`](#fxcommon); `width`: number; `position`: one of `outside`, `inside`, `center`; `paint`: [`FxPaint`](#fxpaint)
+- `colorOverlay`: `common`: [`FxCommon`](#fxcommon); `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - `gradientOverlay`: `common`: [`FxCommon`](#fxcommon); `gradient`: [`Gradient`](#gradient); `dither`: boolean
 - `patternOverlay`: `common`: [`FxCommon`](#fxcommon); `name`: string; `id`: string; `scale`: number; `angle`: number; `link`: boolean; `phase`: [number, number]
-- `satin`: `common`: [`FxCommon`](#fxcommon); `color`: [`Color`](#color); `angle`: number; `distance`: number; `size`: number; `contour`: [`Contour`](#contour); `antiAlias`: boolean; `invert`: boolean
+- `satin`: `common`: [`FxCommon`](#fxcommon); `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `angle`: number; `distance`: number; `size`: number; `contour`: [`Contour`](#contour); `antiAlias`: boolean; `invert`: boolean
 - `bevelEmboss`: [`Bevel`](#bevel)
 
 ### `EffectsData`
@@ -890,7 +890,7 @@ A layer style, whole.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `enabled` | boolean |  | required |  |
+| `hidden` | boolean |  | required | Whether the whole style is switched off. |
 | `items` | array of [`Effect`](#effect) |  | required |  |
 | `psdKept` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  |  | The layer style's block in the `.psd`, kept to write it back. |
 | `reference` | [number, number] |  |  | `[x, y]` in pixels of the image. |
@@ -919,17 +919,28 @@ Value: object tagged by `kind`: `solid`, `gradient`, `pattern`.
 
 Told apart by `kind`:
 
-- `solid`: [`Color`](#color)
+- `solid`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - `gradient`: `stops`: array of [`GradientStop`](#gradientstop); `angle`: number; `scale`: number; `style`: [`GradientStyle`](#gradientstyle); `reverse`: boolean; `opacityStops`: array of [`OpacityStop`](#opacitystop); `midpoints`: array of number; `offset`: [number, number]; `dither`: boolean; `align`: boolean
 - `pattern`: `name`: string; `scale`: number; `id`: string; `angle`: number; `link`: boolean; `phase`: [number, number]
 
-### `FxCommon`
+### `Frame`
 
-What every layer effect has.
+A box in pixels of the image: its top-left corner and its size.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `enabled` | boolean |  | required |  |
+| `x` | number | pixels | required |  |
+| `y` | number | pixels | required |  |
+| `width` | number | pixels | required |  |
+| `height` | number | pixels | required |  |
+
+### `FxCommon`
+
+What every layer effect but Bevel & Emboss has.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `hidden` | boolean |  | required | Whether the effect is switched off. |
 | `blend` | [`BlendMode`](#blendmode) |  | required |  |
 | `opacity` | number | fraction | required |  |
 
@@ -941,7 +952,7 @@ Value: object tagged by `kind`: `color`, `gradient`, `pattern`.
 
 Told apart by `kind`:
 
-- `color`: [`Color`](#color)
+- `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - `gradient`: [`Gradient`](#gradient)
 - `pattern`: `name`: string; `id`: string; `scale`: number
 
@@ -972,7 +983,7 @@ A gradient of a layer effect or an effect's paint.
 | `stops` | array of [`GradientStop`](#gradientstop) |  | required |  |
 | `opacityStops` | array of [`OpacityStop`](#opacitystop) |  | required | Empty when the colour stops' alpha is the opacity. |
 | `style` | [`GradientStyle`](#gradientstyle) |  | required |  |
-| `angle` | number | degrees | required | degrees, counter-clockwise from 3 o'clock. |
+| `angle` | number | degrees | required | degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
 | `scale` | number | fraction | required |  |
 | `reverse` | boolean |  | required |  |
 | `align` | boolean |  | required | Whether the gradient is laid out in the layer's bounds (else the canvas). |
@@ -985,7 +996,7 @@ A colour stop of a gradient.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `offset` | number | fraction | required | Where along the gradient. |
-| `color` | [`Color`](#color) |  | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 
 ### `GradientStyle`
 
@@ -1010,8 +1021,8 @@ One of Hue/Saturation's six colour ranges.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `hue` | number | degrees | required | The hue shift, -180 to 180. |
-| `saturation` | number |  | required | Percent, -100 to 100. |
-| `lightness` | number |  | required | Percent, -100 to 100. |
+| `saturation` | number | fraction | required | -1 to 1 (1 is 100%). |
+| `lightness` | number | fraction | required | -1 to 1 (1 is 100%). |
 | `bounds` | [number, number, number, number] |  | required | The hues `[start, full, fade, end]` where the range fades in, is fully on, starts fading out and ends; may pass 0 or 360. |
 
 ### `Knot`
@@ -1041,14 +1052,14 @@ One record of Levels.
 
 The shape a shape layer's path was made from, to edit it again.
 
-Value: object tagged by `kind`: `rect`, `ellipse`, `polygon`, `line`.
+Value: object tagged by `kind`: `rectangle`, `ellipse`, `polygon`, `line`.
 
 Told apart by `kind`:
 
-- `rect`: `rect`: [number, number, number, number]; `radii`: [number, number, number, number]
-- `ellipse`: `rect`: [number, number, number, number]
-- `polygon`: `rect`: [number, number, number, number]; `sides`: integer; `starRatio`: number
-- `line`: `from`: [number, number]; `to`: [number, number]; `weight`: number
+- `rectangle`: `frame`: [`Frame`](#frame); `radii`: [number, number, number, number]
+- `ellipse`: `frame`: [`Frame`](#frame)
+- `polygon`: `frame`: [`Frame`](#frame); `sides`: integer; `starRatio`: number
+- `line`: `from`: [number, number]; `to`: [number, number]; `strokeWidth`: number
 
 ### `OpacityStop`
 
@@ -1065,12 +1076,13 @@ Some of a paragraph style's members, as a style sets them over its basis.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `align` | one of `left`, `center`, `right`, `justifyLeft`, `justifyCenter`, `justifyRight`, `justifyAll` |  |  |  |
-| `firstLineIndentPt` | number | points |  |  |
-| `startIndentPt` | number | points |  |  |
-| `endIndentPt` | number | points |  |  |
-| `spaceBeforePt` | number | points |  |  |
-| `spaceAfterPt` | number | points |  |  |
+| `align` | one of `left`, `center`, `right`, `justify` |  |  |  |
+| `alignLast` | one of `center`, `right`, `justify` |  |  | A justified paragraph's last line. |
+| `firstLineIndent` | number | points |  |  |
+| `startIndent` | number | points |  |  |
+| `endIndent` | number | points |  |  |
+| `spaceBefore` | number | points |  |  |
+| `spaceAfter` | number | points |  |  |
 | `autoLeading` | number | fraction |  | Automatic leading as a multiple of the type size. |
 | `direction` | one of `auto`, `ltr`, `rtl` |  |  |  |
 | `hyphenate` | boolean |  |  |  |
@@ -1081,12 +1093,13 @@ A paragraph's style, whole.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `align` | one of `left`, `center`, `right`, `justifyLeft`, `justifyCenter`, `justifyRight`, `justifyAll` |  | required |  |
-| `firstLineIndentPt` | number | points | required |  |
-| `startIndentPt` | number | points | required |  |
-| `endIndentPt` | number | points | required |  |
-| `spaceBeforePt` | number | points | required |  |
-| `spaceAfterPt` | number | points | required |  |
+| `align` | one of `left`, `center`, `right`, `justify` |  | required |  |
+| `alignLast` | one of `center`, `right`, `justify` |  |  | A justified paragraph's last line; left out when it is left-aligned. |
+| `firstLineIndent` | number | points | required |  |
+| `startIndent` | number | points | required |  |
+| `endIndent` | number | points | required |  |
+| `spaceBefore` | number | points | required |  |
+| `spaceAfter` | number | points | required |  |
 | `autoLeading` | number | fraction | required | Automatic leading as a multiple of the type size. |
 | `direction` | one of `auto`, `ltr`, `rtl` |  | required |  |
 | `hyphenate` | boolean |  | required |  |
@@ -1122,17 +1135,6 @@ A point in pixels of the image.
 | `x` | number | pixels | required |  |
 | `y` | number | pixels | required |  |
 
-### `Rect`
-
-A rectangle in pixels of the image, from (x0, y0) to (x1, y1), the far edges outside it.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `x0` | integer | pixels | required |  |
-| `y0` | integer | pixels | required |  |
-| `x1` | integer | pixels | required |  |
-| `y1` | integer | pixels | required |  |
-
 ### `Shadow`
 
 A drop or an inner shadow.
@@ -1140,8 +1142,8 @@ A drop or an inner shadow.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `common` | [`FxCommon`](#fxcommon) |  | required |  |
-| `color` | [`Color`](#color) |  | required |  |
-| `angle` | number | degrees | required | The direction the light comes from, degrees, counter-clockwise from 3 o'clock. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
+| `angle` | number | degrees | required | The direction the light comes from, degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
 | `useGlobalLight` | boolean |  | required |  |
 | `distance` | number | pixels | required |  |
 | `spread` | number | fraction | required | The spread (a drop shadow) or the choke (an inner shadow). |
@@ -1190,7 +1192,7 @@ One slice.
 | `origin` | one of `auto`, `layer`, `user` |  | required |  |
 | `layer` | integer |  |  | The layer a layer slice follows, by its number. |
 | `name` | string |  | required |  |
-| `rect` | [`Rect`](#rect) |  | required |  |
+| `frame` | [`Frame`](#frame) |  | required |  |
 | `kind` | one of `image`, `noImage`, `table` |  | required |  |
 | `url` | string |  | required |  |
 | `target` | string |  | required |  |
@@ -1243,7 +1245,7 @@ One subpath of a path.
 | --- | --- | --- | --- | --- |
 | `closed` | boolean |  | required |  |
 | `knots` | array of [`Knot`](#knot) |  | required |  |
-| `op` | one of `combine`, `subtract`, `intersect`, `exclude`, `join` |  | required | How the subpath combines with the ones before it. |
+| `operation` | one of `combine`, `subtract`, `intersect`, `exclude`, `join` |  | required | How the subpath combines with the ones before it. |
 
 ### `TextData`
 
@@ -1252,8 +1254,8 @@ A type layer's `data`: all but its characters and their runs, which are its `Tex
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `fontFamily` | string |  | required | The first run's font family. |
-| `sizePt` | number | points | required | The first run's size. |
-| `color` | [`Color`](#color) |  | required | The first run's colour. |
+| `fontSize` | number | points | required | The first run's size. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The first run's colour. |
 | `transform` | [`Affine`](#affine) |  | required | Where the type sits on the image. |
 | `shape` | [`TextShape`](#textshape) |  | required |  |
 | `orientation` | one of `horizontal`, `vertical` |  | required |  |
@@ -1297,11 +1299,11 @@ A type layer's warp.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `style` | string |  | required | The warp style's name (`warpArc`, `warpFlag`, …). |
-| `value` | number |  | required | The bend, in percent, -100 to 100. |
-| `horizontalDistortion` | number |  | required | In percent, -100 to 100. |
-| `verticalDistortion` | number |  | required | In percent, -100 to 100. |
-| `horizontal` | boolean |  | required |  |
+| `style` | one of `arc`, `arcLower`, `arcUpper`, `arch`, `bulge`, `shellLower`, `shellUpper`, `flag`, `wave`, `fish`, `rise`, `fisheye` and 3 more |  | required |  |
+| `bend` | number | fraction | required | -1 to 1 (1 is 100%). |
+| `horizontalDistortion` | number | fraction | required | -1 to 1. |
+| `verticalDistortion` | number | fraction | required | -1 to 1. |
+| `orientation` | one of `horizontal`, `vertical` |  | required |  |
 
 ### `VariableDef`
 
@@ -1347,11 +1349,11 @@ A warp of an object layer.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `style` | one of `none`, `custom`, `arc`, `arcLower`, `arcUpper`, `arch`, `bulge`, `shellLower`, `shellUpper`, `flag`, `wave`, `fish` and 5 more |  | required |  |
-| `bend` | number |  | required | In percent, -100 to 100, a preset style only. |
-| `hDistort` | number |  | required | In percent, -100 to 100. |
-| `vDistort` | number |  | required | In percent, -100 to 100. |
-| `vertical` | boolean |  | required |  |
-| `bounds` | [number, number, number, number] |  | required | The box `[x0, y0, x1, y1]` the warp is defined over. |
+| `bend` | number | fraction | required | -1 to 1 (1 is 100%), a preset style only. |
+| `horizontalDistortion` | number | fraction | required | -1 to 1. |
+| `verticalDistortion` | number | fraction | required | -1 to 1. |
+| `orientation` | one of `horizontal`, `vertical` |  | required |  |
+| `frame` | [`Frame`](#frame) |  | required | The box the warp is defined over. |
 | `mesh` | object: `us`, `vs`, `points` |  |  | The control mesh of a custom warp. |
 
 `Warp.mesh` members:
@@ -1367,6 +1369,7 @@ A warp of an object layer.
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+- [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 
 ## Not yet described

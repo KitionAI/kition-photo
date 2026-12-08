@@ -79,6 +79,9 @@ name = "arbitrary"
 version = "1.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d036a3c4ab069c7b410a2ce876bd74808d2d0888a82667669f8e783a898bf1"
+dependencies = [
+ "derive_arbitrary",
+]
 
 [[package]]
 name = "arg_enum_proc_macro"
@@ -519,6 +522,17 @@ name = "data-url"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
+
+[[package]]
+name = "derive_arbitrary"
+version = "1.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e567bd82dcff979e4b03460c307b3cdc9e96fde3d73bed1496d2bc75d9dd62a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "digest"
@@ -1413,6 +1427,7 @@ name = "kdm-model"
 version = "0.1.1"
 dependencies = [
  "kition-kit",
+ "kition-photo-codecs",
  "kition-photo-color",
  "kition-photo-doc",
  "kition-photo-format",
@@ -1424,9 +1439,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kition-container"
+version = "0.1.0"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "zip",
+]
+
+[[package]]
 name = "kition-headless"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "kition-kit",
  "kition-kit-host",
@@ -1439,7 +1465,7 @@ dependencies = [
 [[package]]
 name = "kition-kdm"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "serde",
  "serde_json",
@@ -1451,7 +1477,7 @@ dependencies = [
 [[package]]
 name = "kition-kit"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "js-sys",
  "kition-kdm",
@@ -1465,7 +1491,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-host"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "hex",
  "kition-kit-process-protocol",
@@ -1482,7 +1508,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-process-protocol"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "serde",
  "serde_json",
@@ -1493,7 +1519,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-server"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "kition-kdm",
  "kition-kit-process-protocol",
@@ -1506,7 +1532,7 @@ dependencies = [
 [[package]]
 name = "kition-kits"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=313c4411efe523b320ef104afedebf5bbe0c24b2#313c4411efe523b320ef104afedebf5bbe0c24b2"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "base64",
  "hex",
@@ -1616,6 +1642,7 @@ dependencies = [
 name = "kition-photo-color"
 version = "0.1.1"
 dependencies = [
+ "kition-kdm",
  "kition-photo-cms",
  "serde",
 ]
@@ -1683,12 +1710,11 @@ dependencies = [
 name = "kition-photo-format"
 version = "0.1.1"
 dependencies = [
- "flate2",
+ "kition-container",
  "kition-photo-color",
  "kition-photo-doc",
  "kition-photo-geom",
  "kition-photo-raster",
- "proptest",
  "rustix",
  "ruzstd",
  "serde",
@@ -3679,6 +3705,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "zip"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12598812502ed0105f607f941c386f43d441e00148fce9dec3ca5ffb0bde9308"
+dependencies = [
+ "arbitrary",
+ "crc32fast",
+ "flate2",
+ "indexmap",
+ "memchr",
+ "zopfli",
+]
+
+[[package]]
 name = "zlib-rs"
 version = "0.6.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3689,6 +3729,18 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zopfli"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11"
+dependencies = [
+ "bumpalo",
+ "crc32fast",
+ "log",
+ "simd-adler32",
+]
 
 [[package]]
 name = "zune-core"
