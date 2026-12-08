@@ -530,7 +530,7 @@ pub fn parse_placed_warp(key: &[u8; 4], data: &[u8]) -> Option<kition_photo_geom
     }
     let d = data.get(8..).and_then(parse_prefix_versioned)?;
     let w = get_desc(&d, "warp")?;
-    let style = enum_of(w, "warpStyle").and_then(|v| WarpStyle::parse(&String::from_utf8_lossy(v)))?;
+    let style = enum_of(w, "warpStyle").and_then(|v| WarpStyle::from_psd_name(&String::from_utf8_lossy(v)))?;
     let b = get_desc(w, "bounds")?;
     let g = |k: &str| num(b.get(k));
     let bounds = [g("Left")?, g("Top ")?, g("Rght")?, g("Btom")?];

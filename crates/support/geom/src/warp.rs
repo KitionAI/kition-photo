@@ -133,10 +133,9 @@ impl WarpStyle {
         }
     }
 
-    /// Parses a short id, a PSD name or a label (case-insensitive, spaces ignored).
-    pub fn parse(s: &str) -> Option<WarpStyle> {
-        let k: String = s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase();
-        Self::all().find(|w| w.id().to_ascii_lowercase() == k || w.psd_name().to_ascii_lowercase() == k)
+    /// The style a `.psd` names (`warpArcLower`), exactly: for the codec only.
+    pub fn from_psd_name(s: &str) -> Option<WarpStyle> {
+        Self::all().find(|w| w.psd_name() == s)
     }
 
     /// The style a command names: exactly its word (`arc`, `arcLower`, `custom`, `none`).
@@ -705,11 +704,13 @@ mod tests {
     #[test]
     fn styles_parse_and_round_trip_names() {
         for s in WarpStyle::all() {
-            assert_eq!(WarpStyle::parse(s.id()), Some(s));
-            assert_eq!(WarpStyle::parse(s.psd_name()), Some(s));
-            assert_eq!(WarpStyle::parse(s.label()), Some(s), "{s:?}");
+            assert_eq!(WarpStyle::from_word(s.id()), Some(s));
+            assert_eq!(WarpStyle::from_psd_name(s.psd_name()), Some(s));
+            assert_eq!(WarpStyle::from_word(s.label()), None, "{s:?}: a command takes the word, not the label");
+            assert_eq!(WarpStyle::from_word(s.psd_name()), None, "{s:?}: a command takes the word, not the file's name");
         }
-        assert_eq!(WarpStyle::parse("spiral"), None);
+        assert_eq!(WarpStyle::from_word("spiral"), None);
+        assert_eq!(WarpStyle::from_psd_name("spiral"), None);
     }
 
     #[test]
