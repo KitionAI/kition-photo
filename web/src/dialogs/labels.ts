@@ -12,11 +12,29 @@ function own({ t }: Words, key: string) {
 }
 
 /**
- * A parameter's label: the editor's own (`param.<key>` in `strings.ts`), else its name in Title
- * Case through upstream's phrases ("Radius" → "半径"). Never the raw key.
+ * The labels a person sees for parameters whose name is not the label: a parameter's name follows
+ * the commands' vocabulary, the label the editor's habit (a stroke's width is its Size, a filter's
+ * variety its Type). By command, then parameter; English, through upstream's phrases.
  */
-export function paramLabel(words: Words, key: string) {
-  return own(words, `param.${key}`) ?? words.phrase(humanize(key))
+const LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'layer.layerStyle.stroke': { width: 'Size' },
+  'filter.distort.wave': { kind: 'Type' },
+  'filter.pixelate.mezzotint': { kind: 'Type' },
+  'filter.stylize.extrude': { kind: 'Type' },
+  'image.mode.duotone': { kind: 'Type' },
+  'file.export.saveForWebLegacy': { scale: 'Percent' },
+  'file.automate.contactSheetII': { fontFamily: 'Font' },
+  'image.analysis.placeScaleMarker': { fontFamily: 'Font' },
+}
+
+/**
+ * A parameter's label: the label table's for `command`, else the editor's own (`param.<key>` in
+ * `strings.ts`), else its name in Title Case through upstream's phrases ("Radius" → "半径"). Never
+ * the raw key.
+ */
+export function paramLabel(words: Words, key: string, command?: string) {
+  const shown = command ? LABELS[command]?.[key] : undefined
+  return shown ? words.phrase(shown) : (own(words, `param.${key}`) ?? words.phrase(humanize(key)))
 }
 
 /** A choice's label: the editor's own (`option.<value>`), a blend mode's upstream label, else the value in Title Case through upstream's phrases. */

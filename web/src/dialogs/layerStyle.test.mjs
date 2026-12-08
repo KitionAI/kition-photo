@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EFFECT_FIELDS, EFFECT_KINDS, blendKey, blendingChange, effectGradient, replaceEffects, setEffectGradient, setEffectParams, styleFromLayer, styleRows, toggleEffect } from './layerStyle.ts'
+import { paramLabel } from './labels.ts'
 import { dialogFor } from './routes.ts'
 
 const answer = {
@@ -132,4 +133,12 @@ test('every Layer › Layer Style row with a dialog opens Layer Style', () => {
   }
   assert.equal(dialogFor({ id: 'layer.layerStyle.globalLight', title: 'Global Light…', asks: true }), 'params')
   assert.equal(dialogFor({ id: 'layer.layerStyle.clear', title: 'Clear Layer Style', asks: false }), null)
+})
+
+test("a renamed parameter keeps the label a person saw: a stroke's width is its Size, a filter's kind its Type", () => {
+  const words = { t: (key) => key, phrase: (english) => english }
+  assert.equal(paramLabel(words, 'width', 'layer.layerStyle.stroke'), 'Size')
+  assert.equal(paramLabel(words, 'kind', 'filter.distort.wave'), 'Type')
+  assert.equal(paramLabel(words, 'width', 'image.canvasSize'), 'Width', 'elsewhere a width is its own name')
+  assert.equal(paramLabel(words, 'size', 'layer.layerStyle.dropShadow'), 'Size')
 })

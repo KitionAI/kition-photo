@@ -37,7 +37,7 @@ export function ParamsDialog({ command, info, values: given, onClose }: { comman
   const [values, setValues] = useState<ParamValues>(() => initialValues(fields, { ...remembered.get(command.id), ...given }))
   const set = (key: string, value: ParamValues[string]) => setValues((current) => ({ ...current, [key]: value }))
   const params = paramsOf(fields, values)
-  const label = (key: string) => paramLabel(words, key)
+  const label = (key: string) => paramLabel(words, key, command.id)
   const testId = (key: string) => `photo-dialog-param-${key}`
   return (
     <DialogFrame

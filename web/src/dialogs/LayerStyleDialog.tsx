@@ -93,7 +93,7 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
   const fieldOf = (field: FxField) => {
     if (!entry) return null
     const value = entry.params[field.key]
-    const name = paramLabel(words, field.key)
+    const name = paramLabel(words, field.key, `layer.layerStyle.${entry.kind}`)
     switch (field.kind) {
       case 'slider': {
         const number = typeof value === 'number' ? value : Number(value ?? 0)
