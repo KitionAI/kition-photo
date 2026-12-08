@@ -409,6 +409,30 @@ fn styles_apply_to_selected_layers_and_new_from_layer() {
 }
 
 #[test]
+fn every_builtin_style_parses_and_reads_back_its_parameters() {
+    let specs = super::styles::builtin_specs();
+    for g in &specs {
+        for (name, fx, fill) in &g.items {
+            let preset = super::styles::StylePreset::from_spec(name, fx, *fill).unwrap_or_else(|e| panic!("built-in style: {e}"));
+            let written = fx.as_array().unwrap();
+            assert_eq!(preset.effects.len(), written.len(), "style `{name}`");
+            for (effect, entry) in preset.effects.iter().zip(written) {
+                let read = crate::layer_style::effect_params(effect);
+                for (k, v) in entry[1].as_object().unwrap() {
+                    let got = &read[k.as_str()];
+                    match (v.as_f64(), got.as_f64()) {
+                        (Some(a), Some(b)) => assert!((a - b).abs() < 1e-6, "style `{name}`, {}.{k}: wrote {v}, reads {got}", entry[0]),
+                        _ => assert_eq!(got, v, "style `{name}`, {}.{k}", entry[0]),
+                    }
+                }
+            }
+        }
+    }
+    let loaded: usize = super::styles::builtin().iter().map(|g| g.items.len()).sum();
+    assert_eq!(loaded, specs.iter().map(|g| g.items.len()).sum::<usize>(), "every built-in style loads");
+}
+
+#[test]
 fn styles_with_pattern_overlay_copy_the_pattern() {
     let mut s = session(8);
     s.execute("layer.new.layer", json!({})).unwrap();

@@ -37,13 +37,18 @@ impl Named for StylePreset {
 }
 
 impl StylePreset {
-    /// From `[[kind, params], …]` in `layer.layerStyle.<kind>` form.
-    fn from_spec(name: &str, fx: Value, fill: Option<f32>) -> Self {
-        let effects = fx
-            .as_array()
-            .map(|a| a.iter().filter_map(|e| effect_from_params(e.get(0)?.as_str()?, e.get(1).unwrap_or(&Value::Null)).ok()).collect())
-            .unwrap_or_default();
-        StylePreset { name: name.into(), effects, blend: None, fill_opacity: fill }
+    /// From `[[kind, params], …]` in `layer.layerStyle.<kind>` form. An entry that is not
+    /// `[kind, params]`, an unknown kind or a word an effect does not take is refused.
+    pub(crate) fn from_spec(name: &str, fx: &Value, fill: Option<f32>) -> std::result::Result<Self, String> {
+        let entries = fx.as_array().ok_or_else(|| format!("style `{name}`: effects are [[kind, params], …], got {fx}"))?;
+        let effects = entries
+            .iter()
+            .map(|e| {
+                let kind = e.get(0).and_then(Value::as_str).ok_or_else(|| format!("style `{name}`: each effect is [kind, params], got {e}"))?;
+                effect_from_params(kind, e.get(1).unwrap_or(&Value::Null)).map_err(|err| format!("style `{name}`, effect `{kind}`: {err}"))
+            })
+            .collect::<std::result::Result<Vec<_>, String>>()?;
+        Ok(StylePreset { name: name.into(), effects, blend: None, fill_opacity: fill })
     }
 
     pub fn to_json(&self) -> Value {
@@ -56,9 +61,25 @@ impl StylePreset {
     }
 }
 
-/// Built-in style groups (our own designs).
+/// One built-in style as written: its name, its effects as `[[kind, params], …]` in
+/// `layer.layerStyle.<kind>` form, and the fill opacity it was saved with.
+pub(crate) type Spec = (&'static str, Value, Option<f32>);
+
+/// Built-in style groups (our own designs). A test checks that every one of them parses and
+/// reads back the parameters it is written with, since [`builtin`] leaves out one that does not.
 pub fn builtin() -> Vec<Group<StylePreset>> {
-    let s = StylePreset::from_spec;
+    builtin_specs()
+        .into_iter()
+        .map(|g| Group {
+            name: g.name,
+            items: g.items.into_iter().filter_map(|(name, fx, fill)| StylePreset::from_spec(name, &fx, fill).ok()).collect(),
+        })
+        .collect()
+}
+
+/// The built-in styles as written (see [`builtin`]).
+pub(crate) fn builtin_specs() -> Vec<Group<Spec>> {
+    let s = |name: &'static str, fx: Value, fill: Option<f32>| -> Spec { (name, fx, fill) };
     vec![
         Group::new(
             "Basics",
