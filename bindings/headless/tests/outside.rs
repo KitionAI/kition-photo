@@ -34,7 +34,7 @@ fn opacity_at(point: [i32; 2], value: f64) -> Value {
 }
 
 fn fill(layer: impl Into<Value>, rect: [i32; 4], color: &str) -> Value {
-    json!({ "command": "edit.fill", "params": { "layer": layer.into(), "color": color, "region": { "rect": rect } } })
+    json!({ "command": "edit.fill", "params": { "layer": layer.into(), "color": {"rgb": color}, "region": { "rect": rect } } })
 }
 
 /// The colleague paints a small block on layer `id` at `rect`.
@@ -42,7 +42,7 @@ fn paint(id: u64, rect: [i32; 4], color: &str) -> Vec<(&'static str, Value)> {
     vec![
         ("layer.select", json!({ "layer": id })),
         ("select.rect", json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] })),
-        ("edit.fill", json!({ "color": color })),
+        ("edit.fill", json!({ "color": {"rgb": color} })),
         ("edit.deselectAll", json!({})),
     ]
 }
@@ -205,7 +205,7 @@ async fn s5_paint_on_the_target_inside_and_outside_the_region() {
     let mut reference = PhotoDocument::open(FILE, &before).unwrap();
     let [x, y, width, height] = region(2);
     reference.execute("select.rect", json!({"x":x,"y":y,"width":width,"height":height})).unwrap();
-    reference.execute("edit.fill", json!({"layer":mine,"color":"#00ff00"})).unwrap();
+    reference.execute("edit.fill", json!({"layer":mine,"color":{"rgb": "#00ff00"}})).unwrap();
     assert_eq!(saved(&std::fs::read(f.file()).unwrap()), saved(&reference.save(None).unwrap()));
     println!("s5: outside, the same tile: applied; others {}", ran["others"]);
     f.shutdown().await;

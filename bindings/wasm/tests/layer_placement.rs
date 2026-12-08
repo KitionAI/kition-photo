@@ -70,7 +70,7 @@ fn a_mask_from_the_selection_keeps_the_selection() {
         run(&mut image, command, json!({}));
         let inspect = image.inspect().unwrap();
         assert_eq!(inspect["hasSelection"], true, "{command} dropped the selection");
-        assert_eq!(inspect["selectionBounds"], json!([8, 8, 20, 20]), "{command}");
+        assert_eq!(inspect["selectionArea"], json!({"x": 8, "y": 8, "width": 20, "height": 20}), "{command}");
         assert_eq!(inspect["layers"][0]["hasMask"], true, "{command}");
     }
 }

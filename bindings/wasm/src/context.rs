@@ -54,7 +54,7 @@ pub const EDITOR_STATE: &[&str] = &[
     "/isolatedLayers",
     "/effectsCollapsed",
     "/hasSelection",
-    "/selectionBounds",
+    "/selectionArea",
     "/layerMaskView",
     "/symmetry",
     "/quickMask",
@@ -302,7 +302,7 @@ impl PhotoDocument {
     }
 
     /// The editor's state, kept for [`PhotoDocument::put_back`], as `{snapshot, active,
-    /// selection, area, foreground, background}` (`area`: the pixel selection's bounds,
+    /// selection, area, foreground, background}` (`area`: the pixel selection's extent `{x, y, width, height}`,
     /// kition-sdk's `EditorState::Area`); `null` with no image open.
     pub(crate) fn take_editor_state(&self) -> Value {
         let Some(state) = Snapshot::take(&self.session) else { return Value::Null };
@@ -313,7 +313,7 @@ impl PhotoDocument {
             "snapshot": number,
             "active": state.active_layer.map(|id| id.0),
             "selection": state.selected_layers.iter().map(|id| id.0).collect::<Vec<_>>(),
-            "area": state.selection.as_ref().map(|mask| kition_photo_engine::inspect::xywh(mask.content_bounds())),
+            "area": state.selection.as_ref().map(|mask| kition_photo_engine::inspect::area(mask.content_bounds())),
             "foreground": hex(state.foreground),
             "background": hex(state.background),
         });

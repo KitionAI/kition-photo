@@ -1189,7 +1189,7 @@ fn build() -> Vec<CommandSpec> {
         "Reframe Photo",
         [],
         None,
-        r#"{"layer":id?,"aspect":str?,"layout":"band|fullBleed|minimal"?}"#,
+        r#"{"layer":id?,"aspect":str?,"layout":"band|fullBleed|minimal"?} → {layer, width, height, scale (the photo's scale, 1 is 100%), layout, subjectArea, subjectAreas, freeArea, taglineArea?: {x,y,width,height} each}"#,
         has_doc,
         crate::poster_frame::reframe
     ));

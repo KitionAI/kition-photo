@@ -403,11 +403,11 @@ fn paint_stroke_and_selection() {
 #[test]
 fn marquee_dragged_past_the_canvas_stops_at_its_edge() {
     let mut s = session_with_doc(); // 64 × 48
-    let bounds = |s: &mut Session| s.execute("file.inspect", json!({})).unwrap()["selectionBounds"].clone();
+    let bounds = |s: &mut Session| s.execute("file.inspect", json!({})).unwrap()["selectionArea"].clone();
     s.execute("select.rect", json!({"x": -20, "y": 10, "width": 200, "height": 100})).unwrap();
-    assert_eq!(bounds(&mut s), json!([0, 10, 64, 38]));
+    assert_eq!(bounds(&mut s), json!({"x": 0, "y": 10, "width": 64, "height": 38}));
     s.execute("select.rect", json!({"x": -30, "y": -30, "width": 200, "height": 200, "ellipse": true})).unwrap();
-    assert_eq!(bounds(&mut s), json!([0, 0, 64, 48]));
+    assert_eq!(bounds(&mut s), json!({"x": 0, "y": 0, "width": 64, "height": 48}));
     // Entirely off the canvas: nothing is selected.
     s.execute("select.rect", json!({"x": 100, "y": 100, "width": 20, "height": 20})).unwrap();
     assert_eq!(bounds(&mut s), Value::Null);
@@ -485,13 +485,13 @@ fn selection_modes() {
     let mut s = session_with_doc();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
     s.execute("select.rect", json!({"x": 20, "y": 0, "width": 10, "height": 10, "mode": "add"})).unwrap();
-    let b = s.execute("file.inspect", json!({})).unwrap()["selectionBounds"].clone();
-    assert_eq!(b, json!([0, 0, 30, 10]));
+    let b = s.execute("file.inspect", json!({})).unwrap()["selectionArea"].clone();
+    assert_eq!(b, json!({"x": 0, "y": 0, "width": 30, "height": 10}));
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10, "mode": "subtract"})).unwrap();
-    assert_eq!(s.execute("file.inspect", json!({})).unwrap()["selectionBounds"], json!([20, 0, 10, 10]));
+    assert_eq!(s.execute("file.inspect", json!({})).unwrap()["selectionArea"], json!({"x": 20, "y": 0, "width": 10, "height": 10}));
     s.execute("select.inverse", json!({})).unwrap();
     s.execute("edit.selectAll", json!({})).unwrap();
-    assert_eq!(s.execute("file.inspect", json!({})).unwrap()["selectionBounds"], json!([0, 0, 64, 48]));
+    assert_eq!(s.execute("file.inspect", json!({})).unwrap()["selectionArea"], json!({"x": 0, "y": 0, "width": 64, "height": 48}));
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 20, "height": 20, "ellipse": true})).unwrap();
 }
 
@@ -824,7 +824,7 @@ fn integer_params_accept_json_floats() {
     // UIs send coordinates as floats (e.g. 12.0); every integer parameter must accept them.
     let mut s = session_with_doc();
     s.execute("select.rect", json!({"x": 1.0, "y": 2.0, "width": 10.0, "height": 5.4})).unwrap();
-    assert_eq!(s.execute("file.inspect", json!({})).unwrap()["selectionBounds"], json!([1, 2, 10, 5]));
+    assert_eq!(s.execute("file.inspect", json!({})).unwrap()["selectionArea"], json!({"x": 1, "y": 2, "width": 10, "height": 5}));
     let px: Vec<f32> = serde_json::from_value(s.execute("file.pixel", json!({"x": 3.0, "y": 3.0})).unwrap()).unwrap();
     assert_eq!(px, vec![1.0, 1.0, 1.0, 1.0]);
     s.execute("layer.new.layer", json!({})).unwrap();

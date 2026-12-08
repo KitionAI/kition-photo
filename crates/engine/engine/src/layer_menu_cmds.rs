@@ -219,7 +219,7 @@ fn mask_all_objects(s: &mut Session, p: &Value) -> Result<Value> {
         doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.mask = Some(mask);
         Ok(())
     })?;
-    Ok(json!({"bounds": [bbox.x0, bbox.y0, bbox.width(), bbox.height()]}))
+    Ok(json!({"area": crate::inspect::area(bbox)}))
 }
 
 // ---------- matting ----------

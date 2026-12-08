@@ -171,7 +171,7 @@ fn place_embedded_takes_the_bytes_and_a_centre() {
     let data = kition_photo_paint::tile::b64_encode(&small);
     let mut s = session(100, 100, 8);
     let r = s.execute("file.placeEmbedded", json!({"data": data, "name": "Dropped dot.png", "center": [20, 30]})).unwrap();
-    assert_eq!(r["bounds"], json!([15.0, 25.0, 10.0, 10.0]));
+    assert_eq!(r["area"], json!({"x": 15.0, "y": 25.0, "width": 10.0, "height": 10.0}));
     let d = s.active().unwrap();
     let l = d.doc.layer(d.active_layer.unwrap()).unwrap();
     assert_eq!(l.name, "Dropped dot");
@@ -192,7 +192,7 @@ fn place_embedded_takes_the_bytes_and_a_centre() {
             json!({"data": kition_photo_paint::tile::b64_encode(&big), "name": "Pasted Image.png", "pixels": true, "fit": false, "center": [50, 50]}),
         )
         .unwrap();
-    assert_eq!(r["bounds"], json!([-100.0, 40.0, 300.0, 20.0]));
+    assert_eq!(r["area"], json!({"x": -100.0, "y": 40.0, "width": 300.0, "height": 20.0}));
     let d = s.active().unwrap();
     let l = d.doc.layer(d.active_layer.unwrap()).unwrap();
     assert!(matches!(&l.content, LayerContent::Raster(_)), "a pixel layer");
@@ -236,7 +236,7 @@ fn rotated_jpegs_open_and_place_upright() {
     // Placed as an object layer: upright too, and it renders upright from its embedded bytes.
     let mut s = session(100, 100, 8);
     let r = s.execute("file.placeEmbedded", json!({"path": path})).unwrap();
-    assert_eq!(r["bounds"], json!([40.0, 30.0, 20.0, 40.0]), "[x, y, width, height]");
+    assert_eq!(r["area"], json!({"x": 40.0, "y": 30.0, "width": 20.0, "height": 40.0}), "[x, y, width, height]");
     assert!(composite(&s, 50, 35)[0] > 0.8 && composite(&s, 50, 65)[2] > 0.8);
 }
 
@@ -646,7 +646,7 @@ fn poster_cover_and_reframe() {
     let framed = s.execute("image.reframe", json!({"layer": layer, "aspect": "1:1"})).unwrap();
     assert_eq!((doc(&s).size.width, doc(&s).size.height), (45, 45));
     assert_eq!(framed["layer"], layer);
-    assert_eq!(framed["free"].as_array().unwrap().len(), 4);
+    assert_eq!(framed["freeArea"].as_object().unwrap().len(), 4);
     assert!(s.execute("image.reframe", json!({"aspect": "invalid"})).is_err());
     let psd = kition_photo_io::export(doc(&s), "poster.psd", &Default::default()).unwrap().bytes;
     let mut reopened = kition_photo_io::import("poster.psd", &psd).unwrap().document;

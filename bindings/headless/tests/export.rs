@@ -18,7 +18,7 @@ fn the_host_exports_the_image_as_new_flat_files() {
     let file = root.join("poster.psd");
     let mut doc = PhotoDocument::create("poster.psd", 64, 40).unwrap();
     doc.execute("select.rect", json!({ "x": 8, "y": 8, "width": 30, "height": 20 })).unwrap();
-    doc.execute("edit.fill", json!({ "color": "#1f4e8c" })).unwrap();
+    doc.execute("edit.fill", json!({ "color": {"rgb": "#1f4e8c"} })).unwrap();
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
 
     let manifest = include_str!("../../../kit.json");

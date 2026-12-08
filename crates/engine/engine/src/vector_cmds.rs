@@ -508,8 +508,8 @@ fn shape_info(s: &Session, id: LayerId) -> Result<Value> {
     let LayerContent::Shape(sh) = &l.content else {
         return Err(EngineError::Other(format!("layer {} is {} {} layer, not a shape layer", id.0, l.content.article(), l.content.kind_name())));
     };
-    let bounds = sh.cache.as_ref().map(|c| c.content_bounds()).filter(|r| !r.is_empty()).map(|r| json!([r.x0, r.y0, r.width(), r.height()]));
-    Ok(json!({
+    let area = sh.cache.as_ref().map(|c| c.content_bounds()).filter(|r| !r.is_empty()).map(crate::inspect::area);
+    Ok(crate::inspect::without_nulls(json!({
         "layer": id.0,
         "name": l.name,
         "path": path_json(&sh.path),
@@ -517,8 +517,8 @@ fn shape_info(s: &Session, id: LayerId) -> Result<Value> {
         "stroke": sh.stroke.as_ref().map(stroke_json),
         "live": sh.live.as_ref().map(live_json),
         "kind": sh.live.as_ref().map_or("path", live_kind),
-        "bounds": bounds,
-    }))
+        "area": area,
+    })))
 }
 
 pub(crate) fn with_shape<R>(s: &mut Session, id: LayerId, label: &str, f: impl FnOnce(&mut ShapeLayer, &mut Layer) -> Result<R>) -> Result<R> {
@@ -1330,7 +1330,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Shape Layer Info",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?} → {layer,name,kind,path,fill,stroke,live,bounds:[x,y,w,h]}"##,
+            params: r##"{"layer":id?} → {layer,name,kind,path,fill?,stroke?,live?,area?:{x,y,width,height}} (area: the drawn pixels, read-only)"##,
             enabled: has_layer,
             run: |s, p| {
                 let id = layer_id(s, p)?;

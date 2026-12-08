@@ -57,7 +57,7 @@ fn edit_render_save_roundtrip() {
     let mut h = workspace(&dir);
     ok(&mut h, "doc.new", json!({"width": 64, "height": 48, "background": "white", "name": "Agent"}));
     run(&mut h, "layer.new.layer", json!({"name": "Ink"}));
-    run(&mut h, "paint.stroke", json!({"points": [[5, 5, 1.0], [50, 40, 1.0]], "size": 6, "color": "#ff0000"}));
+    run(&mut h, "paint.stroke", json!({"points": [[5, 5, 1.0], [50, 40, 1.0]], "size": 6, "color": {"rgb": "#ff0000"}}));
 
     let doc = ok(&mut h, "doc.inspect", json!({}));
     assert_eq!(doc["width"], 64);

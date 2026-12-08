@@ -125,7 +125,7 @@ fn copy(s: &mut Session, merged: bool) -> Result<Value> {
     }
     let b = clip.bounds;
     s.clipboard = Some(clip);
-    Ok(json!({"bounds": [b.x0, b.y0, b.width(), b.height()]}))
+    Ok(json!({"area": crate::inspect::area(b)}))
 }
 
 fn clear_selected(doc: &mut Document, id: LayerId, background: [f32; 4]) -> Result<()> {
@@ -970,7 +970,11 @@ mod tests {
         let mut s = session();
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
         assert!(s.is_enabled("edit.copy"));
-        assert_eq!(s.execute("edit.copy", json!({})).unwrap()["bounds"], json!([10, 10, 40, 20]), "no selection: the whole layer");
+        assert_eq!(
+            s.execute("edit.copy", json!({})).unwrap()["area"],
+            json!({"x": 10, "y": 10, "width": 40, "height": 20}),
+            "no selection: the whole layer"
+        );
         s.execute("edit.pasteSpecial.pasteInPlace", json!({})).unwrap();
         assert!(matches!(active_content(&s), LayerContent::Raster(_)));
         assert_eq!(active_bounds(&s), Rect::new(10, 10, 50, 30));
@@ -981,7 +985,11 @@ mod tests {
         s.undo();
         assert!(matches!(active_content(&s), LayerContent::Smart(_)));
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap();
-        assert_eq!(s.execute("edit.copy", json!({})).unwrap()["bounds"], json!([10, 10, 10, 10]), "only the selected part");
+        assert_eq!(
+            s.execute("edit.copy", json!({})).unwrap()["area"],
+            json!({"x": 10, "y": 10, "width": 10, "height": 10}),
+            "only the selected part"
+        );
         let cut = s.execute("edit.cut", json!({})).unwrap_err().to_string();
         assert!(cut.contains("not directly editable"), "{cut}");
         assert!(matches!(active_content(&s), LayerContent::Smart(_)));

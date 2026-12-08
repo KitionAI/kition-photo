@@ -25,7 +25,7 @@ async fn precision(class: &str) {
                     if related {
                         vec![("layer.layerMask.enabled", json!({"layer":id,"enabled":false}))]
                     } else {
-                        vec![("edit.fill", json!({"layer":id,"target":"mask","color":"#555555","region":{"rect":[1,1,4,4]}}))]
+                        vec![("edit.fill", json!({"layer":id,"target":"mask","color":{"rgb": "#555555"},"region":{"rect":[1,1,4,4]}}))]
                     },
                 )
             }

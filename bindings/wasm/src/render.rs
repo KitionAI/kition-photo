@@ -16,7 +16,7 @@
 //! for y), and `drawn` (`layers`: the ids drawn, or `composite: true`).
 //!
 //! **`image.measure`**: `{layer?, region?, with?}`: over `region` (default: the canvas), the
-//! non-transparent `bounds` of the layer's own pixels (or of the composite without `layer`), how
+//! non-transparent `area` ({x, y, width, height}) of the layer's own pixels (or of the composite without `layer`), how
 //! many pixels are not fully transparent, their mean color (straight RGBA, 0..255) and a 256-bin
 //! luminosity histogram of them, and with `with` (another layer) the rectangle and the count of
 //! pixels both cover (`overlap`). Exact on 8-bit values of the layers as drawn alone.
@@ -76,9 +76,9 @@ pub fn commands(enabled: bool) -> Vec<KitCommand> {
     let mut measure = KitCommand {
         id: MEASURE.to_owned(),
         title: "Measure".to_owned(),
-        description: "Answers what can be told exactly beside the pixels: a layer's (or the composite's) non-transparent bounds, pixel count, mean color and luminosity histogram inside a region, and how much it overlaps another layer. Changes nothing.".to_owned(),
+        description: "Answers what can be told exactly beside the pixels: a layer's (or the composite's) non-transparent area, pixel count, mean color and luminosity histogram inside a region, and how much it overlaps another layer. Changes nothing.".to_owned(),
         menu: None,
-        params: Some(r#"{"layer":id?,"region":[x,y,w,h]?,"with":id?} → {bounds, pixels, mean, histogram, overlap?}"#.to_owned()),
+        params: Some(r#"{"layer":id?,"region":[x,y,w,h]?,"with":id?} → {area?:{x,y,width,height}, pixels, mean?, histogram, overlap?:{with, pixels, area?}}"#.to_owned()),
         mutates: false,
         enabled,
         objects: &["layer", "with"],
@@ -333,12 +333,13 @@ impl PhotoDocument {
                 *bin += 1;
             }
         }
-        let bounds = (count > 0).then(|| [area.x0 + x0 as i32, area.y0 + y0 as i32, (x1 - x0) as i32, (y1 - y0) as i32]);
+        let drawn_area = (count > 0)
+            .then(|| kition_photo_engine::inspect::area_of([area.x0 + x0 as i32, area.y0 + y0 as i32, (x1 - x0) as i32, (y1 - y0) as i32]));
         let mean = (count > 0).then(|| sums.map(|sum| (sum as f64 / count as f64 * 100.0).round() / 100.0));
         let mut answer = json!({
             "layer": layer.map(|id| id.0),
             "region": xywh(area),
-            "bounds": bounds,
+            "area": drawn_area,
             "pixels": count,
             "mean": mean,
             "histogram": histogram,
@@ -355,12 +356,12 @@ impl PhotoDocument {
                 }
             }
             let _ = h;
-            answer["overlap"] = json!({
+            answer["overlap"] = kition_photo_engine::inspect::without_nulls(json!({
                 "with": other.0,
                 "pixels": both,
-                "bounds": (both > 0).then(|| [area.x0 + ox0 as i32, area.y0 + oy0 as i32, (ox1 - ox0) as i32, (oy1 - oy0) as i32]),
-            });
+                "area": (both > 0).then(|| kition_photo_engine::inspect::area_of([area.x0 + ox0 as i32, area.y0 + oy0 as i32, (ox1 - ox0) as i32, (oy1 - oy0) as i32])),
+            }));
         }
-        Ok(answer)
+        Ok(kition_photo_engine::inspect::without_nulls(answer))
     }
 }

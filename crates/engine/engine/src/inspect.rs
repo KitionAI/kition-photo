@@ -26,7 +26,7 @@ pub fn session(s: &Session) -> Value {
 pub fn document(d: &DocState) -> Value {
     let doc = &d.doc;
     let selected = d.selected_layers();
-    json!({
+    without_nulls(json!({
         "name": doc.name,
         "width": doc.size.width,
         "height": doc.size.height,
@@ -39,7 +39,7 @@ pub fn document(d: &DocState) -> Value {
         // Layers whose effects rows the Layers panel folds (`layer.setEffectsExpanded`).
         "effectsCollapsed": d.fx_collapsed.iter().map(|l| l.0).collect::<Vec<_>>(),
         "hasSelection": doc.selection.is_some(),
-        "selectionBounds": doc.selection.as_ref().map(|s| { let r = s.content_bounds(); [r.x0, r.y0, r.width() as i32, r.height() as i32] }),
+        "selectionArea": doc.selection.as_ref().map(|s| area(s.content_bounds())),
         "layers": doc.layers.iter().rev().map(|l| layer_sel(l, &selected, doc.bounds())).collect::<Vec<_>>(),
         "history": d.history.entries(),
         // The current step's index in `history` (the History panel's highlighted row).
@@ -63,7 +63,7 @@ pub fn document(d: &DocState) -> Value {
             "dataSets": doc.variables.data_sets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(),
             "active": doc.variables.active,
         })),
-    })
+    }))
 }
 
 /// Layer tree top-to-bottom (display order). Without the canvas, a fill layer has no bounds.
@@ -71,14 +71,36 @@ pub fn layer(l: &Layer) -> Value {
     layer_sel(l, &[], Rect::EMPTY)
 }
 
-/// `[x, y, width, height]`, the form every command answers bounds in.
+/// `[x, y, width, height]`: a render's `region`, as the harness's render answer names it.
 pub fn xywh(r: Rect) -> [i32; 4] {
     [r.x0, r.y0, i32::try_from(r.width()).unwrap_or(i32::MAX), i32::try_from(r.height()).unwrap_or(i32::MAX)]
 }
 
+/// A rectangle a readout derives (a layer's content, a selection's extent, the pixels a command
+/// drew) as `{x, y, width, height}` in document pixels. It is read-only and named `area` (or
+/// `<role>Area`), never `frame`, which is only an object's writable position and size.
+pub fn area(r: Rect) -> Value {
+    let [x, y, width, height] = xywh(r);
+    json!({"x": x, "y": y, "width": width, "height": height})
+}
+
+/// [`area`] from `[x, y, width, height]` numbers.
+pub fn area_of<T: serde::Serialize>([x, y, width, height]: [T; 4]) -> Value {
+    json!({"x": x, "y": y, "width": width, "height": height})
+}
+
+/// Leaves out the members of an object answer that are `null`: an absent optional member is
+/// left out, not written as `null`.
+pub fn without_nulls(mut v: Value) -> Value {
+    if let Value::Object(m) = &mut v {
+        m.retain(|_, item| !item.is_null());
+    }
+    v
+}
+
 /// Where a fill layer draws: the canvas, cut to its layer mask when the mask hides everything it
 /// does not reveal, and to its vector mask's path. `None` when that is nothing.
-fn fill_bounds(l: &Layer, canvas: Rect) -> Option<[i32; 4]> {
+fn fill_area(l: &Layer, canvas: Rect) -> Option<Value> {
     let mut r = canvas;
     if let Some(m) = l.mask.as_ref().filter(|m| m.enabled && m.density >= 1.0)
         && m.surface.default_pixel().first().is_some_and(|v| *v < 0.5)
@@ -91,15 +113,15 @@ fn fill_bounds(l: &Layer, canvas: Rect) -> Option<[i32; 4]> {
         let edge = |v: f64| if v.is_finite() { v.clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32 } else { 0 };
         r = r.intersect(&Rect::new(edge(x0.floor()), edge(y0.floor()), edge(x1.ceil()), edge(y1.ceil())));
     }
-    (!r.is_empty()).then(|| xywh(r))
+    (!r.is_empty()).then(|| area(r))
 }
 
 /// [`layer`] with a `selected` flag on every node (Layers panel multi-selection); `canvas` bounds
 /// the fill layers.
 fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) -> Value {
-    let bounds = match &l.content {
-        LayerContent::Fill(_) => fill_bounds(l, canvas),
-        _ => l.surface().map(|s| xywh(s.content_bounds())),
+    let content_area = match &l.content {
+        LayerContent::Fill(_) => fill_area(l, canvas),
+        _ => l.surface().map(|s| area(s.content_bounds())),
     };
     let mut v = json!({
         "id": l.id.0,
@@ -120,7 +142,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
         // Properties › Masks: how much the mask hides (0 to 1) and its feather (px); null without a mask.
         "maskDensity": l.mask.as_ref().map(|m| m.density),
         "maskFeather": l.mask.as_ref().map(|m| f64::from(m.feather)),
-        "bounds": bounds,
+        "area": content_area,
         "selected": selected.contains(&l.id),
         "linkGroup": l.link_group,
     });
@@ -166,11 +188,11 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
         }
         // A shape's kind, fill and stroke, as shape.info answers them.
         LayerContent::Shape(sh) => {
-            v["shape"] = json!({
+            v["shape"] = without_nulls(json!({
                 "kind": sh.live.as_ref().map_or("path", crate::vector_cmds::live_kind),
                 "fill": sh.fill.as_ref().map(crate::vector_cmds::fill_json),
                 "stroke": sh.stroke.as_ref().map(crate::vector_cmds::stroke_json),
-            });
+            }));
         }
         _ => {}
     }
@@ -210,5 +232,5 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
         };
         v["video"] = json!({"frames": vid.frames.len(), "fps": vid.fps, "showAltered": vid.show_altered, "source": source});
     }
-    v
+    without_nulls(v)
 }

@@ -122,7 +122,7 @@ fn agent_completes_ten_scripted_tasks() {
     // 5. Selection → layer mask: an elliptical reveal on a red layer.
     run(&mut c, "layer.new.layer", json!({"name": "Red"}));
     run(&mut c, "edit.selectAll", json!({}));
-    run(&mut c, "edit.fill", json!({"color": "#ff0000"}));
+    run(&mut c, "edit.fill", json!({"color": {"rgb": "#ff0000"}}));
     run(&mut c, "select.rect", json!({"x": 16, "y": 12, "width": 32, "height": 24, "ellipse": true}));
     run(&mut c, "layer.layerMask.revealSelection", json!({}));
     assert_eq!(top_layer(&inspect(&mut c))["hasMask"], true, "task 5");
@@ -139,7 +139,7 @@ fn agent_completes_ten_scripted_tasks() {
     assert_eq!(inspect(&mut c)["hasSelection"], false, "task 6");
     run(&mut c, "select.loadSelection", json!({"channel": "Keep"}));
     let doc = inspect(&mut c);
-    assert_eq!(doc["selectionBounds"], json!([4, 6, 20, 10]), "task 6: {}", doc["selectionBounds"]);
+    assert_eq!(doc["selectionArea"], json!({"x": 4, "y": 6, "width": 20, "height": 10}), "task 6: {}", doc["selectionArea"]);
     assert_eq!(doc["channels"]["alpha"][0]["name"], "Keep", "task 6");
     run(&mut c, "edit.deselectAll", json!({}));
     tool(&mut c, "doc.close", json!({}));
@@ -149,7 +149,7 @@ fn agent_completes_ten_scripted_tasks() {
     for (i, x) in [10, 40, 70].into_iter().enumerate() {
         run(&mut c, "layer.new.layer", json!({"name": format!("S{i}")}));
         run(&mut c, "select.rect", json!({"x": x, "y": 10 + 25 * i as i32, "width": 20, "height": 15}));
-        run(&mut c, "edit.fill", json!({"color": "#3366cc"}));
+        run(&mut c, "edit.fill", json!({"color": {"rgb": "#3366cc"}}));
     }
     run(&mut c, "edit.deselectAll", json!({}));
     run(&mut c, "select.allLayers", json!({}));
@@ -160,7 +160,7 @@ fn agent_completes_ten_scripted_tasks() {
         .unwrap()
         .iter()
         .filter(|l| l["name"].as_str().is_some_and(|n| n.starts_with('S')))
-        .map(|l| l["bounds"][0].as_i64().unwrap())
+        .map(|l| l["area"]["x"].as_i64().unwrap())
         .collect();
     assert_eq!(xs, [10, 10, 10], "task 7: {}", doc["layers"]);
 
@@ -256,7 +256,7 @@ fn agent_records_and_replays_an_action() {
     run(&mut c, "action.record", json!({"name": "Red"}));
     run(&mut c, "layer.new.layer", json!({}));
     run(&mut c, "select.rect", json!({"x": 0, "y": 0, "width": 8, "height": 8}));
-    run(&mut c, "edit.fill", json!({"color": "#ff0000"}));
+    run(&mut c, "edit.fill", json!({"color": {"rgb": "#ff0000"}}));
     let stopped = run(&mut c, "action.stop", json!({}));
     assert_eq!(stopped["steps"], 3, "{stopped}");
     let got = run(&mut c, "action.get", json!({"action": "Red"}));

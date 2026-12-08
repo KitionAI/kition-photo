@@ -40,16 +40,19 @@ async fn receipt_bytes() {
             let [x, y, ..] = block(1);
             let stroke = receipt(
                 &f,
-                json!({ "command": "paint.stroke", "params": { "layer": l1, "points": [[x, y, 1], [x + 100, y + 100, 1]], "size": 10, "color": "#000000" } }),
+                json!({ "command": "paint.stroke", "params": { "layer": l1, "points": [[x, y, 1], [x + 100, y + 100, 1]], "size": 10, "color": {"rgb": "#000000"} } }),
             )
             .await;
             rows.push(("paint stroke (one tile)", stroke));
-            let fill =
-                receipt(&f, json!({ "command": "edit.fill", "params": { "layer": l1, "color": "#00ff00", "region": { "rect": region(1) } } })).await;
+            let fill = receipt(
+                &f,
+                json!({ "command": "edit.fill", "params": { "layer": l1, "color": {"rgb": "#00ff00"}, "region": { "rect": region(1) } } }),
+            )
+            .await;
             rows.push(("fill of a region", fill));
             let filter = receipt(&f, json!({ "command": "filter.blur.gaussianBlur", "params": { "layer": l1, "radius": 3 } })).await;
             rows.push(("filter on a full layer", filter));
-            let whole = receipt(&f, json!({ "command": "edit.fill", "params": { "layer": l1, "color": "#00ff00", "region": "all" } })).await;
+            let whole = receipt(&f, json!({ "command": "edit.fill", "params": { "layer": l1, "color": {"rgb": "#00ff00"}, "region": "all" } })).await;
             rows.push(("fill of the whole canvas (1280 x 256, 5 tiles)", whole));
             let moved = receipt(&f, json!({ "command": "layer.translate", "params": { "layer": l0, "dx": 300, "dy": 0 } })).await;
             rows.push(("move layer (its pixels 300 px right)", moved));

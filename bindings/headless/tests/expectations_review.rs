@@ -33,9 +33,9 @@ async fn slice_same_field_matrix() {
         ("cellTextIsHtml", json!(true), json!(true)),
         ("horizontalAlign", json!(1), json!(2)),
         ("verticalAlign", json!(1), json!(2)),
-        ("background", json!("#00ff00"), json!("#ff0000")),
+        ("background", json!({"rgb": "#00ff00"}), json!({"rgb": "#ff0000"})),
         ("outsets", json!([1, 0, 0, 0]), json!([2, 0, 0, 0])),
-        ("rect", json!([12, 8, 16, 16]), json!([16, 8, 16, 16])),
+        ("frame", json!({"x": 12, "y": 8, "width": 16, "height": 16}), json!({"x": 16, "y": 8, "width": 16, "height": 16})),
     ] {
         for edit in ["different value", "same final value", "other field"] {
             let value = if field == "cellTextIsHtml" && edit == "different value" { json!(false) } else { mine.clone() };

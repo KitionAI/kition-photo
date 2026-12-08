@@ -1,5 +1,5 @@
 //! `inspect` shows what fill and shape layers draw and where, and
-//! every command answers bounds in the same [x, y, width, height] form `inspect` uses.
+//! every command answers its area in the same {x, y, width, height} form `inspect` uses.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use kition_kit::KitDocument;
@@ -24,7 +24,7 @@ fn fill_layers_show_their_fill_and_bounds() {
     let solid = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#336699"} }))["layer"].clone();
     let shown = layer(&image, &solid);
     assert_eq!(shown["fillContent"], "#336699", "{shown}");
-    assert_eq!(shown["bounds"], json!([0, 0, 64, 48]), "a fill layer covers the canvas: {shown}");
+    assert_eq!(shown["area"], json!({"x": 0, "y": 0, "width": 64, "height": 48}), "a fill layer covers the canvas: {shown}");
 
     let gradient = run(
         &mut image,
@@ -40,11 +40,11 @@ fn fill_layers_show_their_fill_and_bounds() {
     // Masked by the selection, or by a path as its vector mask: the bounds are the mask's.
     run(&mut image, "select.rect", json!({ "x": 8, "y": 4, "width": 20, "height": 10 }));
     let masked = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#ff0000"} }))["layer"].clone();
-    assert_eq!(layer(&image, &masked)["bounds"], json!([8, 4, 20, 10]));
+    assert_eq!(layer(&image, &masked)["area"], json!({"x": 8, "y": 4, "width": 20, "height": 10}));
     run(&mut image, "edit.deselectAll", json!({}));
     let path = json!({ "subpaths": [{ "knots": [[10, 20], [40, 20], [40, 30], [10, 30]] }] });
     let shaped = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#00ff00"}, "path": path }))["layer"].clone();
-    assert_eq!(layer(&image, &shaped)["bounds"], json!([10, 20, 30, 10]));
+    assert_eq!(layer(&image, &shaped)["area"], json!({"x": 10, "y": 20, "width": 30, "height": 10}));
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn shape_layers_show_their_fill_and_stroke() {
     assert_eq!(shown["shape"]["fill"], json!({"rgb": "#FF0000"}), "{shown}");
     assert_eq!(shown["shape"]["stroke"]["paint"], json!({"rgb": "#0000FF"}), "{shown}");
     assert_eq!(shown["shape"]["kind"], "ellipse", "{shown}");
-    assert_eq!(shown["bounds"], made["bounds"], "shape.add and inspect agree");
+    assert_eq!(shown["area"], made["area"], "shape.add and inspect agree");
 }
 
 #[test]
@@ -67,11 +67,11 @@ fn commands_answer_bounds_as_inspect_does() {
     let mut image = PhotoDocument::create("bounds.psd", 200, 160).unwrap();
     // A render filter on a new layer.
     let drawn = run(&mut image, "filter.render.pictureFrame", json!({ "frameStyle": "dots", "newLayer": true }));
-    assert_eq!(drawn["bounds"], layer(&image, &drawn["layer"])["bounds"], "{drawn}");
+    assert_eq!(drawn["area"], layer(&image, &drawn["layer"])["area"], "{drawn}");
     // Type: text.add and text.info.
     let typed = run(&mut image, "text.add", json!({ "x": 20, "y": 60, "text": "Bounds", "fontSize": 24 }));
     let shown = layer(&image, &typed["layer"]);
-    assert_eq!(typed["bounds"], shown["bounds"], "text.add {typed} vs inspect {shown}");
+    assert_eq!(typed["area"], shown["area"], "text.add {typed} vs inspect {shown}");
     let info = run(&mut image, "text.info", json!({ "layer": typed["layer"] }));
-    assert_eq!(info["bounds"], shown["bounds"], "text.info vs inspect");
+    assert_eq!(info["area"], shown["area"], "text.info vs inspect");
 }

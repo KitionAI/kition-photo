@@ -65,10 +65,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.mask =
                 Some(LayerMask { surface: matting::region_surface(&region), ..LayerMask::reveal_all() });
             doc.selection = None;
-            let b = region.bbox;
-            Ok([b.x0, b.y0, b.width() as i32, b.height() as i32])
+            Ok(crate::inspect::area(region.bbox))
         },
-        move |bounds| json!({ "layer": id.0, "bounds": bounds }),
+        move |area| json!({ "layer": id.0, "area": area }),
     )
 }
 
@@ -79,7 +78,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Remove Background",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id?,"sampleAllLayers":bool=false,"refine":bool=true} → {layer,bounds} (adds a layer mask from Select Subject; the Background becomes a normal layer)"##,
+        params: r##"{"layer":id?,"sampleAllLayers":bool=false,"refine":bool=true} → {layer,area:{x,y,width,height}} (adds a layer mask from Select Subject; the Background becomes a normal layer)"##,
         enabled,
         run,
         journal: true,

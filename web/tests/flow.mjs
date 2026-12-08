@@ -6,6 +6,8 @@ import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { checkUiIds } from '@kition/sdk/dev-host/check-ui-ids'
 import { TOOL_FIELDS } from '../src/tools/options.ts'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const UPSTREAM_TOOLS = JSON.parse(readFileSync(new URL('../parity/photo-upstream.json', import.meta.url), 'utf8')).tools
@@ -234,9 +236,9 @@ try {
   await page.keyboard.up('Alt')
   await until(async () => (await count('photo-clone-hint')) === 0, 20)
   await changes('clones from an Alt-clicked source with the Clone Stamp', 'CloneStamp', () => stroke(0.5, 0.5))
-  const bounds = JSON.stringify((await details()).selectionBounds)
+  const bounds = JSON.stringify(xywh((await details()).selectionArea))
   await changes('adds to the selection with Quick Selection', 'QuickSelection', () => stroke(0.6, 0.3))
-  step('Quick Selection grows the selection', (await details()).hasSelection === true && JSON.stringify((await details()).selectionBounds) !== bounds, `${bounds} -> ${JSON.stringify((await details()).selectionBounds)}`)
+  step('Quick Selection grows the selection', (await details()).hasSelection === true && JSON.stringify(xywh((await details()).selectionArea)) !== bounds, `${bounds} -> ${JSON.stringify(xywh((await details()).selectionArea))}`)
   await choose('Pen')
   for (const [fx, fy] of [
     [0.55, 0.6],
@@ -283,7 +285,7 @@ try {
   }
   const activeBounds = async () => {
     const now = await details()
-    return findLayer(now.layers, now.activeLayer)?.bounds ?? null
+    return xywh(findLayer(now.layers, now.activeLayer)?.area) ?? null
   }
   const sampleCurrent = async (point) => (await runAgent('file.sampleColor', { ...point, sampleLayer: 'current', size: 'point' })).completed[0].result
   const selectLayer = async (id) => {
@@ -413,7 +415,7 @@ try {
   await choose('MagicWand')
   await kit.getByTestId('photo-option-sampleAllLayers').check()
   const area = async () => {
-    const [, , w, h] = (await details()).selectionBounds ?? [0, 0, 0, 0]
+    const [, , w, h] = xywh((await details()).selectionArea) ?? [0, 0, 0, 0]
     return w * h
   }
   const wandAt = async (tolerance) => {
@@ -442,7 +444,7 @@ try {
     await page.mouse.move(from.x + dx, from.y + dy, { steps: 5 })
     await page.mouse.up()
     await until(async () => (await inspect()).revision > before, 40)
-    return JSON.stringify((await details()).selectionBounds)
+    return JSON.stringify(xywh((await details()).selectionArea))
   }
   await kit.getByTestId('photo-option-selectionMode-replace').click()
   const first = await marquee(0.15, 0.15, 60, 40)

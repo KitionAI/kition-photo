@@ -4,6 +4,8 @@
 // served family loads it; a family nothing has shows as substituted. Each check reads the engine's
 // state or the drawn canvas, and prints PASS or FAIL per step.
 import { openEditor } from './canvas-harness.mjs'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const e = await openEditor(which)
@@ -77,7 +79,7 @@ try {
   await selectLayer(latin)
   await choose('Type')
   await settle()
-  const boundsOf = async (id) => (await details()).layers.find((layer) => layer.id === id).bounds
+  const boundsOf = async (id) => xywh((await details()).layers.find((layer) => layer.id === id).area)
   const box = await boundsOf(latin)
   await pick('Lora')
   const seenLoading = await until(async () => (await kit.getByTestId('photo-font-loading').count()) === 1 || (await familyOf(latin)) === 'Lora', 50)
@@ -108,14 +110,14 @@ try {
   await selectLayer(chinese)
   await choose('Type')
   await settle()
-  const cbox = (await details()).layers.find((layer) => layer.id === chinese).bounds
+  const cbox = xywh((await details()).layers.find((layer) => layer.id === chinese).area)
   const carea = [cbox[0], cbox[1], cbox[2], cbox[3]]
   const hei = await darkness(carea, 4)
   await pick('Shippori Mincho')
   await until(async () => (await familyOf(chinese)) === 'Shippori Mincho', 120)
   await settle()
   await page.waitForTimeout(300)
-  const nbox = (await details()).layers.find((layer) => layer.id === chinese).bounds
+  const nbox = xywh((await details()).layers.find((layer) => layer.id === chinese).area)
   const song = await darkness([nbox[0], nbox[1], nbox[2], nbox[3]], 4)
   await shot('fonts-chinese-mincho')
   // Boxes (missing glyphs) would be four alike cells; four different characters are four different shapes.

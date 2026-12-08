@@ -3,6 +3,8 @@
 // guides (the binding's `guides`, which the editor shows on its workspace), its history, the
 // layers and the selection, and the canvas's pixels; PASS or FAIL per step.
 import { openEditor } from './canvas-harness.mjs'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const e = await openEditor(which)
@@ -116,10 +118,10 @@ try {
     const cursor = await surface.evaluate((canvas) => canvas.style.cursor)
     step('over a guide the Move tool shows the guide’s cursor', cursor === 'row-resize', cursor)
   }
-  const layersBefore = JSON.stringify((await details()).layers.map((layer) => layer.bounds))
+  const layersBefore = JSON.stringify((await details()).layers.map((layer) => xywh(layer.area)))
   await drag([450, 200], [450, 260])
   await until(async () => Math.abs((await guides()).horizontal[0] - 260) <= 1, 30)
-  step('the Move tool drags a guide (and no layer), one step', Math.abs((await guides()).horizontal[0] - 260) <= 1 && (await lastStep()) === 'Move Guide' && JSON.stringify((await details()).layers.map((layer) => layer.bounds)) === layersBefore, JSON.stringify(await guides()))
+  step('the Move tool drags a guide (and no layer), one step', Math.abs((await guides()).horizontal[0] - 260) <= 1 && (await lastStep()) === 'Move Guide' && JSON.stringify((await details()).layers.map((layer) => xywh(layer.area))) === layersBefore, JSON.stringify(await guides()))
   await choose('Brush')
   await drag([300, 600], [340, 600], { keys: [primary] })
   await until(async () => Math.abs((await guides()).vertical[0] - 340) <= 1, 30)
@@ -208,10 +210,10 @@ try {
   await until(async () => (await details()).hasSelection, 30)
   // The guide is where the Cmd-drag left it (WebKit's mouse may have rounded it a pixel off 340).
   const guideX = (await guides()).vertical[0]
-  step('a marquee drag snaps its corner to a guide', (await details()).selectionBounds?.[0] + (await details()).selectionBounds?.[2] === guideX, JSON.stringify({ selection: (await details()).selectionBounds, guideX }))
+  step('a marquee drag snaps its corner to a guide', xywh((await details()).selectionArea)?.[0] + xywh((await details()).selectionArea)?.[2] === guideX, JSON.stringify({ selection: xywh((await details()).selectionArea), guideX }))
   await drag([200, 450], [337, 560], { later: ['Control'] })
   await page.waitForTimeout(300)
-  step('with Ctrl held it does not snap', (await details()).selectionBounds?.[0] + (await details()).selectionBounds?.[2] !== guideX, JSON.stringify((await details()).selectionBounds))
+  step('with Ctrl held it does not snap', xywh((await details()).selectionArea)?.[0] + xywh((await details()).selectionArea)?.[2] !== guideX, JSON.stringify(xywh((await details()).selectionArea)))
   await kit.getByTestId('photo-menu-Select').click()
   await kit.getByTestId('photo-cmd-edit.deselectAll').click()
   await until(async () => !(await details()).hasSelection, 30)
@@ -222,11 +224,11 @@ try {
   await choose('Move')
   await kit.getByTestId('photo-option-autoSelect').uncheck()
   await workspace.focus()
-  const [ex, ey, ew, eh] = ellipse.bounds
+  const [ex, ey, ew, eh] = xywh(ellipse.area)
   // Drag the ellipse so its left edge comes 3 px short of the guide at 340.
   await drag([ex + ew / 2, ey + eh / 2], [ex + ew / 2 + (343 - ex), ey + eh / 2 + 40])
-  await until(async () => (await layerNamed('Ellipse 1')).bounds[0] !== ex, 40)
-  step('a Move drag snaps the layer’s edge to a guide', (await layerNamed('Ellipse 1')).bounds[0] === Math.round(guideX), JSON.stringify((await layerNamed('Ellipse 1')).bounds))
+  await until(async () => xywh((await layerNamed('Ellipse 1')).area)[0] !== ex, 40)
+  step('a Move drag snaps the layer’s edge to a guide', xywh((await layerNamed('Ellipse 1')).area)[0] === Math.round(guideX), JSON.stringify(xywh((await layerNamed('Ellipse 1')).area)))
 
   // Smart guides: the layer's centre to the document's, with a magenta line during the drag. Smart
   // Guides and View › Snap To › Layers and Document Bounds are on by default.
@@ -246,7 +248,7 @@ try {
   const boundsOn = await viewRow('Snap To', 'view.snapTo.documentBounds')
   step('Smart Guides and View › Snap To › Layers and Document Bounds are on by default', smartOn && layersOn && boundsOn, JSON.stringify({ smartOn, layersOn, boundsOn }))
   {
-    const [bx, by, bw, bh] = (await layerNamed('Ellipse 1')).bounds
+    const [bx, by, bw, bh] = xywh((await layerNamed('Ellipse 1')).area)
     const from = await at(bx + bw / 2, by + bh / 2)
     // The centre ends 4 px right of the document's centre (x 600), away from the guides.
     const to = await at(604, by + bh / 2 + 30)
@@ -263,15 +265,15 @@ try {
   await until(async () => true, 5)
   await e.settle()
   {
-    const [bx, , bw] = (await layerNamed('Ellipse 1')).bounds
-    step('with Smart Guides the layer’s centre snaps to the document’s', Math.abs(bx + bw / 2 - 600) <= 0.5, JSON.stringify((await layerNamed('Ellipse 1')).bounds))
+    const [bx, , bw] = xywh((await layerNamed('Ellipse 1')).area)
+    step('with Smart Guides the layer’s centre snaps to the document’s', Math.abs(bx + bw / 2 - 600) <= 0.5, JSON.stringify(xywh((await layerNamed('Ellipse 1')).area)))
   }
   // Turned off in the View menu, the same drag lands where it was dragged.
   await viewRow('Show', 'view.show.smartGuides', true)
   await viewRow('Snap To', 'view.snapTo.layers', true)
   await viewRow('Snap To', 'view.snapTo.documentBounds', true)
   {
-    const [bx, by, bw, bh] = (await layerNamed('Ellipse 1')).bounds
+    const [bx, by, bw, bh] = xywh((await layerNamed('Ellipse 1')).area)
     const from = await at(bx + bw / 2, by + bh / 2)
     const to = await at(bx + bw / 2 + 4, by + bh / 2 + 30)
     await page.mouse.move(from.x, from.y)
@@ -279,7 +281,7 @@ try {
     await page.mouse.move(to.x, to.y, { steps: 14 })
     await page.mouse.up()
     await e.settle()
-    const [ax] = (await layerNamed('Ellipse 1')).bounds
+    const [ax] = xywh((await layerNamed('Ellipse 1')).area)
     step('with Smart Guides and snapping to layers and the document off, a drag lands where it was dragged', Math.abs(ax - (bx + 4)) <= 1, `${bx} -> ${ax}`)
   }
 

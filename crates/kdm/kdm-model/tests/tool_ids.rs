@@ -50,7 +50,7 @@ fn the_schema_declares_the_layer_number_as_the_tool_id_and_what_layers_hold() {
     assert!(number.read_only && number.optional, "Layer.number is read-only and optional: only the kit writes it");
     assert!(layer.fields["mask"].owns, "a layer's mask is part of the layer");
     assert!(schema.types["Channel"].fields["surface"].owns, "a channel's pixels are part of the channel");
-    assert!(layer.derived.contains_key("bounds"), "a layer's non-transparent bounds are derived");
+    assert!(layer.derived.contains_key("area"), "a layer's non-transparent area is derived");
     assert!(schema.types.values().all(|ty| ty.fields.values().all(|field| !field.position)), "no field says where a layer is alone");
 }
 

@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -46,8 +48,8 @@ try {
   await until('V picks the move tool', async () => (await kit.getByTestId('photo-options-tool').getAttribute('data-tool')) === 'Move')
   assert.equal(await kit.getByTestId('photo-option-autoSelect').isChecked(), true, 'Auto-Select is on by default')
 
-  const from = JSON.stringify((await layerOf(target)).bounds)
-  const backgroundFrom = JSON.stringify(background.bounds)
+  const from = JSON.stringify(xywh((await layerOf(target)).area))
+  const backgroundFrom = JSON.stringify(xywh(background.area))
   const region = await kit.getByTestId('photo-canvas-region').boundingBox()
   const press = { x: region.x + region.width / 2, y: region.y + region.height / 2 }
   await page.mouse.move(press.x, press.y)
@@ -57,11 +59,11 @@ try {
   await until('the press on the rectangle makes its layer active', async () => (await details()).activeLayer === target)
   // Down and to the right, as dragged, its size unchanged (bounds are [x, y, width, height]).
   await until('the same drag moves the rectangle layer', async () => {
-    const [x, y, w, h] = (await layerOf(target)).bounds
+    const [x, y, w, h] = xywh((await layerOf(target)).area)
     const [x0, y0, w0, h0] = JSON.parse(from)
     return x > x0 && y > y0 && w === w0 && h === h0
   })
-  assert.equal(JSON.stringify((await layerOf(background.id)).bounds), backgroundFrom, 'the Background stays where it was')
+  assert.equal(JSON.stringify(xywh((await layerOf(background.id)).area)), backgroundFrom, 'the Background stays where it was')
   console.log(`PASS ${which} the Background stays where it was`)
   assert.deepEqual(errors, [])
   console.log(`PASS ${which} no page errors`)

@@ -103,7 +103,8 @@ type InspectedLayer = {
   maskFeather?: number | null
   linkGroup?: number | null
   expanded?: boolean
-  bounds?: [number, number, number, number] | null
+  /** The layer's non-transparent area in document pixels; left out when it draws nothing. */
+  area?: PhotoArea
   locks?: Partial<PhotoLocks>
   effects?: { hidden?: boolean; items?: { kind?: string; hidden?: boolean }[] }
   adjustment?: { kind?: string; name?: string } | null
@@ -174,13 +175,21 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
       expanded: layer.kind === 'group' ? (layer.expanded ?? true) : undefined,
       folded,
       effects: items.length ? { enabled: !(layer.effects?.hidden ?? false), items } : null,
-      bounds: layer.bounds ?? null,
+      bounds: tuple(layer.area),
       adjustment: layer.adjustmentKind ? adjustmentOf(layer) : null,
       artboard: layer.artboard != null,
       font: layer.text?.fontFamily,
     })
     flatten(layer.children, depth + 1, folded || layer.expanded === false, out)
   }
+}
+
+/** A rectangle the engine reads out (a layer's or the selection's area), in document pixels. */
+export type PhotoArea = { x: number; y: number; width: number; height: number }
+
+/** An area as the editor's `[x, y, width, height]`, or null when it is left out. */
+function tuple(area: PhotoArea | null | undefined): [number, number, number, number] | null {
+  return area ? [area.x, area.y, area.width, area.height] : null
 }
 
 export function describe(info: KitEngineInfo): PhotoInfo {
@@ -192,7 +201,7 @@ export function describe(info: KitEngineInfo): PhotoInfo {
     activeLayer?: number | null
     layers?: InspectedLayer[]
     hasSelection?: boolean
-    selectionBounds?: [number, number, number, number] | null
+    selectionArea?: PhotoArea
     channels?: PhotoChannels | null
     effectsCollapsed?: number[]
     history?: string[]
@@ -201,7 +210,7 @@ export function describe(info: KitEngineInfo): PhotoInfo {
   }
   const layers: PhotoLayer[] = []
   flatten(inspected.layers, 0, false, layers)
-  const bounds = find(inspected.layers, inspected.activeLayer)?.bounds
+  const bounds = tuple(find(inspected.layers, inspected.activeLayer)?.area)
   return {
     width: info.width,
     height: info.height,
@@ -211,7 +220,7 @@ export function describe(info: KitEngineInfo): PhotoInfo {
     activeLayer: inspected.activeLayer ?? null,
     activeBounds: bounds && bounds[2] > 0 && bounds[3] > 0 ? { x0: bounds[0], y0: bounds[1], x1: bounds[0] + bounds[2], y1: bounds[1] + bounds[3] } : null,
     hasSelection: inspected.hasSelection === true,
-    selectionBounds: inspected.selectionBounds ?? null,
+    selectionBounds: tuple(inspected.selectionArea),
     channels: inspected.channels ?? null,
     effectsCollapsed: inspected.effectsCollapsed ?? [],
     name: inspected.name ?? '',

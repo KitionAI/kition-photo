@@ -85,14 +85,14 @@ fn bounds_are_the_drawn_pixels() {
         "shape.add",
         json!({ "kind": "rectangle", "frame": {"x": 4, "y": 6, "width": 20, "height": 10}, "fill": {"rgb": "#000000"} }),
     );
-    assert_eq!(made["bounds"], json!([4, 6, 20, 10]), "{made}");
+    assert_eq!(made["area"], json!({"x": 4, "y": 6, "width": 20, "height": 10}), "{made}");
     // Subtracting the right half leaves the left half.
     let cut = run(
         &mut image,
         "shape.add",
         json!({ "kind": "rectangle", "frame": {"x": 14, "y": 0, "width": 40, "height": 40}, "addTo": made["layer"], "operation": "subtract" }),
     );
-    assert_eq!(cut["bounds"], json!([4, 6, 10, 10]), "{cut}");
+    assert_eq!(cut["area"], json!({"x": 4, "y": 6, "width": 10, "height": 10}), "{cut}");
     let inspect = image.inspect().unwrap();
-    assert_eq!(inspect["layers"][0]["bounds"], json!([4, 6, 10, 10]));
+    assert_eq!(inspect["layers"][0]["area"], json!({"x": 4, "y": 6, "width": 10, "height": 10}));
 }

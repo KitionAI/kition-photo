@@ -48,7 +48,7 @@ async fn review_region_source_is_a_premise_but_its_opacity_is_not() {
         } else {
             ("layer.setProps", json!({ "layer": source, "opacity": 0.5 }))
         }]);
-        check(&f, &basis, "edit.fill", json!({ "layer": target, "color": "#00ff00", "region": { "layer": source } }), relevant).await;
+        check(&f, &basis, "edit.fill", json!({ "layer": target, "color": {"rgb": "#00ff00"}, "region": { "layer": source } }), relevant).await;
         f.shutdown().await;
     }
 }
@@ -63,8 +63,8 @@ async fn review_filter_canvas_and_pixels_are_premises_but_display_mask_is_not() 
         let (_, basis) = f.inspect().await;
         let changes = match kind {
             0 => vec![("image.canvasSize", json!({ "width": 1000, "height": 256, "origin": "topLeft" }))],
-            1 => vec![("layer.select", json!({ "layer": id })), ("edit.fill", json!({ "color": "#000000" }))],
-            _ => vec![("layer.select", json!({ "layer": id })), ("edit.fill", json!({ "target": "mask", "color": "#000000" }))],
+            1 => vec![("layer.select", json!({ "layer": id })), ("edit.fill", json!({ "color": {"rgb": "#000000"} }))],
+            _ => vec![("layer.select", json!({ "layer": id })), ("edit.fill", json!({ "target": "mask", "color": {"rgb": "#000000"} }))],
         };
         f.colleague(&changes);
         check(&f, &basis, "filter.blur.gaussianBlur", json!({ "layer": id, "radius": 2 }), kind != 2).await;
@@ -74,7 +74,7 @@ async fn review_filter_canvas_and_pixels_are_premises_but_display_mask_is_not() 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn review_channel_pixels_are_held_without_holding_unrelated_layer_pixels() {
-    for (command, extra) in [("image.adjustments.invert", json!({})), ("paint.bucket", json!({ "x": 10, "y": 10, "color": "#00ff00" }))] {
+    for (command, extra) in [("image.adjustments.invert", json!({})), ("paint.bucket", json!({ "x": 10, "y": 10, "color": {"rgb": "#00ff00"} }))] {
         for relevant in [false, true] {
             let mut doc = fixture_doc();
             doc.execute("select.rect", json!({ "x": 0, "y": 0, "width": 50, "height": 50 })).unwrap();
@@ -85,7 +85,7 @@ async fn review_channel_pixels_are_held_without_holding_unrelated_layer_pixels()
             let id = ids_by_name(&details)["L0"];
             f.colleague(&[
                 ("layer.select", json!({ "layer": id })),
-                ("edit.fill", json!({ "color": "#000000", "target": if relevant { json!({ "channel": 0 }) } else { json!("pixels") } })),
+                ("edit.fill", json!({ "color": {"rgb": "#000000"}, "target": if relevant { json!({ "channel": 0 }) } else { json!("pixels") } })),
             ]);
             let mut params = extra.clone();
             params["layer"] = json!(id);
@@ -106,7 +106,7 @@ async fn review_mask_pixels_are_held_when_the_mask_is_the_target() {
         let (_, basis) = f.inspect().await;
         f.colleague(&[
             ("layer.select", json!({ "layer": id })),
-            ("edit.fill", json!({ "color": "#000000", "target": if relevant { "mask" } else { "pixels" } })),
+            ("edit.fill", json!({ "color": {"rgb": "#000000"}, "target": if relevant { "mask" } else { "pixels" } })),
         ]);
         check(&f, &basis, "image.adjustments.invert", json!({ "layer": id, "target": "mask" }), relevant).await;
         f.shutdown().await;
@@ -145,7 +145,7 @@ async fn review_nested_apply_image_source_holds_the_source_layer() {
         let ids = ids_by_name(&details);
         f.colleague(&[
             ("layer.select", json!({ "layer": if relevant { ids["L1"] } else { ids["L2"] } })),
-            ("edit.fill", json!({ "color": "#000000" })),
+            ("edit.fill", json!({ "color": {"rgb": "#000000"} })),
         ]);
         check(&f, &basis, "image.applyImage", json!({ "layer": ids["L0"], "source": { "layer": ids["L1"], "channel": "rgb" } }), relevant).await;
         f.shutdown().await;
@@ -214,7 +214,7 @@ async fn sampled_paint(command: &str, extra: Value, sample_key: &str, sampled: V
 
 #[tokio::test(flavor = "multi_thread")]
 async fn review_bucket_sample_all_layers_holds_the_composite() {
-    sampled_paint("paint.bucket", json!({ "x": 320, "y": 80, "color": "#00ff00" }), "sampleAllLayers", json!(true), json!(false)).await;
+    sampled_paint("paint.bucket", json!({ "x": 320, "y": 80, "color": {"rgb": "#00ff00"} }), "sampleAllLayers", json!(true), json!(false)).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -251,16 +251,18 @@ async fn review_composite_sampling_holds_masks_clipping_and_adjustments_but_raw_
             let (_, basis) = f.inspect().await;
             let before = std::fs::read(f.file()).unwrap();
             let edits = match change {
-                "mask" => vec![("layer.select", json!({ "layer": ids["L1"] })), ("edit.fill", json!({ "target": "mask", "color": "#000000" }))],
+                "mask" => {
+                    vec![("layer.select", json!({ "layer": ids["L1"] })), ("edit.fill", json!({ "target": "mask", "color": {"rgb": "#000000"} }))]
+                }
                 "clipping" => vec![("layer.setProps", json!({ "layer": ids["L1"], "clipped": true }))],
                 _ => vec![("layer.select", json!({ "layer": ids["L1"] })), ("layer.newAdjustmentLayer.invert", json!({}))],
             };
             f.colleague(&edits);
             assert_ne!(std::fs::read(f.file()).unwrap(), before, "the {change} edit must change the file");
             let (command, params) = if sample {
-                ("paint.bucket", json!({ "layer": ids["L0"], "x": 320, "y": 80, "color": "#00ff00", "sampleAllLayers": true }))
+                ("paint.bucket", json!({ "layer": ids["L0"], "x": 320, "y": 80, "color": {"rgb": "#00ff00"}, "sampleAllLayers": true }))
             } else {
-                ("edit.fill", json!({ "layer": ids["L0"], "color": "#00ff00" }))
+                ("edit.fill", json!({ "layer": ids["L0"], "color": {"rgb": "#00ff00"} }))
             };
             check(&f, &basis, command, params, sample).await;
             f.shutdown().await;
@@ -295,11 +297,11 @@ async fn review_linked_move_holds_the_layers_it_also_moves_but_fill_does_not() {
         doc.execute("layer.linkLayers", json!({})).unwrap();
         let f = fixture(doc);
         let (_, basis) = f.inspect().await;
-        f.colleague(&[("layer.select", json!({ "layer": ids["L1"] })), ("edit.fill", json!({ "color": "#000000" }))]);
+        f.colleague(&[("layer.select", json!({ "layer": ids["L1"] })), ("edit.fill", json!({ "color": {"rgb": "#000000"} }))]);
         let (command, params) = if moving {
             ("layer.translate", json!({ "layer": ids["L0"], "dx": 10, "dy": 0 }))
         } else {
-            ("edit.fill", json!({ "layer": ids["L0"], "color": "#00ff00" }))
+            ("edit.fill", json!({ "layer": ids["L0"], "color": {"rgb": "#00ff00"} }))
         };
         check(&f, &basis, command, params, moving).await;
         f.shutdown().await;
@@ -320,7 +322,7 @@ async fn review_reparenting_holds_inherited_locks_but_not_group_display_opacity(
         let f = fixture(doc);
         let (_, basis) = f.inspect().await;
         f.colleague(&[("layer.moveTo", json!({ "layer": target, "referenceLayer": group, "position": "into" }))]);
-        check(&f, &basis, "edit.fill", json!({ "layer": target, "color": "#00ff00" }), locks).await;
+        check(&f, &basis, "edit.fill", json!({ "layer": target, "color": {"rgb": "#00ff00"} }), locks).await;
         f.shutdown().await;
     }
 }

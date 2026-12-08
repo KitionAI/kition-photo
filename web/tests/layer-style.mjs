@@ -9,6 +9,8 @@
 import { mkdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.env.KITION_SHOTS ?? null
@@ -227,7 +229,7 @@ try {
   await kit.getByTestId('photo-dock-area-tab-properties').click()
   const boundsOf = async () => {
     // inspect's bounds: [x, y, width, height].
-    const [x, y, w, h] = (await layerOf(ellipse.id)).bounds
+    const [x, y, w, h] = xywh((await layerOf(ellipse.id)).area)
     return { x0: x, y0: y, x1: x + w, y1: y + h }
   }
   const box = await boundsOf()

@@ -106,7 +106,7 @@ fn basic_psd() -> Vec<u8> {
     let mut doc = PhotoDocument::create("basic.psd", 40, 40).unwrap();
     doc.execute("layer.new.layer", json!({ "name": "Ink" })).unwrap();
     doc.execute("select.rect", json!({ "x": 4, "y": 4, "width": 10, "height": 10 })).unwrap();
-    doc.execute("edit.fill", json!({ "color": "#3060c0" })).unwrap();
+    doc.execute("edit.fill", json!({ "color": {"rgb": "#3060c0"} })).unwrap();
     doc.execute("edit.deselectAll", json!({})).unwrap();
     doc.save(Some("basic.psd")).unwrap()
 }

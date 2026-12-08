@@ -6,6 +6,8 @@
 import { mkdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.env.KITION_SHOTS ?? null
@@ -64,7 +66,7 @@ try {
   }
   const activeBounds = async () => {
     const now = await details()
-    return now.layers.find((layer) => layer.id === now.activeLayer)?.bounds ?? null
+    return xywh(now.layers.find((layer) => layer.id === now.activeLayer)?.area) ?? null
   }
   const newLayer = async () => {
     const count = (await details()).layers.length
@@ -176,7 +178,7 @@ try {
   await workspace.focus()
   const pickHistory = await history()
   {
-    const [x, y, w, h] = ellipse.bounds
+    const [x, y, w, h] = xywh(ellipse.area)
     const p = await at(x + w / 2, y + h / 2)
     await page.mouse.move(p.x, p.y)
     await page.keyboard.down('Alt')

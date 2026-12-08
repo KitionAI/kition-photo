@@ -311,7 +311,7 @@ fn apply(doc: &mut Document, settings: &Settings, layout: &str, subject: Rect, m
     for row in rows {
         let size = row.text.font_size;
         let layer = upsert(children, row.role, LayerContent::Text(row.text));
-        layers.push(json!({"role":row.role.key,"layer":layer.id.0,"size":size,"bounds":row.ink}));
+        layers.push(json!({"role":row.role.key,"layer":layer.id.0,"size":size,"area":crate::inspect::area(row.ink)}));
     }
     Ok(
         json!({"group":group_id.0,"layout":layout,"position":settings.position,"softScrim":has_scrim,"style":settings.style,"emphasis":settings.emphasis,"layers":layers}),

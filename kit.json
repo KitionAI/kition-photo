@@ -26,7 +26,7 @@
     "class": "PhotoDocument",
     "contract": 2,
     "crate": "kition-photo-kit",
-    "editorState": ["/activeLayer", "/selectedLayers", "/isolatedLayers", "/effectsCollapsed", "/hasSelection", "/selectionBounds", "/layerMaskView", "/symmetry", "/quickMask", "/channels/target", "/historyIndex", "/historyRedo", "selected"]
+    "editorState": ["/activeLayer", "/selectedLayers", "/isolatedLayers", "/effectsCollapsed", "/hasSelection", "/selectionArea", "/layerMaskView", "/symmetry", "/quickMask", "/channels/target", "/historyIndex", "/historyRedo", "selected"]
   },
   "formats": [
     {

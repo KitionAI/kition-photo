@@ -72,7 +72,7 @@ fn frame_group(s: &mut Session, grouped: &Value) -> Result<Value> {
         g.mask = Some(clip_mask(rect));
         Ok(())
     })?;
-    Ok(json!({"layer": gid.0, "frame": [rect.x0, rect.y0, rect.width(), rect.height()]}))
+    Ok(json!({"layer": gid.0, "frame": crate::inspect::area(rect)}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -81,7 +81,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Frame from Layers",
         menu: &["Layer", "New"],
         shortcut: None,
-        params: r#"{"name":str?} → {layer, frame:[x,y,w,h]}: groups the selected layers and clips them to a frame rect"#,
+        params: r#"{"name":str?} → {layer, frame:{x,y,width,height}}: groups the selected layers and clips them to a frame"#,
         enabled: has_layer,
         journal: true,
         run: |s, p| frame_from_layers(s, p),
@@ -121,9 +121,9 @@ mod tests {
         let r = s.execute("layer.new.frameFromLayers", json!({"name": "Frame 1"})).unwrap();
         let gid = LayerId(r["layer"].as_u64().unwrap());
         // frame rect = union of the two layers' bounds (4,4)..(50,40).
-        let frame = r["frame"].as_array().unwrap();
-        assert_eq!(frame[2].as_i64().unwrap(), 50 - 4); // width
-        assert_eq!(frame[3].as_i64().unwrap(), 40 - 4); // height
+        let frame = &r["frame"];
+        assert_eq!(frame["width"].as_i64().unwrap(), 50 - 4); // width
+        assert_eq!(frame["height"].as_i64().unwrap(), 40 - 4); // height
         let st = s.active().unwrap();
         let g = st.doc.layer(gid).unwrap();
         assert!(matches!(g.content, LayerContent::Group(_)), "it's a group");

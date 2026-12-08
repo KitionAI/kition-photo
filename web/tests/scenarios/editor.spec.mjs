@@ -1,6 +1,8 @@
 import { test as base, expect } from '@playwright/test'
 import { createFixture, sdk, inspect as engineInspect, execute as engineExecute, structure, loadFont } from './engine.mjs'
 import { snapOff } from '../snap-off.mjs'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 // Every test gets a new browser context and document. Agent calls only set up fixtures or read
 // state; the actions under test are real editor clicks, typing and pointer gestures.
@@ -179,7 +181,7 @@ test('UI02 / SC03: marquee constrains painting and leaves outside untouched', as
   await e.open('Scenario.psd', [layer()])
   await e.kit.getByTestId('photo-tool-RectMarquee').click()
   await e.drag([32, 24], [96, 72])
-  await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 64, 48])
+  await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([32, 24, 64, 48])
   await e.kit.getByTestId('photo-tool-Brush').click()
   await e.kit.getByTestId('photo-foreground').fill('#ff0000')
   await e.drag([10, 48], [118, 48])
@@ -326,7 +328,7 @@ test('UI09: a fixed-size marquee click selects the configured rectangle', async 
     await input.press('Enter')
   }
   await e.click(32, 24)
-  await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 40, 24])
+  await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([32, 24, 40, 24])
   await e.kit.getByTestId('photo-tool-Brush').click()
   await e.kit.getByTestId('photo-foreground').fill('#ff0000')
   await e.drag([10, 36], [118, 36])
@@ -515,7 +517,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
       await e.kit.getByTestId(`photo-tool-${tool}`).click()
       await e.kit.getByTestId('photo-option-style').selectOption(style)
       await e.drag([32, 24], [80, 72])
-      await expect.poll(async () => (await e.state()).selectionBounds).not.toBeNull()
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).not.toBeNull()
       const zoom = e.kit.getByTestId('kit-zoom')
       await zoom.fill('200')
       await zoom.press('Enter')
@@ -523,7 +525,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
       // Document point (64.5, 48.5): the centre and one screen pixel, a fractional point at 200%.
       const at = await e.point(64.5, 48.5)
       await e.page.mouse.click(at.x, at.y)
-      await expect.poll(async () => (await e.state()).selectionBounds).toBeNull()
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toBeNull()
       await zoom.fill('100')
       await zoom.press('Enter')
       await expect(zoom).toHaveValue('100%')
@@ -596,7 +598,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
       if (gesture === 'reverse drag') await e.page.mouse.move(x - 10, y - 10, { steps: 4 })
       await e.page.mouse.up()
       const [left, top] = gesture === 'click' ? [64, 48] : [24, 24]
-      await expect.poll(async () => (await e.state()).selectionBounds).toEqual([left, top, 40, 24])
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([left, top, 40, 24])
       await zoom.fill('100')
       await zoom.press('Enter')
       await expect(zoom).toHaveValue('100%')
@@ -650,7 +652,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee']) {
       if (!constraint.ratio) await e.page.keyboard.up('Shift')
       const [width, height] = constraint.size
       const left = 64 - (constraint.sx < 0 ? width : 0), top = 48 - (constraint.sy < 0 ? height : 0)
-      await expect.poll(async () => (await e.state()).selectionBounds).toEqual([left, top, width, height])
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([left, top, width, height])
       await zoom.fill('100')
       await zoom.press('Enter')
       await expect(zoom).toHaveValue('100%')
@@ -679,7 +681,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee', 'Lasso']) {
       await e.open('Scenario.psd', [layer()])
       await e.kit.getByTestId('photo-tool-RectMarquee').click()
       await e.drag([32, 24], [80, 72])
-      await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 48, 48])
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([32, 24, 48, 48])
       if (tool === 'EllipseMarquee') await e.kit.getByTestId('photo-tool-RectMarquee').click({ button: 'right' })
       await e.kit.getByTestId(`photo-tool-${tool}`).click()
       const zoom = e.kit.getByTestId('kit-zoom')
@@ -693,7 +695,7 @@ for (const tool of ['RectMarquee', 'EllipseMarquee', 'Lasso']) {
       await e.page.mouse.click(x, y)
       // Verify toolbar and modifier paths separately; modifiers override Replace.
       await e.kit.getByTestId('photo-option-selectionMode-replace').click()
-      await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 48, 48])
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([32, 24, 48, 48])
       const key = mode === 'add' ? 'Shift' : 'Alt'
       await e.page.keyboard.down(key)
       await e.page.mouse.click(x, y)
@@ -703,12 +705,12 @@ for (const tool of ['RectMarquee', 'EllipseMarquee', 'Lasso']) {
       await expect(zoom).toHaveValue('100%')
       await e.kit.getByTestId('photo-tool-Brush').click()
       expect((await e.state()).revision).toBe(before.revision)
-      await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 48, 48])
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([32, 24, 48, 48])
       // Empty add/subtract must not add an undo step.
       await e.undo()
-      await expect.poll(async () => (await e.state()).selectionBounds).toBeNull()
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toBeNull()
       await e.redo()
-      await expect.poll(async () => (await e.state()).selectionBounds).toEqual([32, 24, 48, 48])
+      await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([32, 24, 48, 48])
       await e.kit.getByTestId('photo-foreground').fill('#ff0000')
       await e.drag([16, 48], [112, 48])
       await e.color(24, 48, [255, 255, 255, 255])
@@ -734,14 +736,14 @@ for (const scenario of [
     await e.open('Scenario.psd', [layer()])
     await e.kit.getByTestId('photo-tool-RectMarquee').click()
     await e.drag([24, 24], [72, 72])
-    await expect.poll(async () => (await e.state()).selectionBounds).toEqual([24, 24, 48, 48])
+    await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([24, 24, 48, 48])
     await e.kit.getByTestId(`photo-option-selectionMode-${scenario.mode}`).click()
     await e.drag([48, 36], [96, 60])
-    await expect.poll(async () => (await e.state()).selectionBounds).toEqual(scenario.bounds)
+    await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual(scenario.bounds)
     await e.undo()
-    await expect.poll(async () => (await e.state()).selectionBounds).toEqual([24, 24, 48, 48])
+    await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([24, 24, 48, 48])
     await e.redo()
-    await expect.poll(async () => (await e.state()).selectionBounds).toEqual(scenario.bounds)
+    await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual(scenario.bounds)
     await e.kit.getByTestId('photo-tool-Brush').click()
     await e.kit.getByTestId('photo-foreground').fill('#ff0000')
     await e.drag([16, 48], [112, 48])
@@ -1837,17 +1839,17 @@ for (const mode of ['menus', 'classic']) {
     const all = e.kit.getByTestId('photo-cmd-edit.selectAll')
     await expect(all, 'Common commands must be directly available').toBeVisible()
     await all.click()
-    await expect.poll(async () => (await e.state()).selectionBounds).toEqual([0, 0, 128, 96])
+    await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([0, 0, 128, 96])
     await openMenu('Select')
     const deselect = e.kit.getByTestId('photo-cmd-edit.deselectAll')
     await e.page.evaluate(() => window.devHost.configure({ disable: ['command:edit.deselectAll'] }))
     await expect(deselect).toBeDisabled()
-    expect((await e.state()).selectionBounds).toEqual([0, 0, 128, 96])
+    expect(xywh((await e.state()).selectionArea)).toEqual([0, 0, 128, 96])
     await e.page.evaluate(() => window.devHost.configure({ hide: ['command:edit.selectAll'] }))
     await expect(all).toHaveCount(0)
     await expect(deselect).toBeEnabled()
     await deselect.click()
-    await expect.poll(async () => (await e.state()).selectionBounds).toBeNull()
+    await expect.poll(async () => xywh((await e.state()).selectionArea)).toBeNull()
     await e.page.evaluate(() => window.devHost.configure({}))
     const zoom = e.kit.getByTestId('kit-zoom')
     await zoom.fill('50')
@@ -1950,7 +1952,7 @@ for (const tool of ['Brush', 'RectMarquee']) {
         }
       } finally { await e.page.mouse.up() }
       expect((await e.state()).revision, 'Revoking a tool must discard its uncommitted drag').toBe(before.revision)
-      expect((await e.state()).selectionBounds).toBeNull()
+      expect(xywh((await e.state()).selectionArea)).toBeNull()
       await e.color(60, 48, [255, 255, 255, 255])
       await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       await e.page.evaluate(() => window.devHost.configure({}))
@@ -1966,7 +1968,7 @@ for (const tool of ['Brush', 'RectMarquee']) {
         await e.reopen()
         await e.color(60, 48, [0, 0, 0, 255])
       } else {
-        await expect.poll(async () => (await e.state()).selectionBounds).toEqual([24, 24, 72, 48])
+        await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([24, 24, 72, 48])
       }
     })
   }
@@ -1995,7 +1997,7 @@ for (const tool of ['PolygonLasso', 'MagneticLasso', 'Pen']) {
       }
       await e.page.keyboard.press('Enter')
       expect((await e.state()).revision, 'Revoked pending points must never be submitted by Enter').toBe(before.revision)
-      expect((await e.state()).selectionBounds).toBeNull()
+      expect(xywh((await e.state()).selectionArea)).toBeNull()
       await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
       await e.page.evaluate(() => window.devHost.configure({}))
       await expect(e.kit.getByTestId('photo-redo')).toBeVisible()
@@ -2025,11 +2027,11 @@ for (const tool of ['PolygonLasso', 'MagneticLasso', 'Pen']) {
         await e.reopen()
         expect(await path()).toEqual(expected)
       } else {
-        await expect.poll(async () => (await e.state()).selectionBounds).toEqual([64, 24, 40, 48])
+        await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([64, 24, 40, 48])
         await e.undo()
-        await expect.poll(async () => (await e.state()).selectionBounds).toBeNull()
+        await expect.poll(async () => xywh((await e.state()).selectionArea)).toBeNull()
         await e.redo()
-        await expect.poll(async () => (await e.state()).selectionBounds).toEqual([64, 24, 40, 48])
+        await expect.poll(async () => xywh((await e.state()).selectionArea)).toEqual([64, 24, 40, 48])
       }
     })
   }
@@ -2202,8 +2204,8 @@ for (const restoreFirst of [false, true]) {
     await e.open('Scenario.psd', [shape], 'en-US', 'classic')
     await e.kit.getByTestId('photo-tool-Move').click()
     const before = await e.state()
-    const originalBounds = before.layers.find((item) => item.id === before.activeLayer).bounds
-    const bounds = async () => (await e.state()).layers.find((item) => item.id === before.activeLayer).bounds
+    const originalBounds = xywh(before.layers.find((item) => item.id === before.activeLayer).area)
+    const bounds = async () => xywh((await e.state()).layers.find((item) => item.id === before.activeLayer).area)
     const surface = e.kit.getByTestId('kit-canvas-surface')
     await surface.evaluate(() => {
       const post = Worker.prototype.postMessage

@@ -48,7 +48,7 @@ fn mixed(depth: u64, mode: &str) -> Session {
     s.execute("view.newGuide", json!({"orientation": "vertical", "position": 10})).unwrap();
     s.execute("view.newGuide", json!({"orientation": "horizontal", "position": 5})).unwrap();
     s.execute("path.set", json!({"name": "Saved", "path": {"subpaths": [{"knots": [[2, 2], [12, 2], [12, 8]]}]}})).unwrap();
-    s.execute("slice.new", json!({"rect": [1, 2, 10, 6]})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 1, "y": 2, "width": 10, "height": 6}})).unwrap();
     s
 }
 

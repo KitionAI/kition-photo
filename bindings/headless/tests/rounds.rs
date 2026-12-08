@@ -51,7 +51,7 @@ fn paint(id: u64, rect: [i32; 4], color: &str) -> Vec<(&'static str, Value)> {
     vec![
         ("layer.select", json!({ "layer": id })),
         ("select.rect", json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] })),
-        ("edit.fill", json!({ "color": color })),
+        ("edit.fill", json!({ "color": {"rgb": color} })),
         ("edit.deselectAll", json!({})),
     ]
 }
@@ -176,7 +176,7 @@ fn steps(target: u64, index: &str, rect: [i32; 4], point: [i32; 2]) -> [Value; 4
     [
         json!({ "command": "layer.setProps", "params": { "layer": target, "opacity": 0.25 } }),
         json!({ "command": "layer.setProps", "params": { "layer": index, "opacity": 0.375 } }),
-        json!({ "command": "edit.fill", "params": { "layer": target, "color": "#00ff00", "region": { "rect": rect } } }),
+        json!({ "command": "edit.fill", "params": { "layer": target, "color": {"rgb": "#00ff00"}, "region": { "rect": rect } } }),
         json!({ "command": "layer.setProps", "params": { "at": point, "opacity": 0.625 } }),
     ]
 }

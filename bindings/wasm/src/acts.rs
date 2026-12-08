@@ -16,7 +16,7 @@
 //! - `Selection` ([`SELECTED`]): it acts on the selected layers; `on` sets them.
 //! - `Area` ([`REGION`]): it acts inside the pixel selection; an agent's `region` sets it for the
 //!   call. The editor state carries it (`area`), and inspect reports it (`/hasSelection`,
-//!   `/selectionBounds`, both in [`crate::EDITOR_STATE`]).
+//!   `/selectionArea`, both in [`crate::EDITOR_STATE`]).
 //! - the colors ([`COLORS`]): it uses the foreground or background color; an agent's
 //!   `foregroundColor` / `backgroundColor` set them for the call.
 

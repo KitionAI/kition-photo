@@ -1,7 +1,7 @@
 //! The agent's preview by explicit view and the measurements beside it (task card C-photo;
 //! `src/render.rs`): `file.render` draws the composite or only the layers asked, framed to a region,
 //! answers how its pixels map to the image and what it drew, reads no editor state, changes nothing
-//! and answers the same bytes for the same call; `image.measure` answers bounds, counts, mean
+//! and answers the same bytes for the same call; `image.measure` answers areas, counts, mean
 //! color and overlap exactly.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -125,15 +125,15 @@ fn views_it_cannot_draw_are_refused_as_invalid() {
 fn measurements_say_bounds_counts_mean_and_overlap() {
     let (mut doc, a, b) = image();
     let measured = doc.execute("image.measure", json!({ "layer": a })).unwrap();
-    assert_eq!(measured["bounds"], json!([10, 10, 40, 30]));
+    assert_eq!(measured["area"], json!({"x": 10, "y": 10, "width": 40, "height": 30}));
     assert_eq!(measured["pixels"], 1200);
     assert_eq!(measured["mean"], json!([255.0, 0.0, 0.0, 255.0]));
     assert_eq!(measured["histogram"][76], 1200, "red's luminosity");
     let none = doc.execute("image.measure", json!({ "layer": a, "with": b })).unwrap();
-    assert_eq!(none["overlap"], json!({ "with": b, "pixels": 0, "bounds": null }));
+    assert_eq!(none["overlap"], json!({ "with": b, "pixels": 0 }));
     doc.execute("layer.translate", json!({ "layer": a, "dx": 80, "dy": 0 })).unwrap();
     let some = doc.execute("image.measure", json!({ "layer": a, "with": b })).unwrap();
-    assert_eq!(some["overlap"]["bounds"], json!([100, 20, 30, 20]));
+    assert_eq!(some["overlap"]["area"], json!({"x": 100, "y": 20, "width": 30, "height": 20}));
     assert_eq!(some["overlap"]["pixels"], 600);
     let composite = doc.execute("image.measure", json!({ "region": [0, 0, 10, 10] })).unwrap();
     assert_eq!((composite["pixels"].clone(), composite["mean"].clone()), (json!(100), json!([255.0, 255.0, 255.0, 255.0])));

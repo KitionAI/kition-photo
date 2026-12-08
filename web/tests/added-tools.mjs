@@ -2,6 +2,8 @@
 // Each tool is chosen from its slot's flyout as a person does, its bar named, then used with real
 // clicks and drags; checks read the engine's selection, pixels, layers and paths; PASS or FAIL per step.
 import { openEditor } from './canvas-harness.mjs'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const e = await openEditor(which)
@@ -18,14 +20,14 @@ try {
   await click(400, 300.5)
   await until(async () => (await details()).hasSelection, 30)
   // The row under the click (WebKit's mouse lands on whole page pixels: within a pixel of 300).
-  const row = (await details()).selectionBounds
+  const row = xywh((await details()).selectionArea)
   step('a click selects the whole row under it, one pixel high', row[0] === 0 && row[2] === doc.width && row[3] === 1 && Math.abs(row[1] - 300) <= 1, JSON.stringify(row))
   await choose('SingleColumnMarquee')
   await page.keyboard.down('Shift')
   await click(500.5, 100)
   await page.keyboard.up('Shift')
-  await until(async () => (await details()).selectionBounds?.[3] === doc.height, 30)
-  step('Single Column with Shift adds the column under the click', JSON.stringify((await details()).selectionBounds) === JSON.stringify([0, 0, doc.width, doc.height]), JSON.stringify((await details()).selectionBounds))
+  await until(async () => xywh((await details()).selectionArea)?.[3] === doc.height, 30)
+  step('Single Column with Shift adds the column under the click', JSON.stringify(xywh((await details()).selectionArea)) === JSON.stringify([0, 0, doc.width, doc.height]), JSON.stringify(xywh((await details()).selectionArea)))
   // The person's Select › Deselect (an agent's edit.deselectAll keeps to the agent's own selection).
   await kit.getByTestId('photo-menu-Select').click()
   await kit.getByTestId('photo-cmd-edit.deselectAll').click()

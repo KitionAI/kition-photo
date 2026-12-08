@@ -59,7 +59,10 @@ async fn the_active_layer_a_command_acts_on_is_held() {
     let top = ids["L2"];
     // The colleague gives the active layer (L2, the top) an effect: the drop shadow rests on its effects.
     let (result, f, _) =
-        after(&[("layer.layerStyle.colorOverlay", json!({ "layer": top, "color": "#ff0000" }))], "layer.layerStyle.dropShadow", |_| json!({})).await;
+        after(&[("layer.layerStyle.colorOverlay", json!({ "layer": top, "color": {"rgb": "#ff0000"} }))], "layer.layerStyle.dropShadow", |_| {
+            json!({})
+        })
+        .await;
     conflict(&result, "an effect added to the active layer");
     f.shutdown().await;
     let (result, f, _) =
@@ -125,7 +128,7 @@ async fn the_selected_layers_a_command_acts_on_are_held() {
     let paint = vec![
         ("layer.select", json!({ "layer": top })),
         ("select.rect", json!({ "x": 0, "y": 0, "width": 4, "height": 4 })),
-        ("edit.fill", json!({ "color": "#000000" })),
+        ("edit.fill", json!({ "color": {"rgb": "#000000"} })),
         ("edit.deselectAll", json!({})),
     ];
     let (result, f, _) = after(&paint, "layer.duplicate", |_| json!({})).await;

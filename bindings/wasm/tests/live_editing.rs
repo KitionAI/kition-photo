@@ -122,7 +122,7 @@ fn live_editing_acknowledgement_preserves_view_and_group_undo_keeps_peer_pixels(
     let revision = docs[1].revision();
     submit(&mut docs, 1, &mut seq);
     assert_eq!(docs[1].revision(), revision, "an acknowledgement is not an edit");
-    assert_eq!(docs[0].inspect().unwrap()["selectionBounds"], json!([2, 3, 16, 19]));
+    assert_eq!(docs[0].inspect().unwrap()["selectionArea"], json!({"x": 2, "y": 3, "width": 16, "height": 19}));
     submit(&mut docs, 0, &mut seq);
     assert!(docs[0].undo().unwrap().0);
     submit(&mut docs, 0, &mut seq);

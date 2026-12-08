@@ -119,7 +119,7 @@ fn pair(name: &'static str) -> Pair {
             &vec![
                 ("layer.new.layer", json!({"name":format!("L{i}")})),
                 ("select.rect", json!({"x":8+i*24,"y":12+i*8,"width":16,"height":24})),
-                ("edit.fill", json!({"color":"#dd3344"})),
+                ("edit.fill", json!({"color":{"rgb": "#dd3344"}})),
                 ("edit.deselectAll", json!({})),
             ],
         );
@@ -154,8 +154,8 @@ fn pair(name: &'static str) -> Pair {
                 _ => "filter.blur.gaussianBlur",
             };
             out.params = match name {
-                "selection.fill" => json!({"layer":target,"region":{"layer":source},"color":"#00dd55"}),
-                "selection.stroke" => json!({"layer":target,"region":{"layer":source},"color":"#00dd55","width":3}),
+                "selection.fill" => json!({"layer":target,"region":{"layer":source},"color":{"rgb": "#00dd55"}}),
+                "selection.stroke" => json!({"layer":target,"region":{"layer":source},"color":{"rgb": "#00dd55"},"width":3}),
                 _ => json!({"layer":target,"region":{"layer":source},"radius":2}),
             };
         }
@@ -165,7 +165,7 @@ fn pair(name: &'static str) -> Pair {
             out.change = vec![
                 ("layer.select", json!({"layer":target})),
                 ("select.rect", json!({"x":96,"y":36,"width":3,"height":3})),
-                ("edit.fill", json!({"color":"#0000ff"})),
+                ("edit.fill", json!({"color":{"rgb": "#0000ff"}})),
                 ("edit.deselectAll", json!({})),
             ];
         }
@@ -219,7 +219,7 @@ fn pair(name: &'static str) -> Pair {
             out.params = json!({"layer":target});
             out.change = vec![
                 ("layer.objectLayers.editContents", json!({"layer":target})),
-                ("edit.fill", json!({"color":"#0000ff"})),
+                ("edit.fill", json!({"color":{"rgb": "#0000ff"}})),
                 ("layer.objectLayers.saveContents", json!({})),
                 ("file.close", json!({})),
             ];

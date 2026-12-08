@@ -122,9 +122,10 @@ async fn point_addresses_compare_masks_with_raw_surface_changes() {
             let (_, basis) = f.inspect().await;
             f.colleague(&[match change {
                 "delete" => ("layer.layerMask.delete", json!({"layer":changed})),
-                "update" => {
-                    ("edit.fill", json!({"layer":changed,"target":"mask","color":"#000000","region":{"rect":block(if related {3} else {2})}}))
-                }
+                "update" => (
+                    "edit.fill",
+                    json!({"layer":changed,"target":"mask","color":{"rgb": "#000000"},"region":{"rect":block(if related {3} else {2})}}),
+                ),
                 _ => ("layer.layerMask.hideAll", json!({"layer":changed})),
             }]);
             let before = std::fs::read(f.file()).unwrap();
@@ -192,7 +193,7 @@ async fn centered_canvas_resize_changes_the_region_coordinate_frame() {
         .call(
             "run",
             json!({"basis":basis,"steps":[{"command":"edit.fill","params":{
-        "layer":target,"color":"#00ff00","region":{"rect":region(11)}}}]}),
+        "layer":target,"color":{"rgb": "#00ff00"},"region":{"rect":region(11)}}}]}),
         )
         .await
         .expect_err("shifted canvas coordinates must refuse");
@@ -210,7 +211,7 @@ async fn point_comparison_reads_tiles_from_prior_agent_steps() {
     f.ok(
         "run",
         json!({"basis":basis,"steps":[{"command":"edit.fill","params":{
-        "layer":target,"color":"#00ff00","region":{"rect":region(10)}}}]}),
+        "layer":target,"color":{"rgb": "#00ff00"},"region":{"rect":region(10)}}}]}),
     )
     .await;
     f.ok(
@@ -234,14 +235,14 @@ async fn point_comparison_keeps_outside_pixels_after_an_agent_fill() {
         } else {
             vec![
                 ("select.rect", json!({"x":828,"y":60,"width":12,"height":12})),
-                ("edit.fill", json!({"layer":target,"color":"#202020"})),
+                ("edit.fill", json!({"layer":target,"color":{"rgb": "#202020"}})),
                 ("edit.deselectAll", json!({})),
             ]
         });
         f.ok(
             "run",
             json!({"basis":basis,"steps":[{"command":"edit.fill","params":{
-            "layer":target,"color":"#00ff00","region":{"rect":[90,850,8,8]}}}]}),
+            "layer":target,"color":{"rgb": "#00ff00"},"region":{"rect":[90,850,8,8]}}}]}),
         )
         .await;
         f.ok(

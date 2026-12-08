@@ -58,11 +58,11 @@ fn layered_psd() -> Vec<u8> {
     let mut doc = PhotoDocument::create("art.psd", 64, 48).unwrap();
     for (command, params) in [
         ("layer.new.layer", json!({ "name": "Ink" })),
-        ("paint.stroke", json!({ "points": [[4, 4, 1], [40, 30, 1]], "size": 6, "color": "#ff0000" })),
+        ("paint.stroke", json!({ "points": [[4, 4, 1], [40, 30, 1]], "size": 6, "color": {"rgb": "#ff0000"} })),
         ("layer.new.group", json!({ "name": "Group" })),
         ("layer.new.layer", json!({ "name": "Inside" })),
         ("layer.newAdjustmentLayer.levels", json!({ "gamma": 1.4 })),
-        ("text.add", json!({ "text": "Hi", "x": 4, "y": 30, "fontSize": 12, "color": "#000000", "name": "Title" })),
+        ("text.add", json!({ "text": "Hi", "x": 4, "y": 30, "fontSize": 12, "color": {"rgb": "#000000"}, "name": "Title" })),
     ] {
         doc.execute(command, params).unwrap_or_else(|error| panic!("{command}: {error}"));
     }

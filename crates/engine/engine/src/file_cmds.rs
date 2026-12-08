@@ -450,7 +450,7 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
             *active = Some(id);
             Ok(id)
         })?;
-        return Ok(json!({"layer": id.0, "scale": scale, "bounds": [dx, dy, w * scale, h * scale]}));
+        return Ok(json!({"layer": id.0, "scale": scale, "area": crate::inspect::area_of([dx, dy, w * scale, h * scale])}));
     }
     let source = match linked {
         Some(path) => SmartSource::Linked { path },
@@ -468,7 +468,7 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
         *active = Some(id);
         Ok(id)
     })?;
-    Ok(json!({"layer": id.0, "scale": scale, "bounds": [dx, dy, w * scale, h * scale]}))
+    Ok(json!({"layer": id.0, "scale": scale, "area": crate::inspect::area_of([dx, dy, w * scale, h * scale])}))
 }
 
 /// The name a placed file's bytes go by when `name` is missing: its layer's name and decoder hint.
@@ -1350,7 +1350,7 @@ fn guides_from_shape(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"bounds": [x0, y0, x1 - x0, y1 - y0]}))
+    Ok(json!({"area": crate::inspect::area_of([x0, y0, x1 - x0, y1 - y0])}))
 }
 
 fn clear_canvas_guides(s: &mut Session) -> Result<Value> {

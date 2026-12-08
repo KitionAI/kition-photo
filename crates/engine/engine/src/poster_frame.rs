@@ -6,7 +6,7 @@ use kition_photo_geom::Rect;
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
-use crate::{EngineError, Result, Session, commands, inspect::xywh, object_layer_cmds};
+use crate::{EngineError, Result, Session, commands, inspect::area, object_layer_cmds};
 
 mod band;
 mod measure;
@@ -211,7 +211,7 @@ pub(crate) fn reframe(s: &mut Session, p: &Value) -> Result<Value> {
         let size_changed = doc.size != size;
         doc.size = size;
         let (a, scale) = apply(doc, id, requested, size_changed, false)?;
-        Ok(json!({"layer":id.0,"width":size.width,"height":size.height,"scale":scale*100.0,
-            "layout":a.layout,"subject":xywh(a.subject),"subjects":a.subjects.into_iter().map(xywh).collect::<Vec<_>>(),"free":xywh(a.free),"tagline":a.tagline.map(xywh)}))
+        Ok(crate::inspect::without_nulls(json!({"layer":id.0,"width":size.width,"height":size.height,"scale":scale,
+            "layout":a.layout,"subjectArea":area(a.subject),"subjectAreas":a.subjects.into_iter().map(area).collect::<Vec<_>>(),"freeArea":area(a.free),"taglineArea":a.tagline.map(area)})))
     })
 }

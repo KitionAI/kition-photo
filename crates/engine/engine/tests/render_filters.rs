@@ -36,7 +36,8 @@ fn fibers_fill_an_empty_layer() {
 }
 
 fn bounds(r: &Value) -> Vec<i64> {
-    r["bounds"].as_array().unwrap_or_else(|| panic!("no bounds in {r}")).iter().map(|v| v.as_i64().unwrap()).collect()
+    let area = r["area"].as_object().unwrap_or_else(|| panic!("no area in {r}"));
+    ["x", "y", "width", "height"].iter().map(|k| area[*k].as_i64().unwrap()).collect()
 }
 
 #[test]

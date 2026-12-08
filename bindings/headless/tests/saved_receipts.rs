@@ -39,11 +39,11 @@ async fn rectangle_guard_compares_the_addressed_pixels_inside_a_tile() {
         let rect = if inside { [80, 80, 8, 8] } else { [150, 150, 8, 8] };
         f.colleague(&[
             ("select.rect", json!({"x":rect[0],"y":rect[1],"width":rect[2],"height":rect[3]})),
-            ("edit.fill", json!({"layer":id,"color":"#000000"})),
+            ("edit.fill", json!({"layer":id,"color":{"rgb": "#000000"}})),
             ("edit.deselectAll", json!({})),
         ]);
         let before = std::fs::read(f.file()).unwrap();
-        let params = json!({"layer":id,"color":"#00ff00","region":{"rect":[70,70,40,40]}});
+        let params = json!({"layer":id,"color":{"rgb": "#00ff00"},"region":{"rect":[70,70,40,40]}});
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.fill","params":params}]})).await;
         if inside {
             assert_conflict(&answer.expect_err("same addressed pixels changed"), &id.to_string(), "changed");
@@ -52,7 +52,7 @@ async fn rectangle_guard_compares_the_addressed_pixels_inside_a_tile() {
             answer.unwrap_or_else(|e| panic!("unrelated pixels must merge: {e}"));
             let mut reference = PhotoDocument::open("art.kphoto", &before).unwrap();
             reference.execute("select.rect", json!({"x":70,"y":70,"width":40,"height":40})).unwrap();
-            reference.execute("edit.fill", json!({"layer":id,"color":"#00ff00"})).unwrap();
+            reference.execute("edit.fill", json!({"layer":id,"color":{"rgb": "#00ff00"}})).unwrap();
             assert_eq!(saved(&std::fs::read(f.file()).unwrap()), saved(&reference.save(None).unwrap()));
         }
         f.shutdown().await;

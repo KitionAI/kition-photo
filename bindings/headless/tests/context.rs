@@ -17,7 +17,7 @@ async fn an_agents_selection_and_layer_are_not_saved_into_the_file() {
     let mut doc = image_doc("Image.kphoto", 3);
     doc.execute("select.rect", json!({ "x": 5, "y": 6, "width": 7, "height": 8 })).unwrap();
     let bytes = doc.save(Some("Image.kphoto")).unwrap();
-    let opened = PhotoDocument::open("Image.kphoto", &bytes).unwrap().inspect().unwrap()["selectionBounds"].clone();
+    let opened = PhotoDocument::open("Image.kphoto", &bytes).unwrap().inspect().unwrap()["selectionArea"].clone();
     println!("the file opens with selection {opened}");
     let f = Fixture::from_bytes("Image.kphoto", &bytes, CallOptions::default());
     let (details, _) = f.inspect().await;
@@ -27,24 +27,24 @@ async fn an_agents_selection_and_layer_are_not_saved_into_the_file() {
             "run",
             json!({ "steps": [
                 { "command": "select.rect", "params": { "x": 300, "y": 60, "width": 50, "height": 50 } },
-                { "command": "edit.fill", "on": [l1], "params": { "color": "#ff00ff" } },
+                { "command": "edit.fill", "on": [l1], "params": { "color": {"rgb": "#ff00ff"} } },
             ] }),
         )
         .await;
     assert_eq!(ran["saved"], true, "{ran}");
     let again = PhotoDocument::open("Image.kphoto", &std::fs::read(f.file()).unwrap()).unwrap();
     let inspected = again.inspect().unwrap();
-    assert_eq!(inspected["selectionBounds"], opened, "the file's selection, not the agent's");
+    assert_eq!(inspected["selectionArea"], opened, "the file's selection, not the agent's");
     let stored = |bytes: &[u8]| {
         kition_photo_engine::kdm_model::kphoto::open_document(bytes)
             .unwrap()
             .selection
-            .map(|mask| kition_photo_engine::inspect::xywh(mask.content_bounds()))
+            .map(|mask| kition_photo_engine::inspect::area(mask.content_bounds()))
     };
     let saved = stored(&std::fs::read(f.file()).unwrap());
     println!("stored selection: in the file before {:?}, after the agent's run {saved:?}", stored(&bytes));
-    assert_ne!(saved, Some([300, 60, 50, 50]), "the agent's selection is not in the saved bytes");
+    assert_ne!(saved, Some(json!({"x": 300, "y": 60, "width": 50, "height": 50})), "the agent's selection is not in the saved bytes");
     let filled = layers_of(&inspected).into_iter().find(|layer| layer["id"] == l1).unwrap();
-    assert_eq!(filled["bounds"], json!([300, 60, 136, 120]), "the agent's fill is there: {filled}");
+    assert_eq!(filled["area"], json!({"x": 300, "y": 60, "width": 136, "height": 120}), "the agent's fill is there: {filled}");
     f.shutdown().await;
 }

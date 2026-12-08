@@ -227,7 +227,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Sky",
             menu: &["Select"],
             shortcut: None,
-            params: r##"{"mode":"replace|add|subtract|intersect"="replace","sampleAllLayers":bool=true,"threshold":0..100=50 (higher = stricter),"softness":0..100=50 (edge softness)} → {selected, changed, coverage (0–1 of the canvas), bounds [x,y,w,h]}"##,
+            params: r##"{"mode":"replace|add|subtract|intersect"="replace","sampleAllLayers":bool=true,"threshold":0..100=50 (higher = stricter),"softness":0..100=50 (edge softness)} → {selected, changed, coverage (0–1 of the canvas), area {x,y,width,height}}"##,
             enabled: has_doc,
             run: select_sky,
             journal: true,

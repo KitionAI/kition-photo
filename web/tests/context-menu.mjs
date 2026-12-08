@@ -2,13 +2,15 @@
 // Real right clicks and keys on dev.html; every check reads the engine's state (layers, selection,
 // history, the document's size) or the options bar, and prints PASS or FAIL per step.
 import { openEditor } from './canvas-harness.mjs'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const e = await openEditor(which)
 const { page, kit, step, until, details, inspect, menuAt, menuLabels, choose, selectLayer, layerNamed, drag, settle, shot, workspace, primary, view } = e
 try {
   const ellipse = await layerNamed('Ellipse 1')
-  const [ex, ey, ew, eh] = ellipse.bounds
+  const [ex, ey, ew, eh] = xywh(ellipse.area)
   const centre = [ex + ew / 2, ey + eh / 2]
   const background = await layerNamed('Background')
 
@@ -64,7 +66,7 @@ try {
   await kit.getByTestId('photo-canvas-menu-edit-selectAll').click()
   await until(async () => (await details()).hasSelection, 30)
   const doc = await details()
-  step('Select All from the menu selects the whole canvas', JSON.stringify(doc.selectionBounds) === JSON.stringify([0, 0, doc.width, doc.height]), JSON.stringify(doc.selectionBounds))
+  step('Select All from the menu selects the whole canvas', JSON.stringify(xywh(doc.selectionArea)) === JSON.stringify([0, 0, doc.width, doc.height]), JSON.stringify(xywh(doc.selectionArea)))
   await workspace.focus()
   await kit.getByTestId('photo-menu-Select').click()
   await kit.getByTestId('photo-cmd-edit.deselectAll').click()
@@ -134,7 +136,7 @@ try {
   const title = await layerNamed('Northern Lights')
   await selectLayer(title.id)
   await choose('Type')
-  const [tx, ty, tw, th] = title.bounds
+  const [tx, ty, tw, th] = xywh(title.area)
   await menuAt(tx + tw + 20, ty + th / 2)
   const typeRows = await menuLabels()
   step('Type on a type layer offers Edit Type, Rasterize Type, Create Work Path, Convert to Shape and the anti-aliasing', ['Edit Type', 'Rasterize Type', 'Create Work Path', 'Convert to Shape', 'Sharp'].every((label) => typeRows.includes(label)), typeRows.join(' | '))

@@ -71,7 +71,7 @@ fn apply(s: &mut Session, label: &str, region: Option<Region>, m: SelectionMode)
         doc.selection = combine_region(doc.selection.as_ref(), region.as_ref(), m);
         Ok(doc.selection.is_some())
     })?;
-    Ok(json!({ "selected": selected, "changed": true, "bounds": bbox.map(|r| [r.x0, r.y0, r.width() as i32, r.height() as i32]) }))
+    Ok(crate::inspect::without_nulls(json!({ "selected": selected, "changed": true, "area": bbox.map(crate::inspect::area) })))
 }
 
 fn points(p: &Value) -> Vec<(f32, f32)> {

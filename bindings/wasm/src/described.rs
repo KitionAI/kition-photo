@@ -39,7 +39,7 @@ fn describe(id: &str) -> &'static str {
             "Draws an explicit view of the image as a PNG, without the editor's state: the composite, or only the given layers (even hidden), framed to a region; answers how its pixels map to image coordinates and what it drew. Changes nothing."
         }
         "image.measure" => {
-            "Answers what can be told exactly beside the pixels: a layer's (or the composite's) non-transparent bounds, pixel count, mean color and luminosity histogram inside a region, and how much it overlaps another layer (`with`). Changes nothing."
+            "Answers what can be told exactly beside the pixels: a layer's (or the composite's) non-transparent area, pixel count, mean color and luminosity histogram inside a region, and how much it overlaps another layer (`with`). Changes nothing."
         }
         "edit.undo" => {
             "Takes back the caller's last edit (the person's, or the agent's with `scope: \"agent\"`), leaving the other's edits in place."
@@ -612,7 +612,7 @@ fn describe(id: &str) -> &'static str {
         }
         "text.rasterize" => "Converts type layer `layer` (else the active one) into pixels.",
         "text.info" => {
-            "Answers type layer `layer`'s text, its style runs, one entry per paragraph with its paragraph style, its laid-out lines and its frame, and its bounds [x, y, width, height] in document pixels."
+            "Answers type layer `layer`'s text, its style runs, one entry per paragraph with its paragraph style, its laid-out lines and its frame, and its drawn `area` {x, y, width, height} in document pixels."
         }
         "text.fonts" => "Lists the font families (or one family's faces) type commands can use.",
         "edit.transform" => "Scales, rotates, skews or moves `layer` (else the active layer) or the selection to a target frame or by a matrix.",
@@ -626,7 +626,7 @@ fn describe(id: &str) -> &'static str {
             "Adds a shape layer (rectangle, rounded rectangle, ellipse, polygon, star, line or path) with fill and stroke; answers its id."
         }
         "shape.edit" => "Changes shape layer `layer`'s geometry, fill or stroke.",
-        "shape.info" => "Answers shape layer `layer`'s kind, path, fill, stroke and bounds.",
+        "shape.info" => "Answers shape layer `layer`'s kind, path, fill, stroke and the `area` {x, y, width, height} its pixels cover.",
         "shape.rasterize" => "Converts shape layer `layer` (else the active one) into pixels.",
         "path.list" => "Lists the document's saved paths, the work path, the clipping path and the active layer's path.",
         "path.info" => "Answers path `name` (the work path, a saved path, or `layer` for the active shape or vector mask) as subpaths of knots.",
@@ -704,8 +704,10 @@ fn describe(id: &str) -> &'static str {
         }
         "paint.symmetryDisable" => "Painting: Disable Painting Symmetry on the active layer along `points` with the current brush.",
         "edit.cut" => "Cuts the selected pixels of the active layer to the clipboard.",
-        "edit.copy" => "Copies the selected pixels (or the whole layer) of the active layer to the clipboard; answers the bounds.",
-        "edit.copyMerged" => "Copies the selected pixels of every visible layer merged; answers the bounds.",
+        "edit.copy" => {
+            "Copies the selected pixels (or the whole layer) of the active layer to the clipboard; answers the `area` {x, y, width, height} copied."
+        }
+        "edit.copyMerged" => "Copies the selected pixels of every visible layer merged; answers the `area` {x, y, width, height} copied.",
         "edit.paste" => "Pastes the clipboard as a new layer, centered or at `center`.",
         "file.newFromClipboard" => "Creates a new document the size of the clipboard image, holding it as one layer.",
         "edit.pasteSpecial.pasteInPlace" => {
@@ -1740,7 +1742,7 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"active":{"type":"integer"},"background":{"type":"object"},"documents":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"dirty":{"type":"boolean"},"height":{"type":"integer"},"index":{"type":"integer"},"name":{"type":"string"},"path":{"type":"string"},"revision":{"type":"integer"},"width":{"type":"integer"}}}},"foreground":{"type":"object"}}}"#
         }
         "file.inspect" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"activeLayer":{"type":"integer"},"canRedo":{"type":"boolean"},"canUndo":{"type":"boolean"},"channels":{"type":"object","additionalProperties":true,"properties":{"alpha":{"type":"array"},"colors":{"type":"array","items":{"type":"json"}},"composite":{"type":"string"},"compositeVisible":{"type":"boolean"},"layerMaskView":{"type":"json"},"quickMask":{"type":"json"},"target":{"type":"object","additionalProperties":true,"properties":{"kind":{"type":"string"}}}}},"depth":{"type":"integer"},"effectsCollapsed":{"type":"array"},"hasSelection":{"type":"boolean"},"height":{"type":"integer"},"history":{"type":"array","items":{"type":"string"}},"historyIndex":{"type":"integer"},"historyRedo":{"type":"array"},"isolatedLayers":{"type":"array"},"lastAppliedComp":{"type":"json"},"layerComps":{"type":"array"},"layerMaskView":{"type":"json"},"layers":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"blend":{"type":"string"},"bounds":{"type":"json"},"clipped":{"type":"boolean"},"fillOpacity":{"type":"number"},"hasMask":{"type":"boolean"},"id":{"type":"integer"},"kind":{"type":"string"},"labelColor":{"type":"string"},"linkGroup":{"type":"json"},"locks":{"type":"json"},"maskEnabled":{"type":"json"},"maskLinked":{"type":"json"},"name":{"type":"string"},"opacity":{"type":"number"},"selected":{"type":"boolean"},"hidden":{"type":"boolean"}}}},"measurement":{"type":"object","additionalProperties":true,"properties":{"count":{"type":"integer"},"countGroups":{"type":"integer"},"ruler":{"type":"json"},"scale":{"type":"string"}}},"mode":{"type":"string"},"name":{"type":"string"},"comments":{"type":"array"},"quickMask":{"type":"boolean"},"resolution":{"type":"number"},"revision":{"type":"integer"},"selectedLayers":{"type":"array","items":{"type":"integer"}},"selectionBounds":{"type":"json"},"symmetry":{"type":"json"},"timeline":{"type":"json"},"variables":{"type":"json"},"width":{"type":"integer"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"activeLayer":{"type":"integer"},"canRedo":{"type":"boolean"},"canUndo":{"type":"boolean"},"channels":{"type":"object","additionalProperties":true,"properties":{"alpha":{"type":"array"},"colors":{"type":"array","items":{"type":"json"}},"composite":{"type":"string"},"compositeVisible":{"type":"boolean"},"layerMaskView":{"type":"json"},"quickMask":{"type":"json"},"target":{"type":"object","additionalProperties":true,"properties":{"kind":{"type":"string"}}}}},"depth":{"type":"integer"},"effectsCollapsed":{"type":"array"},"hasSelection":{"type":"boolean"},"height":{"type":"integer"},"history":{"type":"array","items":{"type":"string"}},"historyIndex":{"type":"integer"},"historyRedo":{"type":"array"},"isolatedLayers":{"type":"array"},"lastAppliedComp":{"type":"json"},"layerComps":{"type":"array"},"layerMaskView":{"type":"json"},"layers":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"blend":{"type":"string"},"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"clipped":{"type":"boolean"},"fillOpacity":{"type":"number"},"hasMask":{"type":"boolean"},"id":{"type":"integer"},"kind":{"type":"string"},"labelColor":{"type":"string"},"linkGroup":{"type":"json"},"locks":{"type":"json"},"maskEnabled":{"type":"json"},"maskLinked":{"type":"json"},"name":{"type":"string"},"opacity":{"type":"number"},"selected":{"type":"boolean"},"hidden":{"type":"boolean"}}}},"measurement":{"type":"object","additionalProperties":true,"properties":{"count":{"type":"integer"},"countGroups":{"type":"integer"},"ruler":{"type":"json"},"scale":{"type":"string"}}},"mode":{"type":"string"},"name":{"type":"string"},"comments":{"type":"array"},"quickMask":{"type":"boolean"},"resolution":{"type":"number"},"revision":{"type":"integer"},"selectedLayers":{"type":"array","items":{"type":"integer"}},"selectionArea":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"symmetry":{"type":"json"},"timeline":{"type":"json"},"variables":{"type":"json"},"width":{"type":"integer"}}}"#
         }
         "command.list" => {
             r#"{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"enabled":{"type":"boolean"},"id":{"type":"string"},"label":{"type":"string"},"menu":{"type":"array","items":{"type":"string"}},"params":{"type":"string"},"shortcut":{"type":"json"}}}}"#
@@ -1750,7 +1752,7 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"png":{"type":"string"},"width":{"type":"integer"},"height":{"type":"integer"},"scale":{"type":"array","items":{"type":"number"}},"region":{"type":"array","items":{"type":"integer"}},"mapping":{"type":"string"},"drawn":{"type":"json"},"background":{"type":"string"}}}"#
         }
         "image.measure" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"layer":{"type":"json"},"region":{"type":"array","items":{"type":"integer"}},"bounds":{"type":"json"},"pixels":{"type":"integer"},"mean":{"type":"json"},"histogram":{"type":"array","items":{"type":"integer"}},"overlap":{"type":"json"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"layer":{"type":"json"},"region":{"type":"array","items":{"type":"integer"}},"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"pixels":{"type":"integer"},"mean":{"type":"json"},"histogram":{"type":"array","items":{"type":"integer"}},"overlap":{"type":"json"}}}"#
         }
         "text.fonts" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"families":{"type":"array","items":{"type":"string"}},"faces":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"fontFamily":{"type":"string"},"fontStyle":{"type":"string"},"weight":{"type":"number"},"italic":{"type":"boolean"}}}}}}"#
@@ -1762,13 +1764,17 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"layer":{"type":"integer"},"vectorMask":{"type":"json"}}}"#
         }
         "select.subject" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"bounds":{"type":"array","items":{"type":"integer"}},"changed":{"type":"boolean"},"selected":{"type":"boolean"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"changed":{"type":"boolean"},"selected":{"type":"boolean"}}}"#
         }
         "select.focusArea" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"bounds":{"type":"array","items":{"type":"integer"}},"changed":{"type":"boolean"},"selected":{"type":"boolean"}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"changed":{"type":"boolean"},"selected":{"type":"boolean"}}}"#
         }
-        "edit.copy" => r#"{"type":"object","additionalProperties":true,"properties":{"bounds":{"type":"array","items":{"type":"integer"}}}}"#,
-        "edit.copyMerged" => r#"{"type":"object","additionalProperties":true,"properties":{"bounds":{"type":"array","items":{"type":"integer"}}}}"#,
+        "edit.copy" => {
+            r#"{"type":"object","additionalProperties":true,"properties":{"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}}}}"#
+        }
+        "edit.copyMerged" => {
+            r#"{"type":"object","additionalProperties":true,"properties":{"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}}}}"#
+        }
         "edit.colorSettings" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"displays":{"type":"array"},"monitor":{"type":"string"},"monitorDetected":{"type":"boolean"},"monitorStatus":{"type":"object","additionalProperties":true,"properties":{"detection":{"type":"object","additionalProperties":true,"properties":{"state":{"type":"string"}}},"display":{"type":"json"},"fingerprint":{"type":"string"},"profile":{"type":"string"},"profileName":{"type":"json"},"reason":{"type":"string"},"requested":{"type":"string"},"source":{"type":"string"}}},"settings":{"type":"object","additionalProperties":true,"properties":{"askOnMismatch":{"type":"boolean"},"askOnMissing":{"type":"boolean"},"askOnPaste":{"type":"boolean"},"blendTextGamma":{"type":"number"},"bpc":{"type":"boolean"},"dither":{"type":"boolean"},"intent":{"type":"string"},"monitorProfile":{"type":"string"},"policyCmyk":{"type":"string"},"policyGray":{"type":"string"},"policyRgb":{"type":"string"},"workingCmyk":{"type":"string"},"workingGray":{"type":"string"},"workingRgb":{"type":"string"}}},"working":{"type":"object","additionalProperties":true,"properties":{"cmyk":{"type":"string"},"gray":{"type":"string"},"rgb":{"type":"string"}}}}}"#
         }
@@ -1973,7 +1979,7 @@ fn output(id: &str) -> Option<Value> {
         }
         "file.presets.list" => r#"{"type":"object","additionalProperties":true,"properties":{"presets":{"type":"array"}}}"#,
         "slice.list" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"locked":{"type":"boolean"},"slices":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"alt":{"type":"string"},"background":{"type":"json"},"cellText":{"type":"string"},"id":{"type":"json"},"kind":{"type":"string"},"layer":{"type":"json"},"message":{"type":"string"},"name":{"type":"string"},"number":{"type":"integer"},"origin":{"type":"string"},"frame":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"target":{"type":"string"},"url":{"type":"string"}}}}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"locked":{"type":"boolean"},"slices":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"alt":{"type":"string"},"background":{"type":"object"},"cellText":{"type":"string"},"id":{"type":"integer"},"kind":{"type":"string"},"layer":{"type":"integer"},"message":{"type":"string"},"name":{"type":"string"},"number":{"type":"integer"},"origin":{"type":"string"},"frame":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"target":{"type":"string"},"url":{"type":"string"}}}}}}"#
         }
         "file.export.saveForWebLegacy" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"colors":{"type":"json"},"format":{"type":"string"},"height":{"type":"integer"},"width":{"type":"integer"}}}"#

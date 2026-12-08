@@ -141,7 +141,7 @@ fn edits(change: Change, id: u64, target: u64, scope: usize) -> Vec<(&'static st
             vec![
                 ("layer.select", json!({"layer":id})),
                 ("select.rect", json!({"x":x,"y":y,"width":8,"height":8})),
-                ("edit.fill", json!({"color":"#123456"})),
+                ("edit.fill", json!({"color":{"rgb": "#123456"}})),
                 ("edit.deselectAll", json!({})),
             ]
         }
@@ -225,7 +225,7 @@ async fn matrix(which: Partition) -> Totals {
                 f.colleague(&edits(change, id, target, scope));
                 let before = std::fs::read(f.file()).unwrap();
                 let mut reference = PhotoDocument::open(FILE, &before).unwrap();
-                let mut params = if pixels(address) { json!({"color":"#00ff00"}) } else { json!({"opacity":0.6}) };
+                let mut params = if pixels(address) { json!({"color":{"rgb": "#00ff00"}}) } else { json!({"opacity":0.6}) };
                 let command = if pixels(address) { "edit.fill" } else { "layer.setProps" };
                 let mut steps = Vec::new();
                 let [x, y, w, h] = region(3);
@@ -275,7 +275,10 @@ async fn matrix(which: Partition) -> Totals {
                             reference.execute("select.rect", json!({"x":x,"y":y,"width":w,"height":h})).unwrap();
                         }
                         reference
-                            .execute(command, if pixels(address) { json!({"color":"#00ff00"}) } else { json!({"layer":target,"opacity":0.6}) })
+                            .execute(
+                                command,
+                                if pixels(address) { json!({"color":{"rgb": "#00ff00"}}) } else { json!({"layer":target,"opacity":0.6}) },
+                            )
                             .unwrap();
                         reference.restore_editor_state(&state).unwrap();
                         let expected = saved(&reference.save(Some(FILE)).unwrap());

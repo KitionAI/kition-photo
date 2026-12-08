@@ -305,7 +305,7 @@ fn the_object_model_lists_the_values_a_field_takes() {
 /// What `describe` reports as the image is what its file holds (KHP A53): the selection is the
 /// person's own editing state, like the quick mask, never written to the file or the shared
 /// replica, so it is not reported as content. A failed run's rollback reopens a clean document from
-/// its file; before, `hasSelection` (and `selectionBounds`) then answered differently, so the
+/// its file; before, `hasSelection` (and `selectionArea`) then answered differently, so the
 /// rollback looked incomplete. Layer ids are still renumbered on reopening, so they are left out.
 #[test]
 fn the_image_as_described_is_what_its_file_holds() {
@@ -439,7 +439,7 @@ fn imports_and_exports_the_blobs_their_changes_need() {
 
     // The collaborator paints: its change references tiles the kit does not have.
     let since = peer.version().unwrap();
-    peer.execute("paint.stroke", json!({ "points": [[8, 14], [56, 14]], "size": 8, "color": "#ff0000" })).unwrap();
+    peer.execute("paint.stroke", json!({ "points": [[8, 14], [56, 14]], "size": 8, "color": {"rgb": "#ff0000"} })).unwrap();
     let change = base64::encode(&peer.export_changes(&since).unwrap());
     let needed = assets_of(&peer);
     assert!(!needed.is_empty(), "the stroke's tiles are blobs");
@@ -456,7 +456,7 @@ fn imports_and_exports_the_blobs_their_changes_need() {
 
     // The kit paints on top, and the collaborator takes its changes with the blobs they need.
     let since = peer.version().unwrap();
-    let stroke = json!({ "documentId": id, "ops": [{ "op": "command", "id": "paint.stroke", "params": { "points": [[8, 34], [56, 34]], "size": 8, "color": "#0000ff" } }] });
+    let stroke = json!({ "documentId": id, "ops": [{ "op": "command", "id": "paint.stroke", "params": { "points": [[8, 34], [56, 34]], "size": 8, "color": {"rgb": "#0000ff"} } }] });
     kit.model("model.batch", stroke).unwrap();
     let kits = kit_color(&mut kit, &id, 30.0, 34.0);
     assert_ne!(kits, blank);
@@ -553,13 +553,13 @@ fn a_parameter_of_the_wrong_type_is_refused() {
 /// `[r,g,b,a]` from the agent, under the SDK's parameter checks (their notation once named the two
 /// forms as the only two allowed strings, so every real colour was refused).
 #[test]
-fn colour_parameters_take_hex_and_rgba() {
+fn colour_parameters_take_the_colour_object() {
     let root = temp_root("colours");
     let (mut b, folder) = backend(&root);
     let info = create(&mut b, &folder, "colours.psd");
     let id = info.id;
     b.execute(&id, "edit.selectAll", Map::new(), Origin::Agent).unwrap();
-    for color in [json!("#c0392b"), json!([0.2, 0.4, 0.6, 1.0])] {
+    for color in [json!({"rgb": "#c0392b"}), json!({"rgbFloat": [0.2, 0.4, 0.6], "alpha": 1.0})] {
         let filled = b.execute(&id, "edit.fill", params(json!({ "contents": "color", "color": color.clone() })), Origin::Agent);
         assert!(filled.is_ok(), "edit.fill {color}: {:?}", filled.err());
         let stroked = b.execute(&id, "edit.stroke", params(json!({ "width": 2, "color": color.clone() })), Origin::Agent);

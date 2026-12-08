@@ -140,13 +140,13 @@ fn draw(s: &mut Session, label: &str, p: &Value, prims: Vec<Prim>, extra: Value)
     let mut r = json!({
         "layer": layer.0,
         "newLayer": created,
-        "bounds": if used.is_empty() { Value::Null } else { json!(crate::inspect::xywh(used)) },
+        "area": if used.is_empty() { Value::Null } else { crate::inspect::area(used) },
         "primitives": count,
     });
     if let (Value::Object(m), Value::Object(e)) = (&mut r, extra) {
         m.extend(e);
     }
-    Ok(r)
+    Ok(crate::inspect::without_nulls(r))
 }
 
 fn canvas(s: &Session) -> Result<Rect> {
@@ -249,7 +249,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Flame…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"flameType":"oneFlameAlongPath|multipleFlamesAlongPath|multipleFlamesPathDirections|multipleFlamesVariousLength|candleLight|multipleFlamesOneDirection","length":1..1000=150,"randomizeLength":bool,"width":1..1000=40,"angle":-180..180=0,"interval":1..1000=60,"adjustIntervalForLoops":bool=true,"useCustomColor":bool,"color":object,"turbulent":0..100=25,"jag":0..100=25,"opacity":0..1=0.75,"flameLines":1..100=20,"flameBottomAlignment":0..100=20,"flameStyle":"normal|violent|flat","flameShape":"parallel|toCenter|spread|oval|pointed","randomizeShapes":bool,"seed":u32=0,"quality":"draft|low|medium|high|fine","path":text|json,"newLayer":bool} → {layer,newLayer,bounds,primitives,usedPath,flames,flamesRequested,truncated,note?} (path: a saved path's name, "work", SVG path data ("M 20 110 L 20 20") or a path object as path.set takes it; default the work path, else the first saved path, else an arc across the lower canvas; at most 1,000,000 primitives / 100,000 flames, the rest counted in flamesRequested and truncated)"##,
+            params: r##"{"flameType":"oneFlameAlongPath|multipleFlamesAlongPath|multipleFlamesPathDirections|multipleFlamesVariousLength|candleLight|multipleFlamesOneDirection","length":1..1000=150,"randomizeLength":bool,"width":1..1000=40,"angle":-180..180=0,"interval":1..1000=60,"adjustIntervalForLoops":bool=true,"useCustomColor":bool,"color":object,"turbulent":0..100=25,"jag":0..100=25,"opacity":0..1=0.75,"flameLines":1..100=20,"flameBottomAlignment":0..100=20,"flameStyle":"normal|violent|flat","flameShape":"parallel|toCenter|spread|oval|pointed","randomizeShapes":bool,"seed":u32=0,"quality":"draft|low|medium|high|fine","path":text|json,"newLayer":bool} → {layer,newLayer,area?:{x,y,width,height},primitives,usedPath,flames,flamesRequested,truncated,note?} (path: a saved path's name, "work", SVG path data ("M 20 110 L 20 20") or a path object as path.set takes it; default the work path, else the first saved path, else an arc across the lower canvas; at most 1,000,000 primitives / 100,000 flames, the rest counted in flamesRequested and truncated)"##,
             enabled: has_doc,
             run: run_flame,
             journal: true,
@@ -259,7 +259,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Picture Frame…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"frameStyle":"vineWithFlowers|vineWithLeaves|ivy|roses|daisies|berries|bamboo|waves|zigzag|dots|rope|scallops|doubleLine|snowflakes|stars|hearts","margin":0..30=4,"size":1..100=50,"arrangement":1..100=50,"lines":1..5=1,"thickness":1..100=30,"fade":0..100=0,"vineColor":object,"flowerColor":object,"leafColor":object,"seed":u32=0,"newLayer":bool} → {layer,newLayer,bounds,primitives,frameStyle}"##,
+            params: r##"{"frameStyle":"vineWithFlowers|vineWithLeaves|ivy|roses|daisies|berries|bamboo|waves|zigzag|dots|rope|scallops|doubleLine|snowflakes|stars|hearts","margin":0..30=4,"size":1..100=50,"arrangement":1..100=50,"lines":1..5=1,"thickness":1..100=30,"fade":0..100=0,"vineColor":object,"flowerColor":object,"leafColor":object,"seed":u32=0,"newLayer":bool} → {layer,newLayer,area?:{x,y,width,height},primitives,frameStyle}"##,
             enabled: has_doc,
             run: run_frame,
             journal: true,
@@ -269,7 +269,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Tree…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"baseTreeType":1..34=1,"lightDirection":1..5=3,"leavesAmount":0..100=50,"leavesSize":0..200=100,"branchesHeight":50..300=100,"branchesThickness":50..200=100,"defaultLeaves":bool=true,"leavesColor":object,"customBranchColor":bool,"branchesColor":object,"flatShading":bool,"seed":u32=0,"x":0..1=0.5,"y":0..1=0.95,"size":0.05..2=0.8,"newLayer":bool} → {layer,newLayer,bounds,primitives,treeType}"##,
+            params: r##"{"baseTreeType":1..34=1,"lightDirection":1..5=3,"leavesAmount":0..100=50,"leavesSize":0..200=100,"branchesHeight":50..300=100,"branchesThickness":50..200=100,"defaultLeaves":bool=true,"leavesColor":object,"customBranchColor":bool,"branchesColor":object,"flatShading":bool,"seed":u32=0,"x":0..1=0.5,"y":0..1=0.95,"size":0.05..2=0.8,"newLayer":bool} → {layer,newLayer,area?:{x,y,width,height},primitives,treeType}"##,
             enabled: has_doc,
             run: run_tree,
             journal: true,
@@ -309,7 +309,7 @@ mod tests {
                 let mut s = session(depth);
                 let r = s.execute(id, p.clone()).unwrap_or_else(|e| panic!("{id}@{depth}: {e}"));
                 assert!(r["primitives"].as_u64().unwrap() > 0, "{id}");
-                assert!(r["bounds"].is_array(), "{id}@{depth}: {r}");
+                assert!(r["area"].is_object(), "{id}@{depth}: {r}");
                 let n = opaque(&s);
                 assert!(n > 50, "{id}@{depth} drew {n} px");
                 let first = pixels(&s);
@@ -344,7 +344,7 @@ mod tests {
         .unwrap();
         let r = s.execute("filter.render.flame", json!({"width": 16, "length": 60})).unwrap();
         assert_eq!(r["usedPath"], json!(true));
-        let b: Vec<i64> = r["bounds"].as_array().unwrap().iter().map(|v| v.as_i64().unwrap()).collect();
+        let b: Vec<i64> = ["x", "y", "width", "height"].iter().map(|k| r["area"][*k].as_i64().unwrap()).collect();
         assert!(b[0] < 20 && b[2] < 60, "flame bounds {b:?} hug the path at x=20");
     }
 
@@ -368,7 +368,7 @@ mod tests {
             let r = s
                 .execute("filter.render.pictureFrame", json!({"frameStyle": "doubleLine", "newLayer": true}))
                 .unwrap_or_else(|e| panic!("{mode}: {e}"));
-            assert!(r["bounds"].is_array(), "{mode}");
+            assert!(r["area"].is_object(), "{mode}");
         }
     }
 

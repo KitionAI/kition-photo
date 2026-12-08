@@ -324,7 +324,7 @@ fn painted_rectangles_are_reported_only_when_they_reach_the_composite() {
     let panel = |s: &mut Session, color| {
         let id = LayerId(s.execute("layer.new.layer", json!({"name":"Painted panel"})).unwrap()["layer"].as_u64().unwrap());
         s.execute("select.rect", json!({"x":15,"y":15,"width":125,"height":65})).unwrap();
-        s.execute("edit.fill", json!({"color":color})).unwrap();
+        s.execute("edit.fill", json!({"color":{"rgb": color}})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
         id
     };
@@ -341,13 +341,13 @@ fn both_subjects_survive_full_bleed_and_text_can_use_the_space_between_them() {
     let mut s = image();
     for (x, color) in [(20, "#2e3658"), (154, "#574763")] {
         s.execute("select.rect", json!({"x":x,"y":38,"width":26,"height":122})).unwrap();
-        s.execute("edit.fill", json!({"color":color})).unwrap();
+        s.execute("edit.fill", json!({"color":{"rgb": color}})).unwrap();
     }
     s.execute("edit.deselectAll", json!({})).unwrap();
     let frame = s.execute("image.reframe", json!({"layout":"fullBleed"})).unwrap();
     assert_eq!(frame["layout"], "fullBleed");
-    assert_eq!(frame["scale"], 100.);
-    assert_eq!(frame["subjects"].as_array().unwrap().len(), 2);
+    assert_eq!(frame["scale"], 1.);
+    assert_eq!(frame["subjectAreas"].as_array().unwrap().len(), 2);
     // The corresponding portrait crop cannot retain both subjects.
     assert!(s.execute("image.reframe", json!({"layout":"fullBleed","aspect":"9:16"})).is_err());
     // An empty poster group opts the document into design diagnostics.

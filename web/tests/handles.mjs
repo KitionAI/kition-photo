@@ -6,6 +6,8 @@ import { mkdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { snapOff } from './snap-off.mjs'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.env.KITION_SHOTS ?? null
@@ -122,7 +124,7 @@ try {
   await selectLayer(ellipse.id)
   await kit.getByTestId('photo-option-autoSelect').uncheck()
   await workspace.focus()
-  const [ex, ey, ew, eh] = ellipse.bounds
+  const [ex, ey, ew, eh] = xywh(ellipse.area)
   const centre = [ex + ew / 2, ey + eh / 2]
   // Mid-drag: the layer's pixels show at the pointer, and nothing has reached the engine yet.
   const revisionBefore = (await inspect()).revision
@@ -144,14 +146,14 @@ try {
     await page.mouse.up()
   }
   await settle()
-  const moved = (await layerById(ellipse.id)).bounds
+  const moved = xywh((await layerById(ellipse.id)).area)
   const zoom = (await view()).zoom
-  step('the release moves the layer by the drag, in one history step', Math.abs(moved[0] - (ex - 300)) <= 2 && Math.abs(moved[1] - (ey + 150)) <= 2 && (await history()) === historyBefore + 1, `${JSON.stringify(ellipse.bounds)} -> ${JSON.stringify(moved)} (zoom ${zoom})`)
+  step('the release moves the layer by the drag, in one history step', Math.abs(moved[0] - (ex - 300)) <= 2 && Math.abs(moved[1] - (ey + 150)) <= 2 && (await history()) === historyBefore + 1, `${JSON.stringify(xywh(ellipse.area))} -> ${JSON.stringify(moved)} (zoom ${zoom})`)
 
   // Shift holds the drag to an axis: a drag of (100, 12) moves (100, 0) exactly.
   await drag([moved[0] + ew / 2, moved[1] + eh / 2], [moved[0] + ew / 2 + 100, moved[1] + eh / 2 + 12], { later: ['Shift'] })
   await settle()
-  const locked = (await layerById(ellipse.id)).bounds
+  const locked = xywh((await layerById(ellipse.id)).area)
   step('Shift keeps a move to one axis exactly', locked[1] === moved[1] && Math.abs(locked[0] - moved[0] - 100) <= 2, `${JSON.stringify(moved)} -> ${JSON.stringify(locked)}`)
 
   // Alt-drag copies the layer: the original stays, the copy moves.
@@ -161,11 +163,11 @@ try {
   const afterCopy = await details()
   const original = afterCopy.layers.find((layer) => layer.id === ellipse.id)
   const copy = afterCopy.layers.find((layer) => layer.id === afterCopy.activeLayer)
-  step('Alt-drag copies the layer and moves the copy, leaving the original', afterCopy.layers.length === countBefore + 1 && JSON.stringify(original.bounds) === JSON.stringify(locked) && copy.id !== ellipse.id && Math.abs(copy.bounds[1] - locked[1] - 120) <= 2, `${countBefore} -> ${afterCopy.layers.length}; copy ${JSON.stringify(copy.bounds)}`)
+  step('Alt-drag copies the layer and moves the copy, leaving the original', afterCopy.layers.length === countBefore + 1 && JSON.stringify(xywh(original.area)) === JSON.stringify(locked) && copy.id !== ellipse.id && Math.abs(xywh(copy.area)[1] - locked[1] - 120) <= 2, `${countBefore} -> ${afterCopy.layers.length}; copy ${JSON.stringify(xywh(copy.area))}`)
 
   // Arrow keys nudge the layer one pixel (Shift: 10); quick presses are one history step.
   await selectLayer(ellipse.id)
-  const nudgeFrom = (await layerById(ellipse.id)).bounds
+  const nudgeFrom = xywh((await layerById(ellipse.id)).area)
   const nudgeHistory = await history()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
@@ -173,7 +175,7 @@ try {
   await page.keyboard.press('Shift+ArrowDown')
   await page.waitForTimeout(1400)
   await settle()
-  const nudged = (await layerById(ellipse.id)).bounds
+  const nudged = xywh((await layerById(ellipse.id)).area)
   step('arrows nudge the layer 1 px and Shift+arrows 10 px, bundled into one history step', nudged[0] === nudgeFrom[0] + 3 && nudged[1] === nudgeFrom[1] + 10 && (await history()) === nudgeHistory + 1, `${JSON.stringify(nudgeFrom)} -> ${JSON.stringify(nudged)}, history +${(await history()) - nudgeHistory}`)
 
   // The locked Background: a drag says why and moves nothing, leaving nothing drawn.
@@ -220,7 +222,7 @@ try {
 
   // ---------------------------------------------------------------- Free Transform
   await selectLayer(ellipse.id)
-  const box0 = (await layerById(ellipse.id)).bounds
+  const box0 = xywh((await layerById(ellipse.id)).area)
   const ftHistory = await history()
   await page.keyboard.press(`${await primaryKey()}+t`)
   const opened = await until(async () => (await tool()) === 'FreeTransform', 20)
@@ -234,7 +236,7 @@ try {
     await page.mouse.down()
     await page.mouse.move(b.x, b.y, { steps: 10 })
     await page.waitForTimeout(700)
-    const live = (await layerById(ellipse.id)).bounds
+    const live = xywh((await layerById(ellipse.id)).area)
     await shot('free-transform-drag')
     step('dragging a corner handle scales the layer live, during the drag', live[2] > box0[2] + 60 && live[3] > box0[3] + 30, `${JSON.stringify(box0)} -> ${JSON.stringify(live)}`)
     await page.mouse.up()
@@ -245,7 +247,7 @@ try {
   step('the bar follows the box (W and H in %)', Math.abs(w1 - ((box0[2] + 100) / box0[2]) * 100) < 3 && Math.abs(h1 - ((box0[3] + 50) / box0[3]) * 100) < 3, `W ${w1} H ${h1}`)
   // Shift on a corner keeps the proportions.
   {
-    const now = (await layerById(ellipse.id)).bounds
+    const now = xywh((await layerById(ellipse.id)).area)
     await drag([now[0] + now[2], now[1] + now[3]], [now[0] + now[2] + 80, now[1] + now[3] + 10], { later: ['Shift'] })
     await settle()
     const w = Number(await kit.getByTestId('photo-transform-w').locator('input').inputValue())
@@ -256,7 +258,7 @@ try {
   }
   // Outside the box rotates; the bar shows the angle.
   {
-    const now = (await layerById(ellipse.id)).bounds
+    const now = xywh((await layerById(ellipse.id)).area)
     const cx = now[0] + now[2] / 2, cy = now[1] + now[3] / 2
     await drag([now[0] + now[2] + 40, cy], [cx + 10, now[1] + now[3] + 120])
     await settle()
@@ -268,7 +270,7 @@ try {
   await page.keyboard.press('Enter')
   await until(async () => (await tool()) === 'Move', 20)
   await settle()
-  const committed = (await layerById(ellipse.id)).bounds
+  const committed = xywh((await layerById(ellipse.id)).area)
   step('Enter commits Free Transform as one history step', (await history()) === ftHistory + 1 && committed[2] > box0[2] + 60, `history +${(await history()) - ftHistory}, ${JSON.stringify(box0)} -> ${JSON.stringify(committed)}`)
   // Escape takes an open box back: nothing changes.
   const escHistory = await history()
@@ -279,7 +281,7 @@ try {
   await page.keyboard.press('Escape')
   await until(async () => (await tool()) === 'Move', 20)
   await settle()
-  step('Escape cancels Free Transform: the layer and the history are as before', JSON.stringify((await layerById(ellipse.id)).bounds) === JSON.stringify(committed) && (await history()) === escHistory, `${JSON.stringify(committed)} -> ${JSON.stringify((await layerById(ellipse.id)).bounds)}`)
+  step('Escape cancels Free Transform: the layer and the history are as before', JSON.stringify(xywh((await layerById(ellipse.id)).area)) === JSON.stringify(committed) && (await history()) === escHistory, `${JSON.stringify(committed)} -> ${JSON.stringify(xywh((await layerById(ellipse.id)).area))}`)
   // The bar's W field scales the box; Edit › Free Transform opens it from the menu.
   await kit.getByTestId('photo-menu-Edit').click()
   await kit.getByTestId('photo-control-edit.freeTransform').click()
@@ -291,7 +293,7 @@ try {
   await kit.getByTestId('photo-transform-commit').click()
   await until(async () => (await tool()) === 'Move', 20)
   await settle()
-  const halved = (await layerById(ellipse.id)).bounds
+  const halved = xywh((await layerById(ellipse.id)).area)
   step('Edit › Free Transform opens the box and its W field scales the layer', Math.abs(halved[2] - committed[2] / 2) <= 3, `${committed[2]} -> ${halved[2]}`)
 
   // After a field of the bar, Enter applies it and the next Enter commits;
@@ -307,7 +309,7 @@ try {
   await page.keyboard.press('Enter')
   await until(async () => (await tool()) === 'Move', 20)
   await settle()
-  const fieldCommitted = (await layerById(ellipse.id)).bounds
+  const fieldCommitted = xywh((await layerById(ellipse.id)).area)
   step('a W typed in the bar: the first Enter applies it, the second commits the box (one step)', stillOpen && (await tool()) === 'Move' && Math.abs(fieldCommitted[2] - halved[2] * 0.8) <= 3 && (await history()) === fieldHistory + 1, `${halved[2]} -> ${fieldCommitted[2]}, open after one Enter ${stillOpen}, history +${(await history()) - fieldHistory}`)
   await page.keyboard.press(`${await primaryKey()}+t`)
   await until(async () => (await tool()) === 'FreeTransform', 20)
@@ -325,11 +327,11 @@ try {
   await page.keyboard.press('Escape')
   await until(async () => (await tool()) === 'Move', 20)
   await settle()
-  step('Escape in a field puts it back, the next Escape cancels; after Tab one Escape cancels', reverted && (await tool()) === 'Move' && JSON.stringify((await layerById(ellipse.id)).bounds) === JSON.stringify(fieldCommitted) && (await history()) === fieldHistory + 1, `${reverted} ${JSON.stringify((await layerById(ellipse.id)).bounds)}`)
+  step('Escape in a field puts it back, the next Escape cancels; after Tab one Escape cancels', reverted && (await tool()) === 'Move' && JSON.stringify(xywh((await layerById(ellipse.id)).area)) === JSON.stringify(fieldCommitted) && (await history()) === fieldHistory + 1, `${reverted} ${JSON.stringify(xywh((await layerById(ellipse.id)).area))}`)
   // Back to the halved layer the next steps start from.
   await kit.getByTestId('photo-menu-Edit').click()
   await kit.getByTestId('photo-cmd-edit.undo').click()
-  await until(async () => JSON.stringify((await layerById(ellipse.id)).bounds) === JSON.stringify(halved), 40)
+  await until(async () => JSON.stringify(xywh((await layerById(ellipse.id)).area)) === JSON.stringify(halved), 40)
   await workspace.focus()
 
   // Edit › Free Transform sits right above Edit › Transform, whose Scale,
@@ -377,7 +379,7 @@ try {
     await openMode('edit.transform.skew')
     await drag([right, halved[1] + halved[3] / 2], [right, halved[1] + halved[3] / 2 + 60])
     await settle()
-    const skewed = (await layerById(ellipse.id)).bounds
+    const skewed = xywh((await layerById(ellipse.id)).area)
     await shot('transform-skew-mode')
     await cancel()
     // The ellipse sheared by 60 px over its width is as wide and 2·√((h/2)² + 30²) tall (Free Transform's edge would only widen it).
@@ -402,7 +404,7 @@ try {
     await runAgent('layer.rasterize.shape', { layer: pixelsId })
     await until(async () => (await layerById(pixelsId))?.kind === 'Pixel', 40)
     await selectLayer(pixelsId)
-    const pb = (await layerById(pixelsId)).bounds
+    const pb = xywh((await layerById(pixelsId)).area)
     const distortHistory = await history()
     await openMode('edit.transform.distort')
     await drag([pb[0] + pb[2], pb[1] + pb[3]], [pb[0] + pb[2] - 40, pb[1] + pb[3] - 40])
@@ -411,18 +413,18 @@ try {
     await page.keyboard.press('Enter')
     await until(async () => (await tool()) === 'Move', 20)
     await settle()
-    const distorted = (await layerById(pixelsId)).bounds
+    const distorted = xywh((await layerById(pixelsId)).area)
     const kept = (await history()) === distortHistory + 1
     step('Edit › Transform › Distort: greyed on a shape layer; on pixels a corner handle moves that corner alone (one step)', shapeRefused && kept && pb[2] - distorted[2] < 30 && pb[3] - distorted[3] < 30, `shape refused ${shapeRefused}, ${JSON.stringify(pb)} -> ${JSON.stringify(distorted)}, history +${(await history()) - distortHistory}`)
     // Undo takes the distortion back; the helper layer goes (an agent's edits are not the person's history).
     await kit.getByTestId('photo-menu-Edit').click()
     await kit.getByTestId('photo-cmd-edit.undo').click()
     await until(async () => (await history()) === distortHistory, 40)
-    const undone = JSON.stringify((await layerById(pixelsId)).bounds) === JSON.stringify(pb)
+    const undone = JSON.stringify(xywh((await layerById(pixelsId)).area)) === JSON.stringify(pb)
     await runAgent('layer.delete', { layer: pixelsId })
     await until(async () => (await layerById(pixelsId)) == null, 40)
     await selectLayer(ellipse.id)
-    step('Undo takes the distortion back; the transform modes leave the ellipse and the history as before', undone && JSON.stringify((await layerById(ellipse.id)).bounds) === JSON.stringify(halved) && (await history()) === historyBeforePixels, `undone ${undone}, history ${(await history()) - historyBeforePixels}, ellipse ${JSON.stringify((await layerById(ellipse.id)).bounds)} vs ${JSON.stringify(halved)}`)
+    step('Undo takes the distortion back; the transform modes leave the ellipse and the history as before', undone && JSON.stringify(xywh((await layerById(ellipse.id)).area)) === JSON.stringify(halved) && (await history()) === historyBeforePixels, `undone ${undone}, history ${(await history()) - historyBeforePixels}, ellipse ${JSON.stringify(xywh((await layerById(ellipse.id)).area))} vs ${JSON.stringify(halved)}`)
     // Help › Keyboard Shortcuts lists Edit › Free Transform's Cmd+T.
     await kit.getByTestId('photo-menu-Help').click()
     await kit.getByTestId('photo-control-help.shortcuts').click()
@@ -444,7 +446,7 @@ try {
   await page.keyboard.press('Enter')
   await until(async () => (await tool()) === 'Move', 20)
   await settle()
-  step("Show Transform Controls' handles open Free Transform and drag it", fromControls && (await layerById(ellipse.id)).bounds[2] > halved[2] + 30, JSON.stringify((await layerById(ellipse.id)).bounds))
+  step("Show Transform Controls' handles open Free Transform and drag it", fromControls && xywh((await layerById(ellipse.id)).area)[2] > halved[2] + 30, JSON.stringify(xywh((await layerById(ellipse.id)).area)))
   await kit.getByTestId('photo-option-showTransform').uncheck()
   await kit.getByTestId('photo-option-autoSelect').check()
 
@@ -531,17 +533,17 @@ try {
   await workspace.focus()
   await drag([100, 100], [300, 250])
   await until(async () => (await details()).hasSelection)
-  const sel0 = (await details()).selectionBounds
+  const sel0 = xywh((await details()).selectionArea)
   const selHistory = await history()
   await drag([200, 175], [260, 215])
   await settle()
-  const sel1 = (await details()).selectionBounds
+  const sel1 = xywh((await details()).selectionArea)
   step('dragging inside the selection with a selection tool moves its outline (one step), not a new selection', sel1 && Math.abs(sel1[0] - sel0[0] - 60) <= 1 && Math.abs(sel1[1] - sel0[1] - 40) <= 1 && sel1[2] === sel0[2] && sel1[3] === sel0[3] && (await history()) === selHistory + 1, `${JSON.stringify(sel0)} -> ${JSON.stringify(sel1)}`)
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
   await page.waitForTimeout(1300)
   await settle()
-  const sel2 = (await details()).selectionBounds
+  const sel2 = xywh((await details()).selectionArea)
   step('arrows nudge the selection outline', sel2 && sel2[0] === sel1[0] - 2 && sel2[1] === sel1[1], JSON.stringify(sel2))
   // Alt pressed after the press draws the marquee from its centre; the drag shows its size.
   await deselect()
@@ -559,7 +561,7 @@ try {
     await page.keyboard.up('Alt')
   }
   await settle()
-  const centred = (await details()).selectionBounds
+  const centred = xywh((await details()).selectionArea)
   step('Alt after the press draws the marquee from its centre', centred && Math.abs(centred[0] - 500) <= 2 && Math.abs(centred[1] - 340) <= 2 && Math.abs(centred[2] - 200) <= 3, JSON.stringify(centred))
   // The Polygonal Lasso: Backspace takes the last point back.
   await deselect()
@@ -579,7 +581,7 @@ try {
   await shot('polygon-lasso')
   await page.keyboard.press('Enter')
   await until(async () => (await details()).hasSelection)
-  const polygon = (await details()).selectionBounds
+  const polygon = xywh((await details()).selectionArea)
   step('Backspace takes the Polygonal Lasso’s last point back', polygon && polygon[0] + polygon[2] <= 402 && polygon[1] + polygon[3] <= 302, JSON.stringify(polygon))
   await deselect()
   // Quick Selection grows the selection during the drag.
@@ -605,11 +607,11 @@ try {
   // Cmd held turns a Brush press into the Move tool's.
   await kit.getByTestId('photo-tool-Brush').click()
   await selectLayer(ellipse.id)
-  const cmdFrom = (await layerById(ellipse.id)).bounds
+  const cmdFrom = xywh((await layerById(ellipse.id)).area)
   const cmdRevision = (await inspect()).revision
   await drag([cmdFrom[0] + cmdFrom[2] / 2, cmdFrom[1] + cmdFrom[3] / 2], [cmdFrom[0] + cmdFrom[2] / 2 + 50, cmdFrom[1] + cmdFrom[3] / 2], { keys: [await primaryKey()] })
   await settle()
-  const cmdTo = (await layerById(ellipse.id)).bounds
+  const cmdTo = xywh((await layerById(ellipse.id)).area)
   step('holding Cmd with the Brush moves the layer (the temporary Move tool)', Math.abs(cmdTo[0] - cmdFrom[0] - 50) <= 2 && (await inspect()).revision > cmdRevision && (await tool()) === 'Brush', `${JSON.stringify(cmdFrom)} -> ${JSON.stringify(cmdTo)}`)
   // Space held pans, also mid-stroke: the view moves and the stroke goes on (on the pixel layer).
   await selectLayer((await layerNamed('Layer 1')).id)

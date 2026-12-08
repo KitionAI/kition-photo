@@ -231,9 +231,11 @@ fn stored(s: &Session, p: &Value, cmd: &str) -> Result<u32> {
     }
 }
 
+/// A slice as the readouts give it; `id` (a stored slice's) and `layer` (a layer-based slice's)
+/// are left out when the slice has none, as is `background` when it is unset.
 pub fn resolved_json(doc: &Document, r: &ResolvedSlice) -> Value {
     let s = r.id.and_then(|id| doc.slices.get(id));
-    json!({
+    crate::inspect::without_nulls(json!({
         "number": r.number,
         "id": r.id,
         "origin": r.origin.id(),
@@ -247,7 +249,7 @@ pub fn resolved_json(doc: &Document, r: &ResolvedSlice) -> Value {
         "alt": s.map_or("", |s| s.alt.as_str()),
         "cellText": s.map_or("", |s| s.cell_text.as_str()),
         "background": s.and_then(|s| s.background).map(|c| crate::color_arg::json_rgba([f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0, f32::from(c[3]) / 255.0, 1.0])),
-    })
+    }))
 }
 
 // ---------- commands ----------

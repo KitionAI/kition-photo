@@ -8,6 +8,8 @@ import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const shots = process.env.SHOTS ? fileURLToPath(new URL(process.env.SHOTS, `file://${process.cwd()}/`)) : null
@@ -241,11 +243,11 @@ try {
     return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
   })
   const middle = { x: view[1] + box.width / 2 / view[0], y: view[2] + box.height / 2 / view[0] }
-  const pastedCenter = pasted?.bounds ? { x: pasted.bounds[0] + pasted.bounds[2] / 2, y: pasted.bounds[1] + pasted.bounds[3] / 2 } : null
+  const pastedCenter = xywh(pasted?.area) ? { x: xywh(pasted.area)[0] + xywh(pasted.area)[2] / 2, y: xywh(pasted.area)[1] + xywh(pasted.area)[3] / 2 } : null
   step(
     'an image on the clipboard pastes as a new pixel layer in the middle of the view, in one history step',
-    pasted?.kind === 'Pixel' && pasted.name === '粘贴的图像' && pasted.bounds?.[2] === 40 && pasted.bounds?.[3] === 30 && Math.abs(pastedCenter.x - Math.min(Math.max(middle.x, 0), size.width)) <= 1.5 && (await details()).history.length === historyBefore + 1,
-    JSON.stringify({ kind: pasted?.kind, name: pasted?.name, bounds: pasted?.bounds, middle, history: (await details()).history.slice(-2) }),
+    pasted?.kind === 'Pixel' && pasted.name === '粘贴的图像' && xywh(pasted.area)?.[2] === 40 && xywh(pasted.area)?.[3] === 30 && Math.abs(pastedCenter.x - Math.min(Math.max(middle.x, 0), size.width)) <= 1.5 && (await details()).history.length === historyBefore + 1,
+    JSON.stringify({ kind: pasted?.kind, name: pasted?.name, bounds: xywh(pasted?.area), middle, history: (await details()).history.slice(-2) }),
   )
   await shot('pasted')
 
@@ -276,7 +278,7 @@ try {
     await page.keyboard.press(`${await primaryKey()}+KeyV`)
     await until(async () => (await layerCount()) === keyed + 1)
     const keyedLayer = await activeLayer()
-    step('Cmd+V pastes the system clipboard’s image as a new layer', keyedLayer?.bounds?.[2] === 24 && keyedLayer?.bounds?.[3] === 16, JSON.stringify(keyedLayer?.bounds))
+    step('Cmd+V pastes the system clipboard’s image as a new layer', xywh(keyedLayer?.area)?.[2] === 24 && xywh(keyedLayer?.area)?.[3] === 16, JSON.stringify(xywh(keyedLayer?.area)))
   }
 
   // Cmd+C then Cmd+V: the editor's own copy comes back where it was
@@ -290,7 +292,7 @@ try {
   await page.keyboard.press(`${await primaryKey()}+KeyV`)
   await until(async () => (await layerCount()) === beforeRoundTrip + 1)
   const roundTrip = await activeLayer()
-  step('Cmd+C then Cmd+V pastes the copy as a new layer in its place', roundTrip?.id !== copiedLayer?.id && JSON.stringify(roundTrip?.bounds) === JSON.stringify(copiedLayer?.bounds), JSON.stringify({ from: copiedLayer?.bounds, to: roundTrip?.bounds }))
+  step('Cmd+C then Cmd+V pastes the copy as a new layer in its place', roundTrip?.id !== copiedLayer?.id && JSON.stringify(xywh(roundTrip?.area)) === JSON.stringify(xywh(copiedLayer?.area)), JSON.stringify({ from: xywh(copiedLayer?.area), to: xywh(roundTrip?.area) }))
   while ((await count('photo-error-close')) > 0) await kit.getByTestId('photo-error-close').first().click()
 
   // A file dragged from the computer: the canvas shows it is a drop target, and places the image
@@ -330,11 +332,11 @@ try {
   await drag('drop', dropAt, logo)
   await until(async () => (await layerCount()) === beforeDrop + 1)
   const placed = await activeLayer()
-  const placedCenter = placed?.bounds ? { x: placed.bounds[0] + placed.bounds[2] / 2, y: placed.bounds[1] + placed.bounds[3] / 2 } : null
+  const placedCenter = xywh(placed?.area) ? { x: xywh(placed.area)[0] + xywh(placed.area)[2] / 2, y: xywh(placed.area)[1] + xywh(placed.area)[3] / 2 } : null
   step(
     'a dropped image is placed as a layer with its middle at the drop point',
-    placed?.name === 'Logo' && placed?.bounds?.[2] === 20 && Math.abs(placedCenter.x - expected.x) <= 1.5 && Math.abs(placedCenter.y - expected.y) <= 1.5 && (await kit.getByTestId('photo-workspace').getAttribute('data-drop')) === null,
-    JSON.stringify({ name: placed?.name, kind: placed?.kind, bounds: placed?.bounds, expected }),
+    placed?.name === 'Logo' && xywh(placed?.area)?.[2] === 20 && Math.abs(placedCenter.x - expected.x) <= 1.5 && Math.abs(placedCenter.y - expected.y) <= 1.5 && (await kit.getByTestId('photo-workspace').getAttribute('data-drop')) === null,
+    JSON.stringify({ name: placed?.name, kind: placed?.kind, bounds: xywh(placed?.area), expected }),
   )
   // On the Layers panel: placed in the middle of the image.
   const panel = await frame.evaluate(() => {
@@ -348,7 +350,7 @@ try {
   await drag('drop', panel, badge)
   await until(async () => (await layerCount()) === beforePanel + 1)
   const badgeLayer = await activeLayer()
-  step('a file dropped on the Layers panel is placed in the middle of the image', panelMarked === 'true' && badgeLayer?.name === 'Badge' && Math.abs(badgeLayer.bounds[0] + 5 - size.width / 2) <= 1 && Math.abs(badgeLayer.bounds[1] + 5 - size.height / 2) <= 1, JSON.stringify({ panelMarked, bounds: badgeLayer?.bounds }))
+  step('a file dropped on the Layers panel is placed in the middle of the image', panelMarked === 'true' && badgeLayer?.name === 'Badge' && Math.abs(xywh(badgeLayer.area)[0] + 5 - size.width / 2) <= 1 && Math.abs(xywh(badgeLayer.area)[1] + 5 - size.height / 2) <= 1, JSON.stringify({ panelMarked, bounds: xywh(badgeLayer?.area) }))
 
   // An induced engine error (a dropped "PNG" that is not an image) shows in the editor's words, not the engine's.
   const beforeBroken = await layerCount()

@@ -400,7 +400,7 @@ mod tests {
         let mut h = Headless::new();
         h.handle("doc.new", json!({"width": 600, "height": 400})).unwrap();
         h.handle("engine.execute", json!({"command": "layer.new.layer"})).unwrap();
-        h.handle("engine.execute", json!({"command": "edit.fill", "params": {"color": "#808080"}})).unwrap();
+        h.handle("engine.execute", json!({"command": "edit.fill", "params": {"color": {"rgb": "#808080"}}})).unwrap();
         // Default: waits, the result is the command's.
         let r = h.handle("engine.execute", json!({"command": "filter.noise.addNoise", "params": {"amount": 0.2}})).unwrap();
         assert!(r["filter"].is_object(), "{r}");
@@ -437,7 +437,7 @@ mod tests {
         h.handle("doc.new", json!({"width": 600, "height": 400})).unwrap();
         let steps = json!([
             {"command": "layer.new.layer"},
-            {"command": "edit.fill", "params": {"color": "#808080"}},
+            {"command": "edit.fill", "params": {"color": {"rgb": "#808080"}}},
             {"command": "filter.blur.gaussianBlur", "params": {"radius": 40}, "wait": false}
         ]);
         let r = h.handle("batch", json!({"steps": steps})).unwrap();

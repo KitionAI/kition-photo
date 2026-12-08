@@ -45,7 +45,7 @@ fn premise_fork_keeps_editor_state_and_is_isolated() {
     let mut fork = live.fork_for_premises().unwrap();
     fork.restore_editor_state(&live.editor_state()).unwrap();
     assert_eq!(fork.inspect().unwrap()["activeLayer"], layer);
-    assert_eq!(fork.inspect().unwrap()["selectionBounds"], before["selectionBounds"]);
+    assert_eq!(fork.inspect().unwrap()["selectionArea"], before["selectionArea"]);
     fork.execute("layer.setProps", json!({"layer":layer,"name":"Planned"})).unwrap();
     assert_eq!(live.inspect().unwrap(), before);
 }

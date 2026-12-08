@@ -7,6 +7,8 @@
 // while Cmd+A and Cmd+C still select and copy. A person's mouse and keys only.
 // node tests/viewer.mjs [chromium|webkit] [segment…]
 import { openEditor } from './canvas-harness.mjs'
+/** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
+const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const asked = process.argv.slice(3)
@@ -22,7 +24,7 @@ const written = () =>
     dirty: window.devHost.changes.filter((change) => change.dirty).length,
   }))
 /** The image's layers as the engine has them (order, name, visibility, opacity, blend, bounds). */
-const layersNow = async () => JSON.stringify((await details()).layers.map((layer) => [layer.id, layer.name, layer.hidden, layer.opacity, layer.blend, layer.bounds]))
+const layersNow = async () => JSON.stringify((await details()).layers.map((layer) => [layer.id, layer.name, layer.hidden, layer.opacity, layer.blend, xywh(layer.area)]))
 const count = (testId) => kit.getByTestId(testId).count()
 const none = async (testIds) => {
   const found = []
@@ -40,7 +42,7 @@ const opened = await written()
 const layers = await layersNow()
 // The sample's layers: Northern Lights (type, 4), Ellipse 1 (shape, 3), Layer 1 (2), Background (1).
 const ellipse = (await details()).layers.find((layer) => layer.name === 'Ellipse 1')
-const [ex, ey, ew, eh] = ellipse.bounds
+const [ex, ey, ew, eh] = xywh(ellipse.area)
 const centre = [ex + ew / 2, ey + eh / 2]
 const VIEW_ROWS = ['Fit on Screen', '100%', '200%', 'Print Size', 'Zoom In', 'Zoom Out']
 

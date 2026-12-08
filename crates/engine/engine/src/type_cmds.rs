@@ -520,8 +520,8 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
         .iter()
         .map(|ln| json!({ "start": char_at(text, ln.range.start), "end": char_at(text, ln.range.end), "baseline": ln.baseline, "x0": ln.x0, "x1": ln.x1, "ascent": ln.ascent, "descent": ln.descent }))
         .collect();
-    let bounds = t.cache.as_ref().map(|c| c.content_bounds()).filter(|r| !r.is_empty()).map(crate::inspect::xywh);
-    Ok(json!({
+    let area = t.cache.as_ref().map(|c| c.content_bounds()).filter(|r| !r.is_empty()).map(crate::inspect::area);
+    Ok(crate::inspect::without_nulls(json!({
         "layer": id.0,
         "text": text,
         // In the stored form (`kition_photo_doc::stored`), as the document holds them.
@@ -533,9 +533,9 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
         "runs": runs,
         "paragraphs": paragraphs,
         "lines": lines,
-        "bounds": bounds,
+        "area": area,
         "pxPerPt": layout.px_per_pt,
-    }))
+    })))
 }
 
 /// The `"antialias"` param of `text.add` and `text.edit`: `none|sharp|crisp|strong|smooth`
@@ -602,7 +602,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     Ok(id)
                 })?;
                 let bounds = s.active().and_then(|d| d.doc.layer(id)).and_then(|l| l.surface()).map(|c| c.content_bounds());
-                Ok(json!({ "layer": id.0, "bounds": bounds.filter(|r| !r.is_empty()).map(crate::inspect::xywh) }))
+                Ok(crate::inspect::without_nulls(json!({ "layer": id.0, "area": bounds.filter(|r| !r.is_empty()).map(crate::inspect::area) })))
             },
         },
         CommandSpec {
@@ -795,7 +795,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Type Layer Info",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?} → text, runs/paragraphs (char offsets + styles), shape, transform, laid-out lines (text space px), bounds [x, y, width, height] in document pixels"##,
+            params: r##"{"layer":id?} → text, runs/paragraphs (char offsets + styles), shape, transform, laid-out lines (text space px), area {x, y, width, height} in document pixels"##,
             enabled: has_doc,
             journal: false,
             run: |s, p| info(s, p),
@@ -921,8 +921,8 @@ mod tests {
         let mut s = session();
         let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hello", "fontSize": 24, "color": {"rgb": "#ff0000"}})).unwrap();
         let id = r["layer"].as_u64().unwrap();
-        let b = r["bounds"].as_array().unwrap();
-        assert!(b[0].as_i64().unwrap() >= 9 && b[3].as_i64().unwrap() <= 56, "{b:?}");
+        let b = &r["area"];
+        assert!(b["x"].as_i64().unwrap() >= 9 && b["height"].as_i64().unwrap() <= 56, "{b:?}");
         let t = text_layer(&s, id);
         assert_eq!(t.text, "Hello");
         assert_eq!(t.runs[0].style.font_size, 24.0);

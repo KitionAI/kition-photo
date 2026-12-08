@@ -83,7 +83,7 @@ fn shape_create_fill_stroke_and_composite() {
         .unwrap();
     assert_eq!(r["fill"], json!({"rgb": "#FF0000"}));
     assert_eq!(r["stroke"]["align"], "outside");
-    assert_eq!(r["bounds"], json!([16, 16, 68, 68]));
+    assert_eq!(r["area"], json!({"x": 16, "y": 16, "width": 68, "height": 68}));
     let f = kition_photo_compose::flatten(doc(&s));
     let px = |x: i32, y: i32| f.get(x, y);
     assert!(px(50, 50)[0] > 0.99 && px(50, 50)[2] < 0.01);
@@ -107,7 +107,7 @@ fn shape_edit_live_params_and_undo() {
         .as_u64()
         .unwrap();
     let r = s.execute("shape.edit", json!({"layer": id, "frame": {"x": 10, "y": 10, "width": 100, "height": 50}})).unwrap();
-    assert_eq!(r["bounds"], json!([10, 10, 100, 50]));
+    assert_eq!(r["area"], json!({"x": 10, "y": 10, "width": 100, "height": 50}));
     assert!((alpha_sum(&shape(&s, id)) - 5000.0).abs() < 1.0);
     // Radii turn it into a rounded rectangle.
     let r = s.execute("shape.edit", json!({"layer": id, "radii": [20, 0, 20, 0]})).unwrap();
