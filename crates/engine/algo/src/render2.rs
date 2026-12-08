@@ -895,11 +895,11 @@ pub struct TreeSpec {
     pub light_direction: u32,
     /// 0–100.
     pub leaves_amount: f32,
-    /// 0–200 %.
+    /// 0–2, a ratio of the type's leaf size (1 is 100%).
     pub leaves_size: f32,
-    /// 50–300 %: how high the branching starts.
+    /// 0.5–3, a ratio: how high the branching starts.
     pub branches_height: f32,
-    /// 50–200 %.
+    /// 0.5–2, a ratio of the type's branch thickness.
     pub branches_thickness: f32,
     /// Use the type's leaf colour; otherwise `leaves_color`.
     pub default_leaves: bool,
@@ -923,9 +923,9 @@ impl Default for TreeSpec {
             base_tree_type: 1,
             light_direction: 3,
             leaves_amount: 50.0,
-            leaves_size: 100.0,
-            branches_height: 100.0,
-            branches_thickness: 100.0,
+            leaves_size: 1.0,
+            branches_height: 1.0,
+            branches_thickness: 1.0,
             default_leaves: true,
             leaves_color: [0.24, 0.52, 0.16, 1.0],
             custom_branch_color: false,
@@ -1111,8 +1111,8 @@ pub fn tree(spec: &TreeSpec, canvas: Rect) -> Vec<Prim> {
     .to_radians();
     let leaf = if spec.default_leaves { kind.leaf_col } else { [spec.leaves_color[0], spec.leaves_color[1], spec.leaves_color[2]] };
     let bark = if spec.custom_branch_color { [spec.branches_color[0], spec.branches_color[1], spec.branches_color[2]] } else { kind.bark };
-    let thick = spec.branches_thickness.clamp(50.0, 200.0) / 100.0;
-    let bh = spec.branches_height.clamp(50.0, 300.0) / 100.0;
+    let thick = spec.branches_thickness.clamp(0.5, 2.0);
+    let bh = spec.branches_height.clamp(0.5, 3.0);
     let mut t = TreeCtx {
         kind,
         spec,
@@ -1123,7 +1123,7 @@ pub fn tree(spec: &TreeSpec, canvas: Rect) -> Vec<Prim> {
         leaf,
         light: (la.cos(), la.sin()),
         centre: (base.0, base.1 - h * 0.65),
-        leaf_px: (h * 0.012 * spec.leaves_size.clamp(0.0, 200.0) / 100.0).max(0.6),
+        leaf_px: (h * 0.012 * spec.leaves_size.clamp(0.0, 2.0)).max(0.6),
     };
     let up = -std::f32::consts::FRAC_PI_2;
     let r0 = (h * kind.thick * thick).max(0.8);
@@ -1179,7 +1179,7 @@ pub fn tree(spec: &TreeSpec, canvas: Rect) -> Vec<Prim> {
                 p = q;
             }
             let fronds = kind.children;
-            let flen = h * 0.38 * (spec.leaves_size.clamp(10.0, 200.0) / 100.0).sqrt();
+            let flen = h * 0.38 * spec.leaves_size.clamp(0.1, 2.0).sqrt();
             for k in 0..fronds {
                 let a = up + (k as f32 / fronds as f32 - 0.5) * std::f32::consts::PI * 1.7 + t.rng.sym() * 0.2;
                 let mut q = p;

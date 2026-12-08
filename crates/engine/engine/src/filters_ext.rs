@@ -226,7 +226,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
                         },
                         intensity: f(p, "intensity", 75.0).clamp(-100.0, 100.0),
                         cone: f(p, "cone", 45.0).clamp(1.0, 89.0),
-                        hotspot: f(p, "hotspot", 50.0).clamp(0.0, 100.0),
+                        hotspot: f(p, "hotspot", 0.5).clamp(0.0, 1.0) * 100.0,
                         radius: f(p, "radius", 0.8).clamp(0.01, 10.0),
                     }]
                 }),
@@ -629,7 +629,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.render.lightingEffects",
             "Lighting Effects…",
             ["Filter", "Render"],
-            r##"{"lightType":"spot|point|infinite","intensity":-100..100=75,"lightX":0..1=0.25,"lightY":0..1=0.2,"lightZ":0..2=0.6,"targetX":0..1=0.5,"targetY":0..1=0.55,"cone":1..89=45,"hotspot":0..100=50,"angle":-180..180=-135,"elevation":0..90=45,"gloss":-100..100=0,"metallic":-100..100=0,"exposure":-100..100=0,"ambience":-100..100=8,"texture":"none|red|green|blue|alpha|luminance","height":0..100=50,"whiteIsHigh":bool=true,"lights":json}"##
+            r##"{"lightType":"spot|point|infinite","intensity":-100..100=75,"lightX":0..1=0.25,"lightY":0..1=0.2,"lightZ":0..2=0.6,"targetX":0..1=0.5,"targetY":0..1=0.55,"cone":1..89=45,"hotspot":0..1=0.5,"angle":-180..180=-135,"elevation":0..90=45,"gloss":-100..100=0,"metallic":-100..100=0,"exposure":-100..100=0,"ambience":-100..100=8,"texture":"none|red|green|blue|alpha|luminance","height":0..100=50,"whiteIsHigh":bool=true,"lights":json}"##
         ),
         CommandSpec {
             id: "filter.render.relight",

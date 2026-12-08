@@ -269,7 +269,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Tree…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"baseTreeType":1..34=1,"lightDirection":1..5=3,"leavesAmount":0..100=50,"leavesSize":0..200=100,"branchesHeight":50..300=100,"branchesThickness":50..200=100,"defaultLeaves":bool=true,"leavesColor":object,"customBranchColor":bool,"branchesColor":object,"flatShading":bool,"seed":u32=0,"x":0..1=0.5,"y":0..1=0.95,"size":0.05..2=0.8,"newLayer":bool} → {layer,newLayer,area?:{x,y,width,height},primitives,treeType}"##,
+            params: r##"{"baseTreeType":1..34=1,"lightDirection":1..5=3,"leavesAmount":0..100=50,"leavesSize":0..2=1,"branchesHeight":0.5..3=1,"branchesThickness":0.5..2=1,"defaultLeaves":bool=true,"leavesColor":object,"customBranchColor":bool,"branchesColor":object,"flatShading":bool,"seed":u32=0,"x":0..1=0.5,"y":0..1=0.95,"size":0.05..2=0.8,"newLayer":bool} → {layer,newLayer,area?:{x,y,width,height},primitives,treeType}"##,
             enabled: has_doc,
             run: run_tree,
             journal: true,
