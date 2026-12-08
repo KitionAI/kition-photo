@@ -47,6 +47,8 @@ pub struct CountGroup {
     /// Marker (dot) size and label font size, in screen pixels (1–10 and 8–72).
     pub marker_size: u32,
     pub label_size: u32,
+    /// Stored, taken and read as `hidden` (the value reversed).
+    #[serde(rename = "hidden", with = "crate::stored::hidden")]
     pub visible: bool,
     pub points: Vec<[f64; 2]>,
 }

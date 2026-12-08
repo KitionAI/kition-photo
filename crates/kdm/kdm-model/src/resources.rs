@@ -51,7 +51,8 @@ struct StoredAppearance {
 struct StoredLayerState {
     /// The layer's KDM object id, or `""` if it could not be resolved when this was written.
     layer: String,
-    visible: Option<bool>,
+    /// The layer's display state the comp recorded, as `hidden`.
+    hidden: Option<bool>,
     position: Option<(i32, i32)>,
     appearance: Option<StoredAppearance>,
 }
@@ -67,7 +68,7 @@ fn comp_fields(comp: &LayerComp, ids: &IdMap<LayerId>, blobs: &mut Sink<'_>) -> 
         });
         states.push(StoredLayerState {
             layer: ids.object(state.layer).map(ObjectId::as_str).unwrap_or_default().to_owned(),
-            visible: state.visible,
+            hidden: state.visible.map(|visible| !visible),
             position: state.position,
             appearance,
         });
@@ -123,7 +124,7 @@ fn read_comp(replica: &Replica, object: &ObjectId, ids: &IdMap<LayerId>, blobs: 
             }),
             None => None,
         };
-        states.push(CompLayerState { layer, visible: state.visible, position: state.position, appearance });
+        states.push(CompLayerState { layer, visible: state.hidden.map(|hidden| !hidden), position: state.position, appearance });
     }
     let flag = |field: &str| -> KdmResult<bool> { Ok(replica.get(object, field)?.as_bool().unwrap_or(false)) };
     Ok(LayerComp {

@@ -754,7 +754,7 @@ fn count_json(d: &Document) -> Value {
     json!({
         "total": m.count_total(),
         "activeGroup": m.active_count_group,
-        "groups": m.count_groups.iter().map(|g| json!({"name": g.name, "color": g.color.to_rgb(), "markerSize": g.marker_size, "labelSize": g.label_size, "visible": g.visible, "count": g.points.len(), "points": g.points})).collect::<Vec<_>>(),
+        "groups": m.count_groups.iter().map(|g| json!({"name": g.name, "color": g.color.to_rgb(), "markerSize": g.marker_size, "labelSize": g.label_size, "hidden": !g.visible, "count": g.points.len(), "points": g.points})).collect::<Vec<_>>(),
     })
 }
 
@@ -891,8 +891,8 @@ fn count_set_group(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(v) = p.get("labelSize").and_then(Value::as_u64) {
         grp.label_size = (v as u32).clamp(8, 72);
     }
-    if let Some(v) = p.get("visible").and_then(Value::as_bool) {
-        grp.visible = v;
+    if let Some(hidden) = p.get("hidden").and_then(Value::as_bool) {
+        grp.visible = !hidden;
     }
     let activate = p.get("active").and_then(Value::as_bool) == Some(true) || p.as_object().is_some_and(|o| o.len() == 1 && o.contains_key("group"));
     let changed = grp != d.measurement.count_groups[g];
@@ -1258,7 +1258,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "count.setGroup",
             "Count Group Options",
             [],
-            r##"{"group":index=active,"name":str?,"color":object?,"markerSize":1..10?,"labelSize":8..72?,"visible":bool?,"active":bool?}"##,
+            r##"{"group":index=active,"name":str?,"color":object?,"markerSize":1..10?,"labelSize":8..72?,"hidden":bool?,"active":bool?}"##,
             has_doc,
             count_set_group,
             true

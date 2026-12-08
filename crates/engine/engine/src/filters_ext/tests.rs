@@ -321,7 +321,7 @@ fn relight_records_a_editable_filter_and_can_be_hidden() {
     };
     assert!(is_relight);
     assert_ne!(lit, before);
-    s.execute("layer.editableFilter.setVisible", json!({"index": 0, "visible": false})).unwrap();
+    s.execute("layer.editableFilter.setVisible", json!({"index": 0, "hidden": true})).unwrap();
     let restored = {
         let d = s.active().unwrap();
         d.doc.layer(d.active_layer.unwrap()).unwrap().surface().unwrap().read_region(Rect::new(0, 0, 32, 32))

@@ -10,7 +10,7 @@
 //! tool's Auto-Select picks it; the guard asks [`PhotoDocument::covered_at`] what was there).
 //!
 //! **Premises** ([`premises`]), for the families whose code was read:
-//! - `layer.setProps`: the fields it sets (`name`, `visible`, `opacity`, `fillOpacity`, `blend`,
+//! - `layer.setProps`: the fields it sets (`name`, `hidden`, `opacity`, `fillOpacity`, `blend`,
 //!   `clipped`, `locks`, `extra.excludedChannels`, `mask.props.density`, `mask.props.feather`), no
 //!   position.
 //! - pixel writes in an area of one layer (`edit.fill` and `edit.delete` on the layer's pixels,

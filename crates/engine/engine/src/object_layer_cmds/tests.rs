@@ -242,7 +242,7 @@ fn editable_filter_commands_check_an_explicit_layer_target() {
     let r = s.execute("layer.editableFilter.setParams", json!({"layer": so, "index": 0, "params": {"amount": 80}})).unwrap();
     assert_eq!(r, json!({"layer": so}));
     assert_eq!(filter(&s).params["amount"], json!(80));
-    s.execute("layer.editableFilter.setVisible", json!({"layer": so, "visible": false})).unwrap();
+    s.execute("layer.editableFilter.setVisible", json!({"layer": so, "hidden": true})).unwrap();
     assert!(!filter(&s).visible);
     assert_eq!(active(&s), curves, "the active layer stays");
     // A target that isn't an object layer with filters is still refused, and the active layer stays.
@@ -416,8 +416,8 @@ fn kition_photo_round_trip_keeps_live_object_layers() {
         let mut s2 = Session::new();
         s2.add_document(back, None);
         s2.select_layer(id).unwrap();
-        s2.execute("layer.editableFilter.setVisible", json!({"index": 1, "visible": false})).unwrap();
-        s.execute("layer.editableFilter.setVisible", json!({"index": 1, "visible": false})).unwrap();
+        s2.execute("layer.editableFilter.setVisible", json!({"index": 1, "hidden": true})).unwrap();
+        s.execute("layer.editableFilter.setVisible", json!({"index": 1, "hidden": true})).unwrap();
         assert_eq!(flat(&s2), flat(&s));
     }
 }

@@ -19,13 +19,13 @@ fn has_effects(s: &Session) -> std::result::Result<(), String> {
     if d.doc.walk().iter().any(|(_, _, l)| !l.effects.items.is_empty()) { Ok(()) } else { Err("no layer has effects".into()) }
 }
 
-/// `{"layer":id?,"index":n?,"visible":bool?}`: show or hide a layer's effects (no `visible`:
+/// `{"layer":id?,"index":n?,"hidden":bool?}`: show or hide a layer's effects (no `hidden`:
 /// toggle). Without `index` it is the whole list (the "Effects" row); with it, the effect at that
 /// position in the layer's list.
 fn set_visible(s: &mut Session, p: &Value) -> Result<Value> {
-    let want = match p.get("visible") {
+    let want = match p.get("hidden") {
         None | Some(Value::Null) => None,
-        Some(v) => Some(v.as_bool().ok_or_else(|| bad("`visible` must be true or false"))?),
+        Some(v) => Some(!v.as_bool().ok_or_else(|| bad(format!("`hidden` must be true or false, got {v}")))?),
     };
     let index = match p.get("index") {
         None | Some(Value::Null) => None,
@@ -59,7 +59,7 @@ fn set_visible(s: &mut Session, p: &Value) -> Result<Value> {
             Ok(())
         })?;
     }
-    Ok(json!({"layer": id.0, "index": index, "visible": visible}))
+    Ok(json!({"layer": id.0, "index": index, "hidden": !visible}))
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -68,7 +68,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Show/Hide Effects",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id?,"index":n?,"visible":bool?} (no index: all of the layer's effects, the "Effects" row; index: the effect at that position in the layer's list; no visible: toggle)"##,
+        params: r##"{"layer":id?,"index":n?,"hidden":bool?} (no index: all of the layer's effects, the "Effects" row; index: the effect at that position in the layer's list; no hidden: toggle)"##,
         enabled: has_effects,
         run: set_visible,
         journal: true,
@@ -110,12 +110,12 @@ mod tests {
     fn the_effects_row_eye_hides_and_shows_the_whole_list() {
         let (mut s, a, _) = session();
         let n = steps(&s);
-        assert_eq!(s.execute(ID, json!({"layer": a})).unwrap(), json!({"layer": a, "index": null, "visible": false}));
+        assert_eq!(s.execute(ID, json!({"layer": a})).unwrap(), json!({"layer": a, "index": null, "hidden": true}));
         assert_eq!(state(&s, a), (false, vec![true, true]), "each effect keeps its own state");
         assert_eq!(steps(&s), n + 1, "one history step");
         assert_eq!(s.active().unwrap().history.undo_label(), Some("Hide Layer Effects"));
         // The active layer is the default target.
-        assert_eq!(s.execute(ID, json!({})).unwrap()["visible"], true);
+        assert_eq!(s.execute(ID, json!({})).unwrap()["hidden"], false);
         assert_eq!(state(&s, a), (true, vec![true, true]));
         assert_eq!(s.active().unwrap().history.undo_label(), Some("Show Layer Effects"));
     }
@@ -123,14 +123,14 @@ mod tests {
     #[test]
     fn one_effect_eye_hides_only_that_effect_and_undoes() {
         let (mut s, a, _) = session();
-        assert_eq!(s.execute(ID, json!({"layer": a, "index": 1})).unwrap()["visible"], false);
+        assert_eq!(s.execute(ID, json!({"layer": a, "index": 1})).unwrap()["hidden"], true);
         assert_eq!(state(&s, a), (true, vec![true, false]));
         assert_eq!(s.active().unwrap().history.undo_label(), Some("Hide Color Overlay"));
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!(state(&s, a), (true, vec![true, true]));
         s.execute("edit.redo", json!({})).unwrap();
         assert_eq!(state(&s, a), (true, vec![true, false]));
-        s.execute(ID, json!({"layer": a, "index": 1, "visible": true})).unwrap();
+        s.execute(ID, json!({"layer": a, "index": 1, "hidden": false})).unwrap();
         assert_eq!(state(&s, a), (true, vec![true, true]));
     }
 
@@ -139,9 +139,9 @@ mod tests {
         let (mut s, a, _) = session();
         let before = s.active().unwrap().doc.layer(LayerId(a)).unwrap().effects.items.clone();
         let shown = flat(&s);
-        s.execute(ID, json!({"layer": a, "visible": false})).unwrap();
+        s.execute(ID, json!({"layer": a, "hidden": true})).unwrap();
         assert_ne!(flat(&s), shown, "hidden effects are not drawn");
-        s.execute(ID, json!({"layer": a, "visible": true})).unwrap();
+        s.execute(ID, json!({"layer": a, "hidden": false})).unwrap();
         assert_eq!(flat(&s), shown);
         assert_eq!(s.active().unwrap().doc.layer(LayerId(a)).unwrap().effects.items, before);
     }
@@ -150,8 +150,8 @@ mod tests {
     fn asking_for_the_current_state_adds_no_history_step() {
         let (mut s, a, _) = session();
         let n = steps(&s);
-        assert_eq!(s.execute(ID, json!({"layer": a, "visible": true})).unwrap()["visible"], true);
-        assert_eq!(s.execute(ID, json!({"layer": a, "index": 0, "visible": true})).unwrap()["visible"], true);
+        assert_eq!(s.execute(ID, json!({"layer": a, "hidden": false})).unwrap()["hidden"], false);
+        assert_eq!(s.execute(ID, json!({"layer": a, "index": 0, "hidden": false})).unwrap()["hidden"], false);
         assert_eq!(steps(&s), n);
     }
 
@@ -169,8 +169,8 @@ mod tests {
             json!({"layer": a, "index": 1.5}),
             json!({"layer": a, "index": "0"}),
             json!({"layer": a, "index": u64::MAX}),
-            json!({"layer": a, "visible": "yes"}),
-            json!({"layer": a, "visible": 1}),
+            json!({"layer": a, "hidden": "yes"}),
+            json!({"layer": a, "hidden": 1}),
         ] {
             assert!(s.execute(ID, p.clone()).is_err(), "{p}");
         }

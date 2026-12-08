@@ -21,17 +21,17 @@ expected:
   - actual: out:after
     compare: values
     value:
-      details.layers: { any: { name: Badge, visible: true, opacity: { approx: 0.4, tol: 0.01 } } }
+      details.layers: { any: { name: Badge, hidden: false, opacity: { approx: 0.4, tol: 0.01 } } }
   - actual: out:after
     compare: values
     collateral: true
     value:
       details.layers: { count: 2 }
       details.layers.1.name: Background
-      details.layers.1.visible: true
+      details.layers.1.hidden: false
       details.layers.1.opacity: 1
 solution:
   - tool: photo_run
-    args: { path: poster.psd, steps: [{ command: layer.setProps, params: { layer: 2, visible: true, opacity: 0.4 } }] }
+    args: { path: poster.psd, steps: [{ command: layer.setProps, params: { layer: 2, hidden: false, opacity: 0.4 } }] }
 since: "2026-11-17"
 timeout_s: 600

@@ -116,7 +116,7 @@ fn agent_completes_ten_scripted_tasks() {
     let sf = &top_layer(&t)["editableFilters"][0];
     assert_eq!(sf["command"], "filter.blur.gaussianBlur", "task 4: {t}");
     assert_eq!(sf["params"]["radius"].as_f64(), Some(6.0), "task 4: {sf}");
-    run(&mut c, "layer.editableFilter.setVisible", json!({"index": 0, "visible": false}));
+    run(&mut c, "layer.editableFilter.setVisible", json!({"index": 0, "hidden": true}));
     assert!(close(&pixel(&mut c, 16, 24), &before, 1.0 / 255.0), "task 4: hiding the filter restores the pixels");
 
     // 5. Selection → layer mask: an elliptical reveal on a red layer.

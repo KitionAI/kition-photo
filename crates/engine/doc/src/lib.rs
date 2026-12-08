@@ -620,6 +620,8 @@ pub struct EditableFilter {
     pub params: serde_json::Value,
     pub blend: BlendMode,
     pub opacity: f32,
+    /// Stored, taken and read as `hidden` (the value reversed).
+    #[serde(rename = "hidden", with = "crate::stored::hidden")]
     pub visible: bool,
 }
 

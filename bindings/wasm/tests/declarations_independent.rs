@@ -3182,7 +3182,7 @@ const ROWS: &[Row] = &[
     r("layer.editableFilter.clearEditableFilters", r##"{"layer": "$SO"}"##, "active", &[("$SO", "kind,data,text", false)]),
     // layer.editableFilter.setVisible: layer id-else-active; editor active; reads T.content,image.mode,image.size
     // was held more: $SO: every field held, reads kind,props.data; $SO: position held
-    r("layer.editableFilter.setVisible", r##"{"layer": "$SO", "index": 0, "visible": false}"##, "active", &[("$SO", "kind,data,text", false)]),
+    r("layer.editableFilter.setVisible", r##"{"layer": "$SO", "index": 0, "hidden": true}"##, "active", &[("$SO", "kind,data,text", false)]),
     // layer.editableFilter.setParams: layer id-else-active; editor active; reads T.content,image.mode,image.size
     // was held more: $SO: every field held, reads kind,props.data; $SO: position held
     r("layer.editableFilter.setParams", r##"{"layer": "$SO", "index": 0, "params": {"radius": 4}}"##, "active", &[("$SO", "kind,data,text", false)]),
@@ -3936,7 +3936,7 @@ const ROWS: &[Row] = &[
     r("layer.new.frameFromLayers", r##"{"name": "Frame 1"}"##, "selection", &[("$P", "*", true)]),
     // layer.setEffectsVisible: layer id-strict; editor active; reads T.effects
     // was held more: $SH: every field held, reads effects; $SH: position held
-    r("layer.setEffectsVisible", r##"{"layer": "$SH", "index": 0, "visible": false}"##, "active", &[("$SH", "styleSettings,styles", false)]),
+    r("layer.setEffectsVisible", r##"{"layer": "$SH", "index": 0, "hidden": true}"##, "active", &[("$SH", "styleSettings,styles", false)]),
     // text.add: layer active-only,ignored; editor active,colors,library; reads image.dpi,image.mode,others
     // was held less: $P not held
     r("text.add", r##"{"x": 20, "y": 60, "text": "Hello", "size": 24}"##, "active,colors", &[("$P", "clipped,kind", true)]),
@@ -5108,7 +5108,7 @@ const ROWS: &[Row] = &[
     r("count.deleteGroup", r##"{"group": 0}"##, "", &[("image", "docState.measurement", false)]),
     // count.setGroup: layer none; editor -; reads docState.measurement
     // was held less: image not held
-    r("count.setGroup", r##"{"group": 0, "name": "Cells", "visible": false}"##, "", &[("image", "docState.measurement", false)]),
+    r("count.setGroup", r##"{"group": 0, "name": "Cells", "hidden": true}"##, "", &[("image", "docState.measurement", false)]),
     // measurementLog.delete: layer none; editor -; reads -
     r("measurementLog.delete", r##"{"all": true}"##, "", &[]),
     // measurementLog.export: layer none; editor -; reads -

@@ -619,6 +619,21 @@ impl<'de> de::VariantAccess<'de> for VariantDe {
     }
 }
 
+/// A `visible` member of the model stored as `hidden`, the value reversed: an object's own display
+/// state is `hidden` in storage, parameters and readouts (`#[serde(rename = "hidden", with =
+/// "crate::stored::hidden")]` on a `visible: bool`).
+pub mod hidden {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(visible: &bool, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_bool(!*visible)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+        bool::deserialize(deserializer).map(|hidden| !hidden)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

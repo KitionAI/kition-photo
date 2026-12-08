@@ -94,7 +94,7 @@ fn stack_applies_in_order_and_skips_hidden_layers() {
     let ab = run(json!([{"filter": "cutout"}, {"filter": "glowingEdges"}]));
     let ba = run(json!([{"filter": "glowingEdges"}, {"filter": "cutout"}]));
     assert_ne!(ab, ba, "order matters");
-    let hidden = run(json!([{"filter": "cutout"}, {"filter": "glowingEdges", "visible": false}]));
+    let hidden = run(json!([{"filter": "cutout"}, {"filter": "glowingEdges", "hidden": true}]));
     assert_eq!(hidden, run(json!([{"filter": "cutout"}])));
 }
 

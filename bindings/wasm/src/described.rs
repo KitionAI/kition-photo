@@ -1088,7 +1088,7 @@ fn describe(id: &str) -> &'static str {
             "Sets `blend` mode and `opacity` (0–1) of editable filter `index` (0 = bottom; default top) on `layer`."
         }
         "layer.editableFilter.clearEditableFilters" => "Removes every editable filter from `layer`; the object layer stays.",
-        "layer.editableFilter.setVisible" => "Shows or hides editable filter `index` of `layer` (`visible`, else toggle).",
+        "layer.editableFilter.setVisible" => "Shows or hides editable filter `index` of `layer` (`hidden`, else toggle).",
         "layer.editableFilter.setParams" => {
             "Changes settings of editable filter `index` of `layer`; `params` are merged into its current settings and it re-renders."
         }
@@ -1293,7 +1293,7 @@ fn describe(id: &str) -> &'static str {
         "channel.rename" => "Renames alpha or spot `channel` to `name`.",
         "channel.move" => "Moves alpha or spot `channel` to position `to` in the Channels panel.",
         "channel.target" => "Makes `channel` the one edits apply to (composite, one color channel, or an alpha channel by index or name).",
-        "channel.setVisible" => "Shows or hides `channel` in the view (`visible`, else toggle); pixels don't change.",
+        "channel.setVisible" => "Shows or hides `channel` in the view (`hidden`, else toggle); pixels don't change.",
         "channel.options" => {
             "Sets an alpha or spot channel's name, what it indicates (masked or selected areas, spot), overlay `color` and `opacity`."
         }
@@ -1712,7 +1712,7 @@ fn describe(id: &str) -> &'static str {
             "Shows or hides the list of effects under `layer` in the Layers panel (`all` for every layer); view state only."
         }
         "layer.setEffectsVisible" => {
-            "Shows or hides all effects of `layer`, or only the effect at `index` in its list (`visible`, else toggle); changes the render."
+            "Shows or hides all effects of `layer`, or only the effect at `index` in its list (`hidden`, else toggle); changes the render."
         }
         "view.layerMask" => {
             "Shows the mask of `layer` alone in gray, as a red overlay, or turns that off (`mode`); view only, painting while shown paints the mask."

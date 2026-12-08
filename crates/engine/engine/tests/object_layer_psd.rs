@@ -110,7 +110,7 @@ fn object_layers_and_filters_survive_psd() {
         s.execute("edit.deselectAll", json!({})).unwrap();
         s.execute("layer.editableFilter.blendingOptions", json!({"opacity": 0.5, "blend": "screen"})).unwrap();
         s.execute("filter.stylize.emboss", json!({"angle": 120, "height": 2, "amount": 0.8})).unwrap();
-        s.execute("layer.editableFilter.setVisible", json!({"index": 2, "visible": false})).unwrap();
+        s.execute("layer.editableFilter.setVisible", json!({"index": 2, "hidden": true})).unwrap();
         let id = s.active().unwrap().active_layer.unwrap().0;
         s.execute("edit.transform", json!({"layer": id, "matrix": [0.75, 0, 0, 0.75, 10, 4]})).unwrap();
         let doc = s.active().unwrap().doc.clone();

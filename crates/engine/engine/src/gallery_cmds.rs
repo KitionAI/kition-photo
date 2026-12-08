@@ -1,7 +1,7 @@
 //! Filter › Filter Gallery… (`filter.filterGallery`) and one command per gallery filter
 //! (`filter.gallery.<key>`, not in menus).
 //!
-//! `filter.filterGallery {effects:[{filter, params, visible}]}` applies a stack of effect layers
+//! `filter.filterGallery {effects:[{filter, params, hidden}]}` applies a stack of effect layers
 //! in order (the gallery dialog's effect list, bottom to top). Like every filter it goes through
 //! [`crate::filters::run_filter`]: selection, object layers (recorded as an editable filter),
 //! history, channels and `filter.lastFilter` all work. The foreground/background colours the
@@ -50,7 +50,7 @@ pub fn effect_from_json(filter: GalleryFilter, p: &Value, fallback: &Value) -> G
 }
 
 /// The effect stack of a `filter.filterGallery` params object. Entries are
-/// `{"filter": "<key>", "params": {...}, "visible": bool}` (params may also sit beside
+/// `{"filter": "<key>", "params": {...}, "hidden": bool}` (params may also sit beside
 /// `filter`); hidden entries are skipped.
 pub fn effects_from_json(p: &Value) -> std::result::Result<Vec<GalleryEffect>, String> {
     let Some(list) = p.get("effects").and_then(Value::as_array) else { return Ok(Vec::new()) };
@@ -59,7 +59,7 @@ pub fn effects_from_json(p: &Value) -> std::result::Result<Vec<GalleryEffect>, S
     }
     let mut out = Vec::new();
     for (k, item) in list.iter().enumerate() {
-        if item.get("visible").and_then(Value::as_bool) == Some(false) {
+        if item.get("hidden").and_then(Value::as_bool) == Some(true) {
             continue;
         }
         let key = item.get("filter").and_then(Value::as_str).ok_or_else(|| format!("effect {k}: missing `filter`"))?;

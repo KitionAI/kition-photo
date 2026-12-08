@@ -46,8 +46,9 @@ struct LayerCompM {
 struct CompStateM {
     /// The layer's id.
     layer: u64,
+    /// The layer's display state the comp recorded.
     #[serde(default)]
-    visible: Option<bool>,
+    hidden: Option<bool>,
     #[serde(default)]
     position: Option<(i32, i32)>,
     #[serde(default)]
@@ -88,7 +89,7 @@ fn comp_m(comp: &LayerComp, objects: &mut Objects) -> LayerCompM {
                 let CompLayerState { layer, visible, position, appearance } = state;
                 CompStateM {
                     layer: layer.0,
-                    visible: *visible,
+                    hidden: visible.map(|visible| !visible),
                     position: *position,
                     appearance: appearance.as_ref().map(|appearance| {
                         let CompAppearance { blend, opacity, fill_opacity, effects } = appearance;
@@ -130,7 +131,7 @@ fn comp(m: &LayerCompM, stored: &Stored<'_>, ids: &HashMap<u64, LayerId>) -> Res
             None => None,
         };
         let layer = ids.get(&state.layer).copied().unwrap_or(LayerId(u64::MAX - state.layer.min(u64::MAX / 2)));
-        states.push(CompLayerState { layer, visible: state.visible, position: state.position, appearance });
+        states.push(CompLayerState { layer, visible: state.hidden.map(|hidden| !hidden), position: state.position, appearance });
     }
     Ok(LayerComp {
         id: m.id,

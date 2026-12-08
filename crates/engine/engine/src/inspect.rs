@@ -144,7 +144,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
             v["editableFilters"] = Value::Array(
                 sm.editable_filters
                     .iter()
-                    .map(|f| json!({"command": f.command, "params": f.params, "visible": f.visible, "opacity": f.opacity, "blend": kition_photo_doc::stored::to_value(&f.blend).unwrap_or(Value::Null)}))
+                    .map(|f| json!({"command": f.command, "params": f.params, "hidden": !f.visible, "opacity": f.opacity, "blend": kition_photo_doc::stored::to_value(&f.blend).unwrap_or(Value::Null)}))
                     .collect(),
             );
             v["editableFiltersEnabled"] = json!(sm.filters_enabled);

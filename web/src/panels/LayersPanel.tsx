@@ -438,7 +438,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
                   sweep: sweepEye,
                   disclosure: (all) => void run('layer.setExpanded', { layer: id, expanded: !layer.expanded, all }),
                   effects: (all) => void run('layer.setEffectsExpanded', { layer: id, expanded: info.effectsCollapsed.includes(id), all }),
-                  effectEye: (index, visible) => void run('layer.setEffectsVisible', { layer: id, visible, ...(index == null ? {} : { index }) }),
+                  effectEye: (index, visible) => void run('layer.setEffectsVisible', { layer: id, hidden: !visible, ...(index == null ? {} : { index }) }),
                   rename: (text) => setRenaming({ key: id, text }),
                   renamed: finishRename,
                 }}

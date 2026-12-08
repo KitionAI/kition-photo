@@ -103,7 +103,7 @@
                       "color": { "type": "kdm.Color" },
                       "markerSize": { "kind": "integer", "description": "In screen pixels." },
                       "labelSize": { "kind": "integer", "description": "In screen pixels." },
-                      "visible": { "kind": "boolean" },
+                      "hidden": { "kind": "boolean" },
                       "points": {
                         "items": {
                           "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
@@ -490,7 +490,7 @@
           "items": {
             "members": {
               "layer": { "kind": "string", "description": "The layer, by its object id; empty when the layer was gone." },
-              "visible": { "kind": "boolean", "optional": true },
+              "hidden": { "kind": "boolean", "optional": true },
               "position": {
                 "tuple": [{"kind": "integer", "unit": "px"}, {"kind": "integer", "unit": "px"}],
                 "description": "The top left of the layer's content `[x, y]`.",
@@ -1159,7 +1159,7 @@
         "params": { "kind": "object", "description": "The command's parameters, as the command takes them." },
         "blend": { "type": "BlendMode" },
         "opacity": { "kind": "number", "unit": "ratio" },
-        "visible": { "kind": "boolean" }
+        "hidden": { "kind": "boolean" }
       },
       "description": "A filter applied to an object layer that stays editable."
     },

@@ -676,10 +676,10 @@ try {
   await selectLayer(thick.layer)
 
   await kit.getByTestId(`photo-layer-visibility-${thick.layer}`).click()
-  await until(async () => findLayer((await details()).layers, thick.layer).visible === false, 40)
-  step("a row's eye hides its layer", findLayer((await details()).layers, thick.layer).visible === false)
+  await until(async () => findLayer((await details()).layers, thick.layer).hidden === true, 40)
+  step("a row's eye hides its layer", findLayer((await details()).layers, thick.layer).hidden === true)
   await kit.getByTestId(`photo-layer-visibility-${thick.layer}`).click()
-  await until(async () => findLayer((await details()).layers, thick.layer).visible === true, 40)
+  await until(async () => findLayer((await details()).layers, thick.layer).hidden === false, 40)
 
   // A layer style lists its effects under the row; the Effects row's eye turns them all off.
   await runAgent('layer.layerStyle.dropShadow', { add: true })
@@ -707,10 +707,10 @@ try {
   // Channels: a color channel's eye, and the selection saved as an alpha channel.
   await tab('channels').click()
   await kit.getByTestId('photo-channel-visibility-color-0').click()
-  await until(async () => (await details()).channels.colors[0].visible === false, 40)
-  step("a color channel's eye hides it", (await details()).channels.colors[0].visible === false)
+  await until(async () => (await details()).channels.colors[0].hidden === true, 40)
+  step("a color channel's eye hides it", (await details()).channels.colors[0].hidden === true)
   await kit.getByTestId('photo-channel-visibility-color-0').click()
-  await until(async () => (await details()).channels.colors[0].visible === true, 40)
+  await until(async () => (await details()).channels.colors[0].hidden === false, 40)
   await rectForPerson({ x: 40, y: 40, width: 200, height: 120 })
   const alphas = (await details()).channels.alpha.length
   await kit.getByTestId('photo-channels-save').click()

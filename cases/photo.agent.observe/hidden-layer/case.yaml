@@ -22,14 +22,14 @@ expected:
   - actual: out:after
     compare: values
     value:
-      details.layers: { any: { name: Hidden Badge, visible: false } }
+      details.layers: { any: { name: Hidden Badge, hidden: true } }
   - actual: out:after
     compare: values
     collateral: true
     value:
       details.layers: { count: 2 }
       details.layers.1.name: Background
-      details.layers.1.visible: true
+      details.layers.1.hidden: false
       details.layers.1.opacity: 1
 solution:
   - tool: photo_run

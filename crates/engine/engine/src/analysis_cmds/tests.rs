@@ -208,7 +208,7 @@ fn count_groups_markers_and_undo() {
     s.execute("count.move", json!({"group": 0, "index": 0, "to": [12, 13]})).unwrap();
     assert_eq!(d(&s).measurement.count_groups[0].points[0], [12.0, 13.0]);
     assert!(s.execute("count.remove", json!({"x": 90, "y": 90})).is_err());
-    s.execute("count.setGroup", json!({"group": 0, "markerSize": 50, "labelSize": 20, "visible": false, "name": "Spots"})).unwrap();
+    s.execute("count.setGroup", json!({"group": 0, "markerSize": 50, "labelSize": 20, "hidden": true, "name": "Spots"})).unwrap();
     let g = &d(&s).measurement.count_groups[0];
     assert_eq!((g.marker_size, g.label_size, g.visible, g.name.as_str()), (10, 20, false, "Spots"));
     // Record counts.

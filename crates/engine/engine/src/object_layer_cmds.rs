@@ -869,7 +869,7 @@ fn set_filter_visible(s: &mut Session, p: &Value) -> Result<Value> {
     edit_filters(s, p, "Editable Filter Visibility", |sm| {
         let i = filter_index(CMD, p, sm)?;
         let f = &mut sm.editable_filters[i];
-        f.visible = p.get("visible").and_then(Value::as_bool).unwrap_or(!f.visible);
+        f.visible = p.get("hidden").and_then(Value::as_bool).map_or(!f.visible, |hidden| !hidden);
         Ok(())
     })
 }
@@ -1111,7 +1111,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.editableFilter.setVisible",
             "Show/Hide Editable Filter",
             &[],
-            r##"{"layer":id?,"index":u32?,"visible":bool? (default: toggle)}"##,
+            r##"{"layer":id?,"index":u32?,"hidden":bool? (default: toggle)}"##,
             has_editable_filters,
             set_filter_visible
         ),
