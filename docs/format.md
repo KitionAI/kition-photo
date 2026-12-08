@@ -78,7 +78,7 @@ A **layer effect** (`Style.effect`), named by `kind`; a shadow's and a glow's me
 `kind`, an effect's paint and contour name their shapes the same way:
 
 ```json
-{ "kind": "dropShadow", "common": { "enabled": true, "blend": "multiply", "opacity": 0.75 },
+{ "kind": "dropShadow", "common": { "hidden": false, "blend": "multiply", "opacity": 0.75 },
   "color": { "rgb": "#000000" }, "angle": -120, "useGlobalLight": true,
   "distance": 5, "spread": 0, "size": 5, "contour": { "kind": "linear" }, "antiAlias": false,
   "noise": 0, "knocksOut": true }
@@ -1408,7 +1408,7 @@ The `content.json` of a new 2 × 2 image with a white background (File › New),
       "number": 1,
       "name": "Background",
       "kind": "raster",
-      "visible": true,
+      "hidden": false,
       "blend": "normal",
       "opacity": 1,
       "fillOpacity": 1,
@@ -1420,7 +1420,7 @@ The `content.json` of a new 2 × 2 image with a white background (File › New),
         "blendIf": { "ranges": [] },
         "advanced": { "knockout": "none", "blendInterior": false, "blendClipped": true, "transparencyShapes": true, "layerMaskHidesEffects": false, "vectorMaskHidesEffects": false }
       },
-      "styleSettings": { "enabled": true },
+      "styleSettings": { "hidden": false },
       "tiles": {
         "0,0": { "asset": "kition-asset:0854a220bb2af0f41e700e28b403844b64f467b54e6b2a22ff582f9089930927", "mime": "application/x-kition-photo-tile+zstd", "size": 546 }
       }

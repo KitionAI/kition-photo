@@ -39,7 +39,7 @@ fn selected_pixels_become_one_editable_object_layer_in_every_mode_and_depth() {
             b.locks.all = true;
             b.effects.enabled = true;
             b.effects.items.push(kition_photo_doc::Effect::ColorOverlay {
-                common: kition_photo_doc::FxCommon { enabled: true, blend: BlendMode::Normal, opacity: 0.3 },
+                common: kition_photo_doc::FxCommon { hidden: false, blend: BlendMode::Normal, opacity: 0.3 },
                 color: kition_photo_color::Color::WHITE,
             });
             let mut hidden = pixel(&doc, "Hidden", Rect::new(50, 40, 58, 44), [0.2, 0.9, 0.3, 1.0]);

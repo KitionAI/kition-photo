@@ -163,7 +163,7 @@ try {
   const stroke = style.items.find((item) => item.kind === 'stroke')
   step(
     'OK leaves one history step with the stroke, the colour overlay and the opacity',
-    (await details()).history.length === historyBefore + 1 && overlay?.params.color?.rgb?.toLowerCase() === '#00ff00' && stroke?.enabled === true && Math.abs(styled.opacity - 0.5) < 0.03,
+    (await details()).history.length === historyBefore + 1 && overlay?.params.color?.rgb?.toLowerCase() === '#00ff00' && stroke?.hidden === false && Math.abs(styled.opacity - 0.5) < 0.03,
     `history +${(await details()).history.length - historyBefore}, ${JSON.stringify(style.items.map((item) => item.kind))}, opacity ${styled.opacity}, fill ${styled.fill}, overlay ${JSON.stringify(overlay?.params ?? null)}, fields ${shownBefore} -> ${shownAfter}`,
   )
   const centre = (await agent('shape.info', { layer: ellipse.id }))?.live?.rect ?? null
@@ -187,9 +187,9 @@ try {
 
   // The effects listed under the row: an eye switches one effect off.
   const items = (await layerOf(ellipse.id)).effects.items
-  const strokeIndex = items.findIndex((item) => item.key === 'stroke')
+  const strokeIndex = items.findIndex((item) => item.kind === 'stroke')
   await kit.getByTestId(`photo-effect-visibility-${ellipse.id}-${strokeIndex}`).click()
-  const strokeOff = await until(async () => (await agent('layer.layerStyle.get', { layer: ellipse.id })).items.find((item) => item.kind === 'stroke')?.enabled === false, 40)
+  const strokeOff = await until(async () => (await agent('layer.layerStyle.get', { layer: ellipse.id })).items.find((item) => item.kind === 'stroke')?.hidden === true, 40)
   step("an effect's eye under the layer row switches that effect off", strokeOff)
 
   // Layer › Layer Style › Stroke… opens on the stroke, switched on again, with its size as it was.
@@ -220,7 +220,7 @@ try {
   await previewIdle()
   await kit.getByTestId(`${dialog}-ok`).click()
   await until(async () => (await count(dialog)) === 0)
-  const withGradient = await until(async () => (await agent('layer.layerStyle.get', { layer: ellipse.id })).items.find((item) => item.kind === 'gradientOverlay')?.fx?.GradientOverlay?.gradient?.stops?.length === 3, 40)
+  const withGradient = await until(async () => (await agent('layer.layerStyle.get', { layer: ellipse.id })).items.find((item) => item.kind === 'gradientOverlay')?.fx?.gradient?.stops?.length === 3, 40)
   step('a gradient overlay takes its gradient from the gradient editor; Escape there leaves Layer Style open', editorOnly && withGradient)
 
   // Properties: X typed moves the layer, W typed scales it (the Move tool's and Free Transform's commands).

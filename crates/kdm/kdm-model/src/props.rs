@@ -554,10 +554,11 @@ impl SurfaceMeta {
 
 /// [`Effects`] as one JSON value, its PSD bytes a blob: how a layer comp records a layer's
 /// style. A layer stores its own style as `Layer.styles` and `Layer.styleSettings` instead.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct EffectsData {
-    pub enabled: bool,
+    /// Whether the whole style is switched off.
+    pub hidden: bool,
     pub items: Vec<Effect>,
     pub psd_raw: Option<AssetRef>,
     pub reference: Option<(f64, f64)>,
@@ -566,7 +567,7 @@ pub(crate) struct EffectsData {
 impl EffectsData {
     pub fn from_effects(effects: &Effects, blobs: &mut dyn BlobSink) -> Self {
         Self {
-            enabled: effects.enabled,
+            hidden: !effects.enabled,
             items: effects.items.clone(),
             psd_raw: effects.psd_raw.as_ref().map(|data| embed(blobs, data)),
             reference: effects.reference,
@@ -575,7 +576,7 @@ impl EffectsData {
 
     pub fn into_effects(self, blobs: &dyn BlobSource) -> KdmResult<Effects> {
         Ok(Effects {
-            enabled: self.enabled,
+            enabled: !self.hidden,
             items: self.items,
             psd_raw: self.psd_raw.map(|blob| fetch(blobs, &blob).map(|bytes| Arc::new(bytes.to_vec()))).transpose()?,
             reference: self.reference,
@@ -583,24 +584,39 @@ impl EffectsData {
     }
 }
 
+/// A style no layer has switched on, as [`Effects::default`] is.
+impl Default for EffectsData {
+    fn default() -> Self {
+        Self { hidden: true, items: Vec::new(), psd_raw: None, reference: None }
+    }
+}
+
 /// `Layer.styleSettings`: all of a layer's [`Effects`] but the effects themselves (each a
 /// `Style` object of `Layer.styles`).
-#[derive(Default, Serialize, Deserialize, PartialEq)]
+#[derive(Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub(crate) struct StyleSettings {
-    pub enabled: bool,
+    /// Whether the whole style is switched off.
+    pub hidden: bool,
     pub psd_raw: Option<AssetRef>,
     pub reference: Option<(f64, f64)>,
 }
 
+/// A style no layer has switched on, as [`Effects::default`] is.
+impl Default for StyleSettings {
+    fn default() -> Self {
+        Self { hidden: true, psd_raw: None, reference: None }
+    }
+}
+
 impl StyleSettings {
     pub fn of(effects: &Effects, blobs: &mut dyn BlobSink) -> Self {
-        Self { enabled: effects.enabled, psd_raw: effects.psd_raw.as_ref().map(|data| embed(blobs, data)), reference: effects.reference }
+        Self { hidden: !effects.enabled, psd_raw: effects.psd_raw.as_ref().map(|data| embed(blobs, data)), reference: effects.reference }
     }
 
     pub fn into_effects(self, items: Vec<Effect>, blobs: &dyn BlobSource) -> KdmResult<Effects> {
         Ok(Effects {
-            enabled: self.enabled,
+            enabled: !self.hidden,
             items,
             psd_raw: self.psd_raw.map(|blob| fetch(blobs, &blob).map(|bytes| Arc::new(bytes.to_vec()))).transpose()?,
             reference: self.reference,

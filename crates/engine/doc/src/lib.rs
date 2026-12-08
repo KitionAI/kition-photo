@@ -35,8 +35,8 @@ pub use blend_if::{BlendIf, BlendRange};
 pub use comments::{Comment, CommentThread, ThreadAnchor};
 pub use comps::{Artboard, ArtboardBackground, CompAppearance, CompLayerState, LayerComp};
 pub use effects::{
-    Bevel, BevelContour, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, GlobalLight, Glow, GlowSource, GlowTechnique,
-    Gradient, GradientStyle, Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
+    Bevel, BevelContour, BevelLight, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, GlobalLight, Glow, GlowSource,
+    GlowTechnique, Gradient, GradientStyle, Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
 };
 pub use kition_photo_color::{BlendMode, Color, ColorMode, PixelFormat, SampleType};
 pub use kition_photo_geom::{Affine, Rect, Size};

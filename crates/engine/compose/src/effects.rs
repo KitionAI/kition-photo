@@ -1765,8 +1765,8 @@ pub(crate) fn composite_with_effects_prepared(
             && maps.bevel_paint[i] == BevelPaint::Inner
         {
             let (hi, sh) = (rel(fx(i, 0)), rel(fx(i, 1)));
-            paint_color(&mut lay, &hi, rgb(&b.highlight_color), b.highlight.blend, b.highlight.opacity);
-            paint_color(&mut lay, &sh, rgb(&b.shadow_color), b.shadow.blend, b.shadow.opacity);
+            paint_color(&mut lay, &hi, rgb(&b.highlight_color), b.highlight.blend, b.highlight.painted_opacity());
+            paint_color(&mut lay, &sh, rgb(&b.shadow_color), b.shadow.blend, b.shadow.painted_opacity());
         }
     }
     // The shape's own alpha.
@@ -1844,8 +1844,8 @@ pub(crate) fn composite_with_effects_prepared(
             && maps.bevel_paint[i] == BevelPaint::Outer
         {
             let (hi, sh) = (fx(i, 0), fx(i, 1));
-            paint_color(&mut work, &hi, rgb(&b.highlight_color), b.highlight.blend, b.highlight.opacity);
-            paint_color(&mut work, &sh, rgb(&b.shadow_color), b.shadow.blend, b.shadow.opacity);
+            paint_color(&mut work, &hi, rgb(&b.highlight_color), b.highlight.blend, b.highlight.painted_opacity());
+            paint_color(&mut work, &sh, rgb(&b.shadow_color), b.shadow.blend, b.shadow.painted_opacity());
         }
     }
 
@@ -1864,8 +1864,8 @@ pub(crate) fn composite_with_effects_prepared(
         if let Effect::BevelEmboss(b) = e
             && maps.bevel_paint[i] == BevelPaint::Both
         {
-            paint_color(&mut work, &fx(i, 0), rgb(&b.highlight_color), b.highlight.blend, b.highlight.opacity);
-            paint_color(&mut work, &fx(i, 1), rgb(&b.shadow_color), b.shadow.blend, b.shadow.opacity);
+            paint_color(&mut work, &fx(i, 0), rgb(&b.highlight_color), b.highlight.blend, b.highlight.painted_opacity());
+            paint_color(&mut work, &fx(i, 1), rgb(&b.shadow_color), b.shadow.blend, b.shadow.painted_opacity());
         }
     }
     // Layer opacity applies to the whole stack.
@@ -2129,7 +2129,7 @@ mod tests {
 
     fn bevel_of(style: BevelStyle, technique: BevelTechnique) -> Bevel {
         Bevel {
-            enabled: true,
+            hidden: false,
             style,
             technique,
             depth: 1.0,
@@ -2140,9 +2140,9 @@ mod tests {
             altitude: 30.0,
             use_global_light: false,
             gloss_contour: Contour::Linear,
-            highlight: kition_photo_doc::FxCommon::new(BlendMode::Screen, 0.75),
+            highlight: kition_photo_doc::BevelLight::new(BlendMode::Screen, 0.75),
             highlight_color: kition_photo_color::Color::WHITE,
-            shadow: kition_photo_doc::FxCommon::new(BlendMode::Multiply, 0.75),
+            shadow: kition_photo_doc::BevelLight::new(BlendMode::Multiply, 0.75),
             shadow_color: kition_photo_color::Color::BLACK,
             contour: None,
             texture: None,

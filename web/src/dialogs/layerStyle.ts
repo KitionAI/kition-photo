@@ -111,7 +111,7 @@ export type Blending = { blend: string; opacity: number; fill: number }
 export type StyleState = { entries: StyleEntry[]; blending: Blending }
 
 /** What `layer.layerStyle.get` answers. */
-export type StyleAnswer = { enabled?: boolean; items?: { kind?: unknown; enabled?: unknown; params?: unknown; fx?: unknown }[] } | null
+export type StyleAnswer = { hidden?: boolean; items?: { kind?: unknown; hidden?: unknown; params?: unknown; fx?: unknown }[] } | null
 
 /** A blend mode as the commands name it ("linearDodge"), from the word the engine answers or a label ("Linear Dodge (Add)"). */
 export function blendKey(label: string | undefined): string {
@@ -125,8 +125,8 @@ export function styleFromLayer(answer: StyleAnswer, layer: { opacity?: number; f
   const entries: StyleEntry[] = (answer?.items ?? []).flatMap((item) => {
     if (!isEffectKind(item.kind)) return []
     const params = item.params && typeof item.params === 'object' ? { ...(item.params as Record<string, unknown>) } : {}
-    delete params.enabled
-    return [{ kind: item.kind, enabled: item.enabled !== false, params, fx: item.fx ?? null, original: true }]
+    delete params.hidden
+    return [{ kind: item.kind, enabled: item.hidden !== true, params, fx: item.fx ?? null, original: true }]
   })
   return {
     entries,
@@ -152,7 +152,7 @@ export function styleRows(state: StyleState): StyleRow[] {
 export function toggleEffect(state: StyleState, kind: EffectKind, index: number | null, on: boolean, defaults: Record<string, unknown>): { state: StyleState; index: number } {
   if (index == null) {
     const params = { ...defaults }
-    delete params.enabled
+    delete params.hidden
     const entries = [...state.entries, { kind, enabled: on, params, fx: null, original: false }]
     return { state: { ...state, entries }, index: entries.length - 1 }
   }
@@ -194,7 +194,7 @@ export function gradientSnapshot(entry: StyleEntry): unknown {
   }
   return {
     kind: 'gradientOverlay',
-    common: { enabled: entry.enabled, blend: String(entry.params.blend ?? 'normal'), opacity: Number(entry.params.opacity ?? 1) },
+    common: { hidden: !entry.enabled, blend: String(entry.params.blend ?? 'normal'), opacity: Number(entry.params.opacity ?? 1) },
     gradient: { stops: gradientStops, opacityStops, style: String(entry.params.style ?? 'linear'), angle: Number(entry.params.angle ?? -90), scale: Number(entry.params.scale ?? 1), reverse: entry.params.reverse === true, align: true, offset: [0, 0] },
     dither: entry.params.dither === true,
   }
@@ -202,7 +202,7 @@ export function gradientSnapshot(entry: StyleEntry): unknown {
 
 /**
  * `layer.layerStyle.replace`'s effects: every effect the layer had (on or off) and every one added
- * and left on, each with its values (and `enabled`) over its snapshot. An added effect switched
+ * and left on, each with its values (and `hidden`) over its snapshot. An added effect switched
  * off again is dropped, as it was never there. A gradient overlay edited in the gradient editor
  * carries its stops in its snapshot (its ends' colours stay out, so they do not undo the stops).
  */
@@ -210,7 +210,7 @@ export function replaceEffects(state: StyleState): { kind: EffectKind; params: R
   return state.entries
     .filter((entry) => entry.original || entry.enabled)
     .map((entry) => {
-      const params: Record<string, unknown> = { ...entry.params, enabled: entry.enabled }
+      const params: Record<string, unknown> = { ...entry.params, hidden: !entry.enabled }
       let fx = entry.fx
       if (entry.kind === 'gradientOverlay' && Array.isArray(params.stops)) {
         fx = gradientSnapshot(entry)

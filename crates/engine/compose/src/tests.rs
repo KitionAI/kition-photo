@@ -528,7 +528,7 @@ fn master_switch_and_per_effect_enable() {
     assert!(close4(px(&d, 8, 20), [1.0; 4]));
     let mut d = fx_doc(vec![stroke(3.0, StrokePosition::Outside)]);
     if let Effect::Stroke(s) = &mut d.layers[1].effects.items[0] {
-        s.common.enabled = false;
+        s.common.hidden = true;
     }
     assert!(close4(px(&d, 8, 20), [1.0; 4]));
 }
@@ -700,7 +700,7 @@ fn satin_and_bevel_stay_inside_shape() {
     let d = fx_doc(vec![
         satin,
         Effect::BevelEmboss(kition_photo_doc::Bevel {
-            enabled: true,
+            hidden: false,
             style: kition_photo_doc::BevelStyle::InnerBevel,
             technique: kition_photo_doc::BevelTechnique::Smooth,
             depth: 1.0,
@@ -711,9 +711,9 @@ fn satin_and_bevel_stay_inside_shape() {
             altitude: 30.0,
             use_global_light: false,
             gloss_contour: kition_photo_doc::Contour::Linear,
-            highlight: FxCommon::new(kition_photo_color::BlendMode::Screen, 0.75),
+            highlight: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Screen, 0.75),
             highlight_color: Color::WHITE,
-            shadow: FxCommon::new(kition_photo_color::BlendMode::Multiply, 0.75),
+            shadow: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Multiply, 0.75),
             shadow_color: Color::BLACK,
             contour: None,
             texture: None,
@@ -876,7 +876,7 @@ fn effect_maps_are_cached_and_invalidated_by_pixel_changes() {
 
 fn bevel_fx(style: kition_photo_doc::BevelStyle, soften: f32) -> Effect {
     Effect::BevelEmboss(kition_photo_doc::Bevel {
-        enabled: true,
+        hidden: false,
         style,
         technique: kition_photo_doc::BevelTechnique::Smooth,
         depth: 1.0,
@@ -887,9 +887,9 @@ fn bevel_fx(style: kition_photo_doc::BevelStyle, soften: f32) -> Effect {
         altitude: 30.0,
         use_global_light: false,
         gloss_contour: kition_photo_doc::Contour::Linear,
-        highlight: FxCommon::new(kition_photo_color::BlendMode::Screen, 0.75),
+        highlight: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Screen, 0.75),
         highlight_color: Color::WHITE,
-        shadow: FxCommon::new(kition_photo_color::BlendMode::Multiply, 0.75),
+        shadow: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Multiply, 0.75),
         shadow_color: Color::BLACK,
         contour: None,
         texture: None,
@@ -1077,7 +1077,7 @@ fn emboss_shades_the_composited_layer() {
     // Normal white highlight `k` on an edge pixel keeps (1 − R) = (1 − k)(1 − C) whatever C is:
     // the ratio of type to raster results equals that of their plain composites.
     let emboss = Effect::BevelEmboss(kition_photo_doc::Bevel {
-        enabled: true,
+        hidden: false,
         style: kition_photo_doc::BevelStyle::Emboss,
         technique: kition_photo_doc::BevelTechnique::Smooth,
         depth: 1.0,
@@ -1088,9 +1088,9 @@ fn emboss_shades_the_composited_layer() {
         altitude: 30.0,
         use_global_light: false,
         gloss_contour: kition_photo_doc::Contour::Linear,
-        highlight: FxCommon::new(kition_photo_color::BlendMode::Normal, 1.0),
+        highlight: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Normal, 1.0),
         highlight_color: Color::WHITE,
-        shadow: FxCommon::new(kition_photo_color::BlendMode::Multiply, 0.0),
+        shadow: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Multiply, 0.0),
         shadow_color: Color::BLACK,
         contour: None,
         texture: None,

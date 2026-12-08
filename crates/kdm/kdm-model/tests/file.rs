@@ -382,7 +382,7 @@ fn channel_restrictions_bevel_elements_blend_if_and_advanced_blending_roundtrip(
     let mut doc = rich_doc(ColorMode::Rgb, SampleType::U16);
     doc.layers[0].excluded_channels = 0b101;
     let bevel = Bevel {
-        enabled: true,
+        hidden: false,
         style: kition_photo_doc::BevelStyle::Emboss,
         technique: kition_photo_doc::BevelTechnique::ChiselHard,
         depth: 1.2,
@@ -393,9 +393,9 @@ fn channel_restrictions_bevel_elements_blend_if_and_advanced_blending_roundtrip(
         altitude: 40.0,
         use_global_light: false,
         gloss_contour: Contour::Linear,
-        highlight: kition_photo_doc::FxCommon::new(kition_photo_color::BlendMode::Screen, 0.7),
+        highlight: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Screen, 0.7),
         highlight_color: kition_photo_color::Color::WHITE,
-        shadow: kition_photo_doc::FxCommon::new(kition_photo_color::BlendMode::Multiply, 0.6),
+        shadow: kition_photo_doc::BevelLight::new(kition_photo_color::BlendMode::Multiply, 0.6),
         shadow_color: kition_photo_color::Color::BLACK,
         contour: Some(BevelContour { contour: Contour::Linear, range: 0.3, anti_alias: true }),
         texture: Some(BevelTexture { name: "p".into(), id: "i".into(), scale: 0.5, depth: -1.5, invert: true, link: false, phase: (1.0, 2.0) }),

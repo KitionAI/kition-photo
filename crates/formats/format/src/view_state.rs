@@ -65,7 +65,7 @@ struct CompAppearanceM {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct EffectsM {
-    enabled: bool,
+    hidden: bool,
     items: Vec<Effect>,
     psd_raw: Option<Hash>,
     #[serde(default)]
@@ -98,7 +98,7 @@ fn comp_m(comp: &LayerComp, objects: &mut Objects) -> LayerCompM {
                             opacity: *opacity,
                             fill_opacity: *fill_opacity,
                             effects: EffectsM {
-                                enabled: effects.enabled,
+                                hidden: !effects.enabled,
                                 items: effects.items.clone(),
                                 psd_raw: effects.psd_raw.as_ref().map(|data| objects.blob(data)),
                                 reference: effects.reference,
@@ -122,7 +122,7 @@ fn comp(m: &LayerCompM, stored: &Stored<'_>, ids: &HashMap<u64, LayerId>) -> Res
                 opacity: a.opacity,
                 fill_opacity: a.fill_opacity,
                 effects: Effects {
-                    enabled: a.effects.enabled,
+                    enabled: !a.effects.hidden,
                     items: a.effects.items.clone(),
                     psd_raw: a.effects.psd_raw.as_ref().map(|hash| stored.get(hash).map(|data| Arc::new(data.to_vec()))).transpose()?,
                     reference: a.effects.reference,

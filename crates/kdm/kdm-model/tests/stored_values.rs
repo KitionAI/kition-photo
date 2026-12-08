@@ -252,7 +252,7 @@ fn common_members(name: &str, number: u64, kind: &str) -> serde_json::Map<String
                 "vectorMaskHidesEffects": false
             }
         },
-        "styleSettings": {"enabled": true}
+        "styleSettings": {"hidden": false}
     })
     .as_object()
     .cloned()
@@ -575,7 +575,7 @@ fn every_feature() -> Document {
             invert: true,
         }),
         Effect::BevelEmboss(Bevel {
-            enabled: true,
+            hidden: false,
             style: BevelStyle::PillowEmboss,
             technique: BevelTechnique::ChiselHard,
             depth: 1.0,
@@ -586,9 +586,9 @@ fn every_feature() -> Document {
             altitude: 30.0,
             use_global_light: true,
             gloss_contour: cone,
-            highlight: common(),
+            highlight: BevelLight::new(BlendMode::Screen, 0.75),
             highlight_color: Color::WHITE,
-            shadow: FxCommon::new(BlendMode::Multiply, 0.75),
+            shadow: BevelLight::new(BlendMode::Multiply, 0.75),
             shadow_color: Color::BLACK,
             contour: Some(BevelContour::default()),
             texture: Some(BevelTexture {

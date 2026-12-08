@@ -75,17 +75,40 @@ pub enum FxPaint {
     },
 }
 
-/// Blend mode + opacity + enabled, shared by every effect.
+/// Display state + blend mode + opacity, shared by every effect but Bevel & Emboss (which
+/// keeps its display state as [`Bevel::hidden`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FxCommon {
-    pub enabled: bool,
+    /// Whether the effect is switched off (the eye in the Layers panel).
+    pub hidden: bool,
     pub blend: BlendMode,
     pub opacity: f32,
 }
 
 impl FxCommon {
     pub fn new(blend: BlendMode, opacity: f32) -> Self {
-        FxCommon { enabled: true, blend, opacity }
+        FxCommon { hidden: false, blend, opacity }
+    }
+}
+
+/// The highlight or the shadow of a Bevel & Emboss: a part of the effect, switched on or off
+/// with the effect's other settings (not a display state of its own).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BevelLight {
+    /// Whether this part is painted.
+    pub enabled: bool,
+    pub blend: BlendMode,
+    pub opacity: f32,
+}
+
+impl BevelLight {
+    pub fn new(blend: BlendMode, opacity: f32) -> Self {
+        BevelLight { enabled: true, blend, opacity }
+    }
+
+    /// The opacity it paints with: none when switched off.
+    pub fn painted_opacity(&self) -> f32 {
+        if self.enabled { self.opacity } else { 0.0 }
     }
 }
 
@@ -184,7 +207,8 @@ pub enum BevelTechnique {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Bevel {
-    pub enabled: bool,
+    /// Whether the effect is switched off (the eye in the Layers panel).
+    pub hidden: bool,
     pub style: BevelStyle,
     pub technique: BevelTechnique,
     /// Depth, `0..=10` (1 = 100 %).
@@ -197,9 +221,9 @@ pub struct Bevel {
     pub altitude: f32,
     pub use_global_light: bool,
     pub gloss_contour: Contour,
-    pub highlight: FxCommon,
+    pub highlight: BevelLight,
     pub highlight_color: Color,
-    pub shadow: FxCommon,
+    pub shadow: BevelLight,
     pub shadow_color: Color,
     /// Bevel & Emboss › Contour: shapes the bevel's height profile. `None` = off.
     #[serde(default)]
@@ -302,29 +326,35 @@ impl Effect {
         self
     }
 
-    /// Whether this instance is switched on.
+    /// Whether this instance is switched on (not `hidden`).
     pub fn enabled(&self) -> bool {
+        !self.hidden()
+    }
+
+    /// Whether this instance is switched off.
+    pub fn hidden(&self) -> bool {
         match self {
-            Effect::DropShadow(s) | Effect::InnerShadow(s) => s.common.enabled,
-            Effect::OuterGlow(g) | Effect::InnerGlow(g) => g.common.enabled,
-            Effect::Stroke(s) => s.common.enabled,
-            Effect::ColorOverlay { common, .. } | Effect::GradientOverlay { common, .. } | Effect::PatternOverlay { common, .. } => common.enabled,
-            Effect::Satin(s) => s.common.enabled,
-            Effect::BevelEmboss(b) => b.enabled,
+            Effect::DropShadow(s) | Effect::InnerShadow(s) => s.common.hidden,
+            Effect::OuterGlow(g) | Effect::InnerGlow(g) => g.common.hidden,
+            Effect::Stroke(s) => s.common.hidden,
+            Effect::ColorOverlay { common, .. } | Effect::GradientOverlay { common, .. } | Effect::PatternOverlay { common, .. } => common.hidden,
+            Effect::Satin(s) => s.common.hidden,
+            Effect::BevelEmboss(b) => b.hidden,
         }
     }
 
     /// Switches this instance on or off, keeping its settings.
     pub fn set_enabled(&mut self, on: bool) {
+        let hidden = !on;
         match self {
-            Effect::DropShadow(s) | Effect::InnerShadow(s) => s.common.enabled = on,
-            Effect::OuterGlow(g) | Effect::InnerGlow(g) => g.common.enabled = on,
-            Effect::Stroke(s) => s.common.enabled = on,
+            Effect::DropShadow(s) | Effect::InnerShadow(s) => s.common.hidden = hidden,
+            Effect::OuterGlow(g) | Effect::InnerGlow(g) => g.common.hidden = hidden,
+            Effect::Stroke(s) => s.common.hidden = hidden,
             Effect::ColorOverlay { common, .. } | Effect::GradientOverlay { common, .. } | Effect::PatternOverlay { common, .. } => {
-                common.enabled = on
+                common.hidden = hidden
             }
-            Effect::Satin(s) => s.common.enabled = on,
-            Effect::BevelEmboss(b) => b.enabled = on,
+            Effect::Satin(s) => s.common.hidden = hidden,
+            Effect::BevelEmboss(b) => b.hidden = hidden,
         }
     }
 

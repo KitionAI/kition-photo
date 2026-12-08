@@ -48,7 +48,7 @@ pub fn settle(tx: &mut Tx<'_>, psd: bool) -> Result<(), KdmError> {
         let styles = tx.list_items(&id, "styles")?;
         let mut settings = tx.get(&id, "styleSettings")?;
         if psd && styles.is_empty() {
-            settings["enabled"] = json!(true);
+            settings["hidden"] = json!(false);
             tx.set(&id, "styleSettings", settings.clone())?;
         }
         let settings: StyleSettings = stored::from_value(settings).map_err(crate::kdm_err)?;

@@ -561,7 +561,7 @@ mod tests {
         doc.execute("layer.layerStyle.dropShadow", json!({ "add": true })).unwrap();
         let effects = &top_layer(&doc)["effects"];
         assert_eq!(effects["items"][0]["kind"], "dropShadow", "{effects}");
-        assert_eq!(effects["items"][0]["enabled"], true);
+        assert_eq!(effects["items"][0]["hidden"], false);
     }
 
     #[test]

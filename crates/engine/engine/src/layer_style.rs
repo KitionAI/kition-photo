@@ -3,8 +3,8 @@
 use kition_photo_color::{BlendMode, Color};
 use kition_photo_doc::adjust::CurvePoint;
 use kition_photo_doc::{
-    Bevel, BevelStyle, BevelTechnique, Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique, Gradient, GradientStyle, Satin, Shadow,
-    StrokeFx, StrokePosition,
+    Bevel, BevelLight, BevelStyle, BevelTechnique, Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique, Gradient, GradientStyle,
+    Satin, Shadow, StrokeFx, StrokePosition,
 };
 use serde_json::{Value, json};
 
@@ -177,7 +177,7 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
             invert: true,
         }),
         "bevelEmboss" => Effect::BevelEmboss(Bevel {
-            enabled: true,
+            hidden: false,
             style: BevelStyle::InnerBevel,
             technique: BevelTechnique::Smooth,
             depth: 1.0,
@@ -188,9 +188,9 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
             altitude: 30.0,
             use_global_light: true,
             gloss_contour: Contour::Linear,
-            highlight: FxCommon::new(BlendMode::Screen, 0.75),
+            highlight: BevelLight::new(BlendMode::Screen, 0.75),
             highlight_color: Color::WHITE,
-            shadow: FxCommon::new(BlendMode::Multiply, 0.75),
+            shadow: BevelLight::new(BlendMode::Multiply, 0.75),
             shadow_color: Color::BLACK,
             contour: None,
             texture: None,
@@ -244,8 +244,8 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
         }
     }
     fn common(c: &mut FxCommon, p: &Value) {
-        if let Some(x) = b_of(p, "enabled") {
-            c.enabled = x;
+        if let Some(x) = b_of(p, "hidden") {
+            c.hidden = x;
         }
         if let Some(x) = p.get("blend").and_then(Value::as_str).and_then(blend_from_str) {
             c.blend = x;
@@ -378,8 +378,8 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             }
         }
         Effect::BevelEmboss(bv) => {
-            if let Some(x) = b_of(p, "enabled") {
-                bv.enabled = x;
+            if let Some(x) = b_of(p, "hidden") {
+                bv.hidden = x;
             }
             if let Some(s) = p.get("style").and_then(Value::as_str) {
                 bv.style = match s {
@@ -510,10 +510,10 @@ fn r2(x: f32) -> f64 {
 
 /// An effect's settings in the command's parameter units (what `layer.layerStyle.<kind>` and
 /// `layer.layerStyle.replace` take): the Layer Style dialog's fields, read back. The inverse of
-/// [`overlay_effect`] for everything the dialog models; `enabled` says whether it is switched on.
+/// [`overlay_effect`] for everything the dialog models; `hidden` says whether it is switched off.
 pub fn effect_params(e: &Effect) -> Value {
     fn common(c: &FxCommon, v: &mut Value) {
-        v["enabled"] = json!(c.enabled);
+        v["hidden"] = json!(c.hidden);
         v["blend"] = json!(blend_name(c.blend));
         v["opacity"] = json!(ratio(c.opacity));
     }
@@ -614,7 +614,7 @@ pub fn effect_params(e: &Effect) -> Value {
             v["contour"] = contour_param(&sa.contour);
         }
         Effect::BevelEmboss(bv) => {
-            v["enabled"] = json!(bv.enabled);
+            v["hidden"] = json!(bv.hidden);
             v["style"] = json!(match bv.style {
                 BevelStyle::OuterBevel => "outer",
                 BevelStyle::InnerBevel => "inner",
@@ -664,9 +664,9 @@ fn get_effects(s: &mut Session, p: &Value) -> Result<Value> {
         .effects
         .items
         .iter()
-        .map(|e| json!({ "kind": kind_of(e), "label": e.label(), "enabled": e.enabled(), "params": effect_params(e), "fx": kition_photo_doc::stored::to_value(e).unwrap_or(Value::Null) }))
+        .map(|e| json!({ "kind": kind_of(e), "label": e.label(), "hidden": e.hidden(), "params": effect_params(e), "fx": kition_photo_doc::stored::to_value(e).unwrap_or(Value::Null) }))
         .collect::<Vec<_>>();
-    Ok(json!({ "layer": id.0, "enabled": l.effects.enabled, "items": items }))
+    Ok(json!({ "layer": id.0, "hidden": !l.effects.enabled, "items": items }))
 }
 
 /// Upper bound on the effects one `layer.layerStyle.replace` call accepts, so an
@@ -871,7 +871,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Layer Style Settings",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?} → {"layer":id,"enabled":bool,"items":[{"kind","label","enabled","params":{…layer.layerStyle.<kind> params…},"fx":<snapshot for layer.layerStyle.replace>}]} (changes nothing)"##,
+            params: r##"{"layer":id?} → {"layer":id,"hidden":bool,"items":[{"kind","label","hidden","params":{…layer.layerStyle.<kind> params…},"fx":<snapshot for layer.layerStyle.replace>}]} (changes nothing)"##,
             enabled: has_layer,
             run: get_effects,
             journal: false,
@@ -962,7 +962,7 @@ mod tests {
             (Some(0.2), Some(12.0), Some(45.0), Some(0.05))
         );
         assert_eq!(shadow["blend"], "colorBurn");
-        assert_eq!(got["enabled"], true);
+        assert_eq!(got["hidden"], false);
         // Every effect's params rebuild it exactly, and its snapshot round-trips through replace.
         for item in items {
             let kind = item["kind"].as_str().unwrap();

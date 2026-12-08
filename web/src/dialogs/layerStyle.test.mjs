@@ -5,12 +5,12 @@ import { EFFECT_FIELDS, EFFECT_KINDS, blendKey, blendingChange, effectGradient, 
 import { dialogFor } from './routes.ts'
 
 const answer = {
-  enabled: true,
+  hidden: false,
   items: [
-    { kind: 'dropShadow', enabled: true, params: { enabled: true, color: '#000000', opacity: 0.75, distance: 5 }, fx: { DropShadow: { distance: 5 } } },
-    { kind: 'stroke', enabled: false, params: { enabled: false, size: 3 }, fx: { Stroke: { size: 3 } } },
-    { kind: 'stroke', enabled: true, params: { enabled: true, size: 9 }, fx: { Stroke: { size: 9 } } },
-    { kind: 'notAnEffect', enabled: true, params: {} },
+    { kind: 'dropShadow', hidden: false, params: { hidden: false, color: '#000000', opacity: 0.75, distance: 5 }, fx: { DropShadow: { distance: 5 } } },
+    { kind: 'stroke', hidden: true, params: { hidden: true, size: 3 }, fx: { Stroke: { size: 3 } } },
+    { kind: 'stroke', hidden: false, params: { hidden: false, size: 9 }, fx: { Stroke: { size: 9 } } },
+    { kind: 'notAnEffect', hidden: false, params: {} },
   ],
 }
 const layer = { opacity: 0.5, fill: 1, blend: 'Linear Dodge (Add)' }
@@ -25,7 +25,7 @@ test('the dialog opens from what the layer has, unknown kinds left out', () => {
       ['stroke', true, true],
     ],
   )
-  assert.equal('enabled' in state.entries[0].params, false, 'on/off is the entry’s, not a field')
+  assert.equal('hidden' in state.entries[0].params, false, 'on/off is the entry’s, not a field')
   assert.deepEqual(state.blending, { blend: 'linearDodge', opacity: 50, fill: 100 })
   assert.deepEqual(styleFromLayer(null, {}).blending, { blend: 'normal', opacity: 100, fill: 100 })
 })
@@ -54,7 +54,7 @@ test("the list has every kind in the dialog's order, a row per effect", () => {
 
 test('checking an empty row adds the effect from its defaults; unchecking keeps it', () => {
   const start = styleFromLayer(answer, layer)
-  const added = toggleEffect(start, 'outerGlow', null, true, { enabled: true, size: 5, color: '#ffffbe' })
+  const added = toggleEffect(start, 'outerGlow', null, true, { hidden: false, size: 5, color: '#ffffbe' })
   assert.equal(added.index, 3)
   assert.deepEqual(added.state.entries[3], { kind: 'outerGlow', enabled: true, params: { size: 5, color: '#ffffbe' }, fx: null, original: false })
   const off = toggleEffect(added.state, 'dropShadow', 0, false, {})
@@ -70,12 +70,12 @@ test('replace sends every original effect and the added ones left on, each over 
   state = setEffectParams(state, 0, { distance: 12 })
   const effects = replaceEffects(state)
   assert.deepEqual(
-    effects.map((effect) => [effect.kind, effect.params.enabled]),
+    effects.map((effect) => [effect.kind, effect.params.hidden]),
     [
-      ['dropShadow', true],
-      ['stroke', false],
+      ['dropShadow', false],
       ['stroke', true],
-      ['satin', true],
+      ['stroke', false],
+      ['satin', false],
     ],
   )
   assert.equal(effects[0].params.distance, 12)
@@ -95,9 +95,9 @@ test("a gradient overlay's gradient goes in its snapshot; its end colours stay o
     items: [
       {
         kind: 'gradientOverlay',
-        enabled: true,
+        hidden: false,
         params: { from: '#000000', to: '#ffffff', style: 'linear', angle: 90, scale: 1, opacity: 1, blend: 'normal' },
-        fx: { kind: 'gradientOverlay', common: { enabled: true, blend: 'normal', opacity: 1 }, gradient: { stops: [], opacityStops: [], style: 'linear', angle: 90, scale: 1, reverse: false, align: true, offset: [0, 0] }, dither: false },
+        fx: { kind: 'gradientOverlay', common: { hidden: false, blend: 'normal', opacity: 1 }, gradient: { stops: [], opacityStops: [], style: 'linear', angle: 90, scale: 1, reverse: false, align: true, offset: [0, 0] }, dither: false },
       },
     ],
   }
@@ -122,7 +122,7 @@ test("a gradient overlay's gradient goes in its snapshot; its end colours stay o
   // An overlay added in the dialog (no snapshot) gets one built from its fields.
   const added = toggleEffect(styleFromLayer(null, layer), 'gradientOverlay', null, true, { blend: 'multiply', opacity: 0.8, style: 'radial', angle: 45, scale: 1 })
   const built = replaceEffects(setEffectGradient(added.state, 0, [{ at: 0, color: '#112233' }, { at: 1, color: '#445566' }], []))[0].fx
-  assert.deepEqual(built.common, { enabled: true, blend: 'multiply', opacity: 0.8 })
+  assert.deepEqual(built.common, { hidden: false, blend: 'multiply', opacity: 0.8 })
   assert.equal(built.gradient.style, 'radial')
 })
 

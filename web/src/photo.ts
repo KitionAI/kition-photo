@@ -105,7 +105,7 @@ type InspectedLayer = {
   expanded?: boolean
   bounds?: [number, number, number, number] | null
   locks?: Partial<PhotoLocks>
-  effects?: { enabled?: boolean; items?: Partial<PhotoEffect>[] }
+  effects?: { hidden?: boolean; items?: { kind?: string; hidden?: boolean }[] }
   adjustment?: { kind?: string; name?: string } | null
   adjustmentKind?: string
   adjustmentParams?: Record<string, unknown>
@@ -151,7 +151,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
     const locks = { ...NO_LOCKS, ...layer.locks }
     // The engine's and upstream's rule (`is_background`): the bottom pixel layer named Background, its position and transparency locked.
     const background = depth === 0 && index === (layers?.length ?? 0) - 1 && layer.kind === 'raster' && layer.name === 'Background' && locks.position && locks.transparency
-    const items = (layer.effects?.items ?? []).map((item) => ({ kind: isEffectKind(item.kind) ? EFFECT_LABELS[item.kind] : (item.kind ?? ''), key: item.kind ?? '', enabled: item.enabled ?? true }))
+    const items = (layer.effects?.items ?? []).map((item) => ({ kind: isEffectKind(item.kind) ? EFFECT_LABELS[item.kind] : (item.kind ?? ''), key: item.kind ?? '', enabled: !(item.hidden ?? false) }))
     out.push({
       id: layer.id,
       name: layer.name ?? '',
@@ -173,7 +173,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
       linked: layer.linkGroup != null,
       expanded: layer.kind === 'group' ? (layer.expanded ?? true) : undefined,
       folded,
-      effects: items.length ? { enabled: layer.effects?.enabled ?? true, items } : null,
+      effects: items.length ? { enabled: !(layer.effects?.hidden ?? false), items } : null,
       bounds: layer.bounds ?? null,
       adjustment: layer.adjustmentKind ? adjustmentOf(layer) : null,
       artboard: layer.artboard != null,

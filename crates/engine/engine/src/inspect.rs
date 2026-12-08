@@ -195,11 +195,11 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
             .collect();
     }
     // Layer styles, so agents can verify what they applied (full settings via the style commands);
-    // `key` names the effect as the `layer.layerStyle.<key>` commands do.
+    // `kind` names the effect as the `layer.layerStyle.<kind>` commands do.
     if !l.effects.items.is_empty() {
         v["effects"] = json!({
-            "enabled": l.effects.enabled,
-            "items": l.effects.items.iter().map(|e| json!({"kind": crate::layer_style::kind_of(e), "enabled": e.enabled()})).collect::<Vec<_>>(),
+            "hidden": !l.effects.enabled,
+            "items": l.effects.items.iter().map(|e| json!({"kind": crate::layer_style::kind_of(e), "hidden": e.hidden()})).collect::<Vec<_>>(),
         });
     }
     // Video layer (Layer › Video Layers): the frame stack behind the displayed content.

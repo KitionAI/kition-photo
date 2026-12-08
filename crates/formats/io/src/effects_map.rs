@@ -6,8 +6,8 @@
 use kition_photo_color::{BlendMode, Color};
 use kition_photo_doc::adjust::CurvePoint;
 use kition_photo_doc::{
-    Bevel, BevelContour, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique, Gradient,
-    Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
+    Bevel, BevelContour, BevelLight, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique,
+    Gradient, Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
 };
 use kition_photo_psd::descriptor::{Descriptor, Id, UnicodeString, Value, VersionedDescriptor};
 
@@ -159,7 +159,7 @@ fn contour_value(c: &Contour) -> Value {
 }
 
 fn common(d: &Descriptor, blend: BlendMode, opacity: f32) -> FxCommon {
-    FxCommon { enabled: !matches!(d.get("enab"), Some(Value::Boolean(false))), blend: blend_of(d, "Md  ", blend), opacity: pct(d, "Opct", opacity) }
+    FxCommon { hidden: matches!(d.get("enab"), Some(Value::Boolean(false))), blend: blend_of(d, "Md  ", blend), opacity: pct(d, "Opct", opacity) }
 }
 
 fn gradient_from(d: &Descriptor) -> Gradient {
@@ -237,7 +237,7 @@ fn parse_stroke(d: &Descriptor) -> StrokeFx {
 
 fn parse_bevel(d: &Descriptor) -> Bevel {
     Bevel {
-        enabled: !matches!(d.get("enab"), Some(Value::Boolean(false))),
+        hidden: matches!(d.get("enab"), Some(Value::Boolean(false))),
         style: match enum_of(d, "bvlS") {
             Some(b"OtrB") => BevelStyle::OuterBevel,
             Some(b"Embs") => BevelStyle::Emboss,
@@ -258,9 +258,9 @@ fn parse_bevel(d: &Descriptor) -> Bevel {
         altitude: f(d, "Lald", 30.0),
         use_global_light: !matches!(d.get("uglg"), Some(Value::Boolean(false))),
         gloss_contour: contour(d, "TrnS"),
-        highlight: FxCommon { enabled: true, blend: blend_of(d, "hglM", BlendMode::Screen), opacity: pct(d, "hglO", 0.75) },
+        highlight: BevelLight { enabled: true, blend: blend_of(d, "hglM", BlendMode::Screen), opacity: pct(d, "hglO", 0.75) },
         highlight_color: get_desc(d, "hglC").and_then(color_from_desc).unwrap_or(Color::WHITE),
-        shadow: FxCommon { enabled: true, blend: blend_of(d, "sdwM", BlendMode::Multiply), opacity: pct(d, "sdwO", 0.75) },
+        shadow: BevelLight { enabled: true, blend: blend_of(d, "sdwM", BlendMode::Multiply), opacity: pct(d, "sdwO", 0.75) },
         shadow_color: color(d, "sdwC"),
         contour: bool_of(d, "useShape").then(|| BevelContour {
             contour: contour(d, "MpgS"),
@@ -356,7 +356,7 @@ fn unit(u: &[u8; 4], v: f32) -> Value {
 }
 
 fn with_common(d: Descriptor, c: &FxCommon) -> Descriptor {
-    d.with("enab", Value::Boolean(c.enabled))
+    d.with("enab", Value::Boolean(!c.hidden))
         .with("present", Value::Boolean(true))
         .with("showInDialog", Value::Boolean(true))
         .with("Md  ", blend_value(c.blend))
@@ -497,7 +497,7 @@ fn write_one(e: &Effect) -> (&'static str, Descriptor) {
                 BevelTechnique::ChiselSoft => "Slmt",
             };
             let d = Descriptor::new("ebbl")
-                .with("enab", Value::Boolean(b.enabled))
+                .with("enab", Value::Boolean(!b.hidden))
                 .with("present", Value::Boolean(true))
                 .with("showInDialog", Value::Boolean(true))
                 .with("hglM", blend_value(b.highlight.blend))
@@ -600,7 +600,7 @@ pub fn parse_lrfx(data: &[u8]) -> Option<(bool, Vec<Effect>)> {
                 let use_global = *data.get(b + 39)? != 0;
                 let opacity = f32::from(*data.get(b + 40)?) / 255.0;
                 let s = Shadow {
-                    common: FxCommon { enabled, blend, opacity },
+                    common: FxCommon { hidden: !enabled, blend, opacity },
                     color,
                     angle,
                     use_global_light: use_global,
@@ -621,7 +621,7 @@ pub fn parse_lrfx(data: &[u8]) -> Option<(bool, Vec<Effect>)> {
                 let enabled = *data.get(b + 30)? != 0;
                 let opacity = f32::from(*data.get(b + 31)?) / 255.0;
                 let g = Glow {
-                    common: FxCommon { enabled, blend, opacity },
+                    common: FxCommon { hidden: !enabled, blend, opacity },
                     paint: FxPaint::Color(color),
                     technique: GlowTechnique::Softer,
                     spread: 0.0,
@@ -640,7 +640,7 @@ pub fn parse_lrfx(data: &[u8]) -> Option<(bool, Vec<Effect>)> {
                 let color = color_at(b + 12)?;
                 let opacity = f32::from(*data.get(b + 22)?) / 255.0;
                 let enabled = *data.get(b + 23)? != 0;
-                out.push(Effect::ColorOverlay { common: FxCommon { enabled, blend, opacity }, color });
+                out.push(Effect::ColorOverlay { common: FxCommon { hidden: !enabled, blend, opacity }, color });
             }
             _ => {}
         }
@@ -745,7 +745,7 @@ mod tests {
                 invert: true,
             }),
             Effect::BevelEmboss(Bevel {
-                enabled: true,
+                hidden: false,
                 style: BevelStyle::Emboss,
                 technique: BevelTechnique::ChiselSoft,
                 depth: 1.5,
@@ -756,9 +756,9 @@ mod tests {
                 altitude: 40.0,
                 use_global_light: false,
                 gloss_contour: Contour::Linear,
-                highlight: FxCommon::new(BlendMode::Screen, 0.75),
+                highlight: BevelLight::new(BlendMode::Screen, 0.75),
                 highlight_color: Color::WHITE,
-                shadow: FxCommon::new(BlendMode::Multiply, 0.6),
+                shadow: BevelLight::new(BlendMode::Multiply, 0.6),
                 shadow_color: Color::BLACK,
                 contour: Some(BevelContour { contour: Contour::Linear, range: 0.7, anti_alias: true }),
                 texture: Some(BevelTexture {

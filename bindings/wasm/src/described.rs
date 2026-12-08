@@ -2042,7 +2042,7 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#
         }
         "layer.layerStyle.get" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"layer":{"type":"integer"},"enabled":{"type":"boolean"},"items":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"kind":{"type":"string"},"label":{"type":"string"},"enabled":{"type":"boolean"},"params":{"type":"json"},"fx":{"type":"json"}}}}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"layer":{"type":"integer"},"hidden":{"type":"boolean"},"items":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"kind":{"type":"string"},"label":{"type":"string"},"hidden":{"type":"boolean"},"params":{"type":"json"},"fx":{"type":"json"}}}}}}"#
         }
         "layer.layerStyle.defaultFor" => {
             r#"{"type":"object","additionalProperties":true,"properties":{},"description":"an object; the command's description says what it holds"}"#

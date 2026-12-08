@@ -336,7 +336,7 @@
           "kind": "json",
           "optional": true,
           "members": {
-            "enabled": { "kind": "boolean" },
+            "hidden": { "kind": "boolean", "description": "Whether the whole style is switched off." },
             "psdKept": { "type": "kdm.AssetRef", "description": "The layer style's block in the `.psd`, kept to write it back.", "optional": true },
             "reference": {
               "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
@@ -678,8 +678,12 @@
       "description": "The transfer curve an effect applies to its coverage."
     },
     "FxCommon": {
-      "members": { "enabled": {"kind": "boolean"}, "blend": {"type": "BlendMode"}, "opacity": {"kind": "number", "unit": "ratio"} },
-      "description": "What every layer effect has."
+      "members": { "hidden": {"kind": "boolean", "description": "Whether the effect is switched off."}, "blend": {"type": "BlendMode"}, "opacity": {"kind": "number", "unit": "ratio"} },
+      "description": "What every layer effect but Bevel & Emboss has."
+    },
+    "BevelLight": {
+      "members": { "enabled": {"kind": "boolean", "description": "Whether this part is painted."}, "blend": {"type": "BlendMode"}, "opacity": {"kind": "number", "unit": "ratio"} },
+      "description": "The highlight or the shadow of a Bevel & Emboss."
     },
     "FxPaint": {
       "tag": "kind",
@@ -724,7 +728,7 @@
     },
     "Bevel": {
       "members": {
-        "enabled": { "kind": "boolean" },
+        "hidden": { "kind": "boolean", "description": "Whether the effect is switched off." },
         "style": { "values": ["outerBevel", "innerBevel", "emboss", "pillowEmboss", "strokeEmboss"] },
         "technique": { "values": ["smooth", "chiselHard", "chiselSoft"] },
         "depth": { "kind": "number", "unit": "ratio", "description": "From 0 to 10." },
@@ -735,9 +739,9 @@
         "altitude": { "kind": "number", "unit": "deg", "description": "The light's height above the image." },
         "useGlobalLight": { "kind": "boolean" },
         "glossContour": { "type": "Contour" },
-        "highlight": { "type": "FxCommon" },
+        "highlight": { "type": "BevelLight" },
         "highlightColor": { "type": "kdm.Color" },
-        "shadow": { "type": "FxCommon" },
+        "shadow": { "type": "BevelLight" },
         "shadowColor": { "type": "kdm.Color" },
         "contour": {
           "members": { "contour": {"type": "Contour"}, "range": {"kind": "number", "unit": "ratio"}, "antiAlias": {"kind": "boolean"} },
@@ -1519,7 +1523,7 @@
     },
     "EffectsData": {
       "members": {
-        "enabled": { "kind": "boolean" },
+        "hidden": { "kind": "boolean", "description": "Whether the whole style is switched off." },
         "items": { "items": {"type": "Effect"} },
         "psdKept": { "type": "kdm.AssetRef", "description": "The layer style's block in the `.psd`, kept to write it back.", "optional": true },
         "reference": {
