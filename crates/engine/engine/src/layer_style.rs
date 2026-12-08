@@ -598,7 +598,7 @@ pub fn effect_params(e: &Effect) -> Value {
         Effect::PatternOverlay { common: c, name, scale, angle, link, phase, .. } => {
             common(c, &mut v);
             v["pattern"] = json!(name);
-            v["scale"] = json!(ratio(scale));
+            v["scale"] = json!(ratio(*scale));
             v["angle"] = json!(r2(*angle));
             v["link"] = json!(link);
             v["phaseX"] = json!(r2(phase.0));

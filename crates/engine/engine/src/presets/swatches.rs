@@ -416,11 +416,11 @@ mod tests {
 
     #[test]
     fn colour_params() {
-        assert_eq!(SwatchColor::from_param(&json!("#ff0000")).unwrap(), SwatchColor::Rgb([1.0, 0.0, 0.0]));
-        assert_eq!(SwatchColor::from_param(&json!({"model": "cmyk", "values": [100, 0, 50, 0]})).unwrap(), SwatchColor::Cmyk([1.0, 0.0, 0.5, 0.0]));
-        assert_eq!(SwatchColor::from_param(&json!({"model": "gray", "values": [25]})).unwrap(), SwatchColor::Gray(0.25));
-        let lab = SwatchColor::from_param(&json!({"model": "lab", "values": [50, -20, 30]})).unwrap();
-        assert_eq!(lab.display_values(), vec![50.0, -20.0, 30.0]);
+        assert_eq!(SwatchColor::from_kdm(&json!({"rgb": "#ff0000"})).unwrap(), SwatchColor::Rgb([1.0, 0.0, 0.0]));
+        assert_eq!(SwatchColor::from_kdm(&json!({"cmyk": [1, 0, 0.5, 0]})).unwrap(), SwatchColor::Cmyk([1.0, 0.0, 0.5, 0.0]));
+        assert_eq!(SwatchColor::from_kdm(&json!({"gray": 0.75})).unwrap(), SwatchColor::Gray(0.25));
+        let lab = SwatchColor::from_kdm(&json!({"lab": [50, -20, 30]})).unwrap();
+        assert_eq!(lab, SwatchColor::Lab([50.0, -20.0, 30.0]));
         for bad in [
             json!("#ff00"),
             json!("red"),
@@ -432,7 +432,7 @@ mod tests {
             json!({"model": "xyz", "values": [1, 2, 3]}),
             json!({"model": "gray", "values": []}),
         ] {
-            assert!(SwatchColor::from_param(&bad).is_err(), "{bad}");
+            assert!(SwatchColor::from_kdm(&bad).is_err(), "{bad}");
         }
     }
 
@@ -444,7 +444,7 @@ mod tests {
             Swatch::new("c", SwatchColor::Gray(0.5)),
         ];
         let v = serde_json::to_value(&sw).unwrap();
-        assert_eq!(v[2], json!({"name": "c", "color": {"model": "gray", "values": 0.5}}));
+        assert_eq!(v[2], json!({"name": "c", "color": {"gray": 0.5}}));
         let back: Vec<Swatch> = serde_json::from_value(v).unwrap();
         assert_eq!(back, sw);
     }
