@@ -1,3 +1,6 @@
+// Imports carry `.ts` so `node --test` loads this module as it is.
+import { shownAngle, storedAngle } from '../angles.ts'
+
 /**
  * The brush picker's and Brush Settings' arithmetic: the engine's brush
  * (`brush.get`, what `tool.setBrush` answers) as the fields show it, a field's change as the patch
@@ -43,7 +46,8 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 /** The engine's brush as Brush Settings shows it (the panel's defaults where it says nothing). */
 export function settingsOf(brush: EngineBrush | null | undefined): BrushSettings {
   return {
-    angle: typeof brush?.angle === 'number' ? Math.round(brush.angle) : 0,
+    // The tip's angle is stored clockwise and shown counter-clockwise (`angles.ts`).
+    angle: typeof brush?.angle === 'number' ? shownAngle(Math.round(brush.angle)) : 0,
     roundness: percent(brush?.roundness, 100),
     spacing: percent(brush?.spacing, 25),
     spacingEnabled: brush?.spacingEnabled !== false,
@@ -59,7 +63,7 @@ export function settingsPatch(field: keyof BrushSettings, value: number | boolea
   const number = typeof value === 'number' ? value : 0
   switch (field) {
     case 'angle':
-      return { angle: clamp(number, -180, 180) }
+      return { angle: storedAngle(clamp(number, -180, 180)) }
     case 'roundness':
       return { roundness: clamp(number, 0, 100) / 100 }
     case 'spacing':

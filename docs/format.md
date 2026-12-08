@@ -61,16 +61,17 @@ by `kind`, or a type, shape or object layer's content:
 ```json
 { "kind": "curves", "master": [{ "input": 0, "output": 0 }, { "input": 1, "output": 1 }],
   "perChannel": [[], [], []], "space": "rgb", "black": [] }
-{ "kind": "solid", "mode": "rgb", "c": [0.1, 0.2, 0.3, 0], "alpha": 0.9 }
+{ "kind": "solid", "rgb": "#1A334D", "alpha": 0.9 }
 { "source": { "kind": "embedded", "fileName": "inner.png", "contents": { "asset": "kition-asset:…", "mime": "application/octet-stream", "size": 2000 } },
   "transform": { "m": [0.5, 0, 0, 0.5, 0, 0] }, "editableFilters": [], "filtersEnabled": true }
 ```
 
-A **colour** is its model, its components and its alpha, the components in the model's order
-(red, green, blue; cyan, magenta, yellow, black; L, a, b; gray), unused ones 0:
+A **colour** is the shared `kdm.Color`: `{"rgb": "#RRGGBB"}` on the 8-bit grid, `{"rgbFloat": [r, g, b]}`
+otherwise, `{"gray": level}`, `{"cmyk": [c, m, y, k]}` or `{"lab": [l, a, b]}`, with `alpha` (0 to 1)
+only when it is below 1:
 
 ```json
-{ "mode": "rgb", "c": [1, 0.2, 0.1, 0], "alpha": 1 }
+{ "rgb": "#FF331A" }
 ```
 
 A **layer effect** (`Style.effect`), named by `kind`; a shadow's and a glow's members sit beside
@@ -78,7 +79,7 @@ A **layer effect** (`Style.effect`), named by `kind`; a shadow's and a glow's me
 
 ```json
 { "kind": "dropShadow", "common": { "enabled": true, "blend": "multiply", "opacity": 0.75 },
-  "color": { "mode": "rgb", "c": [0, 0, 0, 0], "alpha": 1 }, "angle": 120, "useGlobalLight": true,
+  "color": { "rgb": "#000000" }, "angle": -120, "useGlobalLight": true,
   "distance": 5, "spread": 0, "size": 5, "contour": { "kind": "linear" }, "antiAlias": false,
   "noise": 0, "knocksOut": true }
 ```
@@ -131,9 +132,11 @@ multiple of the size) and a curve's points are fractions, 1 being 100%. The kit'
 - **Pixels of the image**, this kit's domain unit: the canvas, a tile, a guide, a path's knots, a
   transform's translation, a text box, an artboard, a slice, a live shape, a warp's box and mesh,
   an effect's distance, size and soften, a mask's feather, a measurement's points, a note's popup.
-- **Degrees, counter-clockwise from 3 o'clock**: an effect's light and the global light, a
-  gradient's angle, a pattern's rotation, as the image's own dials and the `.psd` give them (the
-  direction a light comes from). An altitude is in degrees above the image; a hue in degrees.
+- **Degrees from 3 o'clock, x+ toward y+ positive** (clockwise on screen): an effect's light and
+  the global light (the direction a light comes from), a gradient's angle, a pattern's rotation, a
+  clone source's rotation. The `.psd` stores them counter-clockwise and its codec converts; the
+  editor's dials show them counter-clockwise, so the default light reads 120°. An altitude is in
+  degrees above the image; a hue in degrees.
 - **The adjustments' and the warps' own scales**, as their commands and the `.psd` give them, for
   the parameters of a named operation that are not ratios of the image: brightness (-150 to 150),
   contrast, saturation, lightness, vibrance, colour balance, Black & White weights, selective
@@ -1390,7 +1393,7 @@ The `content.json` of a new 2 × 2 image with a white background (File › New),
       "depth": "u8",
       "layers": [[0, "01a24c00-0000-7000-8000-000000000002"]],
       "docState": {
-        "globalLight": { "angle": 120, "altitude": 30 },
+        "globalLight": { "angle": -120, "altitude": 30 },
         "measurement": { "scale": { "pixelLength": 1, "logicalLength": 1, "units": "pixels" }, "countGroups": [], "activeCountGroup": 0 },
         "slices": { "groupName": "", "list": [] },
         "textStyles": { "character": [], "paragraph": [], "basic": { "id": 0, "name": "Basic Paragraph", "paraAttrs": {}, "charAttrs": {} } },

@@ -4,13 +4,13 @@ import assert from 'node:assert/strict'
 import { THUMB_HEIGHT, THUMB_WIDTH, presetOptions, presetsOf, settingsOf, settingsPatch, thumbnailSize, thumbnailStroke } from './brushes.ts'
 
 test("Brush Settings shows the engine's brush in degrees and percent", () => {
-  const brush = { angle: 29.6, roundness: 0.5, spacing: 0.1, spacingEnabled: true, shapeDynamics: { enabled: true, size: { jitter: 0.4 } }, transfer: { enabled: false, opacity: { jitter: 0.3 } } }
+  const brush = { angle: -29.6, roundness: 0.5, spacing: 0.1, spacingEnabled: true, shapeDynamics: { enabled: true, size: { jitter: 0.4 } }, transfer: { enabled: false, opacity: { jitter: 0.3 } } }
   assert.deepEqual(settingsOf(brush), { angle: 30, roundness: 50, spacing: 10, spacingEnabled: true, shapeDynamics: true, sizeJitter: 40, transfer: false, opacityJitter: 30 })
   assert.deepEqual(settingsOf(null), { angle: 0, roundness: 100, spacing: 25, spacingEnabled: true, shapeDynamics: false, sizeJitter: 0, transfer: false, opacityJitter: 0 })
 })
 
 test('a field becomes the patch tool.setBrush takes; a jitter switches its section on', () => {
-  assert.deepEqual(settingsPatch('angle', 200), { angle: 180 })
+  assert.deepEqual(settingsPatch('angle', 200), { angle: -180 })
   assert.deepEqual(settingsPatch('roundness', 25), { roundness: 0.25 })
   assert.deepEqual(settingsPatch('spacing', 50), { spacing: 0.5, spacingEnabled: true })
   assert.deepEqual(settingsPatch('spacing', 0), { spacing: 0.01, spacingEnabled: true })

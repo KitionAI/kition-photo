@@ -1,5 +1,6 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
 import { BLEND_MODES as LAYER_BLEND_MODES } from '../tools/options.ts'
+import { shownAngle, storedAngle } from '../angles.ts'
 
 /**
  * A command's parameters as the generic dialog's fields: a slider for a
@@ -26,8 +27,8 @@ export type ParamsCommand = { id: string; params?: string | null; schema?: unkno
 export const SHARED_KEYS: ReadonlySet<string> = new Set(['at', 'coalesce', 'layer', 'region', 'target', 'backgroundColor', 'foregroundColor', 'seed', 'add', 'path', 'document', 'file', 'dir'])
 
 export type ParamField =
-  | { key: string; kind: 'slider'; min: number; max: number; softMax: number; decimals: number; initial: number }
-  | { key: string; kind: 'number'; min: number; max: number; decimals: number; initial: number | null }
+  | { key: string; kind: 'slider'; min: number; max: number; softMax: number; decimals: number; initial: number; counterClockwise?: true }
+  | { key: string; kind: 'number'; min: number; max: number; decimals: number; initial: number | null; counterClockwise?: true }
   | { key: string; kind: 'choice'; options: readonly string[]; initial: string }
   | { key: string; kind: 'check'; initial: boolean }
   | { key: string; kind: 'color'; initial: string }
@@ -115,12 +116,44 @@ export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode):
   return null
 }
 
+/**
+ * The angle parameters a person sees and types counter-clockwise (`angles.ts`): the engine takes
+ * them clockwise (x+ toward y+), the dialog shows the customary sign.
+ */
+export const COUNTER_CLOCKWISE: Readonly<Record<string, readonly string[]>> = {
+  'layer.layerStyle.globalLight': ['angle'],
+  'filter.blur.motionBlur': ['angle'],
+  'filter.stylize.emboss': ['angle'],
+  'filter.stylize.oilPaint': ['angle'],
+  'filter.render.relight': ['angle'],
+  'filter.render.lightingEffects': ['angle'],
+  'filter.blurGallery.tiltShift': ['angle'],
+  'gradient.presets.apply': ['angle'],
+  'layer.newFillLayer.gradient': ['angle'],
+  'layer.newFillLayer.pattern': ['angle'],
+  'pattern.presets.apply': ['angle'],
+  'edit.fill': ['angle'],
+  'paint.bucket': ['angle'],
+}
+
+/** A numeric field as the dialog shows it when its angle is shown counter-clockwise: range and start turned over. */
+function counterClockwise(field: ParamField): ParamField {
+  if (field.kind === 'slider') {
+    const initial = shownAngle(field.initial)
+    return { ...field, min: -field.max, max: -field.min, softMax: Math.max(initial, -field.min), initial, counterClockwise: true }
+  }
+  if (field.kind === 'number') return { ...field, min: -field.max, max: -field.min, initial: field.initial === null ? null : shownAngle(field.initial), counterClockwise: true }
+  return field
+}
+
 /** The fields the generic dialog shows for `command`, in the schema's order. */
 export function paramFields(command: ParamsCommand): ParamField[] {
   const schema = (command.schema ?? {}) as Record<string, SchemaNode>
+  const turned = COUNTER_CLOCKWISE[command.id] ?? []
   return Object.entries(schema).flatMap(([key, node]) => {
     const field = fieldFor(command, key, node)
-    return field ? [field] : []
+    if (!field) return []
+    return [turned.includes(key) ? counterClockwise(field) : field]
   })
 }
 
@@ -160,7 +193,7 @@ export function paramsOf(fields: readonly ParamField[], values: ParamValues): Re
     const value = values[field.key]
     if (value === null || value === undefined) continue
     if (field.kind === 'text' && value === '') continue
-    out[field.key] = value
+    out[field.key] = (field.kind === 'slider' || field.kind === 'number') && field.counterClockwise && typeof value === 'number' ? storedAngle(value) : value
   }
   return out
 }

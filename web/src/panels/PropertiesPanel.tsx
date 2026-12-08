@@ -15,6 +15,7 @@ import { DEPTHS, MODES, QUICK_ACTIONS, boundsEdit, canvasResizeParams, kindLabel
 import { useDialogs } from '../dialogs/DialogHost'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
 import { cssGradient, fromEngine, toEngine } from '../gradient/gradient'
+import { shownAngle, storedAngle } from '../angles'
 
 const AlignCenterHorizontal = TesseraIcons.AlignCenterHorizontalIcon
 const AlignCenterVertical = TesseraIcons.AlignCenterVerticalIcon
@@ -468,7 +469,7 @@ function GradientFillSection({ layer, foreground, background }: { layer: number;
         />
       </Row>
       <Row>
-        <NumberField label={phrase('Angle')} value={Math.round(fill.angle * 10) / 10} min={-180} max={180} step={0.1} unit="°" onChange={(angle, final) => set({ angle }, 'angle', final)} testId="photo-props-gradient-angle" />
+        <NumberField label={phrase('Angle')} value={Math.round(shownAngle(fill.angle) * 10) / 10} min={-180} max={180} step={0.1} unit="°" onChange={(angle, final) => set({ angle: storedAngle(angle) }, 'angle', final)} testId="photo-props-gradient-angle" />
         <NumberField label={phrase('Scale')} value={Math.round(fill.scale)} min={10} max={1000} unit="%" onChange={(scale, final) => set({ scale }, 'scale', final)} testId="photo-props-gradient-scale" />
       </Row>
     </Section>

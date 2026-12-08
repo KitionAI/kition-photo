@@ -449,7 +449,7 @@ Units:
 | The resolution (`Image.dpi`) | pixels per inch |
 | A text size, leading, baseline shift, indent and paragraph spacing (`fontSize`, `leading`, `baselineShift`, `startIndent`, …) | points |
 | Tracking and manual kerning (`tracking`, `kern`) | 1/1000 em, the type convention every font metric uses |
-| An angle (an effect's light, the global light and its altitude, a gradient, a pattern's rotation) | degrees, counter-clockwise from 3 o'clock: the direction a light comes from as the image's own dials and the `.psd` give it; turning it clockwise would change every command and dialog that sets it |
+| An angle (an effect's light, the global light, a gradient, a pattern's or a clone source's rotation, a filter's direction, a brush tip) | degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen) in storage, commands and readouts; `.psd` and `.abr` store counter-clockwise degrees and their codecs convert; the editor's dials show the customary counter-clockwise sign (`web/src/angles.ts`). An altitude is in degrees above the image |
 | An opacity, a fill opacity, a mask's or a vector mask's density, a spot channel's solidity, an effect's spread, choke, noise, jitter and range, a gradient's stop positions and scale, a type run's horizontal and vertical scale, auto leading (a multiple of the size) | a fraction, 1 being 100 % |
 | A colour's components and alpha | fractions of the colour model's range |
 | An adjustment's settings (brightness, contrast, saturation, vibrance, selective colour, …), a warp's bend and distortions | the adjustment's and the warp's own scales (percentages, levels), as commands, dialogs and the `.psd` give them: they are parameters of a named operation, not ratios of the image |
