@@ -13,9 +13,9 @@
 //! is a **local override**, shown as "+" after the style name.
 //!
 //! Attribute sets are JSON objects keyed by the stored member names of [`CharStyle`] /
-//! [`ParagraphStyle`] (`sizePt`, `fontFamily`, `align`, …, [`crate::stored`]), with their stored
+//! [`ParagraphStyle`] (`fontSize`, `fontFamily`, `align`, …, [`crate::stored`]), with their stored
 //! values, so a set can name any subset of the fields and new fields need no extra code. A member
-//! that is automatic when it holds nothing (auto leading `leadingPt`, the PostScript name, the
+//! that is automatic when it holds nothing (auto leading `leading`, the PostScript name, the
 //! language) and that a set makes automatic over a value its basis sets is [`AUTO`],
 //! `{"kind":"auto"}`: no member of a set is ever `null`, and a member a set leaves to its basis is
 //! not in it.
@@ -318,12 +318,12 @@ mod tests {
 
     fn styles() -> TextStyles {
         let mut s = TextStyles::default();
-        s.character.push(CharacterStyleDef { id: 1, name: "Big".into(), attrs: attrs(json!({"sizePt": 40.0, "underline": true})) });
+        s.character.push(CharacterStyleDef { id: 1, name: "Big".into(), attrs: attrs(json!({"fontSize": 40.0, "underline": true})) });
         s.paragraph.push(ParagraphStyleDef {
             id: 1,
             name: "Head".into(),
             para_attrs: attrs(json!({"align": "center"})),
-            char_attrs: attrs(json!({"sizePt": 20.0, "weight": 700})),
+            char_attrs: attrs(json!({"fontSize": 20.0, "weight": 700})),
         });
         s
     }
@@ -332,11 +332,11 @@ mod tests {
     fn resolution_layers_styles() {
         let s = styles();
         let none = s.resolve_char(None, None, "Inter");
-        assert_eq!((none.font_family.as_str(), none.size_pt, none.style_sheet), ("Inter", 12.0, None));
+        assert_eq!((none.font_family.as_str(), none.font_size, none.style_sheet), ("Inter", 12.0, None));
         let head = s.resolve_char(Some(1), None, "Inter");
-        assert_eq!((head.size_pt, head.weight), (20.0, 700));
+        assert_eq!((head.font_size, head.weight), (20.0, 700));
         let big = s.resolve_char(Some(1), Some(1), "Inter");
-        assert_eq!((big.size_pt, big.weight, big.underline, big.style_sheet), (40.0, 700, true, Some(1)));
+        assert_eq!((big.font_size, big.weight, big.underline, big.style_sheet), (40.0, 700, true, Some(1)));
         // Missing ids fall back.
         assert_eq!(s.resolve_char(Some(9), Some(9), "Inter").style_sheet, None);
         let p = s.resolve_para(Some(1));
@@ -354,23 +354,23 @@ mod tests {
         assert_eq!(ov, attrs(json!({"italic": true})));
         // Redefine "Big" to 50 pt: the run follows and keeps its italic override.
         let mut new = old.clone();
-        new.char_style_mut(1).unwrap().attrs.insert("sizePt".into(), json!(50.0));
+        new.char_style_mut(1).unwrap().attrs.insert("fontSize".into(), json!(50.0));
         let r = new.restyle_char(&old, &run, None, None, Some(1), "Inter");
-        assert_eq!((r.size_pt, r.italic, r.underline), (50.0, true, true));
+        assert_eq!((r.font_size, r.italic, r.underline), (50.0, true, true));
         // Clearing the character style keeps overrides on the paragraph basis.
         let r = new.restyle_char(&old, &run, None, None, None, "Inter");
-        assert_eq!((r.size_pt, r.italic, r.underline, r.style_sheet), (12.0, true, false, None));
+        assert_eq!((r.font_size, r.italic, r.underline, r.style_sheet), (12.0, true, false, None));
     }
 
     #[test]
     fn attrs_validate_and_diff() {
-        assert!(validate::<CharStyle>(&attrs(json!({"sizePt": 3.0}))).is_ok());
-        assert!(validate::<CharStyle>(&attrs(json!({"sizePt": "big"}))).is_err());
+        assert!(validate::<CharStyle>(&attrs(json!({"fontSize": 3.0}))).is_ok());
+        assert!(validate::<CharStyle>(&attrs(json!({"fontSize": "big"}))).is_err());
         assert!(validate::<CharStyle>(&attrs(json!({"nope": 1}))).is_err());
-        let a = CharStyle { size_pt: 30.0, style_sheet: Some(3), ..Default::default() };
-        assert_eq!(diff_attrs(&a, &CharStyle::default()), attrs(json!({"sizePt": 30})));
+        let a = CharStyle { font_size: 30.0, style_sheet: Some(3), ..Default::default() };
+        assert_eq!(diff_attrs(&a, &CharStyle::default()), attrs(json!({"fontSize": 30})));
         assert!(!char_attrs(&a).contains_key("styleSheet"));
-        assert!(validate::<CharStyle>(&attrs(json!({"sizePt": {"kind": "auto"}}))).is_err(), "a size is never automatic");
+        assert!(validate::<CharStyle>(&attrs(json!({"fontSize": {"kind": "auto"}}))).is_err(), "a size is never automatic");
     }
 
     /// An auto-leading run under a style with a fixed leading: its override is the automatic
@@ -378,20 +378,19 @@ mod tests {
     #[test]
     fn a_member_made_automatic_over_its_style_is_an_override() {
         let mut old = styles();
-        old.char_style_mut(1).unwrap().attrs.insert("leadingPt".into(), json!(30.0));
+        old.char_style_mut(1).unwrap().attrs.insert("leading".into(), json!(30.0));
         let mut run = old.resolve_char(None, Some(1), "Inter");
-        assert_eq!(run.leading_pt, Some(30.0));
-        run.leading_pt = None;
+        assert_eq!(run.leading, Some(30.0));
+        run.leading = None;
         let ov = old.char_overrides(&run, None, "Inter");
-        assert_eq!(ov, attrs(json!({"leadingPt": {"kind": "auto"}})));
+        assert_eq!(ov, attrs(json!({"leading": {"kind": "auto"}})));
         let mut new = old.clone();
-        new.char_style_mut(1).unwrap().attrs.insert("sizePt".into(), json!(50.0));
+        new.char_style_mut(1).unwrap().attrs.insert("fontSize".into(), json!(50.0));
         let r = new.restyle_char(&old, &run, None, None, Some(1), "Inter");
-        assert_eq!((r.size_pt, r.leading_pt), (50.0, None), "the run keeps its automatic leading");
-        assert_eq!(normalized(attrs(json!({"leadingPt": null, "sizePt": 9.0}))), attrs(json!({"leadingPt": {"kind": "auto"}, "sizePt": 9})));
-        let cleared =
-            apply_attrs(&CharStyle { leading_pt: Some(14.0), ..Default::default() }, &attrs(json!({"leadingPt": {"kind": "auto"}}))).unwrap();
-        assert_eq!(cleared.leading_pt, None);
+        assert_eq!((r.font_size, r.leading), (50.0, None), "the run keeps its automatic leading");
+        assert_eq!(normalized(attrs(json!({"leading": null, "fontSize": 9.0}))), attrs(json!({"leading": {"kind": "auto"}, "fontSize": 9})));
+        let cleared = apply_attrs(&CharStyle { leading: Some(14.0), ..Default::default() }, &attrs(json!({"leading": {"kind": "auto"}}))).unwrap();
+        assert_eq!(cleared.leading, None);
     }
 
     #[test]

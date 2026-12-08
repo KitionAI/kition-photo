@@ -411,7 +411,7 @@ serde shapes; `kition_photo_doc::stored` (`to_value`, `from_value`) writes and r
 the stored form, and `crates/kdm/kdm-model` writes every register through it. The `.psd` and other
 codecs read and write the Rust values, so their output does not follow from this JSON.
 
-- **Form.** Member names are lower camel case (`fillOpacity`, `sizePt`, `vectorMask`,
+- **Form.** Member names are lower camel case (`fillOpacity`, `fontSize`, `vectorMask`,
   `excludedChannels`, `globalLight`); words are lower camel case (`"passThrough"`, `"linearDodge"`,
   `"rgb"`, `"u8"`, `"justifyCenter"`, `"allCaps"`). A value of several shapes names its shape by
   `kind`: an adjustment (`{"kind":"curves",…}`, `{"kind":"invert"}`), a fill (`{"kind":"solid",
@@ -427,7 +427,7 @@ codecs read and write the Rust values, so their output does not follow from this
   `globalLight`, `workPath`, `clippingPath`, `colorTable`, `duotone`, `measurement`,
   `textStyles`, `slices`, `variables` and `timeline` (the lease scopes `state:<image>:<part>` name
   them so). A type style's attribute set is keyed by the stored names of the character and
-  paragraph style (`{"sizePt":40,"underline":true}`), as `text.characterStyle.*` and
+  paragraph style (`{"fontSize":40,"underline":true}`), as `text.characterStyle.*` and
   `text.paragraphStyle.*` take it.
 - **Kept members.** What only lets a `.psd` be written back unchanged is a kept member: written
   only when there is something to keep, never read by an editor or an agent, its content the other
@@ -447,7 +447,7 @@ Units:
 | --- | --- |
 | A position or a size on the image (the canvas, a layer's tiles and bounds, a guide, a path's knots, a transform's translation, a text box, an artboard, a slice, an effect's distance, size and choke, a mask's feather) | pixels of the image, this kit's domain unit (M29) |
 | The resolution (`Image.dpi`) | pixels per inch |
-| A text size, leading, baseline shift, indent and paragraph spacing (`sizePt`, `leadingPt`, `baselineShiftPt`, `startIndentPt`, …) | points |
+| A text size, leading, baseline shift, indent and paragraph spacing (`fontSize`, `leading`, `baselineShift`, `startIndent`, …) | points |
 | Tracking and manual kerning (`tracking`, `kern`) | 1/1000 em, the type convention every font metric uses |
 | An angle (an effect's light, the global light and its altitude, a gradient, a pattern's rotation) | degrees, counter-clockwise from 3 o'clock: the direction a light comes from as the image's own dials and the `.psd` give it; turning it clockwise would change every command and dialog that sets it |
 | An opacity, a fill opacity, a mask's or a vector mask's density, a spot channel's solidity, an effect's spread, choke, noise, jitter and range, a gradient's stop positions and scale, a type run's horizontal and vertical scale, auto leading (a multiple of the size) | a fraction, 1 being 100 % |

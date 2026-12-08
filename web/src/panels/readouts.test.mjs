@@ -93,10 +93,10 @@ const info = {
       style: {
         fontFamily: 'Inter',
         fontStyle: 'Bold',
-        sizePt: 12,
+        fontSize: 12,
         color: { rgb: '#FF0000' },
         tracking: 50,
-        baselineShiftPt: 3,
+        baselineShift: 3,
         horizontalScale: 1.5,
         verticalScale: 1,
         underline: true,
@@ -109,7 +109,7 @@ const info = {
       },
     },
   ],
-  paragraphs: [{ style: { align: 'justifyCenter', firstLineIndentPt: 6, startIndentPt: 2, endIndentPt: 4, spaceBeforePt: 8, spaceAfterPt: 10, autoLeading: 1.2, hyphenate: true } }],
+  paragraphs: [{ style: { align: 'justifyCenter', firstLineIndent: 6, startIndent: 2, endIndent: 4, spaceBefore: 8, spaceAfter: 10, autoLeading: 1.2, hyphenate: true } }],
 }
 
 test('a type layer shows its first run and paragraph, sizes as its transform scales them', () => {

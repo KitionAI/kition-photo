@@ -114,11 +114,11 @@ pub fn preview(engine: &mut crate::TextEngine, style: &CharStyle, c: char, px: u
     let px = px.clamp(4, 512);
     let text = c.to_string();
     let mut st = style.clone();
-    st.size_pt = px as f32 * 0.72;
+    st.font_size = px as f32 * 0.72;
     st.underline = false;
     st.strikethrough = false;
     st.tracking = 0.0;
-    st.baseline_shift_pt = 0.0;
+    st.baseline_shift = 0.0;
     let layer = TextLayer { runs: vec![TextRun { len: text.len(), style: st }], text, ..Default::default() };
     let layout = engine.layout(&layer, 72.0);
     let w = layout.bounds().map_or(0.0, |b| b[2] - b[0]);

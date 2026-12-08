@@ -5,7 +5,7 @@
 //! The model's Rust types keep their derived serde shapes (Rust names, externally tagged enums);
 //! [`to_value`] writes any of them in the stored form and [`from_value`] reads it back:
 //!
-//! - A member name is lower camel case (`size_pt` → `sizePt`); a member that only keeps what a
+//! - A member name is lower camel case (`font_size` → `fontSize`); a member that only keeps what a
 //!   `.psd` needs to be written back unchanged is named by [`KEPT`] (`psd_raw` → `psdKept`).
 //! - A variant without data is a lower camel case word (`PassThrough` → `"passThrough"`), except
 //!   in an enum whose other variants carry data ([`SHAPES`]), where it is `{"kind":"invert"}`.
@@ -140,7 +140,7 @@ pub fn member(name: &str) -> String {
     }
 }
 
-/// A Rust or serde name in lower camel case: `size_pt` → `sizePt`, `PassThrough` → `passThrough`,
+/// A Rust or serde name in lower camel case: `font_size` → `fontSize`, `PassThrough` → `passThrough`,
 /// `U8` → `u8`, `HSBColor` → `hsbColor`; a lower camel case name stays as it is.
 pub fn camel(name: &str) -> String {
     let chars: Vec<char> = name.chars().collect();
@@ -639,7 +639,7 @@ mod tests {
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Inner {
-        size_pt: f32,
+        font_size: f32,
     }
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -652,7 +652,7 @@ mod tests {
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Outer {
         font_family: String,
-        leading_pt: Option<f32>,
+        leading: Option<f32>,
         word: Word,
         paint: Paint,
         psd_raw: Option<Vec<u8>>,
@@ -661,7 +661,7 @@ mod tests {
 
     #[test]
     fn names_are_lower_camel_case() {
-        assert_eq!(camel("size_pt"), "sizePt");
+        assert_eq!(camel("font_size"), "fontSize");
         assert_eq!(camel("PassThrough"), "passThrough");
         assert_eq!(camel("U8"), "u8");
         assert_eq!(camel("HSBColor"), "hsbColor");
@@ -674,16 +674,16 @@ mod tests {
     fn values_take_the_stored_form_and_read_back() {
         let value = Outer {
             font_family: "Inter".into(),
-            leading_pt: None,
+            leading: None,
             word: Word::PassThrough,
-            paint: Paint::Solid(Inner { size_pt: 2.0 }),
+            paint: Paint::Solid(Inner { font_size: 2.0 }),
             psd_raw: Some(vec![1, 2]),
             keyed: [("Some_Key".to_owned(), 1)].into(),
         };
         let stored = to_value(&value).unwrap();
         assert_eq!(
             stored,
-            json!({"fontFamily": "Inter", "word": "passThrough", "paint": {"kind": "solid", "sizePt": 2.0}, "psdKept": [1, 2], "keyed": {"Some_Key": 1}})
+            json!({"fontFamily": "Inter", "word": "passThrough", "paint": {"kind": "solid", "fontSize": 2.0}, "psdKept": [1, 2], "keyed": {"Some_Key": 1}})
         );
         assert_eq!(from_value::<Outer>(stored).unwrap(), value);
         for paint in [Paint::Amount(0.5), Paint::Pair(1.0, 2.0)] {
@@ -693,7 +693,7 @@ mod tests {
         assert_eq!(to_value(&Paint::Amount(0.5)).unwrap(), json!({"kind": "amount", "value": 0.5}));
         assert_eq!(to_value(&Shape::Box { x: 1.0, top_left: true }).unwrap(), json!({"kind": "box", "x": 1.0, "topLeft": true}));
         assert_eq!(to_value(&Word::U8).unwrap(), json!("u8"));
-        assert_eq!(members::<Outer>(), ["fontFamily", "leadingPt", "word", "paint", "psdKept", "keyed"]);
+        assert_eq!(members::<Outer>(), ["fontFamily", "leading", "word", "paint", "psdKept", "keyed"]);
     }
 
     /// A gradient's stops are pairs of two meanings: objects with named members, read back.
@@ -735,7 +735,7 @@ mod tests {
     #[test]
     fn an_earlier_form_is_not_read() {
         assert!(from_value::<Word>(json!("PassThrough")).is_err());
-        assert!(from_value::<Inner>(json!({"size_pt": 1.0})).is_err());
-        assert!(from_value::<Paint>(json!({"Solid": {"sizePt": 1.0}})).is_err());
+        assert!(from_value::<Inner>(json!({"font_size": 1.0})).is_err());
+        assert!(from_value::<Paint>(json!({"Solid": {"fontSize": 1.0}})).is_err());
     }
 }

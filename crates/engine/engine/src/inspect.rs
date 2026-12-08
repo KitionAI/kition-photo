@@ -158,7 +158,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
         }
         LayerContent::Text(t) => {
             let weight = t.runs.first().map_or(400, |run| run.style.weight);
-            v["text"] = json!({"text": t.text, "font": t.font_family, "sizePt": t.size_pt, "weight": weight});
+            v["text"] = json!({"text": t.text, "font": t.font_family, "fontSize": t.font_size, "weight": weight});
         }
         // What a fill layer fills with (`fill` is the layer's fill opacity), as the fill commands take it.
         LayerContent::Fill(f) => {

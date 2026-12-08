@@ -1231,11 +1231,11 @@
         "postscriptName": { "kind": "string", "optional": true },
         "weight": { "kind": "integer", "description": "100 to 900." },
         "italic": { "kind": "boolean" },
-        "sizePt": { "kind": "number", "unit": "pt" },
+        "fontSize": { "kind": "number", "unit": "pt" },
         "color": { "type": "kdm.Color" },
         "tracking": { "kind": "number", "description": "In 1/1000 em." },
-        "leadingPt": { "kind": "number", "unit": "pt", "optional": true },
-        "baselineShiftPt": { "kind": "number", "unit": "pt" },
+        "leading": { "kind": "number", "unit": "pt", "optional": true },
+        "baselineShift": { "kind": "number", "unit": "pt" },
         "horizontalScale": { "kind": "number", "unit": "ratio" },
         "verticalScale": { "kind": "number", "unit": "ratio" },
         "underline": { "kind": "boolean" },
@@ -1259,7 +1259,7 @@
         "language": { "kind": "string", "optional": true },
         "styleSheet": { "kind": "integer", "description": "The character style (`docState.textStyles.character`), by its id.", "optional": true }
       },
-      "description": "A run's character style, whole; `leadingPt` is left out for automatic leading."
+      "description": "A run's character style, whole; `leading` is left out for automatic leading."
     },
     "CharAttrs": {
       "members": {
@@ -1268,11 +1268,11 @@
         "postscriptName": { "oneOf": [{"kind": "string"}, {"type": "Auto"}], "optional": true },
         "weight": { "kind": "integer", "description": "100 to 900.", "optional": true },
         "italic": { "kind": "boolean", "optional": true },
-        "sizePt": { "kind": "number", "unit": "pt", "optional": true },
+        "fontSize": { "kind": "number", "unit": "pt", "optional": true },
         "color": { "type": "kdm.Color", "optional": true },
         "tracking": { "kind": "number", "description": "In 1/1000 em.", "optional": true },
-        "leadingPt": { "oneOf": [{"kind": "number", "unit": "pt"}, {"type": "Auto"}], "optional": true },
-        "baselineShiftPt": { "kind": "number", "unit": "pt", "optional": true },
+        "leading": { "oneOf": [{"kind": "number", "unit": "pt"}, {"type": "Auto"}], "optional": true },
+        "baselineShift": { "kind": "number", "unit": "pt", "optional": true },
         "horizontalScale": { "kind": "number", "unit": "ratio", "optional": true },
         "verticalScale": { "kind": "number", "unit": "ratio", "optional": true },
         "underline": { "kind": "boolean", "optional": true },
@@ -1304,11 +1304,11 @@
     "ParagraphStyle": {
       "members": {
         "align": { "values": ["left", "center", "right", "justifyLeft", "justifyCenter", "justifyRight", "justifyAll"] },
-        "firstLineIndentPt": { "kind": "number", "unit": "pt" },
-        "startIndentPt": { "kind": "number", "unit": "pt" },
-        "endIndentPt": { "kind": "number", "unit": "pt" },
-        "spaceBeforePt": { "kind": "number", "unit": "pt" },
-        "spaceAfterPt": { "kind": "number", "unit": "pt" },
+        "firstLineIndent": { "kind": "number", "unit": "pt" },
+        "startIndent": { "kind": "number", "unit": "pt" },
+        "endIndent": { "kind": "number", "unit": "pt" },
+        "spaceBefore": { "kind": "number", "unit": "pt" },
+        "spaceAfter": { "kind": "number", "unit": "pt" },
         "autoLeading": { "kind": "number", "unit": "ratio", "description": "Automatic leading as a multiple of the type size." },
         "direction": { "values": ["auto", "ltr", "rtl"] },
         "hyphenate": { "kind": "boolean" },
@@ -1323,11 +1323,11 @@
     "ParaAttrs": {
       "members": {
         "align": { "values": ["left", "center", "right", "justifyLeft", "justifyCenter", "justifyRight", "justifyAll"], "optional": true },
-        "firstLineIndentPt": { "kind": "number", "unit": "pt", "optional": true },
-        "startIndentPt": { "kind": "number", "unit": "pt", "optional": true },
-        "endIndentPt": { "kind": "number", "unit": "pt", "optional": true },
-        "spaceBeforePt": { "kind": "number", "unit": "pt", "optional": true },
-        "spaceAfterPt": { "kind": "number", "unit": "pt", "optional": true },
+        "firstLineIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "startIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "endIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "spaceBefore": { "kind": "number", "unit": "pt", "optional": true },
+        "spaceAfter": { "kind": "number", "unit": "pt", "optional": true },
         "autoLeading": { "kind": "number", "unit": "ratio", "description": "Automatic leading as a multiple of the type size.", "optional": true },
         "direction": { "values": ["auto", "ltr", "rtl"], "optional": true },
         "hyphenate": { "kind": "boolean", "optional": true }
@@ -1341,7 +1341,7 @@
     "TextData": {
       "members": {
         "fontFamily": { "kind": "string", "description": "The first run's font family." },
-        "sizePt": { "kind": "number", "unit": "pt", "description": "The first run's size." },
+        "fontSize": { "kind": "number", "unit": "pt", "description": "The first run's size." },
         "color": { "type": "kdm.Color", "description": "The first run's colour." },
         "transform": { "type": "Affine", "description": "Where the type sits on the image." },
         "shape": { "type": "TextShape" },

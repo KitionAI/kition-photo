@@ -34,7 +34,7 @@ fn assert_same_tree(canvas: Rect, before: &[Layer], after: &[Layer]) {
             (LayerContent::Text(ta), LayerContent::Text(tb)) => {
                 assert_eq!(ta.text, tb.text, "text content");
                 assert_eq!(ta.font_family, tb.font_family, "text font");
-                assert_eq!(ta.size_pt, tb.size_pt, "text size");
+                assert_eq!(ta.font_size, tb.font_size, "text size");
             }
             (LayerContent::Shape(pa), LayerContent::Shape(pb)) => assert_eq!(pa.path, pb.path, "shape path"),
             _ => {}

@@ -12,7 +12,7 @@ fn doc_with(shape: TextShape) -> Document {
     let text = "Vertical type\nColumns";
     let mut t = TextLayer {
         text: text.into(),
-        runs: vec![TextRun { len: text.len(), style: CharStyle { font_family: "Inter".into(), size_pt: 24.0, ..Default::default() } }],
+        runs: vec![TextRun { len: text.len(), style: CharStyle { font_family: "Inter".into(), font_size: 24.0, ..Default::default() } }],
         orientation: Orientation::Vertical,
         shape,
         transform: Affine::translate(250.0, 20.0),

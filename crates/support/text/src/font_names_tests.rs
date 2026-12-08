@@ -74,7 +74,7 @@ fn numeric_styles_shape_different_outlines_and_keep_psd_identity() {
             style: CharStyle {
                 font_family: "Numeric Test".into(),
                 font_style: style.into(),
-                size_pt: 32.0,
+                font_size: 32.0,
                 postscript_name: Some(format!("UnrelatedPS{style}")),
                 ..Default::default()
             },

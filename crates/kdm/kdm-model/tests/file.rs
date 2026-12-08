@@ -123,7 +123,7 @@ fn exhausted_document_ids_and_maximal_text_runs_roundtrip() {
             text: "ab".into(),
             runs: vec![
                 TextRun { len: 1, style: CharStyle::default() },
-                TextRun { len: usize::MAX, style: CharStyle { size_pt: 24.0, ..Default::default() } },
+                TextRun { len: usize::MAX, style: CharStyle { font_size: 24.0, ..Default::default() } },
             ],
             paragraphs: vec![
                 kition_photo_doc::text::ParagraphRun { len: 1, style: ParagraphStyle::default() },
@@ -139,7 +139,7 @@ fn exhausted_document_ids_and_maximal_text_runs_roundtrip() {
     let LayerContent::Text(text) = &loaded.layers.last().unwrap().content else { panic!("text layer must roundtrip") };
     assert_eq!(text.char_runs().iter().map(|r| r.len).sum::<usize>(), text.text.len());
     assert_eq!(text.char_runs()[1].len, 1);
-    assert_eq!(text.char_runs()[1].style.size_pt, 24.0);
+    assert_eq!(text.char_runs()[1].style.font_size, 24.0);
     assert_eq!(text.paragraph_runs().iter().map(|r| r.len).sum::<usize>(), text.text.len());
 }
 

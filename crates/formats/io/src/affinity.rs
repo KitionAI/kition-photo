@@ -448,13 +448,13 @@ impl Builder {
                 postscript_name: (!r.postscript.is_empty()).then(|| r.postscript.clone()),
                 weight: r.weight.clamp(100, 900) as u16,
                 italic: r.italic,
-                size_pt: (r.size * k * 72.0 / dpi) as f32,
+                font_size: (r.size * k * 72.0 / dpi) as f32,
                 color: match &r.fill {
                     ap::Paint::Solid(c) => color(*c),
                     _ => Color::BLACK,
                 },
                 tracking: (r.tracking * 1000.0) as f32,
-                leading_pt: r.leading.map(|l| (l * k * 72.0 / dpi) as f32),
+                leading: r.leading.map(|l| (l * k * 72.0 / dpi) as f32),
                 ..CharStyle::default()
             };
             text.push_str(&s);
@@ -469,7 +469,7 @@ impl Builder {
         let mut layer = TextLayer {
             text: text.clone(),
             font_family: runs.first().map(|r| r.style.font_family.clone()).unwrap_or_default(),
-            size_pt: runs.first().map_or(12.0, |r| r.style.size_pt),
+            font_size: runs.first().map_or(12.0, |r| r.style.font_size),
             color: runs.first().map_or(Color::BLACK, |r| r.style.color),
             transform,
             runs,

@@ -53,12 +53,12 @@ fn revised_poster_after_psd_reopen_keeps_identity_copy_and_measured_bounds() {
     session.edit("Poster layout", |doc, _| compose(doc, &args, SUBJECT, FREE)).unwrap();
     let doc = &session.active().unwrap().doc;
     let ids = (group(doc).id, child(doc, "title").id, child(doc, "subtitle").id, child(doc, "date").id);
-    let first_size = ty(doc, "title").size_pt;
+    let first_size = ty(doc, "title").font_size;
     let bytes = kition_photo_io::export(doc, "scene.psd", &Default::default()).unwrap().bytes;
     let mut back = kition_photo_io::import("scene.psd", &bytes).unwrap().document;
     compose(&mut back, &json!({"emphasis":1.3,"tagline":"等下一班列车"}), SUBJECT, FREE).unwrap();
     assert_eq!(ids, (group(&back).id, child(&back, "title").id, child(&back, "subtitle").id, child(&back, "date").id));
-    assert!(ty(&back, "title").size_pt >= first_size * 1.2);
+    assert!(ty(&back, "title").font_size >= first_size * 1.2);
     assert_eq!(ty(&back, "title").text, "月光来信");
     assert_eq!(ty(&back, "subtitle").text, "Letters after dark");
     assert_eq!(ty(&back, "tagline").text, "等下一班列车");
@@ -217,18 +217,18 @@ fn display_title_fills_safe_width_and_grows_with_supporting_copy() {
     let safe_width = safe_area(&doc).width() as f32;
     compose(&mut doc, &args, subject, free).unwrap();
     let title = ty(&doc, "title");
-    let first = title.size_pt;
+    let first = title.font_size;
     let width = title.cache.as_ref().unwrap().content_bounds().width() as f32 / safe_width;
     assert!((0.70..=0.85).contains(&width), "ink occupies {width:.3} of safe width");
     compose(&mut doc, &json!({"emphasis":1.25,"tagline":"潮汐为你而来"}), subject, free).unwrap();
     let title = ty(&doc, "title");
-    assert!(title.size_pt >= first * 1.20);
+    assert!(title.font_size >= first * 1.20);
     let mut engine = kition_photo_text::shared().lock().unwrap();
     assert_eq!(engine.layout(title, doc.resolution_dpi).lines.len(), 1);
     let mut previous = title;
     for key in ["subtitle", "date", "credits"] {
         let next = ty(&doc, key);
-        assert!(previous.size_pt > next.size_pt);
+        assert!(previous.font_size > next.font_size);
         assert!(previous.cache.as_ref().unwrap().content_bounds().y1 <= next.cache.as_ref().unwrap().content_bounds().y0);
         previous = next;
     }

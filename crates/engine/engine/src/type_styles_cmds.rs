@@ -91,11 +91,11 @@ fn perturbed_char() -> CharStyle {
         postscript_name: Some("\u{1}".into()),
         weight: 1,
         italic: true,
-        size_pt: -1.0,
+        font_size: -1.0,
         color: kition_photo_doc::Color::rgba(0.123, 0.456, 0.789, 0.5),
         tracking: -12345.0,
-        leading_pt: Some(-1.0),
-        baseline_shift_pt: -1.0,
+        leading: Some(-1.0),
+        baseline_shift: -1.0,
         horizontal_scale: -1.0,
         vertical_scale: -1.0,
         underline: true,
@@ -118,11 +118,11 @@ fn perturbed_para() -> ParagraphStyle {
     use kition_photo_doc::text::{TextAlign, TextDirection};
     ParagraphStyle {
         align: TextAlign::JustifyAll,
-        first_line_indent_pt: -1.0,
-        start_indent_pt: -1.0,
-        end_indent_pt: -1.0,
-        space_before_pt: -1.0,
-        space_after_pt: -1.0,
+        first_line_indent: -1.0,
+        start_indent: -1.0,
+        end_indent: -1.0,
+        space_before: -1.0,
+        space_after: -1.0,
         auto_leading: -1.0,
         direction: TextDirection::Rtl,
         hyphenate: true,
@@ -145,7 +145,7 @@ fn touched<T: serde::Serialize + Default + Clone>(perturbed: T, apply: impl Fn(&
 }
 
 /// Splits `attrs` into character and paragraph attribute sets. Keys may be model field names
-/// (`sizePt`, `align`: values as in `text.info`) or the Character/Paragraph panel keys of
+/// (`fontSize`, `align`: values as in `text.info`) or the Character/Paragraph panel keys of
 /// `text.setStyle` (`size`, `font`, `align`, …).
 fn parse_attrs(cmd: &str, v: &Value) -> Result<(StyleAttrs, StyleAttrs)> {
     let Some(obj) = v.as_object() else {
@@ -680,7 +680,7 @@ macro_rules! target_doc {
 }
 macro_rules! attrs_doc {
     () => {
-        r##""attrs":{model fields as in text.info ("sizePt":36,"fontFamily":"Inter","align":"center",…) or Character/Paragraph panel keys as in text.setStyle ("size":36,"font":"Inter","color":"#rrggbb","align":"center",…)}"##
+        r##""attrs":{model fields as in text.info ("fontSize":36,"fontFamily":"Inter","align":"center",…) or Character/Paragraph panel keys as in text.setStyle ("size":36,"font":"Inter","color":"#rrggbb","align":"center",…)}"##
     };
 }
 

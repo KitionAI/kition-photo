@@ -82,7 +82,7 @@ fn corpus_text_layers() {
             assert!(!t.runs.is_empty(), "{name}/{}: no style runs parsed", l.name);
             assert_eq!(t.runs.iter().map(|r| r.len).sum::<usize>().min(t.text.len()), t.text.len(), "{name}/{}: runs cover text", l.name);
             let st = &t.runs[0].style;
-            assert!(st.size_pt > 0.0 && st.postscript_name.is_some(), "{name}/{}: {st:?}", l.name);
+            assert!(st.font_size > 0.0 && st.postscript_name.is_some(), "{name}/{}: {st:?}", l.name);
             // Round trip of the model through our own TySh writer.
             let rebuilt = kition_photo_text::psd::build_tysh(t, doc.resolution_dpi, None);
             let mut back = kition_photo_text::psd::text_layer_from_tysh(&rebuilt, doc.resolution_dpi).unwrap();
@@ -114,7 +114,7 @@ fn corpus_text_layers() {
                 "{name:40} {:12} {:24} {:>6.1}pt {:?} ps={:?} ours={:?} iou={iou:.2} dy={dy:+.1} dx0={dx0:+.1} h×{dh:.2} {}",
                 l.name,
                 st.postscript_name.as_deref().unwrap_or(""),
-                st.size_pt,
+                st.font_size,
                 t.shape,
                 (ps_rect.x0, ps_rect.y0, ps_rect.width(), ps_rect.height()),
                 (our_rect.x0, our_rect.y0, our_rect.width(), our_rect.height()),
@@ -153,13 +153,13 @@ fn created_text_layer_roundtrips_through_psd() {
     use kition_photo_doc::{Document, Size, TextLayer};
     let mut doc = Document::new("t", Size::new(120, 80), ColorMode::Rgb, SampleType::U8);
     doc.resolution_dpi = 144.0;
-    let a = CharStyle { font_family: "Inter".into(), size_pt: 10.0, color: Color::rgb(0.2, 0.4, 0.6), ..Default::default() };
-    let b = CharStyle { faux_bold: true, underline: true, tracking: 50.0, leading_pt: Some(14.0), ..a.clone() };
+    let a = CharStyle { font_family: "Inter".into(), font_size: 10.0, color: Color::rgb(0.2, 0.4, 0.6), ..Default::default() };
+    let b = CharStyle { faux_bold: true, underline: true, tracking: 50.0, leading: Some(14.0), ..a.clone() };
     let mut t = TextLayer {
         text: "Größe\nzwei".into(),
         runs: vec![TextRun { len: 3, style: a }, TextRun { len: 9, style: b }],
         paragraphs: vec![
-            ParagraphRun { len: 7, style: ParagraphStyle { align: TextAlign::Center, space_after_pt: 3.0, ..Default::default() } },
+            ParagraphRun { len: 7, style: ParagraphStyle { align: TextAlign::Center, space_after: 3.0, ..Default::default() } },
             ParagraphRun { len: 5, style: ParagraphStyle { align: TextAlign::JustifyAll, ..Default::default() } },
         ],
         shape: TextShape::Box { x: 0.0, y: 0.0, width: 100.0, height: 60.0 },

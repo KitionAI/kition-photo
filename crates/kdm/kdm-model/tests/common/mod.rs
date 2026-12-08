@@ -117,7 +117,7 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
         LayerContent::Text(TextLayer {
             text: "Hello ✓ world".into(),
             font_family: "Inter".into(),
-            size_pt: 24.0,
+            font_size: 24.0,
             color: Color::rgb(0.2, 0.4, 0.6),
             transform: Affine::translate(10.5, 20.25),
             cache: Some(cache.clone()),

@@ -5,8 +5,8 @@ use kition_photo_geom::Affine;
 
 use crate::{TextEngine, fonts};
 
-fn point(text: &str, size_pt: f32) -> TextLayer {
-    TextLayer { text: text.into(), font_family: "Inter".into(), size_pt, ..Default::default() }
+fn point(text: &str, font_size: f32) -> TextLayer {
+    TextLayer { text: text.into(), font_family: "Inter".into(), font_size, ..Default::default() }
 }
 
 fn styled(text: &str, style: CharStyle) -> TextLayer {
@@ -78,10 +78,10 @@ fn metrics_are_stable_and_scale_with_dpi() {
 
 #[test]
 fn small_caps_are_synthesized_when_the_font_has_no_small_caps_feature() {
-    let style = CharStyle { font_family: "Inter".into(), size_pt: 40.0, caps: Caps::SmallCaps, ..Default::default() };
+    let style = CharStyle { font_family: "Inter".into(), font_size: 40.0, caps: Caps::SmallCaps, ..Default::default() };
     let mut engine = TextEngine::new();
     let small = engine.layout(&styled("aA", style), 72.0);
-    let upper = engine.layout(&styled("AA", CharStyle { font_family: "Inter".into(), size_pt: 40.0, ..Default::default() }), 72.0);
+    let upper = engine.layout(&styled("AA", CharStyle { font_family: "Inter".into(), font_size: 40.0, ..Default::default() }), 72.0);
     assert_eq!(small.glyphs.len(), 2);
     assert_eq!(small.glyphs[0].id, upper.glyphs[0].id, "lowercase uses the uppercase glyph");
     assert_eq!(small.glyphs[1].id, upper.glyphs[1].id, "uppercase remains uppercase");
@@ -98,11 +98,11 @@ fn auto_and_explicit_leading() {
     assert!((l.lines[1].baseline - 12.0).abs() < 1e-3, "auto leading = 1.2 × size");
     assert!((l.lines[2].baseline - 24.0).abs() < 1e-3);
     assert_eq!(&"one\ntwo\rthree"[l.lines[2].range.clone()], "three");
-    let t = styled("a\nb", CharStyle { size_pt: 10.0, leading_pt: Some(30.0), ..Default::default() });
+    let t = styled("a\nb", CharStyle { font_size: 10.0, leading: Some(30.0), ..Default::default() });
     let l = e.layout(&t, 144.0);
     assert!((l.lines[1].baseline - 60.0).abs() < 1e-3, "{}", l.lines[1].baseline);
     // Space before/after in points.
-    let t = with_para(point("a\nb", 10.0), ParagraphStyle { space_after_pt: 5.0, ..Default::default() });
+    let t = with_para(point("a\nb", 10.0), ParagraphStyle { space_after: 5.0, ..Default::default() });
     let l = e.layout(&t, 72.0);
     assert!((l.lines[1].baseline - 17.0).abs() < 1e-3, "{}", l.lines[1].baseline);
 }
@@ -275,7 +275,7 @@ const EXPECTED_INK_12: f64 = 44.4;
 #[test]
 fn styles_change_pixels() {
     let mut e = TextEngine::new();
-    let base = CharStyle { size_pt: 30.0, ..Default::default() };
+    let base = CharStyle { font_size: 30.0, ..Default::default() };
     let ink = |e: &mut TextEngine, s: CharStyle| {
         let (_, r) = e.render(&TextLayer { transform: Affine::translate(5.0, 40.0), ..styled("Hi", s) }, 72.0, PixelFormat::RGBA8);
         (alpha_sum(&r.surface, r.rect), r.rect)
@@ -287,7 +287,7 @@ fn styles_change_pixels() {
     assert!(under > plain && urect.y1 > prect.y1);
     let (_, irect) = ink(&mut e, CharStyle { faux_italic: true, ..base.clone() });
     assert!(irect.x1 > prect.x1, "slanted top extends right");
-    let (_, srect) = ink(&mut e, CharStyle { baseline_shift_pt: 10.0, ..base.clone() });
+    let (_, srect) = ink(&mut e, CharStyle { baseline_shift: 10.0, ..base.clone() });
     assert_eq!(srect.y0, prect.y0 - 10);
     let (_, hrect) = ink(&mut e, CharStyle { horizontal_scale: 2.0, ..base.clone() });
     assert!(hrect.width() as f32 > prect.width() as f32 * 1.7);
@@ -296,7 +296,7 @@ fn styles_change_pixels() {
 #[test]
 fn multicolor_runs() {
     let mut e = TextEngine::new();
-    let red = CharStyle { size_pt: 40.0, color: Color::rgb(1.0, 0.0, 0.0), ..Default::default() };
+    let red = CharStyle { font_size: 40.0, color: Color::rgb(1.0, 0.0, 0.0), ..Default::default() };
     let blue = CharStyle { color: Color::rgb(0.0, 0.0, 1.0), ..red.clone() };
     let t = TextLayer {
         text: "HH".into(),
@@ -348,7 +348,7 @@ fn empty_text_and_empty_lines() {
 fn forced_line_break_starts_a_line_in_the_same_paragraph() {
     let mut e = TextEngine::new();
     let text = "one\u{3}two";
-    let spaced = ParagraphStyle { space_before_pt: 5.0, space_after_pt: 5.0, ..Default::default() };
+    let spaced = ParagraphStyle { space_before: 5.0, space_after: 5.0, ..Default::default() };
     let l = e.layout(&with_para(point(text, 10.0), spaced.clone()), 72.0);
     assert_eq!(l.lines.len(), 2, "{:?}", l.lines);
     assert_eq!(text[l.lines[0].range.clone()].trim_end_matches('\u{3}'), "one");
@@ -416,21 +416,21 @@ fn dump_sample() {
         return;
     };
     let mut e = if std::env::var_os("KITION_PHOTO_TEXT_SYSTEM").is_some() { TextEngine::with_system_fonts() } else { TextEngine::new() };
-    let s = CharStyle { size_pt: 28.0, ..Default::default() };
+    let s = CharStyle { font_size: 28.0, ..Default::default() };
     let text = "Kition Photo Type\nBold faux, italic faux, underline\nשלום عربي mixed ✓\nJustified paragraph text wraps inside the box nicely and evenly across lines.";
     let runs = vec![
-        TextRun { len: 16, style: CharStyle { size_pt: 40.0, color: Color::rgb(0.1, 0.3, 0.9), caps: Caps::Normal, ..s.clone() } },
+        TextRun { len: 16, style: CharStyle { font_size: 40.0, color: Color::rgb(0.1, 0.3, 0.9), caps: Caps::Normal, ..s.clone() } },
         TextRun { len: 5, style: CharStyle { faux_bold: true, ..s.clone() } },
         TextRun { len: 13, style: CharStyle { faux_italic: true, color: Color::rgb(0.8, 0.1, 0.1), ..s.clone() } },
         TextRun { len: 11, style: CharStyle { underline: true, strikethrough: false, ..s.clone() } },
-        TextRun { len: 1000, style: CharStyle { size_pt: 20.0, tracking: 20.0, ..s.clone() } },
+        TextRun { len: 1000, style: CharStyle { font_size: 20.0, tracking: 20.0, ..s.clone() } },
     ];
     let t = TextLayer {
         text: text.into(),
         runs,
         paragraphs: vec![
             ParagraphRun { len: 45, style: ParagraphStyle { align: TextAlign::Left, ..Default::default() } },
-            ParagraphRun { len: 1000, style: ParagraphStyle { align: TextAlign::JustifyLeft, space_before_pt: 6.0, ..Default::default() } },
+            ParagraphRun { len: 1000, style: ParagraphStyle { align: TextAlign::JustifyLeft, space_before: 6.0, ..Default::default() } },
         ],
         shape: TextShape::Box { x: 0.0, y: 0.0, width: 560.0, height: 400.0 },
         transform: Affine::translate(20.0, 20.0),
@@ -473,7 +473,7 @@ fn variable_font_axes() {
     let ink = |e: &mut TextEngine, w: f32| {
         let s = CharStyle {
             font_family: fam.clone(),
-            size_pt: 40.0,
+            font_size: 40.0,
             variations: vec![kition_photo_doc::text::FontVariation { axis: "wght".into(), value: w }],
             ..Default::default()
         };
@@ -688,7 +688,7 @@ fn psd_text_fill_is_enabled_in_runs_and_new_default_styles() {
     let mut t = point("AB", 100.0);
     t.runs = vec![
         TextRun { len: 1, style: CharStyle { color: Color::rgb(0.2, 0.4, 0.6), ..Default::default() } },
-        TextRun { len: 1, style: CharStyle { faux_bold: true, size_pt: 100.0, ..Default::default() } },
+        TextRun { len: 1, style: CharStyle { faux_bold: true, font_size: 100.0, ..Default::default() } },
     ];
     for shape in [TextShape::Point, TextShape::Box { x: 0.0, y: 0.0, width: 300.0, height: 200.0 }] {
         t.shape = shape;
@@ -708,7 +708,7 @@ fn psd_text_fill_is_enabled_in_runs_and_new_default_styles() {
         assert_eq!(back.runs.len(), t.runs.len());
         for (actual, expected) in back.runs.iter().zip(&t.runs) {
             assert_eq!(actual.style.color, expected.style.color);
-            assert_eq!(actual.style.size_pt, expected.style.size_pt);
+            assert_eq!(actual.style.font_size, expected.style.font_size);
             assert_eq!(actual.style.faux_bold, expected.style.faux_bold);
         }
     }
@@ -784,7 +784,7 @@ fn psd_round_trips_antialias_opentype_and_warp() {
     use kition_photo_doc::text::{AntiAlias, TextWarp};
     let style = CharStyle {
         font_family: "Inter".into(),
-        size_pt: 20.0,
+        font_size: 20.0,
         features: vec![FontFeature { tag: "swsh".into(), value: 1 }, FontFeature { tag: "frac".into(), value: 1 }],
         discretionary_ligatures: true,
         ..Default::default()
@@ -813,7 +813,7 @@ fn psd_round_trips_antialias_opentype_and_warp() {
 fn legacy_tysh_point_origin_imports_and_round_trips_on_canvas() {
     use kition_photo_psd::descriptor::{Descriptor, Id, Value as D};
 
-    let source = styled("Name", CharStyle { font_family: "Inter".into(), size_pt: 120.0, ..Default::default() });
+    let source = styled("Name", CharStyle { font_family: "Inter".into(), font_size: 120.0, ..Default::default() });
     let mut tysh = crate::psd::parse_tysh(&crate::psd::build_tysh(&source, 72.0, None)).unwrap();
     tysh.transform = Affine { m: [4.1667, 0.0, 0.0, 4.1667, -32375.0, -32887.5] };
     let ink = [8050.0, 8160.0, 8220.0, 8300.0];
@@ -867,8 +867,8 @@ fn engine_data_template_without_engine_dict() {
 #[test]
 fn clusters_sit_on_rendered_glyphs() {
     let mut e = TextEngine::new();
-    let big = CharStyle { size_pt: 40.0, ..Default::default() };
-    let small = CharStyle { size_pt: 18.0, ..Default::default() };
+    let big = CharStyle { font_size: 40.0, ..Default::default() };
+    let small = CharStyle { font_size: 18.0, ..Default::default() };
     let mixed = TextLayer {
         text: "HOHOHO".into(),
         runs: vec![TextRun { len: 3, style: big.clone() }, TextRun { len: 3, style: small.clone() }],
@@ -922,7 +922,7 @@ fn runs_of(text: &str, styles: &[(usize, CharStyle)]) -> TextLayer {
 fn manual_kerning_moves_the_next_glyph() {
     use kition_photo_doc::text::Kerning;
     let mut e = TextEngine::new();
-    let s = CharStyle { size_pt: 100.0, ..Default::default() };
+    let s = CharStyle { font_size: 100.0, ..Default::default() };
     let plain = e.layout(&styled("HOH", s.clone()), 72.0);
     let kerned = e.layout(&runs_of("HOH", &[(1, CharStyle { kern: 100.0, ..s.clone() }), (2, s.clone())]), 72.0);
     let x = |l: &crate::TextLayout, i: usize| l.glyphs[i].x;
@@ -958,7 +958,7 @@ fn manual_kerning_moves_the_next_glyph() {
 fn optical_kerning_tightens_open_pairs() {
     use kition_photo_doc::text::Kerning;
     let mut e = TextEngine::new();
-    let s = CharStyle { size_pt: 100.0, ..Default::default() };
+    let s = CharStyle { font_size: 100.0, ..Default::default() };
     let gap = |e: &mut TextEngine, text: &str, k: Kerning| {
         let l = e.layout(&styled(text, CharStyle { kerning: k, ..s.clone() }), 72.0);
         l.glyphs[1].x - l.glyphs[0].x
@@ -988,7 +988,7 @@ fn optical_kerning_tightens_open_pairs() {
 fn kerning_modes_split_pairs() {
     use kition_photo_doc::text::Kerning;
     let mut e = TextEngine::new();
-    let s = CharStyle { size_pt: 100.0, ..Default::default() };
+    let s = CharStyle { font_size: 100.0, ..Default::default() };
     let off = CharStyle { kerning: Kerning::Off, ..s.clone() };
     let xs = |e: &mut TextEngine, t: &TextLayer| e.layout(t, 72.0).glyphs.iter().map(|g| g.x).collect::<Vec<_>>();
     let metric = xs(&mut e, &styled("AVAV", s.clone()));

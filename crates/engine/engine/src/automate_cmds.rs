@@ -507,9 +507,9 @@ fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
             })?;
             placed += 1;
             if caption {
-                let size_pt = font_pt;
+                let font_size = font_pt;
                 let baseline = y0 + box_h + caption_px * 0.72;
-                s.execute("text.add", json!({"x": x0 + cell_w / 2.0, "y": baseline, "text": label, "font": font, "size": size_pt, "align": "center", "color": [0.0, 0.0, 0.0], "name": label}))?;
+                s.execute("text.add", json!({"x": x0 + cell_w / 2.0, "y": baseline, "text": label, "font": font, "size": font_size, "align": "center", "color": [0.0, 0.0, 0.0], "name": label}))?;
             }
         }
         if flatten {

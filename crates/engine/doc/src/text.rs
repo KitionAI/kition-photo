@@ -59,14 +59,14 @@ pub struct CharStyle {
     /// CSS-style weight, 100–900.
     pub weight: u16,
     pub italic: bool,
-    pub size_pt: f32,
+    pub font_size: f32,
     pub color: Color,
     /// Letter spacing in 1/1000 em.
     pub tracking: f32,
     /// Baseline-to-baseline distance in points; `None` = auto (paragraph `auto_leading` × size).
-    pub leading_pt: Option<f32>,
+    pub leading: Option<f32>,
     /// Positive raises the text.
-    pub baseline_shift_pt: f32,
+    pub baseline_shift: f32,
     pub horizontal_scale: f32,
     pub vertical_scale: f32,
     pub underline: bool,
@@ -103,11 +103,11 @@ impl Default for CharStyle {
             postscript_name: None,
             weight: 400,
             italic: false,
-            size_pt: 12.0,
+            font_size: 12.0,
             color: Color::BLACK,
             tracking: 0.0,
-            leading_pt: None,
-            baseline_shift_pt: 0.0,
+            leading: None,
+            baseline_shift: 0.0,
             horizontal_scale: 1.0,
             vertical_scale: 1.0,
             underline: false,
@@ -170,11 +170,11 @@ pub enum TextDirection {
 #[serde(default)]
 pub struct ParagraphStyle {
     pub align: TextAlign,
-    pub first_line_indent_pt: f32,
-    pub start_indent_pt: f32,
-    pub end_indent_pt: f32,
-    pub space_before_pt: f32,
-    pub space_after_pt: f32,
+    pub first_line_indent: f32,
+    pub start_indent: f32,
+    pub end_indent: f32,
+    pub space_before: f32,
+    pub space_after: f32,
     /// Auto leading as a multiple of the font size (default 1.2).
     pub auto_leading: f32,
     pub direction: TextDirection,
@@ -188,11 +188,11 @@ impl Default for ParagraphStyle {
     fn default() -> Self {
         Self {
             align: TextAlign::Left,
-            first_line_indent_pt: 0.0,
-            start_indent_pt: 0.0,
-            end_indent_pt: 0.0,
-            space_before_pt: 0.0,
-            space_after_pt: 0.0,
+            first_line_indent: 0.0,
+            start_indent: 0.0,
+            end_indent: 0.0,
+            space_before: 0.0,
+            space_after: 0.0,
             auto_leading: 1.2,
             direction: TextDirection::Auto,
             hyphenate: false,
@@ -261,16 +261,16 @@ mod tests {
     use crate::TextLayer;
 
     fn run(len: usize, size: f32) -> TextRun {
-        TextRun { len, style: CharStyle { size_pt: size, ..Default::default() } }
+        TextRun { len, style: CharStyle { font_size: size, ..Default::default() } }
     }
 
     #[test]
     fn runs_are_normalized_to_the_text() {
-        let base = TextLayer { text: "héllo".into(), size_pt: 9.0, ..Default::default() };
+        let base = TextLayer { text: "héllo".into(), font_size: 9.0, ..Default::default() };
         // No runs: one run from the summary fields.
         let r = base.char_runs();
         assert_eq!(r.len(), 1);
-        assert_eq!((r[0].len, r[0].style.size_pt), (6, 9.0));
+        assert_eq!((r[0].len, r[0].style.font_size), (6, 9.0));
         // Too short: last run stretched. Split inside 'é' snaps to the char boundary.
         let t = TextLayer { runs: vec![run(2, 10.0), run(1, 20.0)], ..base.clone() };
         let r = t.char_runs();
@@ -279,10 +279,10 @@ mod tests {
         let t = TextLayer { runs: vec![run(0, 1.0), run(100, 10.0), run(5, 20.0)], ..base.clone() };
         let r = t.char_runs();
         assert_eq!(r.len(), 1);
-        assert_eq!((r[0].len, r[0].style.size_pt), (6, 10.0));
+        assert_eq!((r[0].len, r[0].style.font_size), (6, 10.0));
         // Empty text keeps the first run's style.
         let t = TextLayer { text: String::new(), runs: vec![run(0, 33.0)], ..base.clone() };
-        assert_eq!(t.char_runs()[0].style.size_pt, 33.0);
+        assert_eq!(t.char_runs()[0].style.font_size, 33.0);
         assert_eq!(t.paragraph_runs().len(), 1);
     }
 
@@ -290,11 +290,11 @@ mod tests {
     fn summary_follows_first_run() {
         let mut t = TextLayer {
             text: "ab".into(),
-            runs: vec![TextRun { len: 2, style: CharStyle { font_family: "X".into(), size_pt: 7.0, ..Default::default() } }],
+            runs: vec![TextRun { len: 2, style: CharStyle { font_family: "X".into(), font_size: 7.0, ..Default::default() } }],
             ..Default::default()
         };
         t.sync_summary();
-        assert_eq!((t.font_family.as_str(), t.size_pt), ("X", 7.0));
+        assert_eq!((t.font_family.as_str(), t.font_size), ("X", 7.0));
     }
 
     #[test]

@@ -40,7 +40,7 @@ fn chars(t: &TextLayer) -> Vec<(Kerning, f32)> {
 }
 
 fn layer(text: &str, runs: &[(usize, Kerning, f32)]) -> TextLayer {
-    let base = CharStyle { font_family: "Inter".into(), size_pt: 24.0, ..Default::default() };
+    let base = CharStyle { font_family: "Inter".into(), font_size: 24.0, ..Default::default() };
     let mut t = TextLayer {
         text: text.into(),
         runs: runs.iter().map(|&(len, kerning, kern)| TextRun { len, style: CharStyle { kerning, kern, ..base.clone() } }).collect(),

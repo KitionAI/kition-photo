@@ -245,7 +245,7 @@ impl Poster {
             // Leave fit tolerance for tight fields. A 1.25 revision must still grow at least 20%.
             settings.min_title_pt = same_title
                 .filter(|_| settings.emphasis > previous)
-                .map(|prior| prior.size_pt * (1.0 + (0.8 * (settings.emphasis / previous - 1.0)).min(0.2)));
+                .map(|prior| prior.font_size * (1.0 + (0.8 * (settings.emphasis / previous - 1.0)).min(0.2)));
         }
         Ok(Self { settings, copy })
     }
@@ -309,7 +309,7 @@ fn apply(doc: &mut Document, settings: &Settings, layout: &str, subject: Rect, m
     }
     let mut layers = Vec::new();
     for row in rows {
-        let size = row.text.size_pt;
+        let size = row.text.font_size;
         let layer = upsert(children, row.role, LayerContent::Text(row.text));
         layers.push(json!({"role":row.role.key,"layer":layer.id.0,"size":size,"bounds":row.ink}));
     }

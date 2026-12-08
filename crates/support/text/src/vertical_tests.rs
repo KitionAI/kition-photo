@@ -10,10 +10,10 @@ use kition_photo_geom::Affine;
 use crate::TextEngine;
 use crate::layout::{GlyphOrient, VClass, vertical_class};
 
-fn vertical(text: &str, family: &str, size_pt: f32) -> TextLayer {
+fn vertical(text: &str, family: &str, font_size: f32) -> TextLayer {
     TextLayer {
         text: text.into(),
-        runs: vec![TextRun { len: text.len(), style: CharStyle { font_family: family.into(), size_pt, ..Default::default() } }],
+        runs: vec![TextRun { len: text.len(), style: CharStyle { font_family: family.into(), font_size, ..Default::default() } }],
         orientation: Orientation::Vertical,
         ..Default::default()
     }
@@ -224,7 +224,10 @@ fn nearest_face_is_not_synthetically_emboldened() {
         assert!(!l.faces.is_empty());
         assert!(l.faces.iter().all(|f| !f.embolden), "{fam}");
         let bold = TextLayer {
-            runs: vec![TextRun { len: "縦".len(), style: CharStyle { font_family: fam.clone(), size_pt: 30.0, weight: 700, ..Default::default() } }],
+            runs: vec![TextRun {
+                len: "縦".len(),
+                style: CharStyle { font_family: fam.clone(), font_size: 30.0, weight: 700, ..Default::default() },
+            }],
             ..vertical("縦", &fam, 30.0)
         };
         // W6 serves the bold request: still no synthesis.

@@ -971,7 +971,7 @@ for (const tool of ['Type', 'VerticalType']) {
         const verify = async () => {
           const info = await e.run('text.info')
           expect(info).toMatchObject({ text: 'Keep this draft', orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
-          expect(info.runs[0].style.sizePt).toBe(route === 'direct' ? 48 : 30)
+          expect(info.runs[0].style.fontSize).toBe(route === 'direct' ? 48 : 30)
           return info
         }
         const text = await verify()
@@ -1039,7 +1039,7 @@ for (const tool of ['Type', 'VerticalType']) {
     await expect.poll(async () => (await texts()).length).toBe(2)
     expect(await e.run('text.info', { layer: originalId }), 'Editing options while text is pending must not mutate the older title').toEqual(original)
     const pendingId = (await texts()).find((item) => item.id !== originalId).id
-    const content = { text: 'Pending title', orientation: tool === 'Type' ? 'horizontal' : 'vertical', transform: [1, 0, 0, 1, 24, 50], runs: [{ style: { sizePt: 30 } }] }
+    const content = { text: 'Pending title', orientation: tool === 'Type' ? 'horizontal' : 'vertical', transform: [1, 0, 0, 1, 24, 50], runs: [{ style: { fontSize: 30 } }] }
     expect(await e.run('text.info', { layer: pendingId })).toMatchObject(content)
     // The option change must not add a hidden history step to the older layer.
     await e.menu('edit.undo')
@@ -1053,7 +1053,7 @@ for (const tool of ['Type', 'VerticalType']) {
     await field.press('Enter')
     await expect.poll(async () => (await texts()).length).toBe(3)
     const nextId = (await texts()).find((item) => item.id !== originalId && item.id !== pendingId).id
-    expect(await e.run('text.info', { layer: nextId })).toMatchObject({ text: 'Next title', runs: [{ style: { sizePt: 42 } }] })
+    expect(await e.run('text.info', { layer: nextId })).toMatchObject({ text: 'Next title', runs: [{ style: { fontSize: 42 } }] })
     const bytes = await e.saved()
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
     try {
@@ -1061,7 +1061,7 @@ for (const tool of ['Type', 'VerticalType']) {
       expect(infos).toHaveLength(3)
       expect(infos.find((item) => item.text === 'Existing title').runs).toEqual(original.runs)
       expect(infos.find((item) => item.text === 'Pending title')).toMatchObject(content)
-      expect(infos.find((item) => item.text === 'Next title')).toMatchObject({ runs: [{ style: { sizePt: 42 } }] })
+      expect(infos.find((item) => item.text === 'Next title')).toMatchObject({ runs: [{ style: { fontSize: 42 } }] })
     } finally { saved.free() }
     await e.reopen('Scenario.psd', bytes)
   })
@@ -1359,7 +1359,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await save.click()
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 1)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
-      const content = { text: 'Save from options', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 30 } }] }
+      const content = { text: 'Save from options', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 30 } }] }
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
         const texts = engineInspect(saved).layers.filter((item) => item.kind === 'Type')
@@ -1604,7 +1604,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect(field).toHaveCount(0)
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await texts()).length).toBe(1)
-      const content = { text: 'Preserve this text recovered', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 30 } }] }
+      const content = { text: 'Preserve this text recovered', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 30 } }] }
       expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject(content)
       await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
@@ -1643,7 +1643,7 @@ for (const tool of ['Type', 'VerticalType']) {
       const expected = text.trim() ? 1 : 0
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await texts()).length).toBe(expected)
-      const content = { text, transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 48 } }] }
+      const content = { text, transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 48 } }] }
       // Decode the first write: a later save/reopen must not conceal a commit/save ordering bug.
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
@@ -1751,7 +1751,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect(field).toHaveCount(0)
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'Type')
       await expect.poll(async () => (await texts()).length).toBe(1)
-      const checkText = async () => expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: 'Draft retained', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { sizePt: 48 } }] })
+      const checkText = async () => expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: 'Draft retained', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 48 } }] })
       await checkText()
       await e.undo()
       await expect.poll(async () => (await texts()).length).toBe(0)
@@ -1790,7 +1790,7 @@ for (const tool of ['Type', 'VerticalType']) {
         const titles = []
         for (const item of (await e.state()).layers.filter((item) => item.kind === 'Type')) {
           const info = await e.run('text.info', { layer: item.id })
-          titles.push({ text: info.text, transform: info.transform, size: info.runs[0].style.sizePt, orientation: info.orientation })
+          titles.push({ text: info.text, transform: info.transform, size: info.runs[0].style.fontSize, orientation: info.orientation })
         }
         return titles.sort((a, b) => a.text.localeCompare(b.text))
       }

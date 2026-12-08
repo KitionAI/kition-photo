@@ -82,7 +82,7 @@ fn every_part() -> Document {
             appearance: Some(CompAppearance { blend: BlendMode::Screen, opacity: 0.5, fill_opacity: 1.0, effects: Effects::default() }),
         }],
     });
-    let attrs = json!({"sizePt": 40.0, "underline": true}).as_object().cloned().unwrap();
+    let attrs = json!({"fontSize": 40.0, "underline": true}).as_object().cloned().unwrap();
     doc.text_styles.character.push(text_styles::CharacterStyleDef { id: 1, name: "Big".into(), attrs });
     doc.variables = Variables {
         defs: vec![VariableDef {
@@ -267,13 +267,13 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
     pixels.surface_mut().unwrap().write_pixel(3, 4, &[1.0, 0.0, 0.0, 1.0]);
     let tile = kition_photo_format::encode_tile(PixelFormat::RGBA8, pixels.surface_mut().unwrap().tile(TileCoord { tx: 0, ty: 0 }).unwrap());
 
-    let style = CharStyle { font_family: "Inter".into(), size_pt: 24.0, ..CharStyle::default() };
+    let style = CharStyle { font_family: "Inter".into(), font_size: 24.0, ..CharStyle::default() };
     let mut title = Layer::new(
         "Title",
         LayerContent::Text(TextLayer {
             text: "Hi".into(),
             font_family: "Inter".into(),
-            size_pt: 24.0,
+            font_size: 24.0,
             color: Color::BLACK,
             transform: Affine::translate(10.0, 20.0),
             cache: None,
@@ -329,7 +329,7 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
         "data".into(),
         json!({
             "fontFamily": "Inter",
-            "sizePt": 24.0,
+            "fontSize": 24.0,
             "color": {"rgb": "#000000"},
             "transform": {"m": [1.0, 0.0, 0.0, 1.0, 10.0, 20.0]},
             "shape": {"kind": "point"},
@@ -354,10 +354,10 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
                         "fontStyle": "",
                         "weight": 400,
                         "italic": false,
-                        "sizePt": 24.0,
+                        "fontSize": 24.0,
                         "color": {"rgb": "#000000"},
                         "tracking": 0.0,
-                        "baselineShiftPt": 0.0,
+                        "baselineShift": 0.0,
                         "horizontalScale": 1.0,
                         "verticalScale": 1.0,
                         "underline": false,
@@ -374,11 +374,11 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
                     },
                     "paragraph": {
                         "align": "left",
-                        "firstLineIndentPt": 0.0,
-                        "startIndentPt": 0.0,
-                        "endIndentPt": 0.0,
-                        "spaceBeforePt": 0.0,
-                        "spaceAfterPt": 0.0,
+                        "firstLineIndent": 0.0,
+                        "startIndent": 0.0,
+                        "endIndent": 0.0,
+                        "spaceBefore": 0.0,
+                        "spaceAfter": 0.0,
                         "autoLeading": 1.2,
                         "direction": "auto",
                         "hyphenate": false
@@ -420,19 +420,19 @@ fn automatic_over_a_style() -> Document {
     use kition_photo_doc::text_styles::{CharacterStyleDef, ParagraphStyleDef};
     let mut doc = common::rich_doc(ColorMode::Rgb, SampleType::U8);
     let set = |value: Value| value.as_object().unwrap().clone();
-    doc.text_styles.character.push(CharacterStyleDef { id: 1, name: "Fixed".into(), attrs: set(json!({"leadingPt": 30, "sizePt": 18})) });
+    doc.text_styles.character.push(CharacterStyleDef { id: 1, name: "Fixed".into(), attrs: set(json!({"leading": 30, "fontSize": 18})) });
     doc.text_styles.paragraph.push(ParagraphStyleDef {
         id: 1,
         name: "Loose".into(),
         para_attrs: Default::default(),
-        char_attrs: set(json!({"leadingPt": {"kind": "auto"}, "language": {"kind": "auto"}})),
+        char_attrs: set(json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}})),
     });
     let text = doc.layers.iter_mut().find_map(|layer| match &mut layer.content {
         LayerContent::Text(text) => Some(text),
         _ => None,
     });
     let run = &mut text.unwrap().runs[1].style;
-    *run = CharStyle { size_pt: 18.0, leading_pt: None, style_sheet: Some(1), ..run.clone() };
+    *run = CharStyle { font_size: 18.0, leading: None, style_sheet: Some(1), ..run.clone() };
     doc
 }
 
@@ -451,10 +451,10 @@ fn second_run_overrides(doc: &Document) -> kition_photo_doc::text_styles::StyleA
 #[test]
 fn a_member_made_automatic_over_its_style_round_trips_through_the_replica_and_the_file() {
     let doc = automatic_over_a_style();
-    assert_eq!(second_run_overrides(&doc), json!({"leadingPt": {"kind": "auto"}}).as_object().unwrap().clone());
+    assert_eq!(second_run_overrides(&doc), json!({"leading": {"kind": "auto"}}).as_object().unwrap().clone());
     let content = content_of(&doc);
     let styles = &content["objects"]["image"]["docState"]["textStyles"];
-    assert_eq!(styles["paragraph"][0]["charAttrs"], json!({"leadingPt": {"kind": "auto"}, "language": {"kind": "auto"}}), "{styles}");
+    assert_eq!(styles["paragraph"][0]["charAttrs"], json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}}), "{styles}");
 
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
@@ -633,8 +633,8 @@ fn every_feature() -> Document {
         postscript_name: Some("Inter-Bold".into()),
         weight: 700,
         italic: true,
-        size_pt: 18.0,
-        leading_pt: Some(22.0),
+        font_size: 18.0,
+        leading: Some(22.0),
         kerning: Kerning::Optical,
         caps: Caps::SmallCaps,
         features: vec![FontFeature { tag: "ss01".into(), value: 1 }],
@@ -649,7 +649,7 @@ fn every_feature() -> Document {
         LayerContent::Text(TextLayer {
             text: "Styled".into(),
             font_family: "Inter".into(),
-            size_pt: 18.0,
+            font_size: 18.0,
             color: Color::BLACK,
             transform: Affine::translate(4.0, 8.0),
             cache: None,
@@ -666,10 +666,10 @@ fn every_feature() -> Document {
     doc.text_styles.paragraph.push(ParagraphStyleDef {
         id: 1,
         name: "Loose".into(),
-        para_attrs: set(json!({"align": "center", "spaceAfterPt": 6})),
-        char_attrs: set(json!({"leadingPt": {"kind": "auto"}, "language": {"kind": "auto"}, "postscriptName": {"kind": "auto"}, "sizePt": 12})),
+        para_attrs: set(json!({"align": "center", "spaceAfter": 6})),
+        char_attrs: set(json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}, "postscriptName": {"kind": "auto"}, "fontSize": 12})),
     });
-    doc.text_styles.basic.char_attrs = set(json!({"fontFamily": "Inter", "leadingPt": 14, "language": "en"}));
+    doc.text_styles.basic.char_attrs = set(json!({"fontFamily": "Inter", "leading": 14, "language": "en"}));
     doc.text_styles.psd_raw = Some(json!({"styleSheets": [{"name": "Normal"}]}));
 
     // A video layer from a file, a white artboard.

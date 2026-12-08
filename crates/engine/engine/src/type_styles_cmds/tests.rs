@@ -31,13 +31,13 @@ fn character_style_lifecycle() {
     assert_eq!(r["name"], "Character Style 1");
     let l = s.execute("text.characterStyle.list", json!({})).unwrap();
     assert_eq!(l["styles"][0]["name"], "None");
-    assert_eq!(l["styles"][1]["attrs"], json!({"sizePt": 30, "underline": true}));
+    assert_eq!(l["styles"][1]["attrs"], json!({"fontSize": 30, "underline": true}));
 
     // Apply to "world": its runs take the style; "Hello " keeps None.
     s.execute("text.characterStyle.apply", json!({"id": cs, "layer": id, "range": [6, 11]})).unwrap();
     let t = layer(&s, id);
     let w = run_at(&t, 7);
-    assert_eq!((w.size_pt, w.underline, w.style_sheet), (30.0, true, Some(cs as u32)));
+    assert_eq!((w.font_size, w.underline, w.style_sheet), (30.0, true, Some(cs as u32)));
     assert_eq!(run_at(&t, 0).style_sheet, None);
     let cur = s.execute("text.characterStyle.list", json!({"layer": id, "range": [6, 11]})).unwrap()["current"].clone();
     assert_eq!((cur["character"].as_u64(), cur["characterOverride"].as_bool()), (Some(cs), Some(false)));
@@ -46,11 +46,11 @@ fn character_style_lifecycle() {
     s.execute("text.setStyle", json!({"layer": id, "range": [6, 8], "italic": true})).unwrap();
     let cur = s.execute("text.characterStyle.list", json!({"layer": id, "range": [6, 8]})).unwrap()["current"].clone();
     assert_eq!(cur["characterOverride"], true);
-    s.execute("text.characterStyle.set", json!({"id": cs, "attrs": {"sizePt": 40.0}})).unwrap();
+    s.execute("text.characterStyle.set", json!({"id": cs, "attrs": {"fontSize": 40.0}})).unwrap();
     let t = layer(&s, id);
-    assert_eq!((run_at(&t, 6).size_pt, run_at(&t, 6).italic), (40.0, true));
-    assert_eq!((run_at(&t, 9).size_pt, run_at(&t, 9).italic), (40.0, false));
-    assert_eq!(run_at(&t, 0).size_pt, 12.0);
+    assert_eq!((run_at(&t, 6).font_size, run_at(&t, 6).italic), (40.0, true));
+    assert_eq!((run_at(&t, 9).font_size, run_at(&t, 9).italic), (40.0, false));
+    assert_eq!(run_at(&t, 0).font_size, 12.0);
 
     // Clear Override drops the italic but keeps the style.
     s.execute("text.characterStyle.clearOverride", json!({"layer": id, "range": [6, 11]})).unwrap();
@@ -64,7 +64,7 @@ fn character_style_lifecycle() {
     assert_eq!(d["name"], "Emphasis copy");
     s.execute("text.characterStyle.delete", json!({"id": cs})).unwrap();
     let t = layer(&s, id);
-    assert_eq!((run_at(&t, 7).size_pt, run_at(&t, 7).style_sheet), (40.0, None));
+    assert_eq!((run_at(&t, 7).font_size, run_at(&t, 7).style_sheet), (40.0, None));
     let l = s.execute("text.characterStyle.list", json!({})).unwrap();
     assert_eq!(l["styles"].as_array().unwrap().len(), 2);
 
@@ -80,14 +80,14 @@ fn new_style_from_selection_and_redefine() {
     let r = s.execute("text.characterStyle.new", json!({"layer": id, "apply": true})).unwrap();
     let cs = r["id"].as_u64().unwrap() as u32;
     let st = s.active().unwrap().doc.text_styles.char_style(cs).unwrap().clone();
-    assert_eq!(st.attrs.get("sizePt"), Some(&json!(48)));
+    assert_eq!(st.attrs.get("fontSize"), Some(&json!(48)));
     assert_eq!(run_at(&layer(&s, id), 0).style_sheet, Some(cs));
     // Change the text, then redefine the style from it: no override remains.
     s.execute("text.setStyle", json!({"layer": id, "size": 60})).unwrap();
     s.execute("text.characterStyle.redefine", json!({"layer": id})).unwrap();
     let cur = s.execute("text.characterStyle.list", json!({"layer": id})).unwrap()["current"].clone();
     assert_eq!((cur["character"].as_u64(), cur["characterOverride"].as_bool()), (Some(u64::from(cs)), Some(false)));
-    assert_eq!(s.active().unwrap().doc.text_styles.char_style(cs).unwrap().attrs.get("sizePt"), Some(&json!(60)));
+    assert_eq!(s.active().unwrap().doc.text_styles.char_style(cs).unwrap().attrs.get("fontSize"), Some(&json!(60)));
 }
 
 #[test]
@@ -107,20 +107,20 @@ fn paragraph_styles_and_basic_paragraph() {
     assert_eq!(p[0].style.align, kition_photo_doc::text::TextAlign::Center);
     assert_eq!(p.last().unwrap().style.style_sheet, None);
     // The first paragraph's characters are on the style's basis.
-    assert_eq!((run_at(&t, 0).size_pt, run_at(&t, 0).weight), (24.0, 700));
-    assert_eq!(run_at(&t, 5).size_pt, 12.0);
+    assert_eq!((run_at(&t, 0).font_size, run_at(&t, 0).weight), (24.0, 700));
+    assert_eq!(run_at(&t, 5).font_size, 12.0);
     // Redefining Basic Paragraph moves the second paragraph only.
     s.execute("text.paragraphStyle.set", json!({"id": 0, "attrs": {"spaceBefore": 6}})).unwrap();
     let t = layer(&s, id);
     let p = t.paragraph_runs();
-    assert_eq!(p.last().unwrap().style.space_before_pt, 6.0);
-    assert_eq!(p[0].style.space_before_pt, 6.0, "Head inherits Basic Paragraph for unset attributes");
+    assert_eq!(p.last().unwrap().style.space_before, 6.0);
+    assert_eq!(p[0].style.space_before, 6.0, "Head inherits Basic Paragraph for unset attributes");
     // Basic Paragraph can't be deleted or renamed; bad ids and attributes are rejected.
     assert!(s.execute("text.paragraphStyle.delete", json!({"id": 0})).is_err());
     assert!(s.execute("text.paragraphStyle.rename", json!({"id": 0, "name": "x"})).is_err());
     assert!(s.execute("text.characterStyle.apply", json!({"id": 99})).is_err());
     assert!(s.execute("text.characterStyle.new", json!({"attrs": {"bogus": 1}})).is_err());
-    assert!(s.execute("text.characterStyle.new", json!({"attrs": {"sizePt": "big"}})).is_err());
+    assert!(s.execute("text.characterStyle.new", json!({"attrs": {"fontSize": "big"}})).is_err());
     // Delete keeps the look.
     s.execute("text.paragraphStyle.delete", json!({"id": ps})).unwrap();
     let t = layer(&s, id);

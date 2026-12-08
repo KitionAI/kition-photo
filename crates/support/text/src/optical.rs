@@ -162,11 +162,11 @@ pub fn pair_features(l: &Profile, r: &Profile) -> Option<(f32, f32)> {
 
 /// Optical kerning is looser at small sizes: pairs open by about 11 × ln(95 / size) thousandths
 /// of an em below 95 pt, flat below 15 pt.
-pub fn size_adjust(size_pt: f32) -> f32 {
-    if !size_pt.is_finite() || size_pt <= 0.0 {
+pub fn size_adjust(font_size: f32) -> f32 {
+    if !font_size.is_finite() || font_size <= 0.0 {
         return 0.0;
     }
-    11.0 * (95.0 / size_pt.clamp(15.0, 95.0)).ln()
+    11.0 * (95.0 / font_size.clamp(15.0, 95.0)).ln()
 }
 
 /// Optical kerning (1/1000 em) of a pair with features `f`, for a font whose "oo" pair has

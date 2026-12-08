@@ -74,7 +74,7 @@ export type TypeInfo = {
   transform: number[]
   orientation: string
   shape: unknown
-  runs: { start: number; end: number; style: { sizePt: number; leadingPt?: number } }[]
+  runs: { start: number; end: number; style: { fontSize: number; leading?: number } }[]
   paragraphs: { start: number; end: number; style: { autoLeading?: number } }[]
   pxPerPt?: number
 }
@@ -587,8 +587,8 @@ export class TypeSession {
     if (lines.length >= 2) return lines[lines.length - 1].baseline - lines[lines.length - 2].baseline
     const run = s.info.runs[s.info.runs.length - 1]?.style
     const auto = s.info.paragraphs[s.info.paragraphs.length - 1]?.style.autoLeading ?? AUTO_LEADING
-    const size = run?.sizePt ?? 12
-    return (run?.leadingPt ?? size * auto) * (s.info.pxPerPt ?? 1)
+    const size = run?.fontSize ?? 12
+    return (run?.leading ?? size * auto) * (s.info.pxPerPt ?? 1)
   }
 
   /** Recomputes what the canvas draws from the engine's caret and lines. */
@@ -609,7 +609,7 @@ export class TypeSession {
       const seg = segments.get(index)
       return seg ? docToLine(m, vertical, seg[0].x, seg[0].y).x : 0
     }
-    const size = (s.info.runs[0]?.style.sizePt ?? 12) * (s.info.pxPerPt ?? 1)
+    const size = (s.info.runs[0]?.style.fontSize ?? 12) * (s.info.pxPerPt ?? 1)
     const selection = rangeQuads(s.text, s.info.lines, [a, b], caretX, m, vertical, size * 0.3)
     const composition = s.composing ? rangeQuads(s.text, s.info.lines, [s.composing.start, s.composing.start + s.composing.length], caretX, m, vertical, 0) : []
     let caret: readonly [Point, Point] | null = a === b ? (segments.get(a) ?? null) : null

@@ -459,7 +459,7 @@ impl Fill {
 pub struct TextLayer {
     pub text: String,
     pub font_family: String,
-    pub size_pt: f32,
+    pub font_size: f32,
     pub color: Color,
     pub transform: Affine,
     /// Rasterized appearance (from PSD or our text engine).
@@ -467,7 +467,7 @@ pub struct TextLayer {
     /// Data of the PSD `TySh` block. On export it replaces the `TySh` entry in
     /// [`Layer::psd_blocks`] (the text engine updates this field when it edits text).
     pub psd_raw: Option<Arc<Vec<u8>>>,
-    /// Character style runs (see [`text`]). Empty = one run built from `font_family`, `size_pt`
+    /// Character style runs (see [`text`]). Empty = one run built from `font_family`, `font_size`
     /// and `color`, which otherwise mirror the first run (summary for simple UIs).
     pub runs: Vec<text::TextRun>,
     /// Paragraph style runs. Empty = default paragraph style.
@@ -485,7 +485,7 @@ impl Default for TextLayer {
         Self {
             text: String::new(),
             font_family: String::new(),
-            size_pt: 12.0,
+            font_size: 12.0,
             color: Color::BLACK,
             transform: Affine::IDENTITY,
             cache: None,
@@ -503,7 +503,7 @@ impl Default for TextLayer {
 impl TextLayer {
     /// Character runs covering exactly `text.len()` bytes, each on a char boundary.
     pub fn char_runs(&self) -> Vec<text::TextRun> {
-        let base = text::CharStyle { font_family: self.font_family.clone(), size_pt: self.size_pt, color: self.color, ..Default::default() };
+        let base = text::CharStyle { font_family: self.font_family.clone(), font_size: self.font_size, color: self.color, ..Default::default() };
         normalize_runs(&self.text, self.runs.iter().map(|r| (r.len, r.style.clone())).collect(), base)
             .into_iter()
             .map(|(len, style)| text::TextRun { len, style })
@@ -520,7 +520,7 @@ impl TextLayer {
     pub fn sync_summary(&mut self) {
         if let Some(r) = self.runs.first() {
             self.font_family = r.style.font_family.clone();
-            self.size_pt = r.style.size_pt;
+            self.font_size = r.style.font_size;
             self.color = r.style.color;
         }
     }
@@ -1377,7 +1377,7 @@ mod tests {
             text: "ab".into(),
             runs: vec![
                 text::TextRun { len: 1, style: text::CharStyle::default() },
-                text::TextRun { len: usize::MAX, style: text::CharStyle { size_pt: 24.0, ..Default::default() } },
+                text::TextRun { len: usize::MAX, style: text::CharStyle { font_size: 24.0, ..Default::default() } },
             ],
             paragraphs: vec![
                 text::ParagraphRun { len: 1, style: text::ParagraphStyle::default() },
@@ -1390,7 +1390,7 @@ mod tests {
         assert_eq!(chars.iter().map(|r| r.len).sum::<usize>(), t.text.len());
         assert_eq!(chars.len(), 2);
         assert_eq!(chars[1].len, 1);
-        assert_eq!(chars[1].style.size_pt, 24.0);
+        assert_eq!(chars[1].style.font_size, 24.0);
 
         let paragraphs = t.paragraph_runs();
         assert_eq!(paragraphs.iter().map(|r| r.len).sum::<usize>(), t.text.len());

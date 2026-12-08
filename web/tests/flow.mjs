@@ -488,7 +488,7 @@ try {
   await setNumber('fontSize', 30)
   const resized = await until(async () => {
     const info = await typeInfo(textLayer.id)
-    return Math.abs(info.runs[0].style.sizePt - 30) < 0.01
+    return Math.abs(info.runs[0].style.fontSize - 30) < 0.01
   }, 40)
   step('the Type bar shows and changes the selected type layer', shownSize === '48.0' && resized, `shown ${shownSize}`)
 
@@ -519,8 +519,8 @@ try {
   await kit.getByTestId('photo-option-commit').click()
   await until(async () => (await details()).layers.some((layer) => layer.name === 'AB'))
   const typedLayer = (await details()).layers.find((layer) => layer.name === 'AB')
-  const oldSize = (await typeInfo(textLayer.id)).runs[0].style.sizePt
-  const newSize = typedLayer ? (await typeInfo(typedLayer.id)).runs[0].style.sizePt : null
+  const oldSize = (await typeInfo(textLayer.id)).runs[0].style.fontSize
+  const newSize = typedLayer ? (await typeInfo(typedLayer.id)).runs[0].style.fontSize : null
   step('while text is typed the Type bar changes it, not the selected type layer', stillTyping && oldSize === 30 && newSize === 24, JSON.stringify({ stillTyping, oldSize, newSize }))
 
   await kit.getByTestId('photo-tool-Brush').click()
@@ -790,8 +790,8 @@ try {
   await sizeField.waitFor()
   await sizeField.fill('30')
   await sizeField.press('Enter')
-  const sized = await until(async () => Math.abs((await typeInfo(typeLayer.id)).runs[0].style.sizePt - 30) < 0.05, 40)
-  step("Properties sets a type layer's size", sized, String((await typeInfo(typeLayer.id)).runs[0].style.sizePt))
+  const sized = await until(async () => Math.abs((await typeInfo(typeLayer.id)).runs[0].style.fontSize - 30) < 0.05, 40)
+  step("Properties sets a type layer's size", sized, String((await typeInfo(typeLayer.id)).runs[0].style.fontSize))
   // Upstream's type screenshot: with the Color group hidden, Character shows under X, Y, W, H, Opacity, and Fill, unscrolled.
   const colorShown = (await count('photo-dock-area-tab-color')) === 1
   const toggleColor = async () => {
@@ -1005,7 +1005,7 @@ try {
   }
   const typeScale = await scaleOf()
   await setTypeField('character-size', 36)
-  const characterSized = await until(async () => Math.abs((await styleOf()).sizePt * typeScale - 36) < 0.05, 40)
+  const characterSized = await until(async () => Math.abs((await styleOf()).fontSize * typeScale - 36) < 0.05, 40)
   await setTypeField('character-tracking', 50)
   const tracked = await until(async () => (await styleOf()).tracking === 50, 40)
   await kit.getByTestId('photo-character-fauxBold').click()
@@ -1013,7 +1013,7 @@ try {
   await kit.getByTestId('photo-character-kerning-input').fill('optical')
   await kit.getByTestId('photo-character-kerning-input').press('Enter')
   const kerned = await until(async () => (await styleOf()).kerning === 'optical', 40)
-  step('Character sets size, tracking, kerning, and Faux Bold on a type layer', characterSized && tracked && bolded && kerned, JSON.stringify(await styleOf(), ['sizePt', 'tracking', 'fauxBold', 'kerning']))
+  step('Character sets size, tracking, kerning, and Faux Bold on a type layer', characterSized && tracked && bolded && kerned, JSON.stringify(await styleOf(), ['fontSize', 'tracking', 'fauxBold', 'kerning']))
   await tab('paragraph').click()
   await kit.getByTestId('photo-paragraph').waitFor()
   await checkIds()
@@ -1021,7 +1021,7 @@ try {
   await setTypeField('paragraph-spaceAfter', 6)
   const paragraphed = await until(async () => {
     const style = (await typeInfo(styledLayer.id)).paragraphs[0].style
-    return style.align === 'Center' && style.spaceAfterPt === 6
+    return style.align === 'Center' && style.spaceAfter === 6
   }, 40)
   step('Paragraph sets alignment and space after on a type layer', paragraphed, JSON.stringify((await typeInfo(styledLayer.id)).paragraphs[0].style))
   // Without a type layer, upstream's hint shows: the Type tool's own options (font, style, size,
@@ -1051,7 +1051,7 @@ try {
   await until(async () => (await details()).layers.some((layer) => layer.name === 'NT'))
   const newType = (await details()).layers.find((layer) => layer.name === 'NT')
   const newStyle = newType ? (await typeInfo(newType.id)).runs[0].style : null
-  step('new type takes the tool’s size and the saved default type styles for the rest', newStyle?.tracking === 50 && newStyle?.fauxBold === true && Math.abs(newStyle?.sizePt - 30) < 0.05, JSON.stringify(newStyle, ['sizePt', 'tracking', 'fauxBold']))
+  step('new type takes the tool’s size and the saved default type styles for the rest', newStyle?.tracking === 50 && newStyle?.fauxBold === true && Math.abs(newStyle?.fontSize - 30) < 0.05, JSON.stringify(newStyle, ['fontSize', 'tracking', 'fauxBold']))
   await kit.getByTestId('photo-tool-Brush').click()
   await kit.getByTestId('photo-menu-Window').click()
   await kit.getByTestId('photo-control-window.panel.character').click()

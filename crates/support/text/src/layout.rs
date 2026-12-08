@@ -529,7 +529,7 @@ impl Layouter {
                         ptext.push_str(&up);
                         if caps == Caps::SmallCaps && ch.is_lowercase() {
                             let end = ptext.len();
-                            synthetic_small_caps.push((end - up.len()..end, style.size_pt * k * SYNTHETIC_SMALL_CAPS_SCALE));
+                            synthetic_small_caps.push((end - up.len()..end, style.font_size * k * SYNTHETIC_SMALL_CAPS_SCALE));
                         }
                         continue;
                     }
@@ -537,7 +537,7 @@ impl Layouter {
                 ptext.push(ch);
             }
             let first_style = &out.styles[style_at(prange.start)];
-            let first_px = first_style.size_pt * k;
+            let first_px = first_style.font_size * k;
             // Scripts the loaded fonts may lack (Arabic, Japanese, …): a host serving a font for them
             // fetches it (`served`); it joins the fallback stack once it arrives.
             crate::served::request_for_text(&ptext);
@@ -597,10 +597,10 @@ impl Layouter {
                 }
                 b.build(&ptext)
             };
-            let indent_start = ps.start_indent_pt * k;
-            let indent_end = ps.end_indent_pt * k;
-            if ps.first_line_indent_pt != 0.0 {
-                layout.set_text_indent(ps.first_line_indent_pt * k, IndentOptions::default());
+            let indent_start = ps.start_indent * k;
+            let indent_end = ps.end_indent * k;
+            if ps.first_line_indent != 0.0 {
+                layout.set_text_indent(ps.first_line_indent * k, IndentOptions::default());
             }
             // Box extent along the lines: width, or height for vertical type (columns).
             let (line_origin, line_len) = if vertical { (box_rect.1, box_rect.3) } else { (box_rect.0, box_rect.2) };
@@ -623,7 +623,7 @@ impl Layouter {
 
             // Stack lines.
             if prev_baseline.is_some() {
-                pending_space += ps.space_before_pt * k;
+                pending_space += ps.space_before * k;
             }
             let nlines = layout.len();
             for (li, line) in layout.lines().enumerate() {
@@ -634,12 +634,12 @@ impl Layouter {
                     if let PositionedLayoutItem::GlyphRun(gr) = item {
                         let st = &out.styles[gr.style().brush.0 as usize];
                         let px = gr.run().font_size();
-                        leading = leading.max(st.leading_pt.map_or(ps.auto_leading * px, |l| l * k));
+                        leading = leading.max(st.leading.map_or(ps.auto_leading * px, |l| l * k));
                     }
                 }
                 if leading == 0.0 {
                     let st = &out.styles[style_at(prange.start)];
-                    leading = st.leading_pt.map_or(ps.auto_leading * st.size_pt * k, |l| l * k);
+                    leading = st.leading.map_or(ps.auto_leading * st.font_size * k, |l| l * k);
                 }
                 // Vertical type: half the column width (the largest em on the column).
                 let col_half = line
@@ -746,7 +746,7 @@ impl Layouter {
                         let coords: Vec<skrifa::instance::NormalizedCoord> =
                             a.coords.iter().map(|&c| skrifa::instance::NormalizedCoord::from_bits(c)).collect();
                         if let Some(k) = self.optical.pair(a.font.data.id(), a.font.data.as_ref(), a.font.index, &coords, l, r) {
-                            units += k + crate::optical::size_adjust(st.size_pt);
+                            units += k + crate::optical::size_adjust(st.font_size);
                         }
                     }
                     kern_px[j] = units / 1000.0 * a.size;
@@ -908,7 +908,7 @@ impl Layouter {
                         }
                     }
                     let run_x1 = dx + gr.offset() + gr.advance() + extra;
-                    let shift = st.baseline_shift_pt * k;
+                    let shift = st.baseline_shift * k;
                     if vertical {
                         // Underline to the right of the column, strikethrough through its centre
                         // (stored directly in text space).
@@ -983,7 +983,7 @@ impl Layouter {
                     paragraph: pi,
                 });
             }
-            pending_space += ps.space_after_pt * k;
+            pending_space += ps.space_after * k;
         }
         out
     }
@@ -1214,7 +1214,7 @@ fn feature_list(st: &CharStyle, small_caps: SmallCapsMode) -> Vec<String> {
 }
 
 fn style_props(st: &CharStyle, k: f32, fallback: &[String], idx: u32, small_caps: SmallCapsMode) -> Vec<StyleProperty<'static, RunBrush>> {
-    let px = (st.size_pt * k).max(0.01);
+    let px = (st.font_size * k).max(0.01);
     let mut fam: Vec<String> = Vec::new();
     if !st.font_family.is_empty() {
         fam.push(quote(&st.font_family));

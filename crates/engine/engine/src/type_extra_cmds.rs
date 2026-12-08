@@ -145,9 +145,9 @@ fn set_orientation(s: &mut Session, p: &Value, o: Orientation) -> Result<Value> 
 fn to_paragraph(s: &mut Session, p: &Value) -> Result<Value> {
     let r = with_text(s, p, "Convert to Paragraph Text", |t, doc| {
         let l = layout(doc, t);
-        let size_px = t.char_runs().iter().map(|r| r.style.size_pt).fold(t.size_pt, f32::max) * doc.resolution_dpi / 72.0;
+        let size_px = t.char_runs().iter().map(|r| r.style.font_size).fold(t.font_size, f32::max) * doc.resolution_dpi / 72.0;
         let ps = t.paragraph_runs().first().map(|p| p.style.clone()).unwrap_or_default();
-        let indents = (ps.start_indent_pt + ps.end_indent_pt).max(0.0) * doc.resolution_dpi / 72.0;
+        let indents = (ps.start_indent + ps.end_indent).max(0.0) * doc.resolution_dpi / 72.0;
         if l.vertical {
             // Line space: u along the columns, v across them (first column centred on v = 0).
             let [u0, v0, u1, v1] = l.line_bounds().unwrap_or([0.0, -size_px / 2.0, size_px, size_px / 2.0]);
@@ -164,7 +164,7 @@ fn to_paragraph(s: &mut Session, p: &Value) -> Result<Value> {
             t.transform = then_translate(&t.transform, f64::from(x), f64::from(y));
             return Ok(json!([x, y, width, height]));
         }
-        let [x0, y0, x1, y1] = l.bounds().unwrap_or([0.0, -t.size_pt, t.size_pt, 0.0]);
+        let [x0, y0, x1, y1] = l.bounds().unwrap_or([0.0, -t.font_size, t.font_size, 0.0]);
         // A little slack so no line re-wraps; the box keeps the text where it was.
         let width = (x1 - x0).max(1.0) + indents + (size_px * 0.5).max(4.0);
         let height = (y1 - y0).max(1.0) + size_px * 0.5;
@@ -496,7 +496,7 @@ fn save_defaults(s: &mut Session) -> Result<Value> {
     let t = active_text(s).map_err(EngineError::Other)?;
     let c = t.char_runs().first().map(|r| r.style.clone()).unwrap_or_default();
     let pp = t.paragraph_runs().first().map(|r| r.style.clone()).unwrap_or_default();
-    let out = json!({"font": c.font_family, "size": c.size_pt});
+    let out = json!({"font": c.font_family, "size": c.font_size});
     s.type_defaults = Some((c, pp));
     Ok(out)
 }
@@ -509,7 +509,7 @@ fn load_defaults(s: &mut Session, p: &Value) -> Result<Value> {
         style_paragraphs(t, 0, n, &|st| *st = pp.clone());
         Ok(())
     })?;
-    Ok(json!({"font": c.font_family, "size": c.size_pt}))
+    Ok(json!({"font": c.font_family, "size": c.font_size}))
 }
 
 // ---------- registry ----------

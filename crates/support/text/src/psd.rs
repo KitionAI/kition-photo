@@ -3,7 +3,7 @@
 //!
 //! Units: EngineData sizes are in text-space units, which the `TySh` transform maps to document
 //! pixels; the UI shows them as points at the document resolution, so
-//! `size_pt = FontSize × 72 / dpi` (and likewise leading, tracking-independent lengths, indents).
+//! `font_size = FontSize × 72 / dpi` (and likewise leading, tracking-independent lengths, indents).
 //! Box bounds stay in text-space pixels.
 //!
 //! Writing starts from the layer's original `TySh` (when present) and patches only the text, runs,
@@ -394,15 +394,15 @@ pub(crate) fn char_style(base: Option<&E>, d: &E, fonts: &[String], k: f32) -> C
         s.postscript_name = Some(ps.clone());
     }
     if let Some(v) = num("FontSize") {
-        s.size_pt = v as f32 * k;
+        s.font_size = v as f32 * k;
     }
     if flag("AutoLeading") == Some(false)
         && let Some(v) = num("Leading")
     {
-        s.leading_pt = Some(v as f32 * k);
+        s.leading = Some(v as f32 * k);
     }
     s.tracking = num("Tracking").unwrap_or(0.0) as f32;
-    s.baseline_shift_pt = num("BaselineShift").unwrap_or(0.0) as f32 * k;
+    s.baseline_shift = num("BaselineShift").unwrap_or(0.0) as f32 * k;
     s.horizontal_scale = num("HorizontalScale").unwrap_or(1.0) as f32;
     s.vertical_scale = num("VerticalScale").unwrap_or(1.0) as f32;
     s.faux_bold = flag("FauxBold").unwrap_or(false);
@@ -448,11 +448,11 @@ pub(crate) fn para_style(base: Option<&E>, d: &E, k: f32) -> ParagraphStyle {
             Some(6) => TextAlign::JustifyAll,
             _ => TextAlign::Left,
         },
-        first_line_indent_pt: num("FirstLineIndent").unwrap_or(0.0) as f32 * k,
-        start_indent_pt: num("StartIndent").unwrap_or(0.0) as f32 * k,
-        end_indent_pt: num("EndIndent").unwrap_or(0.0) as f32 * k,
-        space_before_pt: num("SpaceBefore").unwrap_or(0.0) as f32 * k,
-        space_after_pt: num("SpaceAfter").unwrap_or(0.0) as f32 * k,
+        first_line_indent: num("FirstLineIndent").unwrap_or(0.0) as f32 * k,
+        start_indent: num("StartIndent").unwrap_or(0.0) as f32 * k,
+        end_indent: num("EndIndent").unwrap_or(0.0) as f32 * k,
+        space_before: num("SpaceBefore").unwrap_or(0.0) as f32 * k,
+        space_after: num("SpaceAfter").unwrap_or(0.0) as f32 * k,
         auto_leading: num("AutoLeading").unwrap_or(1.2) as f32,
         hyphenate: lookup(d, base, "AutoHyphenate").and_then(E::as_bool).unwrap_or(false),
         ..Default::default()
@@ -635,17 +635,17 @@ pub(crate) fn style_sheet_data(s: &CharStyle, font: usize, k: f32) -> E {
         .collect();
     let mut dict = vec![
         ("Font".into(), E::Int(font as i64)),
-        ("FontSize".into(), real(s.size_pt / k)),
+        ("FontSize".into(), real(s.font_size / k)),
         ("FauxBold".into(), E::Bool(s.faux_bold)),
         ("FauxItalic".into(), E::Bool(s.faux_italic)),
-        ("AutoLeading".into(), E::Bool(s.leading_pt.is_none())),
-        ("Leading".into(), real(s.leading_pt.unwrap_or(0.0) / k)),
+        ("AutoLeading".into(), E::Bool(s.leading.is_none())),
+        ("Leading".into(), real(s.leading.unwrap_or(0.0) / k)),
         ("HorizontalScale".into(), real(s.horizontal_scale)),
         ("VerticalScale".into(), real(s.vertical_scale)),
         ("Tracking".into(), E::Int(s.tracking.round() as i64)),
         ("AutoKerning".into(), E::Bool(s.kerning != Kerning::Off)),
         ("Kerning".into(), E::Int(kern_units(s.kern))),
-        ("BaselineShift".into(), real(s.baseline_shift_pt / k)),
+        ("BaselineShift".into(), real(s.baseline_shift / k)),
         (
             "FontCaps".into(),
             E::Int(match s.caps {
@@ -678,11 +678,11 @@ pub(crate) fn paragraph_properties(p: &ParagraphStyle, k: f32) -> E {
     };
     E::Dict(vec![
         ("Justification".into(), E::Int(j)),
-        ("FirstLineIndent".into(), real(p.first_line_indent_pt / k)),
-        ("StartIndent".into(), real(p.start_indent_pt / k)),
-        ("EndIndent".into(), real(p.end_indent_pt / k)),
-        ("SpaceBefore".into(), real(p.space_before_pt / k)),
-        ("SpaceAfter".into(), real(p.space_after_pt / k)),
+        ("FirstLineIndent".into(), real(p.first_line_indent / k)),
+        ("StartIndent".into(), real(p.start_indent / k)),
+        ("EndIndent".into(), real(p.end_indent / k)),
+        ("SpaceBefore".into(), real(p.space_before / k)),
+        ("SpaceAfter".into(), real(p.space_after / k)),
         ("AutoHyphenate".into(), E::Bool(p.hyphenate)),
         ("AutoLeading".into(), real(p.auto_leading)),
         ("LeadingType".into(), E::Int(0)),

@@ -217,7 +217,7 @@ pub(crate) fn raster_default(data: &Value, channels: usize) -> Vec<f32> {
 #[derive(Serialize, Deserialize)]
 struct TextData {
     font_family: String,
-    size_pt: f32,
+    font_size: f32,
     color: Color,
     transform: Affine,
     shape: TextShape,
@@ -338,7 +338,7 @@ pub(crate) fn content_data(content: &LayerContent, blobs: &mut Sink<'_>) -> KdmR
 fn text_data(text: &TextLayer, blobs: &mut dyn BlobSink) -> KdmResult<TextData> {
     Ok(TextData {
         font_family: text.font_family.clone(),
-        size_pt: text.size_pt,
+        font_size: text.font_size,
         color: text.color,
         transform: text.transform,
         shape: text.shape,
@@ -415,7 +415,7 @@ pub(crate) fn content_from(kind: &str, data: Value, body: Option<Body>, blobs: &
             Ok(LayerContent::Text(TextLayer {
                 text: body.text,
                 font_family: text.font_family,
-                size_pt: text.size_pt,
+                font_size: text.font_size,
                 color: text.color,
                 transform: text.transform,
                 cache: None,

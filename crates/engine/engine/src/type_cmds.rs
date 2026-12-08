@@ -184,7 +184,7 @@ pub fn apply_char_props(s: &mut CharStyle, p: &Value) -> bool {
         hit(true);
     }
     if let Some(v) = f32p(p, "size") {
-        s.size_pt = v.max(0.01);
+        s.font_size = v.max(0.01);
         hit(true);
     }
     if let Some(c) = p.get("color").and_then(color) {
@@ -197,22 +197,20 @@ pub fn apply_char_props(s: &mut CharStyle, p: &Value) -> bool {
     }
     match p.get("leading") {
         Some(Value::Null) => {
-            s.leading_pt = None;
+            s.leading = None;
             hit(true);
         }
         Some(Value::String(a)) if a == "auto" => {
-            s.leading_pt = None;
+            s.leading = None;
             hit(true);
         }
         Some(v) if v.is_number() => {
-            s.leading_pt = v.as_f64().map(|x| x as f32);
+            s.leading = v.as_f64().map(|x| x as f32);
             hit(true);
         }
         _ => {}
     }
-    for (k, f) in
-        [("baselineShift", &mut s.baseline_shift_pt), ("horizontalScale", &mut s.horizontal_scale), ("verticalScale", &mut s.vertical_scale)]
-    {
+    for (k, f) in [("baselineShift", &mut s.baseline_shift), ("horizontalScale", &mut s.horizontal_scale), ("verticalScale", &mut s.vertical_scale)] {
         if let Some(v) = f32p(p, k) {
             *f = if k == "baselineShift" { v } else { (v / 100.0).max(0.01) };
             hit(true);
@@ -299,11 +297,11 @@ pub fn apply_para_props(s: &mut ParagraphStyle, p: &Value) -> bool {
         any = true;
     }
     for (k, f) in [
-        ("firstLineIndent", &mut s.first_line_indent_pt),
-        ("startIndent", &mut s.start_indent_pt),
-        ("endIndent", &mut s.end_indent_pt),
-        ("spaceBefore", &mut s.space_before_pt),
-        ("spaceAfter", &mut s.space_after_pt),
+        ("firstLineIndent", &mut s.first_line_indent),
+        ("startIndent", &mut s.start_indent),
+        ("endIndent", &mut s.end_indent),
+        ("spaceBefore", &mut s.space_before),
+        ("spaceAfter", &mut s.space_after),
         ("autoLeading", &mut s.auto_leading),
     ] {
         if let Some(v) = f32p(p, k) {
@@ -925,7 +923,7 @@ mod tests {
         assert!(b[0].as_i64().unwrap() >= 9 && b[3].as_i64().unwrap() <= 56, "{b:?}");
         let t = text_layer(&s, id);
         assert_eq!(t.text, "Hello");
-        assert_eq!(t.runs[0].style.size_pt, 24.0);
+        assert_eq!(t.runs[0].style.font_size, 24.0);
         assert!(t.cache.is_some() && t.psd_raw.is_some());
         let l = s.active().unwrap().doc.layer(LayerId(id)).unwrap();
         assert_eq!(l.name, "Hello");
@@ -1106,7 +1104,7 @@ mod tests {
         }
         assert_eq!(s.active().unwrap().history.entries().len(), steps + 1);
         assert!(s.undo());
-        assert_eq!(text_layer(&s, id).runs[0].style.size_pt, 20.0);
+        assert_eq!(text_layer(&s, id).runs[0].style.font_size, 20.0);
     }
 
     #[test]
@@ -1137,7 +1135,7 @@ mod tests {
         let mut t = TextLayer::default();
         replace_text(&mut t, 0, 0, "Hello world");
         let before = t.char_runs();
-        style_range(&mut t, 5, 2, &|s| s.size_pt = 40.0);
+        style_range(&mut t, 5, 2, &|s| s.font_size = 40.0);
         assert_eq!(t.char_runs(), before);
         assert_eq!(t.runs.iter().map(|r| r.len).sum::<usize>(), t.text.len());
     }
@@ -1145,12 +1143,12 @@ mod tests {
     #[test]
     fn style_range_on_empty_text() {
         let mut t = TextLayer::default();
-        style_range(&mut t, 0, 0, &|s| s.size_pt = 40.0);
-        assert_eq!(t.runs[0].style.size_pt, 40.0);
+        style_range(&mut t, 0, 0, &|s| s.font_size = 40.0);
+        assert_eq!(t.runs[0].style.font_size, 40.0);
         replace_text(&mut t, 0, 0, "abc");
         assert_eq!(t.runs.len(), 1);
         assert_eq!(t.runs[0].len, 3);
-        assert_eq!(t.runs[0].style.size_pt, 40.0);
+        assert_eq!(t.runs[0].style.font_size, 40.0);
     }
 
     fn kerning_of(s: &Session, id: u64) -> Vec<(Kerning, f32)> {

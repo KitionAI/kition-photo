@@ -89,11 +89,11 @@ fn coastal_export(template: &str) -> Vec<u8> {
     if template == "band" {
         assert_balanced_band(&s.active().unwrap().doc);
     }
-    let size = ty(&s.active().unwrap().doc, "title").size_pt;
+    let size = ty(&s.active().unwrap().doc, "title").font_size;
     let revised = s.execute("text.posterLayout", json!({"emphasis":1.25,"tagline":"灯火初明，潮声将至"})).unwrap();
     assert_eq!(revised["layout"], template);
     let doc = &s.active().unwrap().doc;
-    assert!(ty(doc, "title").size_pt >= size * 1.20);
+    assert!(ty(doc, "title").font_size >= size * 1.20);
     let psd = kition_photo_io::export(doc, "atlas.psd", &Default::default()).unwrap().bytes;
     let reopened = kition_photo_io::import("atlas.psd", &psd).unwrap().document;
     if template == "band" {

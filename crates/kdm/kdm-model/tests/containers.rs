@@ -263,7 +263,7 @@ fn deleting_a_guide_rewrites_no_other() {
 fn type_layer(text: &str) -> Layer {
     let content = TextLayer {
         text: text.into(),
-        runs: vec![TextRun { len: text.len(), style: CharStyle { size_pt: 18.0, ..CharStyle::default() } }],
+        runs: vec![TextRun { len: text.len(), style: CharStyle { font_size: 18.0, ..CharStyle::default() } }],
         ..TextLayer::default()
     };
     Layer::new("Title", LayerContent::Text(content))

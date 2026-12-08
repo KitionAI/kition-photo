@@ -231,7 +231,7 @@ mod tests {
         styles.character.push(CharacterStyleDef {
             id: 4,
             name: "Emphasis".into(),
-            attrs: diff_attrs(&CharStyle { size_pt: 30.0, underline: true, ..Default::default() }, &CharStyle::default()),
+            attrs: diff_attrs(&CharStyle { font_size: 30.0, underline: true, ..Default::default() }, &CharStyle::default()),
         });
         styles.paragraph.push(ParagraphStyleDef {
             id: 2,
@@ -255,7 +255,7 @@ mod tests {
         let r = read_style_sheets(&out, 72.0).unwrap();
         assert_eq!(r.char_sheets.len(), 1);
         assert_eq!(r.char_sheets[0].1, "Emphasis");
-        assert_eq!((r.char_sheets[0].2.size_pt, r.char_sheets[0].2.underline), (30.0, true));
+        assert_eq!((r.char_sheets[0].2.font_size, r.char_sheets[0].2.underline), (30.0, true));
         assert_eq!(r.para_sheets[0].1, "Centered");
         assert_eq!(r.para_sheets[0].2.align, TextAlign::Center);
         assert_eq!(r.run_char, vec![None, Some(1)]);
@@ -263,7 +263,7 @@ mod tests {
         // The text itself still reads back the same.
         let back = crate::psd::text_layer_from_tysh(&out, 72.0).unwrap();
         assert_eq!(back.text, layer.text);
-        assert_eq!(back.char_runs()[1].style.size_pt, 30.0);
+        assert_eq!(back.char_runs()[1].style.font_size, 30.0);
         // No styles: the sets shrink back to the normal sheets.
         let plain = write_style_sheets(&out, &layer, &TextStyles::default(), 72.0).unwrap();
         assert!(!has_named_sheets(&plain));

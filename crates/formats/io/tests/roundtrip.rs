@@ -250,7 +250,7 @@ fn text_layer_roundtrip_with_tysh() {
         LayerContent::Text(TextLayer {
             text: "Hello".into(),
             font_family: String::new(),
-            size_pt: 0.0,
+            font_size: 0.0,
             color: kition_photo_color::Color::BLACK,
             transform: kition_photo_geom::Affine { m: [1.0, 0.0, 0.0, 1.0, 3.0, 4.0] },
             cache: Some(pattern(fmt, kition_photo_geom::Rect::new(3, 4, 9, 8), 5, true)),

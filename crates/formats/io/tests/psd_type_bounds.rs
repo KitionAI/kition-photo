@@ -133,7 +133,7 @@ struct Case {
     box_bounds: Option<[f64; 4]>,
     transform: Affine,
     /// Expected Character-panel size of the first run, in points.
-    size_pt: f32,
+    font_size: f32,
 }
 
 fn cases() -> Vec<Case> {
@@ -153,7 +153,7 @@ fn cases() -> Vec<Case> {
             runs: vec![r(31, 36.0)],
             box_bounds: None,
             transform: t(40.0, 80.0),
-            size_pt: 36.0,
+            font_size: 36.0,
         },
         Case {
             name: "point 36pt @300",
@@ -162,7 +162,7 @@ fn cases() -> Vec<Case> {
             runs: vec![r(31, 150.0)],
             box_bounds: None,
             transform: t(40.0, 200.0),
-            size_pt: 36.0,
+            font_size: 36.0,
         },
         Case {
             name: "point 12×3 scaled",
@@ -171,7 +171,7 @@ fn cases() -> Vec<Case> {
             runs: vec![r(31, 12.0)],
             box_bounds: None,
             transform: scaled(3.0, 40.0, 80.0),
-            size_pt: 12.0,
+            font_size: 12.0,
         },
         Case {
             name: "point rotated",
@@ -180,7 +180,7 @@ fn cases() -> Vec<Case> {
             runs: vec![r(17, 18.0)],
             box_bounds: None,
             transform: rotated(-20.0, 2.0, 60.0, 300.0),
-            size_pt: 18.0,
+            font_size: 18.0,
         },
         Case {
             name: "point multi-line",
@@ -189,7 +189,7 @@ fn cases() -> Vec<Case> {
             runs: vec![Run { len: 29, size: 36.0, leading: Some(50.0) }],
             box_bounds: None,
             transform: t(40.0, 60.0),
-            size_pt: 36.0,
+            font_size: 36.0,
         },
         Case {
             name: "point mixed sizes",
@@ -198,7 +198,7 @@ fn cases() -> Vec<Case> {
             runs: vec![r(4, 60.0), r(6, 14.0), r(3, 60.0)],
             box_bounds: None,
             transform: t(30.0, 120.0),
-            size_pt: 60.0,
+            font_size: 60.0,
         },
         Case {
             name: "paragraph box",
@@ -207,7 +207,7 @@ fn cases() -> Vec<Case> {
             runs: vec![r(55, 24.0)],
             box_bounds: Some([0.0, 0.0, 260.0, 200.0]),
             transform: t(20.0, 20.0),
-            size_pt: 24.0,
+            font_size: 24.0,
         },
         Case {
             name: "paragraph box scaled",
@@ -216,7 +216,7 @@ fn cases() -> Vec<Case> {
             runs: vec![r(55, 20.0)],
             box_bounds: Some([0.0, 0.0, 200.0, 150.0]),
             transform: scaled(1.5, 20.0, 20.0),
-            size_pt: 10.0,
+            font_size: 10.0,
         },
     ]
 }
@@ -268,7 +268,7 @@ fn imported_type_layers_keep_their_full_bounds() {
         let (drawn, t, doc, merged) = import_case(&c);
         assert!(!drawn.is_empty(), "{}: nothing drawn", c.name);
         // Model: size in points at the document resolution, transform and shape as written.
-        assert!((t.runs[0].style.size_pt - c.size_pt).abs() < 0.01, "{}: size {} pt, want {}", c.name, t.runs[0].style.size_pt, c.size_pt);
+        assert!((t.runs[0].style.font_size - c.font_size).abs() < 0.01, "{}: size {} pt, want {}", c.name, t.runs[0].style.font_size, c.font_size);
         assert_eq!(t.transform, c.transform, "{}", c.name);
         match (c.box_bounds, t.shape) {
             (None, TextShape::Point) => {}

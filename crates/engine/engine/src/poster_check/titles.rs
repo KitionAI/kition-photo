@@ -4,7 +4,7 @@ use kition_photo_doc::TextLayer;
 // The em height after character and document-space transforms. DPI is shared by both roles.
 fn size(text: &TextLayer) -> f64 {
     let [_, _, c, d, _, _] = text.transform.m;
-    text.char_runs().iter().map(|r| f64::from(r.style.size_pt * r.style.vertical_scale) * c.hypot(d)).fold(0.0, f64::max)
+    text.char_runs().iter().map(|r| f64::from(r.style.font_size * r.style.vertical_scale) * c.hypot(d)).fold(0.0, f64::max)
 }
 
 pub(super) fn check(doc: &Document, path: &[usize], layer: &Layer, title: &TextLayer, found: &mut Found) {

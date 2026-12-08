@@ -95,8 +95,8 @@ fn measure(engine: &mut TextEngine, text: &mut TextLayer, dpi: f32, area: Rect, 
 
 fn size(text: &mut TextLayer, px: f32, dpi: f32) {
     let run = &mut text.runs[0].style;
-    run.size_pt = px * 72.0 / dpi;
-    run.leading_pt = Some(run.size_pt * 1.22);
+    run.font_size = px * 72.0 / dpi;
+    run.leading = Some(run.font_size * 1.22);
     text.sync_summary();
 }
 

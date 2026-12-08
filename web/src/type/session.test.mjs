@@ -21,7 +21,7 @@ function fakeEngine(text = 'Hello') {
     }
     return out
   }
-  const info = () => ({ layer: 7, text: state.text, lines: lines(), transform: [1, 0, 0, 1, 100, 200], orientation: 'horizontal', shape: { kind: 'point' }, runs: [{ start: 0, end: Array.from(state.text).length, style: { sizePt: 20 } }], paragraphs: [{ start: 0, end: 0, style: {} }], pxPerPt: 1 })
+  const info = () => ({ layer: 7, text: state.text, lines: lines(), transform: [1, 0, 0, 1, 100, 200], orientation: 'horizontal', shape: { kind: 'point' }, runs: [{ start: 0, end: Array.from(state.text).length, style: { fontSize: 20 } }], paragraphs: [{ start: 0, end: 0, style: {} }], pxPerPt: 1 })
   const edit = (params) => {
     if (params.coalesce == null || params.coalesce !== state.coalesce) state.steps.push(params.coalesce ?? null)
     state.coalesce = params.coalesce ?? null

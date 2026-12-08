@@ -270,10 +270,10 @@ fn lorem_update_fonts_and_default_styles() {
     s.execute("text.saveDefaultTypeStyles", json!({})).unwrap();
     s.select_layer(box_id).unwrap();
     s.execute("text.loadDefaultTypeStyles", json!({})).unwrap();
-    assert_eq!(text(&s, box_id).char_runs()[0].style.size_pt, 50.0);
+    assert_eq!(text(&s, box_id).char_runs()[0].style.font_size, 50.0);
     let r = s.execute("text.add", json!({"x": 5, "y": 5, "text": "new"})).unwrap();
     let st = text(&s, LayerId(r["layer"].as_u64().unwrap())).char_runs()[0].style.clone();
-    assert_eq!((st.font_family.as_str(), st.size_pt), ("JetBrains Mono", 50.0));
+    assert_eq!((st.font_family.as_str(), st.font_size), ("JetBrains Mono", 50.0));
 }
 
 #[test]

@@ -412,7 +412,7 @@ fn masks_equal(a: &Option<kition_photo_doc::LayerMask>, b: &Option<kition_photo_
 fn texts_equal(a: &kition_photo_doc::TextLayer, b: &kition_photo_doc::TextLayer) -> bool {
     a.text == b.text
         && a.font_family == b.font_family
-        && a.size_pt == b.size_pt
+        && a.font_size == b.font_size
         && a.color == b.color
         && a.transform == b.transform
         && a.runs == b.runs

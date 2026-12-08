@@ -22,11 +22,11 @@ export function colorChannels(color: KdmColor): [number, number, number] {
 export type RunStyle = {
   fontFamily: string
   fontStyle: string
-  sizePt: number
+  fontSize: number
   color: KdmColor
   tracking?: number
-  leadingPt?: number
-  baselineShiftPt?: number
+  leading?: number
+  baselineShift?: number
   horizontalScale?: number
   verticalScale?: number
   underline?: boolean
@@ -41,11 +41,11 @@ export type RunStyle = {
 /** A paragraph's style as `text.info` reports it (the stored form of upstream's `ParagraphStyle`). */
 export type ParagraphStyle = {
   align?: string
-  firstLineIndentPt?: number
-  startIndentPt?: number
-  endIndentPt?: number
-  spaceBeforePt?: number
-  spaceAfterPt?: number
+  firstLineIndent?: number
+  startIndent?: number
+  endIndent?: number
+  spaceBefore?: number
+  spaceAfter?: number
   autoLeading?: number
   hyphenate?: boolean
 }
@@ -164,7 +164,7 @@ export function typeLayerOf(layer: number, info: TypeInfo | null, hex: (rgb: rea
   const scale = transformScale(info.transform)
   const run = entryAt(info.runs, at).style
   const paragraph = (info.paragraphs?.length ? entryAt(info.paragraphs, at) : undefined)?.style ?? {}
-  const autoLeading = run.leadingPt == null
+  const autoLeading = run.leading == null
   return {
     layer,
     vertical: info.orientation === 'vertical',
@@ -172,14 +172,14 @@ export function typeLayerOf(layer: number, info: TypeInfo | null, hex: (rgb: rea
     antialias: ANTI_ALIAS[info.antialias] ?? 'smooth',
     font: run.fontFamily,
     fontStyle: run.fontStyle || 'Regular',
-    size: run.sizePt,
-    leading: tenth((run.leadingPt ?? run.sizePt * (paragraph.autoLeading ?? AUTO_LEADING)) * scale),
+    size: run.fontSize,
+    leading: tenth((run.leading ?? run.fontSize * (paragraph.autoLeading ?? AUTO_LEADING)) * scale),
     autoLeading,
     kerning: kerningLabel(run.kerning, run.kern),
     tracking: run.tracking ?? 0,
     verticalScale: tenth((run.verticalScale ?? 1) * 100),
     horizontalScale: tenth((run.horizontalScale ?? 1) * 100),
-    baselineShift: run.baselineShiftPt ?? 0,
+    baselineShift: run.baselineShift ?? 0,
     color: hex(colorChannels(run.color).map((channel) => Math.min(1, Math.max(0, channel)) * 255) as [number, number, number]),
     fauxBold: run.fauxBold ?? false,
     fauxItalic: run.fauxItalic ?? false,
@@ -187,11 +187,11 @@ export function typeLayerOf(layer: number, info: TypeInfo | null, hex: (rgb: rea
     underline: run.underline ?? false,
     strikethrough: run.strikethrough ?? false,
     align: alignOf(paragraph.align),
-    startIndent: paragraph.startIndentPt ?? 0,
-    endIndent: paragraph.endIndentPt ?? 0,
-    firstLineIndent: paragraph.firstLineIndentPt ?? 0,
-    spaceBefore: paragraph.spaceBeforePt ?? 0,
-    spaceAfter: paragraph.spaceAfterPt ?? 0,
+    startIndent: paragraph.startIndent ?? 0,
+    endIndent: paragraph.endIndent ?? 0,
+    firstLineIndent: paragraph.firstLineIndent ?? 0,
+    spaceBefore: paragraph.spaceBefore ?? 0,
+    spaceAfter: paragraph.spaceAfter ?? 0,
     hyphenate: paragraph.hyphenate ?? false,
   }
 }
