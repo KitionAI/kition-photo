@@ -206,7 +206,7 @@ mod tests {
         s.execute("edit.deselectAll", json!({})).unwrap();
         let a = s.active().unwrap().active_layer.unwrap();
         let board = s.execute("layer.new.artboardFromLayers", json!({})).unwrap()["layer"].as_u64().unwrap();
-        s.execute("layer.artboard.set", json!({"width": 30, "height": 30})).unwrap();
+        s.execute("layer.artboard.set", json!({"frame": {"width": 30, "height": 30}})).unwrap();
         // A's pixels past the board's edge are clipped away, so they can't be picked either.
         s.edit("paint outside", |doc, _| {
             doc.layer_mut(a).unwrap().surface_mut().unwrap().fill_rect(Rect::new(32, 32, 36, 36), &[1.0, 0.0, 0.0, 1.0]);

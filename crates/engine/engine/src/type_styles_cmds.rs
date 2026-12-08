@@ -405,8 +405,12 @@ fn char_json(d: &CharacterStyleDef, styles: &TextStyles) -> Value {
     json!({ "id": d.id, "name": d.name, "attrs": d.attrs, "resolved": styles.resolve_char(None, Some(d.id), FAMILY) })
 }
 
+/// A paragraph style as `text.paragraphStyle.set` takes it back: its character and paragraph
+/// attributes in one `attrs`, as `text.paragraphStyle.new` and `.set` take them.
 fn para_json(d: &ParagraphStyleDef, styles: &TextStyles) -> Value {
-    json!({ "id": d.id, "name": d.name, "paragraphAttrs": d.para_attrs, "characterAttrs": d.char_attrs, "resolved": { "paragraph": styles.resolve_para(Some(d.id)), "character": styles.resolve_char(Some(d.id), None, FAMILY) } })
+    let mut attrs = d.char_attrs.clone();
+    attrs.extend(d.para_attrs.clone());
+    json!({ "id": d.id, "name": d.name, "attrs": attrs, "resolved": { "paragraph": styles.resolve_para(Some(d.id)), "character": styles.resolve_char(Some(d.id), None, FAMILY) } })
 }
 
 fn list(s: &Session, p: &Value, paragraph: bool) -> Result<Value> {

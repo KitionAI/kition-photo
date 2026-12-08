@@ -665,7 +665,7 @@ mod tests {
             }
             let e =
                 s.execute(cmd, json!({"style": "arc", "bend": 0.5, "frame": {"x": -1e30, "y": -1e30, "width": 2e30, "height": 2e30}})).unwrap_err();
-            assert!(matches!(&e, EngineError::BadParams { msg, .. } if msg.contains("rect too large")), "{cmd}: {e}");
+            assert!(matches!(&e, EngineError::BadParams { msg, .. } if msg.contains("`frame`: too large")), "{cmd}: {e}");
         }
         s.execute("layer.objectLayers.warp", json!({"style": "arc", "bend": 0.5, "frame": {"x": 10, "y": 10, "width": 50, "height": 30}})).unwrap();
     }

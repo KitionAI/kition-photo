@@ -282,7 +282,9 @@ pub(super) fn place(doc: &Document, poster: &Poster, layout: &str, areas: &[Rect
         }
     }
     if poster.settings.position == Position::TopRight {
-        return Err(bad("The copy cannot fit in the safe top-right quadrant with subject clearance. Shorten the copy or set position to auto."));
+        return Err(bad(
+            "The copy cannot fit in the safe top-right quadrant (`position`: `topRight`) with subject clearance. Shorten the copy or set `position` to `auto`.",
+        ));
     }
     Err(bad("poster copy does not fit in the subject-free area; shorten the copy or reframe the photo"))
 }

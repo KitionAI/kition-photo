@@ -204,6 +204,14 @@ pub fn apply_set(layer: &Layer, f: &Fill, canvas: Rect, p: &Value, fg: [f32; 4],
     if let Some(ns) = new_style {
         *style = ns;
     }
+    // Handles given with the angle, scale and offset they follow from (what gradient.fill.get reads)
+    // change nothing: the geometry stays as given, not recomputed from the rounded handles.
+    let handles_agree = explicit_geometry && {
+        let cur = gf::handles(new_style.unwrap_or(*style), *angle, *scale, *offset, frame);
+        let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() <= 1e-3 && (a[1] - b[1]).abs() <= 1e-3;
+        from.is_none_or(|f| near(f, cur.0)) && to.is_none_or(|t| near(t, cur.1))
+    };
+    let (from, to) = if handles_agree { (None, None) } else { (from, to) };
     if from.is_some() || to.is_some() || (style_changed && !explicit_geometry) {
         let cur = if from.is_some() || to.is_some() { gf::handles(*style, *angle, *scale, *offset, frame) } else { old_handles };
         let (f0, t0) = (from.unwrap_or(cur.0), to.unwrap_or(cur.1));

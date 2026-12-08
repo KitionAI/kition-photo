@@ -864,7 +864,7 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "innerGlow",
             "Inner Glow…",
-            r##"{"hidden":bool,"fill":"color|gradient|pattern"?,"color":object,"from":object?,"to":object?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"pattern":name?,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..1,"size":px,"contour":name,"noise":0..1,"add":bool}"##
+            r##"{"hidden":bool,"fill":"color|gradient|pattern"?,"color":object,"from":object?,"to":object?,"style":"linear|radial|angle|reflected|diamond"?,"angle":deg?,"pattern":name?,"opacity":0..1=0.75,"blend":str="screen","technique":"softer|precise","source":"edge|center","choke":0..1,"size":px,"range":0.01..1=0.5,"contour":name,"noise":0..1,"add":bool}"##
         ),
         style_cmd!(
             "stroke",

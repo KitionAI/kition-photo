@@ -323,23 +323,25 @@ pub mod rect_frame {
     struct Frame {
         x: i32,
         y: i32,
-        width: i32,
-        height: i32,
+        // A rectangle spanning most of the i32 range is wider than i32::MAX.
+        width: i64,
+        height: i64,
     }
 
     /// Writes `r` as `{x, y, width, height}`.
     pub fn serialize<S: Serializer>(r: &Rect, s: S) -> Result<S::Ok, S::Error> {
-        Frame { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 }.serialize(s)
+        Frame { x: r.x0, y: r.y0, width: i64::from(r.x1) - i64::from(r.x0), height: i64::from(r.y1) - i64::from(r.y0) }.serialize(s)
     }
 
     /// Reads `{x, y, width, height}`.
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Rect, D::Error> {
         let f = Frame::deserialize(d)?;
-        Ok(Rect { x0: f.x, y0: f.y, x1: f.x.saturating_add(f.width), y1: f.y.saturating_add(f.height) })
+        let end = |start: i32, size: i64| i32::try_from((i64::from(start) + size).clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(start);
+        Ok(Rect { x0: f.x, y0: f.y, x1: end(f.x, f.width), y1: end(f.y, f.height) })
     }
 
     /// `r` as the frame object a readout gives.
     pub fn json(r: &Rect) -> serde_json::Value {
-        serde_json::json!({"x": r.x0, "y": r.y0, "width": r.x1 - r.x0, "height": r.y1 - r.y0})
+        serde_json::json!({"x": r.x0, "y": r.y0, "width": i64::from(r.x1) - i64::from(r.x0), "height": i64::from(r.y1) - i64::from(r.y0)})
     }
 }

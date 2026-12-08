@@ -435,7 +435,15 @@ pub(crate) fn char_style(base: Option<&E>, d: &E, fonts: &[String], k: f32) -> C
         s.color = match v.len() {
             5 => Color { mode: ColorMode::Cmyk, c: [v[1] as f32, v[2] as f32, v[3] as f32, v[4] as f32], alpha: a },
             2 => Color { mode: ColorMode::Grayscale, c: [v[1] as f32, 0.0, 0.0, 0.0], alpha: a },
-            4 => Color::rgba(v[1] as f32, v[2] as f32, v[3] as f32, a),
+            // EngineData writes five decimals: a component that rounds from an 8-bit level reads
+            // as that level, so the colour written as `{"rgb": "#AA2200"}` reads back so.
+            4 => {
+                let level = |x: f64| {
+                    let k = (x * 255.0).round();
+                    if (x - k / 255.0).abs() <= 6e-6 { (k / 255.0) as f32 } else { x as f32 }
+                };
+                Color::rgba(level(v[1]), level(v[2]), level(v[3]), a)
+            }
             _ => Color::BLACK,
         };
     }
