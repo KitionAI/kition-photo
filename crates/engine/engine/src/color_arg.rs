@@ -73,8 +73,17 @@ fn colour_key(key: &str) -> bool {
     k.ends_with("color") || k.ends_with("colour") || matches!(k.as_str(), "foreground" | "background")
 }
 
-/// Refuses a call whose parameters write a colour as a `"#rrggbb"` string, or as an `[r, g, b]`
-/// array under a colour's name, anywhere in them: every colour parameter takes only the
+/// Whether a member named `key` (or an item of a list named `key`) may hold a colour: a colour's
+/// name, a gradient's stops and ends, a fill, a stroke, a matte, a colour table's entries. Text and
+/// names (`text`, `name`, …) may hold any string, `"#ff0000"` too.
+fn holds_colour(key: &str) -> bool {
+    colour_key(key)
+        || matches!(key, "stops" | "colors" | "from" | "to" | "fill" | "stroke" | "matte")
+        || (!key.is_empty() && key.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Refuses a call whose parameters write a colour as a `"#rrggbb"` string where a colour goes, or
+/// as an `[r, g, b]` array under a colour's name, anywhere in them: every colour parameter takes only the
 /// `kdm.Color` object. The error names the parameter's path, what it got and how to write it.
 /// Preferences (`prefs.*`) keep their own stored strings.
 pub(crate) fn refuse_old_spellings(cmd: &str, params: &Value) -> Result<()> {
@@ -83,7 +92,7 @@ pub(crate) fn refuse_old_spellings(cmd: &str, params: &Value) -> Result<()> {
     }
     fn walk(cmd: &str, path: &str, key: &str, v: &Value) -> Result<()> {
         match v {
-            Value::String(s) if is_hex(s) => Err(refuse(cmd, path, v)),
+            Value::String(s) if is_hex(s) && holds_colour(key) => Err(refuse(cmd, path, v)),
             Value::Array(a) if colour_key(key) && (3..=4).contains(&a.len()) && a.iter().all(Value::is_number) => Err(refuse(cmd, path, v)),
             Value::Array(a) => a.iter().enumerate().try_for_each(|(i, item)| walk(cmd, &format!("{path}.{i}"), key, item)),
             Value::Object(m) => {
