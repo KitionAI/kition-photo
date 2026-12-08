@@ -46,7 +46,7 @@ pub(in crate::check) fn missing_glyphs(pieces: &[Piece], fonts: &mut dyn Fonts, 
         )
         .on(on(id));
         if let Some((start, end, font)) = fix {
-            d = d.fix("text.setStyle", Some(json!({"layer":id,"range":[start,end],"font":font})));
+            d = d.fix("text.setStyle", Some(json!({"layer":id,"range":[start,end],"fontFamily":font})));
         }
         found.push(d);
     }

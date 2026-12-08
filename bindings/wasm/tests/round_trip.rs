@@ -195,7 +195,7 @@ fn masks_and_clipping_survive_save_and_reopen() {
 #[test]
 fn type_layers_survive_save_and_reopen() {
     let mut doc = new_doc();
-    run(&mut doc, "text.add", json!({ "text": "Kition 中文 ✓", "x": 4, "y": 30, "size": 14, "color": {"rgb": "#aa2200"}, "name": "Title" }));
+    run(&mut doc, "text.add", json!({ "text": "Kition 中文 ✓", "x": 4, "y": 30, "fontSize": 14, "color": {"rgb": "#aa2200"}, "name": "Title" }));
     let title = active(&doc);
     let info = run(&mut doc, "text.info", json!({ "layer": title }));
     assert!(info.to_string().contains("Kition 中文 ✓"), "{info}");

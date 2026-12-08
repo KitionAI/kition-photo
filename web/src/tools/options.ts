@@ -382,7 +382,7 @@ const lasso = (o: ToolOptions) => ({ feather: o.feather, antiAlias: o.antiAlias 
  * Styles). The anti-aliasing is the layer's own, not a type style, so sending it overrides no
  * saved default.
  */
-const type = (o: ToolOptions) => ({ font: o.font, fontStyle: o.fontStyle, size: o.fontSize, align: o.textAlign, antialias: o.textAntiAlias })
+const type = (o: ToolOptions) => ({ fontFamily: o.font, fontStyle: o.fontStyle, fontSize: o.fontSize, align: o.textAlign, antialias: o.textAntiAlias })
 
 /**
  * The parameters a tool's command takes from its options: every share is a ratio (0 to 1) the bar

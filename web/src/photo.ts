@@ -110,7 +110,7 @@ type InspectedLayer = {
   adjustmentKind?: string
   adjustmentParams?: Record<string, unknown>
   artboard?: unknown
-  text?: { font?: string }
+  text?: { fontFamily?: string }
   children?: InspectedLayer[]
 }
 
@@ -177,7 +177,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
       bounds: layer.bounds ?? null,
       adjustment: layer.adjustmentKind ? adjustmentOf(layer) : null,
       artboard: layer.artboard != null,
-      font: layer.text?.font,
+      font: layer.text?.fontFamily,
     })
     flatten(layer.children, depth + 1, folded || layer.expanded === false, out)
   }

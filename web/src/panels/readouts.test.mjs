@@ -141,7 +141,7 @@ test("without a type layer the panels show the Type tool's own options and the f
 
 test('an edit becomes text.setStyle keys (sizes divided by the scale), and sets only the tool options the Type tool keeps', () => {
   const { style, options } = typeEdit({ size: 30, leading: 40, tracking: 25, kerning: '-50', align: 'justifyAll', fauxItalic: true, font: 'Inter' }, 2)
-  assert.deepEqual(style, { font: 'Inter', tracking: 25, fauxItalic: true, size: 15, leading: 20, kerning: -50, align: 'justify', alignLast: 'justify' })
+  assert.deepEqual(style, { fontFamily: 'Inter', tracking: 25, fauxItalic: true, fontSize: 15, leading: 20, kerning: -50, align: 'justify', alignLast: 'justify' })
   assert.deepEqual(options, { font: 'Inter', fontSize: 30 }, 'a justified alignment is no tool option')
   assert.deepEqual(typeEdit({ align: 'center' }).options, { textAlign: 'center' })
   assert.deepEqual(typeEdit({ size: 0.5 }).options, { fontSize: 1 }, 'the tool keeps whole points from 1')

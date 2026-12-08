@@ -36,7 +36,7 @@ const READS: &[(&str, &[Read])] = &[
     ("filter.other.offset", &[("layer", "integer", "The layer to offset; the active layer by default.")]),
     ("image.analysis.recordMeasurements", &[("dateTime", "string", "The measurement's time (ISO 8601); now by default.")]),
     ("layer.new.artboard", &[("x", "integer", "The artboard's left edge, in pixels.")]),
-    ("text.add", &[("font", "string", "The font family."), ("kerning", "json", "\"metrics\", \"optical\" or a number (1/1000 em).")]),
+    ("text.add", &[("fontFamily", "string", "The font family."), ("kerning", "json", "\"metrics\", \"optical\" or a number (1/1000 em).")]),
 ];
 
 /// The layer style commands that set one effect on a layer (`layer`, the active layer by default).

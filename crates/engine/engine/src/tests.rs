@@ -1088,7 +1088,7 @@ fn coalesced_edits_share_one_history_step() {
 fn type_edit_rerenders_cache_to_new_text() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 800, "height": 400})).unwrap();
-    let r = s.execute("text.add", json!({"x": 50, "y": 200, "text": "Lorem Ipsum", "size": 48, "coalesce": "k"})).unwrap();
+    let r = s.execute("text.add", json!({"x": 50, "y": 200, "text": "Lorem Ipsum", "fontSize": 48, "coalesce": "k"})).unwrap();
     let id = r["layer"].as_u64().unwrap();
     let width = |s: &Session| {
         let st = s.active().unwrap();

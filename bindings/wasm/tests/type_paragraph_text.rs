@@ -13,8 +13,9 @@ fn image() -> PhotoDocument {
 }
 
 fn column(doc: &mut PhotoDocument, hyphenate: bool) -> Value {
-    let made =
-        doc.execute("text.add", json!({ "box": [10, 10, 130, 380], "text": WORDS, "size": 12, "align": "justify", "hyphenate": hyphenate })).unwrap();
+    let made = doc
+        .execute("text.add", json!({ "box": [10, 10, 130, 380], "text": WORDS, "fontSize": 12, "align": "justify", "hyphenate": hyphenate }))
+        .unwrap();
     doc.execute("text.info", json!({ "layer": made["layer"] })).unwrap()
 }
 
@@ -61,7 +62,7 @@ fn a_box_that_is_not_x_y_w_h_is_refused() {
 #[test]
 fn type_info_answers_each_paragraph() {
     let mut doc = image();
-    let made = doc.execute("text.add", json!({ "box": [10, 10, 300, 300], "text": "First paragraph\rSecond one\rThird", "size": 12 })).unwrap();
+    let made = doc.execute("text.add", json!({ "box": [10, 10, 300, 300], "text": "First paragraph\rSecond one\rThird", "fontSize": 12 })).unwrap();
     let info = doc.execute("text.info", json!({ "layer": made["layer"] })).unwrap();
     let paragraphs: Vec<(u64, u64)> =
         info["paragraphs"].as_array().unwrap().iter().map(|p| (p["start"].as_u64().unwrap(), p["end"].as_u64().unwrap())).collect();

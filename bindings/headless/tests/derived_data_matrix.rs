@@ -197,13 +197,14 @@ fn pair(name: &'static str) -> Pair {
             }
         }
         "character style" | "paragraph style" => {
-            let layer = doc.execute("text.add", json!({"text":"C8","x":10,"y":40,"size":12})).unwrap()["layer"].clone();
+            let layer = doc.execute("text.add", json!({"text":"C8","x":10,"y":40,"fontSize":12})).unwrap()["layer"].clone();
             let paragraph = name == "paragraph style";
             let new = if paragraph { "text.paragraphStyle.new" } else { "text.characterStyle.new" };
-            let id = doc.execute(new, json!({"name":"Named","fromSelection":false,"attrs":{"size":24}})).unwrap()["id"].clone();
+            let id = doc.execute(new, json!({"name":"Named","fromSelection":false,"attrs":{"fontSize":24}})).unwrap()["id"].clone();
             out.command = if paragraph { "text.paragraphStyle.apply" } else { "text.characterStyle.apply" };
             out.params = json!({"layer":layer,"id":id});
-            out.change = vec![(if paragraph { "text.paragraphStyle.set" } else { "text.characterStyle.set" }, json!({"id":id,"attrs":{"size":32}}))];
+            out.change =
+                vec![(if paragraph { "text.paragraphStyle.set" } else { "text.characterStyle.set" }, json!({"id":id,"attrs":{"fontSize":32}}))];
         }
         "stored pattern" => {
             doc.execute("layer.newFillLayer.pattern", json!({"pattern":"Checkerboard"})).unwrap();

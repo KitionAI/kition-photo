@@ -32,7 +32,7 @@ fn saved_with_replica() -> (Vec<u8>, Vec<u8>, Vec<u8>, PhotoDocument) {
     let mut doc = PhotoDocument::open(FILE, &plain_psd()).unwrap();
     doc.execute("layer.new.layer", json!({ "name": "Kit" })).unwrap();
     // A type layer: reading a PSD back does not give its replica state exactly.
-    doc.execute("text.add", json!({ "x": 4, "y": 20, "text": "Kept", "size": 12 })).unwrap();
+    doc.execute("text.add", json!({ "x": 4, "y": 20, "text": "Kept", "fontSize": 12 })).unwrap();
     assert_eq!(layers(&doc), 4, "the control: four layers before the save");
     let bytes = doc.save(Some(FILE)).unwrap();
     doc.mark_saved();

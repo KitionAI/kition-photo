@@ -55,7 +55,7 @@ const SAMPLES: &[(&str, &str)] = &[
     ("image.adjustments.selectiveColor", r#"{"colors": "reds", "cyan": 0.5, "method": "absolute"}"#),
     ("gradient.apply", r#"{"x0": 0, "y0": 0, "x1": 60, "y1": 40}"#),
     ("paint.bucket", r#"{"x": 40, "y": 20}"#),
-    ("text.add", r#"{"text": "Hi", "x": 4, "y": 30, "size": 12}"#),
+    ("text.add", r#"{"text": "Hi", "x": 4, "y": 30, "fontSize": 12}"#),
     ("shape.rectangle", r#"{"x": 4, "y": 4, "width": 20, "height": 10}"#),
 ];
 
@@ -231,8 +231,8 @@ fn fixture() -> (Vec<u8>, Vec<[u64; 2]>) {
     block(&mut doc, [20, 12, 30, 24], "#4060a0");
     doc.execute("select.saveSelection", json!({ "name": "Saved" })).unwrap();
     doc.execute("edit.deselectAll", json!({})).unwrap();
-    let t1 = id(doc.execute("text.add", json!({ "text": "One", "x": 4, "y": 20, "size": 12, "color": {"rgb": "#000000"} })).unwrap());
-    let t2 = id(doc.execute("text.add", json!({ "text": "Two words", "x": 20, "y": 40, "size": 10, "color": {"rgb": "#ff0000"} })).unwrap());
+    let t1 = id(doc.execute("text.add", json!({ "text": "One", "x": 4, "y": 20, "fontSize": 12, "color": {"rgb": "#000000"} })).unwrap());
+    let t2 = id(doc.execute("text.add", json!({ "text": "Two words", "x": 20, "y": 40, "fontSize": 10, "color": {"rgb": "#ff0000"} })).unwrap());
     let s1 = id(doc.execute("shape.add", json!({ "kind": "rect", "rect": [2, 30, 20, 12], "fill": {"rgb": "#00ff00"} })).unwrap());
     let s2 = id(doc.execute("shape.add", json!({ "kind": "ellipse", "rect": [40, 20, 16, 16], "fill": {"rgb": "#ff00ff"} })).unwrap());
     let o1 = layer(&mut doc, "O1");

@@ -116,10 +116,10 @@ pub fn check_size_tracking(p: &Value) -> std::result::Result<(), String> {
             return Err(format!("`{key}` must be one of left, center, right, justify; got {v}"));
         }
     }
-    if let Some(v) = p.get("size") {
+    if let Some(v) = p.get("fontSize") {
         match v.as_f64() {
             Some(size) if size.is_finite() && (TYPE_SIZE_MIN_PT..=TYPE_SIZE_MAX_PT).contains(&size) => {}
-            _ => return Err(format!("size must be between {TYPE_SIZE_MIN_PT} and {TYPE_SIZE_MAX_PT} pt")),
+            _ => return Err(format!("fontSize must be between {TYPE_SIZE_MIN_PT} and {TYPE_SIZE_MAX_PT} pt; got {v}")),
         }
     }
     if let Some(v) = p.get("tracking") {
@@ -135,7 +135,7 @@ pub fn check_size_tracking(p: &Value) -> std::result::Result<(), String> {
 pub fn apply_char_props(s: &mut CharStyle, p: &Value) -> bool {
     let mut any = false;
     let mut hit = |b: bool| any |= b;
-    if let Some(v) = p.get("font").or_else(|| p.get("family")).and_then(Value::as_str) {
+    if let Some(v) = p.get("fontFamily").and_then(Value::as_str) {
         s.font_family = v.to_string();
         s.postscript_name = None;
         hit(true);
@@ -175,7 +175,7 @@ pub fn apply_char_props(s: &mut CharStyle, p: &Value) -> bool {
         s.postscript_name = Some(v.to_string());
         hit(true);
     }
-    if let Some(v) = f32p(p, "size") {
+    if let Some(v) = f32p(p, "fontSize") {
         s.font_size = v.max(0.01);
         hit(true);
     }
@@ -550,7 +550,7 @@ fn antialias_param(p: &Value) -> Option<AntiAlias> {
     })
 }
 
-const CHAR_PARAMS: &str = r##""font":str,"fontStyle":str,"weight":100..900,"italic":bool,"size":0.1..=1296 pt,"color":object,"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":ratio (1 = 100%),"verticalScale":ratio,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
+const CHAR_PARAMS: &str = r##""fontFamily":str,"fontStyle":str,"weight":100..900,"italic":bool,"fontSize":0.1..=1296 pt,"color":object,"tracking":-1000..=10000 (1/1000 em),"leading":pt|"auto","baselineShift":pt,"horizontalScale":ratio (1 = 100%),"verticalScale":ratio,"underline":bool,"strikethrough":bool,"fauxBold":bool,"fauxItalic":bool,"kerning":1/1000em (manual, after each character)|"metrics"|"optical"|"off","caps":"normal|small|all","ligatures":bool,"discretionaryLigatures":bool,"features":{"ss01":1},"variations":{"wght":650},"language":str"##;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -559,7 +559,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Type Layer",
             menu: &["Layer", "New"],
             shortcut: None,
-            params: r##"{"x":px,"y":px (baseline anchor of point text),"text":str,"box":[x,y,w,h]? (paragraph text),"name":str?,"align":"left|center|right|justify"?,"alignLast":"left|center|right|justify"?,"orientation":"horizontal|vertical"="horizontal","antialias":"none|sharp|crisp|strong|smooth"="smooth", …character keys: "font","size":pt=12,"color",…}"##,
+            params: r##"{"x":px,"y":px (baseline anchor of point text),"text":str,"box":[x,y,w,h]? (paragraph text),"name":str?,"align":"left|center|right|justify"?,"alignLast":"left|center|right|justify"?,"orientation":"horizontal|vertical"="horizontal","antialias":"none|sharp|crisp|strong|smooth"="smooth", …character keys: "fontFamily","fontSize":pt=12,"color",…}"##,
             enabled: has_doc,
             journal: true,
             run: |s, p| {
@@ -858,11 +858,11 @@ mod tests {
     fn absurd_type_size_and_tracking_are_rejected_as_bad_params() {
         let mut s = session();
         assert!(matches!(
-            s.execute("text.add", json!({"text": "abc", "size": 1e30})),
+            s.execute("text.add", json!({"text": "abc", "fontSize": 1e30})),
             Err(EngineError::BadParams { cmd, .. }) if cmd == "text.add"
         ));
 
-        let id = s.execute("text.add", json!({"text": "abc", "size": 12})).unwrap()["layer"].as_u64().unwrap();
+        let id = s.execute("text.add", json!({"text": "abc", "fontSize": 12})).unwrap()["layer"].as_u64().unwrap();
         let before = text_layer(&s, id);
         for params in [json!({"layer": id, "tracking": 1e30}), json!({"layer": id, "runs": [{"start": 0, "end": 3, "tracking": 1e30}]})] {
             assert!(matches!(
@@ -883,7 +883,7 @@ mod tests {
     #[test]
     fn refreshing_type_layers_takes_no_history_step() {
         let mut s = session();
-        let id = LayerId(s.execute("text.add", json!({"text": "Hello", "size": 24})).unwrap()["layer"].as_u64().unwrap());
+        let id = LayerId(s.execute("text.add", json!({"text": "Hello", "fontSize": 24})).unwrap()["layer"].as_u64().unwrap());
         let doc_id = s.active().unwrap().doc.id;
         // Stale pixels, and a document saved in this state.
         {
@@ -907,7 +907,7 @@ mod tests {
     #[test]
     fn create_renders_and_is_undoable() {
         let mut s = session();
-        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hello", "size": 24, "color": {"rgb": "#ff0000"}})).unwrap();
+        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hello", "fontSize": 24, "color": {"rgb": "#ff0000"}})).unwrap();
         let id = r["layer"].as_u64().unwrap();
         let b = r["bounds"].as_array().unwrap();
         assert!(b[0].as_i64().unwrap() >= 9 && b[3].as_i64().unwrap() <= 56, "{b:?}");
@@ -987,8 +987,9 @@ mod tests {
     #[test]
     fn edit_with_name_is_one_undo_step_for_text_name_and_bounds() {
         let mut s = session();
-        let id =
-            s.execute("text.add", json!({"x": 10, "y": 50, "text": "Before", "size": 20, "name": "Original"})).unwrap()["layer"].as_u64().unwrap();
+        let id = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Before", "fontSize": 20, "name": "Original"})).unwrap()["layer"]
+            .as_u64()
+            .unwrap();
         let layer = s.active().unwrap().doc.layer(LayerId(id)).unwrap();
         let before_bounds = text_layer(&s, id).cache.unwrap().content_bounds();
         assert_eq!(layer.name, "Original");
@@ -1040,9 +1041,10 @@ mod tests {
     #[test]
     fn set_style_paragraph_and_box() {
         let mut s = session();
-        let id = s.execute("text.add", json!({"box": [10, 10, 80, 80], "text": "one two three four five six seven", "size": 12})).unwrap()["layer"]
-            .as_u64()
-            .unwrap();
+        let id =
+            s.execute("text.add", json!({"box": [10, 10, 80, 80], "text": "one two three four five six seven", "fontSize": 12})).unwrap()["layer"]
+                .as_u64()
+                .unwrap();
         let info = s.execute("text.setStyle", json!({"layer": id, "align": "center", "leading": 20})).unwrap();
         let lines = info["lines"].as_array().unwrap();
         assert!(lines.len() >= 3);
@@ -1084,10 +1086,10 @@ mod tests {
     fn type_edits_damage_only_the_layer_and_coalesce() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 3000, "height": 2000})).unwrap();
-        let id = s.execute("text.add", json!({"x": 100, "y": 100, "text": "Hi", "size": 20})).unwrap()["layer"].as_u64().unwrap();
+        let id = s.execute("text.add", json!({"x": 100, "y": 100, "text": "Hi", "fontSize": 20})).unwrap()["layer"].as_u64().unwrap();
         let steps = s.active().unwrap().history.entries().len();
         for k in 0..5 {
-            s.execute("text.setStyle", json!({"layer": id, "size": 30 + k * 10, "coalesce": "drag"})).unwrap();
+            s.execute("text.setStyle", json!({"layer": id, "fontSize": 30 + k * 10, "coalesce": "drag"})).unwrap();
             let d = s.active().unwrap().last_damage.expect("damage rect");
             let r = text_layer(&s, id).cache.unwrap().content_bounds();
             assert!(d.intersect(&r) == r && d.width() <= 512 && d.height() <= 512, "{d:?} {r:?}");
@@ -1100,7 +1102,7 @@ mod tests {
     #[test]
     fn edit_rejects_a_reversed_runs_range() {
         let mut s = session();
-        let id = s.execute("text.add", json!({"x": 0, "y": 40, "text": "Hello world", "size": 20})).unwrap()["layer"].as_u64().unwrap();
+        let id = s.execute("text.add", json!({"x": 0, "y": 40, "text": "Hello world", "fontSize": 20})).unwrap()["layer"].as_u64().unwrap();
         let before = text_layer(&s, id).char_runs();
         let steps = s.active().unwrap().history.entries().len();
         for runs in [
@@ -1156,7 +1158,7 @@ mod tests {
     #[test]
     fn edit_sets_kerning_over_a_range() {
         let mut s = session();
-        let id = s.execute("text.add", json!({"x": 5, "y": 50, "text": "AVAT", "size": 30})).unwrap()["layer"].as_u64().unwrap();
+        let id = s.execute("text.add", json!({"x": 5, "y": 50, "text": "AVAT", "fontSize": 30})).unwrap()["layer"].as_u64().unwrap();
         s.execute("text.edit", json!({"layer": id, "range": [0, 1], "kerning": 100})).unwrap();
         s.execute("text.edit", json!({"layer": id, "range": [2, 4], "kerning": "optical"})).unwrap();
         assert_eq!(kerning_of(&s, id), vec![(Kerning::Off, 100.0), (Kerning::Metrics, 0.0), (Kerning::Optical, 0.0), (Kerning::Optical, 0.0)]);
@@ -1175,7 +1177,7 @@ mod tests {
     #[test]
     fn kerning_params_fail_gracefully() {
         let mut s = session();
-        let id = s.execute("text.add", json!({"x": 5, "y": 50, "text": "AV\nT", "size": 30})).unwrap()["layer"].as_u64().unwrap();
+        let id = s.execute("text.add", json!({"x": 5, "y": 50, "text": "AV\nT", "fontSize": 30})).unwrap()["layer"].as_u64().unwrap();
         let before = text_layer(&s, id);
         for p in [
             json!({"kerning": "tight"}),
@@ -1229,7 +1231,7 @@ mod tests {
         ] {
             let mut s = Session::new();
             s.execute("file.new", json!({"width": 2000, "height": 1500})).unwrap();
-            let mut p = json!({"x": 20, "y": 100, "text": text, "size": size, "font": "Inter", "kerning": kerning});
+            let mut p = json!({"x": 20, "y": 100, "text": text, "fontSize": size, "fontFamily": "Inter", "kerning": kerning});
             if bx {
                 p["box"] = json!([20, 20, 900, 1400]);
             }
@@ -1254,7 +1256,8 @@ mod tests {
     #[test]
     fn kern_pair_steps_from_the_shown_kerning() {
         let mut s = session();
-        let id = s.execute("text.add", json!({"x": 5, "y": 50, "text": "AVA", "size": 40, "font": "Inter"})).unwrap()["layer"].as_u64().unwrap();
+        let id =
+            s.execute("text.add", json!({"x": 5, "y": 50, "text": "AVA", "fontSize": 40, "fontFamily": "Inter"})).unwrap()["layer"].as_u64().unwrap();
         let metric = {
             let t = text_layer(&s, id);
             kition_photo_text::shared().lock().unwrap().pair_kerning(&t, 72.0, 0).unwrap()

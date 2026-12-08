@@ -285,22 +285,22 @@ mod tests {
     #[test]
     fn caret_midpoint_round_trips_for_point_paragraph_transformed_and_vertical() {
         let mut s = session();
-        let point = create(&mut s, json!({"x": 40, "y": 70, "text": "AäB", "size": 28}));
+        let point = create(&mut s, json!({"x": 40, "y": 70, "text": "AäB", "fontSize": 28}));
         round_trip(&mut s, point, true);
 
-        let para = create(&mut s, json!({"box": [15, 20, 64, 180], "text": "one two three four six seven eight nine", "size": 16}));
+        let para = create(&mut s, json!({"box": [15, 20, 64, 180], "text": "one two three four six seven eight nine", "fontSize": 16}));
         let nlines = s.execute("text.info", json!({"layer": para})).unwrap()["lines"].as_array().unwrap().len();
         assert!(nlines >= 2, "paragraph should wrap, got {nlines} lines");
         round_trip(&mut s, para, true);
 
-        let turned = create(&mut s, json!({"x": 30, "y": 40, "text": "Rotate me", "size": 22}));
+        let turned = create(&mut s, json!({"x": 30, "y": 40, "text": "Rotate me", "fontSize": 22}));
         let ang = 0.55_f64;
         let scale = 1.35;
         let (sn, cs) = ang.sin_cos();
         s.execute("text.edit", json!({"layer": turned, "transform": [cs * scale, sn * scale, -sn * scale, cs * scale, 130.0, 80.0]})).unwrap();
         round_trip(&mut s, turned, false);
 
-        let vert = create(&mut s, json!({"x": 200, "y": 30, "text": "Abc\nDef", "size": 20}));
+        let vert = create(&mut s, json!({"x": 200, "y": 30, "text": "Abc\nDef", "fontSize": 20}));
         s.execute("text.orientation.vertical", json!({"layer": vert})).unwrap();
         round_trip(&mut s, vert, false);
     }
@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn navigate_words_lines_edges_and_keeps_a_column() {
         let mut s = session();
-        let id = create(&mut s, json!({"x": 20, "y": 60, "text": "hello big world", "size": 18}));
+        let id = create(&mut s, json!({"x": 20, "y": 60, "text": "hello big world", "fontSize": 18}));
         assert_eq!(go(&mut s, id, 0, "wordNext", None), 5);
         assert_eq!(go(&mut s, id, 5, "wordNext", None), 9);
         assert_eq!(go(&mut s, id, 9, "wordNext", None), 15);
@@ -331,7 +331,7 @@ mod tests {
         assert_eq!(go(&mut s, id, 4, "lineEnd", None), 15);
 
         // A newline is not part of either word; line edges agree with text.info.
-        let id = create(&mut s, json!({"x": 20, "y": 120, "text": "hello\nworld", "size": 18}));
+        let id = create(&mut s, json!({"x": 20, "y": 120, "text": "hello\nworld", "fontSize": 18}));
         assert_eq!(go(&mut s, id, 0, "wordNext", None), 5);
         assert_eq!(go(&mut s, id, 5, "wordNext", None), 11);
         assert_eq!(go(&mut s, id, 6, "wordPrev", None), 0);
@@ -350,7 +350,7 @@ mod tests {
         assert_eq!(go(&mut s, id, l1e as usize, "lineNext", None), "hello\nworld".chars().count() as u64);
 
         // Repeated line moves keep the document x of the original column.
-        let id = create(&mut s, json!({"x": 24, "y": 200, "text": "WWWWWW\nI", "size": 28}));
+        let id = create(&mut s, json!({"x": 24, "y": 200, "text": "WWWWWW\nI", "fontSize": 28}));
         let info = s.execute("text.info", json!({"layer": id})).unwrap();
         let lines = info["lines"].as_array().unwrap();
         let end0 = lines[0]["end"].as_u64().unwrap();
@@ -377,8 +377,8 @@ mod tests {
     #[test]
     fn hit_test_picks_the_topmost_visible_type_layer_and_empty_text_is_index_zero() {
         let mut s = session();
-        let lower = create(&mut s, json!({"x": 50, "y": 80, "text": "AAAA", "size": 36}));
-        let upper = create(&mut s, json!({"x": 50, "y": 80, "text": "BBBB", "size": 36}));
+        let lower = create(&mut s, json!({"x": 50, "y": 80, "text": "AAAA", "fontSize": 36}));
+        let upper = create(&mut s, json!({"x": 50, "y": 80, "text": "BBBB", "fontSize": 36}));
         let c = s.execute("text.caret", json!({"layer": upper, "index": 1})).unwrap();
         let x = (c["segment"][0][0].as_f64().unwrap() + c["segment"][1][0].as_f64().unwrap()) / 2.0;
         let y = (c["segment"][0][1].as_f64().unwrap() + c["segment"][1][1].as_f64().unwrap()) / 2.0;
@@ -393,7 +393,7 @@ mod tests {
         assert_eq!(u(&hit, "layer"), upper);
         assert!(s.execute("text.hitTest", json!({"x": -40.0, "y": -40.0})).is_err());
 
-        let empty = create(&mut s, json!({"x": 10, "y": 40, "text": "", "size": 18}));
+        let empty = create(&mut s, json!({"x": 10, "y": 40, "text": "", "fontSize": 18}));
         let c = s.execute("text.caret", json!({"layer": empty, "index": 0})).unwrap();
         assert_eq!(u(&c, "index"), 0);
         let x = c["segment"][0][0].as_f64().unwrap();
@@ -413,7 +413,7 @@ mod tests {
         assert!(matches!(bare.execute("text.navigate", json!({"index": 0, "move": "end"})), Err(EngineError::Disabled(..))));
 
         let mut s = session();
-        let id = create(&mut s, json!({"x": 10, "y": 40, "text": "Hi", "size": 20}));
+        let id = create(&mut s, json!({"x": 10, "y": 40, "text": "Hi", "fontSize": 20}));
         let pixel = s.execute("layer.new.layer", json!({})).unwrap()["layer"].as_u64().unwrap();
         let bad = |s: &mut Session, cmd: &str, p: Value| match s.execute(cmd, p) {
             Err(EngineError::BadParams { .. }) => {}

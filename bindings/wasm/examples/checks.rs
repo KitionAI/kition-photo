@@ -62,7 +62,7 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
         ("check-text-clipped.psd", -8, 80, "#000000"),
     ] {
         let mut s = image()?;
-        run(&mut s, "text.add", json!({"text":"Title","x":x,"y":y,"size":18,"color":{"rgb": color}}))?;
+        run(&mut s, "text.add", json!({"text":"Title","x":x,"y":y,"fontSize":18,"color":{"rgb": color}}))?;
         out.push((name, s));
     }
 
@@ -70,13 +70,13 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
     for (name, y, color) in [("check-text-subject-gap.psd", 30, "#000000"), ("check-text-over-subject.psd", 85, "#ffffff")] {
         let mut s = image()?;
         run(&mut s, "text.posterLayout", json!({"title":"Sky","layout":"fullBleed"}))?;
-        run(&mut s, "text.add", json!({"text":"Title","x":50,"y":y,"size":18,"color":{"rgb": color}}))?;
+        run(&mut s, "text.add", json!({"text":"Title","x":50,"y":y,"fontSize":18,"color":{"rgb": color}}))?;
         out.push((name, s));
     }
 
     let mut scrim = image()?;
     run(&mut scrim, "shape.add", json!({"kind":"rect","rect":[195,55,110,65],"fill":{"rgb": "#111111"}}))?;
-    run(&mut scrim, "text.add", json!({"text":"Title","x":215,"y":90,"size":18,"color":{"rgb": "#ffffff"}}))?;
+    run(&mut scrim, "text.add", json!({"text":"Title","x":215,"y":90,"fontSize":18,"color":{"rgb": "#ffffff"}}))?;
     out.push(("check-hard-edged-scrim.psd", scrim));
 
     // Use the same embedded PNG for both placement checks. A 1.3x crop stays below
@@ -103,12 +103,12 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
     let mut growth = image()?;
     run(&mut growth, "text.posterLayout", json!({"title":"Sky","layout":"band"}))?;
     let layout = run(&mut growth, "text.posterLayout", json!({"emphasis":1.25}))?;
-    run(&mut growth, "text.setStyle", json!({"layer":title_layer(&layout)?,"size":9}))?;
+    run(&mut growth, "text.setStyle", json!({"layer":title_layer(&layout)?,"fontSize":9}))?;
     out.push(("check-insufficient-title-growth.psd", growth));
 
     let mut hierarchy = image()?;
     let layout = run(&mut hierarchy, "text.posterLayout", json!({"title":"Sky","subtitle":"A film","layout":"band"}))?;
-    run(&mut hierarchy, "text.setStyle", json!({"layer":title_layer(&layout)?,"size":6}))?;
+    run(&mut hierarchy, "text.setStyle", json!({"layer":title_layer(&layout)?,"fontSize":6}))?;
     out.push(("check-weak-title-hierarchy.psd", hierarchy));
     Ok(())
 }
@@ -231,7 +231,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     out.push(("check-off-canvas.psd", off_canvas));
 
     let mut empty_text = image()?;
-    let made = run(&mut empty_text, "text.add", json!({ "x": 20, "y": 30, "text": "Title", "size": 18, "color": {"rgb": "#000000"} }))?;
+    let made = run(&mut empty_text, "text.add", json!({ "x": 20, "y": 30, "text": "Title", "fontSize": 18, "color": {"rgb": "#000000"} }))?;
     run(&mut empty_text, "text.edit", json!({ "layer": made["layer"], "text": "" }))?;
     out.push(("check-empty-text.kphoto", empty_text));
 
@@ -239,7 +239,7 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     run(
         &mut substituted,
         "text.add",
-        json!({ "x": 20, "y": 30, "text": "Title", "size": 18, "color": {"rgb": "#000000"}, "font": "No Such Font Family 42" }),
+        json!({ "x": 20, "y": 30, "text": "Title", "fontSize": 18, "color": {"rgb": "#000000"}, "fontFamily": "No Such Font Family 42" }),
     )?;
     out.push(("check-font-substituted.kphoto", substituted));
 

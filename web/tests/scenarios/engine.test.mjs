@@ -39,7 +39,7 @@ for (const orientation of ['horizontal', 'vertical']) {
     const cold = await import(url.href)
     cold.initSync({ module: readFileSync(new URL('../../public/engine/kition_photo_kit_bg.wasm', import.meta.url)) })
     const text = '你好极光'
-    const params = { x: 24, y: 30, text, size: 22, color: { rgb: '#204060' }, orientation }
+    const params = { x: 24, y: 30, text, fontSize: 22, color: { rgb: '#204060' }, orientation }
     const withoutFont = cold.PhotoDocument.create('Missing.psd', 128, 160)
     let missing
     try {
@@ -54,8 +54,8 @@ for (const orientation of ['horizontal', 'vertical']) {
       const fallback = snapshot(doc)
       const originalStyle = execute(doc, 'text.info')
       assert.equal(originalStyle.text, text)
-      assert.equal(originalStyle.runs[0].style.font_family, 'Inter')
-      execute(doc, 'text.setStyle', { font: 'Droid Sans Fallback' })
+      assert.equal(originalStyle.runs[0].style.fontFamily, 'Inter')
+      execute(doc, 'text.setStyle', { fontFamily: 'Droid Sans Fallback' })
       const artifacts = new URL(`../../test-results/engine/SC12-${orientation}/`, import.meta.url)
       mkdirSync(artifacts, { recursive: true })
       writeFileSync(new URL('missing.png', artifacts), missing.png)

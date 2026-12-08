@@ -7,7 +7,7 @@ fn session(depth: u32) -> Session {
 }
 
 fn text_layer(s: &mut Session, text: &str) -> LayerId {
-    let r = s.execute("text.add", json!({"x": 20, "y": 70, "text": text, "size": 36, "color": {"rgb": "#000000"}})).unwrap();
+    let r = s.execute("text.add", json!({"x": 20, "y": 70, "text": text, "fontSize": 36, "color": {"rgb": "#000000"}})).unwrap();
     LayerId(r["layer"].as_u64().unwrap())
 }
 
@@ -53,7 +53,7 @@ fn anti_alias_and_orientation_are_one_step_each() {
 fn point_and_paragraph_conversion_keep_the_text_in_place() {
     for align in ["left", "center", "right"] {
         let mut s = session(8);
-        let r = s.execute("text.add", json!({"x": 150, "y": 70, "text": "Hello world", "size": 30, "align": align})).unwrap();
+        let r = s.execute("text.add", json!({"x": 150, "y": 70, "text": "Hello world", "fontSize": 30, "align": align})).unwrap();
         let id = LayerId(r["layer"].as_u64().unwrap());
         let before = ink(&s, id);
         assert!(!s.is_enabled("text.convertToPointText"));
@@ -93,7 +93,7 @@ fn vertical_orientation_renders_columns_inside_the_canvas() {
     .unwrap();
     // The issue's repro (its font may be missing here: fallback fonts then cover the text).
     let r = s
-        .execute("text.add", json!({"x": 900, "y": 30, "text": "縦書きテスト", "size": 40, "font": "Noto Sans CJK JP", "name": "vertical"}))
+        .execute("text.add", json!({"x": 900, "y": 30, "text": "縦書きテスト", "fontSize": 40, "fontFamily": "Noto Sans CJK JP", "name": "vertical"}))
         .unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     let flat = ink(&s, id);
@@ -106,7 +106,7 @@ fn vertical_orientation_renders_columns_inside_the_canvas() {
     // Centred on the anchor's x, running down from its y.
     assert!(b.x0 < 900 && b.x1 > 900 && b.y0 >= 25, "{b:?}");
     // Latin text: a second column of a two-line layer sits left of the first.
-    let r = s.execute("text.add", json!({"x": 500, "y": 30, "text": "ABC\nDEF", "size": 40})).unwrap();
+    let r = s.execute("text.add", json!({"x": 500, "y": 30, "text": "ABC\nDEF", "fontSize": 40})).unwrap();
     let two = LayerId(r["layer"].as_u64().unwrap());
     s.execute("text.orientation.vertical", json!({"layer": two.0})).unwrap();
     let st = s.active().unwrap();
@@ -123,7 +123,7 @@ fn vertical_point_and_paragraph_conversion_keep_the_columns_in_place() {
     for align in ["left", "center", "right"] {
         let mut s = session(8);
         s.execute("image.canvasSize", json!({"width": 300, "height": 400})).ok();
-        let r = s.execute("text.add", json!({"x": 150, "y": 100, "text": "Hello world", "size": 30, "align": align})).unwrap();
+        let r = s.execute("text.add", json!({"x": 150, "y": 100, "text": "Hello world", "fontSize": 30, "align": align})).unwrap();
         let id = LayerId(r["layer"].as_u64().unwrap());
         s.execute("text.orientation.vertical", json!({})).unwrap();
         let st = s.active().unwrap();
@@ -158,7 +158,7 @@ fn vertical_point_and_paragraph_conversion_keep_the_columns_in_place() {
 #[test]
 fn paragraph_to_point_hardens_soft_wraps() {
     let mut s = session(8);
-    let r = s.execute("text.add", json!({"box": [10, 10, 120, 100], "text": "one two three four five six", "size": 18})).unwrap();
+    let r = s.execute("text.add", json!({"box": [10, 10, 120, 100], "text": "one two three four five six", "fontSize": 18})).unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     let st = s.active().unwrap();
     let soft = layout(&st.doc, text(&s, id)).lines.len();
@@ -261,16 +261,16 @@ fn lorem_update_fonts_and_default_styles() {
     assert_eq!(r["caret"], text(&s, id).text.chars().count());
     assert_eq!(s.execute("text.updateAllTextLayers", json!({})).unwrap()["updated"], 2);
     // A missing font is reported and replaced.
-    s.execute("text.setStyle", json!({"font": "No Such Font Family"})).unwrap();
+    s.execute("text.setStyle", json!({"fontFamily": "No Such Font Family"})).unwrap();
     assert_eq!(s.execute("text.resolveMissingFonts", json!({})).unwrap()["missing"], json!(["No Such Font Family"]));
     s.execute("text.resolveMissingFonts", json!({"map": {"No Such Font Family": "JetBrains Mono"}})).unwrap();
     assert_eq!(text(&s, id).char_runs()[0].style.font_family, "JetBrains Mono");
-    s.execute("text.setStyle", json!({"font": "Gone Sans"})).unwrap();
+    s.execute("text.setStyle", json!({"fontFamily": "Gone Sans"})).unwrap();
     assert_eq!(s.execute("text.replaceAllMissingFonts", json!({})).unwrap()["replaced"], 1);
     assert_eq!(text(&s, id).char_runs()[0].style.font_family, kition_photo_text::fonts::DEFAULT_FAMILY);
     // Default type styles: save from one layer, new layers and Load use them.
     assert!(!s.is_enabled("text.loadDefaultTypeStyles"));
-    s.execute("text.setStyle", json!({"size": 50, "font": "JetBrains Mono"})).unwrap();
+    s.execute("text.setStyle", json!({"fontSize": 50, "fontFamily": "JetBrains Mono"})).unwrap();
     s.execute("text.saveDefaultTypeStyles", json!({})).unwrap();
     s.select_layer(box_id).unwrap();
     s.execute("text.loadDefaultTypeStyles", json!({})).unwrap();
@@ -293,7 +293,7 @@ fn rasterize_type_layer() {
 fn type_create_takes_the_anti_aliasing_in_its_one_step() {
     let mut s = session(8);
     let steps = s.active().unwrap().history.past_len();
-    let r = s.execute("text.add", json!({"x": 20, "y": 70, "text": "Aa", "size": 36, "antialias": "sharp"})).unwrap();
+    let r = s.execute("text.add", json!({"x": 20, "y": 70, "text": "Aa", "fontSize": 36, "antialias": "sharp"})).unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     assert_eq!(text(&s, id).antialias, AntiAlias::Sharp);
     assert_eq!(s.active().unwrap().history.past_len(), steps + 1);

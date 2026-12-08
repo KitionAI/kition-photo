@@ -24,7 +24,7 @@ fn part(label: &str, start: usize, end: usize) -> TextPart {
 }
 
 fn type_layer(image: &mut PhotoDocument, text: &str, name: &str) -> u64 {
-    let made = image.execute("text.add", serde_json::json!({ "x": 10, "y": 40, "text": text, "name": name, "size": 12 })).unwrap();
+    let made = image.execute("text.add", serde_json::json!({ "x": 10, "y": 40, "text": text, "name": name, "fontSize": 12 })).unwrap();
     made["layer"].as_u64().unwrap_or_else(|| panic!("text.add answered {made}"))
 }
 

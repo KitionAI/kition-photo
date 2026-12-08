@@ -267,7 +267,7 @@ photo_run {
     { "command": "select.rect", "params": { "x": 220, "y": 120, "width": 60, "height": 40 } },
     { "command": "edit.fill", "params": { "color": {"rgb": "#C0392B"} } },
     { "command": "edit.deselectAll", "params": {} },
-    { "command": "text.add", "params": { "x": 40, "y": 170, "text": "Summer sale", "size": 20, "color": {"rgb": "#000000"} } }
+    { "command": "text.add", "params": { "x": 40, "y": 170, "text": "Summer sale", "fontSize": 20, "color": {"rgb": "#000000"} } }
   ]
 }
 ```

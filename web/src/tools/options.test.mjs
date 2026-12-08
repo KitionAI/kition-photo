@@ -128,7 +128,7 @@ test('fills, crop, eyedropper, notes, and type send their options', () => {
   assert.deepEqual(toolParams('Note', withPatch({ noteColor: '#ff0000' })), { color: { rgb: '#FF0000' } })
   // Upstream's rule: font, style, size, and alignment (and the colour) only; the rest of new type's
   // style comes from Type › Save Default Type Styles.
-  assert.deepEqual(toolParams('Type', withPatch({ fontSize: 24, textAlign: 'center' })), { font: 'Inter', fontStyle: 'Regular', size: 24, align: 'center', antialias: 'sharp' })
+  assert.deepEqual(toolParams('Type', withPatch({ fontSize: 24, textAlign: 'center' })), { fontFamily: 'Inter', fontStyle: 'Regular', fontSize: 24, align: 'center', antialias: 'sharp' })
   assert.deepEqual(toolParams('SmartMove', withPatch({ camMode: 'extend', structure: 7, colorAdapt: 3 })), { mode: 'extend', structure: 7, color: 3, sampleAllLayers: false })
   assert.deepEqual(toolParams('Hand', defaults), {})
 })

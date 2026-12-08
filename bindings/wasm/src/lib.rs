@@ -1278,7 +1278,7 @@ mod tests {
         let families = doc.execute("text.fonts", json!({})).unwrap();
         assert!(families["families"].as_array().unwrap().iter().any(|family| family == "Lora"), "{families}");
         // A type layer that names it is drawn again with it, with no history step.
-        doc.execute("text.add", json!({ "x": 10, "y": 50, "text": "Lora", "size": 30, "font": "Lora" })).unwrap();
+        doc.execute("text.add", json!({ "x": 10, "y": 50, "text": "Lora", "fontSize": 30, "fontFamily": "Lora" })).unwrap();
         let steps = doc.inspect().unwrap()["history"].as_array().unwrap().len();
         assert_eq!(doc.refresh_type_in(&["Lora".to_owned()]), 1);
         assert_eq!(doc.refresh_type_in(&["Tinos".to_owned()]), 0);

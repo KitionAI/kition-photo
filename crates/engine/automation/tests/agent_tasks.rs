@@ -76,7 +76,7 @@ fn agent_completes_ten_scripted_tasks() {
 
     // 1. Make a title card: type layer with a drop shadow, exported as PNG.
     tool(&mut c, "doc.new", json!({"width": 200, "height": 120, "background": "white"}));
-    run(&mut c, "text.add", json!({"x": 20, "y": 70, "text": "Hello", "size": 36}));
+    run(&mut c, "text.add", json!({"x": 20, "y": 70, "text": "Hello", "fontSize": 36}));
     run(&mut c, "layer.layerStyle.dropShadow", json!({"distance": 4, "size": 3}));
     let doc = inspect(&mut c);
     let t = top_layer(&doc);
@@ -204,7 +204,7 @@ fn agent_edits_text_by_position() {
         assert!(ids.contains(&id), "engine.commands missing {id}: {ids:?}");
     }
 
-    run(&mut c, "text.add", json!({"x": 40, "y": 90, "text": "Big Sale", "size": 48}));
+    run(&mut c, "text.add", json!({"x": 40, "y": 90, "text": "Big Sale", "fontSize": 48}));
     let before = inspect(&mut c)["history"].as_array().unwrap().len();
     // The caret after "Big" and the caret after the following space. A quarter of the way is
     // the left half of that space, which hit-tests as the caret after "Big".

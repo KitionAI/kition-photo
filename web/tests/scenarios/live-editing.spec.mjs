@@ -11,7 +11,7 @@ async function openPair(page) {
   const ink = inspect(seed).activeLayer
   execute(seed, 'paint.stroke', { points: [[30, 30, 1], [90, 45, 1]], size: 8, color: { rgb: '#404040' } })
   const group = execute(seed, 'layer.groupLayers', { name: 'Group' }).layer
-  execute(seed, 'text.add', { text: 'Type here', x: 45, y: 85, size: 14 })
+  execute(seed, 'text.add', { text: 'Type here', x: 45, y: 85, fontSize: 14 })
   const label = inspect(seed).activeLayer
   const ids = JSON.parse(seed.layerObjectIds())
   const file = seed.save(name)
@@ -169,7 +169,7 @@ test('typing in a type layer takes no lease while its properties stay leased', a
     }, [command, params])
     // Ada holds the layer (she is moving its frame).
     await marks(page, {}, 'layer:' + ids[label])
-    for (const [command, params] of [['layer.setProps', { layer: label, opacity: 0.4 }], ['text.edit', { layer: label, move: [3, 0] }], ['text.setStyle', { layer: label, size: 30 }]]) {
+    for (const [command, params] of [['layer.setProps', { layer: label, opacity: 0.4 }], ['text.edit', { layer: label, move: [3, 0] }], ['text.setStyle', { layer: label, fontSize: 30 }]]) {
       expect(await refused(command, params)).toMatchObject({ reason: 'held', holder: { name: peer.name, color: peer.color } })
     }
     // Character edits take no lease: an agent's range replace and an inserted glyph go in.

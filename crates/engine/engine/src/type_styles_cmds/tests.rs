@@ -3,7 +3,7 @@ use super::*;
 fn session(text: &str) -> (Session, u64) {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 400, "height": 200, "background": "transparent"})).unwrap();
-    let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": text, "size": 12})).unwrap();
+    let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": text, "fontSize": 12})).unwrap();
     (s, r["layer"].as_u64().unwrap())
 }
 
@@ -26,7 +26,7 @@ fn run_at(t: &TextLayer, ci: usize) -> CharStyle {
 #[test]
 fn character_style_lifecycle() {
     let (mut s, id) = session("Hello world");
-    let r = s.execute("text.characterStyle.new", json!({"attrs": {"size": 30, "underline": true}, "fromSelection": false})).unwrap();
+    let r = s.execute("text.characterStyle.new", json!({"attrs": {"fontSize": 30, "underline": true}, "fromSelection": false})).unwrap();
     let cs = r["id"].as_u64().unwrap();
     assert_eq!(r["name"], "Character Style 1");
     let l = s.execute("text.characterStyle.list", json!({})).unwrap();
@@ -76,14 +76,14 @@ fn character_style_lifecycle() {
 #[test]
 fn new_style_from_selection_and_redefine() {
     let (mut s, id) = session("Title");
-    s.execute("text.setStyle", json!({"layer": id, "size": 48, "color": {"rgb": "#ff0000"}})).unwrap();
+    s.execute("text.setStyle", json!({"layer": id, "fontSize": 48, "color": {"rgb": "#ff0000"}})).unwrap();
     let r = s.execute("text.characterStyle.new", json!({"layer": id, "apply": true})).unwrap();
     let cs = r["id"].as_u64().unwrap() as u32;
     let st = s.active().unwrap().doc.text_styles.char_style(cs).unwrap().clone();
     assert_eq!(st.attrs.get("fontSize"), Some(&json!(48)));
     assert_eq!(run_at(&layer(&s, id), 0).style_sheet, Some(cs));
     // Change the text, then redefine the style from it: no override remains.
-    s.execute("text.setStyle", json!({"layer": id, "size": 60})).unwrap();
+    s.execute("text.setStyle", json!({"layer": id, "fontSize": 60})).unwrap();
     s.execute("text.characterStyle.redefine", json!({"layer": id})).unwrap();
     let cur = s.execute("text.characterStyle.list", json!({"layer": id})).unwrap()["current"].clone();
     assert_eq!((cur["character"].as_u64(), cur["characterOverride"].as_bool()), (Some(u64::from(cs)), Some(false)));
@@ -97,7 +97,10 @@ fn paragraph_styles_and_basic_paragraph() {
     let cur = s.execute("text.paragraphStyle.list", json!({"layer": id})).unwrap()["current"].clone();
     assert_eq!((cur["paragraph"].as_u64(), cur["paragraphOverride"].as_bool()), (Some(0), Some(false)));
     let r = s
-        .execute("text.paragraphStyle.new", json!({"name": "Head", "fromSelection": false, "attrs": {"align": "center", "size": 24, "weight": 700}}))
+        .execute(
+            "text.paragraphStyle.new",
+            json!({"name": "Head", "fromSelection": false, "attrs": {"align": "center", "fontSize": 24, "weight": 700}}),
+        )
         .unwrap();
     let ps = r["id"].as_u64().unwrap() as u32;
     s.execute("text.paragraphStyle.apply", json!({"id": ps, "layer": id, "range": [0, 1]})).unwrap();
@@ -131,7 +134,7 @@ fn paragraph_styles_and_basic_paragraph() {
 #[test]
 fn styles_survive_typing_and_save() {
     let (mut s, id) = session("ab");
-    let r = s.execute("text.characterStyle.new", json!({"attrs": {"size": 20}, "fromSelection": false})).unwrap();
+    let r = s.execute("text.characterStyle.new", json!({"attrs": {"fontSize": 20}, "fromSelection": false})).unwrap();
     let cs = r["id"].as_u64().unwrap() as u32;
     s.execute("text.characterStyle.apply", json!({"id": cs, "layer": id})).unwrap();
     // Typed text inherits the run (and its style reference).

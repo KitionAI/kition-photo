@@ -35,7 +35,7 @@ fn mixed(depth: u64, mode: &str) -> Session {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": W, "height": H, "depth": depth, "mode": mode})).unwrap();
     paint(&mut s, |x, y| [x as f32 / W as f32, y as f32 / H as f32, 0.3, 1.0]);
-    s.execute("text.add", json!({"x": 4, "y": 16, "text": "Fj", "size": 14, "color": {"rgb": "#102080"}})).unwrap();
+    s.execute("text.add", json!({"x": 4, "y": 16, "text": "Fj", "fontSize": 14, "color": {"rgb": "#102080"}})).unwrap();
     s.execute("shape.add", json!({"kind": "rect", "rect": [40, 4, 18, 9], "fill": {"rgb": "#ff8800"}})).unwrap();
     s.execute("shape.add", json!({"kind": "ellipse", "rect": [6, 24, 12, 10], "fill": {"rgb": "#00aa44"}})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();

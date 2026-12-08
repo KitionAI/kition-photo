@@ -1001,7 +1001,7 @@ for (const tool of ['Type', 'VerticalType']) {
 
 for (const tool of ['Type', 'VerticalType']) {
   test(`UI38: ${tool} pending text options never restyle the previously selected title`, async ({ editor: e }) => {
-    await e.open('Scenario.psd', [{ command: 'text.add', params: { x: 8, y: 20, text: 'Existing title', size: 18 } }])
+    await e.open('Scenario.psd', [{ command: 'text.add', params: { x: 8, y: 20, text: 'Existing title', fontSize: 18 } }])
     const originalId = (await e.state()).activeLayer
     const original = await e.run('text.info', { layer: originalId })
     if (tool === 'VerticalType') await e.kit.getByTestId('photo-tool-Type').click({ button: 'right' })
@@ -2316,7 +2316,7 @@ for (const draft of ['crop', 'rasterize']) {
 
 for (const controls of ['options', 'properties', 'cross controls']) {
   test(`UI52: ${controls} keep the latest font when an earlier family query finishes last`, async ({ editor: e }) => {
-    await e.open('Scenario.psd', [{ command: 'text.add', params: { x: 12, y: 40, text: 'Latest font wins', font: 'Inter', size: 22 } }], 'en-US', 'classic')
+    await e.open('Scenario.psd', [{ command: 'text.add', params: { x: 12, y: 40, text: 'Latest font wins', fontFamily: 'Inter', fontSize: 22 } }], 'en-US', 'classic')
     await e.kit.getByTestId('photo-tool-Type').click()
     const id = (await e.state()).activeLayer
     const options = e.kit.getByTestId('photo-option-font')
@@ -2366,7 +2366,7 @@ for (const controls of ['options', 'properties', 'cross controls']) {
 
 for (const control of ['options', 'properties']) {
   test(`UI53: a pending ${control} font lookup cannot restyle an externally reloaded document`, async ({ editor: e }) => {
-    const makeTitle = (text) => [{ command: 'text.add', params: { x: 12, y: 40, text, font: 'Inter', size: 22 } }]
+    const makeTitle = (text) => [{ command: 'text.add', params: { x: 12, y: 40, text, fontFamily: 'Inter', fontSize: 22 } }]
     await e.open('Scenario.psd', makeTitle('Original title'), 'en-US', 'classic')
     await e.kit.getByTestId('photo-tool-Type').click()
     const select = e.kit.getByTestId(control === 'options' ? 'photo-option-font' : 'photo-props-type-font')
@@ -2766,7 +2766,7 @@ for (const interruption of ['permission restoration', 'document replacement']) {
 
 for (const control of ['options', 'properties']) {
   test(`UI64: Save waits for an existing title's pending ${control} font choice`, async ({ editor: e }) => {
-    await e.open('Scenario.psd', [{ command: 'text.add', params: { x: 16, y: 48, text: 'Saved font choice', font: 'Inter', size: 24 } }], 'en-US', 'classic')
+    await e.open('Scenario.psd', [{ command: 'text.add', params: { x: 16, y: 48, text: 'Saved font choice', fontFamily: 'Inter', fontSize: 24 } }], 'en-US', 'classic')
     await e.kit.getByTestId('photo-tool-Type').click()
     const id = (await e.state()).activeLayer
     const select = e.kit.getByTestId(control === 'options' ? 'photo-option-font' : 'photo-props-type-font')

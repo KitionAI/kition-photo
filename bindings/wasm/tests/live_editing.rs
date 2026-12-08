@@ -62,7 +62,7 @@ fn live_editing_writers_undo_checkpoint_and_soak() {
     let mut seed = PhotoDocument::create(FILE, 64, 48).unwrap();
     command(&mut seed, "layer.new.layer", json!({"name":"Ink"}));
     let ink = active(&seed);
-    command(&mut seed, "text.add", json!({"text":"ab","x":4,"y":20,"size":12}));
+    command(&mut seed, "text.add", json!({"text":"ab","x":4,"y":20,"fontSize":12}));
     let label = active(&seed);
     let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
     let mut seq = 0;
@@ -168,7 +168,7 @@ fn live_editing_preview_survives_receive_and_prints_the_same_pdf() {
 #[test]
 fn live_editing_two_people_type_in_one_type_layer() {
     let mut seed = PhotoDocument::create(FILE, 120, 60).unwrap();
-    command(&mut seed, "text.add", json!({"text":"[seed]","x":4,"y":30,"size":12}));
+    command(&mut seed, "text.add", json!({"text":"[seed]","x":4,"y":30,"fontSize":12}));
     let label = active(&seed);
     let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
     let mut seq = 0;
@@ -226,7 +226,7 @@ fn live_editing_two_people_type_in_one_type_layer() {
 #[test]
 fn live_editing_two_people_typing_see_the_merged_texts_name() {
     let mut seed = PhotoDocument::create(FILE, 120, 60).unwrap();
-    command(&mut seed, "text.add", json!({"text":"seed","x":4,"y":30,"size":12}));
+    command(&mut seed, "text.add", json!({"text":"seed","x":4,"y":30,"fontSize":12}));
     let label = active(&seed);
     let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
     let mut seq = 0;

@@ -985,7 +985,7 @@ mod tests {
     #[test]
     fn copy_reads_any_layer_that_shows_pixels() {
         let mut s = session();
-        s.execute("text.add", json!({"text": "Hi", "size": 30, "x": 20, "y": 60})).unwrap();
+        s.execute("text.add", json!({"text": "Hi", "fontSize": 30, "x": 20, "y": 60})).unwrap();
         assert!(!s.is_enabled("edit.cut"));
         assert!(s.execute("edit.copy", json!({})).is_ok());
         s.execute("layer.groupLayers", json!({})).unwrap();

@@ -525,7 +525,7 @@ mod tests {
     #[test]
     fn type_layers_transform_as_vectors() {
         let mut s = session();
-        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hi", "size": 20})).unwrap();
+        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hi", "fontSize": 20})).unwrap();
         let id = r["layer"].as_u64().unwrap();
         let w0 = active_bounds(&s).width();
         s.execute("edit.transform", json!({"layer": id, "matrix": [2, 0, 0, 2, -10, -50]})).unwrap();
@@ -553,7 +553,7 @@ mod tests {
     #[test]
     fn type_moves_with_the_move_command() {
         let mut s = session();
-        s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hi", "size": 20})).unwrap();
+        s.execute("text.add", json!({"x": 10, "y": 50, "text": "Hi", "fontSize": 20})).unwrap();
         let b0 = active_bounds(&s);
         s.execute("layer.translate", json!({"dx": 20, "dy": 10})).unwrap();
         let b1 = active_bounds(&s);

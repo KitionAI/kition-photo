@@ -10,6 +10,6 @@ const run = (command, params = {}) => doc.execute(command, JSON.stringify(params
 run('paint.gradient', { from: [0, 0], to: [0, 800], colors: ['#1d2b64', '#f8cdda'] })
 run('layer.new.layer')
 run('shape.add', { kind: 'ellipse', rect: [820, 160, 200, 200], fill: '#ffd166' })
-run('text.add', { x: 80, y: 680, text: 'Northern Lights', size: 96, color: '#ffffff' })
+run('text.add', { x: 80, y: 680, text: 'Northern Lights', fontSize: 96, color: { rgb: '#ffffff' } })
 await fs.writeFile(`${web}public/sample/Sample.psd`, doc.save())
 console.log('wrote public/sample/Sample.psd')

@@ -73,7 +73,7 @@ try {
   step('a served family is not loaded before it is used', lazily, (await engineFamilies()).join(', '))
 
   // ---------------------------------------------------------------- a serif changes the glyphs
-  const latin = await addText({ x: 80, y: 260, text: 'Hamburgefonstiv', size: 72, font: 'Inter', name: 'Latin' })
+  const latin = await addText({ x: 80, y: 260, text: 'Hamburgefonstiv', fontSize: 72, fontFamily: 'Inter', name: 'Latin' })
   await selectLayer(latin)
   await choose('Type')
   await settle()
@@ -104,7 +104,7 @@ try {
   step('the field shows the chosen family, in its own face', (await fontField.inputValue()) === 'Lora' && ownFace, `${await fontField.inputValue()}, page has Lora ${ownFace}`)
 
   // ---------------------------------------------------------------- Chinese in a serif, without boxes
-  const chinese = await addText({ x: 80, y: 520, text: '永和山水', size: 96, font: 'Droid Sans Fallback', name: 'Chinese' })
+  const chinese = await addText({ x: 80, y: 520, text: '永和山水', fontSize: 96, fontFamily: 'Droid Sans Fallback', name: 'Chinese' })
   await selectLayer(chinese)
   await choose('Type')
   await settle()
@@ -128,12 +128,12 @@ try {
 
   // ---------------------------------------------------------------- a document's type loads its served family
   const before = (await engineFamilies()).includes('Tinos')
-  await addText({ x: 80, y: 700, text: 'Times-like Tinos', size: 40, font: 'Tinos', name: 'Tinos type' })
+  await addText({ x: 80, y: 700, text: 'Times-like Tinos', fontSize: 40, fontFamily: 'Tinos', name: 'Tinos type' })
   const loaded = await until(async () => (await engineFamilies()).includes('Tinos'), 100)
   step('type that names a served family (Tinos) loads it without being chosen', !before && loaded, (await engineFamilies()).join(', '))
 
   // ---------------------------------------------------------------- a family nothing has
-  const gone = await addText({ x: 80, y: 760, text: 'Not here', size: 30, font: 'Helvetica Neue', name: 'Missing' })
+  const gone = await addText({ x: 80, y: 760, text: 'Not here', fontSize: 30, fontFamily: 'Helvetica Neue', name: 'Missing' })
   await selectLayer(gone)
   await choose('Type')
   await until(async () => (await fontField.inputValue()) === 'Helvetica Neue', 40)

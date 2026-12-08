@@ -260,7 +260,7 @@ export function typeValuesOf(o: ToolOptions, foreground: string): TypeValues {
 export type TypeEdit = Partial<Omit<TypeValues, 'color' | 'autoLeading'>>
 
 /** The panel's keys `text.setStyle` takes as they are (the scales go as ratios, below). */
-const SAME = ['font', 'fontStyle', 'tracking', 'baselineShift', 'fauxBold', 'fauxItalic', 'caps', 'underline', 'strikethrough', 'startIndent', 'endIndent', 'firstLineIndent', 'spaceBefore', 'spaceAfter', 'hyphenate'] as const
+const SAME = ['fontStyle', 'tracking', 'baselineShift', 'fauxBold', 'fauxItalic', 'caps', 'underline', 'strikethrough', 'startIndent', 'endIndent', 'firstLineIndent', 'spaceBefore', 'spaceAfter', 'hyphenate'] as const
 
 /**
  * An edit as `text.setStyle` takes it for a layer whose transform scales its type by `scale`
@@ -275,10 +275,13 @@ export function typeEdit(edit: TypeEdit, scale = 1): { style: Record<string, unk
   for (const key of SAME) if (edit[key] !== undefined) style[key] = edit[key]
   // The panel shows the scales in percent; the engine takes ratios.
   for (const key of ['verticalScale', 'horizontalScale'] as const) if (edit[key] !== undefined) style[key] = storedRatio(edit[key])
-  if (edit.font !== undefined) options.font = edit.font
+  if (edit.font !== undefined) {
+    style.fontFamily = edit.font
+    options.font = edit.font
+  }
   if (edit.fontStyle !== undefined) options.fontStyle = edit.fontStyle
   if (edit.size !== undefined) {
-    style.size = edit.size / scale
+    style.fontSize = edit.size / scale
     options.fontSize = Math.min(1296, Math.max(1, edit.size))
   }
   if (edit.leading !== undefined) style.leading = edit.leading / scale

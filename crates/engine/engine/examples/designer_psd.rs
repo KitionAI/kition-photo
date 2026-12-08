@@ -59,8 +59,8 @@ impl Gen {
         let colour = format!("#{:02x}{:02x}{:02x}", (i * 47 % 256), (i * 91 % 256), (i * 23 % 256));
         let id = match i % 17 {
             3 => {
-                let v =
-                    self.run("text.add", json!({"x": x, "y": y + 40, "text": format!("Headline {i}: Autumn collection"), "size": 36, "name": name}));
+                let v = self
+                    .run("text.add", json!({"x": x, "y": y + 40, "text": format!("Headline {i}: Autumn collection"), "fontSize": 36, "name": name}));
                 v.get("layer").and_then(Value::as_u64).unwrap_or_else(|| self.active())
             }
             7 => {

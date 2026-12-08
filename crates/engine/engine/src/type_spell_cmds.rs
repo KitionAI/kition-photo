@@ -268,7 +268,7 @@ mod tests {
     fn session(text: &str) -> (Session, u64) {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 300, "height": 100, "background": "white"})).unwrap();
-        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": text, "size": 12})).unwrap();
+        let r = s.execute("text.add", json!({"x": 10, "y": 50, "text": text, "fontSize": 12})).unwrap();
         (s, r["layer"].as_u64().unwrap())
     }
 

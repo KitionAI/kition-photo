@@ -17,7 +17,9 @@ fn poster() -> Session {
 }
 
 fn add(s: &mut Session, x: i32, y: i32, color: &str) -> LayerId {
-    LayerId(s.execute("text.add", json!({"text": "Title", "x": x, "y": y, "size": 18, "color": {"rgb": color}})).unwrap()["layer"].as_u64().unwrap())
+    LayerId(
+        s.execute("text.add", json!({"text": "Title", "x": x, "y": y, "fontSize": 18, "color": {"rgb": color}})).unwrap()["layer"].as_u64().unwrap(),
+    )
 }
 
 fn report(s: &Session) -> Vec<Diagnostic> {
@@ -196,7 +198,7 @@ fn distinguishes_a_severe_poster_crop_from_upscaling() {
 fn clearance_includes_the_transformed_paragraph_box_and_uses_the_short_edge() {
     let mut s = poster();
     let id = LayerId(
-        s.execute("text.add", json!({"text":"I", "box":[14,48,42,20],"size":12,"color":{"rgb": "#111111"}})).unwrap()["layer"].as_u64().unwrap(),
+        s.execute("text.add", json!({"text":"I", "box":[14,48,42,20],"fontSize":12,"color":{"rgb": "#111111"}})).unwrap()["layer"].as_u64().unwrap(),
     );
     let d = warning(&report(&s), "photo.text-subject-gap", id);
     assert!(d.message.contains("7 px"));
@@ -212,7 +214,7 @@ fn ordinary_image_with_type_next_to_or_over_a_subject_skips_subject_checks() {
     s.execute("select.rect", json!({"x":60,"y":42,"width":80,"height":53})).unwrap();
     s.execute("edit.fill", json!({"color":{"rgb": "#1f4e8c"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
-    s.execute("text.add", json!({"text":"I","box":[14,48,42,20],"size":12})).unwrap();
+    s.execute("text.add", json!({"text":"I","box":[14,48,42,20],"fontSize":12})).unwrap();
     add(&mut s, 65, 77, "#ffffff");
 
     let doc = &s.active().unwrap().doc;
@@ -280,7 +282,7 @@ fn reopening_wrapped_short_title_and_weak_hierarchy_offers_reflow() {
     let poster = s.execute("text.posterLayout", json!({"title":"Red moon","subtitle":"A film"})).unwrap();
     let id = LayerId(poster["layers"].as_array().unwrap().iter().find(|l| l["role"] == "title").unwrap()["layer"].as_u64().unwrap());
     s.execute("text.edit", json!({"layer":id.0,"text":"Red\nmoon"})).unwrap();
-    s.execute("text.setStyle", json!({"layer":id.0,"size":3})).unwrap();
+    s.execute("text.setStyle", json!({"layer":id.0,"fontSize":3})).unwrap();
     let mut back = reopen(&s);
     let ds = crate::check::check_document(&back.active().unwrap().doc);
     let w = warning(&ds, "photo.short-title-wrapped", id);
@@ -297,7 +299,7 @@ fn recorded_title_growth_survives_both_formats_and_has_a_reflow_fix() {
     let result = s.execute("text.posterLayout", json!({"emphasis":1.25})).unwrap();
     let id = LayerId(result["layers"].as_array().unwrap().iter().find(|l| l["role"] == "title").unwrap()["layer"].as_u64().unwrap());
     assert!(crate::check::check_document(&s.active().unwrap().doc).iter().all(|d| d.code != "photo.insufficient-title-growth"));
-    s.execute("text.setStyle", json!({"layer":id.0, "size":9})).unwrap();
+    s.execute("text.setStyle", json!({"layer":id.0, "fontSize":9})).unwrap();
     let doc = &s.active().unwrap().doc;
     let bundle = crate::kition_photo_bridge::save_document(doc).unwrap();
     let mut from_bundle = Session::new();

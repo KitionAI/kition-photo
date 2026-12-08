@@ -331,8 +331,8 @@ async fn review_comp_and_style_definitions_are_held_beside_unrelated_metadata() 
         for relevant in [false, true] {
             let mut doc = fixture_doc();
             let key = if style {
-                doc.execute("text.add", json!({ "text": "Type", "x": 10, "y": 30, "size": 14 })).unwrap();
-                doc.execute("text.characterStyle.new", json!({ "name": "Style", "attrs": { "size": 20 }, "fromSelection": false })).unwrap()["id"]
+                doc.execute("text.add", json!({ "text": "Type", "x": 10, "y": 30, "fontSize": 14 })).unwrap();
+                doc.execute("text.characterStyle.new", json!({ "name": "Style", "attrs": { "fontSize": 20 }, "fromSelection": false })).unwrap()["id"]
                     .clone()
             } else {
                 doc.execute("layerComp.new", json!({ "name": "Comp" })).unwrap()["comp"].clone()
@@ -340,7 +340,7 @@ async fn review_comp_and_style_definitions_are_held_beside_unrelated_metadata() 
             let f = fixture(doc);
             let (_, basis) = f.inspect().await;
             let change = match (style, relevant) {
-                (true, true) => ("text.characterStyle.set", json!({ "id": key, "attrs": { "size": 30 } })),
+                (true, true) => ("text.characterStyle.set", json!({ "id": key, "attrs": { "fontSize": 30 } })),
                 (true, false) => ("layerComp.new", json!({ "name": "Unrelated" })),
                 (false, true) => ("layerComp.rename", json!({ "comp": key, "name": "Changed" })),
                 (false, false) => ("text.characterStyle.new", json!({ "name": "Unrelated", "fromSelection": false })),

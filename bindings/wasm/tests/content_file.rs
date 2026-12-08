@@ -62,7 +62,7 @@ fn layer(answer: &Value) -> u64 {
 fn image_with_history() -> (PhotoDocument, u64, Vec<u8>) {
     let mut doc = PhotoDocument::create(FILE, 96, 64).unwrap();
     let began = doc.version().unwrap();
-    let title = layer(&doc.execute("text.add", json!({ "x": 4, "y": 20, "text": "Kept", "size": 12 })).unwrap());
+    let title = layer(&doc.execute("text.add", json!({ "x": 4, "y": 20, "text": "Kept", "fontSize": 12 })).unwrap());
     doc.execute("text.edit", json!({ "layer": title, "text": format!("Kept{TYPED_THEN_DELETED}") })).unwrap();
     doc.execute("text.edit", json!({ "layer": title, "text": "Kept" })).unwrap();
     let gone = layer(&doc.execute("layer.new.layer", json!({ "name": DELETED_LAYER })).unwrap());

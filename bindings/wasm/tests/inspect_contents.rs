@@ -69,7 +69,7 @@ fn commands_answer_bounds_as_inspect_does() {
     let drawn = run(&mut image, "filter.render.pictureFrame", json!({ "frame": "dots", "newLayer": true }));
     assert_eq!(drawn["bounds"], layer(&image, &drawn["layer"])["bounds"], "{drawn}");
     // Type: text.add and text.info.
-    let typed = run(&mut image, "text.add", json!({ "x": 20, "y": 60, "text": "Bounds", "size": 24 }));
+    let typed = run(&mut image, "text.add", json!({ "x": 20, "y": 60, "text": "Bounds", "fontSize": 24 }));
     let shown = layer(&image, &typed["layer"]);
     assert_eq!(typed["bounds"], shown["bounds"], "text.add {typed} vs inspect {shown}");
     let info = run(&mut image, "text.info", json!({ "layer": typed["layer"] }));

@@ -292,7 +292,7 @@ fn applied_text_is_rendered_in_the_document_and_in_exports() {
     // text vanished from the canvas and from every exported file.
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 200, "height": 60, "background": "white"})).unwrap();
-    let id = s.execute("text.add", json!({"x": 4, "y": 40, "text": "HELLO", "size": 32, "color": {"rgb": "#000000"}})).unwrap()["layer"].clone();
+    let id = s.execute("text.add", json!({"x": 4, "y": 40, "text": "HELLO", "fontSize": 32, "color": {"rgb": "#000000"}})).unwrap()["layer"].clone();
     let dark = |d: &Document| kition_photo_compose::render(d, d.bounds()).px.iter().filter(|p| p[0] < 0.5).count();
     assert!(dark(doc(&s)) > 0);
     s.execute("image.variables.define", json!({"defs": [{"name": "headline", "layer": id, "kind": "textReplacement"}]})).unwrap();

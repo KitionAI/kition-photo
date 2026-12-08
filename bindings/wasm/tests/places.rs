@@ -269,7 +269,7 @@ fn review_doc_state_inputs_have_member_premises_even_without_an_active_target() 
         ("layer.newFillLayer.pattern", json!({ "pattern": "Bubbles" }), "~patternContents"),
         ("layerComp.apply", json!({ "comp": 1 }), "comps"),
         ("text.characterStyle.apply", json!({ "layer": a, "id": 1 }), "docState.textStyles"),
-        ("text.paragraphStyle.set", json!({ "id": 1, "attrs": { "size": 12 } }), "docState.textStyles"),
+        ("text.paragraphStyle.set", json!({ "id": 1, "attrs": { "fontSize": 12 } }), "docState.textStyles"),
     ] {
         let under = doc.under(command, &params).unwrap().unwrap_or_else(|| panic!("{command}: no premises"));
         // A stored pattern is held through the covers, the rest as fields of the image.

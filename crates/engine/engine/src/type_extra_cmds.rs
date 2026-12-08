@@ -421,7 +421,7 @@ fn paste_lorem(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let (w, h) = (d.doc.size.width as f64, d.doc.size.height as f64);
     let size = p.get("size").and_then(Value::as_f64).unwrap_or((h / 20.0 * 72.0 / f64::from(d.doc.resolution_dpi)).clamp(6.0, 72.0));
-    let r = s.execute("text.add", json!({"box": [w * 0.1, h * 0.1, w * 0.8, h * 0.8], "text": LOREM_IPSUM, "size": size}))?;
+    let r = s.execute("text.add", json!({"box": [w * 0.1, h * 0.1, w * 0.8, h * 0.8], "text": LOREM_IPSUM, "fontSize": size}))?;
     Ok(json!({"layer": r["layer"]}))
 }
 
@@ -517,7 +517,7 @@ fn save_defaults(s: &mut Session) -> Result<Value> {
     let t = active_text(s).map_err(EngineError::Other)?;
     let c = t.char_runs().first().map(|r| r.style.clone()).unwrap_or_default();
     let pp = t.paragraph_runs().first().map(|r| r.style.clone()).unwrap_or_default();
-    let out = json!({"font": c.font_family, "size": c.font_size});
+    let out = json!({"fontFamily": c.font_family, "fontSize": c.font_size});
     s.type_defaults = Some((c, pp));
     Ok(out)
 }
@@ -530,7 +530,7 @@ fn load_defaults(s: &mut Session, p: &Value) -> Result<Value> {
         style_paragraphs(t, 0, n, &|st| *st = pp.clone());
         Ok(())
     })?;
-    Ok(json!({"font": c.font_family, "size": c.font_size}))
+    Ok(json!({"fontFamily": c.font_family, "fontSize": c.font_size}))
 }
 
 // ---------- registry ----------

@@ -75,7 +75,7 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     ex("layer.select", json!({ "layer": g }));
     let sh = id(&ex("shape.add", json!({ "kind": "rect", "rect": [260, 150, 80, 60], "fill": {"rgb": "#aa3388"}, "name": "Shape 1" })));
     let adj = id(&ex("layer.newAdjustmentLayer.curves", json!({ "points": [[0, 0], [128, 160], [255, 255]] })));
-    let t = id(&ex("text.add", json!({ "x": 20, "y": 40, "text": "Title", "size": 24 })));
+    let t = id(&ex("text.add", json!({ "x": 20, "y": 40, "text": "Title", "fontSize": 24 })));
     for (layer, under) in [(sh, g), (adj, sh), (t, adj)] {
         ex("layer.moveTo", json!({ "layer": layer, "target": under, "position": "above" }));
     }
@@ -3939,7 +3939,7 @@ const ROWS: &[Row] = &[
     r("layer.setEffectsVisible", r##"{"layer": "$SH", "index": 0, "hidden": true}"##, "active", &[("$SH", "styleSettings,styles", false)]),
     // text.add: layer active-only,ignored; editor active,colors,library; reads image.dpi,image.mode,others
     // was held less: $P not held
-    r("text.add", r##"{"x": 20, "y": 60, "text": "Hello", "size": 24}"##, "active,colors", &[("$P", "clipped,kind", true)]),
+    r("text.add", r##"{"x": 20, "y": 60, "text": "Hello", "fontSize": 24}"##, "active,colors", &[("$P", "clipped,kind", true)]),
     // was held less: $P not held
     r("text.add", r##"{"box": [10, 10, 200, 80], "text": "Para"}"##, "active,colors", &[("$P", "clipped,kind", true)]),
     // text.edit: layer id-else-active; editor active; reads T.attr,T.content,image.dpi,image.mode
@@ -3949,7 +3949,7 @@ const ROWS: &[Row] = &[
     r("text.edit", r##"{"layer": "$T", "kernPair": {"at": 1, "by": 20}}"##, "active", &[("$T", "kind,name,data,text", false)]),
     // text.setStyle: layer id-else-active; editor active; reads T.attr,T.content,image.dpi,image.mode
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
-    r("text.setStyle", r##"{"layer": "$T", "range": [0, 3], "size": 30, "align": "center"}"##, "active", &[("$T", "kind,name,data,text", false)]),
+    r("text.setStyle", r##"{"layer": "$T", "range": [0, 3], "fontSize": 30, "align": "center"}"##, "active", &[("$T", "kind,name,data,text", false)]),
     // text.rasterize: layer id-else-active; editor active; reads T.content,image.mode
     r("text.rasterize", r##"{"layer": "$T"}"##, "active", &[("$T", "*", true)]),
     // shape.add: layer ignored; editor active,colors; reads image.mode,image.size,others
@@ -4180,7 +4180,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:selection
     r(
         "text.characterStyle.new",
-        r##"{"name": "Head", "attrs": {"size": 36}, "layer": "$T"}"##,
+        r##"{"name": "Head", "attrs": {"fontSize": 36}, "layer": "$T"}"##,
         "active,selection",
         &[("$T", "*", true), ("image", "docState.textStyles", false)],
     ),
@@ -4191,7 +4191,7 @@ const ROWS: &[Row] = &[
     // text.characterStyle.rename: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
     r("text.characterStyle.rename", r##"{"id": 1, "name": "Body"}"##, "", &[("image", "docState.textStyles", false)]),
     // text.characterStyle.set: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
-    r("text.characterStyle.set", r##"{"id": 1, "attrs": {"size": 20}}"##, "", &[("image", "docState.textStyles", false)]),
+    r("text.characterStyle.set", r##"{"id": 1, "attrs": {"fontSize": 20}}"##, "", &[("image", "docState.textStyles", false)]),
     // text.characterStyle.apply: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
     r(
@@ -4210,7 +4210,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:selection
     r(
         "text.paragraphStyle.new",
-        r##"{"name": "Head", "attrs": {"size": 36}, "layer": "$T"}"##,
+        r##"{"name": "Head", "attrs": {"fontSize": 36}, "layer": "$T"}"##,
         "active,selection",
         &[("$T", "*", true), ("image", "docState.textStyles", false)],
     ),
@@ -4221,7 +4221,7 @@ const ROWS: &[Row] = &[
     // text.paragraphStyle.rename: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
     r("text.paragraphStyle.rename", r##"{"id": 1, "name": "Body"}"##, "", &[("image", "docState.textStyles", false)]),
     // text.paragraphStyle.set: layer none; editor -; reads docState.textStyles,image.dpi,image.mode,others
-    r("text.paragraphStyle.set", r##"{"id": 1, "attrs": {"size": 20}}"##, "", &[("image", "docState.textStyles", false)]),
+    r("text.paragraphStyle.set", r##"{"id": 1, "attrs": {"fontSize": 20}}"##, "", &[("image", "docState.textStyles", false)]),
     // text.paragraphStyle.apply: layer id-else-active; editor selected; reads docState.textStyles,image.dpi,image.mode,others
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
     r(

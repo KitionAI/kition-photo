@@ -766,7 +766,7 @@
       {
         "command": "text.setStyle",
         "params": {
-          "size": 26,
+          "fontSize": 26,
           "color": { "rgb": "#ff0000" }
         }
       },
@@ -776,7 +776,7 @@
         "expect": {
           "result": {
             "text": "你好极光",
-            "runs.0.style.size_pt": 26
+            "runs.0.style.fontSize": 26
           }
         }
       },
@@ -786,7 +786,7 @@
       {
         "command": "text.setStyle",
         "params": {
-          "font": "Droid Sans Fallback"
+          "fontFamily": "Droid Sans Fallback"
         },
         "equals": "chinese",
         "pixelsOnly": true
@@ -794,7 +794,7 @@
       {
         "command": "text.setStyle",
         "params": {
-          "font": "Inter"
+          "fontFamily": "Inter"
         },
         "equals": "chinese",
         "pixelsOnly": true
@@ -809,7 +809,7 @@
         "expect": {
           "result": {
             "text": "你好极光",
-            "runs.0.style.size_pt": 26
+            "runs.0.style.fontSize": 26
           }
         }
       },
