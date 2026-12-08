@@ -108,7 +108,7 @@ test('retouching tools send ratios and their own options', () => {
   assert.equal(toolParams('Smudge', withPatch({ fingerPainting: true })).fingerPainting, true)
   assert.deepEqual(toolParams('Dodge', withPatch({ range: 'shadows', exposure: 30, protectTones: false })), { size: 20, hardness: 1, range: 'shadows', exposure: 0.3, protectTones: false })
   assert.deepEqual(toolParams('CloneStamp', withPatch({ aligned: false, cloneSample: 'all' })), { size: 20, hardness: 1, aligned: false, sampleLayer: 'all' })
-  assert.deepEqual(toolParams('SpotHealing', withPatch({ spotType: 'proximityMatch' })), { size: 20, hardness: 1, type: 'proximityMatch', sampleAllLayers: false })
+  assert.deepEqual(toolParams('SpotHealing', withPatch({ spotType: 'proximityMatch' })), { size: 20, hardness: 1, kind: 'proximityMatch', sampleAllLayers: false })
 })
 
 test('selection tools send feather, anti-alias, and the Magnetic Lasso its edge detection', () => {

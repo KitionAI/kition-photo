@@ -402,7 +402,7 @@ const PARAMS: Partial<Record<PhotoToolId, (o: ToolOptions) => Record<string, unk
   ColorReplacement: (o) => ({ size: o.size, brush: { hardness: fraction(o.hardness) }, sampling: o.bgSampling, limits: o.bgLimits, tolerance: fraction(o.bgTolerance), antiAlias: o.antiAlias }),
   PatternStamp: (o) => ({ size: o.size, hardness: fraction(o.hardness), aligned: o.aligned }),
   Healing: clone,
-  SpotHealing: (o) => ({ ...tip(o), type: o.spotType, sampleAllLayers: o.sampleAllLayers }),
+  SpotHealing: (o) => ({ ...tip(o), kind: o.spotType, sampleAllLayers: o.sampleAllLayers }),
   HistoryBrush: tip,
   Blur: smudgeLike,
   Sharpen: (o) => ({ ...smudgeLike(o), protectDetail: o.protectDetail }),

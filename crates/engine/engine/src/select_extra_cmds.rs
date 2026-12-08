@@ -100,10 +100,11 @@ pub fn isolation_shows(doc: &Document, isolated: &[LayerId], id: LayerId) -> boo
 
 // ---------------------------------------------------------------- Transform Selection
 
+/// The transform's fixed point: `origin`, a nine-grid word or a point `[x, y]`; the centre by default.
 fn reference_point(p: &Value, r: [f64; 4]) -> [f64; 2] {
     let (x0, y0, x1, y1) = (r[0], r[1], r[2], r[3]);
     let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-    match p.get("reference") {
+    match p.get("origin") {
         Some(Value::Array(a)) if a.len() >= 2 => [a[0].as_f64().unwrap_or(cx), a[1].as_f64().unwrap_or(cy)],
         Some(Value::String(k)) => match k.as_str() {
             "topLeft" => [x0, y0],
@@ -121,7 +122,7 @@ fn reference_point(p: &Value, r: [f64; 4]) -> [f64; 2] {
 }
 
 fn quad(p: &Value) -> Option<[[f64; 2]; 4]> {
-    let a = p.get("quad").or_else(|| p.get("corners"))?.as_array()?;
+    let a = p.get("quad")?.as_array()?;
     if a.len() != 4 {
         return None;
     }
@@ -236,7 +237,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Transform Selection",
             menu: &["Select"],
             shortcut: None,
-            params: r##"{"rect":[x0,y0,x1,y1]? (frame; default = selection bounds),"quad"|"corners":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":ratio=1,"scaleY":ratio=1,"rotate":deg=0,"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"reference":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":-1..1? (default 0.5),"horizontalDistortion":-1..1? (default 0),"verticalDistortion":-1..1? (default 0),"orientation":"horizontal|vertical"? (default horizontal),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
+            params: r##"{"rect":[x0,y0,x1,y1]? (frame; default = selection bounds),"quad":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":ratio=1,"scaleY":ratio=1,"rotate":deg=0,"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"origin":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":-1..1? (default 0.5),"horizontalDistortion":-1..1? (default 0),"verticalDistortion":-1..1? (default 0),"orientation":"horizontal|vertical"? (default horizontal),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
             enabled: has_selection,
             run: transform_selection,
             journal: true,
@@ -352,14 +353,14 @@ mod tests {
         let b = sel_bounds(&s).unwrap();
         assert!(b.width().abs_diff(10) <= 2 && b.height().abs_diff(20) <= 2, "{b:?}");
         s.undo();
-        s.execute("select.transformSelection", json!({"dx": 30, "dy": -10, "reference": "topLeft"})).unwrap();
+        s.execute("select.transformSelection", json!({"dx": 30, "dy": -10, "origin": "topLeft"})).unwrap();
         assert_eq!(sel_bounds(&s), Some(Rect::new(50, 20, 70, 30)));
     }
 
     #[test]
     fn transform_selection_perspective_and_warp() {
         let mut s = rect_sel();
-        s.execute("select.transformSelection", json!({"corners": [[25, 30], [35, 30], [45, 40], [15, 40]]})).unwrap();
+        s.execute("select.transformSelection", json!({"quad": [[25, 30], [35, 30], [45, 40], [15, 40]]})).unwrap();
         let sel = s.active().unwrap().doc.selection.clone().unwrap();
         assert!(sel.sample_channel(17, 39, 0) > 0.5 && sel.sample_channel(21, 31, 0) < 0.5);
         s.undo();

@@ -642,11 +642,11 @@ fn spot_heal_surface(surf: &mut Surface, pre: &Document, stroke: &Stroke, kind: 
 fn spot_healing(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "paint.spotHealing";
     let (stroke, id) = parse_brush(s, p, CMD)?;
-    let kind = match string(p, "type", "smart") {
+    let kind = match string(p, "kind", "smart") {
         "smart" => SpotType::Smart,
         "createTexture" => SpotType::CreateTexture,
         "proximityMatch" => SpotType::ProximityMatch,
-        o => return Err(bad(CMD, format!("unknown type `{o}` (smart|createTexture|proximityMatch)"))),
+        o => return Err(bad(CMD, format!("kind: unknown kind `{o}`; write smart, createTexture or proximityMatch"))),
     };
     let all = sample_all_layers(p);
     let dmg = run_stroke(s, "Spot Healing Brush", id, p, |pre, surf, sel, lock| Ok(spot_heal_surface(surf, pre, &stroke, kind, all, sel, lock)))?;
@@ -1091,7 +1091,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Spot Healing Brush",
             menu: &[],
             shortcut: None,
-            params: brush_params!(r#","type":"smart|createTexture|proximityMatch"="smart","sampleAllLayers":bool=false"#),
+            params: brush_params!(r#","kind":"smart|createTexture|proximityMatch"="smart","sampleAllLayers":bool=false"#),
             enabled: has_pixel_layer,
             run: spot_healing,
             journal: true,

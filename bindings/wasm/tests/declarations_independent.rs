@@ -2887,7 +2887,7 @@ const ROWS: &[Row] = &[
     r("image.imageSize", r##"{"resolution": 300, "resample": "none"}"##, "", &[("image", "dpi,height,width", false)]),
     // image.canvasSize: layer none; editor area,colors,quickmask; reads docState.notes,image.channels,image.paths,image.size,others
     // was held less: editor:colors; image not held
-    r("image.canvasSize", r##"{"width": 500, "height": 400, "anchor": "center"}"##, "colors", &[("image", "height,width", false)]),
+    r("image.canvasSize", r##"{"width": 500, "height": 400, "origin": "center"}"##, "colors", &[("image", "height,width", false)]),
     // image.crop: layer none; editor area,colors,quickmask; reads docState.notes,image.channels,image.paths,others
     // was held less: editor:colors; image not held
     r("image.crop", r##"{"x": 10, "y": 10, "width": 200, "height": 150}"##, "area,colors", &[("image", "height,width", false)]),

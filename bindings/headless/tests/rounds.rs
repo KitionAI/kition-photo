@@ -84,7 +84,7 @@ fn change(kind: usize, t: usize, o: usize, names: &BTreeMap<String, u64>, rng: &
             }
             vec![("layer.translate", json!({ "layer": target, "dx": dx, "dy": dy }))]
         }
-        7 => vec![("image.canvasSize", json!({ "width": width - 128, "height": height, "anchor": "center" }))],
+        7 => vec![("image.canvasSize", json!({ "width": width - 128, "height": height, "origin": "center" }))],
         8 => vec![
             ("layer.setProps", json!({ "layer": target, "name": "Swap" })),
             ("layer.setProps", json!({ "layer": other, "name": format!("L{t}") })),

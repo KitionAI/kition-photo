@@ -234,7 +234,7 @@ fn spot_healing_removes_blemish_all_types() {
             (e / n as f32).sqrt()
         };
         let before = err(&s);
-        s.execute("paint.spotHealing", json!({"points": [[80, 60]], "size": 20, "hardness": 1, "type": kind})).unwrap();
+        s.execute("paint.spotHealing", json!({"points": [[80, 60]], "size": 20, "hardness": 1, "kind": kind})).unwrap();
         let after = err(&s);
         assert!(after < 0.05 && after < before * 0.2, "{kind} depth {depth}: rmse {before} → {after}");
         // Far away untouched.
@@ -387,7 +387,7 @@ fn retouch_commands_are_registered_and_need_a_pixel_layer() {
     let mut s = session(10, 10, 8, "rgb");
     assert!(s.execute("paint.dodge", json!({"points": []})).is_err());
     assert!(s.execute("paint.dodge", json!({"points": [[1, 1]], "range": "bogus"})).is_err());
-    assert!(s.execute("paint.spotHealing", json!({"points": [[1, 1]], "type": "bogus"})).is_err());
+    assert!(s.execute("paint.spotHealing", json!({"points": [[1, 1]], "kind": "bogus"})).is_err());
 }
 
 // ---------------------------------------------------------------------------------------------

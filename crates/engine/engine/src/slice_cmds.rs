@@ -148,8 +148,8 @@ fn apply_options(sl: &mut Slice, p: &Value, cmd: &str) -> Result<()> {
     if let Some(v) = text("name") {
         sl.name = v;
     }
-    if let Some(v) = text("kind").or_else(|| text("type")) {
-        sl.kind = SliceKind::from_id(&v).ok_or_else(|| bad(cmd, format!("unknown slice type `{v}` (image|noImage|table)")))?;
+    if let Some(v) = text("kind") {
+        sl.kind = SliceKind::from_id(&v).ok_or_else(|| bad(cmd, format!("kind: unknown slice kind `{v}`; write image, noImage or table")))?;
     }
     for (k, slot) in
         [("url", &mut sl.url), ("target", &mut sl.target), ("message", &mut sl.message), ("alt", &mut sl.alt), ("cellText", &mut sl.cell_text)]

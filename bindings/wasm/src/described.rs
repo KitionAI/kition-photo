@@ -802,7 +802,7 @@ fn describe(id: &str) -> &'static str {
             "Resizes the whole image to `width`×`height` px and/or `resolution` ppi, resampling pixels with `resample` (none changes only the ppi); every layer scales."
         }
         "image.canvasSize" => {
-            "Changes the canvas to `width`×`height` px (or by them with `relative`) around `anchor`, without scaling layers; new area takes `extensionColor`, shrinking crops."
+            "Changes the canvas to `width`×`height` px (or by them with `relative`) around `origin`, without scaling layers; new area takes `extensionColor`, shrinking crops."
         }
         "image.crop" => {
             "Crops the canvas to the rectangle `x`,`y`,`width`,`height` px, optionally rotated by `angle`; `deleteCroppedPixels: false` keeps hidden pixels outside."

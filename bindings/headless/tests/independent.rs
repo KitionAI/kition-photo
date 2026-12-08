@@ -74,7 +74,7 @@ async fn the_active_layer_a_command_acts_on_is_held() {
 async fn a_crop_rests_on_the_canvas() {
     let ids = names();
     let (result, f, _) = after(
-        &[("image.canvasSize", json!({ "width": 400, "height": 256, "anchor": "center" }))],
+        &[("image.canvasSize", json!({ "width": 400, "height": 256, "origin": "center" }))],
         "image.crop",
         |_| json!({ "x": 0, "y": 0, "width": 200, "height": 200 }),
     )

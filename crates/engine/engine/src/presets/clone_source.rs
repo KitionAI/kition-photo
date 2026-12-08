@@ -190,7 +190,7 @@ pub fn resolve(s: &Session, p: &Value, first: (f64, f64), cmd: &str) -> Result<(
     } else {
         transform_matrix(slot.scale, slot.rotation, slot.flip_h, slot.flip_v)
     };
-    let anchor_param = pt(p, "anchor");
+    let anchor_param = pt(p, "destination");
     if let Some(off) = pt(p, "offset") {
         let a = anchor_param.unwrap_or(first);
         return Ok((Mapping { source: (a.0 + off.0, a.1 + off.1), anchor: a, m }, None));

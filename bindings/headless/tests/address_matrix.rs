@@ -147,7 +147,7 @@ fn edits(change: Change, id: u64, target: u64, scope: usize) -> Vec<(&'static st
         }
         Mask => vec![("layer.layerMask.hideAll", json!({"layer":id}))],
         Selection => vec![("select.rect", json!({"x":1,"y":1,"width":3,"height":3}))],
-        Resize => vec![("image.canvasSize", json!({"width":1300,"height":256,"anchor":"topLeft"}))],
+        Resize => vec![("image.canvasSize", json!({"width":1300,"height":256,"origin":"topLeft"}))],
         Crop => vec![("image.crop", json!({"x":0,"y":0,"width":1270,"height":250}))],
         Depth => vec![("image.mode.bits16", json!({}))],
     }

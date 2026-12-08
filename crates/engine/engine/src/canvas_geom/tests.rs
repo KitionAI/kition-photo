@@ -206,7 +206,7 @@ fn canvas_size_and_crop_move_vector_geometry() {
     let mut s = mixed(8, "rgb");
     let before = kition_photo_compose::flatten(doc(&s));
     let (t0, k0) = type_and_shape_origin(doc(&s));
-    s.execute("image.canvasSize", json!({"width": 20, "height": 10, "relative": true, "anchor": "bottomRight", "extensionColor": "transparent"}))
+    s.execute("image.canvasSize", json!({"width": 20, "height": 10, "relative": true, "origin": "bottomRight", "extensionColor": "transparent"}))
         .unwrap();
     let d = doc(&s);
     let (t1, k1) = type_and_shape_origin(d);

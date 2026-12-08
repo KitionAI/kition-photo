@@ -97,7 +97,7 @@ function DocumentSection({ info }: { info: PhotoInfo }) {
     if (params) void run('image.canvasSize', params)
   }
   const portrait = info.height > info.width
-  const turn = () => void run('image.canvasSize', { width: info.height, height: info.width, anchor: 'center' })
+  const turn = () => void run('image.canvasSize', { width: info.height, height: info.width, origin: 'center' })
   return (
     <>
       <div className="photo-props-header">

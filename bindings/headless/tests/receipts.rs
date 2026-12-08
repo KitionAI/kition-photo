@@ -59,7 +59,7 @@ async fn receipt_bytes() {
         let width = details["width"].as_i64().unwrap();
         let resize = receipt(
             &f,
-            json!({ "command": "image.canvasSize", "params": { "width": width - 128, "height": details["height"], "anchor": "center" } }),
+            json!({ "command": "image.canvasSize", "params": { "width": width - 128, "height": details["height"], "origin": "center" } }),
         )
         .await;
         rows.push(("canvas resize", resize));

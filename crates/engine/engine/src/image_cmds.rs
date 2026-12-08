@@ -227,22 +227,20 @@ fn crop_doc(doc: &mut Document, cmd: &str, r: Rect, delete_pixels: bool) -> Resu
     Ok(())
 }
 
-fn anchor_factors(a: &str) -> (f64, f64) {
-    let x = if a.contains("Left") || a == "left" {
-        0.0
-    } else if a.contains("Right") || a == "right" {
-        1.0
-    } else {
-        0.5
-    };
-    let y = if a.starts_with("top") {
-        0.0
-    } else if a.starts_with("bottom") {
-        1.0
-    } else {
-        0.5
-    };
-    (x, y)
+/// Where a nine-grid `origin` word sits on each axis: 0 left/top, 0.5 centre, 1 right/bottom.
+fn origin_factors(a: &str) -> Option<(f64, f64)> {
+    Some(match a {
+        "topLeft" => (0.0, 0.0),
+        "top" => (0.5, 0.0),
+        "topRight" => (1.0, 0.0),
+        "left" => (0.0, 0.5),
+        "center" => (0.5, 0.5),
+        "right" => (1.0, 0.5),
+        "bottomLeft" => (0.0, 1.0),
+        "bottom" => (0.5, 1.0),
+        "bottomRight" => (1.0, 1.0),
+        _ => return None,
+    })
 }
 
 fn extension_color(s: &Session, p: &Value) -> [f32; 4] {
@@ -268,7 +266,13 @@ fn canvas_size(s: &mut Session, p: &Value) -> Result<Value> {
     let h = p.get("height").and_then(Value::as_f64).unwrap_or(if relative { 0.0 } else { oh });
     let (nw, nh) = if relative { (ow + w, oh + h) } else { (w, h) };
     let (nw, nh) = (nw.round().clamp(1.0, 300_000.0) as u32, nh.round().clamp(1.0, 300_000.0) as u32);
-    let (ax, ay) = anchor_factors(p.get("anchor").and_then(Value::as_str).unwrap_or("center"));
+    let origin = p.get("origin").map_or(Some("center"), Value::as_str);
+    let (ax, ay) = origin.and_then(origin_factors).ok_or_else(|| {
+        EngineError::Other(format!(
+            "image.canvasSize: origin: got {}; write topLeft, top, topRight, left, center, right, bottomLeft, bottom or bottomRight",
+            p["origin"]
+        ))
+    })?;
     let dx = ((nw as f64 - ow) * ax).round() as i32;
     let dy = ((nh as f64 - oh) * ay).round() as i32;
     let ext = extension_color(s, p);
@@ -509,7 +513,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.canvasSize",
             "Canvas Size…",
             ["Image"],
-            r##"{"width":px,"height":px,"relative":bool=false,"anchor":"topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight"="center","extensionColor":"background|foreground|white|black|transparent"|object="background"}"##,
+            r##"{"width":px,"height":px,"relative":bool=false,"origin":"topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight"="center","extensionColor":"background|foreground|white|black|transparent"|object="background"}"##,
             has_doc,
             canvas_size
         ),
@@ -770,7 +774,7 @@ mod tests {
     #[test]
     fn canvas_size_anchors_and_extends_background() {
         let mut s = session();
-        s.execute("image.canvasSize", json!({"width": 60, "height": 30, "anchor": "topLeft", "extensionColor": {"rgb": "#00ff00"}})).unwrap();
+        s.execute("image.canvasSize", json!({"width": 60, "height": 30, "origin": "topLeft", "extensionColor": {"rgb": "#00ff00"}})).unwrap();
         let d = doc(&s);
         assert_eq!(d.size, Size::new(60, 30));
         assert_eq!(d.layers[1].surface().unwrap().content_bounds(), Rect::new(10, 5, 20, 15));
@@ -778,7 +782,7 @@ mod tests {
         assert_eq!(bg.pixel(50, 25), vec![0.0, 1.0, 0.0, 1.0]);
         assert_eq!(bg.pixel(5, 5), vec![1.0, 1.0, 1.0, 1.0]);
         let mut s = session();
-        s.execute("image.canvasSize", json!({"width": 20, "height": 10, "relative": true, "anchor": "center"})).unwrap();
+        s.execute("image.canvasSize", json!({"width": 20, "height": 10, "relative": true, "origin": "center"})).unwrap();
         assert_eq!(doc(&s).layers[1].surface().unwrap().content_bounds(), Rect::new(20, 10, 30, 20));
     }
 

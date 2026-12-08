@@ -244,7 +244,7 @@ async fn s7_the_canvas_resized() {
     let (details, basis) = f.inspect().await;
     let mine = ids_by_name(&details)["L2"];
     let width = details["width"].as_i64().unwrap();
-    f.colleague(&[("image.canvasSize", json!({ "width": width - 100, "height": details["height"], "anchor": "center" }))]);
+    f.colleague(&[("image.canvasSize", json!({ "width": width - 100, "height": details["height"], "origin": "center" }))]);
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [fill(mine, region(2), "#00ff00")] })).await;
     assert_eq!(refused["error"]["code"], "conflict", "{refused}");

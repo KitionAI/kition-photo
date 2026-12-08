@@ -62,7 +62,7 @@ async fn review_filter_canvas_and_pixels_are_premises_but_display_mask_is_not() 
         let f = fixture(doc);
         let (_, basis) = f.inspect().await;
         let changes = match kind {
-            0 => vec![("image.canvasSize", json!({ "width": 1000, "height": 256, "anchor": "topLeft" }))],
+            0 => vec![("image.canvasSize", json!({ "width": 1000, "height": 256, "origin": "topLeft" }))],
             1 => vec![("layer.select", json!({ "layer": id })), ("edit.fill", json!({ "color": "#000000" }))],
             _ => vec![("layer.select", json!({ "layer": id })), ("edit.fill", json!({ "target": "mask", "color": "#000000" }))],
         };

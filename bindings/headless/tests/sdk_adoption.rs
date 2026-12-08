@@ -186,7 +186,7 @@ async fn centered_canvas_resize_changes_the_region_coordinate_frame() {
     let f = Fixture::new("Coordinates.kphoto", 20);
     let (view, basis) = f.inspect().await;
     let target = ids_by_name(&view)["L11"];
-    f.colleague(&[("image.canvasSize", json!({"width":1152,"height":1024,"anchor":"center"}))]);
+    f.colleague(&[("image.canvasSize", json!({"width":1152,"height":1024,"origin":"center"}))]);
     let before = std::fs::read(f.file()).unwrap();
     let error = f
         .call(

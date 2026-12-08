@@ -107,7 +107,7 @@ fn siblings<'a>(doc: &'a mut Document, path: &[usize]) -> &'a mut Vec<Layer> {
 fn change(doc: &mut Document, form: Form, edit: Change, scope: usize, ids: &std::collections::BTreeMap<String, u64>) {
     let id = LayerId([ids["L3"], ids["G"], ids["L2"], ids["L0"]][scope]);
     let global = match edit {
-        Change::Resize => Some(("image.canvasSize", json!({"width":106,"height":64,"anchor":"topLeft"}))),
+        Change::Resize => Some(("image.canvasSize", json!({"width":106,"height":64,"origin":"topLeft"}))),
         Change::Crop => Some(("image.crop", json!({"x":0,"y":0,"width":92,"height":60}))),
         Change::Depth => Some(("image.mode.bits16", json!({}))),
         Change::Mode => Some(("image.mode.grayscale", json!({}))),

@@ -86,7 +86,7 @@ fn steps() -> Vec<(&'static str, Value)> {
         ("edit.deselectAll", json!({})),
         ("view.newGuide", json!({ "orientation": "vertical", "position": 100 })),
         ("layer.delete", json!({})),
-        ("image.canvasSize", json!({ "width": 420, "height": 300, "anchor": "center" })),
+        ("image.canvasSize", json!({ "width": 420, "height": 300, "origin": "center" })),
     ]
 }
 
