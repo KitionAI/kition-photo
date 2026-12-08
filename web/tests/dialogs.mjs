@@ -85,7 +85,7 @@ try {
 
   // A pixel layer with pixels (the sample's Background), so a blur shows.
   const layers = (await details()).layers
-  const painted = layers.find((layer) => layer.kind === 'Pixel' && layer.name === 'Background') ?? layers.find((layer) => layer.kind === 'Pixel')
+  const painted = layers.find((layer) => layer.kind === 'raster' && layer.name === 'Background') ?? layers.find((layer) => layer.kind === 'raster')
   await kit.getByTestId(`photo-layer-${painted.id}`).click()
   await until(async () => (await details()).activeLayer === painted.id)
   const before = await settled()

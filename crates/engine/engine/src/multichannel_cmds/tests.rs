@@ -142,7 +142,7 @@ fn mismatched_channel_count_converts_the_printed_look() {
 #[test]
 fn duotone_inks_become_channels() {
     let mut s = session("grayscale", 8);
-    s.execute("image.mode.duotone", json!({"type": "duotone"})).unwrap();
+    s.execute("image.mode.duotone", json!({"kind": "duotone"})).unwrap();
     let inks = doc(&s).duotone.as_ref().unwrap().inks.len();
     let r = s.execute("image.mode.multichannel", json!({})).unwrap();
     assert_eq!(r["channels"].as_array().unwrap().len(), inks);

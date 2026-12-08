@@ -82,9 +82,9 @@ try {
   // Layers rows: the kind under the name (none for a pixel layer), the Background's name in italics.
   const opened = (await details()).layers
   const kindOf = async (layer) => ((await count(`photo-layer-kind-${layer.id}`)) ? await kit.getByTestId(`photo-layer-kind-${layer.id}`).textContent() : null)
-  const typeKind = await kindOf(opened.find((layer) => layer.kind === 'Type'))
-  const shapeKind = await kindOf(opened.find((layer) => layer.kind === 'Shape'))
-  const pixelKind = await kindOf(opened.find((layer) => layer.kind === 'Pixel' && layer.name !== 'Background'))
+  const typeKind = await kindOf(opened.find((layer) => layer.kind === 'text'))
+  const shapeKind = await kindOf(opened.find((layer) => layer.kind === 'shape'))
+  const pixelKind = await kindOf(opened.find((layer) => layer.kind === 'raster' && layer.name !== 'Background'))
   const backgroundRow = opened.find((layer) => layer.name === 'Background')
   const italic = await kit.getByTestId(`photo-layer-${backgroundRow.id}`).evaluate((element) => getComputedStyle(element).fontStyle)
   const thumbSide = (await kit.getByTestId(`photo-layer-thumb-${backgroundRow.id}`).boundingBox()).height
@@ -209,7 +209,7 @@ try {
   step('with Use Shift Key for Tool Switch, B keeps the tool and Shift+B cycles', keeps && (await press('Shift+B', 'Pencil')) === 'Pencil', await activeTool())
 
   // Painting tools work on the painted pixel layer, over the brush stroke above.
-  const pixel = (await details()).layers.find((layer) => layer.kind === 'Pixel')
+  const pixel = (await details()).layers.find((layer) => layer.kind === 'raster')
   await kit.getByTestId(`photo-layer-${pixel.id}`).click()
   await until(async () => (await details()).activeLayer === pixel.id)
   const stroke = async (fx, fy) => {
@@ -696,7 +696,7 @@ try {
   // The kind filter keeps the type layers; the context menu offers the layer commands and Rename.
   await kit.getByTestId('photo-layers-filter-type').click()
   const typeRows = await kit.locator('[data-layer-row]').count()
-  const typeLayers = (await details()).layers.filter((layer) => layer.kind === 'Type').length
+  const typeLayers = (await details()).layers.filter((layer) => layer.kind === 'text').length
   await kit.getByTestId('photo-layers-filter-type').click()
   step('the kind filter shows only type layers', typeRows === typeLayers && typeLayers > 0, `${typeRows} rows, ${typeLayers} type layers`)
   await kit.getByTestId(`photo-layer-${thick.layer}`).click({ button: 'right' })
@@ -735,7 +735,7 @@ try {
   const afterAdd = await details()
   const levels = findLayer(afterAdd.layers, afterAdd.activeLayer)
   await until(async () => (await count('photo-props-adjustment')) === 1, 40)
-  step('Adjustments adds a Levels adjustment layer and Properties shows its settings', levels?.kind === 'Adjustment' && levels?.adjustmentKind === 'levels' && (await count('photo-props-adjustment')) === 1, `${levels?.kind} ${levels?.adjustmentKind}`)
+  step('Adjustments adds a Levels adjustment layer and Properties shows its settings', levels?.kind === 'adjustment' && levels?.adjustmentKind === 'levels' && (await count('photo-props-adjustment')) === 1, `${levels?.kind} ${levels?.adjustmentKind}`)
   // The history holds a limited number of states, so one new step shows as the last state before it moving up one.
   const levelsStep = (await details()).history.at(-1)
   const inBlack = kit.getByTestId('photo-adjustment-inBlack').locator('input')
@@ -786,7 +786,7 @@ try {
   const oneStep = opacityHistory.length === opacityBefore + 1 || opacityHistory.at(-2) === opacityStep
   step("Properties' Opacity slider sets the layer's opacity in one history step", Math.abs((await thickOpacity()) - 0.5) < 0.02 && oneStep, `${await thickOpacity()}, ${opacityHistory.slice(-3).join(' | ')}`)
   await runAgent('layer.setProps', { layer: thick.layer, opacity: 1 })
-  const typeLayer = (await details()).layers.find((layer) => layer.kind === 'Type')
+  const typeLayer = (await details()).layers.find((layer) => layer.kind === 'text')
   await selectLayer(typeLayer.id)
   const sizeField = kit.getByTestId('photo-props-type-size').locator('input')
   await sizeField.waitFor()
@@ -991,7 +991,7 @@ try {
     heights.color === 130 && heights.properties === 160 && heights.character === 160 && heights.layers >= 280,
     JSON.stringify(heights),
   )
-  const styledLayer = (await details()).layers.find((layer) => layer.kind === 'Type')
+  const styledLayer = (await details()).layers.find((layer) => layer.kind === 'text')
   await selectLayer(styledLayer.id)
   await until(async () => (await kit.getByTestId('photo-character').getAttribute('data-target')) === 'layer', 40)
   await checkIds()
@@ -1028,7 +1028,7 @@ try {
   step('Paragraph sets alignment and space after on a type layer', paragraphed, JSON.stringify((await typeInfo(styledLayer.id)).paragraphs[0].style))
   // Without a type layer, upstream's hint shows: the Type tool's own options (font, style, size,
   // alignment) and the colour can change, the rest is disabled.
-  const pixelLayer = (await details()).layers.find((layer) => layer.kind === 'Pixel' && layer.id != null)
+  const pixelLayer = (await details()).layers.find((layer) => layer.kind === 'raster' && layer.id != null)
   await selectLayer(pixelLayer.id)
   await tab('character').click()
   await until(async () => (await kit.getByTestId('photo-character').getAttribute('data-target')) === 'tool', 40)
@@ -1227,10 +1227,10 @@ try {
       return now.history.at(-3) === before.history.at(-1) && now.history.at(-2) !== before.history.at(-1) && now.historyRedo.length === 0
     }, 60)
     const states = (await details()).history.slice(-3)
-    step(`${name}: OK rasterizes, then paints, in two history states`, twoSteps && (await activeKind()) === 'Pixel' && (await count('photo-rasterize')) === 0, `${JSON.stringify(states)}, ${await activeKind()}`)
+    step(`${name}: OK rasterizes, then paints, in two history states`, twoSteps && (await activeKind()) === 'raster' && (await count('photo-rasterize')) === 0, `${JSON.stringify(states)}, ${await activeKind()}`)
   }
-  await asksToRasterize('Brush on a type layer', 'Brush', 'Type', () => createForPerson('text.add', { x: 40, y: 60, text: 'Raster' }))
-  await asksToRasterize('Paint Bucket on a shape layer', 'PaintBucket', 'Shape', () => createForPerson('shape.add', { kind: 'rectangle', frame: { x: 20, y: 20, width: 120, height: 90 }, fill: { rgb: '#ff0000' } }))
+  await asksToRasterize('Brush on a type layer', 'Brush', 'text', () => createForPerson('text.add', { x: 40, y: 60, text: 'Raster' }))
+  await asksToRasterize('Paint Bucket on a shape layer', 'PaintBucket', 'shape', () => createForPerson('shape.add', { kind: 'rectangle', frame: { x: 20, y: 20, width: 120, height: 90 }, fill: { rgb: '#ff0000' } }))
 
   // UI configuration (Kit UI protocol section 9).
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))

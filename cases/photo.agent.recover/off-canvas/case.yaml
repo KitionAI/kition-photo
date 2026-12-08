@@ -29,7 +29,7 @@ expected:
       details.layers: { count: 2 }
       details.layers.0.name: Stray
       details.layers.1.name: Background
-      details.layers.1.bounds: [0, 0, 320, 200]
+      details.layers.1.area: { x: 0, y: 0, width: 320, height: 200 }
 solution:
   - tool: photo_run
     args: { path: stray.psd, steps: [{ command: layer.translate, params: { layer: 2, dx: -800, dy: 0 } }] }

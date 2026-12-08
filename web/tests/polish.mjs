@@ -17,13 +17,13 @@ try {
   // ---------------------------------------------------------------- 1. the keyboard never falls to the page
   // A control that goes away or turns disabled under the focus leaves the keys with the editor.
   const doc = await details()
-  const pixel = doc.layers.find((layer) => layer.kind === 'Pixel' && !layer.background && !layer.hasMask) ?? doc.layers.find((layer) => layer.kind === 'Pixel')
+  const pixel = doc.layers.find((layer) => layer.kind === 'raster' && !layer.background && !layer.hasMask) ?? doc.layers.find((layer) => layer.kind === 'raster')
   await selectLayer(pixel.id)
   await choose('Move')
   await kit.getByTestId('photo-layers-mask').click()
   await until(async () => (await details()).layers.find((layer) => layer.id === pixel.id)?.hasMask === true, 40)
   step('after Layers’ Add Mask, B chooses the Brush at once (the focus is back with the editor)', (await pressFor('b', 'Brush')) === 'Brush', `${await tool()}, focus ${await focused()}`)
-  const shape = doc.layers.find((layer) => layer.kind !== 'Group' && !layer.background && layer.id !== pixel.id) ?? pixel
+  const shape = doc.layers.find((layer) => layer.kind !== 'group' && !layer.background && layer.id !== pixel.id) ?? pixel
   await selectLayer(shape.id)
   await choose('Move')
   await page.keyboard.press(`${e.primary}+t`)
@@ -232,11 +232,11 @@ try {
   const keptHeight = await groupHeight('color')
   const keptWidth = (await kit.getByTestId('photo-dock').boundingBox()).width
   step('the group’s height and the column’s width are kept when the editor opens again', Math.abs(keptHeight - colorAfter) <= 1 && Math.abs(keptWidth - dockAfter) <= 1, JSON.stringify({ keptHeight, keptWidth }))
-  const object = (await details()).layers.find((layer) => layer.kind === 'Shape') ?? (await details()).layers[0]
+  const object = (await details()).layers.find((layer) => layer.kind === 'shape') ?? (await details()).layers[0]
   await e.query('layer.select', { layer: object.id, mode: 'replace' })
   await e.query('layer.objectLayers.convertToObjectLayer', {})
-  const placed = await until(async () => (await details()).layers.some((layer) => layer.kind === 'Object'), 40)
-  const objectId = (await details()).layers.find((layer) => layer.kind === 'Object')?.id
+  const placed = await until(async () => (await details()).layers.some((layer) => layer.kind === 'smart'), 40)
+  const objectId = (await details()).layers.find((layer) => layer.kind === 'smart')?.id
   const kindText = placed ? ((await kit.getByTestId(`photo-layer-kind-${objectId}`).textContent()) ?? '').trim() : ''
   step('an object layer’s kind under its name is translated (对象 in Chinese, not “Object”)', placed && kindText === '对象', kindText)
 

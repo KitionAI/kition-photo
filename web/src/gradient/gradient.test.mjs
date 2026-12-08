@@ -5,15 +5,15 @@ import { addColorStop, addOpacityStop, bakeMidpoints, bend, colorAt, cssGradient
 
 const FG = '#000000'
 const BG = '#ffffff'
-const blackWhite = () => fromEngine({ stops: [[0, '#000000'], [1, '#ffffff']], opacityStops: [] })
+const blackWhite = () => fromEngine({ stops: [[0, { rgb: '#000000' }], [1, { rgb: '#FFFFFF' }]], opacityStops: [] })
 
 test('reads the engine form sorted, with a midpoint per segment', () => {
-  const draft = fromEngine({ stops: [[1, '#ffffff'], [0, 'foreground'], [0.5, '#ff0000']], opacityStops: [[1, 0], [0, 1]], midpoints: [0.3] })
+  const draft = fromEngine({ stops: [[1, { rgb: '#FFFFFF' }], [0, 'foreground'], [0.5, { rgb: '#FF0000' }]], opacityStops: [[1, 0], [0, 1]], midpoints: [0.3] })
   assert.deepEqual(draft.stops.map((stop) => stop.at), [0, 0.5, 1])
   assert.deepEqual(draft.opacity, [{ at: 0, opacity: 100 }, { at: 1, opacity: 0 }])
   assert.deepEqual(draft.midpoints, [0.3, 0.5])
   // Too few stops: foreground to background.
-  assert.deepEqual(fromEngine({ stops: [[0, '#123456']] }).stops, [{ at: 0, color: 'foreground' }, { at: 1, color: 'background' }])
+  assert.deepEqual(fromEngine({ stops: [[0, { rgb: '#123456' }]] }).stops, [{ at: 0, color: 'foreground' }, { at: 1, color: 'background' }])
   assert.deepEqual(fromEngine(null).midpoints, [0.5])
 })
 

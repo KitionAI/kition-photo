@@ -351,7 +351,7 @@ mod tests {
         for k in 0..3 {
             s.execute("layer.new.layer", json!({})).unwrap();
             s.execute("select.rect", json!({"x": 500 * k, "y": 400 * k, "width": 3000, "height": 2000})).unwrap();
-            s.execute("edit.fill", json!({"color": [0.2 * k as f32, 0.5, 0.8, 1.0]})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgbFloat": [0.2 * k as f32, 0.5, 0.8]}})).unwrap();
         }
         s.execute("edit.deselectAll", json!({})).unwrap();
         let t = std::time::Instant::now();

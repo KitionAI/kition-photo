@@ -112,7 +112,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.waitForTimeout(300)
 
-  const ellipse = (await details()).layers.find((layer) => layer.kind === 'Shape')
+  const ellipse = (await details()).layers.find((layer) => layer.kind === 'shape')
   await kit.getByTestId(`photo-layer-${ellipse.id}`).click()
   await until(async () => (await details()).activeLayer === ellipse.id)
   const before = await settled()
@@ -166,7 +166,7 @@ try {
   step(
     'OK leaves one history step with the stroke, the colour overlay and the opacity',
     (await details()).history.length === historyBefore + 1 && overlay?.params.color?.rgb?.toLowerCase() === '#00ff00' && stroke?.hidden === false && Math.abs(styled.opacity - 0.5) < 0.03,
-    `history +${(await details()).history.length - historyBefore}, ${JSON.stringify(style.items.map((item) => item.kind))}, opacity ${styled.opacity}, fill ${styled.fill}, overlay ${JSON.stringify(overlay?.params ?? null)}, fields ${shownBefore} -> ${shownAfter}`,
+    `history +${(await details()).history.length - historyBefore}, ${JSON.stringify(style.items.map((item) => item.kind))}, opacity ${styled.opacity}, fill ${styled.fillOpacity}, overlay ${JSON.stringify(overlay?.params ?? null)}, fields ${shownBefore} -> ${shownAfter}`,
   )
   const centre = (await agent('shape.info', { layer: ellipse.id }))?.live?.frame ?? null
   const middle = centre ? [Math.round(centre.x + centre.width / 2), Math.round(centre.y + centre.height / 2)] : null

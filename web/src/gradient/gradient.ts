@@ -37,7 +37,7 @@ export function fromEngine(gradient: Partial<EngineGradient> | null | undefined)
     .filter((stop): stop is [number, string | EngineColor] => Array.isArray(stop) && typeof stop[0] === 'number')
     // A stop's colour is `foreground`, `background` or a `kdm.Color` (`engineColor.ts`); the draft holds `#rrggbb`.
     .flatMap(([at, color]) => {
-      const shown = color === 'foreground' || color === 'background' ? color : typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : hexOf(color)
+      const shown = color === 'foreground' || color === 'background' ? color : hexOf(color)
       return shown ? [{ at: clamp(at, 0, 1), color: shown }] : []
     })
     .sort((a, b) => a.at - b.at)

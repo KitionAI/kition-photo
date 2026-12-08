@@ -173,7 +173,7 @@ try {
   step('Shift-click joins the last stroke’s end with a straight stroke', joined && joined[2] >= 390 && joined[3] >= 90, JSON.stringify(joined))
 
   // Alt with the Brush picks the foreground colour, even over a shape layer, and paints nothing.
-  const ellipse = (await details()).layers.find((layer) => layer.kind === 'Shape')
+  const ellipse = (await details()).layers.find((layer) => layer.kind === 'shape')
   await kit.getByTestId(`photo-layer-${ellipse.id}`).click()
   await workspace.focus()
   const pickHistory = await history()

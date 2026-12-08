@@ -34,7 +34,7 @@ fn keys_the_session_and_commands_read_beyond_their_notation_are_taken() {
         .execute("slice.new", json!({ "frame": {"x": 0, "y": 0, "width": 8, "height": 8}, "name": "a", "alt": "A", "url": "https://example.com" }))
         .unwrap();
     let layer = image.execute("layer.new.layer", json!({ "name": "A" })).unwrap()["layer"].clone();
-    image.execute("layer.layerStyle.stroke", json!({ "layer": layer, "size": 2 })).unwrap();
+    image.execute("layer.layerStyle.stroke", json!({ "layer": layer, "width": 2 })).unwrap();
     // A new type layer takes the Type tool's options, which are character and paragraph keys.
     image
         .execute("text.add", json!({ "x": 4, "y": 20, "text": "A", "fontFamily": "Arial", "fontStyle": "Bold", "fontSize": 12, "align": "left" }))

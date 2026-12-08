@@ -172,7 +172,7 @@ fn adjustment_layers_survive_save_and_reopen() {
     run(&mut doc, "layer.newAdjustmentLayer.levels", json!({ "gamma": 1.6, "inBlack": 20, "outWhite": 230 }));
     run(&mut doc, "layer.newAdjustmentLayer.hueSaturation", json!({ "hue": 40, "saturation": 0.25 }));
     let state = inspect(&doc);
-    assert_eq!(state["layers"].as_array().unwrap().iter().filter(|layer| layer["kind"] == "Adjustment").count(), 2, "{state}");
+    assert_eq!(state["layers"].as_array().unwrap().iter().filter(|layer| layer["kind"] == "adjustment").count(), 2, "{state}");
     assert!(composite(&doc) != before, "the adjustments change the picture");
     assert_round_trip(&mut doc);
 }
@@ -209,7 +209,7 @@ fn layer_styles_survive_save_and_reopen() {
     let shape = painted(&mut doc, "Shape", "#8844ff");
     let before = composite(&doc);
     run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": shape, "distance": 4, "size": 3, "color": {"rgb": "#000000"}, "opacity": 0.6 }));
-    run(&mut doc, "layer.layerStyle.stroke", json!({ "layer": shape, "size": 2, "color": {"rgb": "#ffffff"}, "position": "outside" }));
+    run(&mut doc, "layer.layerStyle.stroke", json!({ "layer": shape, "width": 2, "color": {"rgb": "#ffffff"}, "position": "outside" }));
     assert!(composite(&doc) != before, "the styles change the picture");
     assert_round_trip(&mut doc);
 }

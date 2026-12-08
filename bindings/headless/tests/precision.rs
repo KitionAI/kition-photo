@@ -33,9 +33,9 @@ async fn precision(class: &str) {
                 doc.execute("layer.vectorMask.add", json!({"layer":id,"path":{"subpaths":[]}})).unwrap();
                 (
                     "layer.vectorMask.edit",
-                    json!({"layer":id,"density":50}),
+                    json!({"layer":id,"density":0.5}),
                     if related {
-                        vec![("layer.vectorMask.edit", json!({"layer":id,"density":50}))]
+                        vec![("layer.vectorMask.edit", json!({"layer":id,"density":0.5}))]
                     } else {
                         vec![("layer.setLabelColor", json!({"layer":id,"color":"red"}))]
                     },

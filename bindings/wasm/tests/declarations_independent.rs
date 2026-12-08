@@ -2713,13 +2713,13 @@ const ROWS: &[Row] = &[
     ),
     r(
         "image.adjustments.photoFilter",
-        r##"{"filter": "warming85", "density": 25, "target": "mask"}"##,
+        r##"{"filter": "warming85", "density": 0.25, "target": "mask"}"##,
         "active,area",
         &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.photoFilter",
-        r##"{"filter": "warming85", "density": 25, "target": {"channel": 0}}"##,
+        r##"{"filter": "warming85", "density": 0.25, "target": {"channel": 0}}"##,
         "active,area",
         &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
     ),
@@ -2947,7 +2947,7 @@ const ROWS: &[Row] = &[
     // was held less: $P not held; image: ~inheritedLocks not held
     r(
         "image.applyImage",
-        r##"{"source": {"layer": "$P2", "channel": "composite"}, "blending": "multiply", "opacity": 50}"##,
+        r##"{"source": {"layer": "$P2", "channel": "composite"}, "blending": "multiply", "opacity": 0.5}"##,
         "active,area",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
@@ -3176,7 +3176,7 @@ const ROWS: &[Row] = &[
     // was held more: $SO: every field held, reads kind,props.data; $SO: position held
     r(
         "layer.editableFilter.blendingOptions",
-        r##"{"layer": "$SO", "index": 0, "blend": "multiply", "opacity": 50}"##,
+        r##"{"layer": "$SO", "index": 0, "blend": "multiply", "opacity": 0.5}"##,
         "active",
         &[("$SO", "kind,data,text", false)],
     ),
@@ -3435,7 +3435,7 @@ const ROWS: &[Row] = &[
     // was held less: $P not held
     r(
         "layer.newAdjustmentLayer.photoFilter",
-        r##"{"filter": "warming85", "density": 25, "path": "Path 1"}"##,
+        r##"{"filter": "warming85", "density": 0.25, "path": "Path 1"}"##,
         "active,area",
         &[("$P", "clipped,kind", true), ("image", "paths,docState.workPath", false)],
     ),
@@ -3696,7 +3696,7 @@ const ROWS: &[Row] = &[
     // was held more: $P: every field held, reads blend,fillOpacity,opacity,props.extra
     r(
         "layer.layerStyle.blendingOptions",
-        r##"{"layer": "$P", "opacity": 50, "blendIf": {"channel": "gray", "thisLayer": [0, 200]}}"##,
+        r##"{"layer": "$P", "opacity": 0.5, "blendIf": {"channel": "gray", "thisLayer": [0, 200]}}"##,
         "active",
         &[("$P", "blend,fillOpacity,opacity,extra", false)],
     ),
@@ -4273,7 +4273,7 @@ const ROWS: &[Row] = &[
     // edit.fill: layer id-else-active; editor area,channeltarget,colors,library,prefs,quickmask; reads T.locks,T.mask,T.pixels,docState.patterns,image.channels,image.size
     r(
         "edit.fill",
-        r##"{"layer": "$P", "contents": "color", "color": {"rgb": "#ff0000"}, "mode": "multiply", "opacity": 50}"##,
+        r##"{"layer": "$P", "contents": "color", "color": {"rgb": "#ff0000"}, "mode": "multiply", "opacity": 0.5}"##,
         "active,area,colors",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -4520,7 +4520,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:area; image not held
     r(
         "channel.newSpot",
-        r##"{"name": "Spot Color 1", "color": {"rgb": "#00ff00"}, "solidity": 20}"##,
+        r##"{"name": "Spot Color 1", "color": {"rgb": "#00ff00"}, "solidity": 0.2}"##,
         "area",
         &[("image", "channels,~channelContents", false)],
     ),
@@ -4539,7 +4539,7 @@ const ROWS: &[Row] = &[
     // channel.options: layer none; editor prefs,quickmask; reads image.channels
     r(
         "channel.options",
-        r##"{"channel": "Alpha 1", "opacity": 60, "color": {"rgb": "#0000ff"}}"##,
+        r##"{"channel": "Alpha 1", "opacity": 0.6, "color": {"rgb": "#0000ff"}}"##,
         "",
         &[("image", "channels,~channelContents", false)],
     ),

@@ -141,8 +141,8 @@ try {
   const typeRows = await menuLabels()
   step('Type on a type layer offers Edit Type, Rasterize Type, Create Work Path, Convert to Shape and the anti-aliasing', ['Edit Type', 'Rasterize Type', 'Create Work Path', 'Convert to Shape', 'Sharp'].every((label) => typeRows.includes(label)), typeRows.join(' | '))
   await kit.getByTestId('photo-canvas-menu-text-rasterizeTypeLayer').click()
-  await until(async () => (await details()).layers.find((layer) => layer.id === title.id)?.kind === 'Pixel', 40)
-  step('Rasterize Type makes the type layer a pixel layer', (await details()).layers.find((layer) => layer.id === title.id)?.kind === 'Pixel')
+  await until(async () => (await details()).layers.find((layer) => layer.id === title.id)?.kind === 'raster', 40)
+  step('Rasterize Type makes the type layer a pixel layer', (await details()).layers.find((layer) => layer.id === title.id)?.kind === 'raster')
   await workspace.focus()
   await settle()
 

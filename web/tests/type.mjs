@@ -72,7 +72,7 @@ try {
   const selection = async () => ((await editing()) ? (await editor.getAttribute('data-selection')).split(' ').map(Number) : null)
   /** The text being edited and its line count, as the engine last answered the editor (no query of ours comes between its edits). */
   const edited = async () => ((await editing()) ? { text: await editor.getAttribute('data-text'), lines: Number(await editor.getAttribute('data-lines')) } : { text: null, lines: 0 })
-  const typeLayers = async () => (await details()).layers.filter((layer) => layer.kind === 'Type')
+  const typeLayers = async () => (await details()).layers.filter((layer) => layer.kind === 'text')
   const caretOf = async (layer, index) => (await engine('text.caret', { layer, index })).segment
   /** The middle of character `index` of `layer` (document pixels). */
   const middleOf = async (layer, index) => {
@@ -121,7 +121,7 @@ try {
     )
 
   // New text at 40 pt: with no type layer active the bar's size is the tool's.
-  const pixelLayer = (await details()).layers.find((layer) => layer.kind === 'Pixel' && layer.name !== 'Background')
+  const pixelLayer = (await details()).layers.find((layer) => layer.kind === 'raster' && layer.name !== 'Background')
   await kit.getByTestId(`photo-layer-${pixelLayer.id}`).click()
   await pick('t', 'Type')
   await kit.getByTestId('photo-option-fontSize').locator('input').fill('40')

@@ -26,7 +26,7 @@ fn red(s: &kition_photo_raster::Surface, x: i32, y: i32) -> f32 {
 fn placed_svg_is_sharp_at_its_placement_scale_and_opens_as_shapes() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 400, "height": 400, "background": "white"})).unwrap();
-    let r = kition_photo_engine::file_cmds::place_bytes(&mut s, "logo.svg", SVG.as_bytes().to_vec(), None, &json!({"scale": 10})).unwrap();
+    let r = kition_photo_engine::file_cmds::place_bytes(&mut s, "logo.svg", SVG.as_bytes().to_vec(), None, &json!({"scale": 0.1})).unwrap();
     assert_eq!(r["area"], json!({"x": 100.0, "y": 150.0, "width": 200.0, "height": 100.0}), "[x, y, width, height]: {r}");
     let doc = s.active().unwrap().doc.clone();
     let layer = doc.layers.last().unwrap();

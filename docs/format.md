@@ -96,7 +96,7 @@ the run's whole character style, `paragraph`, its paragraph's style, and `run` a
 
 ```json
 [{ "insert": "Hi", "attributes": { "run": 0, "paragraphRun": 0,
-   "char": { "fontFamily": "Inter", "fontStyle": "", "weight": 400, "italic": false, "sizePt": 24, … },
+   "char": { "fontFamily": "Inter", "fontStyle": "", "weight": 400, "italic": false, "fontSize": 24, … },
    "paragraph": { "align": "left", "autoLeading": 1.2, … } } }]
 ```
 

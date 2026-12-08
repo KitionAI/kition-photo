@@ -402,7 +402,7 @@ try {
     const made = await runAgent('shape.add', { kind: 'rectangle', frame: { x: 300, y: 200, width: 300, height: 200 }, fill: { rgb: '#2a9d8f' } })
     const pixelsId = made.completed[0].result.layer
     await runAgent('layer.rasterize.shape', { layer: pixelsId })
-    await until(async () => (await layerById(pixelsId))?.kind === 'Pixel', 40)
+    await until(async () => (await layerById(pixelsId))?.kind === 'raster', 40)
     await selectLayer(pixelsId)
     const pb = xywh((await layerById(pixelsId)).area)
     const distortHistory = await history()

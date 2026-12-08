@@ -246,7 +246,7 @@ try {
   const pastedCenter = xywh(pasted?.area) ? { x: xywh(pasted.area)[0] + xywh(pasted.area)[2] / 2, y: xywh(pasted.area)[1] + xywh(pasted.area)[3] / 2 } : null
   step(
     'an image on the clipboard pastes as a new pixel layer in the middle of the view, in one history step',
-    pasted?.kind === 'Pixel' && pasted.name === '粘贴的图像' && xywh(pasted.area)?.[2] === 40 && xywh(pasted.area)?.[3] === 30 && Math.abs(pastedCenter.x - Math.min(Math.max(middle.x, 0), size.width)) <= 1.5 && (await details()).history.length === historyBefore + 1,
+    pasted?.kind === 'raster' && pasted.name === '粘贴的图像' && xywh(pasted.area)?.[2] === 40 && xywh(pasted.area)?.[3] === 30 && Math.abs(pastedCenter.x - Math.min(Math.max(middle.x, 0), size.width)) <= 1.5 && (await details()).history.length === historyBefore + 1,
     JSON.stringify({ kind: pasted?.kind, name: pasted?.name, bounds: xywh(pasted?.area), middle, history: (await details()).history.slice(-2) }),
   )
   await shot('pasted')
@@ -371,7 +371,7 @@ try {
 
   // A long command (Surface Blur at a radius of about 60 again, by Last Filter's key) shows the progress bar
   // after half a second; the editor keeps answering meanwhile; Cancel leaves the image as it was.
-  const background = flat((await details()).layers).find((layer) => layer.name === 'Background' && layer.kind === 'Pixel')
+  const background = flat((await details()).layers).find((layer) => layer.name === 'Background' && layer.kind === 'raster')
   await kit.getByTestId(`photo-layer-${background.id}`).click()
   await until(async () => (await details()).activeLayer === background.id)
   await kit.getByTestId('photo-menu-Filter').click()

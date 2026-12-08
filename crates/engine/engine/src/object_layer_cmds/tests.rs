@@ -238,10 +238,10 @@ fn editable_filter_commands_check_an_explicit_layer_target() {
     };
     // No target: the active Curves layer decides, as the menu shows.
     assert!(!s.is_enabled("layer.editableFilter.setParams"));
-    assert!(matches!(s.execute("layer.editableFilter.setParams", json!({"params": {"amount": 80}})), Err(EngineError::Disabled(..))));
-    let r = s.execute("layer.editableFilter.setParams", json!({"layer": so, "index": 0, "params": {"amount": 80}})).unwrap();
+    assert!(matches!(s.execute("layer.editableFilter.setParams", json!({"params": {"amount": 0.8}})), Err(EngineError::Disabled(..))));
+    let r = s.execute("layer.editableFilter.setParams", json!({"layer": so, "index": 0, "params": {"amount": 0.8}})).unwrap();
     assert_eq!(r, json!({"layer": so}));
-    assert_eq!(filter(&s).params["amount"], json!(80));
+    assert_eq!(filter(&s).params["amount"], json!(0.8));
     s.execute("layer.editableFilter.setVisible", json!({"layer": so, "hidden": true})).unwrap();
     assert!(!filter(&s).visible);
     assert_eq!(active(&s), curves, "the active layer stays");

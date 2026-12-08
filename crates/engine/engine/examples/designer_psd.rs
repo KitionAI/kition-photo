@@ -92,7 +92,7 @@ impl Gen {
             self.run("layer.layerStyle.dropShadow", json!({"layer": id, "distance": 6, "size": 10}));
             if i % 8 == 1 {
                 self.run("layer.select", json!({"layer": id}));
-                self.run("layer.layerStyle.stroke", json!({"size": 2, "color": {"rgb": "#ffffff"}, "add": true}));
+                self.run("layer.layerStyle.stroke", json!({"width": 2, "color": {"rgb": "#ffffff"}, "add": true}));
             }
         }
         if i % 6 == 2 {

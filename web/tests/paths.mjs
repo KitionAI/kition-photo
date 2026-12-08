@@ -145,8 +145,8 @@ try {
   // ---------------------------------------------------------------- a shape layer's path
   await choose('Rectangle')
   await drag([700, 200], [900, 350])
-  await until(async () => (await details()).layers.some((layer) => layer.kind === 'Shape' && layer.name.startsWith('Rectangle')), 40)
-  const rectangle = (await details()).layers.find((layer) => layer.kind === 'Shape' && layer.name.startsWith('Rectangle'))
+  await until(async () => (await details()).layers.some((layer) => layer.kind === 'shape' && layer.name.startsWith('Rectangle')), 40)
+  const rectangle = (await details()).layers.find((layer) => layer.kind === 'shape' && layer.name.startsWith('Rectangle'))
   const shapePath = async () => (await query('shape.info', { layer: rectangle.id }))?.path?.subpaths?.[0]?.knots ?? []
   const corners = (await shapePath()).map((knot) => knot.anchor)
   await choose('DirectSelection')
@@ -154,7 +154,7 @@ try {
   await drag(corner, [corner[0] + 30, corner[1] + 20])
   await until(async () => (await shapePath()).some((knot) => near(knot.anchor, [corner[0] + 30, corner[1] + 20])), 40)
   await shot('shape-anchor')
-  step("Direct Selection moves a shape layer's anchor too; it stays a shape layer", (await shapePath()).some((knot) => near(knot.anchor, [corner[0] + 30, corner[1] + 20])) && (await details()).layers.find((layer) => layer.id === rectangle.id)?.kind === 'Shape', JSON.stringify((await shapePath()).map((knot) => knot.anchor)))
+  step("Direct Selection moves a shape layer's anchor too; it stays a shape layer", (await shapePath()).some((knot) => near(knot.anchor, [corner[0] + 30, corner[1] + 20])) && (await details()).layers.find((layer) => layer.id === rectangle.id)?.kind === 'shape', JSON.stringify((await shapePath()).map((knot) => knot.anchor)))
   await settle()
   await choose('Pen')
   const [p0, p1] = (await shapePath()).map((knot) => knot.anchor)
