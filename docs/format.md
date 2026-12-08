@@ -341,7 +341,7 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 | --- | --- | --- | --- |
 | `author` | string |  |  |
 | `body` | text | plain text |  |
-| `created` | string |  |  |
+| `created` | string |  | optional |
 | `name` | string |  | optional |
 
 ### `CommentThread`
