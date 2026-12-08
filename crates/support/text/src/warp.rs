@@ -7,7 +7,7 @@
 //! point; the renderer subdivides long segments so straight edges bend.
 
 use kition_photo_doc::text::TextWarp;
-use kition_photo_geom::warp::{StyleWarp, WarpOrientation, WarpStyle};
+use kition_photo_geom::warp::{StyleWarp, WarpOrientation};
 
 /// Warp styles in menu order: (PSD `warpStyle` value, short id used by commands).
 pub const STYLES: [(&str, &str); 15] = [
@@ -72,6 +72,7 @@ impl Warp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kition_photo_geom::warp::WarpStyle;
 
     fn warp(style: &str, bend: f32) -> Warp {
         let w = TextWarp {
