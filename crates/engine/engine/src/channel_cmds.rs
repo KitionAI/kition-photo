@@ -1497,16 +1497,20 @@ fn calculations(s: &mut Session, p: &Value) -> Result<Value> {
 // ---------------------------------------------------------------------------------------------
 // State as JSON
 
-/// The Channels panel rows and view state of a document (also part of `inspect`).
+use crate::inspect::without_nulls;
+
+/// The Channels panel rows and view state of a document (also part of `inspect`). A member
+/// that is unset (an alpha channel's spot ink, the Quick Mask outside Quick Mask mode, the layer
+/// mask view when none is shown) is left out.
 pub fn channels_json(st: &DocState) -> Value {
     let doc = &st.doc;
     let mode = edit_mode(doc);
     let v = &st.channel_view;
     let colors = color_count(doc);
-    json!({
+    without_nulls(json!({
         "composite": composite_name(mode),
         "colors": color_names(mode).iter().enumerate().map(|(k, n)| json!({ "name": n, "hidden": !v.color_visible(k) })).collect::<Vec<_>>(),
-        "alpha": doc.channels.iter().enumerate().map(|(i, c)| json!({
+        "alpha": doc.channels.iter().enumerate().map(|(i, c)| without_nulls(json!({
             "index": i,
             "name": c.name,
             "hidden": !v.alpha_shown(i),
@@ -1514,12 +1518,12 @@ pub fn channels_json(st: &DocState) -> Value {
             "color": c.color,
             "opacity": kition_photo_color::short(c.opacity),
             "indicates": c.indicates,
-        })).collect::<Vec<_>>(),
+        }))).collect::<Vec<_>>(),
         "quickMask": doc.quick_mask.as_ref().map(|q| json!({ "hidden": v.quick_mask_hidden, "color": q.color, "opacity": kition_photo_color::short(q.opacity), "indicates": q.indicates })),
         "target": v.target,
         "compositeVisible": v.visible_colors(colors) == colors,
         "layerMaskView": crate::mask_view_cmds::view_json(st),
-    })
+    }))
 }
 
 fn list(s: &Session) -> Value {

@@ -604,7 +604,7 @@ fn describe(id: &str) -> &'static str {
             "Changes the color of a solid-color fill layer `layer` (else the active one) to `color` (hex, rgba array or color object)."
         }
         "text.add" => {
-            "Adds a type layer with `text` at `x`, `y` (point text), or paragraph text in `box` [x, y, width, height] (any other `box` is refused), with font, size, color, alignment and `hyphenate` (breaks long words at line ends with a hyphen); answers its id and its bounds [x, y, width, height], as file.inspect gives them."
+            "Adds a type layer with `text` at `x`, `y` (point text), or paragraph text in `frame` {x, y, width, height} (any other `frame` is refused), with font, size, color, alignment and `hyphenate` (breaks long words at line ends with a hyphen); answers its id and its `area` {x, y, width, height}, as file.inspect gives it."
         }
         "text.edit" => "Replaces or edits the text of type layer `layer` (else the active one), keeping its styles.",
         "text.setStyle" => {
@@ -1005,7 +1005,9 @@ fn describe(id: &str) -> &'static str {
         "text.convertToWorkPath" => "Creates a work path from the outlines of type layer `layer`; the text layer stays editable.",
         "text.convertToShape" => "Converts type layer `layer` into a shape layer with the glyph outlines; the text is no longer editable.",
         "text.rasterizeTypeLayer" => "Converts type layer `layer` into pixels; the text is no longer editable.",
-        "text.convertToParagraphText" => "Converts point text `layer` into paragraph (area) text that wraps inside a box.",
+        "text.convertToParagraphText" => {
+            "Converts point text `layer` into paragraph (area) text that wraps inside a box; answers the box as `frame` {x, y, width, height}."
+        }
         "text.convertToPointText" => "Converts paragraph text `layer` into point text; line breaks are inserted where lines wrapped.",
         "text.warpText" => {
             "Warps type layer `layer` with a `style` (arc, flag, wave, …), `bend` and distortions (ratios −1–1); the text stays editable."

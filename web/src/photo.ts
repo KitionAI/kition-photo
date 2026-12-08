@@ -52,10 +52,11 @@ export type PhotoLayer = {
 export type PhotoChannels = {
   composite: string
   colors: { name: string; hidden: boolean }[]
-  alpha: { index: number; name: string; hidden: boolean; spot: unknown }[]
-  /** The layer mask shown on the canvas (Alt-click), or null. */
-  layerMaskView: { layer: number; mode: string } | null
-  quickMask: { hidden: boolean } | null
+  alpha: { index: number; name: string; hidden: boolean; spot?: unknown }[]
+  /** The layer mask shown on the canvas (Alt-click); left out when none is. */
+  layerMaskView?: { layer: number; mode: string }
+  /** Left out outside Quick Mask mode. */
+  quickMask?: { hidden: boolean }
   /** What pixel commands edit: the composite, one color channel, or an alpha channel. */
   target: { kind: 'composite' | 'color' | 'alpha'; index?: number }
   compositeVisible: boolean

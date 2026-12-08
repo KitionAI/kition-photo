@@ -288,7 +288,10 @@ mod tests {
         let point = create(&mut s, json!({"x": 40, "y": 70, "text": "AäB", "fontSize": 28}));
         round_trip(&mut s, point, true);
 
-        let para = create(&mut s, json!({"box": [15, 20, 64, 180], "text": "one two three four six seven eight nine", "fontSize": 16}));
+        let para = create(
+            &mut s,
+            json!({"frame": {"x": 15, "y": 20, "width": 64, "height": 180}, "text": "one two three four six seven eight nine", "fontSize": 16}),
+        );
         let nlines = s.execute("text.info", json!({"layer": para})).unwrap()["lines"].as_array().unwrap().len();
         assert!(nlines >= 2, "paragraph should wrap, got {nlines} lines");
         round_trip(&mut s, para, true);

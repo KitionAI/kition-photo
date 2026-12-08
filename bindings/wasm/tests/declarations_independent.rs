@@ -3944,7 +3944,7 @@ const ROWS: &[Row] = &[
     // was held less: $P not held
     r("text.add", r##"{"x": 20, "y": 60, "text": "Hello", "fontSize": 24}"##, "active,colors", &[("$P", "clipped,kind", true)]),
     // was held less: $P not held
-    r("text.add", r##"{"box": [10, 10, 200, 80], "text": "Para"}"##, "active,colors", &[("$P", "clipped,kind", true)]),
+    r("text.add", r##"{"frame": {"x": 10, "y": 10, "width": 200, "height": 80}, "text": "Para"}"##, "active,colors", &[("$P", "clipped,kind", true)]),
     // text.edit: layer id-else-active; editor active; reads T.attr,T.content,image.dpi,image.mode
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
     r("text.edit", r##"{"layer": "$T", "text": "New title"}"##, "active", &[("$T", "kind,name,data,text", false)]),

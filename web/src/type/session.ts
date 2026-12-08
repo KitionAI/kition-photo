@@ -2,7 +2,6 @@ import type { Live } from '../panels/live'
 import {
   BOX_HANDLES,
   boxOf,
-  boxParam,
   caretAt,
   charCount,
   charStep,
@@ -11,6 +10,7 @@ import {
   countClick,
   deletion,
   docToLine,
+  frameParam,
   handlePoint,
   keyAction,
   lineQuad,
@@ -731,7 +731,7 @@ export class TypeSession {
       if (!s || !next || !box) return
       const { m } = this.frame(s)
       const local = docToLine(m, false, next.to.x, next.to.y)
-      await this.edit('text.edit', { box: boxParam(m, resizeBox(box, next.handle, local)) })
+      await this.edit('text.edit', { frame: frameParam(m, resizeBox(box, next.handle, local)) })
     })
   }
 }

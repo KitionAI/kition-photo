@@ -198,13 +198,16 @@ fn distinguishes_a_severe_poster_crop_from_upscaling() {
 fn clearance_includes_the_transformed_paragraph_box_and_uses_the_short_edge() {
     let mut s = poster();
     let id = LayerId(
-        s.execute("text.add", json!({"text":"I", "box":[14,48,42,20],"fontSize":12,"color":{"rgb": "#111111"}})).unwrap()["layer"].as_u64().unwrap(),
+        s.execute("text.add", json!({"text":"I", "frame":{"x":14,"y":48,"width":42,"height":20},"fontSize":12,"color":{"rgb": "#111111"}})).unwrap()
+            ["layer"]
+            .as_u64()
+            .unwrap(),
     );
     let d = warning(&report(&s), "photo.text-subject-gap", id);
     assert!(d.message.contains("7 px"));
     apply(d, &mut s);
     assert!(report(&s).iter().all(|d| d.code != "photo.text-subject-gap" || d.target != on(id.0)));
-    s.execute("text.edit", json!({"layer":id.0,"box":[14,48,39,20]})).unwrap();
+    s.execute("text.edit", json!({"layer":id.0,"frame":{"x":14,"y":48,"width":39,"height":20}})).unwrap();
     assert!(report(&s).iter().all(|d| d.code != "photo.text-subject-gap" || d.target != on(id.0)));
 }
 
@@ -214,7 +217,7 @@ fn ordinary_image_with_type_next_to_or_over_a_subject_skips_subject_checks() {
     s.execute("select.rect", json!({"x":60,"y":42,"width":80,"height":53})).unwrap();
     s.execute("edit.fill", json!({"color":{"rgb": "#1f4e8c"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
-    s.execute("text.add", json!({"text":"I","box":[14,48,42,20],"fontSize":12})).unwrap();
+    s.execute("text.add", json!({"text":"I","frame":{"x":14,"y":48,"width":42,"height":20},"fontSize":12})).unwrap();
     add(&mut s, 65, 77, "#ffffff");
 
     let doc = &s.active().unwrap().doc;

@@ -158,7 +158,9 @@ fn vertical_point_and_paragraph_conversion_keep_the_columns_in_place() {
 #[test]
 fn paragraph_to_point_hardens_soft_wraps() {
     let mut s = session(8);
-    let r = s.execute("text.add", json!({"box": [10, 10, 120, 100], "text": "one two three four five six", "fontSize": 18})).unwrap();
+    let r = s
+        .execute("text.add", json!({"frame": {"x": 10, "y": 10, "width": 120, "height": 100}, "text": "one two three four five six", "fontSize": 18}))
+        .unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     let st = s.active().unwrap();
     let soft = layout(&st.doc, text(&s, id)).lines.len();

@@ -247,7 +247,7 @@ fn red_eye(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(st) = s.active_mut() {
         st.last_damage = Some(damage);
     }
-    Ok(json!({ "damage": [damage.x0, damage.y0, damage.width(), damage.height()], "pixels": total }))
+    Ok(json!({ "area": crate::inspect::area(damage), "pixels": total }))
 }
 
 /// Red Eye command specs.
@@ -257,7 +257,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Red Eye",
         menu: &[],
         shortcut: None,
-        params: r#"{"x":px, "y":px} | {"points":[[x,y],…] (at most 64)},"pupilSize":1..100=50,"darken":0..100=50,"layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i} → {"damage":[x,y,w,h], "pixels":n}"#,
+        params: r#"{"x":px, "y":px} | {"points":[[x,y],…] (at most 64)},"pupilSize":1..100=50,"darken":0..100=50,"layer":id?=active,"target":"pixels"|"mask"|"quickMask"|{"channel":i} → {"area":{x,y,width,height}, "pixels":n}"#,
         enabled,
         run: red_eye,
         journal: true,

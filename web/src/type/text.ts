@@ -257,12 +257,12 @@ export function resizeBox(box: Box, handle: BoxHandle, to: Point): Box {
 }
 
 /**
- * `text.edit`'s `box` for text-space box `box` of a layer with transform `m`: the document point
+ * `text.edit`'s `frame` for text-space box `box` of a layer with transform `m`: the document point
  * the box's top left goes to, and its size (the engine keeps the transform's turn and scale).
  */
-export function boxParam(m: Affine, box: Box): [number, number, number, number] {
+export function frameParam(m: Affine, box: Box): Box {
   const origin = apply(m, box.x, box.y)
-  return [origin.x, origin.y, box.width, box.height]
+  return { x: origin.x, y: origin.y, width: box.width, height: box.height }
 }
 
 /** A paragraph box from `text.info`'s `shape` (`{ Box: {…} }`), or null for point text. */
@@ -272,7 +272,7 @@ export function boxOf(shape: unknown): Box | null {
   return { x: box.x!, y: box.y!, width: box.width!, height: box.height! }
 }
 
-/** A text-space rectangle from two document points of a drag, for `text.add`'s `box`. */
+/** A text-space rectangle `[x, y, width, height]` from two document points of a drag, for `text.add`'s `frame`. */
 export function dragBox(from: Point, to: Point): [number, number, number, number] {
   const x = Math.round(Math.min(from.x, to.x))
   const y = Math.round(Math.min(from.y, to.y))

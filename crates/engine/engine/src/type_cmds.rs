@@ -34,21 +34,19 @@ fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
 
-/// The `"box"` param of `text.add` and `text.edit`: `[x, y, w, h]` (finite numbers, positive
-/// width and height). Anything else given as `box` is an error, never silently ignored: an agent
-/// that wrote `[w, h]` would otherwise get point text.
-fn box_param(cmd: &str, p: &Value) -> Result<Option<[f64; 4]>> {
-    let Some(v) = p.get("box") else { return Ok(None) };
-    let wrong = || bad(cmd, format!("`box` must be [x, y, width, height] in pixels (the box's top-left corner and its size), got {v}"));
-    let items = v.as_array().filter(|a| a.len() == 4).ok_or_else(wrong)?;
-    let mut out = [0.0; 4];
-    for (slot, item) in out.iter_mut().zip(items) {
-        *slot = item.as_f64().filter(|x| x.is_finite()).ok_or_else(wrong)?;
+/// The `"frame"` param of `text.add` and `text.edit`, paragraph text's box: `{x, y, width,
+/// height}` in pixels (finite numbers, positive width and height). Anything else given as `frame`
+/// is an error, never silently ignored: an agent that wrote only a size would otherwise get point
+/// text.
+fn frame_param(cmd: &str, p: &Value) -> Result<Option<[f64; 4]>> {
+    let Some(frame) = crate::vector_cmds::frame_param(cmd, p, "frame")? else { return Ok(None) };
+    if !frame.iter().all(|v| v.is_finite()) {
+        return Err(bad(cmd, format!("`frame`: got {}; x, y, width and height must be finite numbers", p["frame"])));
     }
-    if out[2] <= 0.0 || out[3] <= 0.0 {
-        return Err(bad(cmd, "box width and height must be positive"));
+    if frame[2] <= 0.0 || frame[3] <= 0.0 {
+        return Err(bad(cmd, format!("`frame`: got {}; width and height must be positive", p["frame"])));
     }
-    Ok(Some(out))
+    Ok(Some(frame))
 }
 
 fn f32p(p: &Value, k: &str) -> Option<f32> {
@@ -559,7 +557,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Type Layer",
             menu: &["Layer", "New"],
             shortcut: None,
-            params: r##"{"x":px,"y":px (baseline anchor of point text),"text":str,"box":[x,y,w,h]? (paragraph text),"name":str?,"align":"left|center|right|justify"?,"alignLast":"left|center|right|justify"?,"orientation":"horizontal|vertical"="horizontal","antialias":"none|sharp|crisp|strong|smooth"="smooth", …character keys: "fontFamily","fontSize":pt=12,"color",…}"##,
+            params: r##"{"x":px,"y":px (baseline anchor of point text),"text":str,"frame":{x,y,width,height}? (paragraph text),"name":str?,"align":"left|center|right|justify"?,"alignLast":"left|center|right|justify"?,"orientation":"horizontal|vertical"="horizontal","antialias":"none|sharp|crisp|strong|smooth"="smooth", …character keys: "fontFamily","fontSize":pt=12,"color",…}"##,
             enabled: has_doc,
             journal: true,
             run: |s, p| {
@@ -579,7 +577,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 style.color = Color::rgba(fg[0], fg[1], fg[2], fg[3]);
                 apply_char_props(&mut style, p);
                 apply_para_props(&mut para, p);
-                let (shape, transform) = match box_param("text.add", p)? {
+                let (shape, transform) = match frame_param("text.add", p)? {
                     Some([x, y, w, h]) => (TextShape::Box { x: 0.0, y: 0.0, width: w as f32, height: h as f32 }, Affine::translate(x, y)),
                     None => (TextShape::Point, Affine::translate(f32p(p, "x").unwrap_or(0.0).into(), f32p(p, "y").unwrap_or(0.0).into())),
                 };
@@ -610,13 +608,13 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Type",
             menu: &[],
             shortcut: None,
-            params: r##"{"layer":id?,"text":str? (replace all, styles kept),"replace":{"start":char,"end":char,"text":str}?,"runs":[{"start":char,"end":char,…character keys}]?,"box":[x,y,w,h]? (to paragraph text),"point":[x,y]? (to point text),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"antialias":"none|sharp|crisp|strong|smooth"?,"name":str?,"kerning":1/1000em|"metrics"|"optical"|"off"? (with "range":[startChar,endChar]?, default all),"kernPair":{"at":caretChar,"by":1/1000em}? (Alt+←/→: the pair before the caret becomes manual, its current kerning + by)}"##,
+            params: r##"{"layer":id?,"text":str? (replace all, styles kept),"replace":{"start":char,"end":char,"text":str}?,"runs":[{"start":char,"end":char,…character keys}]?,"frame":{x,y,width,height}? (to paragraph text),"point":[x,y]? (to point text),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"antialias":"none|sharp|crisp|strong|smooth"?,"name":str?,"kerning":1/1000em|"metrics"|"optical"|"off"? (with "range":[startChar,endChar]?, default all),"kernPair":{"at":caretChar,"by":1/1000em}? (Alt+←/→: the pair before the caret becomes manual, its current kerning + by)}"##,
             enabled: has_doc,
             journal: true,
             run: |s, p| {
                 let id = layer_id(s, p)?;
                 let name = p.get("name").and_then(Value::as_str).map(str::to_string);
-                let new_box = box_param("text.edit", p)?;
+                let new_box = frame_param("text.edit", p)?;
                 check_kerning(p).map_err(|m| bad("text.edit", m))?;
                 check_size_tracking(p).map_err(|m| bad("text.edit", m))?;
                 if let Some(Value::Array(runs)) = p.get("runs") {
@@ -1007,7 +1005,7 @@ mod tests {
         assert_eq!(layer.name, "Original");
         let steps = s.active().unwrap().history.entries().len();
 
-        s.execute("text.edit", json!({"layer": id, "text": "A much longer edited title that wraps", "box": [10, 10, 50, 60], "name": "Renamed"}))
+        s.execute("text.edit", json!({"layer": id, "text": "A much longer edited title that wraps", "frame": {"x": 10, "y": 10, "width": 50, "height": 60}, "name": "Renamed"}))
             .unwrap();
 
         let edited = s.active().unwrap().doc.layer(LayerId(id)).unwrap();
@@ -1053,10 +1051,14 @@ mod tests {
     #[test]
     fn set_style_paragraph_and_box() {
         let mut s = session();
-        let id =
-            s.execute("text.add", json!({"box": [10, 10, 80, 80], "text": "one two three four five six seven", "fontSize": 12})).unwrap()["layer"]
-                .as_u64()
-                .unwrap();
+        let id = s
+            .execute(
+                "text.add",
+                json!({"frame": {"x": 10, "y": 10, "width": 80, "height": 80}, "text": "one two three four five six seven", "fontSize": 12}),
+            )
+            .unwrap()["layer"]
+            .as_u64()
+            .unwrap();
         let info = s.execute("text.setStyle", json!({"layer": id, "align": "center", "leading": 20})).unwrap();
         let lines = info["lines"].as_array().unwrap();
         assert!(lines.len() >= 3);
@@ -1245,7 +1247,7 @@ mod tests {
             s.execute("file.new", json!({"width": 2000, "height": 1500})).unwrap();
             let mut p = json!({"x": 20, "y": 100, "text": text, "fontSize": size, "fontFamily": "Inter", "kerning": kerning});
             if bx {
-                p["box"] = json!([20, 20, 900, 1400]);
+                p["frame"] = json!({"x": 20, "y": 20, "width": 900, "height": 1400});
             }
             let id = s.execute("text.add", p).unwrap()["layer"].as_u64().unwrap();
             let n = 20;
@@ -1302,7 +1304,7 @@ mod tests {
             }
             let mut p = json!({"text": "test", "orientation": "vertical", "x": 20, "y": 20});
             if boxed {
-                p["box"] = json!([20, 20, 80, 60]);
+                p["frame"] = json!({"x": 20, "y": 20, "width": 80, "height": 60});
             }
             let id = s.execute("text.add", p).unwrap()["layer"].as_u64().unwrap();
             let t = text_layer(&s, id);

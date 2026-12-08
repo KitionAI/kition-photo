@@ -14,7 +14,7 @@ fn image() -> PhotoDocument {
 
 fn column(doc: &mut PhotoDocument, hyphenate: bool) -> Value {
     let made = doc
-        .execute("text.add", json!({ "box": [10, 10, 130, 380], "text": WORDS, "fontSize": 12, "align": "justify", "hyphenate": hyphenate }))
+        .execute("text.add", json!({ "frame": {"x": 10, "y": 10, "width": 130, "height": 380}, "text": WORDS, "fontSize": 12, "align": "justify", "hyphenate": hyphenate }))
         .unwrap();
     doc.execute("text.info", json!({ "layer": made["layer"] })).unwrap()
 }
@@ -48,21 +48,31 @@ fn hyphenation_breaks_long_words_in_a_justified_column() {
 }
 
 #[test]
-fn a_box_that_is_not_x_y_w_h_is_refused() {
+fn a_frame_that_is_not_x_y_width_height_is_refused() {
     let mut doc = image();
-    for bad in [json!([200, 100]), json!([0, 0, 200]), json!([0, 0, "wide", 100]), json!("200x100")] {
-        let error = doc.execute("text.add", json!({ "box": bad, "text": "Hello" })).unwrap_err();
-        assert!(error.contains("box"), "{bad}: {error}");
+    for bad in [
+        json!({ "width": 200, "height": 100 }),
+        json!({ "x": 0, "y": 0, "width": 200 }),
+        json!({ "x": 0, "y": 0, "width": "wide", "height": 100 }),
+        json!("200x100"),
+    ] {
+        let error = doc.execute("text.add", json!({ "frame": bad, "text": "Hello" })).unwrap_err();
+        assert!(error.contains("frame"), "{bad}: {error}");
     }
     let made = doc.execute("text.add", json!({ "x": 10, "y": 40, "text": "Hello" })).unwrap();
-    let error = doc.execute("text.edit", json!({ "layer": made["layer"], "box": [200, 100] })).unwrap_err();
-    assert!(error.contains("box"), "{error}");
+    let error = doc.execute("text.edit", json!({ "layer": made["layer"], "frame": { "width": 200, "height": 100 } })).unwrap_err();
+    assert!(error.contains("frame"), "{error}");
 }
 
 #[test]
 fn type_info_answers_each_paragraph() {
     let mut doc = image();
-    let made = doc.execute("text.add", json!({ "box": [10, 10, 300, 300], "text": "First paragraph\rSecond one\rThird", "fontSize": 12 })).unwrap();
+    let made = doc
+        .execute(
+            "text.add",
+            json!({ "frame": {"x": 10, "y": 10, "width": 300, "height": 300}, "text": "First paragraph\rSecond one\rThird", "fontSize": 12 }),
+        )
+        .unwrap();
     let info = doc.execute("text.info", json!({ "layer": made["layer"] })).unwrap();
     let paragraphs: Vec<(u64, u64)> =
         info["paragraphs"].as_array().unwrap().iter().map(|p| (p["start"].as_u64().unwrap(), p["end"].as_u64().unwrap())).collect();

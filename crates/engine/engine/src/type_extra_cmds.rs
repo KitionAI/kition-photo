@@ -182,9 +182,9 @@ fn to_paragraph(s: &mut Session, p: &Value) -> Result<Value> {
         let y = y0 - b0;
         t.shape = TextShape::Box { x: 0.0, y: 0.0, width, height };
         t.transform = then_translate(&t.transform, f64::from(x), f64::from(y));
-        Ok(json!([x, y, width, height]))
+        Ok(crate::inspect::area_of([f64::from(x), f64::from(y), f64::from(width), f64::from(height)]))
     })?;
-    Ok(json!({"box": r}))
+    Ok(json!({"frame": r}))
 }
 
 fn to_point(s: &mut Session, p: &Value) -> Result<Value> {
@@ -421,7 +421,10 @@ fn paste_lorem(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let (w, h) = (d.doc.size.width as f64, d.doc.size.height as f64);
     let size = p.get("fontSize").and_then(Value::as_f64).unwrap_or((h / 20.0 * 72.0 / f64::from(d.doc.resolution_dpi)).clamp(6.0, 72.0));
-    let r = s.execute("text.add", json!({"box": [w * 0.1, h * 0.1, w * 0.8, h * 0.8], "text": LOREM_IPSUM, "fontSize": size}))?;
+    let r = s.execute(
+        "text.add",
+        json!({"frame": {"x": w * 0.1, "y": h * 0.1, "width": w * 0.8, "height": h * 0.8}, "text": LOREM_IPSUM, "fontSize": size}),
+    )?;
     Ok(json!({"layer": r["layer"]}))
 }
 

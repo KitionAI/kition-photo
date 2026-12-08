@@ -1312,7 +1312,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   /** A new paragraph box dragged out: an empty paragraph layer, edited at once (removed if left empty). */
   const placeParagraph = async (box: [number, number, number, number], orientation: 'horizontal' | 'vertical', navigation: number) => {
     const key = sessionKey()
-    const result = await run('text.add', { box, text: '', color: toEngine(colorsNow.current.foreground), orientation, ...toolParams('Type', optionsNow.current), coalesce: key })
+    const result = await run('text.add', { frame: { x: box[0], y: box[1], width: box[2], height: box[3] }, text: '', color: toEngine(colorsNow.current.foreground), orientation, ...toolParams('Type', optionsNow.current), coalesce: key })
     const layer = createdLayer(result)
     if (layer == null || navigation !== textNavigation.current) return
     await typeSession.start({ layer, created: true, key, select: [0, 0] })

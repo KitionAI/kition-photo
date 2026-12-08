@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import {
   BOX_DRAG,
   boxOf,
-  boxParam,
   charCount,
   charStep,
   clickSelection,
@@ -14,6 +13,7 @@ import {
   deletion,
   docToLine,
   dragBox,
+  frameParam,
   handlePoint,
   invert,
   isBoxDrag,
@@ -172,7 +172,7 @@ test("a paragraph box's handles resize it, the opposite side staying put", () =>
   assert.deepEqual(resizeBox(box, 'e', { x: 180, y: 999 }), { x: 0, y: 0, width: 180, height: 50 })
   assert.deepEqual(resizeBox(box, 'nw', { x: 20, y: 10 }), { x: 20, y: 10, width: 80, height: 40 })
   assert.deepEqual(resizeBox(box, 'w', { x: 300, y: 0 }), { x: 92, y: 0, width: 8, height: 50 })
-  assert.deepEqual(boxParam([1, 0, 0, 1, 20, 30], { x: 5, y: 6, width: 70, height: 80 }), [25, 36, 70, 80])
+  assert.deepEqual(frameParam([1, 0, 0, 1, 20, 30], { x: 5, y: 6, width: 70, height: 80 }), { x: 25, y: 36, width: 70, height: 80 })
   assert.deepEqual(boxOf({ kind: 'box', x: 0, y: 0, width: 120, height: 200 }), { x: 0, y: 0, width: 120, height: 200 })
   assert.equal(boxOf({ kind: 'point' }), null)
   assert.equal(boxOf({ kind: 'box', x: 0, y: 0, width: 'wide', height: 1 }), null)

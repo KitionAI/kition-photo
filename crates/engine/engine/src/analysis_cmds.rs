@@ -604,7 +604,8 @@ fn selection_rows(d: &Document) -> Result<(Feature, Vec<Feature>)> {
 
 // ------------------------------------------------------------------ ruler
 
-/// Ruler readout: X/Y (start), the width and height it spans (signed), angle A and lengths L1/L2.
+/// Ruler readout: X/Y (start), the width and height it spans (signed), angle A and lengths L1/L2
+/// (L2 only with a protractor arm).
 pub fn ruler_info(r: &Ruler, sc: &MeasurementScale) -> Value {
     let (dx, dy) = (r.end[0] - r.start[0], r.end[1] - r.start[1]);
     let l1 = dx.hypot(dy);
@@ -613,7 +614,7 @@ pub fn ruler_info(r: &Ruler, sc: &MeasurementScale) -> Value {
         None => {
             // From the +x axis, x+ toward y+ positive (clockwise on screen), −180…180.
             let a = dy.atan2(dx).to_degrees();
-            json!({"x": r.start[0], "y": r.start[1], "width": dx, "height": dy, "angle": round4(a), "l1": round4(l1), "l2": Value::Null, "length": round4(l1 * f), "units": sc.units, "protractor": false})
+            json!({"x": r.start[0], "y": r.start[1], "width": dx, "height": dy, "angle": round4(a), "l1": round4(l1), "length": round4(l1 * f), "units": sc.units, "protractor": false})
         }
         Some(q) => {
             let (ex, ey) = (q[0] - r.start[0], q[1] - r.start[1]);
@@ -634,7 +635,7 @@ fn ruler_tool(s: &mut Session, p: &Value) -> Result<Value> {
     let d = doc(s)?;
     if p.get("clear").and_then(Value::as_bool) == Some(true) {
         set_quiet(s, |d| d.measurement.ruler = None)?;
-        return Ok(json!({"ruler": Value::Null}));
+        return Ok(json!({}));
     }
     let start = point(p.get("start"));
     let end = point(p.get("end"));
@@ -664,8 +665,10 @@ fn ruler_tool(s: &mut Session, p: &Value) -> Result<Value> {
         set_quiet(s, |d| d.measurement.ruler = r)?;
     }
     Ok(match r {
-        Some(r) => json!({"ruler": {"start": r.start, "end": r.end, "protractor": r.protractor}, "info": ruler_info(&r, &d.measurement.scale)}),
-        None => json!({"ruler": Value::Null}),
+        Some(r) => {
+            json!({"ruler": crate::inspect::without_nulls(json!({"start": r.start, "end": r.end, "protractor": r.protractor})), "info": ruler_info(&r, &d.measurement.scale)})
+        }
+        None => json!({}),
     })
 }
 
@@ -754,7 +757,7 @@ fn count_json(d: &Document) -> Value {
     json!({
         "total": m.count_total(),
         "activeGroup": m.active_count_group,
-        "groups": m.count_groups.iter().map(|g| json!({"name": g.name, "color": g.color.to_rgb(), "markerSize": g.marker_size, "labelSize": g.label_size, "hidden": !g.visible, "count": g.points.len(), "points": g.points})).collect::<Vec<_>>(),
+        "groups": m.count_groups.iter().map(|g| json!({"name": g.name, "color": crate::color_arg::json(&g.color), "markerSize": g.marker_size, "labelSize": g.label_size, "hidden": !g.visible, "count": g.points.len(), "points": g.points})).collect::<Vec<_>>(),
     })
 }
 
@@ -1207,7 +1210,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.analysis.rulerTool",
             "Ruler Tool",
             ["Image", "Analysis"],
-            r##"{"start":[x,y],"end":[x,y],"protractor":[x,y]|null?,"clear":bool=false} (no params: read) → X/Y/W/H/angle/L1/L2"##,
+            r##"{"start":[x,y],"end":[x,y],"protractor":[x,y]|null?,"clear":bool=false} (no params: read) → {ruler?:{start,end,protractor?},info?:{x,y,width,height,angle,l1,l2?,length,units,protractor}} (nothing when there is no ruler)"##,
             has_doc,
             ruler_tool,
             true
