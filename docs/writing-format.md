@@ -69,9 +69,10 @@ Commands by namespace (the part of the id before the first dot):
 
 - `photo_inspect` answers the canvas (`width`, `height` in pixels, `mode`, `depth`, `resolution`),
   the **layers** (top layer first), the channels, the selection state, and a preview.
-- Each layer has an `id`, a `name`, a `kind` (`Pixel`, `Type`, `Smart`, `Group`, `Adjustment`, …),
-  `hidden`, `opacity`, `blend` and `bounds` as `[x, y, width, height]` in pixels. A type layer adds
-  `text: { text, font, sizePt }`.
+- Each layer has an `id`, a `name`, a `kind` (`raster`, `text`, `smart`, `group`, `adjustment`, …),
+  `hidden`, `opacity`, `blend` and, when it draws something, its `area` `{x, y, width, height}` in
+  pixels (read-only: move a layer with `layer.translate`). A type layer adds
+  `text: { text, fontFamily, fontSize, weight }`. A member that is not set is left out.
 - Many commands act on the **selected layer** and the **selection** (`hasSelection`).
 
 ### Addressing
@@ -105,16 +106,16 @@ What `photo_inspect` reports for a new document made at that size (generated fro
     "alpha": [],
     "colors": [
       {
-        "name": "Red",
-        "visible": true
+        "hidden": false,
+        "name": "Red"
       },
       {
-        "name": "Green",
-        "visible": true
+        "hidden": false,
+        "name": "Green"
       },
       {
-        "name": "Blue",
-        "visible": true
+        "hidden": false,
+        "name": "Blue"
       }
     ],
     "composite": "RGB",
@@ -125,6 +126,7 @@ What `photo_inspect` reports for a new document made at that size (generated fro
       "kind": "composite"
     }
   },
+  "comments": [],
   "depth": 8,
   "effectsCollapsed": [],
   "hasSelection": false,
@@ -135,38 +137,33 @@ What `photo_inspect` reports for a new document made at that size (generated fro
   "historyIndex": 0,
   "historyRedo": [],
   "isolatedLayers": [],
-  "lastAppliedComp": null,
   "layerComps": [],
-  "layerMaskView": null,
   "layers": [
     {
-      "blend": "Normal",
-      "bounds": [
-        0,
-        0,
-        1920,
-        1080
-      ],
+      "area": {
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 1080
+      },
+      "blend": "normal",
       "clipped": false,
-      "fill": 1,
+      "fillOpacity": 1,
       "hasMask": false,
+      "hidden": false,
       "id": 2,
-      "kind": "Pixel",
+      "kind": "raster",
       "labelColor": "none",
-      "linkGroup": null,
       "locks": {
         "all": false,
         "artboard": false,
+        "opacity": true,
         "pixels": false,
-        "position": true,
-        "transparency": true
+        "position": true
       },
-      "maskEnabled": null,
-      "maskLinked": null,
       "name": "Background",
       "opacity": 1,
-      "selected": true,
-      "visible": true
+      "selected": true
     }
   ],
   "measurement": {
@@ -175,19 +172,14 @@ What `photo_inspect` reports for a new document made at that size (generated fro
     "ruler": null,
     "scale": "1 pixels = 1.0000 pixels"
   },
-  "mode": "Rgb",
+  "mode": "rgb",
   "name": "Untitled photo.psd",
-  "comments": [],
   "quickMask": false,
   "resolution": 72,
   "revision": 1,
   "selectedLayers": [
     2
   ],
-  "selectionBounds": null,
-  "symmetry": null,
-  "timeline": null,
-  "variables": null,
   "width": 1920
 }
 ```
@@ -200,7 +192,7 @@ schema says which.
 
 | Parameter | Values | Used by |
 | --- | --- | --- |
-| `anchor` | `topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`, `bottom`, `bottomRight` | `image.canvasSize` |
+| `origin` | `topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`, `bottom`, `bottomRight` | `image.canvasSize` |
 | `blend` | `normal`, `darken`, `lighten`, `difference` | `cloneSource.overlay` |
 | `brushType` | `simple`, `lightRough`, `darkRough`, `wideSharp`, `wideBlurry`, `sparkle` | `filter.gallery.paintDaubs` |
 | `caps` | `normal`, `small`, `all` | `text.setStyle` |
@@ -208,7 +200,7 @@ schema says which.
 | `direction` | `up`, `down` | `layer.layerStyle.bevelEmboss` |
 | `direction` | `fromRight`, `fromLeft` | `filter.stylize.wind` |
 | `direction` | `auto`, `ltr`, `rtl` | `text.setStyle` |
-| `direction` | `cw`, `ccw` | `image.rotation.arbitrary` |
+| `direction` | `clockwise`, `counterclockwise` | `image.rotation.arbitrary` |
 | `fill` | `background`, `foreground`, `inverse`, `unaltered` | `filter.stylize.tiles` |
 | `fill` | `black`, `white`, `selection` | `channel.new` |
 | `fillRule` | `nonZero`, `evenOdd` | `shape.edit` |
@@ -225,7 +217,7 @@ schema says which.
 | `kind` | `color`, `opacity` | `gradient.fill.stop`, `gradient.presets.stop` |
 | `kind` | `dropShadow`, `innerShadow`, `outerGlow`, `innerGlow`, `stroke`, `colorOverlay`, `gradientOverlay`, `patternOverlay`, `satin`, `bevelEmboss` | `layer.layerStyle.replace` |
 | `kind` | `stroke`, `dropShadow`, `innerShadow`, `outerGlow`, `innerGlow`, `colorOverlay`, `gradientOverlay`, `patternOverlay`, `satin`, `bevelEmboss` | `layer.layerStyle.makeDefault` |
-| `kind` | `rect`, `roundedRect`, `ellipse`, `polygon`, `star`, `line`, `path` | `shape.add` |
+| `kind` | `rectangle`, `roundedRectangle`, `ellipse`, `polygon`, `star`, `line`, `path` | `shape.add` |
 | `kind` | `process`, `global`, `spot` | `swatch.add` |
 | `kind` | `brushes`, `customShapes`, `patterns` | `edit.presets.presetManager` |
 | `kind` | `image`, `noImage`, `table` | `slice.set` |
@@ -289,16 +281,17 @@ photo_run {
   "steps": [
     { "command": "layer.new.layer", "params": { "name": "Badge" } },
     { "command": "select.rect", "params": { "x": 220, "y": 120, "width": 60, "height": 40 } },
-    { "command": "edit.fill", "params": { "color": "#c0392b" } },
+    { "command": "edit.fill", "params": { "color": { "rgb": "#C0392B" } } },
     { "command": "edit.deselectAll", "params": {} },
-    { "command": "text.add", "params": { "x": 40, "y": 170, "text": "Summer sale", "size": 20, "color": "#000000" } }
+    { "command": "text.add", "params": { "x": 40, "y": 170, "text": "Summer sale", "fontSize": 20, "color": { "rgb": "#000000" } } }
   ]
 }
 ```
 
-It answers `"layer": 3` for the new layer and `"layer": 4, "bounds": [41, 155, 162, 171]` for the
-text, and the summary becomes `3 layers`. `photo_inspect` then lists `Summer sale` (Type, Inter
-20 pt), `Badge` (Pixel, bounds `[220, 120, 60, 40]`) and `Background`. Export it:
+It answers `"layer": 3` for the new layer and `"layer": 4, "area": {"x": 41, "y": 155, "width": 162,
+"height": 171}` for the text, and the summary becomes `3 layers`. `photo_inspect` then lists
+`Summer sale` (`text`, Inter 20 pt), `Badge` (`raster`, area `{"x": 220, "y": 120, "width": 60,
+"height": 40}`) and `Background`. Export it:
 
 ```json
 photo_export { "path": "poster.psd", "format": "png", "to": "poster.png" }

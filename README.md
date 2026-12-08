@@ -156,7 +156,7 @@ Opened `poster.psd`: 1200 x 800 px, Rgb, 8-bit, 9 layers
 
 > photo_run {"path":"poster.psd","steps":[
     {"command":"text.edit","params":{"layer":"Discount","text":"-40%"}},
-    {"command":"shape.edit","params":{"layer":"Badge","fill":"#2e7d5b"}}]}
+    {"command":"shape.edit","params":{"layer":"Badge","fill":{"rgb":"#2E7D5B"}}}]}
 Ran 2 commands on `poster.psd` (saved): 1200 x 800 px, Rgb, 8-bit, 9 layers Changes: objects 2 changed.
 
 > photo_inspect {"path":"poster.psd","preview":false}

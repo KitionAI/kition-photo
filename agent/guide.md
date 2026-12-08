@@ -14,7 +14,7 @@
 
 1. `photo_create` with the workspace picture as `source` at its own size, then one saved `photo_run` with `image.splitLayers` on the picture's layer (`photo_inspect` gives its id). It replaces the layer with a group: a hidden `Original`, `Sky`, background and foreground layers (each an editable mask over one completed plate), one masked layer per subject and an overlay of small bright marks (embers, sparkles).
 2. Box each subject you can see, front or back, in canvas pixels: `{"subjects":[{"name":"Girl","area":{"x":x,"y":y,"width":w,"height":h}}],"names":{"background":"Buildings","foreground":"Rubble"}}`. Add `include` points on parts that share the background's colour (dark hair against a night sky, a dark sleeve) and `exclude` points on background inside the box. Without `subjects` Photo boxes the salient parts itself, which merges touching subjects.
-3. The answer lists each layer's id, name, role and bounds, `edge` scores per subject and any warning codes. Run `photo_check`; for `photo.split-matte-halo` or `photo.split-matte-uncertain` run the split again (undo first) with points on that edge. The fill is classical: plausible for walls, windows and sky, not for faces or text hidden behind a subject.
+3. The answer lists each layer's id, name, role and `area`, `edge` scores per subject and any warning codes. Run `photo_check`; for `photo.split-matte-halo` or `photo.split-matte-uncertain` run the split again (undo first) with points on that edge. The fill is classical: plausible for walls, windows and sky, not for faces or text hidden behind a subject.
 
 <!-- extended-guide -->
 
@@ -51,9 +51,9 @@ your draft of the image and leave the file as it is; only the person merges or d
   growing down. `photo_inspect` answers the canvas `width` and `height` in pixels, with its `mode`,
   `depth` and `resolution`.
 - `photo_inspect` lists the **layers** top layer first. Each layer has an `id`, a `name`, a `kind`
-  (`raster`, `text`, `smart`, `group`, `adjustment`, `fill`, `shape`), `hidden`, `opacity`, `blend` and `bounds`
-  as `[x, y, width, height]` in pixels. A type layer adds `text: { text, font, fontSize }`, its size
-  in points.
+  (`raster`, `text`, `smart`, `group`, `adjustment`, `fill`, `shape`), `hidden`, `opacity`, `blend` and, when it draws something,
+  its `area` `{x, y, width, height}` in pixels (read-only). A type layer adds
+  `text: { text, fontFamily, fontSize, weight }`, its size in points. A member that is not set is left out.
 - [`select.rect`](/kits/photo/commands/select.rect/) `{ x, y, width, height }` makes a rectangular
   selection in pixels; [`text.add`](/kits/photo/commands/text.add/) `{ x, y, … }` places text
   with `y` its baseline.
@@ -123,7 +123,7 @@ what you act on (`layer`, `on`, `region`) instead of relying on what is selected
   the composite. It answers the PNG with `region`, `scale` and `mapping` (image x = region x +
   pixel x / scale), and `drawn`.
 - [`image.measure`](/kits/photo/commands/image.measure/) answers without looking: a layer's (or
-  the composite's) non-transparent `bounds`, how many `pixels` are not transparent, their `mean`
+  the composite's) non-transparent `area` `{x, y, width, height}`, how many `pixels` are not transparent, their `mean`
   color and a luminosity `histogram` inside a `region`, and with `with` another layer how many
   pixels both cover (`overlap`).
 
@@ -183,7 +183,7 @@ These premises follow the stored inputs the command reads or replaces. Ordinary 
 fills and filters do not hold clipping, display opacity, an adjustment above the target, or
 unrelated linked layers merely because those affect the preview. Composite sampling holds
 that appearance. A point follows Move Auto-Select (including masks, group visibility and
-locks), not the composited color. Historical null bounds cannot prove a deleted layer missed
+locks), not the composited color. A layer's missing historical area cannot prove a deleted layer missed
 the point, so the kit refuses when it cannot reconstruct the pick. Composite sampling holds
 the whole layer tree, including Clone/Healing Brush's `currentAndBelow` mode; a change above
 the sampled subset or to a layer's name can conservatively refuse it. Channel source fingerprints are compared for the addressed channel. Link memberships and inherited locks remain aggregate inputs; unrelated changes to those aggregates can conservatively refuse a write.
@@ -272,9 +272,10 @@ photo_run {
 }
 ```
 
-It answers `"layer": 3` for the new layer and `"layer": 4, "bounds": [41, 155, 162, 171]` for the
-text, and the summary becomes `3 layers`. `photo_inspect` then lists `Summer sale` (Type, Inter
-20 pt), `Badge` (Pixel, bounds `[220, 120, 60, 40]`) and `Background`. Export it:
+It answers `"layer": 3` for the new layer and `"layer": 4, "area": {"x": 41, "y": 155, "width": 162,
+"height": 171}` for the text, and the summary becomes `3 layers`. `photo_inspect` then lists
+`Summer sale` (`text`, Inter 20 pt), `Badge` (`raster`, area `{"x": 220, "y": 120, "width": 60,
+"height": 40}`) and `Background`. Export it:
 
 ```json
 photo_export { "path": "poster.psd", "format": "png", "to": "poster.png" }
