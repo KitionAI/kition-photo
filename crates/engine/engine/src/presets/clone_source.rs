@@ -56,7 +56,7 @@ impl CloneSource {
     }
     fn to_json(&self, i: usize) -> Value {
         json!({
-            "index": i, "source": self.source, "destination": self.destination.map(|[x, y]| json!({"x": x, "y": y})), "offset": self.offset(), "layer": self.layer,
+            "index": i, "source": self.source, "destination": self.destination, "offset": self.offset(), "layer": self.layer,
             "scaleX": self.scale[0], "scaleY": self.scale[1], "rotation": self.rotation, "flipH": self.flip_h, "flipV": self.flip_v,
         })
     }
