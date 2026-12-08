@@ -347,7 +347,8 @@ mod tests {
         let mut doc = PhotoDocument::create("new.psd", 200, 100).unwrap();
         doc.execute("text.add", json!({ "x": 10, "y": 70, "text": "Kition", "fontSize": 60, "color": {"rgb": "#000000"} })).unwrap();
         let text = active(&doc);
-        doc.execute("shape.add", json!({ "kind": "rect", "rect": [120, 20, 60, 60], "fill": {"rgb": "#0000ff"} })).unwrap();
+        doc.execute("shape.add", json!({ "kind": "rectangle", "frame": {"x": 120, "y": 20, "width": 60, "height": 60}, "fill": {"rgb": "#0000ff"} }))
+            .unwrap();
         let shape = active(&doc);
         for id in [text, shape] {
             assert!(pixels(&doc.layer_thumbnail(id, 64).unwrap()).any(|p| p[3] > 0), "layer {id} shows at once");

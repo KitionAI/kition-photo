@@ -1576,7 +1576,7 @@ fn describe(id: &str) -> &'static str {
             "Draws a decorative frame (vines, flowers, waves, …) around the canvas onto the active layer, with color, size and arrangement settings."
         }
         "filter.render.tree" => "Draws a tree of `baseTreeType` (1–34) onto the active layer, with leaf, branch and size settings.",
-        "slice.new" => "Adds a user web slice at `rect` with slice options (name, kind, URL, target, alt text); answers the slice.",
+        "slice.new" => "Adds a user web slice at `frame` with slice options (name, kind, URL, target, alt text); answers the slice.",
         "slice.fromGuides" => "Replaces every slice with the grid made by the canvas guides; answers {slices}.",
         "slice.set" => {
             "Changes slice options of `slice` (or auto slice `number`, which becomes a user slice): name, kind, URL, target, alt, cell text."
@@ -1585,7 +1585,7 @@ fn describe(id: &str) -> &'static str {
         "slice.delete" => "Deletes `slice`, slice `number`, or several `slices`; answers {deleted}.",
         "slice.divide" => "Divides `slice` into `horizontal` rows and `vertical` columns of equal size; answers {slices}.",
         "slice.list" => {
-            "Answers every slice (auto, layer-based and user): number, id, origin, name, rect, kind, layer, URL, alt, and whether slices are locked."
+            "Answers every slice (auto, layer-based and user): number, id, origin, name, frame, kind, layer, URL, alt, and whether slices are locked."
         }
         "layer.newLayerBasedSlice" => {
             "Adds a web slice that follows `layer`'s bounds (effects included), with optional `name`, `url` and `alt`; answers the slice."
@@ -1975,7 +1975,7 @@ fn output(id: &str) -> Option<Value> {
         }
         "file.presets.list" => r#"{"type":"object","additionalProperties":true,"properties":{"presets":{"type":"array"}}}"#,
         "slice.list" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"locked":{"type":"boolean"},"slices":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"alt":{"type":"string"},"background":{"type":"json"},"cellText":{"type":"string"},"id":{"type":"json"},"kind":{"type":"string"},"layer":{"type":"json"},"message":{"type":"string"},"name":{"type":"string"},"number":{"type":"integer"},"origin":{"type":"string"},"rect":{"type":"json"},"target":{"type":"string"},"url":{"type":"string"}}}}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"locked":{"type":"boolean"},"slices":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"alt":{"type":"string"},"background":{"type":"json"},"cellText":{"type":"string"},"id":{"type":"json"},"kind":{"type":"string"},"layer":{"type":"json"},"message":{"type":"string"},"name":{"type":"string"},"number":{"type":"integer"},"origin":{"type":"string"},"frame":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"target":{"type":"string"},"url":{"type":"string"}}}}}}"#
         }
         "file.export.saveForWebLegacy" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"colors":{"type":"json"},"format":{"type":"string"},"height":{"type":"integer"},"width":{"type":"integer"}}}"#

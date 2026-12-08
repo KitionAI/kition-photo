@@ -166,8 +166,8 @@ try {
     (await details()).history.length === historyBefore + 1 && overlay?.params.color?.rgb?.toLowerCase() === '#00ff00' && stroke?.hidden === false && Math.abs(styled.opacity - 0.5) < 0.03,
     `history +${(await details()).history.length - historyBefore}, ${JSON.stringify(style.items.map((item) => item.kind))}, opacity ${styled.opacity}, fill ${styled.fill}, overlay ${JSON.stringify(overlay?.params ?? null)}, fields ${shownBefore} -> ${shownAfter}`,
   )
-  const centre = (await agent('shape.info', { layer: ellipse.id }))?.live?.rect ?? null
-  const middle = centre ? [Math.round(centre[0] + centre[2] / 2), Math.round(centre[1] + centre[3] / 2)] : null
+  const centre = (await agent('shape.info', { layer: ellipse.id }))?.live?.frame ?? null
+  const middle = centre ? [Math.round(centre.x + centre.width / 2), Math.round(centre.y + centre.height / 2)] : null
   if (middle) {
     const green = await sample(...middle)
     step('the colour overlay shows on the canvas at half opacity', green[1] > green[0] + 40 && green[1] < 240, String(green))

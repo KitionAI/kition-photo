@@ -70,7 +70,10 @@ impl Gen {
                 id
             }
             11 => {
-                self.run("shape.add", json!({"kind": "roundedRect", "rect": [x, y, 220, 90], "fill": {"rgb": colour}, "name": name}));
+                self.run(
+                    "shape.add",
+                    json!({"kind": "roundedRectangle", "frame": {"x": x, "y": y, "width": 220, "height": 90}, "fill": {"rgb": colour}, "name": name}),
+                );
                 self.active()
             }
             14 => {

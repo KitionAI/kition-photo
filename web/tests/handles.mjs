@@ -397,7 +397,7 @@ try {
     const shapeRefused = !(await distortRow())
     const historyBeforePixels = await history()
     // A pixel layer of its own, away from the ellipse (taken back below).
-    const made = await runAgent('shape.add', { kind: 'rect', rect: [300, 200, 300, 200], fill: { rgb: '#2a9d8f' } })
+    const made = await runAgent('shape.add', { kind: 'rectangle', frame: { x: 300, y: 200, width: 300, height: 200 }, fill: { rgb: '#2a9d8f' } })
     const pixelsId = made.completed[0].result.layer
     await runAgent('layer.rasterize.shape', { layer: pixelsId })
     await until(async () => (await layerById(pixelsId))?.kind === 'Pixel', 40)

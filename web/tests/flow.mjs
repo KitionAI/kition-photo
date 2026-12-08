@@ -1228,7 +1228,7 @@ try {
     step(`${name}: OK rasterizes, then paints, in two history states`, twoSteps && (await activeKind()) === 'Pixel' && (await count('photo-rasterize')) === 0, `${JSON.stringify(states)}, ${await activeKind()}`)
   }
   await asksToRasterize('Brush on a type layer', 'Brush', 'Type', () => createForPerson('text.add', { x: 40, y: 60, text: 'Raster' }))
-  await asksToRasterize('Paint Bucket on a shape layer', 'PaintBucket', 'Shape', () => createForPerson('shape.add', { kind: 'rect', rect: [20, 20, 120, 90], fill: { rgb: '#ff0000' } }))
+  await asksToRasterize('Paint Bucket on a shape layer', 'PaintBucket', 'Shape', () => createForPerson('shape.add', { kind: 'rectangle', frame: { x: 20, y: 20, width: 120, height: 90 }, fill: { rgb: '#ff0000' } }))
 
   // UI configuration (Kit UI protocol section 9).
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))

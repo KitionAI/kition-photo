@@ -340,14 +340,13 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let (w, h) = (d.doc.size.width as f64, d.doc.size.height as f64);
     let keep = p.get("keepAspect").and_then(Value::as_bool).unwrap_or(true);
-    let rect = match p.get("rect").and_then(Value::as_array) {
-        Some(a) if a.len() == 4 => {
-            let v: Vec<f64> = a.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
+    let rect = match crate::vector_cmds::frame_param(CMD, p, "frame")? {
+        Some(v) => {
             // Negative sizes (dragging up/left) flip into a positive rect.
             let (x, wd) = if v[2] < 0.0 { (v[0] + v[2], -v[2]) } else { (v[0], v[2]) };
             let (y, hd) = if v[3] < 0.0 { (v[1] + v[3], -v[3]) } else { (v[1], v[3]) };
             if wd < 1.0 || hd < 1.0 {
-                return Err(bad(CMD, "the shape rect is empty"));
+                return Err(bad(CMD, "`frame`: the shape's frame is empty"));
             }
             [x, y, wd, hd]
         }
@@ -451,7 +450,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Place Custom Shape",
             menu: &[],
             shortcut: None,
-            params: r##"{"preset":name,"group":name?,"rect":[x,y,w,h]? (default: centred, half the canvas),"keepAspect":bool=true,"fill":…?=foreground,"stroke":…?,"name":str?,"addTo":layerId?,"op":"combine|subtract|intersect|exclude"?} → shape.info (Custom Shape tool / Shapes panel; fill and stroke as in shape.add)"##,
+            params: r##"{"preset":name,"group":name?,"frame":{"x":px,"y":px,"width":px,"height":px}? (default: centred, half the canvas),"keepAspect":bool=true,"fill":…?=foreground,"stroke":…?,"name":str?,"addTo":layerId?,"op":"combine|subtract|intersect|exclude"?} → shape.info (Custom Shape tool / Shapes panel; fill and stroke as in shape.add)"##,
             enabled: has_doc,
             run: place,
             journal: true,

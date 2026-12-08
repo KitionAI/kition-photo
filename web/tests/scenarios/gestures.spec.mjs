@@ -359,7 +359,7 @@ test('GEST10: empty rectangle drags clear previews while valid releases still su
       const command = tool === 'Crop' ? 'crop proposal' : tool === 'Slice' ? 'slice.new' : tool === 'ObjectSelection' ? 'select.object' : tool === 'CustomShape' ? 'shape.presets.place' : 'shape.add'
       expect(calls, label).toHaveLength(1)
       expect(calls[0].command, label).toBe(command)
-      expect(calls[0].params, label).toMatchObject(tool === 'Crop' ? { x: 24, y: 24, width: 72, height: 48 } : { rect: [24, 24, 72, 48] })
+      expect(calls[0].params, label).toMatchObject(tool === 'Crop' ? { x: 24, y: 24, width: 72, height: 48 } : tool === 'ObjectSelection' ? { rect: [24, 24, 72, 48] } : { frame: { x: 24, y: 24, width: 72, height: 48 } })
     }
   }
 })

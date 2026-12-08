@@ -75,7 +75,7 @@ fn design_fixtures(out: &mut Vec<(&'static str, Session)>) -> Result<(), String>
     }
 
     let mut scrim = image()?;
-    run(&mut scrim, "shape.add", json!({"kind":"rect","rect":[195,55,110,65],"fill":{"rgb": "#111111"}}))?;
+    run(&mut scrim, "shape.add", json!({"kind":"rectangle","frame":{"x": 195, "y": 55, "width": 110, "height": 65},"fill":{"rgb": "#111111"}}))?;
     run(&mut scrim, "text.add", json!({"text":"Title","x":215,"y":90,"fontSize":18,"color":{"rgb": "#ffffff"}}))?;
     out.push(("check-hard-edged-scrim.psd", scrim));
 

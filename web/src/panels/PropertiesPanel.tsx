@@ -333,7 +333,7 @@ function Blending({ layer }: { layer: PhotoLayer }) {
 type ShapeInfo = {
   fill: unknown
   stroke: { width: number; fill: unknown; align: string } | null
-  live: { kind: string; rect?: number[]; radii?: number[]; sides?: number; starRatio?: number; weight?: number } | null
+  live: { kind: string; frame?: { x: number; y: number; width: number; height: number }; radii?: number[]; sides?: number; starRatio?: number; strokeWidth?: number } | null
 }
 
 /**
@@ -361,7 +361,7 @@ function ShapeSections({ layer }: { layer: number }) {
   const edit = (params: Record<string, unknown>, field: string, final: boolean) => void run('shape.edit', { layer, ...params, coalesce: gestures.key(field, final) })
   const stroke = shape.stroke
   const live = shape.live
-  const rect = live?.rect
+  const frame = live?.frame
   return (
     <>
       <Section id="appearance" title={phrase('Appearance')}>
@@ -400,13 +400,13 @@ function ShapeSections({ layer }: { layer: number }) {
       </Section>
       {live ? (
         <Section id="shape" title={phrase('Shape')}>
-          {rect && live.kind !== 'line' ? (
+          {frame && live.kind !== 'line' ? (
             <Row>
-              <NumberField label="W" value={Math.round(rect[2])} min={1} max={300000} unit="px" onChange={(width, final) => edit({ rect: [rect[0], rect[1], Math.round(width), rect[3]] }, 'wh', final)} testId="photo-props-shape-width" />
-              <NumberField label="H" value={Math.round(rect[3])} min={1} max={300000} unit="px" onChange={(height, final) => edit({ rect: [rect[0], rect[1], rect[2], Math.round(height)] }, 'wh', final)} testId="photo-props-shape-height" />
+              <NumberField label="W" value={Math.round(frame.width)} min={1} max={300000} unit="px" onChange={(width, final) => edit({ frame: { ...frame, width: Math.round(width) } }, 'wh', final)} testId="photo-props-shape-width" />
+              <NumberField label="H" value={Math.round(frame.height)} min={1} max={300000} unit="px" onChange={(height, final) => edit({ frame: { ...frame, height: Math.round(height) } }, 'wh', final)} testId="photo-props-shape-height" />
             </Row>
           ) : null}
-          {live.kind === 'rect' ? (
+          {live.kind === 'rectangle' ? (
             <NumberField label={phrase('Corner radius')} value={live.radii?.[0] ?? 0} min={0} max={100000} unit="px" onChange={(radii, final) => edit({ radii }, 'radius', final)} testId="photo-props-shape-radius" />
           ) : null}
           {live.kind === 'polygon' ? (
@@ -416,7 +416,7 @@ function ShapeSections({ layer }: { layer: number }) {
             </Row>
           ) : null}
           {live.kind === 'line' ? (
-            <NumberField label={phrase('Weight')} value={live.weight ?? 1} min={1} max={10000} unit="px" onChange={(weight, final) => edit({ weight }, 'weight', final)} testId="photo-props-shape-weight" />
+            <NumberField label={phrase('Weight')} value={live.strokeWidth ?? 1} min={1} max={10000} unit="px" onChange={(strokeWidth, final) => edit({ strokeWidth }, 'weight', final)} testId="photo-props-shape-weight" />
           ) : null}
         </Section>
       ) : null}

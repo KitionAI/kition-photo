@@ -108,6 +108,8 @@ pub struct Slice {
     /// Slice Options › Name (empty = the generated `<document>_<NN>`).
     pub name: String,
     /// Document pixels. Layer-based slices: the layer's bounds (with effects) plus `outsets`.
+    /// Stored and read as the frame `{x, y, width, height}`.
+    #[serde(rename = "frame", with = "rect_frame")]
     pub rect: Rect,
     pub kind: SliceKind,
     pub url: String,
@@ -308,5 +310,36 @@ mod tests {
         let value = serde_json::to_value(&slices).unwrap();
         let loaded: Slices = serde_json::from_value(value).unwrap();
         assert_eq!(loaded.next_id(), None);
+    }
+}
+
+/// An integer rectangle written as the frame `{x, y, width, height}`.
+pub mod rect_frame {
+    use kition_photo_geom::Rect;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Frame {
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+    }
+
+    /// Writes `r` as `{x, y, width, height}`.
+    pub fn serialize<S: Serializer>(r: &Rect, s: S) -> Result<S::Ok, S::Error> {
+        Frame { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 }.serialize(s)
+    }
+
+    /// Reads `{x, y, width, height}`.
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Rect, D::Error> {
+        let f = Frame::deserialize(d)?;
+        Ok(Rect { x0: f.x, y0: f.y, x1: f.x.saturating_add(f.width), y1: f.y.saturating_add(f.height) })
+    }
+
+    /// `r` as the frame object a readout gives.
+    pub fn json(r: &Rect) -> serde_json::Value {
+        serde_json::json!({"x": r.x0, "y": r.y0, "width": r.x1 - r.x0, "height": r.y1 - r.y0})
     }
 }

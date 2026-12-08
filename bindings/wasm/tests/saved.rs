@@ -72,7 +72,7 @@ fn steps() -> Vec<(&'static str, Value)> {
         ("filter.blur.gaussianBlur", json!({ "radius": 2.5 })),
         ("image.adjustments.levels", json!({ "gamma": 1.3 })),
         ("text.add", json!({ "text": "Title", "x": 20, "y": 60, "fontSize": 24, "color": {"rgb": "#202020"} })),
-        ("shape.add", json!({ "kind": "ellipse", "rect": [200, 40, 80, 60], "fill": {"rgb": "#00aa55"} })),
+        ("shape.add", json!({ "kind": "ellipse", "frame": {"x": 200, "y": 40, "width": 80, "height": 60}, "fill": {"rgb": "#00aa55"} })),
         ("layer.new.group", json!({ "name": "Group" })),
         ("layer.new.layer", json!({ "name": "Inside" })),
         ("paint.stroke", json!({ "points": [[50, 150, 1], [120, 160, 1]], "size": 6, "color": {"rgb": "#aa0000"} })),

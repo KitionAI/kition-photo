@@ -36,12 +36,15 @@ fn shape_create_every_kind_and_undo() {
     for depth in [8, 16, 32] {
         let mut s = session(200, 150, depth);
         let cases = [
-            (json!({"kind": "rect", "rect": [10, 10, 50, 40]}), 2000.0),
-            (json!({"kind": "roundedRect", "rect": [10, 10, 50, 40], "radii": 10}), 2000.0 - (4.0 - std::f64::consts::PI) * 100.0),
-            (json!({"kind": "ellipse", "rect": [20, 20, 100, 60]}), std::f64::consts::PI * 50.0 * 30.0),
-            (json!({"kind": "polygon", "rect": [0, 0, 100, 100], "sides": 6}), 1.5 * 3f64.sqrt() * 2500.0),
-            (json!({"kind": "star", "rect": [0, 0, 100, 100], "sides": 5, "starRatio": 0.5}), 0.0),
-            (json!({"kind": "line", "from": [10, 100], "to": [110, 100], "weight": 4}), 400.0),
+            (json!({"kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 50, "height": 40}}), 2000.0),
+            (
+                json!({"kind": "roundedRectangle", "frame": {"x": 10, "y": 10, "width": 50, "height": 40}, "radii": 10}),
+                2000.0 - (4.0 - std::f64::consts::PI) * 100.0,
+            ),
+            (json!({"kind": "ellipse", "frame": {"x": 20, "y": 20, "width": 100, "height": 60}}), std::f64::consts::PI * 50.0 * 30.0),
+            (json!({"kind": "polygon", "frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "sides": 6}), 1.5 * 3f64.sqrt() * 2500.0),
+            (json!({"kind": "star", "frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "sides": 5, "starRatio": 0.5}), 0.0),
+            (json!({"kind": "line", "from": [10, 100], "to": [110, 100], "strokeWidth": 4}), 400.0),
             (json!({"kind": "path", "path": {"subpaths": [{"closed": true, "knots": [[0, 0], [60, 0], [0, 60]]}]}}), 1800.0),
         ];
         let before = doc(&s).layer_count();
@@ -75,7 +78,7 @@ fn shape_create_fill_stroke_and_composite() {
     let r = s
         .execute(
             "shape.add",
-            json!({"kind": "rect", "rect": [20, 20, 60, 60], "fill": {"rgb": "#ff0000"}, "stroke": {"width": 4, "color": {"rgb": "#0000ff"}, "align": "outside"}}),
+            json!({"kind": "rectangle", "frame": {"x": 20, "y": 20, "width": 60, "height": 60}, "fill": {"rgb": "#ff0000"}, "stroke": {"width": 4, "color": {"rgb": "#0000ff"}, "align": "outside"}}),
         )
         .unwrap();
     assert_eq!(r["fill"], json!({"rgb": "#FF0000"}));
@@ -87,28 +90,32 @@ fn shape_create_fill_stroke_and_composite() {
     assert!(px(18, 50)[2] > 0.99 && px(18, 50)[0] < 0.01);
     assert!(px(10, 10)[1] > 0.99);
     // No fill: only the stroke.
-    let r = s.execute("shape.add", json!({"kind": "ellipse", "rect": [5, 5, 40, 40], "fill": null, "stroke": {"width": 2}})).unwrap();
+    let r = s
+        .execute("shape.add", json!({"kind": "ellipse", "frame": {"x": 5, "y": 5, "width": 40, "height": 40}, "fill": null, "stroke": {"width": 2}}))
+        .unwrap();
     let sh = shape(&s, r["layer"].as_u64().unwrap());
     assert!(sh.fill.is_none());
     assert!((alpha_sum(&sh) - std::f64::consts::PI * 40.0 * 2.0).abs() < 3.0, "{}", alpha_sum(&sh));
-    assert!(s.execute("shape.add", json!({"kind": "rect"})).is_err());
-    assert!(s.execute("shape.add", json!({"kind": "blob", "rect": [0, 0, 1, 1]})).is_err());
+    assert!(s.execute("shape.add", json!({"kind": "rectangle"})).is_err());
+    assert!(s.execute("shape.add", json!({"kind": "blob", "frame": {"x": 0, "y": 0, "width": 1, "height": 1}})).is_err());
 }
 
 #[test]
 fn shape_edit_live_params_and_undo() {
     let mut s = session(200, 200, 8);
-    let id = s.execute("shape.add", json!({"kind": "rect", "rect": [10, 10, 50, 50]})).unwrap()["layer"].as_u64().unwrap();
-    let r = s.execute("shape.edit", json!({"layer": id, "rect": [10, 10, 100, 50]})).unwrap();
+    let id = s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 50, "height": 50}})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
+    let r = s.execute("shape.edit", json!({"layer": id, "frame": {"x": 10, "y": 10, "width": 100, "height": 50}})).unwrap();
     assert_eq!(r["bounds"], json!([10, 10, 100, 50]));
     assert!((alpha_sum(&shape(&s, id)) - 5000.0).abs() < 1.0);
     // Radii turn it into a rounded rectangle.
     let r = s.execute("shape.edit", json!({"layer": id, "radii": [20, 0, 20, 0]})).unwrap();
-    assert_eq!(r["kind"], "roundedRect");
+    assert_eq!(r["kind"], "roundedRectangle");
     assert_eq!(r["live"]["radii"], json!([20.0, 0.0, 20.0, 0.0]));
     // Move keeps the live shape; a rotation drops it.
     let r = s.execute("shape.edit", json!({"layer": id, "move": [5, 7]})).unwrap();
-    assert_eq!(r["live"]["rect"], json!([15.0, 17.0, 100.0, 50.0]));
+    assert_eq!(r["live"]["frame"], json!({"x": 15.0, "y": 17.0, "width": 100.0, "height": 50.0}));
     let r = s.execute("shape.edit", json!({"layer": id, "transform": [0.0, 1.0, -1.0, 0.0, 150.0, 0.0]})).unwrap();
     assert_eq!(r["kind"], "path");
     // Fill/stroke edits merge.
@@ -136,8 +143,12 @@ fn shape_edit_live_params_and_undo() {
 #[test]
 fn shape_add_to_with_path_ops() {
     let mut s = session(100, 100, 8);
-    let id = s.execute("shape.add", json!({"kind": "rect", "rect": [0, 0, 60, 60]})).unwrap()["layer"].as_u64().unwrap();
-    let r = s.execute("shape.add", json!({"kind": "rect", "rect": [30, 30, 60, 60], "addTo": id, "op": "subtract"})).unwrap();
+    let id = s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 0, "y": 0, "width": 60, "height": 60}})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
+    let r = s
+        .execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 30, "y": 30, "width": 60, "height": 60}, "addTo": id, "op": "subtract"}))
+        .unwrap();
     assert_eq!(r["path"]["subpaths"][1]["op"], "subtract");
     assert!((alpha_sum(&shape(&s, id)) - (3600.0 - 900.0)).abs() < 1.0);
     s.execute("layer.combineShapes.intersectShapeAreas", json!({"layer": id})).unwrap();
@@ -154,7 +165,8 @@ fn shape_add_to_with_path_ops() {
 #[test]
 fn shape_rasterize_keeps_pixels() {
     let mut s = session(64, 64, 16);
-    let id = s.execute("shape.add", json!({"kind": "ellipse", "rect": [4, 4, 40, 30]})).unwrap()["layer"].as_u64().unwrap();
+    let id =
+        s.execute("shape.add", json!({"kind": "ellipse", "frame": {"x": 4, "y": 4, "width": 40, "height": 30}})).unwrap()["layer"].as_u64().unwrap();
     let before = shape(&s, id).cache.unwrap();
     let flat = kition_photo_compose::flatten(doc(&s));
     s.execute("layer.rasterize.shape", json!({"layer": id})).unwrap();
@@ -275,7 +287,7 @@ fn fill_and_stroke_path_on_pixel_layer() {
     assert!(surf.rgba(35, 35)[2] < 0.1);
     assert!(s.execute("path.stroke", json!({"tool": "airbrush"})).is_err());
     // Filling needs a pixel layer.
-    s.execute("shape.add", json!({"kind": "rect", "rect": [0, 0, 5, 5]})).unwrap();
+    s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 0, "y": 0, "width": 5, "height": 5}})).unwrap();
     assert!(s.execute("path.fill", json!({})).is_err());
 }
 
@@ -315,7 +327,8 @@ fn transform_work_saved_and_shape_paths() {
     assert_eq!(doc(&s).paths[0].path.subpaths[0].knots[0].anchor, Point::new(8.0, 10.0));
     s.execute("path.transform", json!({"name":"Saved","translateX":3,"translateY":-2})).unwrap();
     assert_eq!(doc(&s).paths[0].path.subpaths[0].knots[0].anchor, Point::new(11.0, 8.0));
-    let id = s.execute("shape.add", json!({"kind":"rect","rect":[10,10,20,20]})).unwrap()["layer"].as_u64().unwrap();
+    let id =
+        s.execute("shape.add", json!({"kind":"rectangle","frame":{"x": 10, "y": 10, "width": 20, "height": 20}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("path.transform", json!({"name":"layer","layer":id,"matrix":[1,0,0,1,5,0]})).unwrap();
     assert_eq!(shape(&s, id).path.subpaths[0].knots[0].anchor.x, 15.0);
     assert!(shape(&s, id).cache.is_some());
@@ -329,7 +342,7 @@ fn copy_and_paste_shape_fill_and_stroke() {
     assert!(s.execute("path.style.copyFill", json!({})).is_err());
     assert!(s.execute("path.style.pasteFill", json!({})).is_err());
     let source = s
-        .execute("shape.add", json!({"kind":"rect","rect":[10,10,20,20],"fill":{"rgb": "#ff0000"},"stroke":{"width":3,"color":{"rgb": "#0000ff"}}}))
+        .execute("shape.add", json!({"kind":"rectangle","frame":{"x": 10, "y": 10, "width": 20, "height": 20},"fill":{"rgb": "#ff0000"},"stroke":{"width":3,"color":{"rgb": "#0000ff"}}}))
         .unwrap()["layer"]
         .as_u64()
         .unwrap();
@@ -337,7 +350,11 @@ fn copy_and_paste_shape_fill_and_stroke() {
     assert!(s.is_enabled("path.style.copyStroke"));
     s.execute("path.style.copyFill", json!({})).unwrap();
     s.execute("path.style.copyStroke", json!({})).unwrap();
-    let target = s.execute("shape.add", json!({"kind":"rect","rect":[40,40,20,20],"fill":{"rgb": "#00ff00"}})).unwrap()["layer"].as_u64().unwrap();
+    let target = s
+        .execute("shape.add", json!({"kind":"rectangle","frame":{"x": 40, "y": 40, "width": 20, "height": 20},"fill":{"rgb": "#00ff00"}}))
+        .unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     assert!(s.is_enabled("path.style.pasteFill"));
     assert!(s.is_enabled("path.style.pasteStroke"));
     s.execute("path.style.pasteFill", json!({})).unwrap();
@@ -473,14 +490,16 @@ fn vector_mask_commands_and_compositing() {
     s.undo();
     assert!(doc(&s).layer(LayerId(id)).unwrap().vector_mask.is_some());
     // Shape layers cannot take a separate vector mask.
-    s.execute("shape.add", json!({"kind": "rect", "rect": [0, 0, 10, 10]})).unwrap();
+    s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap();
     assert!(s.execute("layer.vectorMask.revealAll", json!({})).is_err());
 }
 
 #[test]
 fn translate_vectors_moves_shapes_and_masks() {
     let mut s = session(100, 100, 8);
-    let id = s.execute("shape.add", json!({"kind": "rect", "rect": [10, 10, 20, 20]})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 20, "height": 20}})).unwrap()["layer"]
+        .as_u64()
+        .unwrap();
     s.edit("Move", |d, _| {
         let snap = d.clone();
         let l = d.layer_mut(LayerId(id)).unwrap();

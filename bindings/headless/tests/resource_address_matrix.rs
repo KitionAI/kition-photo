@@ -44,7 +44,7 @@ fn fixture() -> Vec<u8> {
         for (command, p) in [
             ("channel.new", json!({"name":format!("C{i}")})),
             ("layerComp.new", json!({"name":format!("C{i}")})),
-            ("slice.new", json!({"rect":[i*24,8,16,16],"name":format!("C{i}")})),
+            ("slice.new", json!({"frame":{"x": i*24, "y": 8, "width": 16, "height": 16},"name":format!("C{i}")})),
             ("view.newGuide", json!({"orientation":"vertical","position":i*24})),
         ] {
             doc.execute(command, p).unwrap();

@@ -273,19 +273,25 @@ impl Default for ShapeStroke {
 }
 
 /// Parametric ("live") shape the path was generated from, kept for re-editing (Properties panel).
+/// Stored and read with its box as `frame` `{x, y, width, height}`, a rectangle's kind as
+/// `rectangle` and a line's thickness as `strokeWidth`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum LiveShape {
     /// Rectangle `[x, y, w, h]` with corner radii `[tl, tr, br, bl]` (all zero = sharp).
+    #[serde(rename = "rectangle")]
     Rect {
+        #[serde(rename = "frame", with = "frame")]
         rect: [f64; 4],
         radii: [f64; 4],
     },
     Ellipse {
+        #[serde(rename = "frame", with = "frame")]
         rect: [f64; 4],
     },
     /// Regular polygon or star inscribed in `rect`; `star_ratio` = inner/outer radius (1 = polygon).
     Polygon {
+        #[serde(rename = "frame", with = "frame")]
         rect: [f64; 4],
         sides: u32,
         star_ratio: f64,
@@ -294,8 +300,39 @@ pub enum LiveShape {
     Line {
         from: [f64; 2],
         to: [f64; 2],
+        #[serde(rename = "strokeWidth")]
         weight: f64,
     },
+}
+
+/// A box `[x, y, w, h]` written as the frame `{x, y, width, height}`.
+pub mod frame {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Frame {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    }
+
+    /// Writes `[x, y, w, h]` as `{x, y, width, height}`.
+    pub fn serialize<S: Serializer>(r: &[f64; 4], s: S) -> Result<S::Ok, S::Error> {
+        Frame { x: r[0], y: r[1], width: r[2], height: r[3] }.serialize(s)
+    }
+
+    /// Reads `{x, y, width, height}` as `[x, y, w, h]`.
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 4], D::Error> {
+        let f = Frame::deserialize(d)?;
+        Ok([f.x, f.y, f.width, f.height])
+    }
+
+    /// `[x, y, w, h]` as the frame object.
+    pub fn json(r: [f64; 4]) -> serde_json::Value {
+        serde_json::json!({"x": r[0], "y": r[1], "width": r[2], "height": r[3]})
+    }
 }
 
 /// A shape layer: a filled and/or stroked path.

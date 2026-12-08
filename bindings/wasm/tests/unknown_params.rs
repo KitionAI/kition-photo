@@ -30,7 +30,9 @@ fn keys_the_session_and_commands_read_beyond_their_notation_are_taken() {
     // `coalesce` (every command), `target` (a routed command), a slice's options (named in its
     // notation only), and `layer` on a layer style effect.
     image.execute("image.adjustments.invert", json!({ "target": "pixels", "coalesce": "k" })).unwrap();
-    image.execute("slice.new", json!({ "rect": [0, 0, 8, 8], "name": "a", "alt": "A", "url": "https://example.com" })).unwrap();
+    image
+        .execute("slice.new", json!({ "frame": {"x": 0, "y": 0, "width": 8, "height": 8}, "name": "a", "alt": "A", "url": "https://example.com" }))
+        .unwrap();
     let layer = image.execute("layer.new.layer", json!({ "name": "A" })).unwrap()["layer"].clone();
     image.execute("layer.layerStyle.stroke", json!({ "layer": layer, "size": 2 })).unwrap();
     // A new type layer takes the Type tool's options, which are character and paragraph keys.

@@ -233,8 +233,12 @@ fn fixture() -> (Vec<u8>, Vec<[u64; 2]>) {
     doc.execute("edit.deselectAll", json!({})).unwrap();
     let t1 = id(doc.execute("text.add", json!({ "text": "One", "x": 4, "y": 20, "fontSize": 12, "color": {"rgb": "#000000"} })).unwrap());
     let t2 = id(doc.execute("text.add", json!({ "text": "Two words", "x": 20, "y": 40, "fontSize": 10, "color": {"rgb": "#ff0000"} })).unwrap());
-    let s1 = id(doc.execute("shape.add", json!({ "kind": "rect", "rect": [2, 30, 20, 12], "fill": {"rgb": "#00ff00"} })).unwrap());
-    let s2 = id(doc.execute("shape.add", json!({ "kind": "ellipse", "rect": [40, 20, 16, 16], "fill": {"rgb": "#ff00ff"} })).unwrap());
+    let s1 = id(doc
+        .execute("shape.add", json!({ "kind": "rectangle", "frame": {"x": 2, "y": 30, "width": 20, "height": 12}, "fill": {"rgb": "#00ff00"} }))
+        .unwrap());
+    let s2 = id(doc
+        .execute("shape.add", json!({ "kind": "ellipse", "frame": {"x": 40, "y": 20, "width": 16, "height": 16}, "fill": {"rgb": "#ff00ff"} }))
+        .unwrap());
     let o1 = layer(&mut doc, "O1");
     block(&mut doc, [10, 30, 12, 10], "#808000");
     doc.execute("layer.objectLayers.convertToObjectLayer", json!({ "layer": o1 })).unwrap();

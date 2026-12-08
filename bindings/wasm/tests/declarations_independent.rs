@@ -73,7 +73,10 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     block(&mut ex, [30, 210, 50, 50], "#208080");
     ex("layer.layerMask.revealAll", json!({ "layer": c }));
     ex("layer.select", json!({ "layer": g }));
-    let sh = id(&ex("shape.add", json!({ "kind": "rect", "rect": [260, 150, 80, 60], "fill": {"rgb": "#aa3388"}, "name": "Shape 1" })));
+    let sh = id(&ex(
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": 260, "y": 150, "width": 80, "height": 60}, "fill": {"rgb": "#aa3388"}, "name": "Shape 1" }),
+    ));
     let adj = id(&ex("layer.newAdjustmentLayer.curves", json!({ "points": [[0, 0], [128, 160], [255, 255]] })));
     let t = id(&ex("text.add", json!({ "x": 20, "y": 40, "text": "Title", "fontSize": 24 })));
     for (layer, under) in [(sh, g), (adj, sh), (t, adj)] {
@@ -86,7 +89,7 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     ex("layerComp.new", json!({ "name": "Comp 1" }));
     ex("view.newGuide", json!({ "orientation": "vertical", "position": 100 }));
     ex("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "n" }));
-    ex("slice.new", json!({ "rect": [0, 0, 50, 50] }));
+    ex("slice.new", json!({ "frame": {"x": 0, "y": 0, "width": 50, "height": 50} }));
     let bytes = d.save(None).unwrap();
     let mut d = PhotoDocument::open("fx.psd", &bytes).unwrap();
     d.execute("layer.select", json!({ "layer": p })).unwrap();
@@ -3954,15 +3957,25 @@ const ROWS: &[Row] = &[
     r("text.rasterize", r##"{"layer": "$T"}"##, "active", &[("$T", "*", true)]),
     // shape.add: layer ignored; editor active,colors; reads image.mode,image.size,others
     // was held less: editor:colors; editor:active; $P not held
-    r("shape.add", r##"{"kind": "rect", "rect": [10, 10, 40, 20], "fill": {"rgb": "#ff0000"}}"##, "active,colors", &[("$P", "clipped,kind", true)]),
+    r(
+        "shape.add",
+        r##"{"kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 40, "height": 20}, "fill": {"rgb": "#ff0000"}}"##,
+        "active,colors",
+        &[("$P", "clipped,kind", true)],
+    ),
     // was held less: editor:colors; editor:active
-    r("shape.add", r##"{"kind": "ellipse", "rect": [0, 0, 20, 20], "addTo": "$SH", "op": "subtract"}"##, "active,colors", &[("$SH", "*", true)]),
+    r(
+        "shape.add",
+        r##"{"kind": "ellipse", "frame": {"x": 0, "y": 0, "width": 20, "height": 20}, "addTo": "$SH", "op": "subtract"}"##,
+        "active,colors",
+        &[("$SH", "*", true)],
+    ),
     // shape.edit: layer id-else-active; editor active,colors; reads T.content,image.mode,image.size
     // was held less: editor:colors
     // was held more: $SH: every field held, reads kind,name,props.data; $SH: position held
     r(
         "shape.edit",
-        r##"{"layer": "$SH", "rect": [20, 20, 60, 40], "fill": {"rgb": "#00ff00"}}"##,
+        r##"{"layer": "$SH", "frame": {"x": 20, "y": 20, "width": 60, "height": 40}, "fill": {"rgb": "#00ff00"}}"##,
         "active,colors",
         &[("$SH", "kind,name,data,text", false)],
     ),
@@ -4243,7 +4256,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:colors; editor:active; $P not held
     r(
         "shape.presets.place",
-        r##"{"preset": "Cloud", "rect": [10, 10, 100, 80], "fill": {"rgb": "#ff0000"}}"##,
+        r##"{"preset": "Cloud", "frame": {"x": 10, "y": 10, "width": 100, "height": 80}, "fill": {"rgb": "#ff0000"}}"##,
         "active,colors",
         &[("$P", "clipped,kind", true)],
     ),
@@ -5146,7 +5159,12 @@ const ROWS: &[Row] = &[
     r("file.presets.delete", r##"{"name": "Web"}"##, "", &[]),
     // slice.new: layer none; editor prefs; reads docState.slices,image.size
     // was held less: image not held
-    r("slice.new", r##"{"rect": [10, 10, 100, 50], "name": "hdr", "url": "https://x"}"##, "", &[("image", "docState.slices", false)]),
+    r(
+        "slice.new",
+        r##"{"frame": {"x": 10, "y": 10, "width": 100, "height": 50}, "name": "hdr", "url": "https://x"}"##,
+        "",
+        &[("image", "docState.slices", false)],
+    ),
     // slice.fromGuides: layer none; editor prefs; reads image.guides,image.size
     // was held less: image not held
     r("slice.fromGuides", r##"{}"##, "", &[("image", "docState.slices,guides", false)]),
@@ -5154,11 +5172,11 @@ const ROWS: &[Row] = &[
     // was held less: image not held
     r(
         "slice.set",
-        r##"{"slice": 1, "url": "https://x", "rect": [0, 0, 50, 50]}"##,
+        r##"{"slice": 1, "url": "https://x", "frame": {"x": 0, "y": 0, "width": 50, "height": 50}}"##,
         "",
         &[(
             "image",
-            "docState.slices.list[id=1].id,docState.slices.list[id=1].origin,docState.slices.list[id=1].rect,docState.slices.list[id=1].url",
+            "docState.slices.list[id=1].id,docState.slices.list[id=1].origin,docState.slices.list[id=1].frame,docState.slices.list[id=1].url",
             false,
         )],
     ),

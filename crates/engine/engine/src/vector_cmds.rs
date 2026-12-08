@@ -142,7 +142,7 @@ pub(crate) fn nums<const N: usize>(p: &Value, k: &str) -> Option<[f64; N]> {
 
 /// `[tl, tr, br, bl]` from an array or a single number.
 fn radii(p: &Value) -> Option<[f64; 4]> {
-    match p.get("radii").or_else(|| p.get("radius"))? {
+    match p.get("radii")? {
         Value::Number(n) => n.as_f64().map(|r| [r; 4]),
         _ => nums::<4>(p, "radii"),
     }
@@ -354,16 +354,17 @@ fn live_from_params(cmd: &str, kind: &str, p: &Value, prev: Option<&LiveShape>) 
         Some(LiveShape::Rect { rect, .. } | LiveShape::Ellipse { rect } | LiveShape::Polygon { rect, .. }) => Some(*rect),
         _ => None,
     };
-    let rect = || nums::<4>(p, "rect").or(prev_rect).ok_or_else(|| bad(cmd, "`rect`: [x, y, w, h] is required"));
+    let given = frame_param(cmd, p, "frame")?;
+    let rect = || given.or(prev_rect).ok_or_else(|| bad(cmd, "`frame`: {\"x\", \"y\", \"width\", \"height\"} is required"));
     Ok(match kind {
-        "rect" | "rectangle" => {
+        "rectangle" => {
             let r = match prev {
                 Some(LiveShape::Rect { radii, .. }) => *radii,
                 _ => [0.0; 4],
             };
             LiveShape::Rect { rect: rect()?, radii: radii(p).unwrap_or(r) }
         }
-        "roundedRect" | "roundRect" => {
+        "roundedRectangle" => {
             let r = match prev {
                 Some(LiveShape::Rect { radii, .. }) if radii.iter().any(|v| *v > 0.0) => *radii,
                 _ => [10.0; 4],
@@ -388,23 +389,33 @@ fn live_from_params(cmd: &str, kind: &str, p: &Value, prev: Option<&LiveShape>) 
             LiveShape::Line {
                 from: nums::<2>(p, "from").or(pf).ok_or_else(|| bad(cmd, "`from`: [x, y] is required"))?,
                 to: nums::<2>(p, "to").or(pto).ok_or_else(|| bad(cmd, "`to`: [x, y] is required"))?,
-                weight: f64p(p, "weight").unwrap_or(pw).max(0.0),
+                weight: f64p(p, "strokeWidth").unwrap_or(pw).max(0.0),
             }
         }
-        o => return Err(bad(cmd, format!("unknown kind `{o}`"))),
+        o => return Err(bad(cmd, format!("`kind`: got `{o}`; write rectangle, roundedRectangle, ellipse, polygon, star, line or path"))),
     })
+}
+
+/// A frame parameter `{x, y, width, height}` as `[x, y, w, h]`; `None` when `k` is absent.
+pub(crate) fn frame_param(cmd: &str, p: &Value, k: &str) -> Result<Option<[f64; 4]>> {
+    let Some(v) = p.get(k) else { return Ok(None) };
+    let num = |m: &str| v.get(m).and_then(Value::as_f64);
+    match (v.as_object(), num("x"), num("y"), num("width"), num("height")) {
+        (Some(o), Some(x), Some(y), Some(w), Some(h)) if o.len() == 4 => Ok(Some([x, y, w, h])),
+        _ => Err(bad(cmd, format!("`{k}`: got {v}; write {{\"x\": n, \"y\": n, \"width\": n, \"height\": n}} in pixels"))),
+    }
 }
 
 /// The path `shape.add` draws for live-shape params `p` (the Shape tools preview it while dragging).
 pub fn shape_path(p: &Value) -> Result<Path> {
-    let kind = p.get("kind").and_then(Value::as_str).unwrap_or("rect");
+    let kind = p.get("kind").and_then(Value::as_str).unwrap_or("rectangle");
     Ok(vector::shapes::live_path(&live_from_params("shape.add", kind, p, None)?))
 }
 
 pub(crate) fn live_kind(l: &LiveShape) -> &'static str {
     match l {
-        LiveShape::Rect { radii, .. } if radii.iter().any(|r| *r > 0.0) => "roundedRect",
-        LiveShape::Rect { .. } => "rect",
+        LiveShape::Rect { radii, .. } if radii.iter().any(|r| *r > 0.0) => "roundedRectangle",
+        LiveShape::Rect { .. } => "rectangle",
         LiveShape::Ellipse { .. } => "ellipse",
         LiveShape::Polygon { star_ratio, .. } if *star_ratio < 1.0 => "star",
         LiveShape::Polygon { .. } => "polygon",
@@ -521,8 +532,8 @@ pub(crate) fn with_shape<R>(s: &mut Session, id: LayerId, label: &str, f: impl F
 
 fn default_name(kind: &str) -> &'static str {
     match kind {
-        "rect" | "rectangle" => "Rectangle",
-        "roundedRect" | "roundRect" => "Rounded Rectangle",
+        "rectangle" => "Rectangle",
+        "roundedRectangle" => "Rounded Rectangle",
         "ellipse" => "Ellipse",
         "polygon" => "Polygon",
         "star" => "Star",
@@ -533,7 +544,7 @@ fn default_name(kind: &str) -> &'static str {
 
 fn shape_create(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "shape.add";
-    let kind = p.get("kind").and_then(Value::as_str).unwrap_or("rect");
+    let kind = p.get("kind").and_then(Value::as_str).unwrap_or("rectangle");
     let (path, live) = if kind == "path" {
         let v = p.get("path").ok_or_else(|| bad(CMD, "kind \"path\" needs `path`"))?;
         (parse_path(v).map_err(|e| bad(CMD, e))?, None)
@@ -604,12 +615,13 @@ fn shape_edit(s: &mut Session, p: &Value) -> Result<Value> {
             sh.live = None;
             sh.psd_raw = None;
         }
-        let geom_keys = ["kind", "rect", "radii", "radius", "sides", "starRatio", "from", "to", "weight"];
+        let geom_keys = ["kind", "frame", "radii", "sides", "starRatio", "from", "to", "strokeWidth"];
         if geom_keys.iter().any(|k| p.get(*k).is_some()) {
             let kind = p.get("kind").and_then(Value::as_str).map(str::to_string).or_else(|| sh.live.as_ref().map(|l| live_kind(l).to_string()));
             let kind = kind.ok_or_else(|| bad(CMD, "this shape has no live-shape parameters; pass `kind` or `path`"))?;
             // Explicit radii on a plain rectangle keep it a (now rounded) rectangle.
-            let kind = if kind == "rect" && radii(p).is_some_and(|r| r.iter().any(|v| *v > 0.0)) { "roundedRect".to_string() } else { kind };
+            let kind =
+                if kind == "rectangle" && radii(p).is_some_and(|r| r.iter().any(|v| *v > 0.0)) { "roundedRectangle".to_string() } else { kind };
             let l = live_from_params(CMD, &kind, p, sh.live.as_ref())?;
             sh.path = vector::shapes::live_path(&l);
             sh.live = Some(l);
@@ -1291,7 +1303,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Shape Layer",
             ["Layer", "New"],
             leak(format!(
-                r##"{{"kind":"rect|roundedRect|ellipse|polygon|star|line|path"="rect","rect":[x,y,w,h] (rect/roundedRect/ellipse/polygon/star),"radii":[tl,tr,br,bl]|r (roundedRect=10),"sides":3..100=5,"starRatio":0..1 (star=0.5),"from":[x,y],"to":[x,y],"weight":px=1 (line),"path":{{…}} (kind path),{fill}=foreground,{stroke}=none,"name":str?,"addTo":layerId|{{"layer":layerId,"op":…}}? (append to an existing shape layer instead of making one),"op":"combine|subtract|intersect|exclude"="combine" (with addTo)}} → shape.info. {PATH_FORM}"##
+                r##"{{"kind":"rectangle|roundedRectangle|ellipse|polygon|star|line|path"="rectangle","frame":{{"x":px,"y":px,"width":px,"height":px}} (rectangle/roundedRectangle/ellipse/polygon/star),"radii":[tl,tr,br,bl]|r (roundedRectangle=10),"sides":3..100=5,"starRatio":0..1 (star=0.5),"from":[x,y],"to":[x,y],"strokeWidth":px=1 (line),"path":{{…}} (kind path),{fill}=foreground,{stroke}=none,"name":str?,"addTo":layerId|{{"layer":layerId,"op":…}}? (append to an existing shape layer instead of making one),"op":"combine|subtract|intersect|exclude"="combine" (with addTo)}} → shape.info. {PATH_FORM}"##
             )),
             has_doc,
             shape_create
@@ -1301,7 +1313,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Shape",
             [],
             leak(format!(
-                r##"{{"layer":id?,"path":{{…}}? (replaces; drops live shape),"kind":str?,"rect":[x,y,w,h]?,"radii":[tl,tr,br,bl]|r?,"sides":n?,"starRatio":r?,"from":[x,y]?,"to":[x,y]?,"weight":px? (live-shape params regenerate the path),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"op":"combine|…"? + "subpath":index? (default all but the first),"fillRule":"nonzero|evenodd"?,{fill}?,{stroke}? (merged into the current stroke),"name":str?}} → shape.info"##
+                r##"{{"layer":id?,"path":{{…}}? (replaces; drops live shape),"kind":str?,"frame":{{"x":px,"y":px,"width":px,"height":px}}?,"radii":[tl,tr,br,bl]|r?,"sides":n?,"starRatio":r?,"from":[x,y]?,"to":[x,y]?,"strokeWidth":px? (live-shape params regenerate the path),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"op":"combine|…"? + "subpath":index? (default all but the first),"fillRule":"nonzero|evenodd"?,{fill}?,{stroke}? (merged into the current stroke),"name":str?}} → shape.info"##
             )),
             has_layer,
             shape_edit

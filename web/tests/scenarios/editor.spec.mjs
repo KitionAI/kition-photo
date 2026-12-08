@@ -159,7 +159,7 @@ function makeEditor(page) {
 
 const layer = (name = 'Artwork') => ({ command: 'layer.new.layer', params: { name } })
 const fill = (color) => ({ command: 'edit.fill', params: { color: { rgb: color } } })
-const shape = { command: 'shape.add', params: { kind: 'rect', rect: [16, 16, 96, 64], fill: { rgb: '#ff0000' }, name: 'Banner' } }
+const shape = { command: 'shape.add', params: { kind: 'rectangle', frame: { x: 16, y: 16, width: 96, height: 64 }, fill: { rgb: '#ff0000' }, name: 'Banner' } }
 
 test('UI01 / SC05: draw, undo, redo and save a brush stroke', async ({ editor: e }) => {
   await e.open('Scenario.psd', [layer('Ink')])
@@ -426,7 +426,7 @@ test('UI14: a brush stroke includes the final release position', async ({ editor
 })
 
 test('UI15: moving a layer uses the final release position', async ({ editor: e }) => {
-  await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rect', rect: [24, 24, 24, 24], fill: { rgb: '#ff0000' } } }])
+  await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rectangle', frame: { x: 24, y: 24, width: 24, height: 24 }, fill: { rgb: '#ff0000' } } }])
   await e.kit.getByTestId('photo-tool-Move').click()
   await e.sparseDrag([32, 32], [64, 48])
   await e.color(36, 36, [255, 255, 255, 255])
@@ -443,8 +443,8 @@ test('UI15: moving a layer uses the final release position', async ({ editor: e 
 for (const linked of [false, true]) {
   test(`UI16: moving ${linked ? 'linked' : 'selected'} layers repaints every moved layer`, async ({ editor: e }) => {
     await e.open('Scenario.psd', [
-      { command: 'shape.add', params: { kind: 'rect', rect: [16, 16, 16, 16], fill: { rgb: '#0000ff' }, name: 'Blue' } },
-      { command: 'shape.add', params: { kind: 'rect', rect: [80, 16, 16, 16], fill: { rgb: '#ff0000' }, name: 'Red' } },
+      { command: 'shape.add', params: { kind: 'rectangle', frame: { x: 16, y: 16, width: 16, height: 16 }, fill: { rgb: '#0000ff' }, name: 'Blue' } },
+      { command: 'shape.add', params: { kind: 'rectangle', frame: { x: 80, y: 16, width: 16, height: 16 }, fill: { rgb: '#ff0000' }, name: 'Red' } },
     ])
     const doc = await e.state()
     const blue = doc.layers.find((item) => item.name === 'Blue').id
@@ -1700,7 +1700,7 @@ for (const policy of ['hide', 'disable']) {
 for (const tool of ['Type', 'VerticalType']) {
   for (const gesture of ['pan', 'zoom']) {
     test(`UI31: ${tool} draft follows a wheel ${gesture} without changing its document anchor`, async ({ editor: e }) => {
-      await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rect', rect: [24, 50, 32, 58], fill: { rgb: '#ff0000' }, name: 'Anchor marker' } }])
+      await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rectangle', frame: { x: 24, y: 50, width: 32, height: 58 }, fill: { rgb: '#ff0000' }, name: 'Anchor marker' } }])
       const before = await e.state()
       const surface = e.kit.getByTestId('kit-canvas-surface')
       // Observe the rendered document, independently of the input's positioning code.

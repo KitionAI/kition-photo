@@ -5,7 +5,7 @@ import { SOFT_EDGE, ellipseOutline, lineDrag, rectArea, rectDrag, type PhotoTool
 /** What each shape tool asks `shape.add` for, beyond its box, fill, and stroke (upstream's `shape_geometry`). */
 function kind(id: string, env: PhotoToolEnv): Record<string, unknown> {
   const o = env.options
-  if (id === 'Rectangle') return o.radius > 0 ? { kind: 'roundedRect', radii: [o.radius, o.radius, o.radius, o.radius] } : { kind: 'rect' }
+  if (id === 'Rectangle') return o.radius > 0 ? { kind: 'roundedRectangle', radii: [o.radius, o.radius, o.radius, o.radius] } : { kind: 'rectangle' }
   if (id === 'EllipseShape') return { kind: 'ellipse' }
   if (id === 'Triangle') return { kind: 'polygon', sides: 3 }
   return { kind: 'polygon', sides: Math.max(3, o.sides) }
@@ -22,12 +22,12 @@ export function shapeTool(id: string, env: PhotoToolEnv): KitTool {
     'crosshair',
     (area, start) => {
       if (area.width < 1 || area.height < 1) return false
-      const rect = [area.x, area.y, area.width, area.height]
+      const frame = { x: area.x, y: area.y, width: area.width, height: area.height }
       const appearance = style()
       // The engine owns stroke bounds, including miter joins that extend beyond half the width.
       const damage = appearance.stroke ? null : rectArea(area, SOFT_EDGE)
-      if (id === 'CustomShape') void env.run('shape.presets.place', { preset: env.options.customShape, rect, keepAspect: start.shift, ...appearance }, damage)
-      else void env.run('shape.add', { ...kind(id, env), rect, ...appearance }, damage)
+      if (id === 'CustomShape') void env.run('shape.presets.place', { preset: env.options.customShape, frame, keepAspect: start.shift, ...appearance }, damage)
+      else void env.run('shape.add', { ...kind(id, env), frame, ...appearance }, damage)
     },
     { square: true, outline: id === 'EllipseShape' ? ellipseOutline : undefined, fill: () => (env.options.shapeFill ? env.foreground : null) },
   )
@@ -45,7 +45,7 @@ export function lineTool(env: PhotoToolEnv): KitTool {
       dy = length * Math.sin(angle)
     }
     if (Math.hypot(dx, dy) < 1) return
-    void env.run('shape.add', { kind: 'line', from: [start.x, start.y], to: [start.x + dx, start.y + dy], weight: Math.max(1, env.options.weight), ...shapeStyle(env.options, env.foreground, env.background) })
+    void env.run('shape.add', { kind: 'line', from: [start.x, start.y], to: [start.x + dx, start.y + dy], strokeWidth: Math.max(1, env.options.weight), ...shapeStyle(env.options, env.foreground, env.background) })
   })
 }
 

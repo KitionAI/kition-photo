@@ -110,8 +110,8 @@ fn platform_writer_checks_authorization_before_dropping_floating_pixels() {
 #[test]
 fn platform_writer_receives_slices_spacer_and_html_with_sibling_references() {
     let mut s = session(8);
-    s.execute("slice.new", json!({"rect": [8, 8, 24, 24], "name": "logo", "alt": "Logo"})).unwrap();
-    s.execute("slice.new", json!({"rect": [40, 0, 24, 20], "kind": "noImage", "cellText": "Hello & bye"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 8, "y": 8, "width": 24, "height": 24}, "name": "logo", "alt": "Logo"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 40, "y": 0, "width": 24, "height": 20}, "kind": "noImage", "cellText": "Hello & bye"})).unwrap();
     let params = json!({"format": "png24", "dir": "downloads", "imagesFolder": "", "html": true});
     let mut files = std::collections::BTreeMap::new();
     let r = save_for_web_with_writer(&mut s, &params, &mut |path, bytes| {
@@ -140,7 +140,7 @@ fn platform_writer_failure_stops_export_and_preserves_saved_settings() {
     let mut s = session(8);
     let saved = json!({"format": "png24", "path": "saved.png"});
     save_for_web_with_writer(&mut s, &saved, &mut |_, _| Ok(())).unwrap();
-    s.execute("slice.new", json!({"rect": [8, 8, 24, 24], "name": "logo"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 8, "y": 8, "width": 24, "height": 24}, "name": "logo"})).unwrap();
     let mut attempts = 0;
     let failed = save_for_web_with_writer(&mut s, &json!({"format": "gif", "dir": "downloads", "html": true}), &mut |_, _| {
         attempts += 1;
@@ -221,8 +221,12 @@ fn jpeg_quality_progressive_and_metadata() {
 fn slices_export_with_html_table() {
     let dir = tmp("slices");
     let mut s = session(8);
-    s.execute("slice.new", json!({"rect": [8, 8, 24, 24], "name": "logo", "url": "https://example.org/", "alt": "Logo"})).unwrap();
-    s.execute("slice.new", json!({"rect": [40, 0, 24, 20], "kind": "noImage", "cellText": "Hello & bye"})).unwrap();
+    s.execute(
+        "slice.new",
+        json!({"frame": {"x": 8, "y": 8, "width": 24, "height": 24}, "name": "logo", "url": "https://example.org/", "alt": "Logo"}),
+    )
+    .unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 40, "y": 0, "width": 24, "height": 20}, "kind": "noImage", "cellText": "Hello & bye"})).unwrap();
     let r = s.execute("file.export.saveForWebLegacy", json!({"format": "png24", "dir": dir, "html": true})).unwrap();
     let files: Vec<String> = r["files"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
     let n = kition_photo_doc::slices::resolve(&s.active().unwrap().doc).len();
@@ -409,11 +413,11 @@ fn slices_with_the_same_name_get_distinct_files() {
     // Two slices named `tile` (and names that sanitize alike) used to overwrite each other.
     let dir = tmp("dupes");
     let mut s = session(8);
-    s.execute("slice.new", json!({"rect": [0, 0, 10, 10], "name": "tile"})).unwrap();
-    s.execute("slice.new", json!({"rect": [20, 0, 10, 10], "name": "tile"})).unwrap();
-    s.execute("slice.new", json!({"rect": [40, 0, 10, 10], "name": "a/b"})).unwrap();
-    s.execute("slice.new", json!({"rect": [0, 20, 10, 10], "name": "a?b"})).unwrap();
-    s.execute("slice.new", json!({"rect": [20, 20, 10, 10], "name": "spacer"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}, "name": "tile"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 20, "y": 0, "width": 10, "height": 10}, "name": "tile"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 40, "y": 0, "width": 10, "height": 10}, "name": "a/b"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 0, "y": 20, "width": 10, "height": 10}, "name": "a?b"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 20, "y": 20, "width": 10, "height": 10}, "name": "spacer"})).unwrap();
     let r = s.execute("file.export.saveForWebLegacy", json!({"format": "gif", "dir": dir, "slices": "user", "html": true})).unwrap();
     let mut files: Vec<String> = r["files"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().rsplit('/').next().unwrap().to_string()).collect();
     files.sort();
@@ -427,8 +431,10 @@ fn overlapping_slices_keep_the_later_slice_in_html() {
     // The later slice is on top; the earlier one shows only where it isn't covered.
     let dir = tmp("overlap");
     let mut s = session(8);
-    s.execute("slice.new", json!({"rect": [0, 0, 40, 30], "name": "under", "url": "https://example.org/under"})).unwrap();
-    s.execute("slice.new", json!({"rect": [20, 15, 40, 30], "name": "over", "url": "https://example.org/over"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 40, "height": 30}, "name": "under", "url": "https://example.org/under"}))
+        .unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 20, "y": 15, "width": 40, "height": 30}, "name": "over", "url": "https://example.org/over"}))
+        .unwrap();
     let r = s.execute("file.export.saveForWebLegacy", json!({"format": "png24", "dir": dir, "html": true})).unwrap();
     let html = std::fs::read_to_string(r["html"].as_str().unwrap()).unwrap();
     assert!(html.contains("https://example.org/over"), "the later slice's cell is in the table");

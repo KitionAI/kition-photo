@@ -9,13 +9,8 @@
       {
         "command": "shape.add",
         "params": {
-          "kind": "rect",
-          "rect": [
-            16,
-            16,
-            96,
-            64
-          ],
+          "kind": "rectangle",
+          "frame": { "x": 16, "y": 16, "width": 96, "height": 64 },
           "fill": { "rgb": "#ff0000" },
           "name": "Banner"
         },

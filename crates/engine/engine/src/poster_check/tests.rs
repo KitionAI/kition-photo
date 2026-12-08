@@ -226,18 +226,26 @@ fn ordinary_image_with_type_next_to_or_over_a_subject_skips_subject_checks() {
 #[test]
 fn rectangular_backdrop_must_be_visible_and_behind_type() {
     for (kind, rect, above, color, flagged) in [
-        ("rect", [15, 15, 130, 70], false, "#111111", true),
+        ("rectangle", [15, 15, 130, 70], false, "#111111", true),
         ("ellipse", [15, 15, 130, 70], false, "#111111", false),
-        ("rect", [0, 0, 200, 70], false, "#111111", false),
-        ("rect", [15, 15, 130, 70], true, "#111111", false),
-        ("rect", [15, 15, 130, 70], false, "#ffffff", false),
-        ("rect", [15, 90, 130, 50], false, "#111111", false),
+        ("rectangle", [0, 0, 200, 70], false, "#111111", false),
+        ("rectangle", [15, 15, 130, 70], true, "#111111", false),
+        ("rectangle", [15, 15, 130, 70], false, "#ffffff", false),
+        ("rectangle", [15, 90, 130, 50], false, "#111111", false),
     ] {
         let mut s = image();
         if above {
             add(&mut s, 38, 50, "#eeeeee");
         }
-        let id = LayerId(s.execute("shape.add", json!({"kind":kind,"rect": rect,"fill":color})).unwrap()["layer"].as_u64().unwrap());
+        let id = LayerId(
+            s.execute(
+                "shape.add",
+                json!({"kind":kind,"frame": {"x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3]},"fill":{"rgb": color}}),
+            )
+            .unwrap()["layer"]
+                .as_u64()
+                .unwrap(),
+        );
         if !above {
             add(&mut s, 38, 50, "#eeeeee");
         }

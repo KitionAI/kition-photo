@@ -28,7 +28,12 @@ fn add_square(s: &mut Session, r: Rect) -> LayerId {
 fn user_slices_and_options() {
     for depth in [8, 16, 32] {
         let mut s = session(depth);
-        let r = s.execute("slice.new", json!({"rect": [20, 10, 40, 20], "name": "logo", "url": "https://example.org", "alt": "Logo"})).unwrap();
+        let r = s
+            .execute(
+                "slice.new",
+                json!({"frame": {"x": 20, "y": 10, "width": 40, "height": 20}, "name": "logo", "url": "https://example.org", "alt": "Logo"}),
+            )
+            .unwrap();
         let id = r["slice"].as_u64().unwrap() as u32;
         assert_eq!(r["number"], json!(3), "top band, left cell, then the slice");
         let l = s.execute("slice.list", json!({})).unwrap();
@@ -36,7 +41,7 @@ fn user_slices_and_options() {
         assert_eq!(all.len(), 5);
         let me = all.iter().find(|v| v["id"] == json!(id)).unwrap();
         assert_eq!(me["name"], "logo");
-        assert_eq!(me["rect"], json!([20, 10, 40, 20]));
+        assert_eq!(me["frame"], json!({"x": 20, "y": 10, "width": 40, "height": 20}));
         assert_eq!(me["origin"], "user");
         assert!(all.iter().filter(|v| v["origin"] == "auto").count() == 4);
         // Slice Options by number; then undo.
@@ -47,27 +52,27 @@ fn user_slices_and_options() {
         assert!(s.undo());
         assert_eq!(doc(&s).slices.get(id).unwrap().kind, SliceKind::Image);
         assert!(s.execute("slice.set", json!({"slice": id, "kind": "bogus"})).is_err());
-        assert!(s.execute("slice.new", json!({"rect": [500, 500, 10, 10]})).is_err(), "outside the canvas");
+        assert!(s.execute("slice.new", json!({"frame": {"x": 500, "y": 500, "width": 10, "height": 10}})).is_err(), "outside the canvas");
     }
 }
 
 #[test]
 fn rect_param_rejects_corner_overflow() {
-    assert_eq!(rect_param(&json!({"rect": [1, 2, 3, 4]})), Some(Rect::new(1, 2, 4, 6)));
-    assert_eq!(rect_param(&json!({"x": 1, "y": 2, "width": 3, "height": 4})), Some(Rect::new(1, 2, 4, 6)));
-    assert_eq!(rect_param(&json!({"rect": [i32::MAX, 0, 1, 1]})), None);
+    assert_eq!(rect_param(&json!({"frame": {"x": 1, "y": 2, "width": 3, "height": 4}})), Some(Rect::new(1, 2, 4, 6)));
+    assert_eq!(rect_param(&json!({"x": 1, "y": 2, "width": 3, "height": 4})), None);
+    assert_eq!(rect_param(&json!({"frame": {"x": i32::MAX, "y": 0, "width": 1, "height": 1}})), None);
     assert_eq!(rect_param(&json!({"x": 0, "y": i32::MAX, "width": 1, "height": 1})), None);
 
     let mut s = session(8);
-    assert!(s.execute("slice.new", json!({"rect": [i32::MAX, 0, 1, 1]})).is_err());
-    let id = s.execute("slice.new", json!({"rect": [1, 1, 8, 8]})).unwrap()["slice"].as_u64().unwrap();
-    assert!(s.execute("slice.set", json!({"slice": id, "rect": [0, i32::MAX, 1, 1]})).is_err());
+    assert!(s.execute("slice.new", json!({"frame": {"x": i32::MAX, "y": 0, "width": 1, "height": 1}})).is_err());
+    let id = s.execute("slice.new", json!({"frame": {"x": 1, "y": 1, "width": 8, "height": 8}})).unwrap()["slice"].as_u64().unwrap();
+    assert!(s.execute("slice.set", json!({"slice": id, "frame": {"x": 0, "y": i32::MAX, "width": 1, "height": 1}})).is_err());
 }
 
 #[test]
 fn promote_auto_slice_and_divide() {
     let mut s = session(8);
-    s.execute("slice.new", json!({"rect": [0, 0, 60, 45]})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 60, "height": 45}})).unwrap();
     // An auto slice promoted through Slice Options keeps one history step.
     let before = s.active().unwrap().history.past_len();
     let r = s.execute("slice.set", json!({"number": 2, "name": "right"})).unwrap();
@@ -158,11 +163,11 @@ impl Session {
 #[test]
 fn lock_slices_blocks_editing() {
     let mut s = session(8);
-    s.execute("slice.new", json!({"rect": [0, 0, 10, 10]})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap();
     assert_eq!(s.execute("view.lockSlices", json!({})).unwrap()["locked"], true);
     assert!(!s.is_enabled("slice.new"));
     assert!(!s.is_enabled("view.clearSlices"));
-    assert!(s.execute("slice.new", json!({"rect": [0, 0, 10, 10]})).is_err());
+    assert!(s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).is_err());
     s.execute("view.lockSlices", json!({"on": false})).unwrap();
     assert!(s.is_enabled("slice.new"));
 }
@@ -174,7 +179,7 @@ fn layer_based_slice_follows_the_layer_and_its_effects() {
         assert!(!s.is_enabled("layer.newLayerBasedSlice"), "Background layer");
         let id = add_square(&mut s, Rect::new(10, 10, 30, 20));
         let r = s.execute("layer.newLayerBasedSlice", json!({})).unwrap();
-        assert_eq!(r["rect"], json!([10, 10, 20, 10]));
+        assert_eq!(r["frame"], json!({"x": 10, "y": 10, "width": 20, "height": 10}));
         assert!(!s.is_enabled("layer.newLayerBasedSlice"), "one per layer");
         let sid = r["slice"].as_u64().unwrap() as u32;
         // Moving the layer moves the slice.
@@ -225,7 +230,7 @@ fn slices_round_trip_through_psd_and_kphoto() {
     let mut s = session(8);
     add_square(&mut s, Rect::new(50, 40, 70, 60));
     s.execute("layer.newLayerBasedSlice", json!({})).unwrap();
-    s.execute("slice.new", json!({"rect": [5, 5, 30, 20], "name": "hero", "url": "https://example.org", "alt": "Hero", "target": "_blank"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 5, "y": 5, "width": 30, "height": 20}, "name": "hero", "url": "https://example.org", "alt": "Hero", "target": "_blank"})).unwrap();
     let d = doc(&s).clone();
     for ext in ["psd", "kphoto"] {
         let bytes = kition_photo_io::export(&d, &format!("x.{ext}"), &crate::kition_photo_bridge::export_options()).unwrap().bytes;
@@ -254,7 +259,7 @@ fn exhausted_slice_ids_fail_without_mutating_document_or_history() {
     let revision = s.active().unwrap().revision;
 
     for (command, params) in [
-        ("slice.new", json!({"rect": [30, 30, 10, 10]})),
+        ("slice.new", json!({"frame": {"x": 30, "y": 30, "width": 10, "height": 10}})),
         ("slice.divide", json!({"slice": 1, "horizontal": 1, "vertical": 2})),
         ("slice.promote", json!({"number": 1})),
     ] {
@@ -275,9 +280,9 @@ fn rejected_slice_options_change_nothing() {
     assert!(doc(&s).slices.is_empty());
     assert_eq!(s.active().unwrap().history.past_len(), past);
     // A user slice moved off the canvas is rejected without committing the move.
-    let id = s.execute("slice.new", json!({"rect": [0, 0, 10, 10]})).unwrap()["slice"].as_u64().unwrap() as u32;
+    let id = s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap()["slice"].as_u64().unwrap() as u32;
     let past = s.active().unwrap().history.past_len();
-    assert!(s.execute("slice.set", json!({"slice": id, "rect": [500, 500, 10, 10]})).is_err());
+    assert!(s.execute("slice.set", json!({"slice": id, "frame": {"x": 500, "y": 500, "width": 10, "height": 10}})).is_err());
     assert_eq!(doc(&s).slices.get(id).unwrap().rect, Rect::new(0, 0, 10, 10));
     assert_eq!(s.active().unwrap().history.past_len(), past);
 }
@@ -316,7 +321,7 @@ fn slice_options_after_an_explicit_promote_is_its_own_step() {
 fn out_of_range_slice_ids_are_rejected_not_wrapped() {
     // 2^32 + 1 used to wrap to slice 1 and delete it.
     let mut s = session(8);
-    let id = s.execute("slice.new", json!({"rect": [0, 0, 10, 10]})).unwrap()["slice"].as_u64().unwrap();
+    let id = s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap()["slice"].as_u64().unwrap();
     assert_eq!(id, 1);
     let wrapped = (1u64 << 32) + 1;
     assert!(s.execute("slice.delete", json!({"slice": wrapped})).is_err());
@@ -333,7 +338,7 @@ fn divide_refuses_more_parts_than_one_division_makes() {
     // the slice count.
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 1000, "height": 1000})).unwrap();
-    s.execute("slice.new", json!({"rect": [0, 0, 1000, 1000]})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 0, "y": 0, "width": 1000, "height": 1000}})).unwrap();
     let id = doc(&s).slices.list[0].id;
     for (h, v) in [(101, 100), (100, 101), (1000, 1000)] {
         let (before, past) = (doc(&s).slices.clone(), s.active().unwrap().history.past_len());

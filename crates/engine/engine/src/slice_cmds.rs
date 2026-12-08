@@ -132,14 +132,11 @@ pub(crate) fn rect_param(p: &Value) -> Option<Rect> {
         }
         Some(Rect::new(x, y, x.checked_add(w)?, y.checked_add(h)?))
     };
-    if let Some(a) = p.get("rect").and_then(Value::as_array).filter(|a| a.len() == 4) {
-        let v: Vec<i32> = a.iter().filter_map(f).collect();
-        if v.len() == 4 {
-            return rect(v[0], v[1], v[2], v[3]);
-        }
+    let frame = p.get("frame")?;
+    if frame.as_object().is_none_or(|o| o.len() != 4) {
         return None;
     }
-    rect(f(p.get("x")?)?, f(p.get("y")?)?, f(p.get("width")?)?, f(p.get("height")?)?)
+    rect(f(frame.get("x")?)?, f(frame.get("y")?)?, f(frame.get("width")?)?, f(frame.get("height")?)?)
 }
 
 /// Slice Options fields present in `p` applied to `sl`.
@@ -241,7 +238,7 @@ pub fn resolved_json(doc: &Document, r: &ResolvedSlice) -> Value {
         "id": r.id,
         "origin": r.origin.id(),
         "name": r.name,
-        "rect": [r.rect.x0, r.rect.y0, r.rect.width(), r.rect.height()],
+        "frame": kition_photo_doc::slices::rect_frame::json(&r.rect),
         "kind": r.kind.id(),
         "layer": s.and_then(|s| s.layer).map(|l| l.0),
         "url": s.map_or("", |s| s.url.as_str()),
@@ -258,7 +255,9 @@ pub fn resolved_json(doc: &Document, r: &ResolvedSlice) -> Value {
 fn new_slice(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "slice.new";
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let rect = rect_param(p).ok_or_else(|| bad(cmd, "give \"rect\":[x,y,w,h] (or x, y, width, height)"))?.intersect(&d.doc.bounds());
+    let rect = rect_param(p)
+        .ok_or_else(|| bad(cmd, "give \"frame\": {\"x\", \"y\", \"width\", \"height\"} with a positive width and height"))?
+        .intersect(&d.doc.bounds());
     if rect.is_empty() {
         return Err(bad(cmd, "the slice is outside the canvas"));
     }
@@ -310,7 +309,7 @@ fn from_guides(s: &mut Session) -> Result<Value> {
 
 fn set_slice(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "slice.set";
-    if ["rect", "x", "y", "width", "height"].iter().any(|key| p.get(key).is_some()) && rect_param(p).is_none() {
+    if p.get("frame").is_some() && rect_param(p).is_none() {
         return Err(bad(cmd, "give a finite rectangle with positive dimensions and representable corners"));
     }
     let t = find(s, p, cmd)?;
@@ -472,7 +471,7 @@ fn layer_based(s: &mut Session, p: &Value) -> Result<Value> {
         });
         Ok(id)
     })?;
-    Ok(json!({"slice": id, "rect": [rect.x0, rect.y0, rect.width(), rect.height()]}))
+    Ok(json!({"slice": id, "frame": kition_photo_doc::slices::rect_frame::json(&rect)}))
 }
 
 fn lock(s: &mut Session, p: &Value) -> Result<Value> {
@@ -501,7 +500,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "slice.new",
             "Slice Tool",
             &[],
-            r##"{"rect":[x,y,w,h]? | "x":px? (with y, width, height instead of rect),"y":px?,"width":px?,"height":px?,"name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]?} → {slice, number}"##,
+            r##"{"frame":{"x":px,"y":px,"width":px,"height":px},"name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]?} → {slice, number}"##,
             unlocked,
             new_slice
         ),
@@ -517,7 +516,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "slice.set",
             "Slice Options…",
             &[],
-            r##"{"slice":id | "number":n (an auto slice is promoted), "name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]? (layer slices),"rect":[x,y,w,h]? (move/resize; a layer slice becomes a user slice)} → the slice"##,
+            r##"{"slice":id | "number":n (an auto slice is promoted), "name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]? (layer slices),"frame":{"x":px,"y":px,"width":px,"height":px}? (move/resize; a layer slice becomes a user slice)} → the slice"##,
             unlocked,
             set_slice
         ),
@@ -536,7 +535,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "List Slices",
             menu: &[],
             shortcut: None,
-            params: "{} → {slices:[{number,id,origin:auto|layer|user,name,rect:[x,y,w,h],kind,layer,url,alt,…}], locked}",
+            params: "{} → {slices:[{number,id,origin:auto|layer|user,name,frame:{x,y,width,height},kind,layer,url,alt,…}], locked}",
             enabled: has_doc,
             journal: false,
             run: |s, _| list(s),
@@ -545,7 +544,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.newLayerBasedSlice",
             "New Layer Based Slice",
             &["Layer"],
-            r##"{"layer":id?,"name":str?,"url":str?,"alt":str?} (follows the layer's bounds with effects) → {slice, rect}"##,
+            r##"{"layer":id?,"name":str?,"url":str?,"alt":str?} (follows the layer's bounds with effects) → {slice, frame}"##,
             has_layer_for_slice,
             layer_based
         ),

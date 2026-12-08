@@ -609,6 +609,15 @@
       },
       "description": "A rectangle in pixels of the image, from (x0, y0) to (x1, y1), the far edges outside it."
     },
+    "Frame": {
+      "members": {
+        "x": { "kind": "number", "unit": "px" },
+        "y": { "kind": "number", "unit": "px" },
+        "width": { "kind": "number", "unit": "px" },
+        "height": { "kind": "number", "unit": "px" }
+      },
+      "description": "A box in pixels of the image: its top-left corner and its size."
+    },
     "CurvePoint": {
       "members": { "input": {"kind": "number", "unit": "ratio"}, "output": {"kind": "number", "unit": "ratio"} },
       "description": "A point of a curve, both values fractions."
@@ -1382,17 +1391,9 @@
     "LiveShape": {
       "tag": "kind",
       "variants": {
-        "rect": {
+        "rectangle": {
           "members": {
-            "rect": {
-              "tuple": [
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" }
-              ],
-              "description": "`[x, y, width, height]`."
-            },
+            "frame": { "type": "Frame" },
             "radii": {
               "tuple": [
                 { "kind": "number", "unit": "px" },
@@ -1406,28 +1407,12 @@
         },
         "ellipse": {
           "members": {
-            "rect": {
-              "tuple": [
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" }
-              ],
-              "description": "`[x, y, width, height]`."
-            }
+            "frame": { "type": "Frame" }
           }
         },
         "polygon": {
           "members": {
-            "rect": {
-              "tuple": [
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" }
-              ],
-              "description": "`[x, y, width, height]`."
-            },
+            "frame": { "type": "Frame" },
             "sides": { "kind": "integer" },
             "starRatio": { "kind": "number", "unit": "ratio", "description": "The inner radius over the outer; 1 for a polygon." }
           }
@@ -1442,7 +1427,7 @@
               "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
               "description": "`[x, y]` in pixels of the image."
             },
-            "weight": { "kind": "number", "unit": "px" }
+            "strokeWidth": { "kind": "number", "unit": "px", "description": "The line's thickness." }
           }
         }
       },
@@ -1541,7 +1526,7 @@
         "origin": { "values": ["auto", "layer", "user"] },
         "layer": { "kind": "integer", "description": "The layer a layer slice follows, by its number.", "optional": true },
         "name": { "kind": "string" },
-        "rect": { "type": "Rect" },
+        "frame": { "type": "Frame" },
         "kind": { "values": ["image", "noImage", "table"] },
         "url": { "kind": "string" },
         "target": { "kind": "string" },

@@ -44,7 +44,7 @@ fn keys_of_once_unreadable_entries_are_parameters() {
         ("brush.presets.move", &["folder", "before", "index"]),
         ("file.export.saveForWebLegacy", &["width", "height", "scale", "resample"]),
         ("edit.checkSpelling", &["start", "end", "word", "replace"]),
-        ("slice.new", &["rect", "x", "y", "width", "height", "name", "kind", "horizontalAlign", "verticalAlign", "outsets"]),
+        ("slice.new", &["frame", "name", "kind", "horizontalAlign", "verticalAlign", "outsets"]),
         ("swatch.export", &["format", "path"]),
         (
             "image.applyImage",

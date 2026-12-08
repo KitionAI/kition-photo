@@ -59,7 +59,7 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
                 "verticalAlign",
                 "background",
                 "outsets",
-                "rect",
+                "frame",
             ] {
                 if p.get(key).is_some() {
                     fields.push(format!("{root}.{key}"));

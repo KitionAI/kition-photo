@@ -18,7 +18,7 @@ fn saved(bytes: &[u8]) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn slice_same_field_matrix() {
     let mut doc = PhotoDocument::create(FILE, 96, 64).unwrap();
-    doc.execute("slice.new", json!({"rect":[8,8,16,16],"name":"Observed"})).unwrap();
+    doc.execute("slice.new", json!({"frame":{"x": 8, "y": 8, "width": 16, "height": 16},"name":"Observed"})).unwrap();
     let bytes = doc.save(Some(FILE)).unwrap();
     let mut wrong = vec![];
     let (mut applied, mut necessary) = (0, 0);

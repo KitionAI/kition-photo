@@ -527,7 +527,7 @@ fn guide_layouts() {
     assert_eq!(s.execute("view.clearCanvasGuides", json!({})).unwrap()["cleared"], 4);
     assert!(doc(&s).guides.vertical.is_empty());
     assert!(!s.is_enabled("view.newGuidesFromShape"));
-    s.execute("shape.add", json!({"kind": "rect", "rect": [10, 10, 40, 20]})).unwrap();
+    s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 40, "height": 20}})).unwrap();
     s.execute("view.newGuidesFromShape", json!({})).unwrap();
     let g = &doc(&s).guides;
     assert_eq!(g.vertical.iter().map(|g| g.position).collect::<Vec<_>>(), vec![10.0, 30.0, 50.0]);

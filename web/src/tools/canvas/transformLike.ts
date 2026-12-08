@@ -11,7 +11,7 @@ export { moveTool } from './move'
 export function sliceTool(env: PhotoToolEnv): KitTool {
   return rectDrag('Slice', 'crosshair', (area) => {
     if (area.width < 1 || area.height < 1) return false
-    void env.run('slice.new', { rect: [area.x, area.y, area.width, area.height] }, NO_REPAINT)
+    void env.run('slice.new', { frame: { x: area.x, y: area.y, width: area.width, height: area.height } }, NO_REPAINT)
   })
 }
 

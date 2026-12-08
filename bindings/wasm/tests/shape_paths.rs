@@ -25,10 +25,14 @@ fn pixel(image: &PhotoDocument, x: u32, y: u32) -> [u8; 4] {
 fn add_to_takes_the_object_form() {
     for (add_to, op) in [(json!({ "op": "subtract" }), None), (Value::Null, Some("subtract"))] {
         let mut image = PhotoDocument::create("shapes.psd", 64, 64).unwrap();
-        let made = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [0, 0, 40, 40], "fill": {"rgb": "#ff0000"} }));
+        let made = run(
+            &mut image,
+            "shape.add",
+            json!({ "kind": "rectangle", "frame": {"x": 0, "y": 0, "width": 40, "height": 40}, "fill": {"rgb": "#ff0000"} }),
+        );
         let id = made["layer"].clone();
         let layers = layer_count(&image);
-        let mut params = json!({ "kind": "rect", "rect": [10, 10, 10, 10] });
+        let mut params = json!({ "kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 10, "height": 10} });
         if let Some(op) = op {
             params["addTo"] = id.clone();
             params["op"] = json!(op);
@@ -74,10 +78,18 @@ fn even_odd_cuts_holes() {
 #[test]
 fn bounds_are_the_drawn_pixels() {
     let mut image = PhotoDocument::create("bounds.psd", 64, 64).unwrap();
-    let made = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [4, 6, 20, 10], "fill": {"rgb": "#000000"} }));
+    let made = run(
+        &mut image,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": 4, "y": 6, "width": 20, "height": 10}, "fill": {"rgb": "#000000"} }),
+    );
     assert_eq!(made["bounds"], json!([4, 6, 20, 10]), "{made}");
     // Subtracting the right half leaves the left half.
-    let cut = run(&mut image, "shape.add", json!({ "kind": "rect", "rect": [14, 0, 40, 40], "addTo": { "layer": made["layer"], "op": "subtract" } }));
+    let cut = run(
+        &mut image,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": 14, "y": 0, "width": 40, "height": 40}, "addTo": { "layer": made["layer"], "op": "subtract" } }),
+    );
     assert_eq!(cut["bounds"], json!([4, 6, 10, 10]), "{cut}");
     let inspect = image.inspect().unwrap();
     assert_eq!(inspect["layers"][0]["bounds"], json!([4, 6, 10, 10]));

@@ -56,7 +56,11 @@ fn every_kind() -> Session {
     run(&mut s, "layer.newAdjustmentLayer.levels", json!({"gamma": 1.6, "inBlack": 20, "outWhite": 230}));
     run(&mut s, "layer.newFillLayer.solidColor", json!({"color": {"rgb": "#204060"}}));
     run(&mut s, "text.add", json!({"text": "Title", "x": 4, "y": 30, "fontSize": 14, "color": {"rgb": "#aa2200"}, "name": "Title"}));
-    run(&mut s, "shape.add", json!({"kind": "ellipse", "rect": [4, 4, 30, 20], "fill": {"rgb": "#ff0000"}, "name": "Shape"}));
+    run(
+        &mut s,
+        "shape.add",
+        json!({"kind": "ellipse", "frame": {"x": 4, "y": 4, "width": 30, "height": 20}, "fill": {"rgb": "#ff0000"}, "name": "Shape"}),
+    );
     run(&mut s, "layer.new.layer", json!({"name": "Art"}));
     run(&mut s, "paint.stroke", json!({"points": [[20, 20, 1], [30, 25, 1]], "size": 5, "color": {"rgb": "#0000ff"}}));
     let art = id_of(&s, "Art");

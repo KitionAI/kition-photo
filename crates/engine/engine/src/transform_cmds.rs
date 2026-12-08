@@ -542,7 +542,8 @@ mod tests {
     fn shapes_move_and_transform_as_vectors() {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 200, "height": 200})).unwrap();
-        s.execute("shape.add", json!({"kind": "rect", "rect": [10, 10, 40, 20], "fill": {"rgb": "#ff0000"}})).unwrap();
+        s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 40, "height": 20}, "fill": {"rgb": "#ff0000"}}))
+            .unwrap();
         s.execute("layer.translate", json!({"dx": 30, "dy": 5})).unwrap();
         assert_eq!(active_bounds(&s), Rect::new(40, 15, 80, 35));
         s.execute("edit.transform", json!({"matrix": [2, 0, 0, 2, -40, -15]})).unwrap();

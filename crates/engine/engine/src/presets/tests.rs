@@ -449,7 +449,12 @@ fn shape_path_language_parses() {
 #[test]
 fn shapes_place_as_shape_layers() {
     let mut s = session(8);
-    let r = s.execute("shape.presets.place", json!({"preset": "Heart", "rect": [10, 10, 40, 20], "fill": {"rgb": "#ff0000"}})).unwrap();
+    let r = s
+        .execute(
+            "shape.presets.place",
+            json!({"preset": "Heart", "frame": {"x": 10, "y": 10, "width": 40, "height": 20}, "fill": {"rgb": "#ff0000"}}),
+        )
+        .unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     let l = s.active().unwrap().doc.layer(id).unwrap().clone();
     assert_eq!(l.name, "Heart");
@@ -460,14 +465,19 @@ fn shapes_place_as_shape_layers() {
     // The heart's box is 100 × 92: 20 px tall → 21.7 px wide, centred on x = 30.
     assert!(((x1 - x0) - 20.0 * 100.0 / 92.0).abs() < 0.05 && ((x0 + x1) / 2.0 - 30.0).abs() < 0.01, "{x0} {x1}");
     // Free (dragged without ⇧) fills the rect; negative drags flip.
-    let r = s.execute("shape.presets.place", json!({"preset": "Arrow Right", "rect": [50, 40, -40, -20], "keepAspect": false})).unwrap();
+    let r = s
+        .execute(
+            "shape.presets.place",
+            json!({"preset": "Arrow Right", "frame": {"x": 50, "y": 40, "width": -40, "height": -20}, "keepAspect": false}),
+        )
+        .unwrap();
     let l = s.active().unwrap().doc.layer(LayerId(r["layer"].as_u64().unwrap())).unwrap().clone();
     let LayerContent::Shape(sh) = &l.content else { panic!() };
     assert_eq!(sh.path.control_bounds().unwrap(), (10.0, 20.0, 50.0, 40.0));
     // Default placement: centred, half the short side.
     s.execute("shape.presets.place", json!({"preset": "Ring"})).unwrap();
     assert!(s.execute("shape.presets.place", json!({"preset": "Unicorn"})).is_err());
-    assert!(s.execute("shape.presets.place", json!({"preset": "Heart", "rect": [0, 0, 0, 5]})).is_err());
+    assert!(s.execute("shape.presets.place", json!({"preset": "Heart", "frame": {"x": 0, "y": 0, "width": 0, "height": 5}})).is_err());
     // Undo removes the layer.
     let n = s.active().unwrap().doc.layers.len();
     s.execute("edit.undo", json!({})).unwrap();
@@ -477,7 +487,7 @@ fn shapes_place_as_shape_layers() {
 #[test]
 fn custom_shapes_join_the_shapes_panel() {
     let mut s = session(8);
-    s.execute("shape.add", json!({"kind": "star", "rect": [0, 0, 30, 30]})).unwrap();
+    s.execute("shape.add", json!({"kind": "star", "frame": {"x": 0, "y": 0, "width": 30, "height": 30}})).unwrap();
     s.execute("edit.defineCustomShape", json!({"name": "My Star"})).unwrap();
     let v = s.execute("shape.presets.list", json!({})).unwrap();
     let last = v["groups"].as_array().unwrap().last().unwrap().clone();

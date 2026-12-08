@@ -18,8 +18,8 @@ fn bounds_of(image: &PhotoDocument, layer: &Value) -> Value {
 
 fn shape(kind: &str, colour: &str) -> (PhotoDocument, Value, Value) {
     let mut image = PhotoDocument::create("shapes.psd", 1400, 1000).unwrap();
-    let mut params = json!({ "kind": kind, "rect": [200, 300, 600, 600], "fill": {"rgb": colour} });
-    if kind == "roundedRect" {
+    let mut params = json!({ "kind": kind, "frame": {"x": 200, "y": 300, "width": 600, "height": 600}, "fill": {"rgb": colour} });
+    if kind == "roundedRectangle" {
         params["radii"] = json!(40);
     }
     let made = run(&mut image, "shape.add", params);
@@ -29,16 +29,16 @@ fn shape(kind: &str, colour: &str) -> (PhotoDocument, Value, Value) {
 
 #[test]
 fn shape_bounds_are_the_shape() {
-    for kind in ["ellipse", "rect", "roundedRect"] {
+    for kind in ["ellipse", "rectangle", "roundedRectangle"] {
         for colour in ["#e2466b", "#000000"] {
             let (image, layer, made) = shape(kind, colour);
             assert_eq!(made["bounds"], json!([200, 300, 600, 600]), "{kind} {colour}: {made}");
             assert_eq!(bounds_of(&image, &layer), json!([200, 300, 600, 600]), "{kind} {colour}");
         }
         // A subtracted circle sticking out on either side cuts, but adds no width.
-        for rect in [json!([740, 500, 80, 80]), json!([180, 500, 80, 80])] {
+        for rect in [json!({"x": 740, "y": 500, "width": 80, "height": 80}), json!({"x": 180, "y": 500, "width": 80, "height": 80})] {
             let (mut image, layer, _) = shape(kind, "#e2466b");
-            let cut = run(&mut image, "shape.add", json!({ "kind": "ellipse", "rect": rect, "addTo": layer, "op": "subtract" }));
+            let cut = run(&mut image, "shape.add", json!({ "kind": "ellipse", "frame": rect, "addTo": layer, "op": "subtract" }));
             assert_eq!(cut["bounds"], json!([200, 300, 600, 600]), "{kind} less {rect}: {}", cut["bounds"]);
             assert_eq!(bounds_of(&image, &layer), json!([200, 300, 600, 600]), "{kind} less {rect}");
         }
