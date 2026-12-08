@@ -50,7 +50,7 @@ const SAMPLES: &[(&str, &str)] = &[
     ("image.adjustments.exposure", r#"{"exposure": 1}"#),
     ("image.adjustments.vibrance", r#"{"vibrance": 0.6, "saturation": 0.3}"#),
     ("image.adjustments.colorBalance", r#"{"midtones": [40, 0, -40]}"#),
-    ("image.adjustments.channelMixer", r#"{"red": [50, 50, 0, 0]}"#),
+    ("image.adjustments.channelMixer", r#"{"red": [0.5, 0.5, 0, 0]}"#),
     ("image.adjustments.posterize", r#"{"levels": 3}"#),
     ("image.adjustments.selectiveColor", r#"{"colors": "reds", "cyan": 0.5, "method": "absolute"}"#),
     ("gradient.apply", r#"{"x0": 0, "y0": 0, "x1": 60, "y1": 40}"#),

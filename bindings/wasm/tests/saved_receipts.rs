@@ -187,7 +187,7 @@ fn command_schemas_expose_numeric_limits() {
     let doc = PhotoDocument::create("art.kphoto", 32, 24).unwrap();
     for (id, field, min, max) in [
         ("file.new", "resolution", json!(1), json!(30000)),
-        ("layer.vectorMask.edit", "density", json!(0), json!(100)),
+        ("layer.vectorMask.edit", "density", json!(0), json!(1)),
         ("layer.vectorMask.edit", "feather", json!(0), Value::Null),
         ("layer.layerStyle.dropShadow", "opacity", json!(0), json!(1)),
         ("layer.layerStyle.dropShadow", "spread", json!(0), json!(1)),

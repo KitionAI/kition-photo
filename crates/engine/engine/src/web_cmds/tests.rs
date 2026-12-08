@@ -357,7 +357,7 @@ fn image_assets_are_generated_now_and_on_save() {
 
 #[test]
 fn web_settings_from_params() {
-    let st = WebSettings::from_params(&json!({"preset": "GIF 32 No Dither", "matte": "none", "webSnap": 50}), "x").unwrap();
+    let st = WebSettings::from_params(&json!({"preset": "GIF 32 No Dither", "matte": "none", "webSnap": 0.5}), "x").unwrap();
     assert_eq!((st.format, st.colors, st.dither, st.matte), (WebFormat::Gif, 32, Dither::None, None));
     assert!((st.web_snap - 0.5).abs() < 1e-6);
     assert!(WebSettings::from_params(&json!({"preset": "Nope"}), "x").is_err());

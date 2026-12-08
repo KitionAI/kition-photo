@@ -170,11 +170,7 @@ pub fn from_params(kind: &str, p: &Value, base: Option<&Adjustment>, mode: Color
                 Some(_) => return Err(bad(&cmd, "`filter` must be a preset id")),
             };
             let color = r.color("color", preset.unwrap_or(c0))?;
-            Adjustment::PhotoFilter {
-                color,
-                density: r.num("density", d0 * 100.0, 0.0, 100.0)? / 100.0,
-                preserve_luminosity: r.boolean("preserveLuminosity", p0)?,
-            }
+            Adjustment::PhotoFilter { color, density: r.num("density", d0, 0.0, 1.0)?, preserve_luminosity: r.boolean("preserveLuminosity", p0)? }
         }
         "channelMixer" => {
             let (mut matrix, mono0) = match base {
@@ -263,10 +259,10 @@ pub fn to_params(adj: &Adjustment) -> Value {
             v
         }
         Adjustment::PhotoFilter { color, density, preserve_luminosity } => {
-            json!({"color": hex(*color), "density": (density * 1000.0).round() / 10.0, "preserveLuminosity": preserve_luminosity})
+            json!({"color": hex(*color), "density": short(*density), "preserveLuminosity": preserve_luminosity})
         }
         Adjustment::ChannelMixer { matrix, monochrome } => {
-            let row = |r: &[f32; 4]| json!(r.map(|x| (x * 1000.0).round() / 10.0));
+            let row = |r: &[f32; 4]| json!(r.map(short));
             let mut v = json!({"red": row(&matrix[0]), "green": row(&matrix[1]), "blue": row(&matrix[2]), "monochrome": monochrome});
             if *monochrome {
                 v["gray"] = row(&matrix[0]);
@@ -370,7 +366,7 @@ fn merge(mut a: Value, b: Value) -> Value {
 }
 
 fn mixer_row(v: &[f32]) -> [f32; 4] {
-    std::array::from_fn(|i| v.get(i).copied().unwrap_or(0.0).clamp(-200.0, 200.0) / 100.0)
+    std::array::from_fn(|i| v.get(i).copied().unwrap_or(0.0).clamp(-2.0, 2.0))
 }
 
 fn hue_saturation(r: &Reader<'_>, base: Option<&Adjustment>) -> Result<Adjustment> {
@@ -837,8 +833,8 @@ mod tests {
             "curves" => json!({"points": [[0, 0], [128, 150], [255, 255]], "blue": [[0, 20], [255, 235]]}),
             "colorBalance" => json!({"shadows": [10, -5, 0], "midtones": [0, 20, -30], "highlights": [5, 5, 5], "preserveLuminosity": false}),
             "blackWhite" => json!({"reds": 1.2, "blues": -0.4, "tint": true, "tintColor": {"rgb": "#d0a070"}}),
-            "photoFilter" => json!({"color": {"rgb": "#3366cc"}, "density": 40, "preserveLuminosity": false}),
-            "channelMixer" => json!({"red": [80, 30, -10, 5], "blue": [0, 10, 90, 0]}),
+            "photoFilter" => json!({"color": {"rgb": "#3366cc"}, "density": 0.4, "preserveLuminosity": false}),
+            "channelMixer" => json!({"red": [0.8, 0.3, -0.1, 0.05], "blue": [0.0, 0.1, 0.9, 0.0]}),
             "gradientMap" => {
                 json!({"stops": [[0, {"rgb": "#000000"}], [0.5, {"rgb": "#ff0000"}], [1, {"rgb": "#ffffff"}]], "reverse": true, "dither": true})
             }
@@ -873,7 +869,7 @@ mod tests {
         assert_eq!(a, Adjustment::ColorBalance { shadows: [0.0; 3], midtones: [50.0, 0.0, -100.0], highlights: [0.0; 3], preserve_luminosity: true });
         let a = from_params("channelMixer", &json!({"monochrome": true}), None, ColorMode::Rgb).unwrap();
         assert!(matches!(a, Adjustment::ChannelMixer { matrix, monochrome: true } if matrix[0] == [0.4, 0.4, 0.2, 0.0]));
-        let a = from_params("photoFilter", &json!({"filter": "cooling80", "density": 60}), None, ColorMode::Rgb).unwrap();
+        let a = from_params("photoFilter", &json!({"filter": "cooling80", "density": 0.6}), None, ColorMode::Rgb).unwrap();
         assert!(matches!(a, Adjustment::PhotoFilter { color, density, .. } if color[2] == 1.0 && (density - 0.6).abs() < 1e-6));
         let a = from_params("blackWhite", &json!({"reds": 1.2, "tint": true}), None, ColorMode::Rgb).unwrap();
         assert!(matches!(a, Adjustment::BlackWhite { weights, tint: Some(_) } if weights[0] == 1.2 && weights[1] == 0.6));

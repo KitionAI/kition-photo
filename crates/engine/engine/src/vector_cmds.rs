@@ -1093,7 +1093,7 @@ fn vector_mask_info(s: &Session, id: LayerId) -> Result<Value> {
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     Ok(match &l.vector_mask {
         Some(v) => {
-            json!({ "layer": id.0, "path": path_json(&v.path), "enabled": v.enabled, "linked": v.linked, "density": v.density * 100.0, "feather": v.feather })
+            json!({ "layer": id.0, "path": path_json(&v.path), "enabled": v.enabled, "linked": v.linked, "density": kition_photo_color::short(v.density), "feather": v.feather })
         }
         None => json!({ "layer": id.0, "vectorMask": null }),
     })
@@ -1150,7 +1150,7 @@ fn vector_mask_edit(s: &mut Session, p: &Value) -> Result<Value> {
             vm.linked = b;
         }
         if let Some(d) = f64p(p, "density") {
-            vm.density = (d / 100.0).clamp(0.0, 1.0) as f32;
+            vm.density = d.clamp(0.0, 1.0) as f32;
         }
         if let Some(f) = f64p(p, "feather") {
             vm.feather = f.max(0.0) as f32;
@@ -1459,7 +1459,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Vector Mask",
             [],
             leak(format!(
-                r##"{{"layer":id?,"path":{{…}}?,"enabled":bool?,"linked":bool?,"density":0..100?,"feather":px?,"invert":true?}}. {PATH_FORM}"##
+                r##"{{"layer":id?,"path":{{…}}?,"enabled":bool?,"linked":bool?,"density":0..1?,"feather":px?,"invert":true?}}. {PATH_FORM}"##
             )),
             has_layer,
             vector_mask_edit

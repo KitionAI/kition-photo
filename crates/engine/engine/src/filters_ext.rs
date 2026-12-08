@@ -152,7 +152,7 @@ pub fn params_for(id: &str, p: &Value) -> Option<FilterParams> {
         },
         "filter.distort.shear" => FilterParams::Shear {
             points: list::<[f32; 2]>(p, "points").unwrap_or_else(|| {
-                let a = f(p, "amount", 0.0).clamp(-100.0, 100.0) / 100.0;
+                let a = f(p, "amount", 0.0).clamp(-1.0, 1.0);
                 vec![[0.0, 0.0], [0.5, a], [1.0, 0.0]]
             }),
             undefined: undefined(p, "wrap"),
@@ -596,7 +596,12 @@ pub fn specs() -> Vec<CommandSpec> {
             ["Filter", "Distort"],
             r##"{"horizontal":-999..999=10,"vertical":-999..999=10,"fit":"stretch|tile","undefinedAreas":"repeat|wrap","mapDocument":doc,"mapPath":text,"mapLayer":json}"##
         ),
-        cmd!("filter.distort.shear", "Shear…", ["Filter", "Distort"], r##"{"amount":-100..100=0,"undefinedAreas":"wrap|repeat","points":json}"##),
+        cmd!(
+            "filter.distort.shear",
+            "Shear…",
+            ["Filter", "Distort"],
+            r##"{"amount":-1..1=0,"undefinedAreas":"wrap|repeat|transparent","points":json}"##
+        ),
         cmd!(
             "filter.distort.zigZag",
             "ZigZag…",

@@ -168,16 +168,16 @@ fn describe(id: &str) -> &'static str {
             "Black & White on the active pixel layer (inside the selection), destructively: converts to grayscale, setting how light each color range becomes (`reds` … `magentas`, ratios −2–3, 1 is 100 %); optional `tint`; more control than desaturate. Use layer.newAdjustmentLayer.blackWhite to keep it editable."
         }
         "layer.newAdjustmentLayer.photoFilter" => {
-            "Adds an editable Photo Filter adjustment layer above the active layer, which tints like a lens filter (`filter` preset or `color`) at `density` %; warming or cooling; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
+            "Adds an editable Photo Filter adjustment layer above the active layer, which tints like a lens filter (`filter` preset or `color`) at `density` (a ratio, 1 is 100%); warming or cooling; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
         }
         "image.adjustments.photoFilter" => {
-            "Photo Filter on the active pixel layer (inside the selection), destructively: tints like a lens filter (`filter` preset or `color`) at `density` %; warming or cooling. Use layer.newAdjustmentLayer.photoFilter to keep it editable."
+            "Photo Filter on the active pixel layer (inside the selection), destructively: tints like a lens filter (`filter` preset or `color`) at `density` (a ratio, 1 is 100%); warming or cooling. Use layer.newAdjustmentLayer.photoFilter to keep it editable."
         }
         "layer.newAdjustmentLayer.channelMixer" => {
-            "Adds an editable Channel Mixer adjustment layer above the active layer, which rebuilds each output channel from percentages of red, green and blue plus a constant (−200–200); `monochrome` mixes one gray channel; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
+            "Adds an editable Channel Mixer adjustment layer above the active layer, which rebuilds each output channel from shares of red, green and blue plus a constant (ratios, −2 to 2, 1 is 100%); `monochrome` mixes one gray channel; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
         }
         "image.adjustments.channelMixer" => {
-            "Channel Mixer on the active pixel layer (inside the selection), destructively: rebuilds each output channel from percentages of red, green and blue plus a constant (−200–200); `monochrome` mixes one gray channel. Use layer.newAdjustmentLayer.channelMixer to keep it editable."
+            "Channel Mixer on the active pixel layer (inside the selection), destructively: rebuilds each output channel from shares of red, green and blue plus a constant (ratios, −2 to 2, 1 is 100%); `monochrome` mixes one gray channel. Use layer.newAdjustmentLayer.channelMixer to keep it editable."
         }
         "layer.newAdjustmentLayer.invert" => {
             "Adds an editable Invert adjustment layer above the active layer, which turns every channel to its negative; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
@@ -291,7 +291,7 @@ fn describe(id: &str) -> &'static str {
             "Sharpens (active pixel layer, inside the selection if any) by boosting edge contrast: `amount` % (1–500), `radius` px of the halo, `threshold` levels below which nothing is sharpened (protects noise and skin)."
         }
         "filter.sharpen.smartSharpen" => {
-            "Sharpens (active pixel layer, inside the selection if any) with fewer halos than unsharpMask: `amount` % (1–500), `radius` px (0.1–64), and `reduceNoise` % to keep grain from being sharpened."
+            "Sharpens (active pixel layer, inside the selection if any) with fewer halos than unsharpMask: `amount` (a ratio, 0.01–5, 1 is 100%), `radius` px (0.1–64), and `reduceNoise` (a ratio, 0–1) to keep grain from being sharpened."
         }
         "filter.noise.addNoise" => {
             "Adds random grain (active pixel layer, inside the selection if any): `amount` % (0.1–400), `distribution` uniform or gaussian, `monochromatic` for gray grain; `seed` repeats the same pattern."

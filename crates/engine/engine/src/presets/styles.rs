@@ -51,7 +51,7 @@ impl StylePreset {
             "name": self.name,
             "effects": self.effects.iter().map(|e| e.label()).collect::<Vec<_>>(),
             "blend": self.blend.map(|b| b.label()),
-            "fillOpacity": self.fill_opacity.map(|f| (f * 100.0).round()),
+            "fillOpacity": self.fill_opacity.map(kition_photo_color::short),
         })
     }
 }
@@ -264,11 +264,7 @@ fn new_preset(s: &mut Session, p: &Value) -> Result<Value> {
             }
         },
         blend: p.get("blend").and_then(Value::as_str).and_then(crate::commands::blend_from_str).or_else(|| with_blend.then_some(l.blend)),
-        fill_opacity: p
-            .get("fillOpacity")
-            .and_then(Value::as_f64)
-            .map(|v| (v / 100.0).clamp(0.0, 1.0) as f32)
-            .or_else(|| with_blend.then_some(l.fill_opacity)),
+        fill_opacity: p.get("fillOpacity").and_then(Value::as_f64).map(|v| v.clamp(0.0, 1.0) as f32).or_else(|| with_blend.then_some(l.fill_opacity)),
     };
     let gi = group_index(&mut s.presets.styles, str_param(p, "group"));
     let out = json!({"name": style.name, "group": s.presets.styles[gi].name, "effects": style.effects.len()});
@@ -369,7 +365,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Style…",
             menu: &[],
             shortcut: None,
-            params: r##"{"name":str="Style","group":name?,"layer":id?,"includeEffects":bool=true,"includeBlending":bool=true,"effects":[[kind, params]]? (explicit list, e.g. the Layer Style dialog's pending state; overrides includeEffects),"blend":str?,"fillOpacity":0..100? (override the layer's blending options)}"##,
+            params: r##"{"name":str="Style","group":name?,"layer":id?,"includeEffects":bool=true,"includeBlending":bool=true,"effects":[[kind, params]]? (explicit list, e.g. the Layer Style dialog's pending state; overrides includeEffects),"blend":str?,"fillOpacity":0..1? (override the layer's blending options)}"##,
             enabled: has_layer,
             run: new_preset,
             journal: true,

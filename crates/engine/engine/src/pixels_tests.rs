@@ -45,8 +45,8 @@ fn tiled_adjustment_matches_one_pass_over_the_content() {
         ("threshold", json!({"level": 120})),
         ("colorBalance", json!({"midtones": [20, -10, 5]})),
         ("blackWhite", json!({"tint": true})),
-        ("photoFilter", json!({"density": 50})),
-        ("channelMixer", json!({"red": [80, 30, -10, 5]})),
+        ("photoFilter", json!({"density": 0.5})),
+        ("channelMixer", json!({"red": [0.8, 0.3, -0.1, 0.05]})),
         ("vibrance", json!({"vibrance": 0.4})),
         ("selectiveColor", json!({"reds": [0.1, -0.2, 0.3, 0.05]})),
         // Dithered kinds vary by position, so they show a tile's pixels kept their coordinates.

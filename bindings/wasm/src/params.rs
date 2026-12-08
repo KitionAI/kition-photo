@@ -133,8 +133,8 @@ fn numeric_limits(id: &str, schema: &mut Map<String, Value>) {
             bound("height", 1.0, Some(300_000.0));
             bound("resolution", 1.0, Some(10_000.0));
         }
-        "layer.vectorMask.edit" | "layer.layerMask.density" => {
-            bound("density", 0.0, Some(100.0));
+        "layer.vectorMask.edit" => {
+            bound("density", 0.0, Some(1.0));
             bound("feather", 0.0, None);
         }
         "layer.layerMask.feather" => bound("feather", 0.0, None),
@@ -193,6 +193,8 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("edit.stroke", &["opacity"]),
     ("layer.layerStyle.blendingOptions", &["opacity", "fillOpacity"]),
     ("layer.setProps", &["opacity", "fillOpacity", "maskDensity"]),
+    ("style.presets.new", &["fillOpacity"]),
+    ("layer.vectorMask.edit", &["density"]),
     ("path.fill", &["opacity"]),
     ("path.stroke", &["opacity"]),
     ("paint.magicEraser", &["opacity"]),
@@ -227,13 +229,14 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("cloneSource.overlay", &["opacity"]),
     ("file.placeEmbedded", &["scale"]),
     ("file.placeLinked", &["scale"]),
-    ("file.export.saveForWebLegacy", &["scale"]),
+    ("file.export.saveForWebLegacy", &["scale", "ditherAmount", "webSnap"]),
     ("layer.editableFilter.blendingOptions", &["opacity"]),
     ("text.setStyle", &["horizontalScale", "verticalScale", "autoLeading"]),
     ("text.add", &["horizontalScale", "verticalScale", "autoLeading"]),
     ("image.mode.indexedColor", &["amount"]),
     ("filter.sharpen.unsharpMask", &["amount"]),
-    ("filter.sharpen.smartSharpen", &["amount"]),
+    ("filter.sharpen.smartSharpen", &["amount", "reduceNoise"]),
+    ("filter.distort.shear", &["amount"]),
     ("filter.noise.addNoise", &["amount"]),
     ("filter.stylize.emboss", &["amount"]),
     ("filter.distort.pinch", &["amount"]),
@@ -244,6 +247,7 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("file.automate.mergeToHdrPro", &["vibrance", "saturation"]),
     ("adjustment:vibrance", &["vibrance", "saturation"]),
     ("adjustment:hueSaturation", &["saturation", "lightness"]),
+    ("adjustment:photoFilter", &["density"]),
     ("adjustment:blackWhite", &["reds", "yellows", "greens", "cyans", "blues", "magentas"]),
     ("adjustment:selectiveColor", &["cyan", "magenta", "yellow", "black"]),
 ];

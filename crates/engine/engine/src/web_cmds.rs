@@ -153,7 +153,7 @@ impl WebSettings {
             };
         }
         if let Some(a) = p.get("ditherAmount").and_then(Value::as_f64) {
-            st.dither_amount = (a as f32 / 100.0).clamp(0.0, 1.0);
+            st.dither_amount = (a as f32).clamp(0.0, 1.0);
         }
         if let Some(b) = p.get("transparency").and_then(Value::as_bool) {
             st.transparency = b;
@@ -179,7 +179,7 @@ impl WebSettings {
             }
         }
         if let Some(w) = p.get("webSnap").and_then(Value::as_f64) {
-            st.web_snap = (w as f32 / 100.0).clamp(0.0, 1.0);
+            st.web_snap = (w as f32).clamp(0.0, 1.0);
         }
         if let Some(q) = p.get("quality").and_then(Value::as_f64) {
             st.quality = q.clamp(0.0, 100.0).round() as u8;
@@ -230,7 +230,7 @@ impl WebSettings {
             WebMetadata::All => "all",
         };
         let matte = self.matte.map_or(json!("none"), |c| crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0]));
-        json!({"format": format, "palette": palette, "colors": self.colors, "dither": dither, "ditherAmount": (self.dither_amount * 100.0).round(), "transparency": self.transparency, "matte": matte, "interlaced": self.interlaced, "webSnap": (self.web_snap * 100.0).round(), "quality": self.quality, "progressive": self.progressive, "optimized": self.optimized, "embedIcc": self.embed_icc, "metadata": metadata, "convertToSrgb": self.convert_to_srgb})
+        json!({"format": format, "palette": palette, "colors": self.colors, "dither": dither, "ditherAmount": kition_photo_color::short(self.dither_amount), "transparency": self.transparency, "matte": matte, "interlaced": self.interlaced, "webSnap": kition_photo_color::short(self.web_snap), "quality": self.quality, "progressive": self.progressive, "optimized": self.optimized, "embedIcc": self.embed_icc, "metadata": metadata, "convertToSrgb": self.convert_to_srgb})
     }
 }
 
@@ -1162,7 +1162,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save for Web (Legacy)…",
             &["File", "Export"],
             Some("Cmd+Alt+Shift+S"),
-            r##"{"preset":"GIF 128 Dithered|JPEG High|PNG-24|…"?,"format":"gif|png8|png24|jpeg|wbmp"="png24","palette":"perceptual|selective|adaptive|restrictive|exact|systemMac|systemWindows|uniform"="selective","colors":2..256=256,"dither":"none|diffusion|pattern|noise"="diffusion","ditherAmount":0..100=88,"transparency":bool=true,"matte":object|"none"=white,"interlaced":bool=false,"webSnap":0..100=0,"quality":0..100=60,"progressive":bool=false,"optimized":bool=true,"embedIcc":bool=false,"metadata":"none|copyright|copyrightAndContact|all"="copyright","convertToSrgb":bool=true,"width":px? (image size),"height":px? (image size),"scale":ratio? (image size, 1 = 100%),"resample":"bicubic|bilinear|nearest"?,"path":file? (whole image),"dir":folder? (one file per slice in images/),"html":bool=false,"slices":"all|user"="all","numbers":[n]?} → no path/dir: {bytes,width,height,colors} estimate; else {files, html, bytes}"##,
+            r##"{"preset":"GIF 128 Dithered|JPEG High|PNG-24|…"?,"format":"gif|png8|png24|jpeg|wbmp"="png24","palette":"perceptual|selective|adaptive|restrictive|exact|systemMac|systemWindows|uniform"="selective","colors":2..256=256,"dither":"none|diffusion|pattern|noise"="diffusion","ditherAmount":0..1=0.88,"transparency":bool=true,"matte":object|"none"=white,"interlaced":bool=false,"webSnap":0..1=0,"quality":0..100=60,"progressive":bool=false,"optimized":bool=true,"embedIcc":bool=false,"metadata":"none|copyright|copyrightAndContact|all"="copyright","convertToSrgb":bool=true,"width":px? (image size),"height":px? (image size),"scale":ratio? (image size, 1 = 100%),"resample":"bicubic|bilinear|nearest"?,"path":file? (whole image),"dir":folder? (one file per slice in images/),"html":bool=false,"slices":"all|user"="all","numbers":[n]?} → no path/dir: {bytes,width,height,colors} estimate; else {files, html, bytes}"##,
             has_doc,
             save_for_web
         ),

@@ -260,7 +260,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
             />
             <Swatch field="color" label={phrase('Color:').replace(/[:：]\s*$/, '')} value={color} disabled={!byColor} set={set} patch={(value) => ({ color: toEngine(value) })} />
           </Row>
-          {field('density', phrase('Density'), 0, 100, 25, '%')}
+          {ratioField('density', phrase('Density'), 0, 100, 0.25)}
           {check('preserveLuminosity', phrase('Preserve Luminosity'), flag(p.preserveLuminosity, true), (on) => ({ preserveLuminosity: on }))}
         </div>
       )
@@ -269,9 +269,10 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
       const mono = flag(p.monochrome, false)
       const out = mono ? 0 : Math.min(output, 2)
       const key = mono ? 'gray' : (['red', 'green', 'blue'] as const)[out]
-      const identity = mono ? [40, 40, 20, 0] : [0, 1, 2].map((index) => (index === out ? 100 : 0)).concat(0)
-      const row = nums(p[key] ?? (mono ? p.red : undefined), identity)
-      const patch = (index: number) => (value: number) => ({ [key]: row.map((item, at) => (at === index ? value : item)) })
+      const identity = mono ? [0.4, 0.4, 0.2, 0] : [0, 1, 2].map((index) => (index === out ? 1 : 0)).concat(0)
+      // The engine keeps each source as a ratio (1 is 100%); the fields show percent.
+      const row = nums(p[key] ?? (mono ? p.red : undefined), identity).map(shownPercent)
+      const patch = (index: number) => (value: number) => ({ [key]: row.map((item, at) => storedRatio(at === index ? value : item)) })
       const total = row[0] + row[1] + row[2]
       return (
         <div className="photo-props-fields">

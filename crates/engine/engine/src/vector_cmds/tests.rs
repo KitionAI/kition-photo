@@ -474,10 +474,10 @@ fn vector_mask_commands_and_compositing() {
     assert!(kition_photo_compose::flatten(doc(&s)).get(80, 50)[0] < 0.01);
     s.execute("layer.vectorMask.enabled", json!({})).unwrap();
     // Density 50%: the hidden half shows half grey.
-    let r = s.execute("layer.vectorMask.edit", json!({"density": 50})).unwrap();
-    assert_eq!(r["density"], 50.0);
+    let r = s.execute("layer.vectorMask.edit", json!({"density": 0.5})).unwrap();
+    assert_eq!(r["density"], 0.5);
     assert!((kition_photo_compose::flatten(doc(&s)).get(80, 50)[0] - 0.5).abs() < 0.01);
-    s.execute("layer.vectorMask.edit", json!({"density": 100})).unwrap();
+    s.execute("layer.vectorMask.edit", json!({"density": 1})).unwrap();
     // Hide All.
     s.execute("layer.vectorMask.hideAll", json!({})).unwrap();
     assert!(kition_photo_compose::flatten(doc(&s)).get(20, 50)[0] > 0.99);

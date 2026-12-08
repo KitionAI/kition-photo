@@ -63,7 +63,7 @@ const IDS: [&str; 34] = [
 
 fn test_params(id: &str) -> Value {
     match id {
-        "filter.distort.shear" => json!({"amount": 40}),
+        "filter.distort.shear" => json!({"amount": 0.4}),
         "filter.extrude" => json!({}),
         "filter.stylize.extrude" => json!({"size": 6, "depth": 40}),
         "filter.stylize.tiles" => json!({"count": 4, "maxOffset": 30}),

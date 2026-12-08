@@ -2707,7 +2707,7 @@ const ROWS: &[Row] = &[
     // image.adjustments.photoFilter: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.photoFilter",
-        r##"{"filter": "warming85", "density": 25}"##,
+        r##"{"filter": "warming85", "density": 0.25}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -2726,7 +2726,7 @@ const ROWS: &[Row] = &[
     // image.adjustments.channelMixer: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.channelMixer",
-        r##"{"red": [100, 0, 0, 0]}"##,
+        r##"{"red": [1, 0, 0, 0]}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -3431,7 +3431,7 @@ const ROWS: &[Row] = &[
     ),
     // layer.newAdjustmentLayer.photoFilter: layer active-only; editor active,area; reads image.paths,others
     // was held less: $P not held
-    r("layer.newAdjustmentLayer.photoFilter", r##"{"filter": "warming85", "density": 25}"##, "active,area", &[("$P", "clipped,kind", true)]),
+    r("layer.newAdjustmentLayer.photoFilter", r##"{"filter": "warming85", "density": 0.25}"##, "active,area", &[("$P", "clipped,kind", true)]),
     // was held less: $P not held
     r(
         "layer.newAdjustmentLayer.photoFilter",
@@ -3441,7 +3441,7 @@ const ROWS: &[Row] = &[
     ),
     // layer.newAdjustmentLayer.channelMixer: layer active-only; editor active,area; reads image.paths,others
     // was held less: editor:area; $P not held
-    r("layer.newAdjustmentLayer.channelMixer", r##"{"red": [100, 0, 0, 0]}"##, "active,area", &[("$P", "clipped,kind", true)]),
+    r("layer.newAdjustmentLayer.channelMixer", r##"{"red": [1, 0, 0, 0]}"##, "active,area", &[("$P", "clipped,kind", true)]),
     // was held less: editor:area; $P not held
     r(
         "layer.newAdjustmentLayer.channelMixer",
@@ -3590,7 +3590,7 @@ const ROWS: &[Row] = &[
     ),
     // layer.vectorMask.edit: layer id-else-active; editor active; reads T.vmask
     // was held more: $SO: every field held, reads kind,locks,props.extra; $SO: position held
-    r("layer.vectorMask.edit", r##"{"layer": "$SO", "density": 50}"##, "active", &[("$SO", "kind,locks,extra", false)]),
+    r("layer.vectorMask.edit", r##"{"layer": "$SO", "density": 0.5}"##, "active", &[("$SO", "kind,locks,extra", false)]),
     // layer.vectorMask.delete: layer id-else-active; editor active; reads T.vmask
     // was held more: $SO: every field held, reads kind,locks,props.extra; $SO: position held
     r("layer.vectorMask.delete", r##"{"layer": "$SO"}"##, "active", &[("$SO", "kind,locks,extra", false)]),
