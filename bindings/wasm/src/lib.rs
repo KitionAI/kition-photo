@@ -268,7 +268,7 @@ const EXPORT_SCHEMA: &str = r##"{
 "height":{"type":"integer","minimum":1,"maximum":30000,"description":"The height in pixels; alone, the width keeps the aspect ratio. Not with `scale`."},
 "quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg, webp. The quality, 1–100 (default 90); webp takes it only when not `lossless`."},
 "lossless":{"type":"boolean","default":false,"description":"Formats: webp. Lossless instead of `quality`."},
-"background":{"description":"\"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour object ({\"rgb\": \"#RRGGBB\"}) they are flattened onto (jpg's default is white; jpg takes no \"transparent\")."}
+"background":{"oneOf":[{"type":"string","enum":["transparent"]},{"type":"object","additionalProperties":true}],"description":"\"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour object ({\"rgb\": \"#RRGGBB\"}) they are flattened onto (jpg's default is white; jpg takes no \"transparent\")."}
 }"##;
 
 /// The layer `file.export`'s `ids` names: one layer id as `file.inspect` lists it, a number or its

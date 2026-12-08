@@ -106,13 +106,16 @@ fn a_swatch_goes_back_unchanged() {
             .unwrap()
             .iter()
             .flat_map(|group| group["swatches"].as_array().unwrap().clone())
-            .filter(|swatch| swatch["name"] == "Ink")
+            .filter(|swatch| swatch["name"] == "Ink" || swatch["name"] == "Ink 2")
             .collect()
     };
     let read = inks(&mut doc);
     assert_eq!(read.len(), 1, "{read:?}");
     run(&mut doc, "swatch.add", read[0].clone());
-    assert_eq!(inks(&mut doc), [read[0].clone(), read[0].clone()], "the swatch added from what was read reads the same");
+    // Swatch names are unique, so the copy is "Ink 2"; everything else reads the same.
+    let mut copy = read[0].clone();
+    copy["name"] = json!("Ink 2");
+    assert_eq!(inks(&mut doc), [read[0].clone(), copy], "the swatch added from what was read reads the same");
 }
 
 #[test]

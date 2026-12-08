@@ -23,7 +23,7 @@ fn fill_layers_show_their_fill_and_bounds() {
     let mut image = PhotoDocument::create("fills.psd", 64, 48).unwrap();
     let solid = run(&mut image, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#336699"} }))["layer"].clone();
     let shown = layer(&image, &solid);
-    assert_eq!(shown["fillContent"], "#336699", "{shown}");
+    assert_eq!(shown["fillContent"], json!({"rgb": "#336699"}), "{shown}");
     assert_eq!(shown["area"], json!({"x": 0, "y": 0, "width": 64, "height": 48}), "a fill layer covers the canvas: {shown}");
 
     let gradient = run(
@@ -34,7 +34,7 @@ fn fill_layers_show_their_fill_and_bounds() {
         .clone();
     let shown = layer(&image, &gradient);
     let fill = &shown["fillContent"]["gradient"];
-    assert_eq!(fill["stops"], json!([[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#ffffff"}]]), "{shown}");
+    assert_eq!(fill["stops"], json!([[0.0, {"rgb": "#000000"}], [1.0, {"rgb": "#FFFFFF"}]]), "{shown}");
     assert_eq!(fill["style"], "radial", "{shown}");
 
     // Masked by the selection, or by a path as its vector mask: the bounds are the mask's.

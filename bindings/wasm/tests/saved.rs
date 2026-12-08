@@ -132,8 +132,8 @@ fn kind(line: &str) -> String {
 /// told.
 const PSD_KNOWN: &[(&str, &str)] = &[
     (
-        r#"model changed "Layer" ["data.color.c.0","data.color.c.1","data.color.c.2","data.psdKept","extra.psdBlocksKept","text.content"]"#,
-        "a type layer read from PSD: its colors through the text engine's floats, its paragraph length with the closing return and its runs' colors and the font's PostScript name filled in (the marks of its text body, `text.content`), and the TySh block kept verbatim",
+        r#"model changed "Layer" ["data.psdKept","extra.psdBlocksKept","text.content"]"#,
+        "a type layer read from PSD: its paragraph length with the closing return and its runs' colors and the font's PostScript name filled in (the marks of its text body, `text.content`), and the TySh block kept verbatim",
     ),
     (
         r#"model changed "Layer" ["data","extra.psdBlocksKept"]"#,

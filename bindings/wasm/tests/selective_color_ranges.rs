@@ -1,6 +1,6 @@
 //! Selective Color takes every colour range its description lists:
 //! `reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`, `whites`, `neutrals` and `blacks`,
-//! each as [cyan, magenta, yellow, black] in percent, on the adjustment layer and on pixels.
+//! each as [cyan, magenta, yellow, black] as ratios (-1 to 1), on the adjustment layer and on pixels.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use kition_kit::KitDocument;
@@ -12,8 +12,8 @@ const RANGES: [&str; 9] = ["reds", "yellows", "greens", "cyans", "blues", "magen
 fn ranges() -> Value {
     let mut params = json!({ "method": "absolute" });
     for (i, range) in RANGES.iter().enumerate() {
-        let i = i as i64;
-        params[*range] = json!([i, -i, 2 * i, -2 * i]);
+        let i = i as f64 / 100.0;
+        params[*range] = json!([i, -i, 2.0 * i, -2.0 * i]);
     }
     params
 }
@@ -27,7 +27,7 @@ fn the_adjustment_layer_takes_every_range() {
     let layer = inspect["layers"].as_array().unwrap().iter().find(|layer| layer["id"].as_u64() == Some(id)).unwrap();
     let params = &layer["adjustmentParams"];
     for (i, range) in RANGES.iter().enumerate() {
-        let i = i as f64;
+        let i = i as f64 / 100.0;
         assert_eq!(params[*range], json!([i, -i, 2.0 * i, -2.0 * i]), "{range} in {params}");
     }
     assert_eq!(params["method"], "absolute", "{params}");

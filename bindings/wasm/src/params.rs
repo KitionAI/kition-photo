@@ -100,8 +100,6 @@ pub fn declare(commands: &mut [KitCommand]) {
                     key.to_owned(),
                     json!({
                         "type": "array",
-                        "minItems": 3,
-                        "maxItems": 3,
                         "items": { "type": "number", "minimum": -100, "maximum": 100 },
                         "description": "The tone range's [cyan-red, magenta-green, yellow-blue] shifts, each a level amount from -100 (fully toward cyan, magenta or yellow) to 100 (fully toward red, green or blue); not a share.",
                     }),

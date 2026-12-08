@@ -57,7 +57,7 @@ fn schema(id: &str) -> Option<Value> {
             "author": author(),
             "name": text("The author's display name"),
             "created": created(),
-            "color": json!({ "type": "object", "description": "The note icon's colour a PSD shows it with, a colour object such as {\"rgb\": \"#FFFF82\"} (pale yellow by default)" }),
+            "color": json!({ "type": "object", "additionalProperties": true, "description": "The note icon's colour a PSD shows it with, a colour object such as {\"rgb\": \"#FFFF82\"} (pale yellow by default)" }),
         }),
         "comment.reply" => json!({
             "id": thread_id(),
