@@ -1,8 +1,9 @@
 //! What a command reads goes back unchanged: a layer style, a gradient fill, a swatch, a brush tip,
 //! a Hue/Saturation adjustment, a type layer's warp, a solid fill's colour, a channel, a paragraph
-//! style, a shape's frame and stroke, a slice's frame, an artboard's frame and paragraph text's
-//! frame, each read and written back through its command in the shape it was read, read again the
-//! same, and (for what the document holds) saved as the same bytes.
+//! style, a shape's frame and stroke, a slice's frame, an artboard's frame, paragraph text's
+//! frame, Pin Warp's pins and Adaptive Wide Angle's scale, each read and written back through its
+//! command in the shape it was read, read again the same, and (for what the document holds) saved
+//! as the same bytes.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_kit::KitDocument;
@@ -253,4 +254,48 @@ fn paragraph_texts_frame_goes_back_unchanged() {
     run(&mut doc, "text.edit", json!({ "layer": id, "frame": before["frame"] }));
     assert_eq!(run(&mut doc, "text.info", json!({ "layer": id })), before);
     assert!(saved(&doc) == bytes, "the saved file changed");
+}
+
+/// An object layer made from a painted layer, with editable filter `command` added with `params`;
+/// its filters as `inspect` reads them.
+fn filtered_object_layer(doc: &mut PhotoDocument, command: &str, params: Value) -> (Value, Value) {
+    let paint = painted(doc);
+    let id = run(doc, "layer.objectLayers.convertToObjectLayer", json!({ "layer": paint }))["layer"].clone();
+    run(doc, command, with(&params, &[], json!({ "layer": id })));
+    let filters = layer(doc, &id)["editableFilters"].clone();
+    assert_eq!(filters.as_array().map(Vec::len), Some(1), "{filters}");
+    assert_eq!(filters[0]["command"], json!(command), "{filters}");
+    (id, filters)
+}
+
+/// The editable filter's parameters as `inspect` read them, written back with
+/// `layer.editableFilter.setParams`, read again the same and saved as the same bytes.
+fn filter_params_go_back(doc: &mut PhotoDocument, id: &Value, before: &Value) {
+    let bytes = saved(doc);
+    run(doc, "layer.editableFilter.setParams", json!({ "layer": id, "index": 0, "params": before[0]["params"] }));
+    assert_eq!(&layer(doc, id)["editableFilters"], before);
+    assert!(saved(doc) == bytes, "the saved file changed");
+}
+
+#[test]
+fn pin_warps_pins_go_back_unchanged() {
+    let mut doc = new_doc();
+    let pins = json!([
+        { "src": [50, 40], "dst": [56, 44], "rotation": 30 },
+        { "src": [110, 80], "dst": [110, 80], "depth": 1 },
+        { "src": [80, 60], "dst": [82, 58] },
+    ]);
+    let (id, before) = filtered_object_layer(&mut doc, "layer.objectLayers.pinWarp", json!({ "pins": pins, "mode": "rigid" }));
+    let read = &before[0]["params"]["pins"];
+    assert_eq!(read[0]["rotation"].as_f64(), Some(30.0), "{read}");
+    assert!(read.as_array().unwrap().iter().all(|pin| pin.get("rotate").is_none()), "{read}");
+    filter_params_go_back(&mut doc, &id, &before);
+}
+
+#[test]
+fn adaptive_wide_angles_scale_goes_back_unchanged() {
+    let mut doc = new_doc();
+    let (id, before) = filtered_object_layer(&mut doc, "filter.adaptiveWideAngle", json!({ "model": "perspective", "scale": 0.9 }));
+    assert_eq!(before[0]["params"]["scale"].as_f64(), Some(0.9), "{before}");
+    filter_params_go_back(&mut doc, &id, &before);
 }
