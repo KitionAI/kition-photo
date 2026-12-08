@@ -575,7 +575,7 @@ fn smart_scale(s: &mut Session, p: &Value) -> Result<Value> {
                 surf.prune();
                 Ok(())
             })?;
-            Ok(json!({"from": [w, h], "to": [nw, nh], "area": crate::inspect::area_of([dst.x0, dst.y0, nw, nh])}))
+            Ok(json!({"from": [w, h], "to": [nw, nh], "area": crate::inspect::area(dst)}))
         },
     )
 }
