@@ -9,5 +9,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+kition-kdm = { workspace = true }
 kition-photo-cms = { workspace = true }
 serde = { workspace = true }

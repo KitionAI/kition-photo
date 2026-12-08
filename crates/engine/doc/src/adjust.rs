@@ -182,9 +182,11 @@ pub enum Adjustment {
     },
     BlackWhite {
         weights: [f32; 6],
+        #[serde(default, with = "kition_photo_color::rgb3_option")]
         tint: Option<[f32; 3]>,
     },
     PhotoFilter {
+        #[serde(with = "kition_photo_color::rgb3")]
         color: [f32; 3],
         density: f32,
         preserve_luminosity: bool,
@@ -214,6 +216,7 @@ pub enum Adjustment {
         level: f32,
     },
     GradientMap {
+        #[serde(with = "kition_photo_color::rgb3_stops")]
         stops: Vec<(f32, [f32; 3])>,
         reverse: bool,
         /// Ordered dither of ±½ an 8-bit step to hide banding.

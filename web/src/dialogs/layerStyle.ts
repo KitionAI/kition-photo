@@ -154,10 +154,10 @@ export function setEffectGradient(state: StyleState, index: number, stops: reado
   return { ...state, entries: state.entries.map((entry, at) => (at === index ? { ...entry, params: { ...entry.params, stops, opacityStops: opacity, from: stops[0]?.color, to: stops.at(-1)?.color } } : entry)) }
 }
 
-/** A colour as the engine's snapshot keeps one (RGB, 0 to 1). */
+/** A colour as the engine's snapshot keeps one (the shared `kdm.Color`). */
 const snapshotColor = (hex: string) => {
   const value = /^#?([0-9a-f]{6})$/i.exec(hex.trim())?.[1] ?? '000000'
-  return { mode: 'rgb', c: [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255).concat(0), alpha: 1 }
+  return { rgb: `#${value.toUpperCase()}` }
 }
 
 /**

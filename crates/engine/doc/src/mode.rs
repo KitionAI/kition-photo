@@ -40,7 +40,8 @@ impl ColorTable {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DuotoneInk {
     pub name: String,
-    /// Display colour of the solid ink (sRGB 0..=1).
+    /// Display colour of the solid ink (sRGB 0..=1), a `kdm.Color` when stored.
+    #[serde(with = "kition_photo_color::rgb3")]
     pub color: [f32; 3],
     /// Ink density curve, input = gray *density* (0 = paper, 1 = solid), output = ink density.
     pub curve: Vec<CurvePoint>,

@@ -65,7 +65,8 @@ fn every_part() -> Document {
     doc.layers.extend([video, kept, invert, board, shadowed]);
 
     let id = || kition_photo_doc::comments::fresh_object_id().unwrap();
-    let first = Comment { id: id(), author: "Agent".into(), name: None, body: "Check the horizon".into(), created: "2026-12-03T09:00:00Z".into() };
+    let first =
+        Comment { id: id(), author: "Agent".into(), name: None, body: "Check the horizon".into(), created: Some("2026-12-03T09:00:00Z".into()) };
     doc.comments.push(CommentThread::new(id(), ThreadAnchor::on_image([12.0, 30.0]), first));
     doc.layer_comps.push(LayerComp {
         id: 1,
@@ -329,7 +330,7 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
         json!({
             "fontFamily": "Inter",
             "sizePt": 24.0,
-            "color": {"mode": "rgb", "c": [0.0, 0.0, 0.0, 0.0], "alpha": 1.0},
+            "color": {"rgb": "#000000"},
             "transform": {"m": [1.0, 0.0, 0.0, 1.0, 10.0, 20.0]},
             "shape": {"kind": "point"},
             "orientation": "horizontal",
@@ -354,7 +355,7 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
                         "weight": 400,
                         "italic": false,
                         "sizePt": 24.0,
-                        "color": {"mode": "rgb", "c": [0.0, 0.0, 0.0, 0.0], "alpha": 1.0},
+                        "color": {"rgb": "#000000"},
                         "tracking": 0.0,
                         "baselineShiftPt": 0.0,
                         "horizontalScale": 1.0,
@@ -729,8 +730,13 @@ fn every_feature() -> Document {
             Effects { enabled: true, items: vec![Effect::default_drop_shadow()], psd_raw: Some(common::blob(40, 16)), reference: Some((1.0, 1.0)) };
     }
     let id = || kition_photo_doc::comments::fresh_object_id().unwrap();
-    let first =
-        Comment { id: id(), author: "person:ann".into(), name: Some("Ann".into()), body: "Brighter".into(), created: "2026-12-04T10:00:00Z".into() };
+    let first = Comment {
+        id: id(),
+        author: "person:ann".into(),
+        name: Some("Ann".into()),
+        body: "Brighter".into(),
+        created: Some("2026-12-04T10:00:00Z".into()),
+    };
     let mut thread = CommentThread::new(id(), ThreadAnchor { ids: vec!["image".into()], point: [5.0, 6.0], label: Some("Sky".into()) }, first);
     thread.resolved = true;
     thread.popup = [10.0, 10.0, 110.0, 60.0];

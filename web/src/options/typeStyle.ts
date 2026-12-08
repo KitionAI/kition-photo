@@ -7,12 +7,23 @@ import type { ToolOptions } from '../tools/options'
  * way an edit reaches either. Pure, so the flow of values is tested without a browser.
  */
 
+/** A colour as the engine stores, takes and reads it (the shared `kdm.Color`; an image's are these models). */
+export type KdmColor = { rgb?: string; rgbFloat?: number[]; gray?: number; cmyk?: number[]; lab?: number[]; alpha?: number }
+
+/** A `kdm.Color`'s red, green and blue, 0 to 1: `rgb`, `rgbFloat` or a `gray` level; other models read as black. */
+export function colorChannels(color: KdmColor): [number, number, number] {
+  if (color.rgb) return [1, 3, 5].map((at) => parseInt(color.rgb!.slice(at, at + 2), 16) / 255) as [number, number, number]
+  if (color.rgbFloat) return [color.rgbFloat[0] ?? 0, color.rgbFloat[1] ?? 0, color.rgbFloat[2] ?? 0]
+  if (color.gray !== undefined) return [color.gray, color.gray, color.gray]
+  return [0, 0, 0]
+}
+
 /** A run's style as `text.info` reports it: the document's stored form of upstream's `CharStyle` (an unset member is left out). */
 export type RunStyle = {
   fontFamily: string
   fontStyle: string
   sizePt: number
-  color: { c: number[] }
+  color: KdmColor
   tracking?: number
   leadingPt?: number
   baselineShiftPt?: number
@@ -169,7 +180,7 @@ export function typeLayerOf(layer: number, info: TypeInfo | null, hex: (rgb: rea
     verticalScale: tenth((run.verticalScale ?? 1) * 100),
     horizontalScale: tenth((run.horizontalScale ?? 1) * 100),
     baselineShift: run.baselineShiftPt ?? 0,
-    color: hex([0, 1, 2].map((channel) => Math.min(1, Math.max(0, run.color.c[channel] ?? 0)) * 255) as [number, number, number]),
+    color: hex(colorChannels(run.color).map((channel) => Math.min(1, Math.max(0, channel)) * 255) as [number, number, number]),
     fauxBold: run.fauxBold ?? false,
     fauxItalic: run.fauxItalic ?? false,
     caps: capsOf(run.caps),

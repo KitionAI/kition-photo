@@ -75,8 +75,7 @@
                     "members": {
                       "name": { "kind": "string" },
                       "color": {
-                        "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
-                        "description": "The ink's colour, red, green and blue."
+                        "type": "kdm.Color", "description": "The ink's display colour (an RGB colour)."
                       },
                       "curve": { "items": {"type": "CurvePoint"}, "description": "Gray density to ink density." }
                     }
@@ -101,7 +100,7 @@
                   "items": {
                     "members": {
                       "name": { "kind": "string" },
-                      "color": { "type": "Color" },
+                      "color": { "type": "kdm.Color" },
                       "markerSize": { "kind": "integer", "description": "In screen pixels." },
                       "labelSize": { "kind": "integer", "description": "In screen pixels." },
                       "visible": { "kind": "boolean" },
@@ -420,10 +419,10 @@
             "linked": { "kind": "boolean", "description": "A mask: whether it moves with the layer." },
             "density": { "kind": "number", "unit": "ratio", "description": "A mask's density.", "minimum": 0, "maximum": 1 },
             "feather": { "kind": "number", "unit": "px", "description": "A mask's feather.", "minimum": 0 },
-            "color": { "type": "Color", "description": "A channel's overlay colour.", "optional": true },
+            "color": { "type": "kdm.Color", "description": "A channel's overlay colour.", "optional": true },
             "opacity": { "kind": "number", "unit": "ratio", "description": "A channel's overlay opacity.", "minimum": 0, "maximum": 1 },
             "spot": {
-              "members": { "color": {"type": "Color"}, "solidity": {"kind": "number", "unit": "ratio"} },
+              "members": { "color": {"type": "kdm.Color"}, "solidity": {"kind": "number", "unit": "ratio"} },
               "description": "A spot channel's ink.",
               "optional": true
             },
@@ -452,7 +451,7 @@
         },
         "resolved": { "kind": "boolean", "optional": true },
         "comments": { "kind": "list", "of": "Comment" },
-        "color": { "kind": "json", "optional": true, "type": "Color", "description": "The colour of the thread's note in a `.psd`." },
+        "color": { "kind": "json", "optional": true, "type": "kdm.Color", "description": "The colour of the thread's note in a `.psd`." },
         "popup": {
           "kind": "json",
           "optional": true,
@@ -580,22 +579,6 @@
       "description": "A blend mode."
     },
     "ColorMode": { "values": ["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"], "description": "A colour model." },
-    "Color": {
-      "members": {
-        "mode": { "type": "ColorMode", "description": "The colour model the components are in." },
-        "c": {
-          "tuple": [
-            { "kind": "number", "unit": "ratio" },
-            { "kind": "number", "unit": "ratio" },
-            { "kind": "number", "unit": "ratio" },
-            { "kind": "number", "unit": "ratio" }
-          ],
-          "description": "The components in the model's order (red, green, blue; cyan, magenta, yellow, black; L, a, b; gray), each a fraction of its range, unused ones 0."
-        },
-        "alpha": { "kind": "number", "unit": "ratio", "description": "The opacity." }
-      },
-      "description": "A colour in a colour model, its components and alpha as fractions."
-    },
     "Affine": {
       "members": {
         "m": {
@@ -659,7 +642,7 @@
       "description": "A path of Bézier subpaths in pixels of the image."
     },
     "GradientStop": {
-      "members": { "offset": {"kind": "number", "unit": "ratio", "description": "Where along the gradient."}, "color": {"type": "Color"} },
+      "members": { "offset": {"kind": "number", "unit": "ratio", "description": "Where along the gradient."}, "color": {"type": "kdm.Color"} },
       "description": "A colour stop of a gradient."
     },
     "OpacityStop": {
@@ -701,7 +684,7 @@
     "FxPaint": {
       "tag": "kind",
       "variants": {
-        "color": { "type": "Color" },
+        "color": { "type": "kdm.Color" },
         "gradient": { "type": "Gradient" },
         "pattern": { "members": {"name": {"kind": "string"}, "id": {"kind": "string"}, "scale": {"kind": "number", "unit": "ratio"}} }
       },
@@ -710,7 +693,7 @@
     "Shadow": {
       "members": {
         "common": { "type": "FxCommon" },
-        "color": { "type": "Color" },
+        "color": { "type": "kdm.Color" },
         "angle": { "kind": "number", "unit": "deg", "description": "The direction the light comes from, degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
         "useGlobalLight": { "kind": "boolean" },
         "distance": { "kind": "number", "unit": "px" },
@@ -753,9 +736,9 @@
         "useGlobalLight": { "kind": "boolean" },
         "glossContour": { "type": "Contour" },
         "highlight": { "type": "FxCommon" },
-        "highlightColor": { "type": "Color" },
+        "highlightColor": { "type": "kdm.Color" },
         "shadow": { "type": "FxCommon" },
-        "shadowColor": { "type": "Color" },
+        "shadowColor": { "type": "kdm.Color" },
         "contour": {
           "members": { "contour": {"type": "Contour"}, "range": {"kind": "number", "unit": "ratio"}, "antiAlias": {"kind": "boolean"} },
           "description": "The contour that shapes the bevel's height.",
@@ -795,7 +778,7 @@
             "paint": { "type": "FxPaint" }
           }
         },
-        "colorOverlay": { "members": {"common": {"type": "FxCommon"}, "color": {"type": "Color"}} },
+        "colorOverlay": { "members": {"common": {"type": "FxCommon"}, "color": {"type": "kdm.Color"}} },
         "gradientOverlay": { "members": {"common": {"type": "FxCommon"}, "gradient": {"type": "Gradient"}, "dither": {"kind": "boolean"}} },
         "patternOverlay": {
           "members": {
@@ -814,7 +797,7 @@
         "satin": {
           "members": {
             "common": { "type": "FxCommon" },
-            "color": { "type": "Color" },
+            "color": { "type": "kdm.Color" },
             "angle": { "kind": "number", "unit": "deg", "description": "degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
             "distance": { "kind": "number", "unit": "px" },
             "size": { "kind": "number", "unit": "px" },
@@ -830,7 +813,7 @@
     "Fill": {
       "tag": "kind",
       "variants": {
-        "solid": { "type": "Color" },
+        "solid": { "type": "kdm.Color" },
         "gradient": {
           "members": {
             "stops": { "items": {"type": "GradientStop"} },
@@ -982,8 +965,7 @@
               "description": "Reds, yellows, greens, cyans, blues, magentas, in percent."
             },
             "tint": {
-              "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
-              "description": "The tint colour, red, green and blue.",
+              "type": "kdm.Color", "description": "The tint colour (an RGB colour).",
               "optional": true
             }
           }
@@ -991,8 +973,7 @@
         "photoFilter": {
           "members": {
             "color": {
-              "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
-              "description": "The filter colour, red, green and blue."
+              "type": "kdm.Color", "description": "The filter colour (an RGB colour)."
             },
             "density": { "kind": "number", "unit": "ratio" },
             "preserveLuminosity": { "kind": "boolean" }
@@ -1055,8 +1036,7 @@
                 "members": {
                   "offset": { "kind": "number", "unit": "ratio" },
                   "color": {
-                    "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
-                    "description": "Red, green and blue."
+                    "type": "kdm.Color", "description": "An RGB colour."
                   }
                 }
               }
@@ -1236,7 +1216,7 @@
         "rect": { "type": "Rect" },
         "background": {
           "tag": "kind",
-          "variants": { "white": {}, "black": {}, "transparent": {}, "custom": {"type": "Color"} },
+          "variants": { "white": {}, "black": {}, "transparent": {}, "custom": {"type": "kdm.Color"} },
           "description": "The artboard's background: white, black, transparent, or a colour (its members beside `kind`)."
         },
         "preset": { "kind": "string", "description": "The size preset it was made from, if any." }
@@ -1252,7 +1232,7 @@
         "weight": { "kind": "integer", "description": "100 to 900." },
         "italic": { "kind": "boolean" },
         "sizePt": { "kind": "number", "unit": "pt" },
-        "color": { "type": "Color" },
+        "color": { "type": "kdm.Color" },
         "tracking": { "kind": "number", "description": "In 1/1000 em." },
         "leadingPt": { "kind": "number", "unit": "pt", "optional": true },
         "baselineShiftPt": { "kind": "number", "unit": "pt" },
@@ -1289,7 +1269,7 @@
         "weight": { "kind": "integer", "description": "100 to 900.", "optional": true },
         "italic": { "kind": "boolean", "optional": true },
         "sizePt": { "kind": "number", "unit": "pt", "optional": true },
-        "color": { "type": "Color", "optional": true },
+        "color": { "type": "kdm.Color", "optional": true },
         "tracking": { "kind": "number", "description": "In 1/1000 em.", "optional": true },
         "leadingPt": { "oneOf": [{"kind": "number", "unit": "pt"}, {"type": "Auto"}], "optional": true },
         "baselineShiftPt": { "kind": "number", "unit": "pt", "optional": true },
@@ -1362,7 +1342,7 @@
       "members": {
         "fontFamily": { "kind": "string", "description": "The first run's font family." },
         "sizePt": { "kind": "number", "unit": "pt", "description": "The first run's size." },
-        "color": { "type": "Color", "description": "The first run's colour." },
+        "color": { "type": "kdm.Color", "description": "The first run's colour." },
         "transform": { "type": "Affine", "description": "Where the type sits on the image." },
         "shape": { "type": "TextShape" },
         "orientation": { "values": ["horizontal", "vertical"] },

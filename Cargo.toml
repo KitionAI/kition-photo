@@ -42,6 +42,8 @@ kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "6a8f1
 kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "6a8f19cee51da22a9e0c124523ce1367ca6b2262" }
 # The Kition document file (`mimetype`, `meta.json`, `content.json`) every kit writes.
 kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "6a8f19cee51da22a9e0c124523ce1367ca6b2262" }
+# The shared document model: kdm.Color, the one colour every stored, taken and read colour is.
+kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "6a8f19cee51da22a9e0c124523ce1367ca6b2262" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
 kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "6a8f19cee51da22a9e0c124523ce1367ca6b2262" }
 

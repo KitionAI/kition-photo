@@ -112,7 +112,7 @@ test("a gradient overlay's gradient goes in its snapshot; its end colours stay o
   assert.equal('stops' in effect.params, false)
   const gradient = effect.fx.gradient
   assert.equal(gradient.stops.length, 3)
-  assert.deepEqual(gradient.stops[1], [0.5, { mode: 'rgb', c: [0, 1, 0, 0], alpha: 1 }])
+  assert.deepEqual(gradient.stops[1], [0.5, { rgb: '#00FF00' }])
   assert.deepEqual(gradient.opacityStops, [
     [0, 1],
     [1, 0.2],

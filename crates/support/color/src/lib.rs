@@ -138,12 +138,166 @@ pub fn write_sample(bytes: &mut [u8], sample: SampleType, index: usize, v: f32) 
 }
 
 /// A colour value in the document's model with alpha, as normalised floats.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+///
+/// It is stored, taken and read as the shared `kdm.Color` ([`Color::to_kdm`]): an RGB colour on
+/// the 8-bit grid as `{"rgb":"#RRGGBB"}`, any other RGB colour (16 and 32 bits per channel, out of
+/// 0–1) as `{"rgbFloat":[r, g, b]}`, a grey as `{"gray":level}`, CMYK as `{"cmyk":[c, m, y, k]}`, Lab
+/// as `{"lab":[l, a, b]}`, with `alpha` when it is below 1. A colour's model is one of RGB, grey,
+/// CMYK and Lab: an Indexed or Multichannel colour is an RGB one, a Bitmap or Duotone colour a grey
+/// one ([`Color::model`]), and two colours are equal when their models, components and alphas are.
+#[derive(Clone, Copy, Debug)]
 pub struct Color {
     pub mode: ColorMode,
     /// Up to 4 colour components (unused ones are 0) followed by nothing; alpha kept separately.
     pub c: [f32; 4],
     pub alpha: f32,
+}
+
+impl PartialEq for Color {
+    fn eq(&self, other: &Color) -> bool {
+        self.model() == other.model() && self.c == other.c && self.alpha == other.alpha
+    }
+}
+
+/// `v` as the `f64` of its shortest decimal (`0.3f32` is `0.3`, not `0.30000001192092896`), so a
+/// value written reads back as the same `f32`; not finite: 0.
+pub fn short(v: f32) -> f64 {
+    let v = if v.is_finite() { v } else { 0.0 };
+    v.to_string().parse().unwrap_or(f64::from(v))
+}
+
+impl Color {
+    /// The colour model this colour's components are in: [`ColorMode::Rgb`],
+    /// [`ColorMode::Grayscale`], [`ColorMode::Cmyk`] or [`ColorMode::Lab`].
+    pub const fn model(&self) -> ColorMode {
+        match self.mode {
+            ColorMode::Rgb | ColorMode::Indexed | ColorMode::Multichannel => ColorMode::Rgb,
+            ColorMode::Grayscale | ColorMode::Bitmap | ColorMode::Duotone => ColorMode::Grayscale,
+            ColorMode::Cmyk => ColorMode::Cmyk,
+            ColorMode::Lab => ColorMode::Lab,
+        }
+    }
+
+    /// This colour as the shared `kdm.Color`. An RGB colour whose components are whole 1/255 is
+    /// `rgb`, any other `rgbFloat`; a grey level outside 0–1 is an `rgbFloat` grey; CMYK amounts
+    /// are clamped to 0–1, Lab to its ranges, alpha to 0–1.
+    pub fn to_kdm(&self) -> kition_kdm::color::Color {
+        use kition_kdm::color::{Color as Kdm, Rgb};
+        let unit = |v: f32| short(v).clamp(0.0, 1.0);
+        let byte = |v: f32| -> Option<u8> {
+            let k = (v * 255.0).round();
+            ((0.0..=255.0).contains(&k) && k / 255.0 == v).then_some(k as u8)
+        };
+        let float = |[r, g, b]: [f32; 3]| Kdm::rgb_float(short(r), short(g), short(b));
+        let base = match self.model() {
+            ColorMode::Grayscale if (0.0..=1.0).contains(&self.c[0]) => Kdm::gray(short(self.c[0])),
+            ColorMode::Grayscale => float([self.c[0]; 3]),
+            ColorMode::Cmyk => Kdm::cmyk(unit(self.c[0]), unit(self.c[1]), unit(self.c[2]), unit(self.c[3])),
+            ColorMode::Lab => Kdm::lab(
+                (short(self.c[0]) * 100.0).clamp(0.0, 100.0),
+                (short(self.c[1]) * 255.0 - 128.0).clamp(-128.0, 127.0),
+                (short(self.c[2]) * 255.0 - 128.0).clamp(-128.0, 127.0),
+            ),
+            _ => match (byte(self.c[0]), byte(self.c[1]), byte(self.c[2])) {
+                (Some(r), Some(g), Some(b)) => Kdm::rgb(Rgb(r, g, b)),
+                _ => float([self.c[0], self.c[1], self.c[2]]),
+            },
+        };
+        let mut out = base;
+        let alpha = unit(self.alpha);
+        out.alpha = (alpha < 1.0).then_some(alpha);
+        out
+    }
+
+    /// The colour a `kdm.Color` names, or why an image cannot hold it: an image's colours are
+    /// `rgb`, `rgbFloat`, `gray`, `cmyk` or `lab`, without `mods`.
+    pub fn from_kdm(c: &kition_kdm::color::Color) -> Result<Color, String> {
+        use kition_kdm::color::ColorBase;
+        if !c.mods.is_empty() {
+            return Err("an image's colour has no `mods`: give the colour itself (`rgb`, `rgbFloat`, `gray`, `cmyk` or `lab`)".into());
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        let narrow = |v: f64| v as f32;
+        let alpha = narrow(c.alpha.unwrap_or(1.0));
+        let (mode, comps) = match &c.base {
+            ColorBase::Rgb(rgb) => (ColorMode::Rgb, [f32::from(rgb.0) / 255.0, f32::from(rgb.1) / 255.0, f32::from(rgb.2) / 255.0, 0.0]),
+            ColorBase::RgbFloat([r, g, b]) => (ColorMode::Rgb, [narrow(*r), narrow(*g), narrow(*b), 0.0]),
+            ColorBase::Gray(level) => (ColorMode::Grayscale, [narrow(*level), 0.0, 0.0, 0.0]),
+            ColorBase::Cmyk([cy, m, y, k]) => (ColorMode::Cmyk, [narrow(*cy), narrow(*m), narrow(*y), narrow(*k)]),
+            ColorBase::Lab([l, a, b]) => (ColorMode::Lab, [narrow(l / 100.0), narrow((a + 128.0) / 255.0), narrow((b + 128.0) / 255.0), 0.0]),
+            _ => return Err("an image's colour is an `rgb`, `rgbFloat`, `gray`, `cmyk` or `lab` colour".into()),
+        };
+        Ok(Color { mode, c: comps, alpha })
+    }
+}
+
+impl Serialize for Color {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.to_kdm().serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Color {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let c = kition_kdm::color::Color::deserialize(d)?;
+        Color::from_kdm(&c).map_err(serde::de::Error::custom)
+    }
+}
+
+/// An opaque RGB colour kept as `[r, g, b]` (an adjustment's tint, a gradient map's stop, a duotone
+/// ink's display colour), stored, taken and read as a `kdm.Color` like every colour. A colour in
+/// another model is read as its RGB.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rgb3(pub [f32; 3]);
+
+impl Serialize for Rgb3 {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        Color::rgb(self.0[0], self.0[1], self.0[2]).serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Rgb3 {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let c = Color::deserialize(d)?;
+        Ok(Rgb3(if c.model() == ColorMode::Rgb { [c.c[0], c.c[1], c.c[2]] } else { c.to_rgb() }))
+    }
+}
+
+/// `#[serde(with = "kition_photo_color::rgb3")]` on an `[f32; 3]` colour: a `kdm.Color`.
+pub mod rgb3 {
+    use super::Rgb3;
+    use serde::{Deserialize, Serialize};
+    pub fn serialize<S: serde::Serializer>(v: &[f32; 3], s: S) -> Result<S::Ok, S::Error> {
+        Rgb3(*v).serialize(s)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; 3], D::Error> {
+        Rgb3::deserialize(d).map(|c| c.0)
+    }
+}
+
+/// `#[serde(default, with = "kition_photo_color::rgb3_option")]` on an `Option<[f32; 3]>` colour.
+pub mod rgb3_option {
+    use super::Rgb3;
+    use serde::{Deserialize, Serialize};
+    pub fn serialize<S: serde::Serializer>(v: &Option<[f32; 3]>, s: S) -> Result<S::Ok, S::Error> {
+        v.map(Rgb3).serialize(s)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<[f32; 3]>, D::Error> {
+        Option::<Rgb3>::deserialize(d).map(|c| c.map(|c| c.0))
+    }
+}
+
+/// `#[serde(with = "kition_photo_color::rgb3_stops")]` on a list of `(offset, [r, g, b])` stops.
+pub mod rgb3_stops {
+    use super::Rgb3;
+    use serde::{Deserialize, Serialize};
+    #[allow(clippy::ptr_arg)]
+    pub fn serialize<S: serde::Serializer>(v: &Vec<(f32, [f32; 3])>, s: S) -> Result<S::Ok, S::Error> {
+        v.iter().map(|(t, c)| (*t, Rgb3(*c))).collect::<Vec<_>>().serialize(s)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<(f32, [f32; 3])>, D::Error> {
+        Vec::<(f32, Rgb3)>::deserialize(d).map(|v| v.into_iter().map(|(t, c)| (t, c.0)).collect())
+    }
 }
 
 impl Color {

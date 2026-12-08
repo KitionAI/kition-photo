@@ -94,7 +94,7 @@ const info = {
         fontFamily: 'Inter',
         fontStyle: 'Bold',
         sizePt: 12,
-        color: { c: [1, 0, 0, 1] },
+        color: { rgb: '#FF0000' },
         tracking: 50,
         baselineShiftPt: 3,
         horizontalScale: 1.5,
