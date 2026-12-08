@@ -626,7 +626,7 @@
       "members": {
         "closed": { "kind": "boolean" },
         "knots": { "items": {"type": "Knot"} },
-        "op": {
+        "operation": {
           "values": ["combine", "subtract", "intersect", "exclude", "join"],
           "description": "How the subpath combines with the ones before it."
         }

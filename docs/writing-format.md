@@ -211,7 +211,7 @@ schema says which.
 | `direction` | `cw`, `ccw` | `image.rotation.arbitrary` |
 | `fill` | `background`, `foreground`, `inverse`, `unaltered` | `filter.stylize.tiles` |
 | `fill` | `black`, `white`, `selection` | `channel.new` |
-| `fillRule` | `nonzero`, `evenodd` | `shape.edit` |
+| `fillRule` | `nonZero`, `evenOdd` | `shape.edit` |
 | `flameShape` | `parallel`, `toCenter`, `spread`, `oval`, `pointed` | `filter.render.flame` |
 | `flameStyle` | `normal`, `violent`, `flat` | `filter.render.flame` |
 | `flameType` | `oneFlameAlongPath`, `multipleFlamesAlongPath`, `multipleFlamesPathDirections`, `multipleFlamesVariousLength`, `candleLight`, `multipleFlamesOneDirection` | `filter.render.flame` |

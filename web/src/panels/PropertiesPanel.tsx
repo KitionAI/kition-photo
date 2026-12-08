@@ -332,7 +332,7 @@ function Blending({ layer }: { layer: PhotoLayer }) {
 
 type ShapeInfo = {
   fill: unknown
-  stroke: { width: number; fill: unknown; align: string } | null
+  stroke: { width: number; paint: unknown; align: string } | null
   live: { kind: string; frame?: { x: number; y: number; width: number; height: number }; radii?: number[]; sides?: number; starRatio?: number; strokeWidth?: number } | null
 }
 
@@ -369,7 +369,7 @@ function ShapeSections({ layer }: { layer: number }) {
           <span className="photo-props-label">{phrase('Fill')}</span>
           <Paint paint={shape.fill} label={phrase('Set shape fill type')} onChange={(color, final) => edit({ fill: toEngineColor(color) }, 'fill', final)} testId="photo-props-shape-fill" />
           <span className="photo-props-label">{phrase('Stroke')}</span>
-          <Paint paint={stroke ? stroke.fill : null} label={phrase('Set shape stroke type')} onChange={(color, final) => edit({ stroke: { color: toEngineColor(color), width: stroke?.width ?? 3 } }, 'stroke', final)} testId="photo-props-shape-stroke" />
+          <Paint paint={stroke ? stroke.paint : null} label={phrase('Set shape stroke type')} onChange={(color, final) => edit({ stroke: { paint: toEngineColor(color), width: stroke?.width ?? 3 } }, 'stroke', final)} testId="photo-props-shape-stroke" />
         </Row>
         <Row>
           <NumberField

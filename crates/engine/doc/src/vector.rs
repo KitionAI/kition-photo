@@ -79,7 +79,8 @@ pub enum FillRule {
 pub struct Subpath {
     pub closed: bool,
     pub knots: Vec<Knot>,
-    #[serde(default)]
+    /// Stored as `operation`.
+    #[serde(default, rename = "operation")]
     pub op: PathOp,
 }
 

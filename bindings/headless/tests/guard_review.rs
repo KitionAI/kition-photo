@@ -319,7 +319,7 @@ async fn review_reparenting_holds_inherited_locks_but_not_group_display_opacity(
         .unwrap();
         let f = fixture(doc);
         let (_, basis) = f.inspect().await;
-        f.colleague(&[("layer.moveTo", json!({ "layer": target, "target": group, "position": "into" }))]);
+        f.colleague(&[("layer.moveTo", json!({ "layer": target, "referenceLayer": group, "position": "into" }))]);
         check(&f, &basis, "edit.fill", json!({ "layer": target, "color": "#00ff00" }), locks).await;
         f.shutdown().await;
     }

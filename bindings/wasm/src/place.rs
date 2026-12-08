@@ -382,7 +382,7 @@ fn inputs(doc: &PhotoDocument, under: &mut Under, command: &str, params: &Value)
     }
     let pattern = match command {
         "edit.fill" => params.get("contents").and_then(Value::as_str).is_some_and(|s| s.eq_ignore_ascii_case("pattern")),
-        "paint.bucket" => params.get("contents").or_else(|| params.get("source")).and_then(Value::as_str) == Some("pattern"),
+        "paint.bucket" => params.get("contents").and_then(Value::as_str) == Some("pattern"),
         "layer.layerStyle.bevelEmboss" => params.get("texture").and_then(Value::as_str).is_some_and(|s| !s.is_empty()),
         "layer.layerStyle.replace" => params
             .get("effects")

@@ -92,7 +92,7 @@ export function useLayerDrag({ list, groups, selected, run, enabled, document }:
       const target = event.type === 'pointerup' ? dropAt(event.clientX, event.clientY, current.layer, latest.current.groups) : null
       if (!target) return
       if ('command' in target) latest.current.run(target.command, latest.current.selected.includes(current.layer) ? {} : { layer: current.layer })
-      else latest.current.run('layer.moveTo', { layer: target.layer, target: target.target, position: target.position })
+      else latest.current.run('layer.moveTo', { layer: target.layer, referenceLayer: target.target, position: target.position })
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)

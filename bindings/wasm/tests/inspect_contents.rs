@@ -53,11 +53,11 @@ fn shape_layers_show_their_fill_and_stroke() {
     let made = run(
         &mut image,
         "shape.add",
-        json!({ "kind": "ellipse", "frame": {"x": 4, "y": 4, "width": 30, "height": 20}, "fill": {"rgb": "#ff0000"}, "stroke": { "width": 2, "color": {"rgb": "#0000ff"} } }),
+        json!({ "kind": "ellipse", "frame": {"x": 4, "y": 4, "width": 30, "height": 20}, "fill": {"rgb": "#ff0000"}, "stroke": { "width": 2, "paint": {"rgb": "#0000ff"} } }),
     );
     let shown = layer(&image, &made["layer"]);
-    assert_eq!(shown["shape"]["fill"], "#ff0000", "{shown}");
-    assert_eq!(shown["shape"]["stroke"]["fill"], "#0000ff", "{shown}");
+    assert_eq!(shown["shape"]["fill"], json!({"rgb": "#FF0000"}), "{shown}");
+    assert_eq!(shown["shape"]["stroke"]["paint"], json!({"rgb": "#0000FF"}), "{shown}");
     assert_eq!(shown["shape"]["kind"], "ellipse", "{shown}");
     assert_eq!(shown["bounds"], made["bounds"], "shape.add and inspect agree");
 }

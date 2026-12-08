@@ -124,7 +124,7 @@ fn every_resolved_name_parameter_is_declared() {
                 "effects[].fx.PatternOverlay.name",
                 "effects[].fx.PatternOverlay.id",
             ]),
-            "shape.add" | "shape.edit" => names.extend(["fill.pattern", "stroke.fill.pattern"]),
+            "shape.add" | "shape.edit" => names.extend(["fill.pattern", "stroke.paint.pattern"]),
             "pattern.export" => names.push("patterns"),
             "style.presets.apply" => names.extend(["preset", "group"]),
             "style.presets.edit" | "pattern.presets.edit" => names.extend(["preset", "group", "to"]),

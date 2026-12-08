@@ -38,7 +38,7 @@ fn shape_bounds_are_the_shape() {
         // A subtracted circle sticking out on either side cuts, but adds no width.
         for rect in [json!({"x": 740, "y": 500, "width": 80, "height": 80}), json!({"x": 180, "y": 500, "width": 80, "height": 80})] {
             let (mut image, layer, _) = shape(kind, "#e2466b");
-            let cut = run(&mut image, "shape.add", json!({ "kind": "ellipse", "frame": rect, "addTo": layer, "op": "subtract" }));
+            let cut = run(&mut image, "shape.add", json!({ "kind": "ellipse", "frame": rect, "addTo": layer, "operation": "subtract" }));
             assert_eq!(cut["bounds"], json!([200, 300, 600, 600]), "{kind} less {rect}: {}", cut["bounds"]);
             assert_eq!(bounds_of(&image, &layer), json!([200, 300, 600, 600]), "{kind} less {rect}");
         }

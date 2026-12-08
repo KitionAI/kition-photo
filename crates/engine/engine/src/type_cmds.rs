@@ -805,14 +805,26 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "List Fonts",
             menu: &[],
             shortcut: None,
-            params: r##"{"fontFamily":str? (faces of one family)} → {families} | {faces:[{fontFamily,fontStyle,postscriptName,weight,italic,axes}]}"##,
+            params: r##"{"fontFamily":str? (faces of one family)} → {families} | {faces:[{fontFamily,fontStyle,postscriptName?,weight,italic,axes}]}"##,
             enabled: |_| Ok(()),
             journal: false,
             run: |_, p| {
                 let mut eng = kition_photo_text::shared().lock().unwrap_or_else(|e| e.into_inner());
                 match p.get("fontFamily").and_then(Value::as_str) {
                     Some(f) => {
-                        let faces: Vec<Value> = eng.fonts.faces(f).into_iter().map(|x| json!({ "fontFamily": x.family, "fontStyle": x.style, "postscriptName": x.postscript_name, "weight": x.weight, "italic": x.italic, "axes": x.axes })).collect();
+                        let faces: Vec<Value> = eng
+                            .fonts
+                            .faces(f)
+                            .into_iter()
+                            .map(|x| {
+                                let mut face = json!({ "fontFamily": x.family, "fontStyle": x.style, "weight": x.weight, "italic": x.italic, "axes": x.axes });
+                                // A face without a PostScript name leaves the member out.
+                                if let Some(name) = &x.postscript_name {
+                                    face["postscriptName"] = json!(name);
+                                }
+                                face
+                            })
+                            .collect();
                         Ok(json!({ "faces": faces }))
                     }
                     None => Ok(json!({ "families": eng.fonts.families() })),

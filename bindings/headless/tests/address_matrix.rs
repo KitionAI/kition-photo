@@ -118,13 +118,13 @@ fn edits(change: Change, id: u64, target: u64, scope: usize) -> Vec<(&'static st
         Reorder => {
             vec![(
                 "layer.moveTo",
-                json!({"layer":id,"target":if scope == 0 { id - 1 } else { target },"position":if scope == 0 { "below" } else { "above" }}),
+                json!({"layer":id,"referenceLayer":if scope == 0 { id - 1 } else { target },"position":if scope == 0 { "below" } else { "above" }}),
             )]
         }
         InsertAbove | InsertBelow => vec![
             ("layer.select", json!({"layer":id})),
             ("layer.new.layer", json!({"name":"Inserted"})),
-            ("layer.moveTo", json!({"layer":6,"target":id,"position":if change == InsertAbove {"above"} else {"below"}})),
+            ("layer.moveTo", json!({"layer":6,"referenceLayer":id,"position":if change == InsertAbove {"above"} else {"below"}})),
         ],
         Move => vec![("layer.translate", json!({"layer":id,"dx":16,"dy":0}))],
         Hide => props(json!({"layer":id,"hidden": true})),

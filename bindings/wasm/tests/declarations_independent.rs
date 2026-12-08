@@ -80,7 +80,7 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     let adj = id(&ex("layer.newAdjustmentLayer.curves", json!({ "points": [[0, 0], [128, 160], [255, 255]] })));
     let t = id(&ex("text.add", json!({ "x": 20, "y": 40, "text": "Title", "fontSize": 24 })));
     for (layer, under) in [(sh, g), (adj, sh), (t, adj)] {
-        ex("layer.moveTo", json!({ "layer": layer, "target": under, "position": "above" }));
+        ex("layer.moveTo", json!({ "layer": layer, "referenceLayer": under, "position": "above" }));
     }
     ex("select.rect", json!({ "x": 60, "y": 60, "width": 40, "height": 40 }));
     ex("select.saveSelection", json!({ "name": "Alpha 1" }));
@@ -3786,14 +3786,14 @@ const ROWS: &[Row] = &[
     // was held more: $ADJ: every field held, reads kind,props.data; $ADJ: position held
     r("layer.setAdjustment", r##"{"layer": "$ADJ"}"##, "active", &[("$ADJ", "kind,data,text", false)]),
     // layer.moveTo: layer id-else-active,none; editor active; reads others
-    r("layer.moveTo", r##"{"layer": "$SH", "target": "$G", "position": "into"}"##, "active", &[("$G", "*", true), ("$SH", "*", true)]),
+    r("layer.moveTo", r##"{"layer": "$SH", "referenceLayer": "$G", "position": "into"}"##, "active", &[("$G", "*", true), ("$SH", "*", true)]),
     r(
         "layer.moveTo",
-        r##"{"layers": ["$P", "$C"], "target": "$T", "position": "below"}"##,
+        r##"{"layers": ["$P", "$C"], "referenceLayer": "$T", "position": "below"}"##,
         "active",
         &[("$C", "*", true), ("$P", "*", true), ("$T", "*", true)],
     ),
-    r("layer.moveTo", r##"{"layer": "$P", "target": "$T", "copy": true}"##, "active", &[("$P", "*", true), ("$T", "*", true)]),
+    r("layer.moveTo", r##"{"layer": "$P", "referenceLayer": "$T", "copy": true}"##, "active", &[("$P", "*", true), ("$T", "*", true)]),
     // layer.translate: layer id-else-selected; editor active,selected; reads T.attr,T.content,T.locks,T.position,T.vmask,others
     // was held less: editor:selection
     r("layer.translate", r##"{"layer": "$P", "dx": 5, "dy": -3}"##, "active,selection", &[("$P", "*", true), ("image", "~linkGroups", false)]),
@@ -3966,7 +3966,7 @@ const ROWS: &[Row] = &[
     // was held less: editor:colors; editor:active
     r(
         "shape.add",
-        r##"{"kind": "ellipse", "frame": {"x": 0, "y": 0, "width": 20, "height": 20}, "addTo": "$SH", "op": "subtract"}"##,
+        r##"{"kind": "ellipse", "frame": {"x": 0, "y": 0, "width": 20, "height": 20}, "addTo": "$SH", "operation": "subtract"}"##,
         "active,colors",
         &[("$SH", "*", true)],
     ),

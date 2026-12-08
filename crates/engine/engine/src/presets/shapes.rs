@@ -357,7 +357,7 @@ fn place(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let path = fit(&shape.path, rect, keep);
     let mut q = json!({"kind": "path", "path": path_json(&path), "name": str_param(p, "name").unwrap_or(&shape.name)});
-    for k in ["fill", "stroke", "addTo", "op"] {
+    for k in ["fill", "stroke", "addTo", "operation"] {
         if let Some(v) = p.get(k) {
             q[k] = v.clone();
         }
@@ -450,7 +450,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Place Custom Shape",
             menu: &[],
             shortcut: None,
-            params: r##"{"preset":name,"group":name?,"frame":{"x":px,"y":px,"width":px,"height":px}? (default: centred, half the canvas),"keepAspect":bool=true,"fill":…?=foreground,"stroke":…?,"name":str?,"addTo":layerId?,"op":"combine|subtract|intersect|exclude"?} → shape.info (Custom Shape tool / Shapes panel; fill and stroke as in shape.add)"##,
+            params: r##"{"preset":name,"group":name?,"frame":{"x":px,"y":px,"width":px,"height":px}? (default: centred, half the canvas),"keepAspect":bool=true,"fill":…?=foreground,"stroke":…?,"name":str?,"addTo":layerId?,"operation":"combine|subtract|intersect|exclude"?} → shape.info (Custom Shape tool / Shapes panel; fill and stroke as in shape.add)"##,
             enabled: has_doc,
             run: place,
             journal: true,

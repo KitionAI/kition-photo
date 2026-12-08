@@ -698,7 +698,7 @@ fn group_effect_maps_follow_child_visibility_and_opacity() {
     s.execute("paint.pencil", json!({"points": [[44, 24]], "size": 12, "color": {"rgb": "#0000ff"}})).unwrap();
     let g = s.execute("layer.new.group", json!({})).unwrap()["layer"].as_u64().unwrap();
     for l in [a, b] {
-        s.execute("layer.moveTo", json!({"layer": l, "target": g, "position": "into"})).unwrap();
+        s.execute("layer.moveTo", json!({"layer": l, "referenceLayer": g, "position": "into"})).unwrap();
     }
     s.edit("shadow", |doc, _| {
         doc.layer_mut(LayerId(g)).unwrap().effects.items.push(kition_photo_doc::Effect::default_drop_shadow());
@@ -849,12 +849,12 @@ fn move_to_refuses_to_nest_past_the_group_depth_cap() {
     let g1 = s.execute("layer.groupLayers", json!({"layer": leaf})).unwrap()["layer"].as_u64().unwrap();
     let g = s.execute("layer.groupLayers", json!({"layer": g1})).unwrap()["layer"].as_u64().unwrap();
     let past = s.active().unwrap().history.past_len();
-    let err = s.execute("layer.moveTo", json!({"layer": g, "target": deep, "position": "above"})).unwrap_err();
+    let err = s.execute("layer.moveTo", json!({"layer": g, "referenceLayer": deep, "position": "above"})).unwrap_err();
     assert!(err.to_string().contains("deeper than"), "{err}");
     assert!(s.active().unwrap().doc.max_group_depth() <= kition_photo_doc::MAX_GROUP_DEPTH);
     assert_eq!(s.active().unwrap().history.past_len(), past, "no history step recorded");
     // A plain layer beside the deepest one still fits.
-    s.execute("layer.moveTo", json!({"layer": leaf, "target": deep, "position": "above"})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": leaf, "referenceLayer": deep, "position": "above"})).unwrap();
     assert_eq!(s.active().unwrap().doc.max_group_depth(), kition_photo_doc::MAX_GROUP_DEPTH - 1);
 }
 
@@ -883,13 +883,13 @@ fn move_to_reorders_and_nests() {
     let g = s.execute("layer.new.group", json!({"name": "G"})).unwrap()["layer"].as_u64().unwrap();
     let names = |s: &Session| s.active().unwrap().doc.layers.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
     // bottom->top: Background, A, B, G ; move A above B
-    s.execute("layer.moveTo", json!({"layer": a, "target": b, "position": "above"})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": a, "referenceLayer": b, "position": "above"})).unwrap();
     assert_eq!(names(&s), ["Background", "B", "A", "G"]);
-    s.execute("layer.moveTo", json!({"layer": a, "target": g, "position": "into"})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": a, "referenceLayer": g, "position": "into"})).unwrap();
     assert_eq!(names(&s), ["Background", "B", "G"]);
     assert_eq!(s.execute("file.inspect", json!({})).unwrap()["layers"][0]["children"][0]["name"], "A");
     // groups can't go into themselves
-    assert!(s.execute("layer.moveTo", json!({"layer": g, "target": a, "position": "into"})).is_err());
+    assert!(s.execute("layer.moveTo", json!({"layer": g, "referenceLayer": a, "position": "into"})).is_err());
     // one undo step
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(names(&s), ["Background", "B", "A", "G"]);
@@ -908,7 +908,7 @@ fn move_to_copy_places_a_duplicate_in_one_step() {
     let steps = |s: &Session| s.active().unwrap().history.past_len();
     let before = steps(&s);
     // bottom->top: Background, A, B, G ; copy A above B
-    let r = s.execute("layer.moveTo", json!({"layer": a, "target": b, "position": "above", "copy": true})).unwrap();
+    let r = s.execute("layer.moveTo", json!({"layer": a, "referenceLayer": b, "position": "above", "copy": true})).unwrap();
     let copy = r["layer"].as_u64().expect("the copy's id");
     assert_ne!(copy, a);
     assert_eq!(names(&s), ["Background", "A", "B", "A copy", "G"]);
@@ -919,20 +919,20 @@ fn move_to_copy_places_a_duplicate_in_one_step() {
     let (orig, dup) = (doc.layer(kition_photo_doc::LayerId(a)).unwrap(), doc.layer(kition_photo_doc::LayerId(copy)).unwrap());
     assert_eq!(orig.content, dup.content, "the pixels are copied");
     // Below and into a group.
-    s.execute("layer.moveTo", json!({"layer": b, "target": a, "position": "below", "copy": true})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": b, "referenceLayer": a, "position": "below", "copy": true})).unwrap();
     assert_eq!(names(&s), ["Background", "B copy", "A", "B", "A copy", "G"]);
-    s.execute("layer.moveTo", json!({"layer": a, "target": g, "position": "into", "copy": true})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": a, "referenceLayer": g, "position": "into", "copy": true})).unwrap();
     // `file.inspect` lists the top of the stack first; "A copy" is taken, so this is "A copy 2".
     assert_eq!(s.execute("file.inspect", json!({})).unwrap()["layers"][0]["children"][0]["name"], "A copy 2");
     // A group can be copied beside itself, but not into itself.
-    s.execute("layer.moveTo", json!({"layer": g, "target": g, "position": "above", "copy": true})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": g, "referenceLayer": g, "position": "above", "copy": true})).unwrap();
     assert_eq!(names(&s).last().map(String::as_str), Some("G copy"));
     let past = steps(&s);
-    assert!(s.execute("layer.moveTo", json!({"layer": g, "target": g, "position": "into", "copy": true})).is_err());
+    assert!(s.execute("layer.moveTo", json!({"layer": g, "referenceLayer": g, "position": "into", "copy": true})).is_err());
     assert_eq!(steps(&s), past, "a refused copy records nothing");
     // A copy of the Background is an ordinary, unlocked layer.
     let bg = s.active().unwrap().doc.layers[0].id.0;
-    s.execute("layer.moveTo", json!({"layer": bg, "target": b, "position": "above", "copy": true})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": bg, "referenceLayer": b, "position": "above", "copy": true})).unwrap();
     let doc = &s.active().unwrap().doc;
     let bg_copy = doc.layers.iter().find(|l| l.name == "Background copy").expect("a Background copy");
     assert!(!bg_copy.locks.transparency);
@@ -951,10 +951,10 @@ fn move_to_copy_rejects_bad_params() {
     let past = s.active().unwrap().history.past_len();
     for p in [
         json!({"layer": a, "copy": true}),
-        json!({"layer": a, "target": "x", "copy": true}),
-        json!({"layer": a, "target": 9_999_999, "copy": true}),
-        json!({"layer": 9_999_999, "target": a, "copy": true}),
-        json!({"layer": a, "target": a, "position": "into", "copy": true}),
+        json!({"layer": a, "referenceLayer": "x", "copy": true}),
+        json!({"layer": a, "referenceLayer": 9_999_999, "copy": true}),
+        json!({"layer": 9_999_999, "referenceLayer": a, "copy": true}),
+        json!({"layer": a, "referenceLayer": a, "position": "into", "copy": true}),
     ] {
         assert!(s.execute("layer.moveTo", p.clone()).is_err(), "{p}");
     }
@@ -974,7 +974,7 @@ fn move_selected_layers_into_existing_group_preserves_order_selection_and_one_un
 
     let past = s.active().unwrap().history.past_len();
     // Pass reversed IDs deliberately. The document order (A below C) must win.
-    let r = s.execute("layer.moveTo", json!({"layers": [c, a], "target": g, "position": "into"})).unwrap();
+    let r = s.execute("layer.moveTo", json!({"layers": [c, a], "referenceLayer": g, "position": "into"})).unwrap();
     assert_eq!(r["moved"], 2);
     let st = s.active().unwrap();
     let root: Vec<_> = st.doc.layers.iter().map(|l| l.name.as_str()).collect();
@@ -1005,18 +1005,18 @@ fn move_selected_layers_keeps_selected_group_children_and_supports_above_below()
     let target = s.execute("layer.new.group", json!({"name": "Target"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layer": c})).unwrap();
     let group = s.execute("layer.new.group", json!({"name": "G"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.moveTo", json!({"layer": b, "target": group, "position": "into"})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": b, "referenceLayer": group, "position": "into"})).unwrap();
 
-    let r = s.execute("layer.moveTo", json!({"layers": [b, group, a], "target": target, "position": "into"})).unwrap();
+    let r = s.execute("layer.moveTo", json!({"layers": [b, group, a], "referenceLayer": target, "position": "into"})).unwrap();
     assert_eq!(r["moved"], 2, "moving a group already carries its selected child");
     let target_children = s.active().unwrap().doc.layer(LayerId(target)).unwrap().children().unwrap();
     assert_eq!(target_children.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["A", "G"]);
     assert_eq!(target_children[1].children().unwrap()[0].id.0, b);
     assert!(s.active().unwrap().selected_layers().contains(&LayerId(b)), "nested selected child is still selected");
 
-    s.execute("layer.moveTo", json!({"layers": [group, a], "target": c, "position": "above"})).unwrap();
+    s.execute("layer.moveTo", json!({"layers": [group, a], "referenceLayer": c, "position": "above"})).unwrap();
     assert_eq!(s.active().unwrap().doc.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Background", "C", "A", "G", "Target"]);
-    s.execute("layer.moveTo", json!({"layers": [group, a], "target": c, "position": "below"})).unwrap();
+    s.execute("layer.moveTo", json!({"layers": [group, a], "referenceLayer": c, "position": "below"})).unwrap();
     assert_eq!(s.active().unwrap().doc.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Background", "A", "G", "C", "Target"]);
 }
 
@@ -1025,21 +1025,21 @@ fn move_selected_layers_invalid_targets_leave_document_and_history_unchanged() {
     let mut s = session_with_doc();
     let a = s.execute("layer.new.layer", json!({"name": "A"})).unwrap()["layer"].as_u64().unwrap();
     let g = s.execute("layer.new.group", json!({"name": "G"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.moveTo", json!({"layer": a, "target": g, "position": "into"})).unwrap();
+    s.execute("layer.moveTo", json!({"layer": a, "referenceLayer": g, "position": "into"})).unwrap();
     let outside = s.execute("layer.new.layer", json!({"name": "Outside"})).unwrap()["layer"].as_u64().unwrap();
     let root = s.active().unwrap().doc.layers.clone();
     let past = s.active().unwrap().history.past_len();
     for params in [
-        json!({"layers": [g, a], "target": a, "position": "into"}),
-        json!({"layers": [g], "target": g, "position": "above"}),
-        json!({"layers": [g, outside], "target": g, "position": "into"}),
-        json!({"layers": [g, outside], "target": a, "position": "below"}),
-        json!({"layers": [a], "target": outside, "position": "into"}),
-        json!({"layers": [a, a], "target": outside}),
-        json!({"layers": [a, "bogus"], "target": outside}),
-        json!({"layers": [], "target": outside}),
-        json!({"layers": [u64::MAX], "target": outside}),
-        json!({"layers": [a], "target": outside, "position": "sideways"}),
+        json!({"layers": [g, a], "referenceLayer": a, "position": "into"}),
+        json!({"layers": [g], "referenceLayer": g, "position": "above"}),
+        json!({"layers": [g, outside], "referenceLayer": g, "position": "into"}),
+        json!({"layers": [g, outside], "referenceLayer": a, "position": "below"}),
+        json!({"layers": [a], "referenceLayer": outside, "position": "into"}),
+        json!({"layers": [a, a], "referenceLayer": outside}),
+        json!({"layers": [a, "bogus"], "referenceLayer": outside}),
+        json!({"layers": [], "referenceLayer": outside}),
+        json!({"layers": [u64::MAX], "referenceLayer": outside}),
+        json!({"layers": [a], "referenceLayer": outside, "position": "sideways"}),
     ] {
         assert!(s.execute("layer.moveTo", params.clone()).is_err(), "{params}");
         assert_eq!(s.active().unwrap().history.past_len(), past, "{params}: no history step");

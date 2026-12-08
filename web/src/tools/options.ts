@@ -437,7 +437,7 @@ export function toolParams(id: PhotoToolId, options: ToolOptions): Record<string
 
 /** A shape's fill (the foreground colour, or none) and stroke (the background colour at the stroke width, or none), as upstream; the editor's `#rrggbb` colours as the colour objects the engine takes. */
 export function shapeStyle(options: ToolOptions, foreground: string, background: string) {
-  return { fill: options.shapeFill ? toEngine(foreground) : null, stroke: options.strokeWidth > 0 ? { width: options.strokeWidth, color: toEngine(background) } : null }
+  return { fill: options.shapeFill ? toEngine(foreground) : null, stroke: options.strokeWidth > 0 ? { width: options.strokeWidth, paint: toEngine(background) } : null }
 }
 
 /**

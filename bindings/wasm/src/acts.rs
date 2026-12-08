@@ -54,7 +54,7 @@ pub const OBJECTS: &[(&str, &[&str])] = &[
     ("image.calculations", &["source1.layer", "source2.layer", "mask.layer", "source1Layer", "source2Layer", "maskLayer"]),
     ("layer.copyToDocument", &["layers"]),
     ("layer.layerStyle.transferEffects", &["from", "to"]),
-    ("layer.moveTo", &["layers", "target"]),
+    ("layer.moveTo", &["layers", "referenceLayer"]),
     ("shape.add", &["addTo"]),
     ("shape.presets.place", &["addTo"]),
     ("style.presets.apply", &["layers"]),

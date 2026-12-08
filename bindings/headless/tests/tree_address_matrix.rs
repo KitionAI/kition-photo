@@ -93,10 +93,10 @@ fn fixture() -> Vec<u8> {
     }
     let ids = ids_by_name(&doc.inspect().unwrap());
     let group = doc.execute("layer.new.group", json!({"name":"G"})).unwrap()["layer"].clone();
-    doc.execute("layer.moveTo", json!({"layers":[ids["L2"],ids["L3"]],"target":group,"position":"into"})).unwrap();
+    doc.execute("layer.moveTo", json!({"layers":[ids["L2"],ids["L3"]],"referenceLayer":group,"position":"into"})).unwrap();
     doc.execute("layer.select", json!({"layer":ids["L0"]})).unwrap();
     let outer = doc.execute("layer.new.group", json!({"name":"Outer"})).unwrap()["layer"].clone();
-    doc.execute("layer.moveTo", json!({"layer":group,"target":outer,"position":"into"})).unwrap();
+    doc.execute("layer.moveTo", json!({"layer":group,"referenceLayer":outer,"position":"into"})).unwrap();
     doc.save(Some(FILE)).unwrap()
 }
 

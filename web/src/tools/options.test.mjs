@@ -135,7 +135,7 @@ test('fills, crop, eyedropper, notes, and type send their options', () => {
 
 test('shapes fill with the foreground and stroke with the background, as upstream', () => {
   assert.deepEqual(shapeStyle(defaults, '#000000', '#ffffff'), { fill: { rgb: '#000000' }, stroke: null })
-  assert.deepEqual(shapeStyle(withPatch({ shapeFill: false, strokeWidth: 3 }), '#000000', '#ffffff'), { fill: null, stroke: { width: 3, color: { rgb: '#FFFFFF' } } })
+  assert.deepEqual(shapeStyle(withPatch({ shapeFill: false, strokeWidth: 3 }), '#000000', '#ffffff'), { fill: null, stroke: { width: 3, paint: { rgb: '#FFFFFF' } } })
 })
 
 test("selection modes: modifiers win over the bar's mode", () => {

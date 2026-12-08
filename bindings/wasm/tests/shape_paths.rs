@@ -22,8 +22,10 @@ fn pixel(image: &PhotoDocument, x: u32, y: u32) -> [u8; 4] {
 }
 
 #[test]
-fn add_to_takes_the_object_form() {
-    for (add_to, op) in [(json!({ "op": "subtract" }), None), (Value::Null, Some("subtract"))] {
+fn add_to_takes_the_layer_id_and_the_operation() {
+    // `addTo` is the shape layer's id and `operation` sits beside it; the object form
+    // `{"layer": id, "operation": …}` is a second spelling and is refused.
+    for object_form in [true, false] {
         let mut image = PhotoDocument::create("shapes.psd", 64, 64).unwrap();
         let made = run(
             &mut image,
@@ -33,19 +35,19 @@ fn add_to_takes_the_object_form() {
         let id = made["layer"].clone();
         let layers = layer_count(&image);
         let mut params = json!({ "kind": "rectangle", "frame": {"x": 10, "y": 10, "width": 10, "height": 10} });
-        if let Some(op) = op {
-            params["addTo"] = id.clone();
-            params["op"] = json!(op);
-        } else {
-            let mut object = add_to.clone();
-            object["layer"] = id.clone();
-            params["addTo"] = object;
+        if object_form {
+            params["addTo"] = json!({ "layer": id.clone(), "operation": "subtract" });
+            assert!(image.execute("shape.add", params).is_err(), "the object form is refused");
+            assert_eq!(layer_count(&image), layers, "no new layer");
+            continue;
         }
+        params["addTo"] = id.clone();
+        params["operation"] = json!("subtract");
         let added = run(&mut image, "shape.add", params);
         assert_eq!(added["layer"], id, "added to the same layer: {added}");
         assert_eq!(layer_count(&image), layers, "no new layer");
         assert_eq!(added["path"]["subpaths"].as_array().unwrap().len(), 2, "{added}");
-        assert_eq!(added["path"]["subpaths"][1]["op"], "subtract", "{added}");
+        assert_eq!(added["path"]["subpaths"][1]["operation"], "subtract", "{added}");
         assert_eq!(pixel(&image, 15, 15), [255, 255, 255, 255], "the subtracted square is a hole");
         assert_eq!(pixel(&image, 5, 5), [255, 0, 0, 255]);
     }
@@ -54,12 +56,12 @@ fn add_to_takes_the_object_form() {
 #[test]
 fn even_odd_cuts_holes() {
     let mut image = PhotoDocument::create("donut.psd", 64, 64).unwrap();
-    let path = json!({ "fillRule": "evenodd", "subpaths": [
+    let path = json!({ "fillRule": "evenOdd", "subpaths": [
         { "knots": [[0, 0], [40, 0], [40, 40], [0, 40]] },
         { "knots": [[10, 10], [30, 10], [30, 30], [10, 30]] },
     ] });
     let made = run(&mut image, "shape.add", json!({ "kind": "path", "path": path, "fill": {"rgb": "#0000ff"} }));
-    assert_eq!(made["path"]["fillRule"], "evenodd");
+    assert_eq!(made["path"]["fillRule"], "evenOdd");
     assert_eq!(pixel(&image, 20, 20), [255, 255, 255, 255], "even-odd: the inner square is a hole");
     assert_eq!(pixel(&image, 5, 5), [0, 0, 255, 255]);
 
@@ -71,7 +73,7 @@ fn even_odd_cuts_holes() {
     let mut image = PhotoDocument::create("donut.psd", 64, 64).unwrap();
     let id = run(&mut image, "shape.add", json!({ "kind": "path", "path": plain, "fill": {"rgb": "#0000ff"} }))["layer"].clone();
     assert_eq!(pixel(&image, 20, 20), [0, 0, 255, 255], "non-zero: filled");
-    run(&mut image, "shape.edit", json!({ "layer": id, "fillRule": "evenodd" }));
+    run(&mut image, "shape.edit", json!({ "layer": id, "fillRule": "evenOdd" }));
     assert_eq!(pixel(&image, 20, 20), [255, 255, 255, 255], "even-odd after shape.edit: a hole");
 }
 
@@ -88,7 +90,7 @@ fn bounds_are_the_drawn_pixels() {
     let cut = run(
         &mut image,
         "shape.add",
-        json!({ "kind": "rectangle", "frame": {"x": 14, "y": 0, "width": 40, "height": 40}, "addTo": { "layer": made["layer"], "op": "subtract" } }),
+        json!({ "kind": "rectangle", "frame": {"x": 14, "y": 0, "width": 40, "height": 40}, "addTo": made["layer"], "operation": "subtract" }),
     );
     assert_eq!(cut["bounds"], json!([4, 6, 10, 10]), "{cut}");
     let inspect = image.inspect().unwrap();

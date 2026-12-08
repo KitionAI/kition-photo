@@ -179,7 +179,7 @@ fn review_inherited_lock_inputs_belong_to_the_image_that_owns_the_ancestors() {
     let (mut doc, _, a, _) = image();
     let group = doc.execute("layer.new.group", json!({ "name": "Locked" })).unwrap()["layer"].clone();
     doc.execute("layer.setProps", json!({ "layer": group, "locks": { "opacity": true } })).unwrap();
-    doc.execute("layer.moveTo", json!({ "layer": a, "target": group, "position": "into" })).unwrap();
+    doc.execute("layer.moveTo", json!({ "layer": a, "referenceLayer": group, "position": "into" })).unwrap();
     let values = doc.derived(&[json!("image")], &["inheritedLocks".to_owned()]).unwrap();
     assert!(values.iter().any(|v| v.id == "image" && !v.values["inheritedLocks"].as_array().unwrap().is_empty()));
     let under = doc.under("edit.fill", &json!({ "layer": a, "color": {"rgb": "#000000"} })).unwrap().unwrap();
@@ -198,7 +198,7 @@ fn review_smart_fill_holds_its_surroundings_for_every_accepted_spelling() {
 #[test]
 fn review_bucket_pattern_source_holds_the_document_pattern() {
     let (doc, _, a, _) = image();
-    let under = doc.under("paint.bucket", &json!({ "layer": a, "source": "pattern", "pattern": "Checkerboard" })).unwrap().unwrap();
+    let under = doc.under("paint.bucket", &json!({ "layer": a, "contents": "pattern", "pattern": "Checkerboard" })).unwrap().unwrap();
     // The pattern the name named at basis, told through the image's `~patternContents`.
     assert!(under.objects.contains(&json!("image")), "{under:?}");
     assert!(under.covers.as_ref().is_some_and(|covers| covers.fields.contains(&"~patternContents".to_owned())), "{under:?}");

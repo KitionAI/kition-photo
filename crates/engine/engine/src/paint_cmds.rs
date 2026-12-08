@@ -41,8 +41,18 @@ fn bucket(s: &mut Session, p: &Value) -> Result<Value> {
         None
     };
     // Fill source: foreground colour (default) or a pattern (the Paint Bucket "Fill" dropdown).
-    let source = p.get("contents").or_else(|| p.get("source")).and_then(Value::as_str).unwrap_or("foreground");
-    let pattern = if source == "pattern" {
+    let pattern = match p.get("contents") {
+        None => false,
+        Some(Value::String(w)) if w == "foreground" => false,
+        Some(Value::String(w)) if w == "pattern" => true,
+        Some(v) => {
+            return Err(EngineError::BadParams {
+                cmd: "paint.bucket".into(),
+                msg: format!("`contents`: got {v}; write \"foreground\" or \"pattern\""),
+            });
+        }
+    };
+    let pattern = if pattern {
         let pat = crate::pattern_cmds::resolve_param(s, "paint.bucket", p)?;
         let tile = kition_photo_compose::pattern::Tile::new(&pat)
             .ok_or_else(|| EngineError::BadParams { cmd: "paint.bucket".into(), msg: "the pattern is empty".into() })?;

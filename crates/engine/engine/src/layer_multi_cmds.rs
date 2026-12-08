@@ -867,7 +867,11 @@ fn distribute(s: &mut Session, kind: &str) -> Result<Value> {
 /// selected nodes are detached, and every reference is validated before editing.
 pub fn move_to(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "layer.moveTo";
-    let target = LayerId(p.get("target").and_then(Value::as_u64).ok_or_else(|| bad(CMD, "missing `target`"))?);
+    let target = LayerId(
+        p.get("referenceLayer")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| bad(CMD, "`referenceLayer` is missing: write the id of the layer to move above, below or into"))?,
+    );
     let pos = p.get("position").and_then(Value::as_str).unwrap_or("above");
     if !matches!(pos, "above" | "below" | "into") {
         return Err(bad(CMD, "position must be above, below, or into"));
@@ -912,11 +916,11 @@ pub fn move_to(s: &mut Session, p: &Value) -> Result<Value> {
         // A copy may land beside its own source (not inside it).
         let beside_itself = copy && *id == target && pos != "into";
         if target_path.starts_with(&path) && !beside_itself {
-            return Err(bad(CMD, "target cannot be one of the moved layers or its descendant"));
+            return Err(bad(CMD, "`referenceLayer` cannot be one of the moved layers or its descendant"));
         }
     }
     if pos == "into" && doc.layer(target).is_none_or(|l| !l.is_group()) {
-        return Err(bad(CMD, "target is not a group"));
+        return Err(bad(CMD, "`referenceLayer` is not a group (\"position\": \"into\" needs one)"));
     }
 
     let original_active = st.active_layer;
@@ -929,14 +933,17 @@ pub fn move_to(s: &mut Session, p: &Value) -> Result<Value> {
         // Look up the destination AFTER removing every source: its indices may have shifted.
         let path = doc.path_of(target).ok_or(EngineError::NoLayer(target))?;
         if pos == "into" {
-            let children = doc.layer_at_mut(&path).and_then(Layer::children_mut).ok_or_else(|| bad(CMD, "target is not a group"))?;
+            let children = doc
+                .layer_at_mut(&path)
+                .and_then(Layer::children_mut)
+                .ok_or_else(|| bad(CMD, "`referenceLayer` is not a group (\"position\": \"into\" needs one)"))?;
             children.extend(moved);
         } else {
             let (&idx, parent) = path.split_last().ok_or(EngineError::NoLayer(target))?;
             let siblings = if parent.is_empty() {
                 &mut doc.layers
             } else {
-                doc.layer_at_mut(parent).and_then(Layer::children_mut).ok_or_else(|| bad(CMD, "target's parent is not a group"))?
+                doc.layer_at_mut(parent).and_then(Layer::children_mut).ok_or_else(|| bad(CMD, "`referenceLayer`'s parent is not a group"))?
             };
             let at = if pos == "below" { idx } else { idx + 1 };
             siblings.splice(at..at, moved);

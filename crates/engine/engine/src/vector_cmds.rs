@@ -4,9 +4,9 @@
 //! Coordinates are document pixels. Paths in parameters and results use a compact JSON form:
 //!
 //! ```json
-//! {"subpaths":[{"closed":true,"op":"combine|subtract|intersect|exclude",
+//! {"subpaths":[{"closed":true,"operation":"combine|subtract|intersect|exclude",
 //!               "knots":[[x,y], {"anchor":[x,y],"in":[x,y],"out":[x,y],"smooth":true}, …]}],
-//!  "fillRule":"nonzero|evenodd", "inverted":false}
+//!  "fillRule":"nonZero|evenOdd", "inverted":false}
 //! ```
 //!
 //! A knot given as `[x, y]` is a corner with retracted handles; `in`/`out` default to the
@@ -168,6 +168,15 @@ fn op_from(s: &str) -> Option<PathOp> {
     })
 }
 
+/// A fill rule as stored: `nonZero` or `evenOdd`.
+fn fill_rule_from(v: &Value) -> Option<FillRule> {
+    match v.as_str()? {
+        "nonZero" => Some(FillRule::NonZero),
+        "evenOdd" => Some(FillRule::EvenOdd),
+        _ => None,
+    }
+}
+
 fn op_name(op: PathOp) -> &'static str {
     match op {
         PathOp::Combine => "combine",
@@ -201,15 +210,18 @@ pub fn parse_path(v: &Value) -> std::result::Result<Path, String> {
             };
             knots.push(knot);
         }
-        let op = match s.get("op").and_then(Value::as_str) {
-            Some(o) => op_from(o).ok_or(format!("subpath {i}: unknown op `{o}`"))?,
+        let op = match s.get("operation") {
             None => PathOp::Combine,
+            Some(o) => o
+                .as_str()
+                .and_then(op_from)
+                .ok_or(format!("subpath {i}: `operation`: got {o}; write combine, subtract, intersect, exclude or join"))?,
         };
         out.push(Subpath { closed: s.get("closed").and_then(Value::as_bool).unwrap_or(true), knots, op });
     }
-    let fill_rule = match v.get("fillRule").or_else(|| v.get("fill_rule")).and_then(Value::as_str).map(str::to_ascii_lowercase).as_deref() {
-        Some("evenodd" | "even-odd" | "even_odd") => FillRule::EvenOdd,
-        _ => FillRule::NonZero,
+    let fill_rule = match v.get("fillRule") {
+        None => FillRule::NonZero,
+        Some(r) => fill_rule_from(r).ok_or(format!("`fillRule`: got {r}; write nonZero or evenOdd"))?,
     };
     Ok(Path { subpaths: out, fill_rule, inverted: v.get("inverted").and_then(Value::as_bool).unwrap_or(false) })
 }
@@ -220,10 +232,10 @@ pub fn path_json(p: &Path) -> Value {
     json!({
         "subpaths": p.subpaths.iter().map(|s| json!({
             "closed": s.closed,
-            "op": op_name(s.op),
+            "operation": op_name(s.op),
             "knots": s.knots.iter().map(|k| json!({ "anchor": a(k.anchor), "in": a(k.in_ctrl), "out": a(k.out_ctrl), "smooth": k.smooth })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
-        "fillRule": if p.fill_rule == FillRule::EvenOdd { "evenodd" } else { "nonzero" },
+        "fillRule": if p.fill_rule == FillRule::EvenOdd { "evenOdd" } else { "nonZero" },
         "inverted": p.inverted,
     })
 }
@@ -263,7 +275,7 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
         return Ok(Some(Fill::gradient(
             stops,
             f64p(g, "angle").unwrap_or(-90.0) as f32,
-            f64p(g, "scale").unwrap_or(100.0) as f32 / 100.0,
+            f64p(g, "scale").unwrap_or(1.0) as f32,
             style,
             g.get("reverse").and_then(Value::as_bool).unwrap_or(false),
         )));
@@ -271,7 +283,7 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
     if let Some(name) = v.get("pattern").and_then(Value::as_str) {
         return Ok(Some(Fill::Pattern {
             name: name.into(),
-            scale: f64p(v, "scale").unwrap_or(100.0) as f32 / 100.0,
+            scale: f64p(v, "scale").unwrap_or(1.0) as f32,
             id: String::new(),
             angle: 0.0,
             link: true,
@@ -283,7 +295,7 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
 
 pub(crate) fn stroke_json(s: &ShapeStroke) -> Value {
     json!({
-        "width": s.width, "fill": fill_json(&s.paint), "opacity": kition_photo_color::short(s.opacity),
+        "width": s.width, "paint": fill_json(&s.paint), "opacity": kition_photo_color::short(s.opacity),
         "align": format!("{:?}", s.align).to_ascii_lowercase(), "cap": format!("{:?}", s.cap).to_ascii_lowercase(),
         "join": format!("{:?}", s.join).to_ascii_lowercase(), "miterLimit": s.miter_limit, "dashes": s.dashes, "dashOffset": s.dash_offset,
     })
@@ -298,8 +310,8 @@ fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::result:
     if let Some(w) = f64p(v, "width") {
         s.width = w.max(0.0) as f32;
     }
-    if let Some(c) = v.get("color").or_else(|| v.get("fill")) {
-        s.paint = parse_fill(c)?.ok_or("stroke colour cannot be null")?;
+    if let Some(c) = v.get("paint") {
+        s.paint = parse_fill(c)?.ok_or("`stroke.paint` cannot be null (write \"stroke\": null for no stroke)")?;
     }
     if let Some(o) = f64p(v, "opacity") {
         s.opacity = o.clamp(0.0, 1.0) as f32;
@@ -308,8 +320,8 @@ fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::result:
         s.align = match a {
             "inside" => StrokeAlign::Inside,
             "outside" => StrokeAlign::Outside,
-            "center" | "centre" => StrokeAlign::Center,
-            o => return Err(format!("unknown align `{o}`")),
+            "center" => StrokeAlign::Center,
+            o => return Err(format!("`stroke.align`: got \"{o}\"; write inside, center or outside")),
         };
     }
     if let Some(c) = v.get("cap").and_then(Value::as_str) {
@@ -317,7 +329,7 @@ fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::result:
             "butt" => LineCap::Butt,
             "round" => LineCap::Round,
             "square" => LineCap::Square,
-            o => return Err(format!("unknown cap `{o}`")),
+            o => return Err(format!("`stroke.cap`: got \"{o}\"; write butt, round or square")),
         };
     }
     if let Some(j) = v.get("join").and_then(Value::as_str) {
@@ -325,7 +337,7 @@ fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::result:
             "miter" => LineJoin::Miter,
             "round" => LineJoin::Round,
             "bevel" => LineJoin::Bevel,
-            o => return Err(format!("unknown join `{o}`")),
+            o => return Err(format!("`stroke.join`: got \"{o}\"; write miter, round or bevel")),
         };
     }
     if let Some(m) = f64p(v, "miterLimit") {
@@ -563,21 +575,18 @@ fn shape_create(s: &mut Session, p: &Value) -> Result<Value> {
         None => None,
     };
     // Add to an existing shape layer with a path operation (Shape tool in combine/subtract… mode):
-    // `addTo: id` with `op`, or `addTo: {layer, op}`.
+    // `addTo`: a shape layer's id, with `operation`.
     let add_to = match p.get("addTo") {
         None | Some(Value::Null) => None,
-        Some(Value::Object(o)) => {
-            let layer =
-                o.get("layer").and_then(Value::as_u64).ok_or_else(|| bad(CMD, "`addTo` as an object needs `layer` (the shape layer's id)"))?;
-            Some((layer, o.get("op").or_else(|| p.get("op"))))
-        }
-        Some(v) => Some((v.as_u64().ok_or_else(|| bad(CMD, "`addTo` must be a shape layer's id or {\"layer\": id, \"op\": …}"))?, p.get("op"))),
+        Some(v) => Some((v.as_u64().ok_or_else(|| bad(CMD, format!("`addTo`: got {v}; write a shape layer's id")))?, p.get("operation"))),
     };
     if let Some((target, op)) = add_to {
         let op = match op {
             None | Some(Value::Null) => PathOp::Combine,
-            Some(Value::String(o)) => op_from(o).ok_or_else(|| bad(CMD, format!("unknown `op` `{o}` (combine, subtract, intersect, exclude)")))?,
-            Some(_) => return Err(bad(CMD, "`op` must be \"combine\", \"subtract\", \"intersect\" or \"exclude\"")),
+            Some(Value::String(o)) => {
+                op_from(o).ok_or_else(|| bad(CMD, format!("`operation`: got \"{o}\"; write combine, subtract, intersect or exclude")))?
+            }
+            Some(o) => return Err(bad(CMD, format!("`operation`: got {o}; write combine, subtract, intersect or exclude"))),
         };
         let id = LayerId(target);
         with_shape(s, id, "Add Shape", |sh, _| {
@@ -633,21 +642,20 @@ fn shape_edit(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some([dx, dy]) = nums::<2>(p, "move") {
             transform_shape(sh, &Affine::translate(dx, dy));
         }
-        if let Some(op) = p.get("op").and_then(Value::as_str) {
+        if let Some(op) = p.get("operation") {
             // Operation of the selected subpath(s) (`subpath`: index, default all but the first).
-            let op = op_from(op).ok_or_else(|| bad(CMD, format!("unknown op `{op}`")))?;
+            let op = op
+                .as_str()
+                .and_then(op_from)
+                .ok_or_else(|| bad(CMD, format!("`operation`: got {op}; write combine, subtract, intersect, exclude or join")))?;
             match p.get("subpath").and_then(Value::as_u64) {
                 Some(i) => sh.path.subpaths.get_mut(i as usize).ok_or_else(|| bad(CMD, "no such subpath"))?.op = op,
                 None => sh.path.subpaths.iter_mut().skip(1).for_each(|sp| sp.op = op),
             }
             sh.live = None;
         }
-        if let Some(r) = p.get("fillRule").and_then(Value::as_str) {
-            sh.path.fill_rule = match r {
-                "evenodd" => FillRule::EvenOdd,
-                "nonzero" => FillRule::NonZero,
-                _ => return Err(bad(CMD, format!("`fillRule` must be \"nonzero\" or \"evenodd\", not `{r}`"))),
-            };
+        if let Some(r) = p.get("fillRule") {
+            sh.path.fill_rule = fill_rule_from(r).ok_or_else(|| bad(CMD, format!("`fillRule`: got {r}; write nonZero or evenOdd")))?;
             sh.psd_raw = None;
         }
         if let Some(v) = p.get("fill") {
@@ -757,7 +765,10 @@ fn path_set(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "path.set";
     let path = parse_path(p.get("path").ok_or_else(|| bad(CMD, "missing `path`"))?).map_err(|e| bad(CMD, e))?;
     let name = p.get("name").and_then(Value::as_str).map(str::to_string);
-    let append = p.get("op").and_then(Value::as_str).map(|o| op_from(o).ok_or_else(|| bad(CMD, format!("unknown op `{o}`")))).transpose()?;
+    let append = p
+        .get("operation")
+        .map(|o| o.as_str().and_then(op_from).ok_or_else(|| bad(CMD, format!("`operation`: got {o}; write combine, subtract, intersect or exclude"))))
+        .transpose()?;
     s.edit(if is_work(name.as_deref()) { "Work Path" } else { "Save Path" }, |doc, _| {
         let merge = |old: Option<&Path>, new: Path| match (old, append) {
             (Some(o), Some(op)) => {
@@ -1282,7 +1293,7 @@ fn selection_to_shape(s: &mut Session, p: &Value) -> Result<Value> {
 // Specs
 // ---------------------------------------------------------------------------
 
-pub(crate) const PATH_FORM: &str = r##"path: {"subpaths":[{"closed":bool=true,"op":"combine|subtract|intersect|exclude","knots":[[x,y] | {"anchor":[x,y],"in":[x,y],"out":[x,y],"smooth":bool}]}],"fillRule":"nonzero|evenodd","inverted":bool}"##;
+pub(crate) const PATH_FORM: &str = r##"path: {"subpaths":[{"closed":bool=true,"operation":"combine|subtract|intersect|exclude","knots":[[x,y] | {"anchor":[x,y],"in":[x,y],"out":[x,y],"smooth":bool}]}],"fillRule":"nonZero|evenOdd","inverted":bool}"##;
 
 macro_rules! spec {
     ($id:literal, $label:literal, [$($m:literal),*], $params:expr, $en:expr, $run:expr) => {
@@ -1295,15 +1306,15 @@ pub(crate) fn leak(s: String) -> &'static str {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    let stroke = r##""stroke":{"width":px,"color":object|fill,"opacity":0..1,"align":"inside|center|outside","cap":"butt|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
-    let fill = r##""fill":object|{"gradient":{"stops":[[t,object]],"angle":deg,"scale":%,"style":"linear|radial|angle|reflected|diamond","reverse":bool}}|{"pattern":name}|null (no fill)"##;
+    let stroke = r##""stroke":{"width":px,"paint":object|{"gradient":…}|{"pattern":…} (as fill),"opacity":0..1,"align":"inside|center|outside","cap":"butt|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
+    let fill = r##""fill":object|{"gradient":{"stops":[[t,object]],"angle":deg,"scale":ratio=1,"style":"linear|radial|angle|reflected|diamond","reverse":bool}}|{"pattern":name,"scale":ratio=1}|null (no fill)"##;
     vec![
         spec!(
             "shape.add",
             "New Shape Layer",
             ["Layer", "New"],
             leak(format!(
-                r##"{{"kind":"rectangle|roundedRectangle|ellipse|polygon|star|line|path"="rectangle","frame":{{"x":px,"y":px,"width":px,"height":px}} (rectangle/roundedRectangle/ellipse/polygon/star),"radii":[tl,tr,br,bl]|r (roundedRectangle=10),"sides":3..100=5,"starRatio":0..1 (star=0.5),"from":[x,y],"to":[x,y],"strokeWidth":px=1 (line),"path":{{…}} (kind path),{fill}=foreground,{stroke}=none,"name":str?,"addTo":layerId|{{"layer":layerId,"op":…}}? (append to an existing shape layer instead of making one),"op":"combine|subtract|intersect|exclude"="combine" (with addTo)}} → shape.info. {PATH_FORM}"##
+                r##"{{"kind":"rectangle|roundedRectangle|ellipse|polygon|star|line|path"="rectangle","frame":{{"x":px,"y":px,"width":px,"height":px}} (rectangle/roundedRectangle/ellipse/polygon/star),"radii":[tl,tr,br,bl]|r (roundedRectangle=10),"sides":3..100=5,"starRatio":0..1 (star=0.5),"from":[x,y],"to":[x,y],"strokeWidth":px=1 (line),"path":{{…}} (kind path),{fill}=foreground,{stroke}=none,"name":str?,"addTo":layerId? (append to an existing shape layer instead of making one),"operation":"combine|subtract|intersect|exclude"="combine" (with addTo)}} → shape.info. {PATH_FORM}"##
             )),
             has_doc,
             shape_create
@@ -1313,7 +1324,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Shape",
             [],
             leak(format!(
-                r##"{{"layer":id?,"path":{{…}}? (replaces; drops live shape),"kind":str?,"frame":{{"x":px,"y":px,"width":px,"height":px}}?,"radii":[tl,tr,br,bl]|r?,"sides":n?,"starRatio":r?,"from":[x,y]?,"to":[x,y]?,"strokeWidth":px? (live-shape params regenerate the path),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"op":"combine|…"? + "subpath":index? (default all but the first),"fillRule":"nonzero|evenodd"?,{fill}?,{stroke}? (merged into the current stroke),"name":str?}} → shape.info"##
+                r##"{{"layer":id?,"path":{{…}}? (replaces; drops live shape),"kind":str?,"frame":{{"x":px,"y":px,"width":px,"height":px}}?,"radii":[tl,tr,br,bl]|r?,"sides":n?,"starRatio":r?,"from":[x,y]?,"to":[x,y]?,"strokeWidth":px? (live-shape params regenerate the path),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"operation":"combine|subtract|intersect|exclude|join"? + "subpath":index? (default all but the first),"fillRule":"nonZero|evenOdd"?,{fill}?,{stroke}? (merged into the current stroke),"name":str?}} → shape.info"##
             )),
             has_layer,
             shape_edit
@@ -1361,7 +1372,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Path",
             [],
             leak(format!(
-                r##"{{"name":str|"work"="work","path":{{…}},"op":"combine|subtract|intersect|exclude"? (append to the existing path with this op instead of replacing)}}. {PATH_FORM}"##
+                r##"{{"name":str|"work"="work","path":{{…}},"operation":"combine|subtract|intersect|exclude"? (append to the existing path with this operation instead of replacing)}}. {PATH_FORM}"##
             )),
             has_doc,
             path_set
@@ -1493,13 +1504,13 @@ pub fn specs() -> Vec<CommandSpec> {
             [],
             r##"{"layer":id?,"subpath":index? (default all but the first)}"##,
             has_layer,
-            |s, p| shape_edit(s, &with(p, "op", json!("combine")))
+            |s, p| shape_edit(s, &with(p, "operation", json!("combine")))
         ),
         spec!("layer.combineShapes.subtractFrontShape", "Subtract Front Shape", [], r##"{"layer":id?,"subpath":index?}"##, has_layer, |s, p| {
-            shape_edit(s, &with(p, "op", json!("subtract")))
+            shape_edit(s, &with(p, "operation", json!("subtract")))
         }),
         spec!("layer.combineShapes.intersectShapeAreas", "Intersect Shape Areas", [], r##"{"layer":id?,"subpath":index?}"##, has_layer, |s, p| {
-            shape_edit(s, &with(p, "op", json!("intersect")))
+            shape_edit(s, &with(p, "operation", json!("intersect")))
         }),
         spec!(
             "layer.combineShapes.excludeOverlappingShapes",
@@ -1507,7 +1518,7 @@ pub fn specs() -> Vec<CommandSpec> {
             [],
             r##"{"layer":id?,"subpath":index?}"##,
             has_layer,
-            |s, p| { shape_edit(s, &with(p, "op", json!("exclude"))) }
+            |s, p| { shape_edit(s, &with(p, "operation", json!("exclude"))) }
         ),
         spec!(
             "layer.combineShapes.mergeShapeComponents",

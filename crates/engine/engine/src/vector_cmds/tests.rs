@@ -78,7 +78,7 @@ fn shape_create_fill_stroke_and_composite() {
     let r = s
         .execute(
             "shape.add",
-            json!({"kind": "rectangle", "frame": {"x": 20, "y": 20, "width": 60, "height": 60}, "fill": {"rgb": "#ff0000"}, "stroke": {"width": 4, "color": {"rgb": "#0000ff"}, "align": "outside"}}),
+            json!({"kind": "rectangle", "frame": {"x": 20, "y": 20, "width": 60, "height": 60}, "fill": {"rgb": "#ff0000"}, "stroke": {"width": 4, "paint": {"rgb": "#0000ff"}, "align": "outside"}}),
         )
         .unwrap();
     assert_eq!(r["fill"], json!({"rgb": "#FF0000"}));
@@ -147,9 +147,12 @@ fn shape_add_to_with_path_ops() {
         .as_u64()
         .unwrap();
     let r = s
-        .execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 30, "y": 30, "width": 60, "height": 60}, "addTo": id, "op": "subtract"}))
+        .execute(
+            "shape.add",
+            json!({"kind": "rectangle", "frame": {"x": 30, "y": 30, "width": 60, "height": 60}, "addTo": id, "operation": "subtract"}),
+        )
         .unwrap();
-    assert_eq!(r["path"]["subpaths"][1]["op"], "subtract");
+    assert_eq!(r["path"]["subpaths"][1]["operation"], "subtract");
     assert!((alpha_sum(&shape(&s, id)) - (3600.0 - 900.0)).abs() < 1.0);
     s.execute("layer.combineShapes.intersectShapeAreas", json!({"layer": id})).unwrap();
     assert!((alpha_sum(&shape(&s, id)) - 900.0).abs() < 1.0);
@@ -187,14 +190,17 @@ fn paths_set_rename_delete_list() {
     s.execute("path.rename", json!({"to": "Triangle"})).unwrap();
     assert!(doc(&s).work_path.is_none());
     assert_eq!(doc(&s).paths[0].name, "Triangle");
-    s.execute("path.set", json!({"name": "Triangle", "op": "subtract", "path": {"subpaths": [{"knots": [[40, 20], [60, 20], [60, 40], [40, 40]]}]}}))
-        .unwrap();
+    s.execute(
+        "path.set",
+        json!({"name": "Triangle", "operation": "subtract", "path": {"subpaths": [{"knots": [[40, 20], [60, 20], [60, 40], [40, 40]]}]}}),
+    )
+    .unwrap();
     assert_eq!(doc(&s).paths[0].path.subpaths.len(), 2);
     assert_eq!(doc(&s).paths[0].path.subpaths[1].op, PathOp::Subtract);
     let l = s.execute("path.list", json!({})).unwrap();
     assert_eq!(l["paths"][0]["knots"], 7);
     let info = s.execute("path.info", json!({"name": "Triangle"})).unwrap();
-    assert_eq!(info["path"]["subpaths"][1]["op"], "subtract");
+    assert_eq!(info["path"]["subpaths"][1]["operation"], "subtract");
     s.execute("path.rename", json!({"name": "Triangle", "to": "Tri"})).unwrap();
     assert!(s.execute("path.delete", json!({"name": "Triangle"})).is_err());
     s.execute("path.delete", json!({"name": "Tri"})).unwrap();
@@ -342,7 +348,7 @@ fn copy_and_paste_shape_fill_and_stroke() {
     assert!(s.execute("path.style.copyFill", json!({})).is_err());
     assert!(s.execute("path.style.pasteFill", json!({})).is_err());
     let source = s
-        .execute("shape.add", json!({"kind":"rectangle","frame":{"x": 10, "y": 10, "width": 20, "height": 20},"fill":{"rgb": "#ff0000"},"stroke":{"width":3,"color":{"rgb": "#0000ff"}}}))
+        .execute("shape.add", json!({"kind":"rectangle","frame":{"x": 10, "y": 10, "width": 20, "height": 20},"fill":{"rgb": "#ff0000"},"stroke":{"width":3,"paint":{"rgb": "#0000ff"}}}))
         .unwrap()["layer"]
         .as_u64()
         .unwrap();

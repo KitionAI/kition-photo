@@ -91,7 +91,7 @@ fn describe(id: &str) -> &'static str {
         "layer.newFillLayer.solidColor" => "Adds a Solid Color fill layer above the active layer (optionally masked by a path); answers its id.",
         "layer.newFillLayer.gradient" => "Adds a Gradient fill layer above the active layer (optionally masked by a path); answers its id.",
         "layer.setAdjustment" => "Changes the settings of adjustment layer `layer` (else the active one); takes that adjustment kind's parameters.",
-        "layer.moveTo" => "Moves `layer` (or `layers`) above, below or into `target` in the layer stack.",
+        "layer.moveTo" => "Moves `layer` (or `layers`) above, below or into `referenceLayer` in the layer stack.",
         "layer.translate" => "Moves the pixels of `layer` (else every selected layer) by `dx`, `dy` pixels.",
         "image.imageRotation.flipCanvasHorizontal" => {
             "Mirrors the whole canvas left to right, every layer included. To flip one layer use edit.transform.flipHorizontal."

@@ -8,7 +8,7 @@
 
 export type Pt = [number, number]
 export type PathKnot = { anchor: Pt; in: Pt; out: Pt; smooth?: boolean }
-export type PathSubpath = { closed: boolean; knots: PathKnot[]; op?: string }
+export type PathSubpath = { closed: boolean; knots: PathKnot[]; operation?: string }
 export type PathData = { subpaths: PathSubpath[]; fillRule?: string; inverted?: boolean }
 /** An anchor by its subpath and knot index (the engine's `[subpath, knot]`). */
 export type AnchorRef = readonly [number, number]

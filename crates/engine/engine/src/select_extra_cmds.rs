@@ -152,7 +152,7 @@ fn affine_params(p: &Value, r: [f64; 4]) -> Result<Homography> {
     let (sx, sy) = (f(p, "scaleX", 1.0), f(p, "scaleY", 1.0));
     let a = f(p, "rotate", 0.0).to_radians();
     let (kx, ky) = (f(p, "skewX", 0.0).to_radians().tan(), f(p, "skewY", 0.0).to_radians().tan());
-    let (dx, dy) = (f(p, "dx", f(p, "x", 0.0)), f(p, "dy", f(p, "y", 0.0)));
+    let (dx, dy) = (f(p, "dx", 0.0), f(p, "dy", 0.0));
     let t = |x: f64, y: f64| Homography([1.0, 0.0, x, 0.0, 1.0, y, 0.0, 0.0, 1.0]);
     let (sa, ca) = a.sin_cos();
     let rot = Homography([ca, -sa, 0.0, sa, ca, 0.0, 0.0, 0.0, 1.0]);

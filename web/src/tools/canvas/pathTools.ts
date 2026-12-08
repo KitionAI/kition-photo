@@ -344,12 +344,12 @@ export function penTool(env: PhotoToolEnv): KitTool {
       const path: PathData = { subpaths: [{ closed, knots: knots.map(knotOf) }] }
       if (env.options.penMode === 'shape') {
         const style = shapeStyle(env.options, env.foreground, env.background)
-        const open = { fill: null, stroke: { width: Math.max(1, env.options.strokeWidth), color: toEngine(env.foreground) } }
+        const open = { fill: null, stroke: { width: Math.max(1, env.options.strokeWidth), paint: toEngine(env.foreground) } }
         return env.run('shape.add', { kind: 'path', path, ...(closed ? style : open) })
       }
       // A work path there already takes the new path as another component of it.
       const work = env.paths?.get().work
-      return env.run('path.set', work && work.subpaths.length ? { name: 'work', path, op: 'combine' } : { name: 'work', path }, NO_REPAINT)
+      return env.run('path.set', work && work.subpaths.length ? { name: 'work', path, operation: 'combine' } : { name: 'work', path }, NO_REPAINT)
     },
   })
   const busy = () => env.pending.current?.tool === 'Pen'

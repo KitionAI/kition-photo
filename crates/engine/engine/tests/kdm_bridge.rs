@@ -135,7 +135,7 @@ fn layer_commands_reproduce_in_a_second_session() {
         ("layer.setProps", json!({"opacity": 0.5, "blend": "multiply", "name": "Renamed"})),
         ("layer.duplicate", json!({})),
         ("layer.new.group", json!({"name": "Group"})),
-        ("layer.moveTo", json!({"layer": one.0, "target": 0, "position": "into"})),
+        ("layer.moveTo", json!({"layer": one.0, "referenceLayer": 0, "position": "into"})),
         ("layer.new.layer", json!({"name": "In group"})),
         ("arrange.sendBackward", json!({})),
         ("layer.delete", json!({"layer": one.0})),
@@ -143,7 +143,7 @@ fn layer_commands_reproduce_in_a_second_session() {
     let mut group = None;
     for (cmd, mut params) in steps {
         if cmd == "layer.moveTo" {
-            params["target"] = json!(group.unwrap_or(0));
+            params["referenceLayer"] = json!(group.unwrap_or(0));
         }
         let version = a.version().unwrap();
         let r = a.execute(cmd, params).unwrap_or_else(|e| panic!("{cmd}: {e}"));
