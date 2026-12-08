@@ -21,7 +21,7 @@
 
 use kition_photo_color::{BlendMode, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::{EditableFilter, LayerMask};
-use kition_photo_geom::warp::{Warp, WarpStyle};
+use kition_photo_geom::warp::{Warp, WarpOrientation, WarpStyle};
 use kition_photo_geom::{Affine, Rect as GeomRect};
 use kition_photo_psd::Compression;
 use kition_photo_psd::Rect as PsdRect;
@@ -589,9 +589,9 @@ fn warp_desc(w: Option<&Warp>, size: (f64, f64), warnings: &mut Vec<String>) -> 
     let mut d = Descriptor::new("warp")
         .with("warpStyle", enumv("warpStyle", w.style.psd_name()))
         .with("warpValue", Value::Double(warp_percent(w.bend)))
-        .with("warpPerspective", Value::Double(warp_percent(w.h_distort)))
-        .with("warpPerspectiveOther", Value::Double(warp_percent(w.v_distort)))
-        .with("warpRotate", enumv("Ornt", if w.vertical { "Vrtc" } else { "Hrzn" }))
+        .with("warpPerspective", Value::Double(warp_percent(w.horizontal_distortion)))
+        .with("warpPerspectiveOther", Value::Double(warp_percent(w.vertical_distortion)))
+        .with("warpRotate", enumv("Ornt", if w.orientation == WarpOrientation::Vertical { "Vrtc" } else { "Hrzn" }))
         .with("bounds", Value::Descriptor(bounds))
         .with("uOrder", Value::Integer(4))
         .with("vOrder", Value::Integer(4));
@@ -1068,8 +1068,8 @@ mod tests {
         let mut multi = Warp::preset(WarpStyle::Custom, 0.0, bounds);
         multi.mesh = Some(BezierMesh::identity(bounds, 2, 2));
         let mut arc = Warp::preset(WarpStyle::Arc, 0.4, bounds);
-        arc.vertical = true;
-        arc.h_distort = 0.1;
+        arc.orientation = WarpOrientation::Vertical;
+        arc.horizontal_distortion = 0.1;
         let mut c = Warp::preset(WarpStyle::Custom, 0.0, bounds);
         c.mesh = Some(custom);
         for (w, back) in [(Some(arc.clone()), Some(arc)), (Some(c.clone()), Some(c)), (Some(multi), None), (None, None)] {

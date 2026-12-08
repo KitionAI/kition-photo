@@ -493,7 +493,12 @@ fn warp_bends_rendered_text_and_outlines() {
     t.transform = Affine::translate(20.0, 60.0);
     let fmt = PixelFormat::RGBA8;
     let (_, flat) = e.render(&t, 72.0, fmt);
-    t.warp = Some(TextWarp { style: "warpArc".into(), bend: 0.6, horizontal: true, ..Default::default() });
+    t.warp = Some(TextWarp {
+        style: kition_photo_geom::warp::WarpStyle::Arc,
+        bend: 0.6,
+        orientation: kition_photo_geom::warp::WarpOrientation::Horizontal,
+        ..Default::default()
+    });
     let (layout, arced) = e.render(&t, 72.0, fmt);
     // An arc pushes the ends down: the warped ink is taller and pixels differ.
     assert!(arced.rect.height() > flat.rect.height() + 10, "{:?} vs {:?}", arced.rect, flat.rect);
@@ -792,7 +797,13 @@ fn psd_round_trips_antialias_opentype_and_warp() {
     for aa in [AntiAlias::Windows, AntiAlias::WindowsLcd, AntiAlias::Crisp, AntiAlias::None] {
         let mut t = styled("1/2 Swash", style.clone());
         t.antialias = aa;
-        t.warp = Some(TextWarp { style: "warpFlag".into(), bend: -0.35, horizontal_distortion: 0.1, vertical_distortion: 0.0, horizontal: false });
+        t.warp = Some(TextWarp {
+            style: kition_photo_geom::warp::WarpStyle::Flag,
+            bend: -0.35,
+            horizontal_distortion: 0.1,
+            vertical_distortion: 0.0,
+            orientation: kition_photo_geom::warp::WarpOrientation::Vertical,
+        });
         let bytes = crate::psd::build_tysh(&t, 72.0, None);
         let back = crate::psd::text_layer_from_tysh(&bytes, 72.0).unwrap();
         assert_eq!(back.antialias, aa);

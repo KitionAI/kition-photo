@@ -1394,7 +1394,7 @@ fn describe(id: &str) -> &'static str {
         "brush.texturePattern" => "Gives the current brush a Texture of pattern `pattern` at `scale` %, or turns it off (`enabled`).",
         "edit.transform.warp" => "Warps the active layer with a preset style (`bend`, distortion) or a custom `mesh`/`grid` of control points.",
         "layer.objectLayers.warp" => {
-            "The Layer › Object Layers › Warp command (changes the document); takes `layer`, `rect`, `style`, `bend`, `hDistort`, `vDistort`."
+            "The Layer › Object Layers › Warp command (changes the document); takes `layer`, `rect`, `style`, `bend`, `horizontalDistortion`, `verticalDistortion`, `orientation`."
         }
         "edit.transform.splitWarpCrosswise" => "Splits a custom warp grid both ways at `at`, adding control points; answers the updated warp.",
         "edit.transform.splitWarpHorizontally" => "Splits a custom warp grid with a horizontal line at `at`; answers the updated warp.",

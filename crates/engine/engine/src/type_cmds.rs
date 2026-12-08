@@ -524,7 +524,7 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
         "transform": t.transform.m,
         "antialias": stored::to_value(&t.antialias).unwrap_or(Value::Null),
         "orientation": stored::to_value(&t.orientation).unwrap_or(Value::Null),
-        "warp": t.warp.as_ref().map(|warp| stored::to_value(warp).unwrap_or(Value::Null)),
+        "warp": t.warp.as_ref().map(crate::type_extra_cmds::text_warp_json),
         "runs": runs,
         "paragraphs": paragraphs,
         "lines": lines,

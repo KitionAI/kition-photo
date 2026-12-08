@@ -10,6 +10,7 @@
 //! truncated), so edits never produce unstyled text.
 
 use kition_photo_color::Color;
+use kition_photo_geom::warp::{WarpOrientation, WarpStyle};
 use serde::{Deserialize, Serialize};
 
 /// Kerning mode (Metrics, Optical, 0).
@@ -245,14 +246,14 @@ pub enum AntiAlias {
 /// `kition-photo-text` (see its `warp` module) and round-tripped through PSD.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TextWarp {
-    /// `warpNone`, `warpArc`, `warpFlag`, …
-    pub style: String,
+    /// A preset style (`arc`, `flag`, …); the .psd codec writes the file's `warpArc` spelling.
+    pub style: WarpStyle,
     /// Bend as a ratio (-1..1, 1 is 100%); the distortions likewise.
     pub bend: f32,
     pub horizontal_distortion: f32,
     pub vertical_distortion: f32,
-    /// Horizontal (true) or vertical warp axis.
-    pub horizontal: bool,
+    /// The axis the warp bends along.
+    pub orientation: WarpOrientation,
 }
 
 #[cfg(test)]

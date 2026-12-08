@@ -208,7 +208,7 @@ fn warp_text_changes_pixels_and_round_trips() {
     let flat = ink(&s, id);
     s.execute("text.warpText", json!({"style": "arc", "bend": 0.6})).unwrap();
     let w = text(&s, id).warp.clone().unwrap();
-    assert_eq!(w.style, "warpArc");
+    assert_eq!(w.style, kition_photo_geom::warp::WarpStyle::Arc);
     assert_eq!(w.bend, 0.6);
     let arced = ink(&s, id);
     assert!(arced.height() > flat.height() + 8, "{flat:?} → {arced:?}");

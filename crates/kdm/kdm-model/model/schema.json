@@ -1091,11 +1091,11 @@
     },
     "TextWarp": {
       "members": {
-        "style": { "kind": "string", "description": "The warp style's name (`warpArc`, `warpFlag`, …)." },
+        "style": { "values": ["arc", "arcLower", "arcUpper", "arch", "bulge", "shellLower", "shellUpper", "flag", "wave", "fish", "rise", "fisheye", "inflate", "squeeze", "twist"] },
         "bend": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
         "horizontalDistortion": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
         "verticalDistortion": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
-        "horizontal": { "kind": "boolean" }
+        "orientation": { "values": ["horizontal", "vertical"] }
       },
       "description": "A type layer's warp."
     },
@@ -1123,9 +1123,9 @@
           ]
         },
         "bend": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%), a preset style only." },
-        "hDistort": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
-        "vDistort": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
-        "vertical": { "kind": "boolean" },
+        "horizontalDistortion": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
+        "verticalDistortion": { "kind": "number", "unit": "ratio", "description": "-1 to 1." },
+        "orientation": { "values": ["horizontal", "vertical"] },
         "bounds": {
           "tuple": [
             { "kind": "number", "unit": "px" },

@@ -659,7 +659,13 @@ fn every_feature() -> Document {
             shape: TextShape::Point,
             orientation: Orientation::Horizontal,
             antialias: AntiAlias::WindowsLcd,
-            warp: Some(TextWarp { style: "warpFlag".into(), bend: -0.2, horizontal_distortion: 0.05, vertical_distortion: -0.05, horizontal: true }),
+            warp: Some(TextWarp {
+                style: kition_photo_geom::warp::WarpStyle::Flag,
+                bend: -0.2,
+                horizontal_distortion: 0.05,
+                vertical_distortion: -0.05,
+                orientation: kition_photo_geom::warp::WarpOrientation::Horizontal,
+            }),
         }),
     ));
     let set = |value: Value| value.as_object().cloned().unwrap();

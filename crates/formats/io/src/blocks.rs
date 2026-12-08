@@ -524,7 +524,7 @@ pub(crate) fn with_pattern_placement(mut d: Descriptor, angle: f32, link: bool, 
 /// axis, bounds and, for `warpCustom`, the 4 × 4 `customEnvelopeWarp` mesh. Read-only: the raw
 /// block is what gets written back. `None` when absent or `warpNone` with no mesh.
 pub fn parse_placed_warp(key: &[u8; 4], data: &[u8]) -> Option<kition_photo_geom::warp::Warp> {
-    use kition_photo_geom::warp::{BezierMesh, Warp, WarpStyle};
+    use kition_photo_geom::warp::{BezierMesh, Warp, WarpOrientation, WarpStyle};
     if key != b"SoLd" && key != b"SoLE" {
         return None;
     }
@@ -536,9 +536,9 @@ pub fn parse_placed_warp(key: &[u8; 4], data: &[u8]) -> Option<kition_photo_geom
     let bounds = [g("Left")?, g("Top ")?, g("Rght")?, g("Btom")?];
     // The file holds the bend and the distortions in percent; the model ratios.
     let mut warp = Warp::preset(style, num(w.get("warpValue")).unwrap_or(0.0) / 100.0, bounds);
-    warp.h_distort = num(w.get("warpPerspective")).unwrap_or(0.0) / 100.0;
-    warp.v_distort = num(w.get("warpPerspectiveOther")).unwrap_or(0.0) / 100.0;
-    warp.vertical = enum_of(w, "warpRotate") == Some(b"Vrtc");
+    warp.horizontal_distortion = num(w.get("warpPerspective")).unwrap_or(0.0) / 100.0;
+    warp.vertical_distortion = num(w.get("warpPerspectiveOther")).unwrap_or(0.0) / 100.0;
+    warp.orientation = if enum_of(w, "warpRotate") == Some(b"Vrtc") { WarpOrientation::Vertical } else { WarpOrientation::Horizontal };
     if style == WarpStyle::Custom {
         let env = get_desc(w, "customEnvelopeWarp")?;
         let Some(Value::ObjectArray(arr)) = env.get("meshPoints") else { return None };

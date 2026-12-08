@@ -39,7 +39,7 @@ fn every_notation_entry_names_a_key() {
 fn keys_of_once_unreadable_entries_are_parameters() {
     let commands = sample().commands();
     for (id, keys) in [
-        ("select.transformSelection", &["style", "bend", "hDistort", "vDistort", "vertical", "mesh", "grid", "warp"][..]),
+        ("select.transformSelection", &["style", "bend", "horizontalDistortion", "verticalDistortion", "orientation", "mesh", "grid", "warp"][..]),
         ("file.export.dataSetsAsFiles", &["dataSets", "naming"]),
         ("brush.presets.move", &["folder", "before", "index"]),
         ("file.export.saveForWebLegacy", &["width", "height", "scale", "resample"]),

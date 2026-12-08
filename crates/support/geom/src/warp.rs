@@ -139,6 +139,11 @@ impl WarpStyle {
         Self::all().find(|w| w.id().to_ascii_lowercase() == k || w.psd_name().to_ascii_lowercase() == k)
     }
 
+    /// The style a command names: exactly its word (`arc`, `arcLower`, `custom`, `none`).
+    pub fn from_word(s: &str) -> Option<WarpStyle> {
+        Self::all().find(|w| w.id() == s)
+    }
+
     pub fn is_preset(self) -> bool {
         !matches!(self, WarpStyle::None | WarpStyle::Custom)
     }
@@ -518,6 +523,33 @@ impl BezierMesh {
     }
 }
 
+/// The axis a preset warp bends along.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WarpOrientation {
+    #[default]
+    Horizontal,
+    Vertical,
+}
+
+impl WarpOrientation {
+    /// The orientation a command names: `horizontal` or `vertical`.
+    pub fn from_word(s: &str) -> Option<WarpOrientation> {
+        match s {
+            "horizontal" => Some(WarpOrientation::Horizontal),
+            "vertical" => Some(WarpOrientation::Vertical),
+            _ => None,
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            WarpOrientation::Horizontal => "horizontal",
+            WarpOrientation::Vertical => "vertical",
+        }
+    }
+}
+
 /// A complete warp: what the PSD `warp` descriptor stores, plus the custom mesh.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -527,12 +559,12 @@ pub struct Warp {
     #[serde(default)]
     pub bend: f64,
     #[serde(default)]
-    pub h_distort: f64,
+    pub horizontal_distortion: f64,
     #[serde(default)]
-    pub v_distort: f64,
-    /// Warp along the vertical axis.
+    pub vertical_distortion: f64,
+    /// The axis the warp bends along.
     #[serde(default)]
-    pub vertical: bool,
+    pub orientation: WarpOrientation,
     /// The source box `[x0, y0, x1, y1]` the warp is defined over.
     pub bounds: [f64; 4],
     /// Control mesh for [`WarpStyle::Custom`] (output coordinates).
@@ -543,7 +575,15 @@ pub struct Warp {
 impl Warp {
     /// No warp over `bounds`.
     pub fn none(bounds: [f64; 4]) -> Warp {
-        Warp { style: WarpStyle::None, bend: 0.0, h_distort: 0.0, v_distort: 0.0, vertical: false, bounds, mesh: None }
+        Warp {
+            style: WarpStyle::None,
+            bend: 0.0,
+            horizontal_distortion: 0.0,
+            vertical_distortion: 0.0,
+            orientation: WarpOrientation::Horizontal,
+            bounds,
+            mesh: None,
+        }
     }
 
     /// A preset style.
@@ -557,7 +597,14 @@ impl Warp {
     }
 
     fn style_warp(&self) -> Option<StyleWarp> {
-        StyleWarp::new(self.style, self.bend, self.h_distort, self.v_distort, self.vertical, self.bounds)
+        StyleWarp::new(
+            self.style,
+            self.bend,
+            self.horizontal_distortion,
+            self.vertical_distortion,
+            self.orientation == WarpOrientation::Vertical,
+            self.bounds,
+        )
     }
 
     /// Whether the warp maps every point of its box onto itself (within `1e-9` px).

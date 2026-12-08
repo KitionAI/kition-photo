@@ -10,6 +10,7 @@ use kition_photo_doc::text::{AntiAlias, FontFeature, Orientation, TextAlign, Tex
 use kition_photo_doc::vector::{Knot, Path, PathOp, Subpath};
 use kition_photo_doc::{Affine, Document, Fill, Layer, LayerContent, LayerId, ShapeLayer, TextLayer};
 use kition_photo_geom::Point;
+use kition_photo_geom::warp::{WarpOrientation, WarpStyle};
 use kition_photo_text::render::PathEl;
 use serde_json::{Value, json};
 
@@ -324,20 +325,40 @@ fn convert_to_shape(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------- warp ----------
 
+/// A type layer's warp as the readouts give it: the names and values `text.warpText` takes.
+pub(crate) fn text_warp_json(w: &TextWarp) -> Value {
+    json!({
+        "style": w.style.id(),
+        "bend": kition_photo_color::short(w.bend),
+        "horizontalDistortion": kition_photo_color::short(w.horizontal_distortion),
+        "verticalDistortion": kition_photo_color::short(w.vertical_distortion),
+        "orientation": w.orientation.word(),
+    })
+}
+
 fn warp_text(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "text.warpText";
+    let words = || WarpStyle::all().filter(|s| *s != WarpStyle::Custom).map(WarpStyle::id).collect::<Vec<_>>().join(", ");
     let style = p.get("style").and_then(Value::as_str).unwrap_or("arc");
-    let psd = kition_photo_text::warp::psd_style(style)
-        .ok_or_else(|| EngineError::BadParams { cmd: cmd.into(), msg: format!("unknown warp style \"{style}\"") })?;
+    let style = WarpStyle::from_word(style)
+        .filter(|s| *s != WarpStyle::Custom)
+        .ok_or_else(|| EngineError::BadParams { cmd: cmd.into(), msg: format!("`style` must be one of {}, got \"{style}\"", words()) })?;
+    let orientation = match p.get("orientation") {
+        None | Some(Value::Null) => WarpOrientation::Horizontal,
+        Some(v) => v.as_str().and_then(WarpOrientation::from_word).ok_or_else(|| EngineError::BadParams {
+            cmd: cmd.into(),
+            msg: format!("`orientation` must be \"horizontal\" or \"vertical\", got {v}"),
+        })?,
+    };
     let f = |k: &str, d: f64| p.get(k).and_then(Value::as_f64).unwrap_or(d).clamp(-1.0, 1.0) as f32;
-    let warp = (psd != "warpNone").then(|| TextWarp {
-        style: psd.into(),
+    let warp = (style != WarpStyle::None).then(|| TextWarp {
+        style,
         bend: f("bend", 0.5),
         horizontal_distortion: f("horizontalDistortion", 0.0),
         vertical_distortion: f("verticalDistortion", 0.0),
-        horizontal: p.get("orientation").and_then(Value::as_str) != Some("vertical"),
+        orientation,
     });
-    let out = json!({"warp": warp});
+    let out = json!({"warp": warp.as_ref().map(text_warp_json)});
     with_text(s, p, "Warp Text", |t, _| {
         t.warp = warp;
         Ok(())

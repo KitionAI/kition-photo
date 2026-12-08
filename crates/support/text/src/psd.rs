@@ -15,6 +15,7 @@ use kition_photo_doc::text::{
     AntiAlias, Caps, CharStyle, Kerning, Orientation, ParagraphRun, ParagraphStyle, TextAlign, TextRun, TextShape, TextWarp,
 };
 use kition_photo_geom::Affine;
+use kition_photo_geom::warp::{WarpOrientation, WarpStyle};
 use kition_photo_psd::descriptor::{Descriptor, Id, UnicodeString, Value as D, VersionedDescriptor};
 
 use crate::engine_data::{self as ed, Value as E};
@@ -212,15 +213,19 @@ pub fn text_layer_from_tysh(data: &[u8], dpi: f32) -> Option<TextLayer> {
         _ => AntiAlias::Smooth,
     };
     if let Some(w) = &t.warp {
-        let style = enum_value(w, "warpStyle").unwrap_or_else(|| "warpNone".into());
-        if style != "warpNone" {
+        let style = enum_value(w, "warpStyle").and_then(|s| WarpStyle::all().find(|k| k.psd_name() == s)).unwrap_or(WarpStyle::None);
+        if style.is_preset() {
             layer.warp = Some(TextWarp {
                 style,
                 // The file holds percent; the model ratios.
                 bend: (dnum(w.get("warpValue")).unwrap_or(0.0) / 100.0) as f32,
                 horizontal_distortion: (dnum(w.get("warpPerspective")).unwrap_or(0.0) / 100.0) as f32,
                 vertical_distortion: (dnum(w.get("warpPerspectiveOther")).unwrap_or(0.0) / 100.0) as f32,
-                horizontal: enum_value(w, "warpRotate").as_deref() != Some("Vrtc"),
+                orientation: if enum_value(w, "warpRotate").as_deref() == Some("Vrtc") {
+                    WarpOrientation::Vertical
+                } else {
+                    WarpOrientation::Horizontal
+                },
             });
         }
     }
@@ -1039,11 +1044,11 @@ pub fn build_tysh(layer: &TextLayer, dpi: f32, ink: Option<[f32; 4]>) -> Vec<u8>
     let warp = match (&layer.warp, old.as_ref().and_then(|o| o.warp.clone())) {
         (Some(w), _) => Some(
             Descriptor::new("warp")
-                .with("warpStyle", enumv("warpStyle", &w.style))
+                .with("warpStyle", enumv("warpStyle", w.style.psd_name()))
                 .with("warpValue", D::Double(warp_percent(w.bend)))
                 .with("warpPerspective", D::Double(warp_percent(w.horizontal_distortion)))
                 .with("warpPerspectiveOther", D::Double(warp_percent(w.vertical_distortion)))
-                .with("warpRotate", enumv("Ornt", if w.horizontal { "Hrzn" } else { "Vrtc" })),
+                .with("warpRotate", enumv("Ornt", if w.orientation == WarpOrientation::Vertical { "Vrtc" } else { "Hrzn" })),
         ),
         (None, Some(old)) if enum_value(&old, "warpStyle").as_deref() == Some("warpNone") => Some(old),
         _ => None,

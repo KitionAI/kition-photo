@@ -11,7 +11,7 @@
 use kition_photo_algo::transform::{Homography, Interp};
 use kition_photo_algo::warp::{warp_mesh_gray, warp_mesh_surface};
 use kition_photo_doc::{Document, Layer, LayerContent, LayerId, Locks, Rect};
-use kition_photo_geom::warp::{BezierMesh, Warp, WarpStyle};
+use kition_photo_geom::warp::{BezierMesh, Warp, WarpOrientation, WarpStyle};
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
@@ -72,8 +72,8 @@ pub fn smart_warp_doc_space(layer: &Layer) -> Option<Warp> {
     Some(Warp::custom(mesh, b))
 }
 
-/// Parses the warp params: a full `"warp"` object, or `"style"` (+ `"bend"`, `"hDistort"`,
-/// `"vDistort"`, `"vertical"`), `"mesh"` and `"grid"` over `rect`.
+/// Parses the warp params: a full `"warp"` object, or `"style"` (+ `"bend"`,
+/// `"horizontalDistortion"`, `"verticalDistortion"`, `"orientation"`), `"mesh"` and `"grid"` over `rect`.
 pub fn warp_from_params(cmd: &str, p: &Value, rect: [f64; 4]) -> Result<Warp> {
     if let Some(w) = p.get("warp") {
         let w: Warp = serde_json::from_value(w.clone()).map_err(|e| bad(cmd, format!("bad `warp`: {e}")))?;
@@ -84,14 +84,23 @@ pub fn warp_from_params(cmd: &str, p: &Value, rect: [f64; 4]) -> Result<Warp> {
     }
     let num = |k: &str, d: f64| p.get(k).and_then(Value::as_f64).unwrap_or(d);
     let style = match p.get("style").and_then(Value::as_str) {
-        Some(st) => WarpStyle::parse(st).ok_or_else(|| bad(cmd, format!("unknown warp style \"{st}\"")))?,
+        Some(st) => WarpStyle::from_word(st).ok_or_else(|| {
+            let words: Vec<&str> = WarpStyle::all().map(WarpStyle::id).collect();
+            bad(cmd, format!("`style` must be one of {}, got \"{st}\"", words.join(", ")))
+        })?,
         None if p.get("mesh").is_some() || p.get("grid").is_some() => WarpStyle::Custom,
         None => return Err(bad(cmd, "pass `style` (arc, flag, …, custom), `mesh` or `warp`")),
     };
     let mut w = Warp::preset(style, num("bend", 0.5), rect);
-    w.h_distort = num("hDistort", 0.0);
-    w.v_distort = num("vDistort", 0.0);
-    w.vertical = p.get("vertical").and_then(Value::as_bool).unwrap_or(false);
+    w.horizontal_distortion = num("horizontalDistortion", 0.0);
+    w.vertical_distortion = num("verticalDistortion", 0.0);
+    w.orientation = match p.get("orientation") {
+        None | Some(Value::Null) => WarpOrientation::Horizontal,
+        Some(v) => v
+            .as_str()
+            .and_then(WarpOrientation::from_word)
+            .ok_or_else(|| bad(cmd, format!("`orientation` must be \"horizontal\" or \"vertical\", got {v}")))?,
+    };
     if style == WarpStyle::Custom {
         let mesh = match p.get("mesh") {
             Some(m) => {
@@ -413,7 +422,7 @@ fn grid(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    const P: &str = r##"{"layer":id?,"rect":[x0,y0,x1,y1]? (warp box; default = layer content ∩ selection),"style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist","bend":-1..1=0.5,"hDistort":-1..1=0,"vDistort":-1..1=0,"vertical":bool,"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]} ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{full warp object}?,"interpolation":"bicubic|bilinear|nearest"}"##;
+    const P: &str = r##"{"layer":id?,"rect":[x0,y0,x1,y1]? (warp box; default = layer content ∩ selection),"style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist","bend":-1..1=0.5,"horizontalDistortion":-1..1=0,"verticalDistortion":-1..1=0,"orientation":"horizontal|vertical"="horizontal","mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]} ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{full warp object}?,"interpolation":"bicubic|bilinear|nearest"}"##;
     const S: &str = r##"{"warp":{…}? (the warp being edited; returned split),"rect":[x0,y0,x1,y1]?,"at":[x,y]? (document point; default = middle of the patch)} — without `warp`, edits the active object layer's warp. A 1×1 custom mesh is divided at the thirds first (the guides drawn on the default grid), so splitWarpCrosswise on an identity custom warp returns a 4×4 mesh (knots at 0, 1/3, 1/2, 2/3 and 1), not a 2×2. A preset is fitted as one patch and split without that step."##;
     const G: &str = r##"{"warp":{…}? (the warp being edited; returned with the new mesh),"rect":[x0,y0,x1,y1]?,"size":n|"default"|"3"|"4"|"5" (square patches, 1..=64; 1 and "default" are the single-patch grid)} — without `warp`/`style`/`mesh`, edits the active object layer's warp. The surface is kept and the new lines are real splits at i/n."##;
     vec![

@@ -7,7 +7,7 @@
 //! point; the renderer subdivides long segments so straight edges bend.
 
 use kition_photo_doc::text::TextWarp;
-use kition_photo_geom::warp::{StyleWarp, WarpStyle};
+use kition_photo_geom::warp::{StyleWarp, WarpOrientation, WarpStyle};
 
 /// Warp styles in menu order: (PSD `warpStyle` value, short id used by commands).
 pub const STYLES: [(&str, &str); 15] = [
@@ -46,13 +46,13 @@ impl Warp {
     /// Prepares `w` for text whose bounds are `[x0, y0, x1, y1]` (text space). `None` for
     /// `warpNone`, unknown styles, an all-zero warp or empty bounds.
     pub fn new(w: &TextWarp, bounds: [f32; 4]) -> Option<Warp> {
-        let style = WarpStyle::parse(&w.style).filter(|s| s.is_preset() && s.psd_name() == w.style)?;
+        let style = Some(w.style).filter(|s| s.is_preset())?;
         StyleWarp::new(
             style,
             f64::from(w.bend),
             f64::from(w.horizontal_distortion),
             f64::from(w.vertical_distortion),
-            !w.horizontal,
+            w.orientation == WarpOrientation::Vertical,
             bounds.map(f64::from),
         )
         .map(Warp)
@@ -74,7 +74,13 @@ mod tests {
     use super::*;
 
     fn warp(style: &str, bend: f32) -> Warp {
-        let w = TextWarp { style: psd_style(style).unwrap().into(), bend, horizontal_distortion: 0.0, vertical_distortion: 0.0, horizontal: true };
+        let w = TextWarp {
+            style: WarpStyle::from_word(style).unwrap(),
+            bend,
+            horizontal_distortion: 0.0,
+            vertical_distortion: 0.0,
+            orientation: WarpOrientation::Horizontal,
+        };
         Warp::new(&w, [0.0, -40.0, 200.0, 10.0]).unwrap()
     }
 
@@ -84,9 +90,9 @@ mod tests {
         assert_eq!(psd_style("warpTwist"), Some("warpTwist"));
         assert_eq!(psd_style("none"), Some("warpNone"));
         assert_eq!(psd_style("spiral"), None);
-        let none = TextWarp { style: "warpNone".into(), bend: 0.5, ..Default::default() };
+        let none = TextWarp { style: WarpStyle::None, bend: 0.5, ..Default::default() };
         assert!(Warp::new(&none, [0.0, 0.0, 10.0, 10.0]).is_none());
-        let flat = TextWarp { style: "warpArc".into(), bend: 0.0, ..Default::default() };
+        let flat = TextWarp { style: WarpStyle::Arc, bend: 0.0, ..Default::default() };
         assert!(Warp::new(&flat, [0.0, 0.0, 10.0, 10.0]).is_none());
     }
 

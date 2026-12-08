@@ -186,9 +186,9 @@ const RATIOS: &[(&str, &[&str])] = &[
     // An adjustment's amounts, under image.adjustments.<kind> and layer.newAdjustmentLayer.<kind>.
     ("image.adjustments.replaceColor", &["saturation", "lightness"]),
     ("text.warpText", &["bend", "horizontalDistortion", "verticalDistortion"]),
-    ("edit.transform.warp", &["bend", "hDistort", "vDistort"]),
-    ("layer.objectLayers.warp", &["bend", "hDistort", "vDistort"]),
-    ("select.transformSelection", &["bend", "hDistort", "vDistort", "scaleX", "scaleY"]),
+    ("edit.transform.warp", &["bend", "horizontalDistortion", "verticalDistortion"]),
+    ("layer.objectLayers.warp", &["bend", "horizontalDistortion", "verticalDistortion"]),
+    ("select.transformSelection", &["bend", "horizontalDistortion", "verticalDistortion", "scaleX", "scaleY"]),
     ("edit.smartScale", &["scaleX", "scaleY", "amount"]),
     ("edit.fill", &["scale", "opacity"]),
     ("edit.stroke", &["opacity"]),
