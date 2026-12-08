@@ -549,6 +549,31 @@ impl WarpOrientation {
     }
 }
 
+/// A box `[x0, y0, x1, y1]` written as the frame `{x, y, width, height}`.
+pub mod corners_frame {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Frame {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    }
+
+    /// Writes the corners as `{x, y, width, height}`.
+    pub fn serialize<S: Serializer>(r: &[f64; 4], s: S) -> Result<S::Ok, S::Error> {
+        Frame { x: r[0], y: r[1], width: r[2] - r[0], height: r[3] - r[1] }.serialize(s)
+    }
+
+    /// Reads `{x, y, width, height}` as corners.
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 4], D::Error> {
+        let f = Frame::deserialize(d)?;
+        Ok([f.x, f.y, f.x + f.width, f.y + f.height])
+    }
+}
+
 /// A complete warp: what the PSD `warp` descriptor stores, plus the custom mesh.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -564,7 +589,9 @@ pub struct Warp {
     /// The axis the warp bends along.
     #[serde(default)]
     pub orientation: WarpOrientation,
-    /// The source box `[x0, y0, x1, y1]` the warp is defined over.
+    /// The source box `[x0, y0, x1, y1]` the warp is defined over; stored and read as the
+    /// frame `{x, y, width, height}`.
+    #[serde(rename = "frame", with = "corners_frame")]
     pub bounds: [f64; 4],
     /// Control mesh for [`WarpStyle::Custom`] (output coordinates).
     #[serde(default)]

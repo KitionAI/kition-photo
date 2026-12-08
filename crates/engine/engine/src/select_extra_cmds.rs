@@ -154,12 +154,9 @@ fn transform_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let sel = d.doc.selection.as_ref().ok_or_else(|| EngineError::Other("no selection".into()))?;
     let b = sel.content_bounds();
-    let rect = match p.get("rect").and_then(Value::as_array) {
-        Some(a) if a.len() == 4 => {
-            let v: Vec<f64> = a.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
-            [v[0], v[1], v[2], v[3]]
-        }
-        _ => [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64],
+    let rect = match crate::vector_cmds::frame_param(CMD, p, "frame")? {
+        Some([x, y, w, h]) => [x, y, x + w, y + h],
+        None => [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64],
     };
     let interp = Interp::parse(p.get("interpolation").and_then(Value::as_str).unwrap_or("bilinear"));
     let is_warp = ["warp", "style", "mesh", "grid"].iter().any(|k| p.get(*k).is_some());
@@ -237,7 +234,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Transform Selection",
             menu: &["Select"],
             shortcut: None,
-            params: r##"{"rect":[x0,y0,x1,y1]? (frame; default = selection bounds),"quad":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":ratio=1,"scaleY":ratio=1,"rotate":deg=0,"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"origin":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":-1..1? (default 0.5),"horizontalDistortion":-1..1? (default 0),"verticalDistortion":-1..1? (default 0),"orientation":"horizontal|vertical"? (default horizontal),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
+            params: r##"{"frame":{"x":px,"y":px,"width":px,"height":px}? (the box transformed; default = selection bounds),"quad":[[x,y]×4]? (where the frame's corners go: distort/perspective),"matrix":[a,b,c,d,e,f]?,"scaleX":ratio=1,"scaleY":ratio=1,"rotate":deg=0,"skewX":deg=0,"skewY":deg=0,"dx":px=0,"dy":px=0,"origin":"center|topLeft|top|topRight|left|right|bottomLeft|bottom|bottomRight"|[x,y]="center","style":"custom|none|arc|arcLower|arcUpper|arch|bulge|shellLower|shellUpper|flag|wave|fish|rise|fisheye|inflate|squeeze|twist"? (a warp, as edit.transform.warp),"bend":-1..1? (default 0.5),"horizontalDistortion":-1..1? (default 0),"verticalDistortion":-1..1? (default 0),"orientation":"horizontal|vertical"? (default horizontal),"mesh":{"us":[0,…,1],"vs":[0,…,1],"points":[[x,y]…]}? ((3c+1)×(3r+1) control points, row-major, document px),"grid":[cols,rows]?,"warp":{…}? (a full warp object),"interpolation":"bilinear|bicubic|nearest"="bilinear"}"##,
             enabled: has_selection,
             run: transform_selection,
             journal: true,

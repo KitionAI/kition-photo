@@ -4566,27 +4566,52 @@ const ROWS: &[Row] = &[
     r("edit.transform.warp", r##"{"layer": "$SO", "style": "arc", "bend": 0.3}"##, "active,area", &[("$SO", "*", true)]),
     // edit.transform.splitWarpCrosswise: layer ignored,none; editor active; reads T.content
     // was held less: $P not held
-    r("edit.transform.splitWarpCrosswise", r##"{"style": "custom", "rect": [0, 0, 100, 100], "at": [30, 20]}"##, "active", &[("$P", "*", true)]),
+    r(
+        "edit.transform.splitWarpCrosswise",
+        r##"{"style": "custom", "frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "at": [30, 20]}"##,
+        "active",
+        &[("$P", "*", true)],
+    ),
     // was held less: $P not held
     r("edit.transform.splitWarpCrosswise", r##"{"at": [30, 20]}"##, "active", &[("$P", "*", true)]),
     // edit.transform.splitWarpHorizontally: layer ignored,none; editor active; reads T.content
     // was held less: $P not held
-    r("edit.transform.splitWarpHorizontally", r##"{"style": "custom", "rect": [0, 0, 100, 100], "at": [30, 20]}"##, "active", &[("$P", "*", true)]),
+    r(
+        "edit.transform.splitWarpHorizontally",
+        r##"{"style": "custom", "frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "at": [30, 20]}"##,
+        "active",
+        &[("$P", "*", true)],
+    ),
     // was held less: $P not held
     r("edit.transform.splitWarpHorizontally", r##"{"at": [30, 20]}"##, "active", &[("$P", "*", true)]),
     // edit.transform.splitWarpVertically: layer ignored,none; editor active; reads T.content
     // was held less: $P not held
-    r("edit.transform.splitWarpVertically", r##"{"style": "custom", "rect": [0, 0, 100, 100], "at": [30, 20]}"##, "active", &[("$P", "*", true)]),
+    r(
+        "edit.transform.splitWarpVertically",
+        r##"{"style": "custom", "frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "at": [30, 20]}"##,
+        "active",
+        &[("$P", "*", true)],
+    ),
     // was held less: $P not held
     r("edit.transform.splitWarpVertically", r##"{"at": [30, 20]}"##, "active", &[("$P", "*", true)]),
     // edit.transform.removeWarpSplit: layer ignored,none; editor active; reads T.content
     // was held less: editor:active; $P not held
-    r("edit.transform.removeWarpSplit", r##"{"style": "custom", "rect": [0, 0, 100, 100], "at": [30, 20]}"##, "active", &[("$P", "*", true)]),
+    r(
+        "edit.transform.removeWarpSplit",
+        r##"{"style": "custom", "frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "at": [30, 20]}"##,
+        "active",
+        &[("$P", "*", true)],
+    ),
     // was held less: editor:active; $P not held
     r("edit.transform.removeWarpSplit", r##"{"at": [30, 20]}"##, "active", &[("$P", "*", true)]),
     // edit.transform.warpGrid: layer ignored,none; editor active; reads T.content
     // was held less: editor:active; $P not held
-    r("edit.transform.warpGrid", r##"{"style": "custom", "rect": [0, 0, 100, 100], "size": 3}"##, "active", &[("$P", "*", true)]),
+    r(
+        "edit.transform.warpGrid",
+        r##"{"style": "custom", "frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "size": 3}"##,
+        "active",
+        &[("$P", "*", true)],
+    ),
     // was held less: editor:active; $P not held
     r("edit.transform.warpGrid", r##"{"size": 4}"##, "active", &[("$P", "*", true)]),
     // edit.pinWarp: layer id-else-active; editor area; reads T.attr,T.content,T.locks,T.pixels,T.position,image.size
