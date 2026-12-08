@@ -94,13 +94,16 @@ fn bucket(s: &mut Session, p: &Value) -> Result<Value> {
 fn gradient(s: &mut Session, p: &Value) -> Result<Value> {
     let from = point(p, "from").ok_or_else(|| EngineError::BadParams { cmd: "paint.gradient".into(), msg: "missing from".into() })?;
     let to = point(p, "to").ok_or_else(|| EngineError::BadParams { cmd: "paint.gradient".into(), msg: "missing to".into() })?;
-    let shape = match p.get("style").and_then(Value::as_str).unwrap_or("linear") {
-        "radial" => GradientShape::Radial,
-        "angle" => GradientShape::Angle,
-        "reflected" => GradientShape::Reflected,
-        "diamond" => GradientShape::Diamond,
-        _ => GradientShape::Linear,
-    };
+    let shapes = [
+        ("linear", GradientShape::Linear),
+        ("radial", GradientShape::Radial),
+        ("angle", GradientShape::Angle),
+        ("reflected", GradientShape::Reflected),
+        ("diamond", GradientShape::Diamond),
+    ];
+    let shape = crate::layer_style::word(p, "style", &shapes)
+        .map_err(|msg| EngineError::BadParams { cmd: "paint.gradient".into(), msg })?
+        .unwrap_or(GradientShape::Linear);
     let (fg, bg) = (s.tools.foreground, s.tools.background);
     // A preset (`gradient`), explicit `stops`, or the current gradient (Gradients panel); the
     // legacy `colors` list spaces its colours evenly. Explicit `opacityStops` apply to all.

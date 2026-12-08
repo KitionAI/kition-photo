@@ -218,10 +218,76 @@ pub(crate) fn has_filterable_target(s: &Session, target: Option<kition_photo_doc
     }
 }
 
+/// The words each filter's word parameters take. [`run_filter`] refuses another word here,
+/// naming the parameter, what it got and the words, before [`params_for`] reads them.
+const WORDS: &[(&str, &str, &[&str])] = &[
+    ("filter.blur.radialBlur", "method", &["spin", "zoom"]),
+    ("filter.blur.radialBlur", "quality", &["draft", "good", "best"]),
+    ("filter.noise.addNoise", "distribution", &["uniform", "gaussian"]),
+    ("filter.other.minimum", "preserve", &["squareness", "roundness"]),
+    ("filter.other.maximum", "preserve", &["squareness", "roundness"]),
+    ("filter.other.offset", "undefinedAreas", &["wrap", "repeat", "transparent"]),
+    ("filter.distort.spherize", "mode", &["normal", "horizontalOnly", "verticalOnly"]),
+    ("filter.distort.wave", "kind", &["sine", "triangle", "square"]),
+    ("filter.distort.wave", "undefinedAreas", &["wrap", "repeat", "transparent"]),
+    ("filter.distort.ripple", "size", &["small", "medium", "large"]),
+    ("filter.distort.polarCoordinates", "mode", &["rectangularToPolar", "polarToRectangular"]),
+    (
+        "filter.pixelate.mezzotint",
+        "kind",
+        &[
+            "fineDots",
+            "mediumDots",
+            "grainyDots",
+            "coarseDots",
+            "shortLines",
+            "mediumLines",
+            "longLines",
+            "shortStrokes",
+            "mediumStrokes",
+            "longStrokes",
+        ],
+    ),
+    ("filter.stylize.diffuse", "mode", &["normal", "darkenOnly", "lightenOnly", "anisotropic"]),
+    ("filter.stylize.extrude", "kind", &["blocks", "pyramids"]),
+    ("filter.stylize.extrude", "depthMode", &["random", "levelBased"]),
+    ("filter.stylize.tiles", "fill", &["background", "foreground", "inverse", "unaltered"]),
+    ("filter.stylize.traceContour", "edge", &["lower", "upper"]),
+    ("filter.stylize.wind", "method", &["wind", "blast", "stagger"]),
+    ("filter.distort.displace", "undefinedAreas", &["wrap", "repeat", "transparent"]),
+    ("filter.distort.shear", "undefinedAreas", &["wrap", "repeat", "transparent"]),
+    ("filter.distort.zigZag", "style", &["aroundCenter", "outFromCenter", "pondRipples"]),
+    ("filter.render.lensFlare", "lens", &["zoom", "prime35", "prime105", "moviePrime"]),
+    ("filter.render.lightingEffects", "lightType", &["spot", "point", "infinite"]),
+    ("filter.render.lightingEffects", "texture", &["none", "red", "green", "blue", "alpha", "luminance"]),
+    ("filter.blur.smartBlur", "quality", &["low", "medium", "high"]),
+    ("filter.blur.smartBlur", "mode", &["normal", "edgeOnly", "overlayEdge"]),
+    ("filter.blur.lensBlur", "shape", &["triangle", "square", "pentagon", "hexagon", "heptagon", "octagon"]),
+    ("filter.blur.lensBlur", "depthMap", &["none", "transparency", "layerMask"]),
+    ("filter.blur.lensBlur", "distribution", &["uniform", "gaussian"]),
+    ("filter.blur.shapeBlur", "shape", &["circle", "ring", "square", "diamond", "triangle", "hexagon", "star", "heart", "cross"]),
+    ("filter.video.deInterlace", "eliminate", &["oddFields", "evenFields"]),
+    ("filter.other.hsbHsl", "inputMode", &["rgb", "hsb", "hsl"]),
+    ("filter.other.hsbHsl", "rowOrder", &["rgb", "hsb", "hsl"]),
+];
+
+/// Refuses a word parameter of filter `id` outside the words [`WORDS`] lists for it.
+pub(crate) fn check_words(id: &str, p: &Value) -> Result<()> {
+    for (_, key, words) in WORDS.iter().filter(|(cmd, _, _)| *cmd == id) {
+        if let Some(v) = p.get(*key)
+            && !v.as_str().is_some_and(|w| words.contains(&w))
+        {
+            return Err(EngineError::BadParams { cmd: id.into(), msg: format!("`{key}`: got {v}; write one of {}", words.join(", ")) });
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> {
     // Session state some filters read (colours) becomes explicit params; external inputs resolve here.
     let prepared = crate::filters_ext::prepare(s, id, p);
     let p = &prepared;
+    check_words(id, p)?;
     let mut fp = params_for(id, p).ok_or_else(|| EngineError::Other(format!("unknown filter {id}")))?;
     crate::filters_ext::resolve(s, &mut fp, p)?;
     let layer = match p.get("layer").and_then(Value::as_u64) {

@@ -265,13 +265,9 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|s| Some((s.get(0)?.as_f64()? as f32, color(s.get(1)?)?))).collect())
             .unwrap_or_else(|| vec![(0.0, Color::BLACK), (1.0, Color::WHITE)]);
-        let style = match g.get("style").and_then(Value::as_str).unwrap_or("linear") {
-            "radial" => GradientStyle::Radial,
-            "angle" => GradientStyle::Angle,
-            "reflected" => GradientStyle::Reflected,
-            "diamond" => GradientStyle::Diamond,
-            _ => GradientStyle::Linear,
-        };
+        let style = crate::layer_style::word(g, "style", crate::layer_style::GRADIENT_STYLES)
+            .map_err(|e| format!("gradient {e}"))?
+            .unwrap_or(GradientStyle::Linear);
         return Ok(Some(Fill::gradient(
             stops,
             f64p(g, "angle").unwrap_or(-90.0) as f32,

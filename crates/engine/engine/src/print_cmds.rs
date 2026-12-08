@@ -269,7 +269,8 @@ fn paper(p: &Value, cmd: &str) -> Result<(f64, f64)> {
     if !(w > 36.0 && h > 36.0) {
         return Err(bad(cmd, "paper is too small"));
     }
-    Ok(if p.get("orientation").and_then(Value::as_str) == Some("landscape") { (h.max(w), w.min(h)) } else { (w, h) })
+    let landscape = crate::layer_style::word(p, "orientation", &[("portrait", false), ("landscape", true)]).map_err(|e| bad(cmd, e))?;
+    Ok(if landscape == Some(true) { (h.max(w), w.min(h)) } else { (w, h) })
 }
 
 /// Where the image lands on the paper.

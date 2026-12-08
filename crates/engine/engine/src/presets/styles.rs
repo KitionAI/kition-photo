@@ -41,7 +41,7 @@ impl StylePreset {
     fn from_spec(name: &str, fx: Value, fill: Option<f32>) -> Self {
         let effects = fx
             .as_array()
-            .map(|a| a.iter().filter_map(|e| effect_from_params(e.get(0)?.as_str()?, e.get(1).unwrap_or(&Value::Null))).collect())
+            .map(|a| a.iter().filter_map(|e| effect_from_params(e.get(0)?.as_str()?, e.get(1).unwrap_or(&Value::Null)).ok()).collect())
             .unwrap_or_default();
         StylePreset { name: name.into(), effects, blend: None, fill_opacity: fill }
     }
@@ -246,7 +246,7 @@ fn new_preset(s: &mut Session, p: &Value) -> Result<Value> {
             list.iter()
                 .map(|e| {
                     let kind = e.get(0).and_then(Value::as_str).ok_or_else(|| bad(CMD, "each effect is [kind, params]"))?;
-                    effect_from_params(kind, e.get(1).unwrap_or(&Value::Null)).ok_or_else(|| bad(CMD, format!("unknown effect {kind}")))
+                    effect_from_params(kind, e.get(1).unwrap_or(&Value::Null)).map_err(|e| bad(CMD, format!("effect `{kind}`: {e}")))
                 })
                 .collect()
         })

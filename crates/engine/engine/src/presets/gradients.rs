@@ -583,7 +583,7 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     let stops = g.doc_stops(s.tools.foreground, s.tools.background);
     let angle = p.get("angle").and_then(Value::as_f64).unwrap_or(-90.0) as f32;
     let scale = (p.get("scale").and_then(Value::as_f64).unwrap_or(1.0) as f32).clamp(0.1, 1.5);
-    let style = crate::layer_style::gradient_style(p.get("style").and_then(Value::as_str).unwrap_or("linear"));
+    let style = crate::layer_style::gradient_style_param(CMD, p, "style")?;
     let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
     let id = s.edit("New Gradient Fill Layer", |doc, active| {
         let fill = Fill::gradient(stops, angle, scale, style, reverse).in_mode(doc.mode);

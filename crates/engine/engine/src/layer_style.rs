@@ -12,15 +12,33 @@ use crate::commands::{CommandSpec, blend_from_str};
 use crate::presets::{always, bad};
 use crate::{EngineError, Result, Session};
 
-/// Parses a gradient style name (`linear`, `radial`, `angle`, `reflected`, `diamond`).
-pub fn gradient_style(s: &str) -> GradientStyle {
-    match s.to_ascii_lowercase().as_str() {
-        "radial" => GradientStyle::Radial,
-        "angle" => GradientStyle::Angle,
-        "reflected" => GradientStyle::Reflected,
-        "diamond" => GradientStyle::Diamond,
-        _ => GradientStyle::Linear,
-    }
+/// The gradient styles by their stored words.
+pub(crate) const GRADIENT_STYLES: &[(&str, GradientStyle)] = &[
+    ("linear", GradientStyle::Linear),
+    ("radial", GradientStyle::Radial),
+    ("angle", GradientStyle::Angle),
+    ("reflected", GradientStyle::Reflected),
+    ("diamond", GradientStyle::Diamond),
+];
+
+/// A gradient style by its word (`linear`, `radial`, `angle`, `reflected`, `diamond`).
+pub fn gradient_style(s: &str) -> Option<GradientStyle> {
+    GRADIENT_STYLES.iter().find(|(w, _)| *w == s).map(|(_, g)| *g)
+}
+
+/// Parameter `k` of `p` as one of `words`: `Ok(None)` when it is left out; another value is
+/// refused, naming `k`, what it got and the words it takes.
+pub(crate) fn word<T: Copy>(p: &Value, k: &str, words: &[(&str, T)]) -> std::result::Result<Option<T>, String> {
+    let Some(v) = p.get(k) else { return Ok(None) };
+    v.as_str().and_then(|s| words.iter().find(|(w, _)| *w == s)).map(|(_, t)| Some(*t)).ok_or_else(|| {
+        let list: Vec<&str> = words.iter().map(|(w, _)| *w).collect();
+        format!("`{k}`: got {v}; write one of {}", list.join(", "))
+    })
+}
+
+/// The gradient style parameter `k` of `p` (`linear` when left out) for command `cmd`.
+pub(crate) fn gradient_style_param(cmd: &str, p: &Value, k: &str) -> Result<GradientStyle> {
+    word(p, k, GRADIENT_STYLES).map(|g| g.unwrap_or(GradientStyle::Linear)).map_err(|e| bad(cmd, e))
 }
 
 fn f(p: &Value, k: &str, d: f32) -> f32 {
@@ -42,15 +60,15 @@ fn color(p: &Value, k: &str, d: [f32; 3]) -> Color {
     let c = color_of(p, k).map_or(d, |c| c.to_rgb());
     Color::rgb(c[0], c[1], c[2])
 }
-fn gradient(p: &Value) -> Gradient {
-    Gradient {
+fn gradient(p: &Value) -> std::result::Result<Gradient, String> {
+    Ok(Gradient {
         stops: vec![(0.0, color(p, "from", [0.0; 3])), (1.0, color(p, "to", [1.0; 3]))],
-        style: gradient_style(p.get("style").and_then(Value::as_str).unwrap_or("linear")),
+        style: word(p, "style", GRADIENT_STYLES)?.unwrap_or(GradientStyle::Linear),
         angle: f(p, "angle", -90.0),
         scale: f(p, "scale", 1.0),
         reverse: b(p, "reverse", false),
         ..Gradient::default()
-    }
+    })
 }
 
 /// Factory defaults for each effect kind, in the command's parameter units
@@ -201,7 +219,7 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
 
 /// Edits an existing gradient in place: only the end colours and geometry.
 /// Intermediate stops, opacity stops, alignment and offset survive a round trip.
-fn overlay_gradient(g: &mut Gradient, p: &Value) {
+fn overlay_gradient(g: &mut Gradient, p: &Value) -> std::result::Result<(), String> {
     if let Some(c) = color_of(p, "from")
         && let Some(first) = g.stops.first_mut()
     {
@@ -212,8 +230,8 @@ fn overlay_gradient(g: &mut Gradient, p: &Value) {
     {
         last.1 = c;
     }
-    if let Some(s) = p.get("style").and_then(Value::as_str) {
-        g.style = gradient_style(s);
+    if let Some(s) = word(p, "style", GRADIENT_STYLES)? {
+        g.style = s;
     }
     if let Some(x) = f_of(p, "angle") {
         g.angle = x;
@@ -224,13 +242,14 @@ fn overlay_gradient(g: &mut Gradient, p: &Value) {
     if let Some(x) = b_of(p, "reverse") {
         g.reverse = x;
     }
+    Ok(())
 }
 
 /// Applies the params present in `p` onto an existing effect, in the command's
 /// parameter units. Absent (or unparseable) keys leave the effect unchanged, so
 /// a dialog round trip never touches what it doesn't model: an imported
 /// gradient stroke keeps its gradient while its opacity is edited.
-pub fn overlay_effect(fx: &mut Effect, p: &Value) {
+pub fn overlay_effect(fx: &mut Effect, p: &Value) -> std::result::Result<(), String> {
     fn set_color(p: &Value, k: &str, c: &mut Color) {
         if let Some(x) = color_of(p, k) {
             *c = x;
@@ -243,23 +262,27 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             *c = x;
         }
     }
-    fn common(c: &mut FxCommon, p: &Value) {
+    fn common(c: &mut FxCommon, p: &Value) -> std::result::Result<(), String> {
         if let Some(x) = b_of(p, "hidden") {
             c.hidden = x;
         }
-        if let Some(x) = p.get("blend").and_then(Value::as_str).and_then(blend_from_str) {
-            c.blend = x;
+        if let Some(v) = p.get("blend") {
+            c.blend = v
+                .as_str()
+                .and_then(blend_from_str)
+                .ok_or_else(|| format!("`blend`: got {v}; write a blend mode (normal, multiply, screen, overlay, …)"))?;
         }
         if let Some(x) = f_of(p, "opacity") {
             c.opacity = x.clamp(0.0, 1.0);
         }
+        Ok(())
     }
     let inner_shadow = matches!(fx, Effect::InnerShadow(_));
     let inner_glow = matches!(fx, Effect::InnerGlow(_));
     match fx {
         Effect::DropShadow(s) | Effect::InnerShadow(s) => {
             let inner = inner_shadow;
-            common(&mut s.common, p);
+            common(&mut s.common, p)?;
             set_color(p, "color", &mut s.color);
             if let Some(x) = f_of(p, "angle") {
                 s.angle = x;
@@ -286,12 +309,12 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
         }
         Effect::OuterGlow(g) | Effect::InnerGlow(g) => {
             let inner = inner_glow;
-            common(&mut g.common, p);
+            common(&mut g.common, p)?;
             if let Some(c) = color_of(p, "color") {
                 g.paint = FxPaint::Color(c);
             }
-            if let Some(t) = p.get("technique").and_then(Value::as_str) {
-                g.technique = if t == "precise" { GlowTechnique::Precise } else { GlowTechnique::Softer };
+            if let Some(t) = word(p, "technique", &[("softer", GlowTechnique::Softer), ("precise", GlowTechnique::Precise)])? {
+                g.technique = t;
             }
             if let Some(x) = f_of(p, if inner { "choke" } else { "spread" }) {
                 g.spread = x.clamp(0.0, 1.0);
@@ -306,41 +329,38 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             if let Some(x) = f_of(p, "noise") {
                 g.noise = x.clamp(0.0, 1.0);
             }
-            if inner && let Some(s) = p.get("source").and_then(Value::as_str) {
-                g.source = if s == "center" { GlowSource::Center } else { GlowSource::Edge };
+            if inner && let Some(s) = word(p, "source", &[("edge", GlowSource::Edge), ("center", GlowSource::Center)])? {
+                g.source = s;
             }
         }
         Effect::Stroke(s) => {
-            common(&mut s.common, p);
+            common(&mut s.common, p)?;
             if let Some(x) = f_of(p, "size") {
                 s.size = x;
             }
-            if let Some(pos) = p.get("position").and_then(Value::as_str) {
-                s.position = match pos {
-                    "inside" => StrokePosition::Inside,
-                    "center" => StrokePosition::Center,
-                    _ => StrokePosition::Outside,
-                };
+            let positions = [("inside", StrokePosition::Inside), ("center", StrokePosition::Center), ("outside", StrokePosition::Outside)];
+            if let Some(pos) = word(p, "position", &positions)? {
+                s.position = pos;
             }
             if p.get("from").is_some() {
-                s.paint = FxPaint::Gradient(gradient(p));
+                s.paint = FxPaint::Gradient(gradient(p)?);
             } else if let Some(c) = color_of(p, "color") {
                 s.paint = FxPaint::Color(c);
             }
         }
         Effect::ColorOverlay { common: c, color } => {
-            common(c, p);
+            common(c, p)?;
             set_color(p, "color", color);
         }
         Effect::GradientOverlay { common: c, gradient: g, dither } => {
-            common(c, p);
-            overlay_gradient(g, p);
+            common(c, p)?;
+            overlay_gradient(g, p)?;
             if let Some(x) = b_of(p, "dither") {
                 *dither = x;
             }
         }
         Effect::PatternOverlay { common: c, name, id, scale, angle, link, phase } => {
-            common(c, p);
+            common(c, p)?;
             if let Some(x) = p.get("pattern").and_then(Value::as_str) {
                 *name = x.to_string();
                 *id = String::new();
@@ -362,7 +382,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             }
         }
         Effect::Satin(s) => {
-            common(&mut s.common, p);
+            common(&mut s.common, p)?;
             set_color(p, "color", &mut s.color);
             if let Some(x) = f_of(p, "angle") {
                 s.angle = x;
@@ -381,27 +401,26 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             if let Some(x) = b_of(p, "hidden") {
                 bv.hidden = x;
             }
-            if let Some(s) = p.get("style").and_then(Value::as_str) {
-                bv.style = match s {
-                    "outerBevel" => BevelStyle::OuterBevel,
-                    "emboss" => BevelStyle::Emboss,
-                    "pillowEmboss" => BevelStyle::PillowEmboss,
-                    "strokeEmboss" => BevelStyle::StrokeEmboss,
-                    _ => BevelStyle::InnerBevel,
-                };
+            let styles = [
+                ("outerBevel", BevelStyle::OuterBevel),
+                ("innerBevel", BevelStyle::InnerBevel),
+                ("emboss", BevelStyle::Emboss),
+                ("pillowEmboss", BevelStyle::PillowEmboss),
+                ("strokeEmboss", BevelStyle::StrokeEmboss),
+            ];
+            if let Some(s) = word(p, "style", &styles)? {
+                bv.style = s;
             }
-            if let Some(t) = p.get("technique").and_then(Value::as_str) {
-                bv.technique = match t {
-                    "chiselHard" => BevelTechnique::ChiselHard,
-                    "chiselSoft" => BevelTechnique::ChiselSoft,
-                    _ => BevelTechnique::Smooth,
-                };
+            let techniques =
+                [("smooth", BevelTechnique::Smooth), ("chiselHard", BevelTechnique::ChiselHard), ("chiselSoft", BevelTechnique::ChiselSoft)];
+            if let Some(t) = word(p, "technique", &techniques)? {
+                bv.technique = t;
             }
             if let Some(x) = f_of(p, "depth") {
                 bv.depth = x;
             }
-            if let Some(d) = p.get("direction").and_then(Value::as_str) {
-                bv.up = d != "down";
+            if let Some(up) = word(p, "direction", &[("up", true), ("down", false)])? {
+                bv.up = up;
             }
             if let Some(x) = f_of(p, "size") {
                 bv.size = x;
@@ -447,14 +466,16 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) {
             }
         }
     }
+    Ok(())
 }
 
 /// Builds an effect of `kind` from JSON params (dialog units: opacity,
 /// spread, range, scale and depth as ratios, 1 is 100%; sizes in px; angles in degrees).
-pub fn effect_from_params(kind: &str, p: &Value) -> Option<Effect> {
-    let mut fx = fresh_effect(kind)?;
-    overlay_effect(&mut fx, p);
-    Some(fx)
+/// An unknown `kind`, or a parameter word the effect does not take, is refused.
+pub fn effect_from_params(kind: &str, p: &Value) -> std::result::Result<Effect, String> {
+    let mut fx = fresh_effect(kind).ok_or_else(|| format!("unknown effect `{kind}`"))?;
+    overlay_effect(&mut fx, p)?;
+    Ok(fx)
 }
 
 /// The effect's kind as the commands and dialog name it.
@@ -704,10 +725,10 @@ fn replace_effects(s: &mut Session, p: &Value) -> Result<Value> {
                 if kind_of(&fx) != kind {
                     return Err(bad(CMD, format!("effect snapshot is a {}, not `{kind}`", kind_of(&fx))));
                 }
-                overlay_effect(&mut fx, &params);
+                overlay_effect(&mut fx, &params).map_err(|e| bad(CMD, format!("effect `{kind}`: {e}")))?;
                 fx
             }
-            None => effect_from_params(kind, &params).ok_or_else(|| bad(CMD, format!("unknown effect {kind}")))?,
+            None => effect_from_params(kind, &params).map_err(|e| bad(CMD, format!("effect `{kind}`: {e}")))?,
         };
         let (fx, pat) = crate::pattern_cmds::resolve_effect(s, fx)?;
         if let Some(pat) = pat {
@@ -731,7 +752,7 @@ fn replace_effects(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn set_effect(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
-    let fx = effect_from_params(kind, p).ok_or_else(|| EngineError::Other(format!("unknown effect {kind}")))?;
+    let fx = effect_from_params(kind, p).map_err(|e| bad(&format!("layer.layerStyle.{kind}"), e))?;
     let (fx, pattern) = crate::pattern_cmds::resolve_effect(s, fx)?;
     let label = format!("Layer Style: {}", fx.label());
     let add = b(p, "add", false);
@@ -781,7 +802,7 @@ fn default_for(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn req_str_kind<'a>(p: &'a Value, cmd: &str) -> Result<&'a str> {
     let kind = p.get("kind").and_then(Value::as_str).ok_or_else(|| bad(cmd, "need `kind`"))?;
-    if effect_from_params(kind, &Value::Null).is_none() {
+    if effect_from_params(kind, &Value::Null).is_err() {
         return Err(bad(cmd, format!("unknown effect {kind}")));
     }
     Ok(kind)
@@ -1070,9 +1091,9 @@ mod tests {
 
     #[test]
     fn gradient_styles_parse() {
-        assert_eq!(gradient_style("Radial"), GradientStyle::Radial);
-        assert_eq!(gradient_style("diamond"), GradientStyle::Diamond);
-        assert_eq!(gradient_style("?"), GradientStyle::Linear);
+        assert_eq!(gradient_style("radial"), Some(GradientStyle::Radial));
+        assert_eq!(gradient_style("diamond"), Some(GradientStyle::Diamond));
+        assert_eq!(gradient_style("?"), None);
     }
 
     fn snapshot(fx: &Effect) -> Value {
@@ -1094,9 +1115,9 @@ mod tests {
             "bevelEmboss",
         ] {
             assert!(effect_defaults(kind).as_object().is_some_and(|o| !o.is_empty()), "{kind}");
-            assert!(effect_from_params(kind, &json!({})).is_some(), "{kind}");
+            assert!(effect_from_params(kind, &json!({})).is_ok(), "{kind}");
         }
-        assert!(effect_from_params("nope", &json!({})).is_none());
+        assert!(effect_from_params("nope", &json!({})).is_err());
     }
 
     #[test]
@@ -1189,12 +1210,12 @@ mod tests {
         if let Effect::DropShadow(c) = &mut carried {
             c.contour = imported.clone();
         }
-        overlay_effect(&mut carried, &json!({"contour": "Imported contour"}));
+        overlay_effect(&mut carried, &json!({"contour": "Imported contour"})).unwrap();
         let Effect::DropShadow(after) = &carried else { panic!() };
         assert_eq!(after.contour, imported);
         // Linear applies by name.
         let mut back = carried;
-        overlay_effect(&mut back, &json!({"contour": "linear"}));
+        overlay_effect(&mut back, &json!({"contour": "linear"})).unwrap();
         let Effect::DropShadow(lin) = &back else { panic!() };
         assert_eq!(lin.contour, Contour::Linear);
     }

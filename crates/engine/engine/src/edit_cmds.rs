@@ -505,7 +505,14 @@ fn transform_again_params(s: &Session) -> Result<Value> {
 
 /// View › New Guide / guide moves (undoable, as "New Guide"/"Move Guide" history states).
 fn guide_cmd(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
-    let vertical = p.get("orientation").and_then(Value::as_str).unwrap_or("horizontal") == "vertical";
+    let cmd = match op {
+        "new" => "view.newGuide",
+        "move" => "view.moveGuide",
+        _ => "view.deleteGuide",
+    };
+    let vertical = crate::layer_style::word(p, "orientation", &[("horizontal", false), ("vertical", true)])
+        .map_err(|msg| EngineError::BadParams { cmd: cmd.into(), msg })?
+        .unwrap_or(false);
     let pos = p.get("position").and_then(Value::as_f64).map(|v| v as f32);
     let index = p.get("index").and_then(Value::as_u64).map(|v| v as usize);
     let label = match op {

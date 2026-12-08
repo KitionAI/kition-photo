@@ -817,7 +817,7 @@ fn build() -> Vec<CommandSpec> {
                 let a = color_param(p, "from", s.tools.foreground);
                 let b = color_param(p, "to", s.tools.background);
                 let angle = f32_or(p, "angle", -90.0);
-                let style = crate::layer_style::gradient_style(p.get("style").and_then(Value::as_str).unwrap_or("linear"));
+                let style = crate::layer_style::gradient_style_param("layer.newFillLayer.gradient", p, "style")?;
                 let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
                 let id = s.edit("New Gradient Fill Layer", |doc, active| {
                     let fill = Fill::gradient(
