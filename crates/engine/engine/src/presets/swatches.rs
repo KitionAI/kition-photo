@@ -406,7 +406,7 @@ mod tests {
     #[test]
     fn a_wide_gamut_working_space_changes_cmyk_but_not_rgb() {
         let mut s = Session::new();
-        s.color.settings.working_rgb = "display-p3".into();
+        s.color.settings.working_rgb = "displayP3".into();
         let p3 = SwatchConv::new(&s);
         let srgb = SwatchConv::builtin();
         let cmyk = SwatchColor::Cmyk([1.0, 0.0, 0.0, 0.0]);

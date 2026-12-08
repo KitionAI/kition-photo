@@ -56,15 +56,15 @@ impl Builtin {
     pub fn id(self) -> &'static str {
         match self {
             Builtin::Srgb => "srgb",
-            Builtin::DisplayP3 => "display-p3",
-            Builtin::AdobeRgbCompat => "adobe-rgb-compat",
-            Builtin::ProPhotoCompat => "prophoto-compat",
-            Builtin::LinearSrgb => "linear-srgb",
+            Builtin::DisplayP3 => "displayP3",
+            Builtin::AdobeRgbCompat => "adobeRgbCompat",
+            Builtin::ProPhotoCompat => "proPhotoCompat",
+            Builtin::LinearSrgb => "linearSrgb",
             Builtin::Rec2020 => "rec2020",
-            Builtin::GrayGamma22 => "gray-gamma-2.2",
+            Builtin::GrayGamma22 => "grayGamma22",
             Builtin::SGray => "sgray",
-            Builtin::LabD50 => "lab-d50",
-            Builtin::CoatedCmyk => "coated-cmyk",
+            Builtin::LabD50 => "labD50",
+            Builtin::CoatedCmyk => "coatedCmyk",
         }
     }
 

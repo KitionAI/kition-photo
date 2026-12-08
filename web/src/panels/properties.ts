@@ -89,14 +89,14 @@ export function kindLabel(kind: string, adjustment: string | null, artboard: boo
 
 /** Upstream's colour modes in order: the mode `inspect` reports, its label, and its Image › Mode command. */
 export const MODES: readonly (readonly [string, string, string])[] = [
-  ['Bitmap', 'Bitmap', 'image.mode.bitmap'],
-  ['Grayscale', 'Grayscale', 'image.mode.grayscale'],
-  ['Duotone', 'Duotone', 'image.mode.duotone'],
-  ['Indexed', 'Indexed Color', 'image.mode.indexedColor'],
-  ['Rgb', 'RGB Color', 'image.mode.rgb'],
-  ['Cmyk', 'CMYK Color', 'image.mode.cmyk'],
-  ['Lab', 'Lab Color', 'image.mode.lab'],
-  ['Multichannel', 'Multichannel', 'image.mode.multichannel'],
+  ['bitmap', 'Bitmap', 'image.mode.bitmap'],
+  ['grayscale', 'Grayscale', 'image.mode.grayscale'],
+  ['duotone', 'Duotone', 'image.mode.duotone'],
+  ['indexed', 'Indexed Color', 'image.mode.indexedColor'],
+  ['rgb', 'RGB Color', 'image.mode.rgb'],
+  ['cmyk', 'CMYK Color', 'image.mode.cmyk'],
+  ['lab', 'Lab Color', 'image.mode.lab'],
+  ['multichannel', 'Multichannel', 'image.mode.multichannel'],
 ]
 
 /** Upstream's bit depths: bits per channel, label, and command. */

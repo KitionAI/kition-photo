@@ -79,7 +79,7 @@ fn kition_photo_manages_colors_converts_to_the_printer_profile() {
     let r = s
         .execute(
             "file.print",
-            json!({"dryRun": true, "colorHandling": "kitionPhotoManages", "printerProfile": "coated-cmyk", "intent": "perceptual", "bpc": false}),
+            json!({"dryRun": true, "colorHandling": "kitionPhotoManages", "printerProfile": "coatedCmyk", "intent": "perceptual", "bpc": false}),
         )
         .unwrap();
     assert_eq!(r["color"]["intent"], "perceptual");

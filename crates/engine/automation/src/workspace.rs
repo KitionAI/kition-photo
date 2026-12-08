@@ -242,9 +242,10 @@ fn profile_command_may_read_ambient(id: &str, params: &Value) -> bool {
         return true;
     }
     matches!(id, "edit.assignProfile" | "edit.convertToProfile" | "edit.profileInfo")
-        && params.get("profile").and_then(Value::as_str).is_some_and(|profile| {
-            matches!(profile, "working" | "default" | "working-cmyk" | "workingCmyk" | "working-rgb" | "workingRgb" | "working-gray" | "workingGray")
-        })
+        && params
+            .get("profile")
+            .and_then(Value::as_str)
+            .is_some_and(|profile| matches!(profile, "working" | "workingCmyk" | "workingRgb" | "workingGray"))
 }
 
 fn preferences_may_grant_ambient_paths(id: &str, params: &Value) -> bool {

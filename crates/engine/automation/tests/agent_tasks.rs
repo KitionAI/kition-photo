@@ -179,12 +179,12 @@ fn agent_completes_ten_scripted_tasks() {
 
     // 10. Prepare for print: convert to CMYK and save natively, then reopen.
     run(&mut c, "image.mode.cmyk", json!({"intent": "perceptual"}));
-    assert_eq!(inspect(&mut c)["mode"], "Cmyk", "task 10");
+    assert_eq!(inspect(&mut c)["mode"], "cmyk", "task 10");
     tool(&mut c, "doc.save", json!({"path": "print.kphoto"}));
     tool(&mut c, "doc.close", json!({}));
     tool(&mut c, "doc.open", json!({"path": "print.kphoto"}));
     let doc = inspect(&mut c);
-    assert_eq!((doc["mode"].as_str(), doc["width"].as_u64()), (Some("Cmyk"), Some(45)), "task 10");
+    assert_eq!((doc["mode"].as_str(), doc["width"].as_u64()), (Some("cmyk"), Some(45)), "task 10");
     assert_eq!(doc["layers"].as_array().unwrap().len(), 4, "task 10");
 
     drop(c);

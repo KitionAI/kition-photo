@@ -201,7 +201,7 @@ fn monitor_profile_setting() {
     let mut s = Session::new();
     let srgb = rgb_doc(None, [0.8, 0.5, 0.3], SampleType::U8);
     let p3 = rgb_doc(Some(Builtin::DisplayP3.profile()), [0.8, 0.5, 0.3], SampleType::U8);
-    let r = s.execute("edit.colorSettings", json!({"monitorProfile": "display-p3"})).unwrap();
+    let r = s.execute("edit.colorSettings", json!({"monitorProfile": "displayP3"})).unwrap();
     assert_eq!(r["monitor"], "Display P3");
     // On a P3 monitor, P3 documents are the identity and sRGB ones are converted.
     assert!(s.color.canvas_display(&p3).unwrap().is_identity());
@@ -223,7 +223,7 @@ fn monitor_profile_setting() {
     assert_eq!(s.color.monitor().content_hash(), Builtin::Srgb.profile().content_hash());
     // The signature follows the monitor.
     let a = s.color.display_signature(&p3);
-    s.execute("edit.colorSettings", json!({"monitorProfile": "display-p3"})).unwrap();
+    s.execute("edit.colorSettings", json!({"monitorProfile": "displayP3"})).unwrap();
     assert_ne!(a, s.color.display_signature(&p3));
 }
 
@@ -356,7 +356,7 @@ fn saved_monitor_profile_that_is_gone_is_reported() {
 fn monitor_profile_bad_params_fail_gracefully() {
     let mut s = Session::new();
     for bad in [
-        json!({"monitorProfile": "coated-cmyk"}),
+        json!({"monitorProfile": "coatedCmyk"}),
         json!({"monitorProfile": "sgray"}),
         json!({"monitorProfile": "no-such-profile"}),
         json!({"monitorProfile": "/nonexistent/x.icc"}),
@@ -372,7 +372,7 @@ fn monitor_profile_bad_params_fail_gracefully() {
 fn proof_colors_still_apply_on_top() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 8, "height": 8, "mode": "rgb", "depth": 8})).unwrap();
-    s.execute("edit.assignProfile", json!({"profile": "display-p3"})).unwrap();
+    s.execute("edit.assignProfile", json!({"profile": "displayP3"})).unwrap();
     let d = s.active().unwrap().doc.clone();
     let plain = s.color.canvas_lut(&d, 9).unwrap().unwrap();
     s.execute("view.proofColors", json!({"on": true})).unwrap();

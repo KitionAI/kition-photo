@@ -5,7 +5,7 @@ import { TOOL_HINTS } from './tools/hints'
 import { fill } from './options/fields'
 
 /** Upstream's mode names in the status bar (`canvas::mode_label`), by the engine's mode. */
-const MODE_LABELS: Readonly<Record<string, string>> = { Rgb: 'RGB', Grayscale: 'Gray', Cmyk: 'CMYK', Lab: 'Lab', Indexed: 'Indexed', Bitmap: 'Bitmap', Duotone: 'Duotone', Multichannel: 'Multichannel' }
+const MODE_LABELS: Readonly<Record<string, string>> = { rgb: 'RGB', grayscale: 'Gray', cmyk: 'CMYK', lab: 'Lab', indexed: 'Indexed', bitmap: 'Bitmap', duotone: 'Duotone', multichannel: 'Multichannel' }
 
 /**
  * The status bar's own part (Kit UI `control:status`), as upstream's `status_bar`: the colour mode

@@ -46,14 +46,14 @@ t.eval(&[1.0, 0.0, 0.0], &mut out);                        // exact single colou
 | id | description |
 |---|---|
 | `srgb` | sRGB IEC61966-2.1 (Rec. 709 primaries, D65 Bradford-adapted, sRGB TRC) |
-| `display-p3` | Display P3 |
-| `adobe-rgb-compat` | Adobe RGB (1998)-compatible (published primaries, gamma 563/256) |
-| `prophoto-compat` | ProPhoto-compatible (ROMM primaries, D50, gamma 1.8) |
-| `linear-srgb` | sRGB primaries, linear |
+| `displayP3` | Display P3 |
+| `adobeRgbCompat` | Adobe RGB (1998)-compatible (published primaries, gamma 563/256) |
+| `proPhotoCompat` | ProPhoto-compatible (ROMM primaries, D50, gamma 1.8) |
+| `linearSrgb` | sRGB primaries, linear |
 | `rec2020` | Rec. 2020 primaries, Rec. 709 OETF |
-| `gray-gamma-2.2`, `sgray` | gray gamma 2.2; gray with the sRGB curve (default gray working space) |
-| `lab-d50` | Lab identity (v4 encoding) |
-| `coated-cmyk` | **Kition Photo Coated CMYK (synthetic, 300% TAC, medium GCR)** — default CMYK |
+| `grayGamma22`, `sgray` | gray gamma 2.2; gray with the sRGB curve (default gray working space) |
+| `labD50` | Lab identity (v4 encoding) |
+| `coatedCmyk` | **Kition Photo Coated CMYK (synthetic, 300% TAC, medium GCR)** — default CMYK |
 
 ### The CMYK profile
 

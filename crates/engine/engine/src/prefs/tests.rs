@@ -48,10 +48,10 @@ fn get_set_reset_by_path() {
 #[test]
 fn reset_one_colour_setting() {
     let mut s = session();
-    s.execute("prefs.set", json!({"values": {"colorSettings.bpc": false, "colorSettings.workingRgb": "display-p3"}})).unwrap();
+    s.execute("prefs.set", json!({"values": {"colorSettings.bpc": false, "colorSettings.workingRgb": "displayP3"}})).unwrap();
     assert_eq!(s.execute("prefs.reset", json!({"path": "colorSettings.bpc"})).unwrap(), json!(true));
     assert!(s.color.settings.bpc);
-    assert_eq!(s.color.settings.working_rgb, "display-p3", "other colour settings are untouched");
+    assert_eq!(s.color.settings.working_rgb, "displayP3", "other colour settings are untouched");
     s.execute("prefs.reset", json!({"path": "colorSettings.workingRgb"})).unwrap();
     assert_eq!(s.color.settings, crate::color_cmds::ColorSettings::default());
     assert!(s.execute("prefs.reset", json!({"path": "colorSettings.notAField"})).is_err());
@@ -176,12 +176,12 @@ fn json_round_trip_tolerates_unknown_and_missing_keys() {
     let mut s = session();
     s.execute("prefs.set", json!({"values": {"interface.theme": "studioLight", "export.jpegQuality": 70, "shortcuts.edit.fill": "Cmd+Shift+F"}}))
         .unwrap();
-    s.execute("edit.colorSettings", json!({"workingRgb": "display-p3", "policyRgb": "convert"})).unwrap();
+    s.execute("edit.colorSettings", json!({"workingRgb": "displayP3", "policyRgb": "convert"})).unwrap();
     let text = s.prefs_to_json();
     let mut t = Session::new();
     t.load_prefs_json(&text).unwrap();
     assert_eq!(t.prefs(), s.prefs());
-    assert_eq!(t.color.settings.working_rgb, "display-p3");
+    assert_eq!(t.color.settings.working_rgb, "displayP3");
     assert_eq!(t.color.settings.policy_rgb, crate::color_cmds::Policy::Convert);
     // Older/newer files: unknown keys ignored, missing ones default.
     let mut u = Session::new();

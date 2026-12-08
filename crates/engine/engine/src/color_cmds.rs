@@ -228,10 +228,10 @@ impl ColorState {
     /// Resolve a profile spec, reading "working…" specs from Color Settings.
     pub fn resolve(&self, spec: &str, doc: Option<&Document>, mode: Option<ColorMode>) -> Result<Arc<Profile>> {
         match spec {
-            "working" | "default" => Ok(self.working(mode.or(doc.map(|d| d.mode)).unwrap_or(ColorMode::Rgb))),
-            "working-cmyk" | "workingCmyk" => Ok(self.working(ColorMode::Cmyk)),
-            "working-rgb" | "workingRgb" => Ok(self.working(ColorMode::Rgb)),
-            "working-gray" | "workingGray" => Ok(self.working(ColorMode::Grayscale)),
+            "working" => Ok(self.working(mode.or(doc.map(|d| d.mode)).unwrap_or(ColorMode::Rgb))),
+            "workingCmyk" => Ok(self.working(ColorMode::Cmyk)),
+            "workingRgb" => Ok(self.working(ColorMode::Rgb)),
+            "workingGray" => Ok(self.working(ColorMode::Grayscale)),
             _ => resolve_profile(spec, doc, mode),
         }
     }
@@ -477,21 +477,21 @@ pub fn composite_profile(doc: &Document) -> Arc<Profile> {
     }
 }
 
-/// Resolves a profile parameter: a built-in id/alias/description, `"working"` (with `mode`),
-/// `"document"`, or a path to an `.icc`/`.icm` file.
+/// Resolves a profile parameter: a built-in's id (`displayP3`, exactly), `"working"` (with `mode`),
+/// `"workingRgb"`/`"workingCmyk"`/`"workingGray"`, `"document"`, or a path to an `.icc`/`.icm` file.
 pub fn resolve_profile(spec: &str, doc: Option<&Document>, mode: Option<ColorMode>) -> Result<Arc<Profile>> {
     match spec {
-        "working" | "default" => {
+        "working" => {
             let m = mode.or(doc.map(|d| d.mode)).unwrap_or(ColorMode::Rgb);
             return Ok(working_profile(m));
         }
-        "working-cmyk" | "workingCmyk" => return Ok(working_profile(ColorMode::Cmyk)),
-        "working-rgb" | "workingRgb" => return Ok(working_profile(ColorMode::Rgb)),
-        "working-gray" | "workingGray" => return Ok(working_profile(ColorMode::Grayscale)),
+        "workingCmyk" => return Ok(working_profile(ColorMode::Cmyk)),
+        "workingRgb" => return Ok(working_profile(ColorMode::Rgb)),
+        "workingGray" => return Ok(working_profile(ColorMode::Grayscale)),
         "document" => return doc.map(document_profile).ok_or(EngineError::NoDocument),
         _ => {}
     }
-    if let Some(b) = Builtin::from_id(spec) {
+    if let Some(b) = Builtin::ALL.into_iter().find(|b| b.id() == spec) {
         return Ok(Arc::new(b.profile().clone()));
     }
     let lower = spec.to_ascii_lowercase();
@@ -501,7 +501,10 @@ pub fn resolve_profile(spec: &str, doc: Option<&Document>, mode: Option<ColorMod
         return Profile::parse(&bytes).map(Arc::new).map_err(cms_err);
     }
     let ids: Vec<&str> = Builtin::ALL.iter().map(|b| b.id()).collect();
-    Err(EngineError::Other(format!("unknown profile `{spec}` (built-ins: {}, or a path to an .icc file)", ids.join(", "))))
+    Err(EngineError::Other(format!(
+        "profile: unknown profile `{spec}`; write a built-in's id ({}), working, workingRgb, workingCmyk, workingGray, document, or a path to an .icc file",
+        ids.join(", ")
+    )))
 }
 
 fn intent_param(p: &Value) -> Result<Intent> {
@@ -519,11 +522,24 @@ fn bool_param(p: &Value, k: &str, d: bool) -> bool {
     p.get(k).and_then(Value::as_bool).unwrap_or(d)
 }
 
+/// A word for a variant's name: its `Debug` name with a lower-case first letter (`Cmyk` → `cmyk`,
+/// `DeviceLink` → `deviceLink`); a variant with data is named by its kind (`Color(5)` → `color5`,
+/// an unknown signature → `unknown`).
+fn word_of(debug: String) -> String {
+    let (name, data) = match debug.split_once('(') {
+        Some((name, rest)) => (name.to_owned(), rest.trim_end_matches(')').to_owned()),
+        None => (debug, String::new()),
+    };
+    let mut chars = name.chars();
+    let word: String = chars.next().map(|c| c.to_ascii_lowercase()).into_iter().chain(chars).collect();
+    if word == "color" { format!("{word}{data}") } else { word }
+}
+
 fn profile_json(p: &Profile) -> Value {
     json!({
         "description": p.description,
-        "colorSpace": format!("{:?}", p.color_space),
-        "class": format!("{:?}", p.class),
+        "colorSpace": word_of(format!("{:?}", p.color_space)),
+        "class": word_of(format!("{:?}", p.class)),
         "version": format!("{}.{}", p.version.0, p.version.1 >> 4),
         "bytes": p.to_bytes().len(),
         "lut": p.a2b.iter().any(Option::is_some),
@@ -768,13 +784,15 @@ fn convert_to_profile(s: &mut Session, p: &Value) -> Result<Value> {
     let bpc = bool_param(p, "bpc", s.color.settings.bpc);
     s.edit("Convert to Profile", |doc, _| convert_document(doc, &dst, intent, bpc))?;
     let d = &s.active().ok_or(EngineError::NoDocument)?.doc;
-    Ok(json!({ "profile": dst.description, "mode": format!("{:?}", d.mode), "intent": intent.id(), "bpc": bpc }))
+    Ok(
+        json!({ "profile": dst.description, "mode": kition_photo_doc::stored::to_value(&d.mode).unwrap_or(Value::Null), "intent": intent.id(), "bpc": bpc }),
+    )
 }
 
 fn profile_info(s: &mut Session, p: &Value) -> Result<Value> {
     let builtins: Vec<Value> = Builtin::ALL
         .iter()
-        .map(|b| json!({ "id": b.id(), "description": b.description(), "colorSpace": format!("{:?}", b.profile().color_space) }))
+        .map(|b| json!({ "id": b.id(), "description": b.description(), "colorSpace": word_of(format!("{:?}", b.profile().color_space)) }))
         .collect();
     let doc = s.active().map(|d| d.doc.clone());
     let info = match p.get("profile").and_then(Value::as_str) {
@@ -794,7 +812,7 @@ fn profile_info(s: &mut Session, p: &Value) -> Result<Value> {
 fn proof_setup(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let (id, doc) = (st.doc.id, st.doc.clone());
-    let name = p.get("profile").and_then(Value::as_str).unwrap_or("working-cmyk").to_string();
+    let name = p.get("profile").and_then(Value::as_str).unwrap_or("workingCmyk").to_string();
     let profile = s.color.resolve(&name, Some(&doc), Some(ColorMode::Cmyk))?;
     let intent = intent_param(p)?;
     let setup = ProofSetup {
@@ -970,7 +988,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "edit.assignProfile",
             "Assign Profile…",
             ["Edit"],
-            r##"{"profile":"working|srgb|display-p3|adobe-rgb-compat|prophoto-compat|linear-srgb|rec2020|gray-gamma-2.2|sgray|lab-d50|coated-cmyk|none" (or a path to an .icc file)}"##,
+            r##"{"profile":"working|srgb|displayP3|adobeRgbCompat|proPhotoCompat|linearSrgb|rec2020|grayGamma22|sgray|labD50|coatedCmyk|none" (or a path to an .icc file)}"##,
             has_doc,
             assign_profile,
             true
@@ -979,7 +997,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "edit.convertToProfile",
             "Convert to Profile…",
             ["Edit"],
-            r##"{"profile":"srgb|display-p3|adobe-rgb-compat|prophoto-compat|linear-srgb|rec2020|gray-gamma-2.2|sgray|lab-d50|coated-cmyk|working" (or a path to an .icc file),"intent":"perceptual|relative|saturation|absolute"="relative","bpc":bool=true}"##,
+            r##"{"profile":"srgb|displayP3|adobeRgbCompat|proPhotoCompat|linearSrgb|rec2020|grayGamma22|sgray|labD50|coatedCmyk|working" (or a path to an .icc file),"intent":"perceptual|relative|saturation|absolute"="relative","bpc":bool=true}"##,
             has_doc,
             convert_to_profile,
             true
@@ -988,7 +1006,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "edit.colorSettings",
             "Color Settings…",
             ["Edit"],
-            r##"{"workingRgb":"srgb|display-p3|adobe-rgb-compat|prophoto-compat|linear-srgb|rec2020","workingCmyk":"coated-cmyk","workingGray":"sgray|gray-gamma-2.2","policyRgb":"preserve|convert|off","policyCmyk":"preserve|convert|off","policyGray":"preserve|convert|off","askOnMismatch":bool=true,"askOnPaste":bool=true,"askOnMissing":bool=false,"intent":"relative|perceptual|saturation|absolute","blendTextGamma":1.0..2.2|bool=1.45,"bpc":bool=true,"dither":bool=true,"monitorProfile":"auto|srgb|display-p3|adobe-rgb-compat|prophoto-compat|rec2020","reset":bool=false} (working spaces and the monitor profile also accept .icc paths; monitor `auto` = the main display's profile when the platform provides it, else sRGB; the reply's `monitorStatus` says which profile is in use and why: source auto|manual|fallback, reason)"##,
+            r##"{"workingRgb":"srgb|displayP3|adobeRgbCompat|proPhotoCompat|linearSrgb|rec2020","workingCmyk":"coatedCmyk","workingGray":"sgray|grayGamma22","policyRgb":"preserve|convert|off","policyCmyk":"preserve|convert|off","policyGray":"preserve|convert|off","askOnMismatch":bool=true,"askOnPaste":bool=true,"askOnMissing":bool=false,"intent":"relative|perceptual|saturation|absolute","blendTextGamma":1.0..2.2|bool=1.45,"bpc":bool=true,"dither":bool=true,"monitorProfile":"auto|srgb|displayP3|adobeRgbCompat|proPhotoCompat|rec2020","reset":bool=false} (working spaces and the monitor profile also accept .icc paths; monitor `auto` = the main display's profile when the platform provides it, else sRGB; the reply's `monitorStatus` says which profile is in use and why: source auto|manual|fallback, reason)"##,
             always,
             color_settings,
             true,
@@ -1016,7 +1034,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "view.proofSetup",
             "Proof Setup…",
             [],
-            r##"{"profile":"working-cmyk|srgb|display-p3|adobe-rgb-compat|prophoto-compat|linear-srgb|rec2020|gray-gamma-2.2|sgray|lab-d50|coated-cmyk" (or a path to an .icc file)="working-cmyk","intent":"perceptual|relative|saturation|absolute"="relative","bpc":bool=true,"simulatePaper":bool=false}"##,
+            r##"{"profile":"workingCmyk|srgb|displayP3|adobeRgbCompat|proPhotoCompat|linearSrgb|rec2020|grayGamma22|sgray|labD50|coatedCmyk" (or a path to an .icc file)="workingCmyk","intent":"perceptual|relative|saturation|absolute"="relative","bpc":bool=true,"simulatePaper":bool=false}"##,
             has_doc,
             proof_setup,
             false
@@ -1118,20 +1136,20 @@ mod tests {
     fn assign_and_convert_profile() {
         let mut s = session("rgb", 8);
         paint_rgb(&mut s);
-        s.execute("edit.assignProfile", json!({"profile": "display-p3"})).unwrap();
+        s.execute("edit.assignProfile", json!({"profile": "displayP3"})).unwrap();
         assert_eq!(document_profile(doc(&s)).description, "Display P3");
         let px = doc(&s).layers[1].surface().unwrap().pixel(8, 8);
         assert_eq!(px, vec![1.0, 0.0, 0.0, 1.0], "assign does not change pixels");
-        assert!(s.execute("edit.assignProfile", json!({"profile": "coated-cmyk"})).is_err(), "wrong colour space");
+        assert!(s.execute("edit.assignProfile", json!({"profile": "coatedCmyk"})).is_err(), "wrong colour space");
         s.execute("edit.convertToProfile", json!({"profile": "srgb", "intent": "relative"})).unwrap();
         let px = doc(&s).layers[1].surface().unwrap().pixel(8, 8);
         assert!(px[0] > 0.99 && px[1] < 0.01, "P3 red clips to sRGB red: {px:?}");
-        s.execute("edit.convertToProfile", json!({"profile": "coated-cmyk", "intent": "perceptual"})).unwrap();
+        s.execute("edit.convertToProfile", json!({"profile": "coatedCmyk", "intent": "perceptual"})).unwrap();
         assert_eq!(doc(&s).mode, ColorMode::Cmyk);
         s.execute("edit.assignProfile", json!({"profile": "none"})).unwrap();
         assert!(doc(&s).icc_profile.is_none());
         let info = s.execute("edit.profileInfo", json!({})).unwrap();
-        assert_eq!(info["profile"]["colorSpace"], "Cmyk");
+        assert_eq!(info["profile"]["colorSpace"], "cmyk");
         assert!(info["builtins"].as_array().unwrap().len() >= 10);
         assert!(s.execute("edit.convertToProfile", json!({"profile": "nope"})).is_err());
     }
@@ -1161,7 +1179,7 @@ mod tests {
         paint_rgb(&mut s);
         let id = doc(&s).id;
         assert!(!s.color.proof(id).enabled);
-        s.execute("view.proofSetup", json!({"profile": "coated-cmyk", "intent": "perceptual", "simulatePaper": true})).unwrap();
+        s.execute("view.proofSetup", json!({"profile": "coatedCmyk", "intent": "perceptual", "simulatePaper": true})).unwrap();
         let pv = s.color.proof(id);
         assert_eq!((pv.setup.intent, pv.setup.simulate_paper), (Intent::Perceptual, true));
         s.execute("view.proofColors", json!({})).unwrap();
@@ -1252,10 +1270,10 @@ mod settings_tests {
         let mut s = Session::new();
         let r = s.execute("edit.colorSettings", json!({})).unwrap();
         assert_eq!(r["settings"]["workingRgb"], "srgb");
-        assert!(s.execute("edit.colorSettings", json!({"workingRgb": "coated-cmyk"})).is_err());
+        assert!(s.execute("edit.colorSettings", json!({"workingRgb": "coatedCmyk"})).is_err());
         assert!(s.execute("edit.colorSettings", json!({"policyRgb": "sometimes"})).is_err());
         assert!(s.execute("edit.colorSettings", json!({"intent": "vivid"})).is_err());
-        let r = s.execute("edit.colorSettings", json!({"workingRgb": "adobe-rgb-compat", "intent": "perceptual", "bpc": false})).unwrap();
+        let r = s.execute("edit.colorSettings", json!({"workingRgb": "adobeRgbCompat", "intent": "perceptual", "bpc": false})).unwrap();
         assert!(r["working"]["rgb"].as_str().unwrap().starts_with("Adobe RGB"));
         assert_eq!(s.color.settings.intent(), Intent::Perceptual);
         // Settings travel with the preferences file.
@@ -1271,7 +1289,7 @@ mod settings_tests {
     fn open_policies() {
         let mut s = Session::new();
         // Preserve (default): an Adobe RGB file keeps its profile and asks.
-        let (_, r) = s.open_document(tagged("adobe-rgb-compat"), None);
+        let (_, r) = s.open_document(tagged("adobeRgbCompat"), None);
         assert_eq!((r["action"].as_str(), r["mismatch"].as_bool(), r["ask"].as_bool()), (Some("kept"), Some(true), Some(true)));
         assert!(desc(&s.active().unwrap().doc).unwrap().starts_with("Adobe RGB"));
         // Matching profiles never ask.
@@ -1308,18 +1326,18 @@ mod settings_tests {
         s.execute("edit.colorSettings", json!({"policyRgb": "preserve"})).unwrap();
         // Convert to working: pixels converted and the document tagged with sRGB.
         s.execute("edit.colorSettings", json!({"policyRgb": "convert"})).unwrap();
-        let (_, r) = s.open_document(tagged("adobe-rgb-compat"), None);
+        let (_, r) = s.open_document(tagged("adobeRgbCompat"), None);
         assert_eq!(r["action"], "converted");
         let d = &s.active().unwrap().doc;
         assert!(desc(d).unwrap().starts_with("sRGB"));
         assert!((d.layers[0].surface().unwrap().pixel(1, 1)[0] - 0.2).abs() > 0.01, "values changed by the conversion");
         // Off: the embedded profile is discarded.
         s.execute("edit.colorSettings", json!({"policyRgb": "off"})).unwrap();
-        let (_, r) = s.open_document(tagged("display-p3"), None);
+        let (_, r) = s.open_document(tagged("displayP3"), None);
         assert_eq!(r["action"], "discarded");
         assert!(s.active().unwrap().doc.icc_profile.is_none());
         // Untagged files are assumed to be in a non-default working space and tagged with it.
-        s.execute("edit.colorSettings", json!({"policyRgb": "preserve", "workingRgb": "display-p3"})).unwrap();
+        s.execute("edit.colorSettings", json!({"policyRgb": "preserve", "workingRgb": "displayP3"})).unwrap();
         let mut d = tagged("srgb");
         d.icc_profile = None;
         let (_, r) = s.open_document(d, None);
@@ -1339,14 +1357,14 @@ mod settings_tests {
             assert!(desc(d).unwrap().contains("2020"), "depth {depth}: {:?}", desc(d));
         }
         // "working" specs follow the settings too.
-        let p = s.color.resolve("working-rgb", None, None).unwrap();
+        let p = s.color.resolve("workingRgb", None, None).unwrap();
         assert!(p.description.contains("2020"));
     }
 
     #[test]
     fn mismatch_resolution_command() {
         let mut s = Session::new();
-        s.open_document(tagged("adobe-rgb-compat"), None);
+        s.open_document(tagged("adobeRgbCompat"), None);
         s.execute("color.profileMismatch", json!({"action": "convert"})).unwrap();
         assert!(desc(&s.active().unwrap().doc).unwrap().starts_with("sRGB"));
         s.undo();

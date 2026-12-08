@@ -30,7 +30,7 @@ pub fn document(d: &DocState) -> Value {
         "name": doc.name,
         "width": doc.size.width,
         "height": doc.size.height,
-        "mode": format!("{:?}", doc.mode),
+        "mode": kition_photo_doc::stored::to_value(&doc.mode).unwrap_or(Value::Null),
         "depth": doc.depth.bits(),
         "resolution": doc.resolution_dpi,
         "activeLayer": d.active_layer.map(|l| l.0),

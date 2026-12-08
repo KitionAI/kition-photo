@@ -55,7 +55,7 @@ export function ChannelsPanel({ info, maskTarget, onMaskTarget }: { info: PhotoI
   const quick = Boolean(channels?.quickMask)
   const target = channels?.target ?? { kind: 'composite' as const }
   const maskTargeted = Boolean(masked) && maskTarget && target.kind === 'composite' && !quick
-  const multichannel = info.mode === 'Multichannel'
+  const multichannel = info.mode === 'multichannel'
   const colors = channels?.colors ?? []
 
   const rows = useMemo<Row[]>(() => {

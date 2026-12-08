@@ -4340,7 +4340,7 @@ const ROWS: &[Row] = &[
     r("edit.transform.againCopy", r##"{}"##, "active,area", &[("$P", "*", true)]),
     // edit.assignProfile: layer none; editor prefs; reads image.mode
     // was held less: image not held
-    r("edit.assignProfile", r##"{"profile": "display-p3"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("edit.assignProfile", r##"{"profile": "displayP3"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // edit.convertToProfile: layer none; editor prefs; reads image.mode,others
     // was held less: image not held
     r(

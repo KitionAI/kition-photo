@@ -246,11 +246,11 @@ pub fn set_kind(s: &mut Session, kind: ProofKind) -> Result<Value> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let (id, doc) = (st.doc.id, st.doc.clone());
     let plates = matches!(kind, ProofKind::Plate(_) | ProofKind::CmyPlate);
-    let working = if plates { Some(s.color.resolve("working-cmyk", Some(&doc), Some(kition_photo_color::ColorMode::Cmyk))?) } else { None };
+    let working = if plates { Some(s.color.resolve("workingCmyk", Some(&doc), Some(kition_photo_color::ColorMode::Cmyk))?) } else { None };
     let pv = s.color.proof_mut(id);
     if let Some(w) = working {
         pv.setup.profile = w;
-        pv.setup.name = "working-cmyk".into();
+        pv.setup.name = "workingCmyk".into();
     }
     pv.setup.kind = kind;
     pv.enabled = true;
@@ -397,7 +397,7 @@ mod tests {
         assert!(white[0] > 0.9, "{white:?}");
         assert!(cyan[0] < red[0] && cyan[0] < 0.6, "cyan {cyan:?} red {red:?}");
         // Back to the plain working CMYK proof via Proof Setup.
-        s.execute("view.proofSetup", json!({"profile": "working-cmyk"})).unwrap();
+        s.execute("view.proofSetup", json!({"profile": "workingCmyk"})).unwrap();
         assert_eq!(s.color.proof(d.id).setup.kind, ProofKind::Profile);
     }
 
