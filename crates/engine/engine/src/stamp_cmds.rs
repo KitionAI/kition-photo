@@ -192,7 +192,7 @@ mod tests {
         s.execute("layer.new.layer", json!({"name": "Hidden"})).unwrap();
         s.execute("edit.fill", json!({"color": {"rgb": "#00ff00"}})).unwrap();
         let hidden = s.active().unwrap().active_layer.unwrap();
-        s.execute("layer.setProps", json!({"layer": hidden.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": hidden.0, "hidden": true})).unwrap();
         s.execute("layer.new.layer", json!({"name": "Blue"})).unwrap();
         s.execute("select.rect", json!({"x": 16, "y": 16, "width": 32, "height": 32})).unwrap();
         s.execute("edit.fill", json!({"color": {"rgb": "#0000ff"}})).unwrap();
@@ -262,11 +262,11 @@ mod tests {
         assert!(s.execute("layer.stampVisible", json!({})).is_err(), "no document");
         s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
         let bg = s.active().unwrap().doc.layers[0].id;
-        s.execute("layer.setProps", json!({"layer": bg.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": bg.0, "hidden": true})).unwrap();
         let rev = s.active().unwrap().revision;
         assert!(s.execute("layer.stampVisible", json!({})).is_err(), "nothing visible");
         assert_eq!(s.active().unwrap().revision, rev, "no change");
-        s.execute("layer.setProps", json!({"layer": bg.0, "visible": true})).unwrap();
+        s.execute("layer.setProps", json!({"layer": bg.0, "hidden": false})).unwrap();
         for bad in [json!([1, 2]), json!("x"), json!(3)] {
             assert!(s.execute("layer.stampVisible", bad.clone()).is_err(), "{bad}");
             assert!(s.execute("layer.stampDown", bad).is_err());
@@ -278,7 +278,7 @@ mod tests {
     fn stamp_down_merges_a_copy_into_the_layer_below() {
         let (mut s, bg, hidden, blue) = session(16);
         // Blue is above Hidden (hidden): stamp into a visible pixel layer instead.
-        s.execute("layer.setProps", json!({"layer": hidden.0, "visible": true})).unwrap();
+        s.execute("layer.setProps", json!({"layer": hidden.0, "hidden": false})).unwrap();
         s.execute("layer.stampDown", json!({})).unwrap();
         assert_eq!(ids(&s), [bg, hidden, blue], "no layer added or removed");
         assert!(close(rgba(&s, hidden, 30, 30), [0.0, 0.0, 1.0, 1.0]), "the blue square was stamped into Hidden");
@@ -302,9 +302,9 @@ mod tests {
         assert!(s.execute("layer.stampDown", json!({})).is_err());
         s.execute("layer.setProps", json!({"layer": hidden.0, "locks": {"pixels": false}})).unwrap();
         // A hidden active layer.
-        s.execute("layer.setProps", json!({"layer": blue.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": blue.0, "hidden": true})).unwrap();
         assert!(s.execute("layer.stampDown", json!({})).is_err());
-        s.execute("layer.setProps", json!({"layer": blue.0, "visible": true})).unwrap();
+        s.execute("layer.setProps", json!({"layer": blue.0, "hidden": false})).unwrap();
         // A fill layer below is not a pixel layer.
         s.execute("layer.select", json!({"layer": hidden.0})).unwrap();
         s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#ffffff"}})).unwrap();
@@ -318,7 +318,7 @@ mod tests {
     #[test]
     fn stamp_with_several_layers_selected_makes_a_new_layer() {
         let (mut s, bg, hidden, blue) = session(8);
-        s.execute("layer.setProps", json!({"layer": hidden.0, "visible": true})).unwrap();
+        s.execute("layer.setProps", json!({"layer": hidden.0, "hidden": false})).unwrap();
         s.execute("layer.select", json!({"layer": hidden.0})).unwrap();
         s.execute("layer.select", json!({"layer": blue.0, "mode": "add"})).unwrap();
         let id = LayerId(s.execute("layer.stampDown", json!({})).unwrap()["layer"].as_u64().unwrap());

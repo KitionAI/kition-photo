@@ -23,7 +23,7 @@ fn image() -> (PhotoDocument, u64, u64) {
     };
     let a = layer(&mut doc, "A", [10, 10, 40, 30], "#ff0000");
     let b = layer(&mut doc, "B", [100, 20, 50, 50], "#0000ff");
-    doc.execute("layer.setProps", json!({ "layer": b, "visible": false })).unwrap();
+    doc.execute("layer.setProps", json!({ "layer": b, "hidden": true })).unwrap();
     (doc, a, b)
 }
 

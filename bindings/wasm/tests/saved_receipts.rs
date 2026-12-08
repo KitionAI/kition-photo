@@ -20,7 +20,7 @@ fn created_layer_has_stored_id_and_defaults_before_the_receipt() {
             .batch(
                 &mut doc,
                 &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
-                    "name":"New", "kind":"raster", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
+                    "name":"New", "kind":"raster", "hidden":false, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
                 }}]}),
                 false,
             )
@@ -126,7 +126,7 @@ fn incomplete_non_raster_creation_refuses_before_commit() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
-            "name":"Shape", "kind":"shape", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
+            "name":"Shape", "kind":"shape", "hidden":false, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
         }}]}),
         false,
     );
@@ -142,7 +142,7 @@ fn creation_under_a_non_group_refuses_before_commit() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","parent":"1","fields":{
-            "name":"Child", "kind":"raster", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
+            "name":"Child", "kind":"raster", "hidden":false, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
         }}]}),
         false,
     );
@@ -158,7 +158,7 @@ fn malformed_group_props_refuse_without_panicking() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
-            "name":"Group", "kind":"group", "visible":true, "blend":"passThrough", "opacity":1, "fillOpacity":1, "clipped":false,"data":2
+            "name":"Group", "kind":"group", "hidden":false, "blend":"passThrough", "opacity":1, "fillOpacity":1, "clipped":false,"data":2
         }}]}),
         false,
     );
@@ -174,7 +174,7 @@ fn unplaced_layer_creation_refuses_instead_of_disappearing_on_save() {
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","fields":{
-            "name":"Unplaced", "kind":"raster", "visible":true, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
+            "name":"Unplaced", "kind":"raster", "hidden":false, "blend":"normal", "opacity":1, "fillOpacity":1, "clipped":false
         }}]}),
         false,
     );

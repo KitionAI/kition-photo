@@ -209,7 +209,7 @@ fn hostile_input_is_an_error_and_never_a_panic() {
     assert_eq!(steps(&doc), history + 1);
     // A hidden layer is refused, as the command refuses it.
     let (mut hidden, _, ink) = image();
-    hidden.execute("layer.setProps", json!({ "layer": ink, "visible": false })).unwrap();
+    hidden.execute("layer.setProps", json!({ "layer": ink, "hidden": true })).unwrap();
     assert!(hidden.stroke_begin("paint.stroke", json!({ "points": [[5, 5]] })).is_err());
 }
 

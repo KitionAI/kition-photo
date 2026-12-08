@@ -941,7 +941,7 @@
       {
         "command": "layer.setProps",
         "params": {
-          "visible": false
+          "hidden": true
         },
         "expect": {
           "pixels": [

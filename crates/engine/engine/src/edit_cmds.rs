@@ -997,7 +997,7 @@ mod tests {
         let mut s = session();
         s.execute("layer.new.layer", json!({})).unwrap();
         let hidden = s.active().unwrap().active_layer.unwrap();
-        s.execute("layer.setProps", json!({"layer": hidden.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": hidden.0, "hidden": true})).unwrap();
         s.execute("layer.mergeVisible", json!({})).unwrap();
         let d = &s.active().unwrap().doc;
         assert_eq!(d.layers.len(), 2);

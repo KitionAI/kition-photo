@@ -614,7 +614,7 @@ fn build() -> Vec<CommandSpec> {
             "Layer Properties",
             [],
             None,
-            r##"{"layer":id?,"name":str?,"visible":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"Multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparency","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
+            r##"{"layer":id?,"name":str?,"hidden":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"Multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparency","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
             has_layer,
             |s, p| {
                 let id = layer_param(s, p)?;
@@ -632,7 +632,7 @@ fn build() -> Vec<CommandSpec> {
                 let mask_feather = mask_number("maskFeather", 1000.0)?;
                 let only_visibility = p
                     .as_object()
-                    .is_some_and(|o| o.contains_key("visible") && o.keys().all(|k| matches!(k.as_str(), "layer" | "visible" | "coalesce")));
+                    .is_some_and(|o| o.contains_key("hidden") && o.keys().all(|k| matches!(k.as_str(), "layer" | "hidden" | "coalesce")));
                 let label = if only_visibility { "Layer Visibility" } else { "Layer Properties" };
                 let before = s.active().ok_or(EngineError::NoDocument)?.doc.clone();
                 // Clipping and channel changes reach the layers around it: recomposite everything.
@@ -642,8 +642,8 @@ fn build() -> Vec<CommandSpec> {
                     if let Some(v) = p.get("name").and_then(Value::as_str) {
                         l.name = v.to_string();
                     }
-                    if let Some(v) = p.get("visible").and_then(Value::as_bool) {
-                        l.visible = v;
+                    if let Some(v) = p.get("hidden").and_then(Value::as_bool) {
+                        l.visible = !v;
                     }
                     if let Some(v) = p.get("opacity").and_then(Value::as_f64) {
                         l.opacity = (v as f32).clamp(0.0, 1.0);

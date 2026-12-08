@@ -3745,9 +3745,9 @@ const ROWS: &[Row] = &[
     // layer.setProps: layer id-else-active; editor active; reads -
     r(
         "layer.setProps",
-        r##"{"layer": "$P", "opacity": 0.5, "blend": "Multiply", "visible": true}"##,
+        r##"{"layer": "$P", "opacity": 0.5, "blend": "Multiply", "hidden": false}"##,
         "active",
-        &[("$P", "blend,opacity,visible", false)],
+        &[("$P", "blend,opacity,hidden", false)],
     ),
     // arrange.bringForward: layer id-else-active; editor active; reads T.position
     // was held more: $SH: every field held, reads -
@@ -3825,13 +3825,13 @@ const ROWS: &[Row] = &[
     // was held less: resolution: `layer` as a name or "#n" written to the active layer (in-page path)
     r("layer.hideLayers", r##"{"layer": "$SH"}"##, "selection", &[("$SH", "*", true)]),
     // was held less: $P not held
-    r("layer.hideLayers", r##"{}"##, "selection", &[("$P", "visible", false)]),
+    r("layer.hideLayers", r##"{}"##, "selection", &[("$P", "hidden", false)]),
     // layer.showLayers: layer id-else-active,id-else-selected; editor active,selected; reads others
     // was held less: editor:selection
     // was held more: $SH: every field held, reads visible; $SH: position held
-    r("layer.showLayers", r##"{"layer": "$SH"}"##, "active,selection", &[("$SH", "visible", false)]),
+    r("layer.showLayers", r##"{"layer": "$SH"}"##, "active,selection", &[("$SH", "hidden", false)]),
     // was held less: editor:selection; $P not held
-    r("layer.showLayers", r##"{}"##, "active,selection", &[("$P", "visible", false)]),
+    r("layer.showLayers", r##"{}"##, "active,selection", &[("$P", "hidden", false)]),
     // layer.showOnly: layer id-else-active; editor active; reads others
     r("layer.showOnly", r##"{"layer": "$P"}"##, "active", &[("$P", "*", true)]),
     // layer.align.topEdges: layer selected; editor area,selected; reads image.size,others
@@ -4522,7 +4522,7 @@ const ROWS: &[Row] = &[
     // channel.move: layer none; editor -; reads image.channels
     r("channel.move", r##"{"channel": "Alpha 1", "to": 0}"##, "", &[("image", "channels,~channelContents", false)]),
     // channel.setVisible: layer none; editor -; reads image.channels
-    r("channel.setVisible", r##"{"channel": "Alpha 1", "visible": true}"##, "", &[("image", "channels,~channelContents", false)]),
+    r("channel.setVisible", r##"{"channel": "Alpha 1", "hidden": false}"##, "", &[("image", "channels,~channelContents", false)]),
     // channel.options: layer none; editor prefs,quickmask; reads image.channels
     r(
         "channel.options",

@@ -385,7 +385,7 @@ mod tests {
         let hit = s.execute("text.hitTest", json!({"x": x, "y": y})).unwrap();
         assert_eq!(u(&hit, "layer"), upper);
         assert_eq!(hit["inside"], true);
-        s.execute("layer.setProps", json!({"layer": upper, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": upper, "hidden": true})).unwrap();
         let hit = s.execute("text.hitTest", json!({"x": x, "y": y})).unwrap();
         assert_eq!(u(&hit, "layer"), lower);
         // A named hidden layer is still queried.

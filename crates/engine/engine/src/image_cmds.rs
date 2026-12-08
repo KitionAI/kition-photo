@@ -794,7 +794,7 @@ mod tests {
         assert_eq!(d.layers[1].surface().unwrap().content_bounds(), Rect::new(5, 3, 15, 10));
         // Trim transparent: hide the background, trim to the red square.
         let mut s = session();
-        s.execute("layer.setProps", json!({"layer": doc(&s).layers[0].id.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": doc(&s).layers[0].id.0, "hidden": true})).unwrap();
         s.execute("image.trim", json!({"basedOn": "transparent"})).unwrap();
         // The red square (10×10) plus its drop shadow (distance 5, size 5).
         let size = doc(&s).size;

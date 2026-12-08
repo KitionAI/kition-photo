@@ -398,7 +398,7 @@ fn parts(replica: &Replica, object: &ObjectId) -> Option<Vec<ObjectId>> {
 
 pub(crate) fn read_layer(replica: &Replica, object: &ObjectId, mode: ColorMode, depth: SampleType, blobs: &dyn BlobSource) -> KdmResult<Layer> {
     let name = as_str(&replica.get(object, "name")?, "name")?;
-    let visible = replica.get(object, "visible")?.as_bool().unwrap_or(true);
+    let visible = !replica.get(object, "hidden")?.as_bool().unwrap_or(false);
     let locks_value = replica.get(object, "locks")?;
     let locks = if locks_value.is_null() { Default::default() } else { stored::from_value(locks_value).map_err(kdm_err)? };
     let blend = stored::from_value(replica.get(object, "blend")?).map_err(kdm_err)?;

@@ -44,7 +44,7 @@ pub const IMAGE: &str = "image";
 
 /// The fields `covers` names for a pick by point: what besides the stack may move a layer into or
 /// out of the point.
-const PICK_FIELDS: [&str; 11] = ["visible", "tiles", "mask", "data", "extra", "frames", "text", "kind", "locks", "~bounds", "~pickState"];
+const PICK_FIELDS: [&str; 11] = ["hidden", "tiles", "mask", "data", "extra", "frames", "text", "kind", "locks", "~bounds", "~pickState"];
 
 /// The per-pixel destructive adjustments: each output pixel depends on that pixel alone.
 const PER_PIXEL: [&str; 16] = [
@@ -483,7 +483,7 @@ fn premises(doc: &PhotoDocument, command: &str, params: &Value, id: LayerId) -> 
             let mut fields = Vec::new();
             for (key, field) in [
                 ("name", "name"),
-                ("visible", "visible"),
+                ("hidden", "hidden"),
                 ("opacity", "opacity"),
                 ("fillOpacity", "fillOpacity"),
                 ("blend", "blend"),
@@ -687,7 +687,7 @@ impl PhotoDocument {
                 .iter()
                 .any(|field| ask.before.contains_key(*field) || ask.unknown.iter().any(|u| u == field));
             if ask.deleted || pixels_changed || !ask.unknown.is_empty() {
-                if outside_then || ask.before.get("visible") == Some(&json!(false)) {
+                if outside_then || ask.before.get("hidden") == Some(&json!(true)) {
                     covered.push(Covered { id: ask.id.clone(), covered: Some(false), ..Default::default() });
                 } else {
                     covered.push(Covered { id: ask.id.clone(), covered: None, ..Default::default() });
@@ -695,10 +695,10 @@ impl PhotoDocument {
                 }
                 continue;
             }
-            if let Some(visible) = ask.before.get("visible").and_then(Value::as_bool)
+            if let Some(hidden) = ask.before.get("hidden").and_then(Value::as_bool)
                 && let Some(layer) = then.layer_mut(id)
             {
-                layer.visible = visible;
+                layer.visible = !hidden;
             }
             if let Some(locks) = ask.before.get("locks")
                 && let Ok(locks) = serde_json::from_value(locks.clone())

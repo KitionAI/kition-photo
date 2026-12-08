@@ -115,7 +115,7 @@ pub fn layer_fields(command: &str, params: &Value) -> (Fields, bool) {
         "path.fill" | "path.stroke" => (Some(&["kind", "locks", "data", "text", "tiles"]), false),
         "layer.renameLayer" => (Some(&["name"]), false),
         "layer.setLabelColor" => (Some(&["extra.label"]), false),
-        "layer.showLayers" => (Some(&["visible"]), false),
+        "layer.showLayers" => (Some(&["hidden"]), false),
         // Where the layer is, and nothing of what it holds.
         _ if command.starts_with("arrange.") => (Some(&NONE), true),
         _ => (None, !crate::acts::position_independent(command)),
@@ -126,7 +126,7 @@ pub fn layer_fields(command: &str, params: &Value) -> (Fields, bool) {
 /// whether where each is matters; `None` when it does not act on the selected layers.
 fn selected_fields(command: &str) -> Option<(Fields, bool)> {
     Some(match command {
-        "layer.hideLayers" | "layer.showLayers" => (Some(&["visible"]), false),
+        "layer.hideLayers" | "layer.showLayers" => (Some(&["hidden"]), false),
         "layer.lockLayers" => (Some(&["locks"]), false),
         "layer.linkLayers" => (Some(&["extra.linkGroup"]), false),
         "layer.setLabelColor" => (Some(&["extra.label"]), false),

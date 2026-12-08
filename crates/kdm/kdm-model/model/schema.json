@@ -203,7 +203,7 @@
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "visible": { "kind": "boolean" },
+        "hidden": { "kind": "boolean" },
         "locks": {
           "kind": "json",
           "optional": true,

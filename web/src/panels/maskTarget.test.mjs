@@ -12,7 +12,7 @@ test('applies only to a layer with a mask, on the composite, outside Quick Mask'
   assert.equal(maskTargetApplies(false, info()), false)
   assert.equal(maskTargetApplies(true, info({ hasMask: false })), false)
   assert.equal(maskTargetApplies(true, info({}, { target: { kind: 'alpha', index: 0 } })), false, 'an alpha channel keeps its target')
-  assert.equal(maskTargetApplies(true, info({}, { quickMask: { visible: true } })), false, 'Quick Mask keeps its target')
+  assert.equal(maskTargetApplies(true, info({}, { quickMask: { hidden: false } })), false, 'Quick Mask keeps its target')
   assert.equal(maskTargetApplies(true, null), false)
 })
 

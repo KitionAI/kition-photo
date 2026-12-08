@@ -77,14 +77,14 @@ fn a_fill_in_a_region_holds_destination_content_and_effective_canvas_clipping() 
 #[test]
 fn an_index_names_the_top_level_from_the_top() {
     let (doc, background, a, b) = image();
-    let under = doc.under("layer.setProps", &json!({ "layer": "#2", "visible": false })).unwrap().unwrap();
+    let under = doc.under("layer.setProps", &json!({ "layer": "#2", "hidden": true })).unwrap().unwrap();
     assert_eq!(under.objects, vec![json!(a)]);
     assert_eq!(under.within, vec![Within { parent: json!("image"), field: "layers".to_owned(), from: 1, to: 2, ..Default::default() }]);
-    assert_eq!(premise_of(&under, a).fields, Some(vec!["visible".to_owned()]));
+    assert_eq!(premise_of(&under, a).fields, Some(vec!["hidden".to_owned()]));
     let image = premise_of(&under, "image");
     assert_eq!((image.fields, image.positions), (Some(vec![]), Some(vec![])), "the image: a premise of existence alone");
     for (index, id, stored) in [("#1", b, 2), ("#3", background, 0)] {
-        let under = doc.under("layer.setProps", &json!({ "layer": index, "visible": false })).unwrap().unwrap();
+        let under = doc.under("layer.setProps", &json!({ "layer": index, "hidden": true })).unwrap().unwrap();
         assert_eq!(under.objects, vec![json!(id)], "{index}");
         assert_eq!((under.within[0].from, under.within[0].to), (stored, stored + 1), "{index}: the window in stored order");
     }
@@ -100,16 +100,16 @@ fn a_point_names_the_topmost_layer_with_a_pixel_there_and_is_told_by_covers() {
     assert_eq!(at(50, 50).objects, vec![json!(a)]);
     assert_eq!(at(350, 100).objects, vec![json!(b)]);
     assert_eq!(at(200, 300).objects, vec![json!(background)]);
-    assert!(at(50, 50).covers.is_some_and(|covers| covers.fields.contains(&"visible".to_owned())));
+    assert!(at(50, 50).covers.is_some_and(|covers| covers.fields.contains(&"hidden".to_owned())));
 }
 
 #[test]
 fn covered_says_what_a_point_named_then() {
     let (mut doc, background, a, b) = image();
     // A was hidden by a colleague since: at basis, A (visible then) was under (50, 50).
-    doc.execute("layer.setProps", json!({ "layer": a, "visible": false })).unwrap();
+    doc.execute("layer.setProps", json!({ "layer": a, "hidden": true })).unwrap();
     let ask = |id: u64, before: Value| CoveredAsk { id: json!(id), before: before.as_object().cloned().unwrap_or_default(), ..Default::default() };
-    let then = doc.covered("layer.setProps", &json!({ "at": [50, 50] }), &[ask(a, json!({ "visible": true }))]).unwrap().unwrap();
+    let then = doc.covered("layer.setProps", &json!({ "at": [50, 50] }), &[ask(a, json!({ "hidden": false }))]).unwrap().unwrap();
     assert_eq!(then.under, vec![json!(a)]);
     assert_eq!(then.covered[0].covered, Some(true));
     // B painted far from the point, its bounds then not holding it: B was not there.
@@ -218,7 +218,7 @@ fn review_null_bounds_do_not_prove_a_deleted_fill_missed_the_point() {
             &[CoveredAsk {
                 id: json!(999),
                 deleted: true,
-                before: serde_json::from_value(json!({ "~bounds": null, "kind": "fill", "visible": true })).unwrap(),
+                before: serde_json::from_value(json!({ "~bounds": null, "kind": "fill", "hidden": false })).unwrap(),
                 ..Default::default()
             }],
         )

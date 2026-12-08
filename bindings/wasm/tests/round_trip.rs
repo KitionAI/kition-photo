@@ -147,12 +147,12 @@ fn layers_survive_save_and_reopen() {
     run(&mut doc, "layer.setLabelColor", json!({ "layer": ink, "color": "red" }));
     run(&mut doc, "layer.duplicate", json!({ "layer": ink }));
     let copy = active(&doc);
-    run(&mut doc, "layer.setProps", json!({ "layer": copy, "visible": false, "name": "Hidden copy", "fillOpacity": 0.5 }));
+    run(&mut doc, "layer.setProps", json!({ "layer": copy, "hidden": true, "name": "Hidden copy", "fillOpacity": 0.5 }));
     run(&mut doc, "layer.new.group", json!({ "name": "Group" }));
     let state = inspect(&doc);
     assert_eq!(layer(&state, "Ink line")["blend"], "multiply");
     assert_eq!(layer(&state, "Ink line")["labelColor"], "red");
-    assert_eq!(layer(&state, "Hidden copy")["visible"], false);
+    assert_eq!(layer(&state, "Hidden copy")["hidden"], true);
     assert!(state["layers"].as_array().unwrap().iter().any(|layer| layer["name"] == "Group"));
     assert_round_trip(&mut doc);
 }

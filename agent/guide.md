@@ -51,7 +51,7 @@ your draft of the image and leave the file as it is; only the person merges or d
   growing down. `photo_inspect` answers the canvas `width` and `height` in pixels, with its `mode`,
   `depth` and `resolution`.
 - `photo_inspect` lists the **layers** top layer first. Each layer has an `id`, a `name`, a `kind`
-  (`Pixel`, `Type`, `Smart`, `Group`, `Adjustment`, …), `visible`, `opacity`, `blend` and `bounds`
+  (`Pixel`, `Type`, `Smart`, `Group`, `Adjustment`, …), `hidden`, `opacity`, `blend` and `bounds`
   as `[x, y, width, height]` in pixels. A type layer adds `text: { text, font, fontSize }`, its size
   in points.
 - [`select.rect`](/kits/photo/commands/select.rect/) `{ x, y, width, height }` makes a rectangular

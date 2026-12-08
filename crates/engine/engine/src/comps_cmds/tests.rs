@@ -107,7 +107,7 @@ fn ordinary_layout_edits_become_the_last_document_state() {
     for depth in [8, 16, 32] {
         for (command, mut params) in [
             ("layer.translate", json!({"dx": 9, "dy": 3})),
-            ("layer.setProps", json!({"visible": false})),
+            ("layer.setProps", json!({"hidden": true})),
             ("layer.setProps", json!({"opacity": 0.25})),
             ("layer.setProps", json!({"blend": "multiply"})),
         ] {
@@ -147,7 +147,7 @@ fn unrecorded_properties_do_not_replace_the_backup_on_reapply() {
     let (mut s, a, _) = session(8);
     s.execute("layerComp.new", json!({"position": false, "appearance": false})).unwrap();
     s.execute("layer.translate", json!({"layer": a.0, "dx": 10, "dy": 0})).unwrap();
-    s.execute("layer.setProps", json!({"layer": a.0, "visible": false, "opacity": 0.5})).unwrap();
+    s.execute("layer.setProps", json!({"layer": a.0, "hidden": true, "opacity": 0.5})).unwrap();
     let edited = capture_states(doc(&s));
     s.execute("layerComp.apply", json!({})).unwrap();
     assert!(doc(&s).layer(a).unwrap().visible);

@@ -129,7 +129,7 @@ fn a_layer_a_draft_made_without_a_number_is_numbered_inside_the_merge() {
     let made = raw
         .transact(&Origin::agent("agent:script"), |tx| {
             let fields = json!({
-                "name": "Drafted", "visible": true, "blend": "normal", "opacity": 1.0, "fillOpacity": 1.0,
+                "name": "Drafted", "hidden": false, "blend": "normal", "opacity": 1.0, "fillOpacity": 1.0,
                 "clipped": false, "kind": "raster",
             });
             let object = tx.create("Layer", fields.as_object().unwrap().clone())?;
@@ -162,7 +162,7 @@ fn a_layer_made_without_a_number_gets_the_next_free_one_stored() {
     let made = raw
         .transact(&person("script"), |tx| {
             let fields = json!({
-                "name": "Scripted", "visible": true, "blend": "normal", "opacity": 1.0, "fillOpacity": 1.0,
+                "name": "Scripted", "hidden": false, "blend": "normal", "opacity": 1.0, "fillOpacity": 1.0,
                 "clipped": false, "kind": "raster",
             });
             let object = tx.create("Layer", fields.as_object().unwrap().clone())?;

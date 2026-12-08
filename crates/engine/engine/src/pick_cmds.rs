@@ -136,7 +136,7 @@ mod tests {
         let list = s.execute("layer.pickAt", json!({"x": 5, "y": 5, "list": true})).unwrap();
         assert_eq!(list["layers"].as_array().unwrap().len(), 2);
         // Hidden layers are ignored.
-        s.execute("layer.setProps", json!({"layer": a.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": a.0, "hidden": true})).unwrap();
         assert_eq!(s.execute("layer.pickAt", json!({"x": 5, "y": 5, "select": false})).unwrap()["layer"], bg.0);
     }
 
@@ -167,7 +167,7 @@ mod tests {
         // Layer mode reaches through the groups to the pixels.
         assert_eq!(s.execute("layer.pickAt", json!({"x": 5, "y": 5, "target": "layer"})).unwrap()["layer"], a.0);
         // Hiding the outer group hides its layers from the pick.
-        s.execute("layer.setProps", json!({"layer": outer, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": outer, "hidden": true})).unwrap();
         let bg = s.active().unwrap().doc.layers[0].id;
         assert_eq!(s.execute("layer.pickAt", json!({"x": 5, "y": 5, "select": false})).unwrap()["layer"], bg.0);
     }
@@ -225,7 +225,7 @@ mod tests {
         let ids: Vec<u64> = list["layers"].as_array().unwrap().iter().map(|l| l["layer"].as_u64().unwrap()).collect();
         assert_eq!(ids, vec![a.0, board, bg.0]);
         // A hidden board is skipped with its layers.
-        s.execute("layer.setProps", json!({"layer": board, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": board, "hidden": true})).unwrap();
         assert_eq!(pick(&mut s, 5, 5, "layer"), bg.0);
     }
 

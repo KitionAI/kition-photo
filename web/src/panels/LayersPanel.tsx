@@ -201,7 +201,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
     }
     const key = gestureKey('layers-eye-sweep')
     sweep.current = { visible: !layer.visible, key, swept: new Set([layer.id!]) }
-    setProps(layer.id!, { visible: !layer.visible, coalesce: key })
+    setProps(layer.id!, { hidden: layer.visible, coalesce: key })
   }
   /** The sweep reached another row's eye: it takes the first eye's visibility, in the same step. */
   const sweepEye = (id: number) => {
@@ -209,7 +209,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
     const layer = info.layers.find((item) => item.id === id)
     if (!current || !layer || current.swept.has(id)) return
     current.swept.add(id)
-    if (layer.visible !== current.visible) setProps(id, { visible: current.visible, coalesce: current.key })
+    if (layer.visible !== current.visible) setProps(id, { hidden: !current.visible, coalesce: current.key })
   }
 
   const clickRow = (event: ReactMouseEvent<HTMLElement>, layer: PhotoLayer) => {

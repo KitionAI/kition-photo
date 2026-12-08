@@ -149,7 +149,7 @@ fn channel_management_and_view_state() {
     assert_eq!(s.active().unwrap().channel_view.target, ChannelTarget::Composite);
     assert_eq!(doc(&s).channels.len(), 2);
     // Visibility toggles (eye) for colour, composite, alpha.
-    s.execute("channel.setVisible", json!({"channel": "blue", "visible": false})).unwrap();
+    s.execute("channel.setVisible", json!({"channel": "blue", "hidden": true})).unwrap();
     assert!(!s.active().unwrap().channel_view.color_visible(2));
     s.execute("channel.setVisible", json!({"channel": "composite"})).unwrap();
     assert_eq!(s.active().unwrap().channel_view.visible_colors(3), 3);

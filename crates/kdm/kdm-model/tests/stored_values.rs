@@ -233,7 +233,7 @@ fn common_members(name: &str, number: u64, kind: &str) -> serde_json::Map<String
         "name": name,
         "number": number,
         "kind": kind,
-        "visible": true,
+        "hidden": false,
         "locks": {"transparency": false, "pixels": false, "position": false, "artboard": false, "all": false},
         "blend": "normal",
         "opacity": 1.0,

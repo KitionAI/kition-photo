@@ -129,7 +129,7 @@ fn write_layer(tx: &mut Tx<'_>, layer: &Layer, blobs: &mut Sink<'_>) -> KdmResul
     let settings = stored::to_value(&StyleSettings::of(&layer.effects, blobs)).map_err(kdm_err)?;
     let layer_fields = fields(json!({
         "name": crate::stored_name(layer),
-        "visible": layer.visible,
+        "hidden": !layer.visible,
         "locks": stored::to_value(&layer.locks).map_err(kdm_err)?,
         "blend": stored::to_value(&layer.blend).map_err(kdm_err)?,
         "opacity": layer.opacity,
@@ -489,7 +489,7 @@ fn reconcile_children(
 fn diff_layer(tx: &mut Tx<'_>, object: &ObjectId, before: &Layer, after: &Layer, blobs: &mut Sink<'_>) -> KdmResult<bool> {
     let mut wrote = false;
     wrote |= set_if_changed(tx, object, "name", json!(crate::stored_name(before)), json!(crate::stored_name(after)))?;
-    wrote |= set_if_changed(tx, object, "visible", json!(before.visible), json!(after.visible))?;
+    wrote |= set_if_changed(tx, object, "hidden", json!(!before.visible), json!(!after.visible))?;
     if before.locks != after.locks {
         tx.set(object, "locks", stored::to_value(&after.locks).map_err(kdm_err)?)?;
         wrote = true;

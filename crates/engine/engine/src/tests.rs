@@ -212,7 +212,7 @@ fn adjustment_layers_change_composite() {
     let doc = s.execute("file.inspect", json!({})).unwrap();
     assert_eq!(doc["layers"][0]["kind"], "Adjustment");
     assert_eq!(doc["layers"][0]["name"], "Invert 1");
-    s.execute("layer.setProps", json!({"visible": false})).unwrap();
+    s.execute("layer.setProps", json!({"hidden": true})).unwrap();
     assert_eq!(px(&mut s, 3, 3), vec![1.0, 1.0, 1.0, 1.0]);
 }
 

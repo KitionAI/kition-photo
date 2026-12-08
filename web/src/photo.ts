@@ -50,11 +50,11 @@ export type PhotoLayer = {
 /** A channel as the Channels panel lists it. */
 export type PhotoChannels = {
   composite: string
-  colors: { name: string; visible: boolean }[]
-  alpha: { index: number; name: string; visible: boolean; spot: unknown }[]
+  colors: { name: string; hidden: boolean }[]
+  alpha: { index: number; name: string; hidden: boolean; spot: unknown }[]
   /** The layer mask shown on the canvas (Alt-click), or null. */
   layerMaskView: { layer: number; mode: string } | null
-  quickMask: { visible: boolean } | null
+  quickMask: { hidden: boolean } | null
   /** What pixel commands edit: the composite, one color channel, or an alpha channel. */
   target: { kind: 'composite' | 'color' | 'alpha'; index?: number }
   compositeVisible: boolean
@@ -89,7 +89,7 @@ type InspectedLayer = {
   id?: number
   name?: string
   kind?: string
-  visible?: boolean
+  hidden?: boolean
   opacity?: number
   fillOpacity?: number
   blend?: string
@@ -144,7 +144,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
       id: layer.id,
       name: layer.name ?? '',
       kind: layer.kind ?? '',
-      visible: layer.visible ?? true,
+      visible: !(layer.hidden ?? false),
       opacity: layer.opacity,
       fill: layer.fillOpacity,
       blend: layer.blend,

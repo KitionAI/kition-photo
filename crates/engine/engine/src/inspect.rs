@@ -105,7 +105,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
         "id": l.id.0,
         "name": l.name,
         "kind": l.content.kind_name(),
-        "visible": l.visible,
+        "hidden": !l.visible,
         "locks": serde_json::to_value(l.locks).unwrap_or(Value::Null),
         "labelColor": l.label.id(),
         "opacity": l.opacity,

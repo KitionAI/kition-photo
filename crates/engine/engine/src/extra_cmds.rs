@@ -1405,7 +1405,7 @@ mod tests {
         assert_eq!(s.execute("layer.showOnly", json!({"layer": inner.0})).unwrap()["shownAlone"], true);
         s.execute("edit.undo", json!({})).unwrap();
         // Showing a group alone leaves its contents as they are.
-        s.execute("layer.setProps", json!({"layer": inner.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": inner.0, "hidden": true})).unwrap();
         s.execute("layer.showOnly", json!({"layer": group.0})).unwrap();
         assert_eq!(shown(&s), [false, false, true, false]);
         s.execute("layer.showOnly", json!({"layer": group.0})).unwrap();

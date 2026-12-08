@@ -1139,7 +1139,7 @@ fn set_visible(s: &mut Session, p: &Value) -> Result<Value> {
     let n = doc.channels.len();
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     let v = &mut st.channel_view;
-    let visible = |cur: bool| p.get("visible").and_then(Value::as_bool).unwrap_or(!cur);
+    let visible = |cur: bool| p.get("hidden").and_then(Value::as_bool).map_or(!cur, |hidden| !hidden);
     match r {
         ChanRef::Composite => {
             let all = v.visible_colors(colors) == colors;
@@ -1505,17 +1505,17 @@ pub fn channels_json(st: &DocState) -> Value {
     let colors = color_count(doc);
     json!({
         "composite": composite_name(mode),
-        "colors": color_names(mode).iter().enumerate().map(|(k, n)| json!({ "name": n, "visible": v.color_visible(k) })).collect::<Vec<_>>(),
+        "colors": color_names(mode).iter().enumerate().map(|(k, n)| json!({ "name": n, "hidden": !v.color_visible(k) })).collect::<Vec<_>>(),
         "alpha": doc.channels.iter().enumerate().map(|(i, c)| json!({
             "index": i,
             "name": c.name,
-            "visible": v.alpha_shown(i),
+            "hidden": !v.alpha_shown(i),
             "spot": c.spot.map(|(col, sol)| json!({ "color": col, "solidity": kition_photo_color::short(sol) })),
             "color": c.color,
             "opacity": kition_photo_color::short(c.opacity),
             "indicates": c.indicates,
         })).collect::<Vec<_>>(),
-        "quickMask": doc.quick_mask.as_ref().map(|q| json!({ "visible": !v.quick_mask_hidden, "color": q.color, "opacity": kition_photo_color::short(q.opacity), "indicates": q.indicates })),
+        "quickMask": doc.quick_mask.as_ref().map(|q| json!({ "hidden": v.quick_mask_hidden, "color": q.color, "opacity": kition_photo_color::short(q.opacity), "indicates": q.indicates })),
         "target": v.target,
         "compositeVisible": v.visible_colors(colors) == colors,
         "layerMaskView": crate::mask_view_cmds::view_json(st),
@@ -1618,7 +1618,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Channel Visibility",
             [],
             None,
-            r##"{"channel":"composite"|"red|…"|index|name|"quickMask","visible":bool?=toggle}"##,
+            r##"{"channel":"composite"|"red|…"|index|name|"quickMask","hidden":bool?=toggle}"##,
             has_doc,
             set_visible
         ),

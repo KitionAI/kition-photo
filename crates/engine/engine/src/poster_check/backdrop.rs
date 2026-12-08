@@ -126,7 +126,7 @@ pub(super) fn check(doc: &Document, layer: &Layer, rect: Rect, text: &Layer, ink
         } else if layer.mask.as_ref().is_some_and(|m| m.enabled) {
             d.fix("layer.setProps", Some(json!({"layer":layer.id.0, "maskFeather":feather})))
         } else {
-            d.fix("layer.setProps", Some(json!({"layer":layer.id.0, "visible":false})))
+            d.fix("layer.setProps", Some(json!({"layer":layer.id.0, "hidden": true})))
         },
     )
 }

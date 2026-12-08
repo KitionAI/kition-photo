@@ -89,9 +89,9 @@ pub(crate) fn state(doc: &PhotoDocument, id: LayerId) -> Option<Value> {
     } else {
         Value::Null
     };
-    let visible = (1..=path.len()).all(|n| path.get(..n).and_then(|p| st.doc.layer_at(p)).is_some_and(|l| l.visible));
+    let shown = (1..=path.len()).all(|n| path.get(..n).and_then(|p| st.doc.layer_at(p)).is_some_and(|l| l.visible));
     let board = path.first().and_then(|i| st.doc.layers.get(*i)).and_then(|l| l.artboard()).map(|a| a.rect);
-    Some(json!({"path":path,"visible":visible,"locked":st.doc.locks_at(&path).all,"pixels":pixels,"mask":mask,
+    Some(json!({"path":path,"hidden":!shown,"locked":st.doc.locks_at(&path).all,"pixels":pixels,"mask":mask,
         "canvas":[st.doc.size.width,st.doc.size.height],
         "board":board.map(|r| [r.x0,r.y0,r.x1,r.y1]),"artboard":layer.artboard().is_some()}))
 }
@@ -127,7 +127,7 @@ fn sample(doc: &PhotoDocument, value: &Value, x: i32, y: i32, alpha: bool, histo
 }
 
 fn hit(doc: &PhotoDocument, value: &Value, x: i32, y: i32, history: &dyn HistoricalBlobs) -> Option<bool> {
-    if !value.get("visible")?.as_bool()? || value.get("locked")?.as_bool()? {
+    if value.get("hidden")?.as_bool()? || value.get("locked")?.as_bool()? {
         return Some(false);
     }
     if let Some(board) = value.get("board").filter(|v| !v.is_null())

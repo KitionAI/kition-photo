@@ -359,7 +359,7 @@ fn layers_to_files_writes_each_visible_layer() {
     let mut s = session(12, 12, 8);
     s.execute("layer.new.layer", json!({"name": "Ink/1"})).unwrap();
     s.execute("layer.new.layer", json!({"name": "Hidden"})).unwrap();
-    s.execute("layer.setProps", json!({"visible": false})).unwrap();
+    s.execute("layer.setProps", json!({"hidden": true})).unwrap();
     let r = s.execute("file.export.layersToFiles", json!({"dir": dir, "prefix": "doc", "format": "png"})).unwrap();
     let files: Vec<String> = r["files"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
     assert_eq!(files.len(), 2, "{files:?}");

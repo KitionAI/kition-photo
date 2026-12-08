@@ -70,7 +70,7 @@ Commands by namespace (the part of the id before the first dot):
 - `photo_inspect` answers the canvas (`width`, `height` in pixels, `mode`, `depth`, `resolution`),
   the **layers** (top layer first), the channels, the selection state, and a preview.
 - Each layer has an `id`, a `name`, a `kind` (`Pixel`, `Type`, `Smart`, `Group`, `Adjustment`, …),
-  `visible`, `opacity`, `blend` and `bounds` as `[x, y, width, height]` in pixels. A type layer adds
+  `hidden`, `opacity`, `blend` and `bounds` as `[x, y, width, height]` in pixels. A type layer adds
   `text: { text, font, sizePt }`.
 - Many commands act on the **selected layer** and the **selection** (`hasSelection`).
 

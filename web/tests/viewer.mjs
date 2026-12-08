@@ -22,7 +22,7 @@ const written = () =>
     dirty: window.devHost.changes.filter((change) => change.dirty).length,
   }))
 /** The image's layers as the engine has them (order, name, visibility, opacity, blend, bounds). */
-const layersNow = async () => JSON.stringify((await details()).layers.map((layer) => [layer.id, layer.name, layer.visible, layer.opacity, layer.blend, layer.bounds]))
+const layersNow = async () => JSON.stringify((await details()).layers.map((layer) => [layer.id, layer.name, layer.hidden, layer.opacity, layer.blend, layer.bounds]))
 const count = (testId) => kit.getByTestId(testId).count()
 const none = async (testIds) => {
   const found = []

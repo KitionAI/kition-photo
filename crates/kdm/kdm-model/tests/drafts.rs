@@ -369,7 +369,7 @@ fn a_draft_and_the_person_moving_different_layers_into_one_group_both_land() {
     let group = a
         .execute(&person("setup"), move |_, tx| -> KResult<ObjectId> {
             let fields = serde_json::json!({
-                "name": "Group", "visible": true, "blend": "passThrough", "opacity": 1.0, "fillOpacity": 1.0, "clipped": false, "kind": "group",
+                "name": "Group", "hidden": false, "blend": "passThrough", "opacity": 1.0, "fillOpacity": 1.0, "clipped": false, "kind": "group",
                 "extra": {},
             });
             let group = tx.create("Layer", fields.as_object().cloned().unwrap_or_default())?;

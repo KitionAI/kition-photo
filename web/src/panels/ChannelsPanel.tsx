@@ -102,13 +102,13 @@ export function ChannelsPanel({ info, maskTarget, onMaskTarget }: { info: PhotoI
       case 'composite':
         return { name: channels!.composite, visible: channels!.compositeVisible && !grayView, selected: composite, slot: 2 }
       case 'color':
-        return { name: colors[row.index].name, visible: colors[row.index].visible && !grayView, selected: composite || (target.kind === 'color' && target.index === row.index), slot: 3 + row.index }
+        return { name: colors[row.index].name, visible: !colors[row.index].hidden && !grayView, selected: composite || (target.kind === 'color' && target.index === row.index), slot: 3 + row.index }
       case 'alpha': {
         const slot = 3 + (colors.length > 1 ? colors.length : 0) + row.index
-        return { name: alpha?.name ?? '', visible: alpha?.visible ?? false, selected: target.kind === 'alpha' && target.index === row.index, slot: slot <= 9 ? slot : null }
+        return { name: alpha?.name ?? '', visible: alpha ? !alpha.hidden : false, selected: target.kind === 'alpha' && target.index === row.index, slot: slot <= 9 ? slot : null }
       }
       case 'quickMask':
-        return { name: label('Quick Mask'), visible: channels!.quickMask?.visible ?? false, selected: target.kind === 'composite', slot: null }
+        return { name: label('Quick Mask'), visible: channels!.quickMask ? !channels!.quickMask.hidden : false, selected: target.kind === 'composite', slot: null }
       case 'mask':
         return { name: t('channels.layerMask', { name: masked?.name ?? '' }), visible: layerMaskView != null, selected: maskTargeted, slot: null }
     }
@@ -119,7 +119,7 @@ export function ChannelsPanel({ info, maskTarget, onMaskTarget }: { info: PhotoI
     // The mask's eye shows it as an overlay or ends the mask view; the composite's eye over a gray mask view keeps the overlay.
     if (row.kind === 'mask') void run('view.layerMask', { layer, mode: visible ? 'off' : 'overlay' })
     else if (row.kind === 'composite' && grayView) void run('view.layerMask', { layer, mode: 'overlay' })
-    else void run('channel.setVisible', { channel: reference(row), visible: !visible })
+    else void run('channel.setVisible', { channel: reference(row), hidden: visible })
   }
 
   const clickRow = (event: ReactMouseEvent<HTMLElement>, row: Row) => {

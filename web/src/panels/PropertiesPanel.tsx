@@ -168,7 +168,7 @@ function LayerProperties({ layer, info, foreground, background, typeTarget }: Pr
             <EditingControls>
               <AdjustmentSettings key={id} layer={layer} foreground={foreground} background={background} />
               <Row>
-                <Checkbox label={phrase('Adjustment visible')} checked={layer.visible} onChange={(visible) => void run('layer.setProps', { layer: id, visible })} testId="photo-props-adjustment-visible" />
+                <Checkbox label={phrase('Adjustment visible')} checked={layer.visible} onChange={(visible) => void run('layer.setProps', { layer: id, hidden: !visible })} testId="photo-props-adjustment-visible" />
                 <Checkbox label={phrase('Clip to layer below')} checked={layer.clipped} onChange={(clipped) => void run('layer.setProps', { layer: id, clipped })} testId="photo-props-adjustment-clip" />
               </Row>
               <Button onClick={() => void run('layer.setAdjustment', { layer: id })} data-testid="photo-props-adjustment-reset">

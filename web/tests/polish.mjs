@@ -126,10 +126,10 @@ try {
   await e.drag([300, 300], [400, 300])
   step('the Clone Stamp without a source says to Alt-click a source first', await says('Alt-click'), await shown())
   await shot('stage8-clone-no-source')
-  for (const layer of (await details()).layers) await e.query('layer.setProps', { layer: layer.id, visible: false })
+  for (const layer of (await details()).layers) await e.query('layer.setProps', { layer: layer.id, hidden: true })
   await (await menuRow('Select', 'select.subject')).click()
   step('Select › Subject on a picture with nothing in it says no subject was found', await says('No subject was found'), await shown())
-  for (const layer of (await details()).layers) await e.query('layer.setProps', { layer: layer.id, visible: true })
+  for (const layer of (await details()).layers) await e.query('layer.setProps', { layer: layer.id, hidden: false })
   await workspace.focus()
 
   // ---------------------------------------------------------------- 7. Quick Selection's outline stays

@@ -1379,7 +1379,7 @@ mod tests {
         s.execute("layer.select", json!({"layer": a.0})).unwrap();
         s.execute("layer.translate", json!({"dx": 5, "dy": -3})).unwrap();
         assert_eq!(damage(&s), Some(Rect::new(10, 7, 25, 20)), "where the layer was and is");
-        s.execute("layer.setProps", json!({"layer": a.0, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": a.0, "hidden": true})).unwrap();
         assert_eq!(damage(&s), Some(Rect::new(15, 7, 25, 17)));
         s.execute("layer.setProps", json!({"layer": a.0, "opacity": 0.5, "blend": "Multiply"})).unwrap();
         assert_eq!(damage(&s), Some(Rect::new(15, 7, 25, 17)));
@@ -1388,7 +1388,7 @@ mod tests {
         assert_eq!(damage(&s), None);
         // An adjustment layer changes everything beneath it.
         let adj = s.execute("layer.newAdjustmentLayer.invert", json!({})).unwrap()["layer"].as_u64().unwrap();
-        s.execute("layer.setProps", json!({"layer": adj, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": adj, "hidden": true})).unwrap();
         assert_eq!(damage(&s), None);
         // The Background (opaque everywhere): everything.
         let bg = doc(&s).layers[0].id;
@@ -1396,7 +1396,7 @@ mod tests {
         let all = doc(&s).bounds();
         assert!(damage(&s).is_none_or(|r| r.contains_rect(&all)), "{:?}", damage(&s));
         // Bad params still fail cleanly.
-        assert!(s.execute("layer.setProps", json!({"layer": 999_999, "visible": true})).is_err());
+        assert!(s.execute("layer.setProps", json!({"layer": 999_999, "hidden": false})).is_err());
         assert!(s.execute("layer.translate", json!({"layer": 999_999, "dx": 1})).is_err());
     }
 

@@ -27,7 +27,7 @@ test('does not ask when the paint goes to a mask, an alpha channel or the Quick 
   const type = [layer(7, 'Type', { hasMask: true })]
   assert.equal(rasterizeNeeded(info(type, 7), true), null, 'the mask target')
   assert.equal(rasterizeNeeded(info(type, 7, { target: { kind: 'alpha', index: 0 } }), false), null, 'an alpha channel')
-  assert.equal(rasterizeNeeded(info(type, 7, { quickMask: { visible: true } }), false), null, 'Quick Mask')
+  assert.equal(rasterizeNeeded(info(type, 7, { quickMask: { hidden: false } }), false), null, 'Quick Mask')
   assert.equal(rasterizeNeeded(info([layer(7, 'Type', { locks: { ...NO_LOCKS, pixels: true } })], 7), false), null, 'locked pixels')
   assert.equal(rasterizeNeeded(info([layer(7, 'Type', { locks: { ...NO_LOCKS, all: true } })], 7), false), null, 'locked all')
   // A group's lock reaches the layers in it, not the layers beside it.

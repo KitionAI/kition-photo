@@ -127,7 +127,7 @@ fn edits(change: Change, id: u64, target: u64, scope: usize) -> Vec<(&'static st
             ("layer.moveTo", json!({"layer":6,"target":id,"position":if change == InsertAbove {"above"} else {"below"}})),
         ],
         Move => vec![("layer.translate", json!({"layer":id,"dx":16,"dy":0}))],
-        Hide => props(json!({"layer":id,"visible":false})),
+        Hide => props(json!({"layer":id,"hidden": true})),
         Lock => props(json!({"layer":id,"locked":true})),
         PaintInside | PaintOutside => {
             let [x, y, ..] = region(if scope == 0 {

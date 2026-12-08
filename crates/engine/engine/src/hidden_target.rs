@@ -76,7 +76,7 @@ mod tests {
     #[test]
     fn painting_or_moving_a_hidden_layer_is_refused() {
         let (mut s, id) = session();
-        s.execute("layer.setProps", json!({"layer": id, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": id, "hidden": true})).unwrap();
         let steps = s.active().unwrap().history.entries().len();
         for (cmd, p) in [
             ("paint.stroke", json!({"points": [[10, 10], [20, 20]], "color": {"rgb": "#ff0000"}})),
@@ -89,7 +89,7 @@ mod tests {
         }
         assert_eq!(s.active().unwrap().history.entries().len(), steps, "nothing changed");
         // Shown again, it paints.
-        s.execute("layer.setProps", json!({"layer": id, "visible": true})).unwrap();
+        s.execute("layer.setProps", json!({"layer": id, "hidden": false})).unwrap();
         s.execute("paint.stroke", json!({"points": [[10, 10], [12, 12]], "color": {"rgb": "#ff0000"}, "size": 9})).unwrap();
         assert_ne!(pixel(&mut s), json!([1.0, 1.0, 1.0, 1.0]));
     }
@@ -100,7 +100,7 @@ mod tests {
         s.execute("layer.groupLayers", json!({})).unwrap();
         let g = s.active().unwrap().active_layer.unwrap().0;
         assert_ne!(g, id, "the new group is active");
-        s.execute("layer.setProps", json!({"layer": g, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": g, "hidden": true})).unwrap();
         s.execute("layer.select", json!({"layer": id})).unwrap();
         assert!(s.execute("paint.stroke", json!({"points": [[10, 10]]})).unwrap_err().to_string().contains(HIDDEN));
     }
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn alpha_channels_of_a_hidden_layer_still_paint() {
         let (mut s, id) = session();
-        s.execute("layer.setProps", json!({"layer": id, "visible": false})).unwrap();
+        s.execute("layer.setProps", json!({"layer": id, "hidden": true})).unwrap();
         s.execute("channel.new", json!({})).unwrap();
         s.execute("paint.stroke", json!({"points": [[10, 10], [20, 20]], "target": {"channel": 0}})).unwrap();
     }
