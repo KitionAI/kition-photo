@@ -48,7 +48,7 @@ pub fn gradient_layout(style: GradientStyle, angle: f32, scale: f32, offset: (f3
     let scale64 = f64::from(scale.max(1e-3));
     let half = chord_of(a) * scale64 / 2.0;
     let (s, c) = a.sin_cos();
-    let (dx, dy) = (c * half, -s * half);
+    let (dx, dy) = (c * half, s * half);
     // Truncate to the pixel grid (with a little slack for rounding error in exact cases).
     let snap = |v: f64| (v + 1e-4).floor();
     let end = (snap(cx + dx), snap(cy + dy));
@@ -64,7 +64,7 @@ pub fn gradient_layout(style: GradientStyle, angle: f32, scale: f32, offset: (f3
     if len < 0.5 {
         return unchanged;
     }
-    let a2 = (-v.1).atan2(v.0);
+    let a2 = v.1.atan2(v.0);
     // Reflected spans half the chord from the centre; Linear the whole chord.
     let span = if style == GradientStyle::Reflected { 2.0 * len } else { len };
     let scale2 = span / chord_of(a2);

@@ -181,11 +181,11 @@ fn turns_map_guides_paths_slices_and_live_shapes() {
 #[test]
 fn gradient_fill_angle_follows_the_canvas() {
     let a = Turn::Cw90.affine(10.0, 20.0);
-    // Up (90°) turns clockwise to the right (0°); flips mirror.
-    assert_eq!(map_angle(&a, 90.0), 0.0);
+    // Up (-90°) turns clockwise to the right (0°); flips mirror.
+    assert_eq!(map_angle(&a, -90.0), 0.0);
     assert_eq!(map_angle(&Turn::FlipHorizontal.affine(10.0, 20.0), 0.0), 180.0);
     assert_eq!(map_angle(&Turn::FlipVertical.affine(10.0, 20.0), 30.0), -30.0);
-    assert_eq!(map_angle(&Turn::Ccw90.affine(10.0, 20.0), 0.0), 90.0);
+    assert_eq!(map_angle(&Turn::Ccw90.affine(10.0, 20.0), 0.0), -90.0);
 }
 
 fn type_and_shape_origin(d: &Document) -> ([f64; 6], [f64; 2]) {

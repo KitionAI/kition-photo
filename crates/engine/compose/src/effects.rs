@@ -805,11 +805,11 @@ fn rgb(c: &kition_photo_color::Color) -> [f32; 3] {
     c.to_rgb()
 }
 
-/// Offset of an effect lit from `angle` at `distance` (shadow falls away from
-/// the light), rounded to whole pixels.
+/// Offset of an effect lit from `angle` (degrees, x+ toward y+ is positive: clockwise on screen)
+/// at `distance` (shadow falls away from the light), rounded to whole pixels.
 fn offset(angle: f32, distance: f32) -> (f32, f32) {
     let a = angle.to_radians();
-    ((-a.cos() * distance).round(), (a.sin() * distance).round())
+    ((-a.cos() * distance).round(), (-a.sin() * distance).round())
 }
 
 /// The lengths a 100 % gradient at `angle` spans in a `w` × `h` frame: the chord (Linear and
@@ -837,22 +837,22 @@ pub fn gradient_t(style: GradientStyle, angle: f32, scale: f32, reverse: bool, o
     let cy = bounds.y0 as f32 + h / 2.0 + offset.1 * h;
     let (s, c) = angle.to_radians().sin_cos();
     let (dx, dy) = (x - cx, y - cy);
-    // Distance along the gradient direction (y axis points down).
-    let along = dx * c - dy * s;
-    let across = dx * s + dy * c;
+    // Distance along the gradient direction (y axis points down; the angle turns x+ toward y+).
+    let along = dx * c + dy * s;
+    let across = dy * c - dx * s;
     let (chord, len) = gradient_units(angle, w, h);
     let (chord, len) = (chord * scale.max(1e-3), len * scale.max(1e-3));
     // Linear / Reflected sample the pixel's top-left corner, half a pixel before its centre
     // (with the whole-pixel end points of `fill_layout`: layer_effects' overlay 5.8 → 1.8/255,
     // shape-fx2 2.8 → 1.1/255, gradient-fill.psd 1.9 → 0.5/255).
-    let corner = 0.5 * (c - s);
+    let corner = 0.5 * (c + s);
     let mut t = match style {
         GradientStyle::Linear => (along - corner) / chord + 0.5,
         GradientStyle::Reflected => ((along - corner) / (chord / 2.0)).abs(),
         GradientStyle::Radial => (dx * dx + dy * dy).sqrt() / (len / 2.0),
         GradientStyle::Diamond => (along.abs() + across.abs()) / (len / 2.0),
         // Clockwise sweep starting at the gradient angle.
-        GradientStyle::Angle => ((angle.to_radians() - (-dy).atan2(dx)) / std::f32::consts::TAU).rem_euclid(1.0),
+        GradientStyle::Angle => ((dy.atan2(dx) - angle.to_radians()) / std::f32::consts::TAU).rem_euclid(1.0),
     };
     t = t.clamp(0.0, 1.0);
     if reverse { 1.0 - t } else { t }
@@ -1380,7 +1380,7 @@ fn bevel_maps(shape: &Map, b: &Bevel, light: &GlobalLight, tex: &TextureCtx, pat
     let (angle, altitude) = if b.use_global_light { (light.angle, light.altitude) } else { (b.angle, b.altitude) };
     let (sa, ca) = angle.to_radians().sin_cos();
     let (se, ce) = altitude.to_radians().sin_cos();
-    let light_v = [ca * ce, -sa * ce, se];
+    let light_v = [ca * ce, sa * ce, se];
     // Region: 0 = inside (× the shape's alpha), 1 = under the layer's edge and outside.
     // A pixel is on the bevel where its height is raised. Emboss styles also shade the last pixel
     // past the blur's reach (a raised 4-neighbour: it still slopes; psd-tools layer_effects'
@@ -2041,11 +2041,11 @@ mod tests {
 
     #[test]
     fn effect_gradients_snap_end_points_and_sample_corners() {
-        // 87° over 600 × 60 at (99, 422): end points (397, 482) and (400, 422), so the overlay runs
+        // -87° over 600 × 60 at (99, 422): end points (397, 482) and (400, 422), so the overlay runs
         // along (3, -60) from its midpoint (398.5, 452), sampled at pixel corners.
         let frame = Rect::new(99, 422, 699, 482);
-        let (a, sc, o) = crate::fill_layout::gradient_layout(GradientStyle::Linear, 87.0, 1.0, (0.0, 0.0), frame);
-        assert!((a - (60f32).atan2(3.0).to_degrees()).abs() < 1e-3, "{a}");
+        let (a, sc, o) = crate::fill_layout::gradient_layout(GradientStyle::Linear, -87.0, 1.0, (0.0, 0.0), frame);
+        assert!((a - (-60f32).atan2(3.0).to_degrees()).abs() < 1e-3, "{a}");
         let t = |x: f32, y: f32| gradient_t(GradientStyle::Linear, a, sc, false, o, frame, x, y);
         assert!((t(399.0, 452.5) - 0.5).abs() < 1e-4, "{}", t(399.0, 452.5));
         assert!(t(400.5, 422.5) > 0.99 && t(397.5, 482.5) < 0.01);
@@ -2136,7 +2136,7 @@ mod tests {
             up: true,
             size: 5.0,
             soften: 0.0,
-            angle: 90.0,
+            angle: -90.0,
             altitude: 30.0,
             use_global_light: false,
             gloss_contour: Contour::Linear,
@@ -2207,7 +2207,7 @@ mod tests {
         // so it shades; the row after it does not.
         let shape = square(60, 20, 40);
         b.size = 9.0;
-        b.angle = 90.0;
+        b.angle = -90.0;
         let (m, _) = bevel_maps(&shape, &b, &GlobalLight::default(), &no_tex(), &PreparedPatterns::new(&[], PREPARED_PATTERN_BYTES));
         let reach = tent_kernel(bevel_geom(&b).width).0 as usize;
         let row = 39 + reach + 1; // last shape row + reach + 1: height 0, neighbour above raised
@@ -2445,7 +2445,7 @@ mod tests {
     fn chisel_facets_are_flat_along_oblique_edges() {
         // The facets of a chiselled bar at 30, 60, 120, 150 degrees were striped.
         for deg in [0.0f32, 30.0, 45.0, 60.0, 75.0, 120.0, 150.0] {
-            for light in [-90.0f32, 0.0, 45.0, 120.0] {
+            for light in [90.0f32, 0.0, -45.0, -120.0] {
                 let ripple = bar_shade_ripple(deg, light);
                 assert!(ripple < 0.03, "{deg} deg bar, light {light}: shading ripple {ripple}");
             }

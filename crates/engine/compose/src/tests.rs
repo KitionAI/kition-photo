@@ -562,7 +562,7 @@ fn shadow(distance: f32, angle: f32) -> Shadow {
 #[test]
 fn drop_shadow_falls_away_from_light() {
     // Light from the top (90°): shadow below the square.
-    let d = fx_doc(vec![Effect::DropShadow(shadow(5.0, 90.0))]);
+    let d = fx_doc(vec![Effect::DropShadow(shadow(5.0, -90.0))]);
     assert!(close4(px(&d, 20, 32), [0.0, 0.0, 0.0, 1.0]), "{:?}", px(&d, 20, 32));
     assert!(close4(px(&d, 20, 8), [1.0; 4]));
     // Light from the right (0°, 3 o'clock): shadow to the left.
@@ -574,7 +574,7 @@ fn drop_shadow_falls_away_from_light() {
 #[test]
 fn drop_shadow_uses_global_light_and_knockout() {
     let mut d = fx_doc(vec![Effect::DropShadow(Shadow { use_global_light: true, ..shadow(5.0, 0.0) })]);
-    d.global_light.angle = 90.0;
+    d.global_light.angle = -90.0;
     assert!(close4(px(&d, 20, 32), [0.0, 0.0, 0.0, 1.0]));
     // Knock-out: with fill 0 the shadow does not show through the layer.
     d.layers[1].fill_opacity = 0.0;
@@ -587,7 +587,7 @@ fn drop_shadow_uses_global_light_and_knockout() {
 
 #[test]
 fn soft_shadow_is_blurred_and_bounded() {
-    let d = fx_doc(vec![Effect::DropShadow(Shadow { spread: 0.0, size: 6.0, ..shadow(0.0, 90.0) })]);
+    let d = fx_doc(vec![Effect::DropShadow(Shadow { spread: 0.0, size: 6.0, ..shadow(0.0, -90.0) })]);
     let edge = px(&d, 30, 20); // just outside the right edge
     let far = px(&d, 39, 20);
     assert!(edge[0] < 0.8 && edge[0] > 0.2, "{edge:?}");
@@ -596,7 +596,7 @@ fn soft_shadow_is_blurred_and_bounded() {
 
 #[test]
 fn inner_shadow_only_inside() {
-    let d = fx_doc(vec![Effect::InnerShadow(Shadow { knocks_out: false, ..shadow(4.0, 90.0) })]);
+    let d = fx_doc(vec![Effect::InnerShadow(Shadow { knocks_out: false, ..shadow(4.0, -90.0) })]);
     // Top rows of the square are shadowed (light from the top pushes the
     // outside's shadow down into the shape).
     assert!(close4(px(&d, 20, 11), [0.0, 0.0, 0.0, 1.0]), "{:?}", px(&d, 20, 11));
@@ -690,7 +690,7 @@ fn satin_and_bevel_stay_inside_shape() {
     let satin = Effect::Satin(Satin {
         common: FxCommon::new(kition_photo_color::BlendMode::Multiply, 1.0),
         color: Color::BLACK,
-        angle: 19.0,
+        angle: -19.0,
         distance: 4.0,
         size: 4.0,
         contour: kition_photo_doc::Contour::Linear,
@@ -707,7 +707,7 @@ fn satin_and_bevel_stay_inside_shape() {
             up: true,
             size: 4.0,
             soften: 0.0,
-            angle: 90.0,
+            angle: -90.0,
             altitude: 30.0,
             use_global_light: false,
             gloss_contour: kition_photo_doc::Contour::Linear,
@@ -755,7 +755,7 @@ fn group_effects_apply_to_group_shape() {
 #[test]
 fn effects_render_identically_in_tiles() {
     for depth in [SampleType::U8, SampleType::U16, SampleType::F32] {
-        let mut d = fx_doc(vec![Effect::DropShadow(Shadow { spread: 0.0, size: 5.0, ..shadow(4.0, 120.0) }), stroke(2.0, StrokePosition::Outside)]);
+        let mut d = fx_doc(vec![Effect::DropShadow(Shadow { spread: 0.0, size: 5.0, ..shadow(4.0, -120.0) }), stroke(2.0, StrokePosition::Outside)]);
         d.depth = depth;
         for layer in &mut d.layers {
             if let Some(surface) = layer.surface_mut() {
@@ -861,7 +861,7 @@ fn effect_maps_are_cached_and_invalidated_by_pixel_changes() {
     assert_ne!(first.px, again.px);
 
     // Tileless masks differ only in their defaults; reusing their effect maps leaves a ghost shadow.
-    let mut masked = fx_doc(vec![Effect::DropShadow(shadow(5.0, 90.0))]);
+    let mut masked = fx_doc(vec![Effect::DropShadow(shadow(5.0, -90.0))]);
     masked.layers[1].mask = Some(kition_photo_doc::LayerMask::reveal_all());
     assert!(close4(px(&masked, 20, 32), [0.0, 0.0, 0.0, 1.0]));
     masked.layers[1].mask = Some(kition_photo_doc::LayerMask::hide_all());
@@ -883,7 +883,7 @@ fn bevel_fx(style: kition_photo_doc::BevelStyle, soften: f32) -> Effect {
         up: true,
         size: 5.0,
         soften,
-        angle: 120.0,
+        angle: -120.0,
         altitude: 30.0,
         use_global_light: false,
         gloss_contour: kition_photo_doc::Contour::Linear,
@@ -904,7 +904,7 @@ fn shapeless_fx_doc(depth: SampleType) -> Document {
     let satin = Effect::Satin(Satin {
         common: FxCommon::new(kition_photo_color::BlendMode::Multiply, 1.0),
         color: Color::BLACK,
-        angle: 19.0,
+        angle: -19.0,
         distance: 4.0,
         size: 5.0,
         contour: kition_photo_doc::Contour::Linear,
@@ -913,9 +913,9 @@ fn shapeless_fx_doc(depth: SampleType) -> Document {
     });
     let stacks = vec![
         vec![stroke(3.0, StrokePosition::Outside)],
-        vec![stroke(2.0, StrokePosition::Inside), Effect::DropShadow(Shadow { size: 6.0, spread: 0.3, noise: 0.2, ..shadow(5.0, 120.0) })],
+        vec![stroke(2.0, StrokePosition::Inside), Effect::DropShadow(Shadow { size: 6.0, spread: 0.3, noise: 0.2, ..shadow(5.0, -120.0) })],
         vec![stroke(4.0, StrokePosition::Center)],
-        vec![Effect::InnerShadow(Shadow { size: 4.0, spread: 0.0, ..shadow(3.0, 30.0) })],
+        vec![Effect::InnerShadow(Shadow { size: 4.0, spread: 0.0, ..shadow(3.0, -30.0) })],
         vec![Effect::OuterGlow(Glow { size: 6.0, spread: 0.2, noise: 0.1, ..glow(GlowTechnique::Softer, GlowSource::Edge) })],
         vec![Effect::InnerGlow(glow(GlowTechnique::Softer, GlowSource::Center)), satin],
         vec![bevel_fx(BevelStyle::Emboss, 2.0)],
@@ -950,7 +950,7 @@ fn shapeless_fx_doc(depth: SampleType) -> Document {
     m.fill_rect(Rect::new(8, 240, 36, 380), &[1.0]);
     inner.mask = Some(LayerMask { surface: m, enabled: true, linked: true, density: 1.0, feather: 0.0 });
     let mut g = Layer::group("g", vec![inner]);
-    g.effects.items = vec![Effect::DropShadow(Shadow { size: 40.0, spread: 0.1, ..shadow(90.0, 70.0) }), stroke(120.0, StrokePosition::Outside)];
+    g.effects.items = vec![Effect::DropShadow(Shadow { size: 40.0, spread: 0.1, ..shadow(90.0, -70.0) }), stroke(120.0, StrokePosition::Outside)];
     g.opacity = 0.6;
     d.layers.push(g);
     // A clipping mask: a tsly-off stroked layer clipped to a base with large effects of its own.
@@ -959,7 +959,7 @@ fn shapeless_fx_doc(depth: SampleType) -> Document {
     base.effects.items = vec![Effect::OuterGlow(Glow { size: 150.0, ..glow(GlowTechnique::Softer, GlowSource::Edge) })];
     let mut clip = Layer::raster("clip", d.pixel_format());
     clip.surface_mut().unwrap().fill_rect(Rect::new(14, 430, 34, 450), &kition_photo_raster::from_rgba(&d.pixel_format(), [0.6, 0.1, 0.6, 1.0]));
-    clip.effects.items = vec![stroke(2.0, StrokePosition::Center), Effect::InnerShadow(Shadow { size: 3.0, spread: 0.0, ..shadow(2.0, 45.0) })];
+    clip.effects.items = vec![stroke(2.0, StrokePosition::Center), Effect::InnerShadow(Shadow { size: 3.0, spread: 0.0, ..shadow(2.0, -45.0) })];
     clip.advanced.transparency_shapes = false;
     clip.clipped = true;
     d.layers.push(base);
@@ -1084,7 +1084,7 @@ fn emboss_shades_the_composited_layer() {
         up: true,
         size: 6.0,
         soften: 0.0,
-        angle: 90.0,
+        angle: -90.0,
         altitude: 30.0,
         use_global_light: false,
         gloss_contour: kition_photo_doc::Contour::Linear,
@@ -1533,7 +1533,7 @@ fn shape_layer_gradients_match_fill_layers() {
             if unsorted {
                 stops.reverse();
             }
-            Fill::Gradient { stops, angle: 30.0, scale: 1.7, style, reverse: false, opacity_stops, midpoints, offset, dither, align }
+            Fill::Gradient { stops, angle: -30.0, scale: 1.7, style, reverse: false, opacity_stops, midpoints, offset, dither, align }
         };
     let styles = [GradientStyle::Linear, GradientStyle::Radial, GradientStyle::Angle, GradientStyle::Reflected, GradientStyle::Diamond];
     // (name, midpoints, opacity stops, centre offset, dither, unsorted stops) per case.

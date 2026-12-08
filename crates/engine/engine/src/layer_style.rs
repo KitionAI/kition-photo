@@ -56,7 +56,7 @@ fn gradient(p: &Value) -> Gradient {
     Gradient {
         stops: vec![(0.0, color(p, "from", [0.0; 3])), (1.0, color(p, "to", [1.0; 3]))],
         style: gradient_style(p.get("style").and_then(Value::as_str).unwrap_or("linear")),
-        angle: f(p, "angle", 90.0),
+        angle: f(p, "angle", -90.0),
         scale: f(p, "scale", 100.0) / 100.0,
         reverse: b(p, "reverse", false),
         ..Gradient::default()
@@ -68,10 +68,10 @@ fn gradient(p: &Value) -> Gradient {
 pub fn effect_defaults(kind: &str) -> Value {
     match kind {
         "dropShadow" => {
-            json!({"blend": "Multiply", "color": "#000000", "opacity": 75, "angle": 120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "Linear", "noise": 0, "knocksOut": true})
+            json!({"blend": "Multiply", "color": "#000000", "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "spread": 0, "size": 5, "contour": "Linear", "noise": 0, "knocksOut": true})
         }
         "innerShadow" => {
-            json!({"blend": "Multiply", "color": "#000000", "opacity": 75, "angle": 120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
+            json!({"blend": "Multiply", "color": "#000000", "opacity": 75, "angle": -120, "useGlobalLight": true, "distance": 5, "choke": 0, "size": 5, "contour": "Linear", "noise": 0})
         }
         "outerGlow" => {
             json!({"blend": "Screen", "opacity": 75, "color": "#ffffbe", "spread": 0, "size": 5, "range": 50, "contour": "Linear", "noise": 0})
@@ -82,13 +82,13 @@ pub fn effect_defaults(kind: &str) -> Value {
         "stroke" => json!({"size": 3, "position": "outside", "blend": "Normal", "opacity": 100, "color": "#000000"}),
         "colorOverlay" => json!({"blend": "Normal", "color": "#ff0000", "opacity": 100}),
         "gradientOverlay" => {
-            json!({"blend": "Normal", "opacity": 100, "from": "#000000", "to": "#ffffff", "reverse": false, "style": "linear", "angle": 90, "scale": 100})
+            json!({"blend": "Normal", "opacity": 100, "from": "#000000", "to": "#ffffff", "reverse": false, "style": "linear", "angle": -90, "scale": 100})
         }
         "patternOverlay" => json!({"blend": "Normal", "opacity": 100, "pattern": "", "angle": 0, "scale": 100, "link": true}),
         "bevelEmboss" => {
-            json!({"style": "inner", "depth": 100, "direction": "up", "size": 5, "soften": 0, "angle": 120, "useGlobalLight": true, "altitude": 30})
+            json!({"style": "inner", "depth": 100, "direction": "up", "size": 5, "soften": 0, "angle": -120, "useGlobalLight": true, "altitude": 30})
         }
-        "satin" => json!({"blend": "Multiply", "color": "#000000", "opacity": 50, "angle": 19, "distance": 11, "size": 14, "invert": true}),
+        "satin" => json!({"blend": "Multiply", "color": "#000000", "opacity": 50, "angle": -19, "distance": 11, "size": 14, "invert": true}),
         _ => json!({}),
     }
 }
@@ -129,7 +129,7 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
     let shadow = |inner: bool| Shadow {
         common: FxCommon::new(BlendMode::Multiply, 0.75),
         color: Color::BLACK,
-        angle: 120.0,
+        angle: -120.0,
         use_global_light: true,
         distance: 5.0,
         spread: 0.0,
@@ -177,7 +177,7 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
         "satin" => Effect::Satin(Satin {
             common: FxCommon::new(BlendMode::Multiply, 0.5),
             color: Color::BLACK,
-            angle: 19.0,
+            angle: -19.0,
             distance: 11.0,
             size: 14.0,
             contour: Contour::Linear,
@@ -192,7 +192,7 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
             up: true,
             size: 5.0,
             soften: 0.0,
-            angle: 120.0,
+            angle: -120.0,
             altitude: 30.0,
             use_global_light: true,
             gloss_contour: Contour::Linear,
@@ -816,7 +816,7 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "dropShadow",
             "Drop Shadow…",
-            r##"{"color":"#rrggbb","opacity":0..100=75,"blend":str="multiply","angle":deg=120,"useGlobalLight":bool,"distance":px=5,"spread":0..100,"size":px=5,"contour":"Linear|Cone|Cone (Inverted)|Domed|Domed (Inverted)|Diagonal (Descending)"="Linear","noise":0..100,"knocksOut":bool,"add":bool,"layer":id}"##
+            r##"{"color":"#rrggbb","opacity":0..100=75,"blend":str="multiply","angle":deg=-120,"useGlobalLight":bool,"distance":px=5,"spread":0..100,"size":px=5,"contour":"Linear|Cone|Cone (Inverted)|Domed|Domed (Inverted)|Diagonal (Descending)"="Linear","noise":0..100,"knocksOut":bool,"add":bool,"layer":id}"##
         ),
         style_cmd!(
             "innerShadow",
@@ -842,7 +842,7 @@ pub fn specs() -> Vec<CommandSpec> {
         style_cmd!(
             "gradientOverlay",
             "Gradient Overlay…",
-            r##"{"from":"#rrggbb","to":"#rrggbb","style":"linear|radial|angle|reflected|diamond","angle":deg=90,"scale":10..150=100,"reverse":bool,"opacity":0..100,"blend":str,"add":bool}"##
+            r##"{"from":"#rrggbb","to":"#rrggbb","style":"linear|radial|angle|reflected|diamond","angle":deg=-90,"scale":10..150=100,"reverse":bool,"opacity":0..100,"blend":str,"add":bool}"##
         ),
         style_cmd!(
             "patternOverlay",

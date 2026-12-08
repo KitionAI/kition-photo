@@ -475,8 +475,8 @@ impl Conv {
                 let mut b = tiny_skia::Point::from_xy(g.x2(), g.y2());
                 gt.map_point(&mut a);
                 gt.map_point(&mut b);
-                // The PSD angle: 0° left → right, counter-clockwise positive (y points down).
-                let angle = (-(b.y - a.y)).atan2(b.x - a.x).to_degrees();
+                // 0° left → right, x+ toward y+ positive (clockwise on screen, y points down).
+                let angle = (b.y - a.y).atan2(b.x - a.x).to_degrees();
                 gradient(stops(g), if angle.is_finite() { angle } else { 0.0 }, GradientStyle::Linear)
             }
             usvg::Paint::RadialGradient(g) => {

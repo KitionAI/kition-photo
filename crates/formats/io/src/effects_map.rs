@@ -7,7 +7,7 @@ use kition_photo_color::{BlendMode, Color};
 use kition_photo_doc::adjust::CurvePoint;
 use kition_photo_doc::{
     Bevel, BevelContour, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique, Gradient,
-    Satin, Shadow, StrokeFx, StrokePosition,
+    Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
 };
 use kition_photo_psd::descriptor::{Descriptor, Id, UnicodeString, Value, VersionedDescriptor};
 
@@ -145,7 +145,7 @@ fn gradient_from(d: &Descriptor) -> Gradient {
         stops: if stops.is_empty() { Gradient::default().stops } else { stops },
         opacity_stops,
         style: gradient_style(d),
-        angle: f(d, "Angl", 90.0),
+        angle: flip_angle(f(d, "Angl", 90.0)),
         scale: pct(d, "Scl ", 1.0),
         reverse: bool_of(d, "Rvrs"),
         align: !matches!(d.get("Algn"), Some(Value::Boolean(false))),
@@ -157,7 +157,7 @@ fn parse_shadow(d: &Descriptor, inner: bool) -> Shadow {
     Shadow {
         common: common(d, BlendMode::Multiply, 0.75),
         color: color(d, "Clr "),
-        angle: f(d, "lagl", 120.0),
+        angle: flip_angle(f(d, "lagl", 120.0)),
         use_global_light: !matches!(d.get("uglg"), Some(Value::Boolean(false))),
         distance: f(d, "Dstn", 5.0),
         spread: pct(d, "Ckmt", 0.0),
@@ -230,7 +230,7 @@ fn parse_bevel(d: &Descriptor) -> Bevel {
         up: enum_of(d, "bvlD") != Some(b"Out "),
         size: f(d, "blur", 5.0),
         soften: f(d, "Sftn", 0.0),
-        angle: f(d, "lagl", 120.0),
+        angle: flip_angle(f(d, "lagl", 120.0)),
         altitude: f(d, "Lald", 30.0),
         use_global_light: !matches!(d.get("uglg"), Some(Value::Boolean(false))),
         gloss_contour: contour(d, "TrnS"),
@@ -271,7 +271,7 @@ fn parse_one(key: &str, d: &Descriptor) -> Option<Effect> {
         "ChFX" => Effect::Satin(Satin {
             common: common(d, BlendMode::Multiply, 0.5),
             color: color(d, "Clr "),
-            angle: f(d, "lagl", 19.0),
+            angle: flip_angle(f(d, "lagl", 19.0)),
             distance: f(d, "Dstn", 11.0),
             size: f(d, "blur", 14.0),
             contour: contour(d, "MpgS"),
@@ -342,7 +342,7 @@ fn with_common(d: Descriptor, c: &FxCommon) -> Descriptor {
 fn gradient_keys(mut d: Descriptor, g: &Gradient) -> Descriptor {
     d = d
         .with("Grad", Value::Descriptor(gradient_desc(&g.stops, &g.opacity_stops)))
-        .with("Angl", unit(b"#Ang", g.angle))
+        .with("Angl", unit(b"#Ang", flip_angle(g.angle)))
         .with("Type", gradient_style_value(g.style))
         .with("Rvrs", Value::Boolean(g.reverse))
         .with("Algn", Value::Boolean(g.align))
@@ -360,7 +360,7 @@ fn write_one(e: &Effect) -> (&'static str, Descriptor) {
             let mut d = with_common(Descriptor::new(if inner { "IrSh" } else { "DrSh" }), &s.common)
                 .with("Clr ", Value::Descriptor(color_to_desc(&s.color)))
                 .with("uglg", Value::Boolean(s.use_global_light))
-                .with("lagl", unit(b"#Ang", s.angle))
+                .with("lagl", unit(b"#Ang", flip_angle(s.angle)))
                 .with("Dstn", unit(b"#Pxl", s.distance))
                 .with("Ckmt", unit(b"#Pxl", s.spread * 100.0))
                 .with("blur", unit(b"#Pxl", s.size))
@@ -454,7 +454,7 @@ fn write_one(e: &Effect) -> (&'static str, Descriptor) {
                 .with("Clr ", Value::Descriptor(color_to_desc(&s.color)))
                 .with("AntA", Value::Boolean(s.anti_alias))
                 .with("Invr", Value::Boolean(s.invert))
-                .with("lagl", unit(b"#Ang", s.angle))
+                .with("lagl", unit(b"#Ang", flip_angle(s.angle)))
                 .with("Dstn", unit(b"#Pxl", s.distance))
                 .with("blur", unit(b"#Pxl", s.size))
                 .with("MpgS", contour_value(&s.contour)),
@@ -485,7 +485,7 @@ fn write_one(e: &Effect) -> (&'static str, Descriptor) {
                 .with("bvlT", Value::Enumerated { type_id: Id::new("bvlT"), value: Id::new(tech) })
                 .with("bvlS", Value::Enumerated { type_id: Id::new("BESl"), value: Id::new(style) })
                 .with("uglg", Value::Boolean(b.use_global_light))
-                .with("lagl", unit(b"#Ang", b.angle))
+                .with("lagl", unit(b"#Ang", flip_angle(b.angle)))
                 .with("Lald", unit(b"#Ang", b.altitude))
                 .with("srgR", unit(b"#Prc", b.depth * 100.0))
                 .with("blur", unit(b"#Pxl", b.size))
@@ -568,7 +568,7 @@ pub fn parse_lrfx(data: &[u8]) -> Option<(bool, Vec<Effect>)> {
             b"dsdw" | b"isdw" => {
                 // Blur, angle and distance are 16.16 fixed point in practice.
                 let blur = fixed(be32(b + 4)?);
-                let angle = fixed(be32(b + 12)?);
+                let angle = flip_angle(fixed(be32(b + 12)?));
                 let distance = fixed(be32(b + 16)?);
                 let color = color_at(b + 20)?;
                 let blend = blend_at(b + 30);

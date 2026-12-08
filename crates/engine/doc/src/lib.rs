@@ -36,7 +36,7 @@ pub use comments::{Comment, CommentThread, ThreadAnchor};
 pub use comps::{Artboard, ArtboardBackground, CompAppearance, CompLayerState, LayerComp};
 pub use effects::{
     Bevel, BevelContour, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, GlobalLight, Glow, GlowSource, GlowTechnique,
-    Gradient, GradientStyle, Satin, Shadow, StrokeFx, StrokePosition,
+    Gradient, GradientStyle, Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
 };
 pub use kition_photo_color::{BlendMode, Color, ColorMode, PixelFormat, SampleType};
 pub use kition_photo_geom::{Affine, Rect, Size};
@@ -381,7 +381,7 @@ pub struct Group {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Fill {
     Solid(Color),
-    /// Gradient between stops at `angle` degrees (`style` geometry, optionally reversed), laid
+    /// Gradient between stops at `angle` degrees (clockwise on screen; `style` geometry, optionally reversed), laid
     /// out in the layer's frame (or the canvas when `align` is off), its centre moved by `offset`.
     Gradient {
         stops: Vec<(f32, Color)>,
@@ -413,7 +413,7 @@ pub enum Fill {
         scale: f32,
         #[serde(default)]
         id: String,
-        /// Rotation in degrees (counter-clockwise).
+        /// Rotation in degrees, clockwise on screen.
         #[serde(default)]
         angle: f32,
         /// "Link with Layer": the pattern origin follows the layer's frame (else the canvas).

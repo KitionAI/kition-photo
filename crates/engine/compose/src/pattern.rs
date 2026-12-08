@@ -179,7 +179,7 @@ pub struct Placement {
 
 impl Placement {
     /// `frame`: the layer's frame (used when `link`); `phase` in pixels; `scale` as a fraction;
-    /// `angle` in degrees counter-clockwise.
+    /// `angle` in degrees, x+ toward y+ positive (clockwise on screen).
     pub fn new(frame: Rect, link: bool, phase: (f32, f32), scale: f32, angle: f32) -> Placement {
         let anchor = if frame.is_empty() { (0.0, 0.0) } else { (f64::from(frame.x0), f64::from(frame.y0)) };
         Self::anchored(anchor, link, phase, scale, angle)
@@ -193,7 +193,8 @@ impl Placement {
         let origin = (base.0 + f64::from(phase.0), base.1 + f64::from(phase.1));
         let s = f64::from(scale);
         let inv_scale = if s.is_finite() && s > 1e-3 { 1.0 / s } else { 1.0 };
-        let a = f64::from(angle).to_radians();
+        // The inverse rotation: the pattern is turned by `angle`, a tile coordinate turns back.
+        let a = -f64::from(angle).to_radians();
         Placement { origin, cs: (a.cos(), a.sin()), inv_scale }
     }
 
@@ -206,7 +207,7 @@ impl Placement {
     #[inline]
     pub fn map(&self, x: f64, y: f64) -> (f64, f64) {
         let (dx, dy) = (x - self.origin.0, y - self.origin.1);
-        // Undo a counter-clockwise rotation (y points down on screen).
+        // Undo the pattern's rotation (y points down on screen).
         let (c, s) = self.cs;
         let (rx, ry) = (dx * c - dy * s, dx * s + dy * c);
         (rx * self.inv_scale, ry * self.inv_scale)
@@ -267,7 +268,7 @@ mod tests {
         assert_eq!(row[2], [0.0, 0.0, 1.0, 1.0]);
         assert_eq!(row[6], [1.0, 0.0, 0.0, 1.0]);
         // 90°: x and y swap roles.
-        let rot = Placement::new(Rect::EMPTY, false, (0.0, 0.0), 1.0, 90.0);
+        let rot = Placement::new(Rect::EMPTY, false, (0.0, 0.0), 1.0, -90.0);
         let (u, v) = rot.map(1.0, 3.0);
         assert!((u - -3.0).abs() < 1e-9 && (v - 1.0).abs() < 1e-9, "{u},{v}");
     }

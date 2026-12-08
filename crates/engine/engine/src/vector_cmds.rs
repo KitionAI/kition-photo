@@ -278,7 +278,7 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
         };
         return Ok(Some(Fill::gradient(
             stops,
-            f64p(g, "angle").unwrap_or(90.0) as f32,
+            f64p(g, "angle").unwrap_or(-90.0) as f32,
             f64p(g, "scale").unwrap_or(100.0) as f32 / 100.0,
             style,
             g.get("reverse").and_then(Value::as_bool).unwrap_or(false),

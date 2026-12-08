@@ -2,7 +2,7 @@
 //! object layers, locks and label colors.
 
 use kition_photo_color::{Color, ColorMode};
-use kition_photo_doc::{AdvancedBlending, BlendIf, BlendRange, Fill, GradientStyle, Knockout, LabelColor, Locks};
+use kition_photo_doc::{AdvancedBlending, BlendIf, BlendRange, Fill, GradientStyle, Knockout, LabelColor, Locks, flip_angle};
 use kition_photo_geom::Affine;
 use kition_photo_psd::descriptor::{Descriptor, Id, UnicodeString, Value, VersionedDescriptor};
 use kition_photo_psd::layer::BlendingRanges;
@@ -406,7 +406,7 @@ pub fn fill_from_desc(key: &[u8; 4], d: &Descriptor) -> Option<Fill> {
     match key {
         b"SoCo" => Some(Fill::Solid(color_from_desc(get_desc(d, "Clr ")?)?)),
         b"GdFl" => {
-            let angle = num(d.get("Angl")).unwrap_or(90.0) as f32;
+            let angle = flip_angle(num(d.get("Angl")).unwrap_or(90.0) as f32);
             let scale = num(d.get("Scl ")).map_or(1.0, |v| v as f32 / 100.0);
             let raw = get_desc(d, "Grad").map(|g| gradient_stops_editable(g, enum_of(d, "gs99")));
             let (mut stops, midpoints) = raw.map(|r| (r.stops, r.mids)).unwrap_or_default();
@@ -457,7 +457,7 @@ pub fn fill_to_desc(f: &Fill) -> ([u8; 4], Descriptor) {
         Fill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } => {
             let prc = |v: f32| Value::UnitFloat { unit: *b"#Prc", value: f64::from(v * 100.0) };
             let mut d = Descriptor::new("null")
-                .with("Angl", Value::UnitFloat { unit: *b"#Ang", value: f64::from(*angle) })
+                .with("Angl", Value::UnitFloat { unit: *b"#Ang", value: f64::from(flip_angle(*angle)) })
                 .with("Type", gradient_style_value(*style))
                 .with("Scl ", prc(*scale))
                 .with("Grad", Value::Descriptor(gradient_desc_with(stops, opacity_stops, midpoints)));
@@ -500,10 +500,10 @@ pub(crate) fn pattern_ref_desc(name: &str, id: &str) -> Descriptor {
     if id.is_empty() { p } else { p.with("Idnt", Value::Text(UnicodeString::new_nul(id))) }
 }
 
-/// Angle (`Angl`, degrees), link with layer (`Algn`, default on) and phase (`phase` point) of a
+/// Angle (`Angl`, counter-clockwise degrees, read as clockwise ones), link with layer (`Algn`, default on) and phase (`phase` point) of a
 /// pattern fill / overlay descriptor.
 pub(crate) fn pattern_placement(d: &Descriptor) -> (f32, bool, (f32, f32)) {
-    let angle = num(d.get("Angl")).unwrap_or(0.0) as f32;
+    let angle = flip_angle(num(d.get("Angl")).unwrap_or(0.0) as f32);
     let link = !matches!(d.get("Algn"), Some(Value::Boolean(false)));
     let phase = get_desc(d, "phase").map_or((0.0, 0.0), |p| (num(p.get("Hrzn")).unwrap_or(0.0) as f32, num(p.get("Vrtc")).unwrap_or(0.0) as f32));
     (angle, link, phase)
@@ -512,7 +512,7 @@ pub(crate) fn pattern_placement(d: &Descriptor) -> (f32, bool, (f32, f32)) {
 /// Adds the keys read by [`pattern_placement`] (angle only when non-zero).
 pub(crate) fn with_pattern_placement(mut d: Descriptor, angle: f32, link: bool, phase: (f32, f32)) -> Descriptor {
     if angle != 0.0 {
-        d = d.with("Angl", Value::UnitFloat { unit: *b"#Ang", value: f64::from(angle) });
+        d = d.with("Angl", Value::UnitFloat { unit: *b"#Ang", value: f64::from(flip_angle(angle)) });
     }
     d.with("Algn", Value::Boolean(link)).with(
         "phase",

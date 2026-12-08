@@ -599,7 +599,7 @@ pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt
                 if let Some(b) = r.data.get(..4) {
                     let v = i32::from_be_bytes([b[0], b[1], b[2], b[3]]) as f32;
                     if r.id == ids::GLOBAL_ANGLE {
-                        doc.global_light.angle = v;
+                        doc.global_light.angle = kition_photo_doc::flip_angle(v);
                     } else {
                         doc.global_light.altitude = v;
                     }

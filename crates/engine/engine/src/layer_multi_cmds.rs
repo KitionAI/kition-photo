@@ -1945,7 +1945,7 @@ mod tests {
         let mut s = session(8);
         let _ = rect_layer(&mut s, Rect::new(10, 10, 20, 20));
         // Global Light changes every effect's angle across the document.
-        s.execute("layer.layerStyle.globalLight", json!({"angle": 90.0})).unwrap();
+        s.execute("layer.layerStyle.globalLight", json!({"angle": -90.0})).unwrap();
         s.undo();
         assert_eq!(damage(&s), None, "a global-light change recomposites everything");
         // A mode change that keeps the pixel format (RGB → Indexed maps to RGB) neither.

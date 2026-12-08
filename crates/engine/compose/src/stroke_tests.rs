@@ -182,13 +182,13 @@ fn gradient_stroke_spans_the_strokes_extent() {
     let mut d = doc(40, 40);
     let mut l = Layer::raster("sq", PixelFormat::RGBA8);
     l.surface_mut().unwrap().fill_rect(Rect::new(10, 10, 30, 30), &[1.0, 0.0, 0.0, 1.0]);
-    let g = Gradient { stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], angle: 90.0, ..Gradient::default() };
+    let g = Gradient { stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], angle: -90.0, ..Gradient::default() };
     l.effects.items = vec![stroke(4.0, StrokePosition::Outside, FxPaint::Gradient(g))];
     d.layers.push(l);
     // The frame is the square grown by 3 px (7..33), laid out like every linear gradient
     // (fill_layout::gradient_layout); the layer's own bounds would give other values.
     let t_in = |frame: Rect, x: i32, y: i32| {
-        let (a, s, o) = crate::fill_layout::gradient_layout(GradientStyle::Linear, 90.0, 1.0, (0.0, 0.0), frame);
+        let (a, s, o) = crate::fill_layout::gradient_layout(GradientStyle::Linear, -90.0, 1.0, (0.0, 0.0), frame);
         effects::gradient_t(GradientStyle::Linear, a, s, false, o, frame, x as f32 + 0.5, y as f32 + 0.5)
     };
     let (stroke_frame, layer_frame) = (Rect::new(7, 7, 33, 33), Rect::new(10, 10, 30, 30));

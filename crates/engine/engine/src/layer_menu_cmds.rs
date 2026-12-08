@@ -913,7 +913,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.layerStyle.globalLight",
             "Global Light…",
             ["Layer", "Layer Style"],
-            r##"{"angle":-180..180=120,"altitude":0..90=30}"##,
+            r##"{"angle":-180..180=-120,"altitude":0..90=30}"##,
             has_doc,
             global_light
         ),

@@ -1,8 +1,9 @@
 //! Layer styles (effects): data only. Rendering lives in `kition-photo-compose`,
 //! PSD mapping in `kition-photo-io`.
 //!
-//! Angles are in degrees, counter-clockwise from 3 o'clock, and give the
-//! direction the light comes *from* (the PSD convention). Sizes and
+//! Angles are in degrees from 3 o'clock, x+ toward y+ positive (clockwise on
+//! screen), and give the direction the light comes *from*. `.psd` stores them
+//! counter-clockwise: its codec converts with [`flip_angle`]. Sizes and
 //! distances are in pixels, opacities and percentages in `0..=1`.
 
 use kition_photo_color::{BlendMode, Color};
@@ -43,7 +44,7 @@ impl Default for Gradient {
             stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)],
             opacity_stops: Vec::new(),
             style: GradientStyle::Linear,
-            angle: 90.0,
+            angle: -90.0,
             scale: 1.0,
             reverse: false,
             align: true,
@@ -261,7 +262,7 @@ pub enum Effect {
         name: String,
         id: String,
         scale: f32,
-        /// Rotation in degrees (counter-clockwise).
+        /// Rotation in degrees, clockwise on screen.
         #[serde(default)]
         angle: f32,
         /// "Link with Layer": the pattern origin follows the layer (else the canvas).
@@ -348,7 +349,7 @@ impl Effect {
         Effect::DropShadow(Shadow {
             common: FxCommon::new(BlendMode::Multiply, 0.75),
             color: Color::BLACK,
-            angle: 120.0,
+            angle: -120.0,
             use_global_light: true,
             distance: 5.0,
             spread: 0.0,
@@ -375,6 +376,13 @@ pub struct GlobalLight {
 
 impl Default for GlobalLight {
     fn default() -> Self {
-        GlobalLight { angle: 120.0, altitude: 30.0 }
+        GlobalLight { angle: -120.0, altitude: 30.0 }
     }
+}
+
+/// Converts an angle between this kit's degrees (x+ toward y+ positive: clockwise on screen) and
+/// the counter-clockwise degrees `.psd` and the other formats with a y-up angle store; the same
+/// map both ways. Zero stays `0.0` (never `-0.0`), so an unrotated value writes the same bytes.
+pub fn flip_angle(angle: f32) -> f32 {
+    if angle == 0.0 { 0.0 } else { -angle }
 }

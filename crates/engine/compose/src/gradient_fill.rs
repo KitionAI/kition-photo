@@ -161,7 +161,7 @@ fn unit_reach(style: GradientStyle, angle: f32, frame: Rect) -> f32 {
 pub fn handles(style: GradientStyle, angle: f32, scale: f32, offset: (f32, f32), frame: Rect) -> ([f32; 2], [f32; 2]) {
     let c = centre(offset, frame);
     let (s, co) = angle.to_radians().sin_cos();
-    let dir = [co, -s];
+    let dir = [co, s];
     let reach = unit_reach(style, angle, frame) * scale.max(1e-3);
     match style {
         GradientStyle::Linear => {
@@ -186,7 +186,7 @@ pub fn fill_handles(f: &Fill, frame: Rect) -> Option<([f32; 2], [f32; 2])> {
 pub fn from_handles(style: GradientStyle, from: [f32; 2], to: [f32; 2], frame: Rect, fallback_angle: f32) -> (f32, f32, (f32, f32)) {
     let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
     let len = dx.hypot(dy);
-    let angle = if len > 1e-4 { (-dy).atan2(dx).to_degrees() } else { fallback_angle };
+    let angle = if len > 1e-4 { dy.atan2(dx).to_degrees() } else { fallback_angle };
     let len = len.max(MIN_LEN);
     let c = match style {
         GradientStyle::Linear => [(from[0] + to[0]) / 2.0, (from[1] + to[1]) / 2.0],

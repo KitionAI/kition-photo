@@ -35,16 +35,16 @@ fn map_rect(a: &Affine, r: Rect) -> Rect {
     Rect::new(i(b[0]), i(b[1]), i(b[2]), i(b[3]))
 }
 
-/// A gradient angle (degrees, counter-clockwise on screen) carried through `a`'s linear part.
+/// A gradient angle (degrees, x+ toward y+ positive: clockwise on screen) carried through `a`'s linear part.
 fn map_angle(a: &Affine, deg: f32) -> f32 {
     let (s, c) = f64::from(deg).to_radians().sin_cos();
     // Direction in y-down document space.
-    let (dx, dy) = (c, -s);
+    let (dx, dy) = (c, s);
     let (nx, ny) = (a.m[0] * dx + a.m[2] * dy, a.m[1] * dx + a.m[3] * dy);
     if nx.abs() < EPS && ny.abs() < EPS {
         return deg;
     }
-    let out = (-ny).atan2(nx).to_degrees();
+    let out = ny.atan2(nx).to_degrees();
     // Keep whole-degree angles whole (90° turns and flips are exact up to rounding noise).
     let out = if (out - out.round()).abs() < 1e-6 { out.round() } else { out };
     // (−180°, 180°]: −0 from atan2 would otherwise give −180°.

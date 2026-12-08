@@ -41,7 +41,7 @@
             },
             "globalLight": {
               "members": {
-                "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+                "angle": { "kind": "number", "unit": "deg", "description": "degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
                 "altitude": { "kind": "number", "unit": "deg" }
               },
               "description": "The light effects use when they follow the global light."
@@ -675,7 +675,7 @@
         "stops": { "items": {"type": "GradientStop"} },
         "opacityStops": { "items": {"type": "OpacityStop"}, "description": "Empty when the colour stops' alpha is the opacity." },
         "style": { "type": "GradientStyle" },
-        "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+        "angle": { "kind": "number", "unit": "deg", "description": "degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
         "scale": { "kind": "number", "unit": "ratio" },
         "reverse": { "kind": "boolean" },
         "align": { "kind": "boolean", "description": "Whether the gradient is laid out in the layer's bounds (else the canvas)." },
@@ -711,7 +711,7 @@
       "members": {
         "common": { "type": "FxCommon" },
         "color": { "type": "Color" },
-        "angle": { "kind": "number", "unit": "deg", "description": "The direction the light comes from, degrees, counter-clockwise from 3 o'clock." },
+        "angle": { "kind": "number", "unit": "deg", "description": "The direction the light comes from, degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
         "useGlobalLight": { "kind": "boolean" },
         "distance": { "kind": "number", "unit": "px" },
         "spread": { "kind": "number", "unit": "ratio", "description": "The spread (a drop shadow) or the choke (an inner shadow)." },
@@ -748,7 +748,7 @@
         "up": { "kind": "boolean", "description": "Whether the bevel rises (else it sinks)." },
         "size": { "kind": "number", "unit": "px" },
         "soften": { "kind": "number", "unit": "px" },
-        "angle": { "kind": "number", "unit": "deg", "description": "The direction the light comes from, degrees, counter-clockwise from 3 o'clock." },
+        "angle": { "kind": "number", "unit": "deg", "description": "The direction the light comes from, degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
         "altitude": { "kind": "number", "unit": "deg", "description": "The light's height above the image." },
         "useGlobalLight": { "kind": "boolean" },
         "glossContour": { "type": "Contour" },
@@ -803,7 +803,7 @@
             "name": { "kind": "string" },
             "id": { "kind": "string", "description": "The pattern of the image (`Image.patterns`), by its key; then by `name`." },
             "scale": { "kind": "number", "unit": "ratio" },
-            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
             "link": { "kind": "boolean", "description": "Whether the pattern's origin follows the layer (else the canvas)." },
             "phase": {
               "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
@@ -815,7 +815,7 @@
           "members": {
             "common": { "type": "FxCommon" },
             "color": { "type": "Color" },
-            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
             "distance": { "kind": "number", "unit": "px" },
             "size": { "kind": "number", "unit": "px" },
             "contour": { "type": "Contour" },
@@ -834,7 +834,7 @@
         "gradient": {
           "members": {
             "stops": { "items": {"type": "GradientStop"} },
-            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
             "scale": { "kind": "number", "unit": "ratio" },
             "style": { "type": "GradientStyle" },
             "reverse": { "kind": "boolean" },
@@ -856,7 +856,7 @@
             "name": { "kind": "string" },
             "scale": { "kind": "number", "unit": "ratio" },
             "id": { "kind": "string", "description": "The pattern of the image (`Image.patterns`), by its key; then by `name`." },
-            "angle": { "kind": "number", "unit": "deg", "description": "degrees, counter-clockwise from 3 o'clock." },
+            "angle": { "kind": "number", "unit": "deg", "description": "degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen)." },
             "link": { "kind": "boolean", "description": "Whether the pattern's origin follows the layer's frame (else the canvas)." },
             "phase": {
               "tuple": [{"kind": "number", "unit": "px"}, {"kind": "number", "unit": "px"}],
