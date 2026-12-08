@@ -337,7 +337,7 @@ fn gradient_layout(style: GradientStyle, angle: f32, scale: f32, offset: (f32, f
     let a = f64::from(angle).to_radians();
     let half = chord_of(a) * f64::from(scale.max(1e-3)) / 2.0;
     let (s, c) = a.sin_cos();
-    let (dx, dy) = (c * half, -s * half);
+    let (dx, dy) = (c * half, s * half);
     // Truncate to the pixel grid (with a little slack for rounding error in exact cases).
     let snap = |v: f64| (v + 1e-4).floor();
     let end = (snap(cx + dx), snap(cy + dy));
@@ -353,7 +353,7 @@ fn gradient_layout(style: GradientStyle, angle: f32, scale: f32, offset: (f32, f
     if len < 0.5 {
         return unchanged;
     }
-    let a2 = (-v.1).atan2(v.0);
+    let a2 = v.1.atan2(v.0);
     // Reflected spans half the chord from the centre; Linear the whole chord.
     let span = if style == GradientStyle::Reflected { 2.0 * len } else { len };
     let scale2 = span / chord_of(a2);
@@ -375,18 +375,18 @@ fn gradient_t(style: GradientStyle, angle: f32, scale: f32, reverse: bool, offse
     let a = f64::from(angle).to_radians();
     let (s, c) = a.sin_cos();
     let (dx, dy) = (x - cx, y - cy);
-    let along = dx * c - dy * s;
-    let across = dx * s + dy * c;
+    let along = dx * c + dy * s;
+    let across = dy * c - dx * s;
     let (chord, len) = gradient_units(a, w, h);
     let (chord, len) = (chord * f64::from(scale.max(1e-3)), len * f64::from(scale.max(1e-3)));
-    let corner = 0.5 * (c - s);
+    let corner = 0.5 * (c + s);
     let mut t = match style {
         GradientStyle::Linear => (along - corner) / chord + 0.5,
         GradientStyle::Reflected => ((along - corner) / (chord / 2.0)).abs(),
         GradientStyle::Radial => dx.hypot(dy) / (len / 2.0),
         GradientStyle::Diamond => (along.abs() + across.abs()) / (len / 2.0),
         // Clockwise sweep starting at the gradient angle.
-        GradientStyle::Angle => ((a - (-dy).atan2(dx)) / std::f64::consts::TAU).rem_euclid(1.0),
+        GradientStyle::Angle => ((dy.atan2(dx) - a) / std::f64::consts::TAU).rem_euclid(1.0),
     };
     t = t.clamp(0.0, 1.0);
     (if reverse { 1.0 - t } else { t }) as f32
