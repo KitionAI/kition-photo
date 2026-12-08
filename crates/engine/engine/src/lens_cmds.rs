@@ -141,6 +141,12 @@ pub fn raw_params(cmd: &str, p: &Value) -> Result<RawDevelop> {
         m.remove("layer");
     }
     let mut cr: RawDevelop = serde_json::from_value(q).map_err(|e| bad(cmd, format!("bad params: {e}")))?;
+    // Vibrance and saturation are ratios: refuse a whole percent written for them.
+    for (key, value) in [("vibrance", cr.vibrance), ("saturation", cr.saturation)] {
+        if !(-1.0..=1.0).contains(&value) {
+            return Err(bad(cmd, format!("`{key}`: got {value}; write a ratio from -1 to 1 (0.3 is +30%)")));
+        }
+    }
     // The noise stages turn these straight into a guided-filter radius and a
     // blur sigma, so an out-of-range value means unbounded work. Clamp to the
     // documented 0..100.
@@ -458,7 +464,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Raw Develop Filter…",
             menu: &["Filter"],
             shortcut: Some("Cmd+Shift+A"),
-            params: r##"{"temperature":-100..100=0,"tint":-100..100=0,"exposure":-5..5=0,"contrast":-100..100=0,"highlights":-100..100=0,"shadows":-100..100=0,"whites":-100..100=0,"blacks":-100..100=0,"texture":-100..100=0,"clarity":-100..100=0,"dehaze":-100..100=0,"vibrance":-100..100=0,"saturation":-100..100=0,"curveHighlights":-100..100=0,"curveLights":-100..100=0,"curveDarks":-100..100=0,"curveShadows":-100..100=0,"curveSplits":[25,50,75],"pointCurve":[[in,out]],"pointCurveRed":[[in,out]],"pointCurveGreen":[[in,out]],"pointCurveBlue":[[in,out]],"hslHue":[8],"hslSat":[8],"hslLum":[8],"gradeShadows":{"hue":deg,"sat":0..100,"lum":-100..100},"gradeMidtones":{},"gradeHighlights":{},"gradeGlobal":{},"gradeBlending":0..100=50,"gradeBalance":-100..100=0,"sharpenAmount":0..150=0,"sharpenRadius":0.5..3=1,"sharpenDetail":0..100=25,"sharpenMasking":0..100=0,"noiseLuminance":0..100=0,"noiseLuminanceDetail":0..100=50,"noiseColor":0..100=0,"noiseColorDetail":0..100=50,"grainAmount":0..100=0,"grainSize":0..100=25,"grainRoughness":0..100=50,"vignetteAmount":-100..100=0,"vignetteMidpoint":0..100=50,"vignetteRoundness":-100..100=0,"vignetteFeather":0..100=50,"vignetteHighlights":0..100=0,"vignetteStyle":"highlightPriority|colorPriority|paintOverlay","seed":u32=0}"##,
+            params: r##"{"temperature":-100..100=0,"tint":-100..100=0,"exposure":-5..5=0,"contrast":-100..100=0,"highlights":-100..100=0,"shadows":-100..100=0,"whites":-100..100=0,"blacks":-100..100=0,"texture":-100..100=0,"clarity":-100..100=0,"dehaze":-100..100=0,"vibrance":-1..1=0 (a ratio, 1 is +100%),"saturation":-1..1=0 (a ratio, 1 is +100%),"curveHighlights":-100..100=0,"curveLights":-100..100=0,"curveDarks":-100..100=0,"curveShadows":-100..100=0,"curveSplits":[25,50,75],"pointCurve":[[in,out]],"pointCurveRed":[[in,out]],"pointCurveGreen":[[in,out]],"pointCurveBlue":[[in,out]],"hslHue":[8],"hslSat":[8],"hslLum":[8],"gradeShadows":{"hue":deg,"sat":0..100,"lum":-100..100},"gradeMidtones":{},"gradeHighlights":{},"gradeGlobal":{},"gradeBlending":0..100=50,"gradeBalance":-100..100=0,"sharpenAmount":0..150=0,"sharpenRadius":0.5..3=1,"sharpenDetail":0..100=25,"sharpenMasking":0..100=0,"noiseLuminance":0..100=0,"noiseLuminanceDetail":0..100=50,"noiseColor":0..100=0,"noiseColorDetail":0..100=50,"grainAmount":0..100=0,"grainSize":0..100=25,"grainRoughness":0..100=50,"vignetteAmount":-100..100=0,"vignetteMidpoint":0..100=50,"vignetteRoundness":-100..100=0,"vignetteFeather":0..100=50,"vignetteHighlights":0..100=0,"vignetteStyle":"highlightPriority|colorPriority|paintOverlay","seed":u32=0}"##,
             enabled: raw_enabled,
             run: raw_develop_cmd,
             journal: true,
@@ -577,7 +583,7 @@ mod tests {
             let mut s = session(depth);
             assert!(s.is_enabled(RAW));
             let before = active_px(&s, 60, 40);
-            s.execute(RAW, json!({"exposure": 1.0, "vibrance": 30, "clarity": 20})).unwrap();
+            s.execute(RAW, json!({"exposure": 1.0, "vibrance": 0.3, "clarity": 20})).unwrap();
             let after = active_px(&s, 60, 40);
             assert!(after[1] > before[1] + 0.05, "depth {depth}: {before:?} → {after:?}");
             s.undo();
@@ -600,7 +606,7 @@ mod tests {
         // Editable filter.
         let mut s = session(8);
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
-        s.execute(RAW, json!({"saturation": -100})).unwrap();
+        s.execute(RAW, json!({"saturation": -1})).unwrap();
         let p = active_px(&s, 60, 40);
         assert!((p[0] - p[2]).abs() < 0.01, "{p:?}");
     }

@@ -58,7 +58,7 @@ fn main() {
                 shadows: 40.0,
                 whites: 10.0,
                 blacks: -10.0,
-                vibrance: 20.0,
+                vibrance: 0.2,
                 ..Default::default()
             },
             false,

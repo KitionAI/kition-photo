@@ -93,6 +93,21 @@ pub fn declare(commands: &mut [KitCommand]) {
             }
         }
         numeric_limits(&id, schema);
+        // Color Balance's shifts are level amounts, not shares of a whole.
+        if matches!(id.as_str(), "image.adjustments.colorBalance" | "layer.newAdjustmentLayer.colorBalance") {
+            for key in ["shadows", "midtones", "highlights"] {
+                schema.insert(
+                    key.to_owned(),
+                    json!({
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": { "type": "number", "minimum": -100, "maximum": 100 },
+                        "description": "The tone range's [cyan-red, magenta-green, yellow-blue] shifts, each a level amount from -100 (fully toward cyan, magenta or yellow) to 100 (fully toward red, green or blue); not a share.",
+                    }),
+                );
+            }
+        }
         if matches!(id.as_str(), "image.imageSize" | "image.canvasSize") {
             for key in ["width", "height"] {
                 if let Some(node) = schema.get_mut(key).and_then(Value::as_object_mut) {
@@ -245,6 +260,7 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("layer.matting.colorDecontaminate", &["amount"]),
     ("image.adjustments.hdrToning", &["vibrance", "saturation"]),
     ("file.automate.mergeToHdrPro", &["vibrance", "saturation"]),
+    ("filter.rawDevelop", &["vibrance", "saturation"]),
     ("adjustment:vibrance", &["vibrance", "saturation"]),
     ("adjustment:hueSaturation", &["saturation", "lightness"]),
     ("adjustment:photoFilter", &["density"]),

@@ -426,7 +426,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.blur.radialBlur",
             "Radial Blur…",
             ["Filter", "Blur"],
-            r##"{"amount":1..100=10,"method":"spin|zoom","quality":"draft|good|best"="good","centerX":0..1=0.5,"centerY":0..1=0.5}"##
+            r##"{"amount":1..100=10 (strength, not a share),"method":"spin|zoom","quality":"draft|good|best"="good","centerX":0..1=0.5,"centerY":0..1=0.5}"##
         ),
         filter_cmd!("filter.blur.surfaceBlur", "Surface Blur…", ["Filter", "Blur"], r##"{"radius":1..100=5,"threshold":2..255=15}"##),
         filter_cmd!(
@@ -467,7 +467,12 @@ pub fn specs() -> Vec<CommandSpec> {
             ["Filter", "Distort"],
             r##"{"generators":1..999=5,"wavelengthMin":1..998=10,"wavelengthMax":2..999=120,"amplitudeMin":1..998=5,"amplitudeMax":1..999=35,"kind":"sine|triangle|square","undefinedAreas":"wrap|repeat","seed":u32=0}"##
         ),
-        filter_cmd!("filter.distort.ripple", "Ripple…", ["Filter", "Distort"], r##"{"amount":-999..999=100,"size":"small|medium|large"}"##),
+        filter_cmd!(
+            "filter.distort.ripple",
+            "Ripple…",
+            ["Filter", "Distort"],
+            r##"{"amount":-999..999=100 (strength, not a share),"size":"small|medium|large"}"##
+        ),
         filter_cmd!(
             "filter.distort.polarCoordinates",
             "Polar Coordinates…",

@@ -156,10 +156,10 @@ fn describe(id: &str) -> &'static str {
             "Hue/Saturation on the active pixel layer (inside the selection), destructively: shifts `hue` (−180–180), `saturation` and `lightness` for all colors or one range (`reds` … `magentas`); `colorize` tints everything one hue. Use layer.newAdjustmentLayer.hueSaturation to keep it editable."
         }
         "layer.newAdjustmentLayer.colorBalance" => {
-            "Adds an editable Color Balance adjustment layer above the active layer, which shifts colors per tone range: `shadows`/`midtones`/`highlights` each [cyan-red, magenta-green, yellow-blue] in −100–100; for correcting a color cast; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
+            "Adds an editable Color Balance adjustment layer above the active layer, which shifts colors per tone range: `shadows`/`midtones`/`highlights` each [cyan-red, magenta-green, yellow-blue] as level amounts −100–100 (not shares); for correcting a color cast; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
         }
         "image.adjustments.colorBalance" => {
-            "Color Balance on the active pixel layer (inside the selection), destructively: shifts colors per tone range: `shadows`/`midtones`/`highlights` each [cyan-red, magenta-green, yellow-blue] in −100–100; for correcting a color cast. Use layer.newAdjustmentLayer.colorBalance to keep it editable."
+            "Color Balance on the active pixel layer (inside the selection), destructively: shifts colors per tone range: `shadows`/`midtones`/`highlights` each [cyan-red, magenta-green, yellow-blue] as level amounts −100–100 (not shares); for correcting a color cast. Use layer.newAdjustmentLayer.colorBalance to keep it editable."
         }
         "layer.newAdjustmentLayer.blackWhite" => {
             "Adds an editable Black & White adjustment layer above the active layer, which converts to grayscale, setting how light each color range becomes (`reds` … `magentas`, ratios −2–3, 1 is 100 %); optional `tint`; more control than desaturate; masked by `path` or the selection; edit with layer.setAdjustment; answers its id."
@@ -282,7 +282,7 @@ fn describe(id: &str) -> &'static str {
             "Streaks (active pixel layer, inside the selection if any) along `angle` degrees over `distance` px (1–2000), as if the camera moved."
         }
         "filter.blur.radialBlur" => {
-            "Blurs (active pixel layer, inside the selection if any) around the point `centerX`,`centerY` (0–1 of the canvas): `spin` turns around it, `zoom` streaks out from it; `amount` 1–100."
+            "Blurs (active pixel layer, inside the selection if any) around the point `centerX`,`centerY` (0–1 of the canvas): `spin` turns around it, `zoom` streaks out from it; `amount` 1–100 is the blur's strength (not a share)."
         }
         "filter.blur.surfaceBlur" => {
             "Blurs (active pixel layer, inside the selection if any) while keeping edges: pixels differing by more than `threshold` levels (2–255) are not mixed; `radius` 1–100 px. Good for smoothing skin or flat surfaces."
@@ -325,7 +325,7 @@ fn describe(id: &str) -> &'static str {
             "Displaces (active pixel layer, inside the selection if any) with summed waves: `generators` count, wavelength and amplitude ranges in px, `type` sine/triangle/square; `undefinedAreas` wrap or repeat edge pixels."
         }
         "filter.distort.ripple" => {
-            "Adds water-like ripples (active pixel layer, inside the selection if any): `amount` −999–999, `size` small/medium/large."
+            "Adds water-like ripples (active pixel layer, inside the selection if any): `amount` −999–999 is the ripples' strength (not a share; negative turns them the other way), `size` small/medium/large."
         }
         "filter.distort.polarCoordinates" => {
             "Remaps (active pixel layer, inside the selection if any) between rectangular and polar coordinates (`mode`); e.g. turns a horizon into a planet."
@@ -388,7 +388,7 @@ fn describe(id: &str) -> &'static str {
             "Bends (active pixel layer, inside the selection if any) sideways along a curve given by `points` (or `amount`); `undefinedAreas` wrap or repeat."
         }
         "filter.distort.zigZag" => {
-            "Distorts (active pixel layer, inside the selection if any) radially like ripples on a pond: `amount` −100–100, `ridges` 0–20, `style`."
+            "Distorts (active pixel layer, inside the selection if any) radially like ripples on a pond: `amount` −100–100 is the distortion's strength (not a share; negative turns it the other way), `ridges` 0–20, `style`."
         }
         "filter.render.fibers" => {
             "Replaces (active pixel layer, inside the selection if any) with a fiber texture in the foreground and background colors; `variance` and `strength` 1–64."
@@ -821,7 +821,9 @@ fn describe(id: &str) -> &'static str {
             "Opens a copy of the active document as a new document named `name`; `mergedOnly` flattens the copy. The original is unchanged."
         }
         "select.magicWand" => "Selects contiguous (or all) pixels similar in color to the one at `x`, `y` within `tolerance`.",
-        "select.colorRange" => "Selects pixels of a color range (a sampled color, highlights, midtones, shadows, skin tones) with fuzziness.",
+        "select.colorRange" => {
+            "Selects pixels of a color range (a sampled color, highlights, midtones, shadows, skin tones) with `fuzziness`: for sampled colors a color distance 0–200 (not a share), for the tone ranges 0–100."
+        }
         "select.modify.border" => "Changes the selection: Border by the given pixels; needs a selection.",
         "select.modify.smooth" => "Changes the selection: Smooth by the given pixels; needs a selection.",
         "select.modify.expand" => "Changes the selection: Expand by the given pixels; needs a selection.",

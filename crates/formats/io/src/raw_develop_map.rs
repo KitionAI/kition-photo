@@ -108,6 +108,17 @@ fn number_range(key: &str) -> std::ops::RangeInclusive<f64> {
     }
 }
 
+/// How many file levels one unit of the parameter is: vibrance and saturation are ratios
+/// (1 is 100%) that the file stores as whole percent; the other controls keep the file's levels.
+fn levels_per_unit(key: &str) -> f64 {
+    if matches!(key, "Vibr" | "Strt") { 100.0 } else { 1.0 }
+}
+
+/// The parameter value the file's `key` holds, in the parameter's unit.
+fn read_param(d: &Descriptor, key: &str) -> Option<f64> {
+    read_number(d, key).map(|value| value / levels_per_unit(key))
+}
+
 fn read_number(d: &Descriptor, key: &str) -> Option<f64> {
     let value = match (key, d.get(key)?) {
         ("Ex12" | "ShpR", Value::Double(value)) => *value,
@@ -159,7 +170,7 @@ fn descriptor_params(d: &Descriptor) -> Option<J> {
     let mut params = default_params()?;
     for (param, key) in SCALARS {
         if d.get(key).is_some() {
-            *get_param_mut(&mut params, param)? = json!(read_number(d, key)?);
+            *get_param_mut(&mut params, param)? = json!(read_param(d, key)?);
         }
     }
     for (param, key) in CURVES {
@@ -220,7 +231,7 @@ fn supported_param(key: &str) -> bool {
 }
 
 fn write_number(d: &mut Descriptor, key: &str, value: &J) -> Result<(), String> {
-    let number = value.as_f64().filter(|v| v.is_finite()).ok_or_else(|| format!("Raw Develop {key} must be finite"))?;
+    let number = value.as_f64().filter(|v| v.is_finite()).ok_or_else(|| format!("Raw Develop {key} must be finite"))? * levels_per_unit(key);
     if !number_range(key).contains(&number) {
         return Err(format!("Raw Develop {key} is outside the supported range"));
     }
@@ -475,11 +486,13 @@ mod tests {
             let mut edited = f.clone();
             let mut number = get_param(&defaults, param).unwrap().as_f64().unwrap();
             if get_param(&f.params, param).unwrap().as_f64() == Some(number) {
-                number += 1.0;
+                // One file level up.
+                number += 1.0 / levels_per_unit(key);
             }
             *get_param_mut(&mut edited.params, param).unwrap() = json!(number);
             let mut expected = get_desc(&source, "Fltr").unwrap().clone();
-            set(&mut expected, key, if matches!(*key, "Ex12" | "ShpR") { Value::Double(number) } else { Value::Integer(number as i32) });
+            let level = number * levels_per_unit(key);
+            set(&mut expected, key, if matches!(*key, "Ex12" | "ShpR") { Value::Double(number) } else { Value::Integer(level.round() as i32) });
             assert_eq!(get_desc(&item_for_filter(&edited).unwrap(), "Fltr"), Some(&expected), "{param}");
         }
         for (param, key) in CURVES {
@@ -594,6 +607,8 @@ mod tests {
             let number = match *key {
                 "Ex12" => 0.75,
                 "ShpR" => 1.2,
+                // Ratios: 25 file levels, exact in both f32 and f64.
+                "Vibr" | "Strt" => 0.25,
                 _ => 12.0,
             };
             *get_param_mut(&mut params, param).unwrap() = json!(number);

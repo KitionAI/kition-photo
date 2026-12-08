@@ -88,7 +88,9 @@ pub struct RawDevelop {
     pub texture: f32,
     pub clarity: f32,
     pub dehaze: f32,
+    /// Vibrance, a ratio from -1 to 1 (1 is +100%).
     pub vibrance: f32,
+    /// Saturation, a ratio from -1 to 1 (1 is +100%).
     pub saturation: f32,
     // Tone curve
     pub curve_highlights: f32,
@@ -639,7 +641,7 @@ pub fn develop(px: &mut [[f32; 4]], w: usize, h: usize, p: &RawDevelop, float: b
                     // Vibrance protects skin-ish hues (oranges) a little, like ACR.
                     let hue = rgb_to_hsv(c)[0];
                     let skin = (1.0 - ((hue - 25.0).abs() / 25.0)).clamp(0.0, 1.0) * 0.5;
-                    let k = 1.0 + p.saturation / 100.0 + p.vibrance / 100.0 * (1.0 - sat) * (1.0 - skin);
+                    let k = 1.0 + p.saturation + p.vibrance * (1.0 - sat) * (1.0 - skin);
                     c = c.map(|v| l + (v - l) * k.max(0.0));
                 }
                 if let Some(lut) = &par {
@@ -1012,9 +1014,9 @@ mod tests {
         let con = run(RawDevelop { contrast: 100.0, ..Default::default() });
         // More contrast: darker darks, brighter brights.
         assert!(con[0][1] < base[0][1] && con[w * h - 1][0] > base[w * h - 1][0]);
-        let desat = run(RawDevelop { saturation: -100.0, ..Default::default() });
+        let desat = run(RawDevelop { saturation: -1.0, ..Default::default() });
         assert!(desat.iter().all(|q| (q[0] - q[1]).abs() < 1e-4 && (q[1] - q[2]).abs() < 1e-4));
-        let vib = run(RawDevelop { vibrance: 100.0, ..Default::default() });
+        let vib = run(RawDevelop { vibrance: 1.0, ..Default::default() });
         let spread = |q: [f32; 4]| q[0].max(q[1]).max(q[2]) - q[0].min(q[1]).min(q[2]);
         assert!(spread(vib[w * h / 2]) > spread(base[w * h / 2]));
         for p in [
