@@ -6,7 +6,7 @@
 //! (`scale`, `rotation`, `flipH`, `flipV`). The transform maps the destination around the
 //! anchor (where the stroke started after the source was set) onto the source around the
 //! sample point: a 200 % width paints the source twice as wide, a 30° rotation paints it turned
-//! 30° counter-clockwise on screen.
+//! 30° clockwise on screen (x+ toward y+ is positive).
 
 use kition_photo_geom::Rect;
 use kition_photo_paint::retouch::Region;
@@ -29,7 +29,7 @@ pub struct CloneSource {
     pub layer: Option<u64>,
     /// W and H in percent.
     pub scale: [f64; 2],
-    /// Degrees, counter-clockwise.
+    /// Degrees, x+ toward y+ positive (clockwise on screen).
     pub rotation: f64,
     pub flip_h: bool,
     pub flip_v: bool,
@@ -139,9 +139,8 @@ impl Mapping {
 pub fn transform_matrix(scale: [f64; 2], rotation_deg: f64, flip_h: bool, flip_v: bool) -> [f64; 4] {
     let sx = (scale[0] / 100.0).max(1e-3) * if flip_h { -1.0 } else { 1.0 };
     let sy = (scale[1] / 100.0).max(1e-3) * if flip_v { -1.0 } else { 1.0 };
-    // Forward (source → destination): rotate after scaling. Rotation is counter-clockwise on
-    // screen, which is clockwise in y-down maths.
-    let (s, c) = (-rotation_deg.to_radians()).sin_cos();
+    // Forward (source → destination): rotate after scaling, x+ toward y+ (clockwise on screen).
+    let (s, c) = rotation_deg.to_radians().sin_cos();
     let f = [c * sx, -s * sy, s * sx, c * sy];
     let det = f[0] * f[3] - f[1] * f[2];
     [f[3] / det, -f[1] / det, -f[2] / det, f[0] / det]

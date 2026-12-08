@@ -578,16 +578,16 @@ fn clone_source_flip_scale_rotation() {
     // 200 %: 4 px right of the anchor samples 2 px right of the source.
     let px = layer_px(&s2, 44, 24);
     assert!((px[0] - 22.0 / 63.0).abs() < 0.02, "{px:?}");
-    // Rotation 90° (counter-clockwise on screen): 3 px right of the anchor comes from 3 px
+    // Rotation -90° (counter-clockwise on screen): 3 px right of the anchor comes from 3 px
     // below the source.
     let mut s3 = clone_doc(32);
-    s3.execute("cloneSource.set", json!({"source": [20, 20], "rotation": 90})).unwrap();
+    s3.execute("cloneSource.set", json!({"source": [20, 20], "rotation": -90})).unwrap();
     s3.execute("paint.cloneStamp", json!({"points": [[40, 24]], "size": 21, "hardness": 100})).unwrap();
     let px = layer_px(&s3, 43, 24);
     assert!((px[0] - 20.0 / 63.0).abs() < 0.02 && (px[1] - 23.0 / 47.0).abs() < 0.02, "{px:?}");
     // Explicit params override the slot; healing follows the slot too.
     let mut s4 = clone_doc(8);
-    s4.execute("cloneSource.set", json!({"source": [20, 20], "rotation": 45})).unwrap();
+    s4.execute("cloneSource.set", json!({"source": [20, 20], "rotation": -45})).unwrap();
     s4.execute("paint.healingBrush", json!({"points": [[40, 24]], "size": 7})).unwrap();
     s4.execute("paint.cloneStamp", json!({"points": [[10, 40]], "offset": [5, 0], "rotation": 0, "size": 3, "hardness": 100})).unwrap();
     let px = layer_px(&s4, 10, 40);
@@ -603,7 +603,7 @@ fn clone_source_errors_and_overlay() {
     let o = s.execute("cloneSource.overlay", json!({"opacity": 40, "clipped": false, "blend": "difference"})).unwrap();
     assert_eq!(o["opacity"], json!(40.0));
     assert!(s.execute("cloneSource.overlay", json!({"blend": "screen"})).is_err());
-    let v: Value = s.execute("cloneSource.set", json!({"source": [1, 1], "width": 5000, "rotation": 270})).unwrap();
+    let v: Value = s.execute("cloneSource.set", json!({"source": [1, 1], "width": 5000, "rotation": -270})).unwrap();
     assert_eq!(v["width"], json!(1000.0));
-    assert_eq!(v["rotation"], json!(-90.0));
+    assert_eq!(v["rotation"], json!(90.0));
 }
