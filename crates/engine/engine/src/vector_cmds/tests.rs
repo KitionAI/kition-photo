@@ -260,14 +260,14 @@ fn fill_and_stroke_path_on_pixel_layer() {
     let mut s = session(100, 100, 16);
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("path.set", json!({"path": {"subpaths": [{"knots": [[10, 10], [60, 10], [60, 60], [10, 60]]}]}})).unwrap();
-    s.execute("path.fill", json!({"color": {"rgb": "#ff0000"}, "opacity": 50})).unwrap();
+    s.execute("path.fill", json!({"color": {"rgb": "#ff0000"}, "opacity": 0.5})).unwrap();
     let d = doc(&s);
     let l = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap();
     let px = l.surface().unwrap().rgba(30, 30);
     assert!((px[0] - 1.0).abs() < 1e-3 && (px[3] - 0.5).abs() < 0.01, "{px:?}");
     assert_eq!(l.surface().unwrap().rgba(80, 80)[3], 0.0);
     // Stroke with a hard 4 px pencil along the square outline.
-    s.execute("path.stroke", json!({"tool": "pencil", "size": 4, "color": {"rgb": "#0000ff"}, "opacity": 100})).unwrap();
+    s.execute("path.stroke", json!({"tool": "pencil", "size": 4, "color": {"rgb": "#0000ff"}, "opacity": 1})).unwrap();
     let d = doc(&s);
     let surf = d.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
     assert!(surf.rgba(10, 35)[2] > 0.9);

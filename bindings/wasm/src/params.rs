@@ -194,6 +194,8 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("edit.stroke", &["opacity"]),
     ("layer.layerStyle.blendingOptions", &["opacity", "fillOpacity"]),
     ("layer.setProps", &["opacity", "fillOpacity", "maskDensity"]),
+    ("path.fill", &["opacity"]),
+    ("path.stroke", &["opacity"]),
     ("paint.magicEraser", &["opacity"]),
     ("paint.bucket", &["scale", "opacity"]),
     ("layer.newFillLayer.pattern", &["scale"]),

@@ -283,7 +283,7 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
 
 pub(crate) fn stroke_json(s: &ShapeStroke) -> Value {
     json!({
-        "width": s.width, "fill": fill_json(&s.paint), "opacity": s.opacity * 100.0,
+        "width": s.width, "fill": fill_json(&s.paint), "opacity": kition_photo_color::short(s.opacity),
         "align": format!("{:?}", s.align).to_ascii_lowercase(), "cap": format!("{:?}", s.cap).to_ascii_lowercase(),
         "join": format!("{:?}", s.join).to_ascii_lowercase(), "miterLimit": s.miter_limit, "dashes": s.dashes, "dashOffset": s.dash_offset,
     })
@@ -302,7 +302,7 @@ fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::result:
         s.paint = parse_fill(c)?.ok_or("stroke colour cannot be null")?;
     }
     if let Some(o) = f64p(v, "opacity") {
-        s.opacity = (o / 100.0).clamp(0.0, 1.0) as f32;
+        s.opacity = o.clamp(0.0, 1.0) as f32;
     }
     if let Some(a) = v.get("align").and_then(Value::as_str) {
         s.align = match a {
@@ -954,7 +954,7 @@ fn path_fill(s: &mut Session, p: &Value) -> Result<Value> {
     let c = p.get("color").and_then(color).unwrap_or(Color::rgba(fg[0], fg[1], fg[2], fg[3]));
     let rgb = c.to_rgb();
     let src = [rgb[0], rgb[1], rgb[2], c.alpha];
-    let opacity = (f64p(p, "opacity").unwrap_or(100.0) / 100.0).clamp(0.0, 1.0) as f32;
+    let opacity = f64p(p, "opacity").unwrap_or(1.0).clamp(0.0, 1.0) as f32;
     let mode = p.get("mode").and_then(Value::as_str).and_then(blend_from_str).unwrap_or(BlendMode::Normal);
     let feather = f64p(p, "feather").unwrap_or(0.0) as f32;
     let aa = p.get("antiAlias").and_then(Value::as_bool).unwrap_or(true);
@@ -1015,7 +1015,7 @@ fn path_stroke(s: &mut Session, p: &Value) -> Result<Value> {
     let mut brush = kition_photo_paint::BrushSettings {
         size: f64p(p, "size").map_or(base.size, |v| v as f32),
         hardness: f64p(p, "hardness").map_or(base.hardness, |v| v as f32),
-        opacity: f64p(p, "opacity").map_or(base.opacity, |v| (v / 100.0) as f32),
+        opacity: f64p(p, "opacity").map_or(base.opacity, |v| v.clamp(0.0, 1.0) as f32),
         color: p.get("color").and_then(color).map_or(fg, |c| {
             let v = c.to_rgb();
             [v[0], v[1], v[2], c.alpha]
@@ -1283,7 +1283,7 @@ pub(crate) fn leak(s: String) -> &'static str {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    let stroke = r##""stroke":{"width":px,"color":object|fill,"opacity":0..100,"align":"inside|center|outside","cap":"butt|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
+    let stroke = r##""stroke":{"width":px,"color":object|fill,"opacity":0..1,"align":"inside|center|outside","cap":"butt|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
     let fill = r##""fill":object|{"gradient":{"stops":[[t,object]],"angle":deg,"scale":%,"style":"linear|radial|angle|reflected|diamond","reverse":bool}}|{"pattern":name}|null (no fill)"##;
     vec![
         spec!(
@@ -1407,7 +1407,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "path.fill",
             "Fill Path",
             [],
-            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer, default active),"color":object=foreground,"opacity":0..100=100,"mode":"normal|multiply|…"="normal","feather":px=0,"antiAlias":bool=true}"##,
+            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer, default active),"color":object=foreground,"opacity":0..1=1,"mode":"normal|multiply|…"="normal","feather":px=0,"antiAlias":bool=true}"##,
             has_layer,
             path_fill
         ),
@@ -1415,7 +1415,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "path.stroke",
             "Stroke Path",
             [],
-            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer),"tool":"brush|pencil|eraser"="brush","size":0.5..5000 px?,"hardness":0..1?,"opacity":0..100?,"color":object=foreground} (current brush settings otherwise)"##,
+            r##"{"name":str|"work"|"layer"="work","layer":id? (pixel layer),"tool":"brush|pencil|eraser"="brush","size":0.5..5000 px?,"hardness":0..1?,"opacity":0..1?,"color":object=foreground} (current brush settings otherwise)"##,
             has_layer,
             path_stroke
         ),
