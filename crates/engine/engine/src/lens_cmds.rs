@@ -116,7 +116,7 @@ pub fn wide_params(cmd: &str, p: &Value, info: Option<&exif::CameraInfo>) -> Res
     if wa.constraints.iter().any(|c| c.a.iter().chain(&c.b).any(|v| !v.is_finite())) {
         return Err(bad(cmd, "constraint points must be finite"));
     }
-    wa.scale = wa.scale.clamp(50.0, 150.0);
+    wa.scale = wa.scale.clamp(0.5, 1.5);
     wa.crop_factor = wa.crop_factor.clamp(0.1, 10.0);
     if wa.focal_length <= 0.0
         && let Some(i) = info
@@ -454,7 +454,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Adaptive Wide Angle…",
             menu: &["Filter"],
             shortcut: Some("Cmd+Alt+Shift+A"),
-            params: r##"{"model":"auto|fisheye|perspective|fullSpherical","focalLength":0..200=0,"cropFactor":0.1..10=1,"scale":50..150=100,"constraints":[{"a":[x,y],"b":[x,y],"orientation":"free|horizontal|vertical"}]}"##,
+            params: r##"{"model":"auto|fisheye|perspective|fullSpherical","focalLength":0..200=0,"cropFactor":0.1..10=1,"scale":0.5..1.5=1,"constraints":[{"a":[x,y],"b":[x,y],"orientation":"free|horizontal|vertical"}]}"##,
             enabled: filterable,
             run: adaptive_wide_angle,
             journal: true,
@@ -573,7 +573,7 @@ mod tests {
         // Editable filter re-render.
         let mut s = session(16);
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
-        s.execute(WIDE, json!({"model": "perspective", "scale": 90})).unwrap();
+        s.execute(WIDE, json!({"model": "perspective", "scale": 0.9})).unwrap();
         assert!(active_px(&s, 1, 1)[3] < 0.5);
     }
 

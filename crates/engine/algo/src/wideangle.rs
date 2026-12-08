@@ -75,14 +75,14 @@ pub struct WideAngle {
     /// Focal length in mm (35 mm frame after the crop factor).
     pub focal_length: f64,
     pub crop_factor: f64,
-    /// Output scale in percent.
+    /// Output scale, a ratio (1 is 100%).
     pub scale: f64,
     pub constraints: Vec<Constraint>,
 }
 
 impl Default for WideAngle {
     fn default() -> Self {
-        WideAngle { model: WideModel::Auto, focal_length: 0.0, crop_factor: 1.0, scale: 100.0, constraints: Vec::new() }
+        WideAngle { model: WideModel::Auto, focal_length: 0.0, crop_factor: 1.0, scale: 1.0, constraints: Vec::new() }
     }
 }
 
@@ -345,7 +345,7 @@ pub fn solve(p: &WideAngle, frame: Rect) -> WideMesh {
         }
     }
     // Scale about the centre.
-    let s = (p.scale / 100.0).clamp(0.1, 10.0);
+    let s = p.scale.clamp(0.1, 10.0);
     let c = cam.c;
     let verts: Vec<([f64; 2], [f64; 2])> = (0..nv).map(|k| ([c[0] + (x[2 * k] - c[0]) * s, c[1] + (x[2 * k + 1] - c[1]) * s], src[k])).collect();
     let mut mesh = WideMesh { nx, ny, verts, curves, residual: 0.0 };
@@ -442,7 +442,7 @@ mod tests {
         s.fill_rect(frame, &[0.2, 0.4, 0.6, 1.0]);
         let mesh = solve(&WideAngle::default(), frame);
         assert!(mesh.verts.iter().all(|(o, s)| (o[0] - s[0]).abs() < 1e-9 && (o[1] - s[1]).abs() < 1e-9));
-        let out = apply(&s, frame, &WideAngle { scale: 80.0, ..Default::default() }, Interp::Bilinear);
+        let out = apply(&s, frame, &WideAngle { scale: 0.8, ..Default::default() }, Interp::Bilinear);
         assert!(out.pixel(32, 24)[3] > 0.99 && out.pixel(1, 1)[3] < 0.01);
     }
 }

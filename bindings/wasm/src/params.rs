@@ -261,6 +261,7 @@ const RATIOS: &[(&str, &[&str])] = &[
     ("image.adjustments.hdrToning", &["vibrance", "saturation"]),
     ("file.automate.mergeToHdrPro", &["vibrance", "saturation"]),
     ("filter.rawDevelop", &["vibrance", "saturation"]),
+    ("filter.adaptiveWideAngle", &["scale"]),
     ("adjustment:vibrance", &["vibrance", "saturation"]),
     ("adjustment:hueSaturation", &["saturation", "lightness"]),
     ("adjustment:photoFilter", &["density"]),
