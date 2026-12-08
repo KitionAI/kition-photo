@@ -123,11 +123,11 @@ fn main() {
         );
         for e in &l.effects.items {
             if let kition_photo_doc::Effect::GradientOverlay { common, gradient, .. } = e
-                && common.enabled
+                && !common.hidden
             {
                 let g = format!("{gradient:?}");
                 println!("    gradient overlay: {g}");
-            } else if format!("{e:?}").contains("enabled: true") {
+            } else if e.enabled() {
                 println!(
                     "    fx {}",
                     format!("{e:?}").chars().take(if std::env::var_os("FULL").is_some() { 100_000 } else { 200 }).collect::<String>()
