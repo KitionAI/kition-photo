@@ -163,7 +163,7 @@ try {
   const stroke = style.items.find((item) => item.kind === 'stroke')
   step(
     'OK leaves one history step with the stroke, the colour overlay and the opacity',
-    (await details()).history.length === historyBefore + 1 && overlay?.params.color === '#00ff00' && stroke?.enabled === true && Math.abs(styled.opacity - 0.5) < 0.03,
+    (await details()).history.length === historyBefore + 1 && overlay?.params.color?.rgb?.toLowerCase() === '#00ff00' && stroke?.enabled === true && Math.abs(styled.opacity - 0.5) < 0.03,
     `history +${(await details()).history.length - historyBefore}, ${JSON.stringify(style.items.map((item) => item.kind))}, opacity ${styled.opacity}, fill ${styled.fill}, overlay ${JSON.stringify(overlay?.params ?? null)}, fields ${shownBefore} -> ${shownAfter}`,
   )
   const centre = (await agent('shape.info', { layer: ellipse.id }))?.live?.rect ?? null

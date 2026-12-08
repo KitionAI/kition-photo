@@ -237,7 +237,7 @@ pub fn apply_set(layer: &Layer, f: &Fill, canvas: Rect, p: &Value, fg: [f32; 4],
             let c = pair
                 .get(1)
                 .and_then(|c| parse_color(c, fg, bg))
-                .ok_or_else(|| bad(CMD, "stop colour is \"#rrggbb\", [r,g,b,a], \"foreground\" or \"background\""))?;
+                .ok_or_else(|| bad(CMD, format!("a stop colour is \"foreground\", \"background\" or {}", crate::color_arg::HOW)))?;
             new.push((t.clamp(0.0, 1.0), c));
         }
         if new.len() < 2 {

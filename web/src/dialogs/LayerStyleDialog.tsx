@@ -126,7 +126,7 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
             setEffectGradient(
               stateNow.current,
               index,
-              baked.stops.map(([at, color]) => ({ at, color })),
+              baked.stops.map(([at, color]) => ({ at, color: typeof color === 'string' ? color : (hexOf(color) ?? '#000000') })),
               baked.transparency.map(([at, opacity]) => ({ at, opacity })),
             ),
           )

@@ -16,7 +16,7 @@
             96,
             64
           ],
-          "fill": "#ff0000",
+          "fill": { "rgb": "#ff0000" },
           "name": "Banner"
         },
         "expect": {
@@ -59,7 +59,7 @@
           "y": 50,
           "text": "SALE",
           "size": 18,
-          "color": "#ffffff",
+          "color": { "rgb": "#ffffff" },
           "name": "Title"
         },
         "expect": {
@@ -148,7 +148,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#204060"
+          "color": { "rgb": "#204060" }
         },
         "expect": {
           "pixels": [
@@ -283,7 +283,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#ff0000"
+          "color": { "rgb": "#ff0000" }
         },
         "expect": {
           "pixels": [
@@ -345,7 +345,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#0000ff"
+          "color": { "rgb": "#0000ff" }
         },
         "expect": {
           "pixels": [
@@ -450,7 +450,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#ff0000"
+          "color": { "rgb": "#ff0000" }
         }
       },
       {
@@ -611,7 +611,7 @@
           "size": 16,
           "hardness": 1,
           "opacity": 1,
-          "color": "#000000",
+          "color": { "rgb": "#000000" },
           "seed": 7
         },
         "expect": {
@@ -749,7 +749,7 @@
           "y": 50,
           "text": "你好世界",
           "size": 22,
-          "color": "#204060",
+          "color": { "rgb": "#204060" },
           "name": "中文标题"
         }
       },
@@ -767,7 +767,7 @@
         "command": "text.setStyle",
         "params": {
           "size": 26,
-          "color": "#ff0000"
+          "color": { "rgb": "#ff0000" }
         }
       },
       {
@@ -857,7 +857,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#0000ff"
+          "color": { "rgb": "#0000ff" }
         }
       },
       {
@@ -1036,7 +1036,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#204060"
+          "color": { "rgb": "#204060" }
         }
       },
       {
@@ -1099,7 +1099,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#ff0000"
+          "color": { "rgb": "#ff0000" }
         }
       },
       {
@@ -1121,7 +1121,7 @@
           ],
           "size": 20,
           "hardness": 1,
-          "color": "#000000",
+          "color": { "rgb": "#000000" },
           "target": "mask",
           "seed": 7
         },
@@ -1235,7 +1235,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#204060"
+          "color": { "rgb": "#204060" }
         },
         "expect": {
           "pixels": [
@@ -1321,7 +1321,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#204060"
+          "color": { "rgb": "#204060" }
         },
         "expect": {
           "pixels": [
@@ -1407,7 +1407,7 @@
       {
         "command": "edit.fill",
         "params": {
-          "color": "#204060"
+          "color": { "rgb": "#204060" }
         },
         "expect": {
           "pixels": [

@@ -33,7 +33,7 @@ const toHex = (rgb: number[]) => `#${rgb.map((value) => Math.round(clamp(value, 
 /** A draft from the engine's form (stops sorted by location; missing midpoints at 0.5). */
 export function fromEngine(gradient: Partial<EngineGradient> | null | undefined): GradientDraft {
   const stops = (gradient?.stops ?? [])
-    .filter((stop): stop is [number, unknown] => Array.isArray(stop) && typeof stop[0] === 'number')
+    .filter((stop): stop is [number, string | EngineColor] => Array.isArray(stop) && typeof stop[0] === 'number')
     // A stop's colour is `foreground`, `background` or a `kdm.Color` (`engineColor.ts`); the draft holds `#rrggbb`.
     .flatMap(([at, color]) => {
       const shown = color === 'foreground' || color === 'background' ? color : typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : hexOf(color)
@@ -54,10 +54,12 @@ export function fromEngine(gradient: Partial<EngineGradient> | null | undefined)
   return draft
 }
 
+/** A stop's colour as the engine takes it: `foreground`, `background`, or the colour object. */
+const engineStop = (color: string) => (color === 'foreground' || color === 'background' ? color : toEngineColor(color))
+
 /** The engine's form of a draft: sorted, rounded, the midpoints only when one is not 0.5. */
 export function toEngine(draft: GradientDraft): EngineGradient {
   const order = sortedOrder(draft)
-  const engineStop = (color: string) => (color === 'foreground' || color === 'background' ? color : toEngineColor(color))
   const stops = order.map((index) => [round(draft.stops[index].at), engineStop(draft.stops[index].color)] as [number, string | EngineColor])
   const transparency = [...draft.opacity].sort((a, b) => a.at - b.at).map((stop) => [round(stop.at), round(stop.opacity, 2)] as [number, number])
   const midpoints = order.slice(1).map((_, index) => round(draft.midpoints[index] ?? 0.5))
@@ -188,9 +190,9 @@ export function cssGradient(draft: GradientDraft, foreground: string, background
 export function bakeMidpoints(draft: GradientDraft, foreground: string, background: string): EngineGradient {
   const engine = toEngine(draft)
   const order = sortedOrder(draft)
-  const stops: [number, string][] = []
+  const stops: [number, string | EngineColor][] = []
   order.forEach((index, at) => {
-    stops.push([round(draft.stops[index].at), draft.stops[index].color])
+    stops.push([round(draft.stops[index].at), engineStop(draft.stops[index].color)])
     const next = order[at + 1]
     const mid = draft.midpoints[at] ?? 0.5
     if (next === undefined || Math.abs(mid - 0.5) < 1e-6) return
@@ -198,7 +200,7 @@ export function bakeMidpoints(draft: GradientDraft, foreground: string, backgrou
     const b = draft.stops[next]
     const place = a.at + (b.at - a.at) * mid
     const half = toHex(toRgb(resolveColor(a.color, foreground, background)).map((value, channel) => (value + toRgb(resolveColor(b.color, foreground, background))[channel]) / 2))
-    stops.push([round(place), half])
+    stops.push([round(place), engineStop(half)])
   })
   return { stops, transparency: engine.transparency }
 }

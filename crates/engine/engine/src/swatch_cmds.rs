@@ -14,7 +14,7 @@ use kition_photo_psd::ase::{AseColor, AseEntry, AseFile, AseKind, AseSwatch};
 use serde_json::{Value, json};
 
 use crate::commands::CommandSpec;
-use crate::presets::swatches::{Swatch, SwatchColor, SwatchConv, SwatchKind, builtin, hex, hsb_to_rgb};
+use crate::presets::swatches::{Swatch, SwatchColor, SwatchConv, SwatchKind, builtin, hsb_to_rgb};
 use crate::presets::{Group, bad, find, str_param, unique_name};
 use crate::{Result, Session};
 
@@ -107,26 +107,16 @@ fn unique_group(groups: &[Group<Swatch>], base: &str) -> String {
     crate::presets::gradients::unique_group(groups, base)
 }
 
-fn swatch_json(conv: &SwatchConv, sw: &Swatch) -> Value {
-    let mut v = sw.color.to_json();
-    v["name"] = json!(sw.name);
-    v["hex"] = json!(hex(conv.rgb(&sw.color)));
-    if sw.kind != SwatchKind::Process {
-        v["kind"] = json!(sw.kind.id());
-    }
-    v
+/// A swatch as it is stored: `{name, color, kind?, book?}`, its colour the `kdm.Color` `swatch.add` takes.
+fn swatch_json(sw: &Swatch) -> Value {
+    serde_json::to_value(sw).unwrap_or(Value::Null)
 }
 
 // ------------------------------------------------------------------ commands
 
 fn list(s: &mut Session, _: &Value) -> Result<Value> {
-    let conv = SwatchConv::new(s);
-    let groups: Vec<Value> = s
-        .presets
-        .swatches
-        .iter()
-        .map(|g| json!({"name": g.name, "swatches": g.items.iter().map(|sw| swatch_json(&conv, sw)).collect::<Vec<_>>()}))
-        .collect();
+    let groups: Vec<Value> =
+        s.presets.swatches.iter().map(|g| json!({"name": g.name, "swatches": g.items.iter().map(swatch_json).collect::<Vec<_>>()})).collect();
     Ok(json!({"groups": groups, "count": total(&s.presets.swatches)}))
 }
 
@@ -137,7 +127,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
             let f = s.tools.foreground;
             SwatchColor::Rgb([f[0], f[1], f[2]].map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 }))
         }
-        Some(v) => SwatchColor::from_param(v).map_err(|e| bad(CMD, e))?,
+        Some(v) => SwatchColor::from_kdm(v).map_err(|e| bad(CMD, e))?,
     };
     let kind = match str_param(p, "kind") {
         None => SwatchKind::Process,
@@ -334,7 +324,7 @@ fn use_swatch(s: &mut Session, p: &Value) -> Result<Value> {
         "background" => s.tools.background = c,
         t => return Err(bad(CMD, format!("unknown target `{t}` (foreground|background)"))),
     }
-    Ok(json!({"swatch": sw.name, "target": target, "hex": hex(rgb)}))
+    Ok(json!({"swatch": sw.name, "target": target, "color": crate::color_arg::json_rgba(c)}))
 }
 
 fn reset(s: &mut Session, p: &Value) -> Result<Value> {
@@ -673,7 +663,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Swatches panel command specs.
 pub fn specs() -> Vec<CommandSpec> {
-    const COLOR: &str = r##"object|{"model":"rgb|hsb|cmyk|lab|gray","values":[rgb 0..255 | hue°,s%,b% | c%,m%,y%,k% | L,a,b | k%]}"##;
+    const COLOR: &str = r##"object (a colour: {"rgb":"#RRGGBB"}, {"rgbFloat":[r,g,b]}, {"cmyk":[c,m,y,k] 0..1}, {"lab":[l,a,b]} or {"gray":0..1 (0 black)}; opaque)"##;
     let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
     let target = r##""swatch":name (or "index":n across all groups),"group":name? (narrows the name lookup)"##;
     vec![
@@ -682,7 +672,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Swatches",
             menu: &[],
             shortcut: None,
-            params: r##"{} → {groups:[{name,swatches:[{name,model,values,hex,kind?}]}],count}. values are in Color Picker units; hex is the colour in the RGB working space."##,
+            params: r##"{} → {groups:[{name,swatches:[{name,color,kind?,book?}]}],count}. color is the swatch's colour object in its own model (rgb, cmyk, lab or gray), as swatch.add takes it; book keeps a colour-book entry of an .aco file ({space,values})."##,
             enabled: always,
             run: list,
             journal: false,
@@ -765,7 +755,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: leak(format!(
-                r##"{{{target},"target":"foreground|background"="foreground"}} → {{swatch,target,hex}}. CMYK, Lab and gray swatches are converted to the RGB working space with colour management."##
+                r##"{{{target},"target":"foreground|background"="foreground"}} → {{swatch,target,color}} (color: the colour set, in the RGB working space). CMYK, Lab and gray swatches are converted to the RGB working space with colour management."##
             )),
             enabled: has_swatches,
             run: use_swatch,

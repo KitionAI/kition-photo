@@ -1,5 +1,6 @@
 import type { KitPointer, KitTool } from '@kition/sdk/editor'
 import { shapeStyle } from '../options'
+import { toEngine } from '../../engineColor'
 import { anchorsIn, convertPoint, deleteAnchor, deleteAnchors, hitAnchor, hitHandle, hitSegment, hitSubpath, moveAnchors, moveHandle, movePath, splitSegment, subpathAnchors, type AnchorRef, type PathData, type Pt } from '../../paths/bezier'
 import { drawPathPoints, outlinePath, pointsFor } from '../../paths/draw'
 import { partAt, pathTargets, prunedSelection, replaceCommand, selectedOn, targetParams, type PathKind, type PathTarget } from '../../paths/store'
@@ -343,7 +344,7 @@ export function penTool(env: PhotoToolEnv): KitTool {
       const path: PathData = { subpaths: [{ closed, knots: knots.map(knotOf) }] }
       if (env.options.penMode === 'shape') {
         const style = shapeStyle(env.options, env.foreground, env.background)
-        const open = { fill: null, stroke: { width: Math.max(1, env.options.strokeWidth), color: env.foreground } }
+        const open = { fill: null, stroke: { width: Math.max(1, env.options.strokeWidth), color: toEngine(env.foreground) } }
         return env.run('shape.add', { kind: 'path', path, ...(closed ? style : open) })
       }
       // A work path there already takes the new path as another component of it.

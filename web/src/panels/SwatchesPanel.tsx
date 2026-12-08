@@ -3,6 +3,7 @@ import { TesseraIcons } from '@kition/sdk/editor'
 import { IconButton, KitElement, PanelFooter, useKitEditor } from '@kition/sdk/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import type { PhotoColorStore } from '../colors'
+import { hexOf } from '../engineColor'
 
 const Plus = TesseraIcons.PlusIcon
 const Trash2 = TesseraIcons.TrashIcon
@@ -41,10 +42,11 @@ export function SwatchesPanel({ colors }: { colors: PhotoColorStore }) {
               <div className="photo-swatches-grid">
                 {group.swatches.map((swatch) => {
                   const at = index++
+                  const shown = hexOf(swatch.color) ?? '#808080'
                   return (
                     <SwatchButton
                       key={at}
-                      color={swatch.hex}
+                      color={shown}
                       className="photo-swatches-cell"
                       title={swatch.name}
                       aria-label={swatch.name}
@@ -52,7 +54,7 @@ export function SwatchesPanel({ colors }: { colors: PhotoColorStore }) {
                       onClick={(event) => pick(at, event, false)}
                       onContextMenu={(event) => pick(at, event, true)}
                       data-testid={`photo-swatch-${at}`}
-                      data-color={swatch.hex}
+                      data-color={shown}
                     />
                   )
                 })}

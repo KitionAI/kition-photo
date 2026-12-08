@@ -9,7 +9,7 @@ async function openPair(page) {
   const seed = sdk.PhotoDocument.create(name, 200, 120)
   execute(seed, 'layer.new.layer', { name: 'Ink' })
   const ink = inspect(seed).activeLayer
-  execute(seed, 'paint.stroke', { points: [[30, 30, 1], [90, 45, 1]], size: 8, color: '#404040' })
+  execute(seed, 'paint.stroke', { points: [[30, 30, 1], [90, 45, 1]], size: 8, color: { rgb: '#404040' } })
   const group = execute(seed, 'layer.groupLayers', { name: 'Group' }).layer
   execute(seed, 'text.add', { text: 'Type here', x: 45, y: 85, size: 14 })
   const label = inspect(seed).activeLayer

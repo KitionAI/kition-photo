@@ -440,7 +440,7 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
-/// A preset stop colour: `"#rrggbb"`, `"foreground"` or `"background"`.
+/// A preset stop colour: a colour object, `"foreground"` or `"background"`.
 fn stop_color_param(v: &Value, cmd: &str) -> Result<StopColor> {
     match v {
         Value::String(word) if word == "foreground" => Ok(StopColor::Foreground),

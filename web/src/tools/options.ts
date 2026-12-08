@@ -1,4 +1,5 @@
 import type { AddedToolId, PhotoToolId, UpstreamToolId } from './catalog'
+import { toEngine } from '../engineColor.ts'
 
 /**
  * The options Photo's options bars hold, shared as upstream shares them: one brush for every
@@ -425,7 +426,7 @@ const PARAMS: Partial<Record<PhotoToolId, (o: ToolOptions) => Record<string, unk
   SmartMove: (o) => ({ mode: o.camMode, structure: o.structure, color: o.colorAdapt, sampleAllLayers: o.sampleAllLayers }),
   Crop: (o) => ({ deleteCroppedPixels: o.deleteCropped }),
   Eyedropper: (o) => ({ size: o.sampleSize === 'point' ? 'point' : Number(o.sampleSize), sampleLayer: o.eyedropperSample }),
-  Note: (o) => ({ color: o.noteColor }),
+  Note: (o) => ({ color: toEngine(o.noteColor) }),
   Type: type,
   VerticalType: type,
 }
@@ -435,9 +436,9 @@ export function toolParams(id: PhotoToolId, options: ToolOptions): Record<string
   return PARAMS[id]?.(options) ?? {}
 }
 
-/** A shape's fill (the foreground colour, or none) and stroke (the background colour at the stroke width, or none), as upstream. */
+/** A shape's fill (the foreground colour, or none) and stroke (the background colour at the stroke width, or none), as upstream; the editor's `#rrggbb` colours as the colour objects the engine takes. */
 export function shapeStyle(options: ToolOptions, foreground: string, background: string) {
-  return { fill: options.shapeFill ? foreground : null, stroke: options.strokeWidth > 0 ? { width: options.strokeWidth, color: background } : null }
+  return { fill: options.shapeFill ? toEngine(foreground) : null, stroke: options.strokeWidth > 0 ? { width: options.strokeWidth, color: toEngine(background) } : null }
 }
 
 /**

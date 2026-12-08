@@ -36,7 +36,7 @@ try {
   const made = await agent('layer.new.layer', { name: 'Eye' })
   const eyeId = made.layer
   await agent('select.rect', { x: 180, y: 480, width: 40, height: 40, ellipse: true })
-  await agent('edit.fill', { layer: eyeId, color: '#e01818' })
+  await agent('edit.fill', { layer: eyeId, color: { rgb: '#e01818' } })
   await settle()
   const eye = (await details()).layers.find((layer) => layer.name === 'Eye')
   step('(the stage: a red disc on a layer of its own)', (await colour(200, 500))[0] > 0.8, JSON.stringify(await colour(200, 500)))
@@ -54,7 +54,7 @@ try {
 
   // ---------------------------------------------------------------- Color Replacement
   await agent('select.rect', { x: 180, y: 480, width: 40, height: 40, ellipse: true })
-  await agent('edit.fill', { layer: eyeId, color: '#e01818' })
+  await agent('edit.fill', { layer: eyeId, color: { rgb: '#e01818' } })
   await settle()
   await e.selectLayer(eye.id)
   await kit.getByTestId('photo-foreground').fill('#1030e0')

@@ -13,12 +13,12 @@ test('SC11 [P0] Two documents keep edits and history isolated', () => {
   try {
     const untouchedB = snapshot(b)
     execute(a, 'layer.new.layer', { name: 'Only A' })
-    execute(a, 'edit.fill', { color: '#ff0000' })
+    execute(a, 'edit.fill', { color: { rgb: '#ff0000' } })
     const editedA = snapshot(a)
     same(b, untouchedB)
     assert.equal(b.canUndo(), false)
     execute(b, 'layer.new.layer', { name: 'Only B' })
-    execute(b, 'edit.fill', { color: '#0000ff' })
+    execute(b, 'edit.fill', { color: { rgb: '#0000ff' } })
     execute(b, 'edit.undo')
     same(a, editedA)
     const reopenedA = sdk.PhotoDocument.open('A.psd', a.save('A.psd'))
@@ -39,7 +39,7 @@ for (const orientation of ['horizontal', 'vertical']) {
     const cold = await import(url.href)
     cold.initSync({ module: readFileSync(new URL('../../public/engine/kition_photo_kit_bg.wasm', import.meta.url)) })
     const text = '你好极光'
-    const params = { x: 24, y: 30, text, size: 22, color: '#204060', orientation }
+    const params = { x: 24, y: 30, text, size: 22, color: { rgb: '#204060' }, orientation }
     const withoutFont = cold.PhotoDocument.create('Missing.psd', 128, 160)
     let missing
     try {

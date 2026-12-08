@@ -16,8 +16,8 @@ fn defaults_and_listing() {
     let r = s.execute("swatch.list", json!({})).unwrap();
     assert_eq!(r["count"], 40);
     assert_eq!(r["groups"][0]["name"], "Grays");
-    assert_eq!(r["groups"][0]["swatches"][0], json!({"name": "Black", "model": "rgb", "values": [0.0, 0.0, 0.0], "hex": "#000000"}));
-    assert_eq!(r["groups"][2]["swatches"][0]["hex"], "#e62828");
+    assert_eq!(r["groups"][0]["swatches"][0], json!({"name": "Black", "color": {"rgb": "#000000"}}));
+    assert_eq!(r["groups"][2]["swatches"][0]["color"], json!({"rgb": "#E62828"}));
 }
 
 #[test]
@@ -30,12 +30,7 @@ fn add_from_foreground_and_explicit_models() {
     let r = s.execute("swatch.add", json!({})).unwrap();
     assert_eq!(r["name"], "Color Swatch 2");
     // CMYK into a new group at the front, spot.
-    let r = s
-        .execute(
-            "swatch.add",
-            json!({"name": "Ink", "group": "Print", "index": 0, "kind": "spot", "color": {"model": "cmyk", "values": [100, 0, 0, 0]}}),
-        )
-        .unwrap();
+    let r = s.execute("swatch.add", json!({"name": "Ink", "group": "Print", "index": 0, "kind": "spot", "color": {"cmyk": [1, 0, 0, 0]}})).unwrap();
     assert_eq!(r["group"], "Print");
     let g = s.presets.swatches.last().unwrap();
     assert_eq!(g.items[0], Swatch { name: "Ink".into(), color: SwatchColor::Cmyk([1.0, 0.0, 0.0, 0.0]), kind: SwatchKind::Spot });
@@ -51,10 +46,11 @@ fn use_sets_foreground_and_background_through_colour_management() {
     assert_eq!(s.tools.foreground, [230.0 / 255.0, 40.0 / 255.0, 40.0 / 255.0, 1.0]);
     s.execute("swatch.use", json!({"index": 9, "target": "background"})).unwrap();
     assert_eq!(s.tools.background, [1.0, 1.0, 1.0, 1.0], "index 9 is White");
-    s.execute("swatch.add", json!({"name": "Lab white", "color": {"model": "lab", "values": [100, 0, 0]}})).unwrap();
+    s.execute("swatch.add", json!({"name": "Lab white", "color": {"lab": [100, 0, 0]}})).unwrap();
     let r = s.execute("swatch.use", json!({"swatch": "Lab white"})).unwrap();
-    assert_eq!(r["hex"], "#ffffff");
-    s.execute("swatch.add", json!({"name": "Paper", "color": {"model": "gray", "values": [0]}})).unwrap();
+    let set: kition_photo_color::Color = serde_json::from_value(r["color"].clone()).unwrap();
+    assert_eq!(set.to_rgb().map(|v| (v * 255.0).round() as u8), [255, 255, 255], "{}", r["color"]);
+    s.execute("swatch.add", json!({"name": "Paper", "color": {"gray": 1}})).unwrap();
     s.execute("swatch.use", json!({"swatch": "Paper", "target": "background"})).unwrap();
     assert!(s.tools.background.iter().all(|v| (v - 1.0).abs() < 0.01), "{:?}", s.tools.background);
 }
@@ -103,7 +99,7 @@ fn rename_delete_move_and_groups() {
 #[test]
 fn changes_persist_with_the_preferences() {
     let mut s = Session::new();
-    s.execute("swatch.add", json!({"name": "Keep me", "color": {"model": "lab", "values": [40, 12.5, -7.25]}})).unwrap();
+    s.execute("swatch.add", json!({"name": "Keep me", "color": {"lab": [40, 12.5, -7.25]}})).unwrap();
     let saved = s.presets.to_json(&s);
     let mut t = Session::new();
     t.load_presets_json(saved);
@@ -194,7 +190,8 @@ fn ase_round_trip_keeps_groups_floats_and_kinds() {
     assert!((l[0] - 0.5).abs() < 1e-6 && l[1] == 20.0 && l[2] == -30.0);
     assert!((g - 0.25).abs() < 1e-6);
     // HSB swatches become RGB in .ase.
-    s.execute("swatch.add", json!({"name": "Hue", "color": {"model": "hsb", "values": [120, 100, 100]}})).unwrap();
+    // (An HSB swatch comes only from an .aco file: commands take the colour objects.)
+    s.presets.swatches[0].items.push(Swatch::new("Hue", SwatchColor::Hsb([120.0, 1.0, 1.0])));
     let out = export_bytes(&mut s, json!({"format": "ase", "swatches": ["Hue"]}));
     let back = kition_photo_psd::ase::parse(&out).unwrap();
     assert_eq!(

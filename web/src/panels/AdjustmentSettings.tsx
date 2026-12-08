@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, Choice, Hint, NumberField, toast, useEngineQuery, useHostPick, useKitEditor } from '@kition/sdk/editor'
 import type { PhotoLayer } from '../photo'
+import { hexOf, toEngine } from '../engineColor'
 import { useGestures } from './gesture'
 import { ColorSwatch, Row } from './PropsParts'
 import { CurvesEditor, LevelsEditor, type Histograms } from '../dialogs/ToneEditors'
@@ -224,7 +225,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
           {HUE_RANGES.map(([key, label], index) => field(key, phrase(label), -200, 300, BW_DEFAULTS[index], '%'))}
           <Row>
             {check('tint', phrase('Tint'), tint, (on) => ({ tint: on }))}
-            <Swatch field="tintColor" label={phrase('Tint')} value={typeof p.tintColor === 'string' ? p.tintColor : '#e1d3b3'} disabled={!tint} set={set} patch={(value) => ({ tintColor: value })} />
+            <Swatch field="tintColor" label={phrase('Tint')} value={hexOf(p.tintColor) ?? '#e1d3b3'} disabled={!tint} set={set} patch={(value) => ({ tintColor: toEngine(value) })} />
             <Button onClick={() => set(Object.fromEntries(HUE_RANGES.map(([key], index) => [key, BW_DEFAULTS[index]])), 'default', true)} data-testid="photo-adjustment-default">
               {phrase('Default')}
             </Button>
@@ -233,7 +234,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
       )
     }
     case 'photoFilter': {
-      const color = typeof p.color === 'string' ? p.color.toLowerCase() : '#ec8a00'
+      const color = hexOf(p.color) ?? '#ec8a00'
       const preset = PHOTO_FILTERS.find(([, , value]) => value === color)?.[0] ?? null
       const byColor = useColor ?? preset == null
       return (
@@ -249,7 +250,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
               }}
               testId="photo-adjustment-filter"
             />
-            <Swatch field="color" label={phrase('Color:').replace(/[:：]\s*$/, '')} value={color} disabled={!byColor} set={set} patch={(value) => ({ color: value })} />
+            <Swatch field="color" label={phrase('Color:').replace(/[:：]\s*$/, '')} value={color} disabled={!byColor} set={set} patch={(value) => ({ color: toEngine(value) })} />
           </Row>
           {field('density', phrase('Density'), 0, 100, 25, '%')}
           {check('preserveLuminosity', phrase('Preserve Luminosity'), flag(p.preserveLuminosity, true), (on) => ({ preserveLuminosity: on }))}
@@ -292,7 +293,11 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
     case 'threshold':
       return <div className="photo-props-fields">{field('level', phrase('Threshold Level'), 1, 255, 128)}</div>
     case 'gradientMap': {
-      const stops = (Array.isArray(p.stops) ? p.stops : []).filter((stop): stop is Stop => Array.isArray(stop) && typeof stop[0] === 'number' && typeof stop[1] === 'string')
+      // The engine's stops are [location, colour object]; the preview and the presets hold `#rrggbb`.
+      const stops = (Array.isArray(p.stops) ? p.stops : []).flatMap((stop): Stop[] => {
+        const color = Array.isArray(stop) && typeof stop[0] === 'number' ? hexOf(stop[1]) : null
+        return color ? [[stop[0] as number, color]] : []
+      })
       const reverse = flag(p.reverse, false)
       const presets = gradientPresets(foreground, background)
       return (
@@ -303,7 +308,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
             choices={[['custom', phrase('Custom')], ...presets.map(([label], index) => [String(index), phrase(label)] as const)]}
             onChange={(value) => {
               const chosen = presets[Number(value)]
-              if (chosen) set({ stops: chosen[1] }, 'preset', true)
+              if (chosen) set({ stops: chosen[1].map(([at, color]) => [at, toEngine(color)]) }, 'preset', true)
             }}
             testId="photo-adjustment-preset"
           />

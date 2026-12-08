@@ -3,6 +3,7 @@ import { TesseraIcons } from '@kition/sdk/editor'
 import { ContextMenu, IconButton, KitElement, MenuItem, MenuSeparator, PanelFooter, useKitEditor, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
 import { ListBox } from '@kition/tessera/ui'
 import type { PhotoInfo } from '../photo'
+import { toEngine } from '../engineColor'
 import type { PathData } from '../tools/canvas'
 
 const Circle = TesseraIcons.CircleIcon
@@ -186,7 +187,7 @@ export function PathsPanel({ info, foreground }: { info: PhotoInfo; foreground: 
         start={
           <>
             <KitElement id="control:paths.fill">
-              <IconButton icon={PaintBucket} label={label('Fill path with foreground color')} disabled={!canPaint || !rows.length} onClick={() => void run('path.fill', { name: chosen, color: foreground })} data-testid="photo-paths-fill" />
+              <IconButton icon={PaintBucket} label={label('Fill path with foreground color')} disabled={!canPaint || !rows.length} onClick={() => void run('path.fill', { name: chosen, color: toEngine(foreground) })} data-testid="photo-paths-fill" />
             </KitElement>
             <KitElement id="control:paths.stroke">
               <IconButton icon={Circle} label={label('Stroke path with brush')} disabled={!canPaint || !rows.length} onClick={() => void run('path.stroke', { name: chosen, tool: 'brush' })} data-testid="photo-paths-stroke" />

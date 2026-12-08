@@ -15,6 +15,7 @@ import { DEPTHS, MODES, QUICK_ACTIONS, boundsEdit, canvasResizeParams, kindLabel
 import { useDialogs } from '../dialogs/DialogHost'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
 import { cssGradient, fromEngine, toEngine } from '../gradient/gradient'
+import { hexOf, toEngine as toEngineColor } from '../engineColor'
 import { shownAngle, storedAngle } from '../angles'
 
 const AlignCenterHorizontal = TesseraIcons.AlignCenterHorizontalIcon
@@ -340,7 +341,8 @@ type ShapeInfo = {
  */
 function Paint({ paint, label, onChange, testId }: { paint: unknown; label: string; onChange: (color: string, final: boolean) => void; testId: string }) {
   const { phrase } = useKitEditor()
-  if (typeof paint === 'string') return <ColorSwatch label={label} value={paint} onChange={onChange} testId={testId} />
+  const color = hexOf(paint)
+  if (color) return <ColorSwatch label={label} value={color} onChange={onChange} testId={testId} />
   const kind = paint && typeof paint === 'object' ? ('gradient' in paint ? 'Gradient' : 'pattern' in paint ? 'Pattern' : null) : 'None'
   return (
     <span className="photo-props-paint" title={label} data-testid={testId} data-paint={kind ?? 'other'}>
@@ -364,9 +366,9 @@ function ShapeSections({ layer }: { layer: number }) {
       <Section id="appearance" title={phrase('Appearance')}>
         <Row>
           <span className="photo-props-label">{phrase('Fill')}</span>
-          <Paint paint={shape.fill} label={phrase('Set shape fill type')} onChange={(color, final) => edit({ fill: color }, 'fill', final)} testId="photo-props-shape-fill" />
+          <Paint paint={shape.fill} label={phrase('Set shape fill type')} onChange={(color, final) => edit({ fill: toEngineColor(color) }, 'fill', final)} testId="photo-props-shape-fill" />
           <span className="photo-props-label">{phrase('Stroke')}</span>
-          <Paint paint={stroke ? stroke.fill : null} label={phrase('Set shape stroke type')} onChange={(color, final) => edit({ stroke: { color, width: stroke?.width ?? 3 } }, 'stroke', final)} testId="photo-props-shape-stroke" />
+          <Paint paint={stroke ? stroke.fill : null} label={phrase('Set shape stroke type')} onChange={(color, final) => edit({ stroke: { color: toEngineColor(color), width: stroke?.width ?? 3 } }, 'stroke', final)} testId="photo-props-shape-stroke" />
         </Row>
         <Row>
           <NumberField

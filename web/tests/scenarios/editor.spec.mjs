@@ -158,8 +158,8 @@ function makeEditor(page) {
 }
 
 const layer = (name = 'Artwork') => ({ command: 'layer.new.layer', params: { name } })
-const fill = (color) => ({ command: 'edit.fill', params: { color } })
-const shape = { command: 'shape.add', params: { kind: 'rect', rect: [16, 16, 96, 64], fill: '#ff0000', name: 'Banner' } }
+const fill = (color) => ({ command: 'edit.fill', params: { color: { rgb: color } } })
+const shape = { command: 'shape.add', params: { kind: 'rect', rect: [16, 16, 96, 64], fill: { rgb: '#ff0000' }, name: 'Banner' } }
 
 test('UI01 / SC05: draw, undo, redo and save a brush stroke', async ({ editor: e }) => {
   await e.open('Scenario.psd', [layer('Ink')])
@@ -426,7 +426,7 @@ test('UI14: a brush stroke includes the final release position', async ({ editor
 })
 
 test('UI15: moving a layer uses the final release position', async ({ editor: e }) => {
-  await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rect', rect: [24, 24, 24, 24], fill: '#ff0000' } }])
+  await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rect', rect: [24, 24, 24, 24], fill: { rgb: '#ff0000' } } }])
   await e.kit.getByTestId('photo-tool-Move').click()
   await e.sparseDrag([32, 32], [64, 48])
   await e.color(36, 36, [255, 255, 255, 255])
@@ -443,8 +443,8 @@ test('UI15: moving a layer uses the final release position', async ({ editor: e 
 for (const linked of [false, true]) {
   test(`UI16: moving ${linked ? 'linked' : 'selected'} layers repaints every moved layer`, async ({ editor: e }) => {
     await e.open('Scenario.psd', [
-      { command: 'shape.add', params: { kind: 'rect', rect: [16, 16, 16, 16], fill: '#0000ff', name: 'Blue' } },
-      { command: 'shape.add', params: { kind: 'rect', rect: [80, 16, 16, 16], fill: '#ff0000', name: 'Red' } },
+      { command: 'shape.add', params: { kind: 'rect', rect: [16, 16, 16, 16], fill: { rgb: '#0000ff' }, name: 'Blue' } },
+      { command: 'shape.add', params: { kind: 'rect', rect: [80, 16, 16, 16], fill: { rgb: '#ff0000' }, name: 'Red' } },
     ])
     const doc = await e.state()
     const blue = doc.layers.find((item) => item.name === 'Blue').id
@@ -483,7 +483,7 @@ for (const grouped of [false, true]) {
     ])
     await e.kit.getByTestId('photo-tool-Brush').click()
     // Apply style after the tool exists; document styles must not be captured by a stale tool.
-    await e.run('layer.layerStyle.stroke', { size: 12, position: 'outside', color: '#0000ff', opacity: 100, blend: 'Normal' })
+    await e.run('layer.layerStyle.stroke', { size: 12, position: 'outside', color: { rgb: '#0000ff' }, opacity: 100, blend: 'Normal' })
     if (grouped) {
       const doc = await e.state()
       const ink = doc.layers.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.name === 'Styled ink')
@@ -1700,7 +1700,7 @@ for (const policy of ['hide', 'disable']) {
 for (const tool of ['Type', 'VerticalType']) {
   for (const gesture of ['pan', 'zoom']) {
     test(`UI31: ${tool} draft follows a wheel ${gesture} without changing its document anchor`, async ({ editor: e }) => {
-      await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rect', rect: [24, 50, 32, 58], fill: '#ff0000', name: 'Anchor marker' } }])
+      await e.open('Scenario.psd', [{ command: 'shape.add', params: { kind: 'rect', rect: [24, 50, 32, 58], fill: { rgb: '#ff0000' }, name: 'Anchor marker' } }])
       const before = await e.state()
       const surface = e.kit.getByTestId('kit-canvas-surface')
       // Observe the rendered document, independently of the input's positioning code.
@@ -2290,7 +2290,7 @@ for (const draft of ['crop', 'rasterize']) {
     }
     // A real file-stamp change reloads the engine in the existing iframe and App.
     // Opening through the picker replaces the whole iframe and would miss stale UI state.
-    const bytes = createFixture('Scenario.psd', [{ command: 'shape.add', params: { ...shape.params, fill: '#0000ff', name: 'Replacement' } }])
+    const bytes = createFixture('Scenario.psd', [{ command: 'shape.add', params: { ...shape.params, fill: { rgb: '#0000ff' }, name: 'Replacement' } }])
     await e.page.evaluate((bytes) => {
       const old = window.devHost.files.get('Scenario.psd')
       window.devHost.files.set('Scenario.psd', { bytes: new Uint8Array(bytes).buffer, version: old.version + 1 })
@@ -2416,7 +2416,7 @@ async function replaceExternal(e, commands, marker) {
 }
 
 test('UI54: external reload clears Clone Stamp source before a new stroke', async ({ editor: e }) => {
-  const patch = { command: 'paint.stroke', params: { points: [[32, 48, 1]], size: 24, hardness: 1, color: '#ff0000' } }
+  const patch = { command: 'paint.stroke', params: { points: [[32, 48, 1]], size: 24, hardness: 1, color: { rgb: '#ff0000' } } }
   await e.open('Scenario.psd', [layer('Original'), patch], 'en-US', 'classic')
   await e.kit.getByTestId('photo-tool-CloneStamp').click()
   await e.page.keyboard.down('Alt')
@@ -2521,8 +2521,8 @@ async function holdRedSample(e) {
 }
 
 const samplePatches = [layer('Colors'),
-  { command: 'paint.stroke', params: { points: [[32, 48, 1]], size: 24, hardness: 1, color: '#ff0000' } },
-  { command: 'paint.stroke', params: { points: [[96, 48, 1]], size: 24, hardness: 1, color: '#0000ff' } },
+  { command: 'paint.stroke', params: { points: [[32, 48, 1]], size: 24, hardness: 1, color: { rgb: '#ff0000' } } },
+  { command: 'paint.stroke', params: { points: [[96, 48, 1]], size: 24, hardness: 1, color: { rgb: '#0000ff' } } },
 ]
 
 for (const target of ['foreground', 'background']) {

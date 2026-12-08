@@ -125,7 +125,7 @@ test('fills, crop, eyedropper, notes, and type send their options', () => {
   assert.deepEqual(toolParams('Crop', withPatch({ deleteCropped: false })), { deleteCroppedPixels: false })
   assert.deepEqual(toolParams('Eyedropper', defaults), { size: 'point', sampleLayer: 'all' })
   assert.deepEqual(toolParams('Eyedropper', withPatch({ sampleSize: '5' })).size, 5)
-  assert.deepEqual(toolParams('Note', withPatch({ noteColor: '#ff0000' })), { color: '#ff0000' })
+  assert.deepEqual(toolParams('Note', withPatch({ noteColor: '#ff0000' })), { color: { rgb: '#FF0000' } })
   // Upstream's rule: font, style, size, and alignment (and the colour) only; the rest of new type's
   // style comes from Type › Save Default Type Styles.
   assert.deepEqual(toolParams('Type', withPatch({ fontSize: 24, textAlign: 'center' })), { font: 'Inter', fontStyle: 'Regular', size: 24, align: 'center', antialias: 'sharp' })
@@ -134,8 +134,8 @@ test('fills, crop, eyedropper, notes, and type send their options', () => {
 })
 
 test('shapes fill with the foreground and stroke with the background, as upstream', () => {
-  assert.deepEqual(shapeStyle(defaults, '#000000', '#ffffff'), { fill: '#000000', stroke: null })
-  assert.deepEqual(shapeStyle(withPatch({ shapeFill: false, strokeWidth: 3 }), '#000000', '#ffffff'), { fill: null, stroke: { width: 3, color: '#ffffff' } })
+  assert.deepEqual(shapeStyle(defaults, '#000000', '#ffffff'), { fill: { rgb: '#000000' }, stroke: null })
+  assert.deepEqual(shapeStyle(withPatch({ shapeFill: false, strokeWidth: 3 }), '#000000', '#ffffff'), { fill: null, stroke: { width: 3, color: { rgb: '#FFFFFF' } } })
 })
 
 test("selection modes: modifiers win over the bar's mode", () => {

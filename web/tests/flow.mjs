@@ -505,7 +505,7 @@ try {
       }
       input.dispatchEvent(new Event('change', { bubbles: true }))
     })
-  const recoloured = await until(async () => (await typeInfo(textLayer.id)).runs[0].style.color.c.slice(0, 3).join() === '0,0,1', 40)
+  const recoloured = await until(async () => (await typeInfo(textLayer.id)).runs[0].style.color?.rgb === '#0000FF', 40)
   await page.waitForTimeout(300)
   step('a drag through the text colour picker is one history step', recoloured && (await historyLength()) === coloursBefore + 1, `${coloursBefore} -> ${await historyLength()}`)
 
@@ -866,7 +866,7 @@ try {
   }
   const engineColors = async () => {
     const answer = (await runAgent('session.inspect', {})).completed[0].result
-    const hex = (rgba) => `#${rgba.slice(0, 3).map((value) => Math.round(value * 255).toString(16).padStart(2, '0')).join('')}`
+    const hex = (color) => (color?.rgb ? color.rgb.toLowerCase() : `#${(color?.rgbFloat ?? [0, 0, 0]).map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`)
     return { foreground: hex(answer.foreground), background: hex(answer.background) }
   }
   const railColor = (which) => kit.getByTestId(`photo-${which}`).inputValue()
@@ -1228,7 +1228,7 @@ try {
     step(`${name}: OK rasterizes, then paints, in two history states`, twoSteps && (await activeKind()) === 'Pixel' && (await count('photo-rasterize')) === 0, `${JSON.stringify(states)}, ${await activeKind()}`)
   }
   await asksToRasterize('Brush on a type layer', 'Brush', 'Type', () => createForPerson('text.add', { x: 40, y: 60, text: 'Raster' }))
-  await asksToRasterize('Paint Bucket on a shape layer', 'PaintBucket', 'Shape', () => createForPerson('shape.add', { kind: 'rect', rect: [20, 20, 120, 90], fill: '#ff0000' }))
+  await asksToRasterize('Paint Bucket on a shape layer', 'PaintBucket', 'Shape', () => createForPerson('shape.add', { kind: 'rect', rect: [20, 20, 120, 90], fill: { rgb: '#ff0000' } }))
 
   // UI configuration (Kit UI protocol section 9).
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))
@@ -1377,7 +1377,7 @@ try {
   await kitB.getByTestId('photo-foreground').waitFor()
   const engineForeground = async (which) => {
     const answer = (await which.evaluate(() => window.devHost.connection().ai.run([{ command: 'session.inspect', params: {} }], false))).completed[0].result
-    return `#${answer.foreground.slice(0, 3).map((value) => Math.round(value * 255).toString(16).padStart(2, '0')).join('')}`
+    return ((color) => (color?.rgb ? color.rgb.toLowerCase() : `#${(color?.rgbFloat ?? [0, 0, 0]).map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`))(answer.foreground)
   }
   await kit.getByTestId('photo-foreground').fill('#aa0000')
   const followed = await until(async () => (await kitB.getByTestId('photo-foreground').inputValue()) === '#aa0000' && (await engineForeground(pageB)) === '#aa0000', 60)

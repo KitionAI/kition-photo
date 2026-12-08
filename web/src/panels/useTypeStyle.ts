@@ -4,6 +4,7 @@ import type { ToolOptions } from '../tools/options'
 import { styleForFamily, useTypeLayer } from '../options/typeLayer'
 import { TOOL_FIELDS, shownSize, typeEdit, typeValuesOf, type ToolField, type TypeEdit, type TypeLayer, type TypeValues } from '../options/typeStyle'
 import { useGestures } from './gesture'
+import { toEngine } from '../engineColor'
 import { useTypeEditingTarget } from '../type/context'
 import { ensureFamily, type FontEngine } from '../fonts/served'
 
@@ -105,7 +106,7 @@ export function useTypeStyle(target: TypeTarget) {
 
   /** The text colour: the layer's, or the foreground for new type (upstream's Type bar swatch). */
   const setColor = (color: string, final: boolean) => {
-    if (layer) runOnLayer('text.setStyle', { color }, gestures.key('color', final))
+    if (layer) runOnLayer('text.setStyle', { color: toEngine(color) }, gestures.key('color', final))
     else target.setForeground(color)
   }
 

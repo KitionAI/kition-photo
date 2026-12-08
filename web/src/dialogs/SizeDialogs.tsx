@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useKitEditor, type KitCommand } from '@kition/sdk/editor'
 import type { PhotoInfo } from '../photo'
+import { toEngine } from '../engineColor'
 import { DialogFrame } from './DialogFrame'
 import { CheckRow, ChoiceRow, ColorRow, NumberRow } from './controls'
 import { dialogTitle } from './labels'
@@ -127,7 +128,7 @@ export function CanvasSizeDialog({ command, info, onClose }: Props) {
   const newWidth = side(relative ? info.width + width : width)
   const newHeight = side(relative ? info.height + height : height)
   const valid = newWidth !== null && newHeight !== null
-  const params = valid ? { width: newWidth, height: newHeight, anchor, extensionColor: extension === 'color' ? color : extension } : {}
+  const params = valid ? { width: newWidth, height: newHeight, anchor, extensionColor: extension === 'color' ? toEngine(color) : extension } : {}
   const unitLabel = (value: LengthUnit) => t(`dialog.unit.${value}`)
   return (
     <DialogFrame command={command.id} title={dialogTitle(words, command.title)} params={params} previewing={false} okDisabled={!valid} unchanged={newWidth === info.width && newHeight === info.height} onClose={() => onClose()}>

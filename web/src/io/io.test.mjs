@@ -20,7 +20,7 @@ test('scale sizing uses the scale and omits pixel dimensions', () => {
 })
 
 test('JPEG takes a quality and a background colour; WebP a quality unless lossless; the selected layer is its ids', () => {
-  assert.deepEqual(previewParams({ format: 'jpg', quality: 62, background: '#102030' }, 'image', null), { format: 'jpg', quality: 62, background: '#102030' })
+  assert.deepEqual(previewParams({ format: 'jpg', quality: 62, background: '#102030' }, 'image', null), { format: 'jpg', quality: 62, background: { rgb: '#102030' } })
   assert.deepEqual(previewParams({ format: 'jpg', background: 'transparent' }, 'image', null), { format: 'jpg' })
   assert.deepEqual(previewParams({ format: 'webp', lossless: true, quality: 50 }, 'image', null), { format: 'webp', lossless: true })
   assert.deepEqual(previewParams({ format: 'webp', quality: 50 }, 'image', null), { format: 'webp', quality: 50 })

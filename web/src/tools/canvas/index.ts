@@ -1,6 +1,7 @@
 import { HAND_TOOL, type KitTool } from '@kition/sdk/editor'
 import { toolFor, type PhotoToolId } from '../catalog'
 import { toolParams } from '../options'
+import { toEngine } from '../../engineColor'
 import type { PhotoToolEnv } from './common'
 import { brushTool, clickFill, gradientTool, quickSelectionTool, withAltPick } from './paint'
 import { magicWandTool, marqueeTool, objectSelectionTool, singleLineMarqueeTool } from './select'
@@ -58,7 +59,7 @@ const FACTORIES: Record<PhotoToolId, Factory> = {
   BackgroundEraser: brush('BackgroundEraser'),
   MagicEraser: (env) => clickFill('MagicEraser', 'paint.magicEraser', () => toolParams('MagicEraser', env.options), env),
   Gradient: (env) => withAltPick('Gradient', gradientTool(env), env),
-  PaintBucket: (env) => withAltPick('PaintBucket', clickFill('PaintBucket', 'paint.bucket', () => ({ ...toolParams('PaintBucket', env.options), color: env.foreground }), env), env),
+  PaintBucket: (env) => withAltPick('PaintBucket', clickFill('PaintBucket', 'paint.bucket', () => ({ ...toolParams('PaintBucket', env.options), color: toEngine(env.foreground) }), env), env),
   Blur: brush('Blur'),
   Sharpen: brush('Sharpen'),
   Smudge: brush('Smudge'),

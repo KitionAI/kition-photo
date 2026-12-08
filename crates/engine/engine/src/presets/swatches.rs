@@ -23,9 +23,11 @@ use serde_json::{Value, json};
 use super::{Group, Named};
 use crate::Session;
 
-/// A swatch colour in its own model.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "model", content = "values", rename_all = "camelCase")]
+/// A swatch colour in its own model, as the swatch files keep it. It is stored, taken and read as
+/// the shared `kdm.Color` ([`SwatchColor::to_kdm`], [`SwatchColor::from_kdm`]): RGB as `rgb` (or
+/// `rgbFloat` off the 8-bit grid), CMYK as `cmyk`, Lab as `lab`, gray as `gray` (its level, 0 black to
+/// 1 white). HSB is an `.aco` spelling of an RGB colour: it is stored and read as that RGB colour.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SwatchColor {
     /// Red, green, blue 0..1 in the RGB working space.
     Rgb([f32; 3]),
@@ -74,11 +76,52 @@ impl SwatchKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "StoredSwatch", into = "StoredSwatch")]
 pub struct Swatch {
     pub name: String,
     pub color: SwatchColor,
-    #[serde(default, skip_serializing_if = "SwatchKind::is_process")]
     pub kind: SwatchKind,
+}
+
+/// A colour-book entry of an `.aco` file, kept verbatim: its colour space and four values.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BookEntry {
+    pub space: u16,
+    pub values: [u16; 4],
+}
+
+/// A swatch as it is stored and read: `{name, color, kind?, book?}`, `color` a `kdm.Color` (a
+/// colour-book entry's is the mid gray the panel shows, and `book` keeps the entry).
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredSwatch {
+    name: String,
+    color: Value,
+    #[serde(default, skip_serializing_if = "SwatchKind::is_process")]
+    kind: SwatchKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    book: Option<BookEntry>,
+}
+
+impl From<Swatch> for StoredSwatch {
+    fn from(sw: Swatch) -> Self {
+        let book = match sw.color {
+            SwatchColor::Book { space, values } => Some(BookEntry { space, values }),
+            _ => None,
+        };
+        StoredSwatch { name: sw.name, color: sw.color.to_kdm(), kind: sw.kind, book }
+    }
+}
+
+impl TryFrom<StoredSwatch> for Swatch {
+    type Error = String;
+    fn try_from(st: StoredSwatch) -> Result<Self, String> {
+        let color = match st.book {
+            Some(BookEntry { space, values }) => SwatchColor::Book { space, values },
+            None => SwatchColor::from_kdm(&st.color)?,
+        };
+        Ok(Swatch { name: st.name, color, kind: st.kind })
+    }
 }
 
 impl Swatch {
@@ -135,68 +178,47 @@ impl SwatchColor {
         }
     }
 
-    /// Components in the units the Color Picker shows: RGB 0..255, HSB degrees and percent,
-    /// CMYK and gray ink percent, Lab as is.
-    pub fn display_values(&self) -> Vec<f64> {
-        let r = |v: f32, k: f64| (f64::from(finite(v)) * k * 1000.0).round() / 1000.0;
+    /// The swatch's colour as the shared `kdm.Color` (exact: a value read goes back unchanged). A
+    /// colour-book entry, which has no colour of its own here, is mid gray.
+    pub fn to_kdm(&self) -> Value {
+        let short = kition_photo_color::short;
+        let rgb = |v: [f32; 3]| serde_json::to_value(kition_photo_color::Color::rgb(v[0], v[1], v[2])).unwrap_or(Value::Null);
         match *self {
-            SwatchColor::Rgb(c) => c.iter().map(|v| r(*v, 255.0)).collect(),
-            SwatchColor::Hsb([h, s, b]) => vec![r(h, 1.0), r(s, 100.0), r(b, 100.0)],
-            SwatchColor::Cmyk(c) => c.iter().map(|v| r(*v, 100.0)).collect(),
-            SwatchColor::Lab(c) => c.iter().map(|v| r(*v, 1.0)).collect(),
-            SwatchColor::Gray(k) => vec![r(k, 100.0)],
-            SwatchColor::Book { space, values } => std::iter::once(f64::from(space)).chain(values.iter().map(|v| f64::from(*v))).collect(),
+            SwatchColor::Rgb(v) => rgb(v),
+            SwatchColor::Hsb(v) => rgb(hsb_to_rgb(v)),
+            SwatchColor::Cmyk(v) => json!({"cmyk": v.map(short)}),
+            SwatchColor::Lab(v) => json!({"lab": v.map(short)}),
+            SwatchColor::Gray(k) => json!({"gray": 1.0 - f64::from(finite(k))}),
+            SwatchColor::Book { .. } => rgb([0.5; 3]),
         }
     }
 
-    /// Parse a command's colour: `"#rrggbb"` (RGB working space), or
-    /// `{"model":"rgb|hsb|cmyk|lab|gray","values":[…]}` in [`display_values`](Self::display_values) units.
-    pub fn from_param(v: &Value) -> Result<SwatchColor, String> {
-        if let Some(s) = v.as_str() {
-            let h = s.trim().trim_start_matches('#');
-            if h.len() != 6 || !h.chars().all(|c| c.is_ascii_hexdigit()) {
-                return Err(format!("bad colour `{s}` (\"#rrggbb\" or {{\"model\",\"values\"}})"));
-            }
-            let b = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).map_or(0.0, |x| f32::from(x) / 255.0);
-            return Ok(SwatchColor::Rgb([b(0), b(2), b(4)]));
+    /// The swatch colour a `kdm.Color` names: `rgb`, `rgbFloat`, `gray`, `cmyk` or `lab`, opaque.
+    pub fn from_kdm(v: &Value) -> Result<SwatchColor, String> {
+        let how = r##"a swatch colour is a colour object such as {"rgb": "#RRGGBB"}, {"cmyk": [c, m, y, k]}, {"lab": [l, a, b]} or {"gray": level}"##;
+        let c: kition_photo_color::Color = serde_json::from_value(v.clone()).map_err(|e| format!("`color`: {e}; {how}"))?;
+        if c.alpha < 1.0 {
+            return Err(format!("`color`: a swatch is opaque, so its colour has no `alpha`; got {v}"));
         }
-        let model = v.get("model").and_then(Value::as_str).ok_or("a colour needs `model` (rgb|hsb|cmyk|lab|gray) and `values`")?;
-        let vals: Vec<f32> = v
-            .get("values")
-            .and_then(Value::as_array)
-            .ok_or("a colour needs `values`")?
-            .iter()
-            .map(|x| x.as_f64().filter(|f| f.is_finite()).map(|f| f as f32).ok_or("colour values must be finite numbers"))
-            .collect::<Result<_, _>>()?;
-        let need = |n: usize| if vals.len() == n { Ok(()) } else { Err(format!("a {model} colour has {n} values, got {}", vals.len())) };
-        let pct = |v: f32| (v / 100.0).clamp(0.0, 1.0);
-        Ok(match model {
-            "rgb" => {
-                need(3)?;
-                SwatchColor::Rgb([0, 1, 2].map(|i| (vals[i] / 255.0).clamp(0.0, 1.0)))
-            }
-            "hsb" => {
-                need(3)?;
-                SwatchColor::Hsb([vals[0].rem_euclid(360.0), pct(vals[1]), pct(vals[2])])
-            }
-            "cmyk" => {
-                need(4)?;
-                SwatchColor::Cmyk([0, 1, 2, 3].map(|i| pct(vals[i])))
-            }
-            "lab" => {
-                need(3)?;
-                SwatchColor::Lab([vals[0].clamp(0.0, 100.0), vals[1].clamp(-128.0, 127.0), vals[2].clamp(-128.0, 127.0)])
-            }
-            "gray" => {
-                need(1)?;
-                SwatchColor::Gray(pct(vals[0]))
-            }
-            m => return Err(format!("unknown colour model `{m}` (rgb|hsb|cmyk|lab|gray)")),
+        #[allow(clippy::cast_possible_truncation)]
+        let floats =
+            |key: &str| -> Vec<f32> { v[key].as_array().map(|a| a.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect()).unwrap_or_default() };
+        let three = |f: Vec<f32>| [0, 1, 2].map(|i| f.get(i).copied().unwrap_or(0.0));
+        Ok(if v.get("rgb").is_some() {
+            SwatchColor::Rgb([c.c[0], c.c[1], c.c[2]])
+        } else if v.get("rgbFloat").is_some() {
+            SwatchColor::Rgb(three(floats("rgbFloat")))
+        } else if let Some(level) = v.get("gray").and_then(Value::as_f64) {
+            #[allow(clippy::cast_possible_truncation)]
+            SwatchColor::Gray((1.0 - level) as f32)
+        } else if v.get("cmyk").is_some() {
+            let f = floats("cmyk");
+            SwatchColor::Cmyk([0, 1, 2, 3].map(|i| f.get(i).copied().unwrap_or(0.0)))
+        } else if v.get("lab").is_some() {
+            SwatchColor::Lab(three(floats("lab")))
+        } else {
+            return Err(format!("`color`: {how}; got {v}"));
         })
-    }
-
-    pub fn to_json(&self) -> Value {
-        json!({"model": self.model(), "values": self.display_values()})
     }
 }
 
@@ -271,12 +293,6 @@ impl SwatchConv {
             SwatchColor::Book { .. } => [0.5; 3],
         }
     }
-}
-
-/// `#rrggbb` of RGB components.
-pub fn hex(c: [f32; 3]) -> String {
-    let q = |v: f32| (unit(v) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", q(c[0]), q(c[1]), q(c[2]))
 }
 
 // ------------------------------------------------------------------ defaults

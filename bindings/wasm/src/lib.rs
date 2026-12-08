@@ -696,7 +696,7 @@ impl KitDocument for PhotoDocument {
             title: "Export…".to_owned(),
             menu: Some(vec!["File".to_owned()]),
             params: Some(
-                r##"{"format": "png|jpg|tiff|webp", "path": str? (absent: the bytes in the answer), "ids": [layer id]? (one layer alone, trimmed to its pixels), "scale": number? (1 is the image's size), "width": px?, "height": px? (one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|"#rrggbb"? (jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
+                r##"{"format": "png|jpg|tiff|webp", "path": str? (absent: the bytes in the answer), "ids": [layer id]? (one layer alone, trimmed to its pixels), "scale": number? (1 is the image's size), "width": px?, "height": px? (one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|colour object? (jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
                     .to_owned(),
             ),
             schema: serde_json::from_str(EXPORT_SCHEMA).ok(),

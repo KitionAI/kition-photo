@@ -1,5 +1,6 @@
 import { KitEngine } from '@kition/sdk/editor'
 import { engineManifest } from '../engine'
+import { toEngine } from '../engineColor'
 import { THUMB_HEIGHT, THUMB_WIDTH, thumbnailSize, thumbnailStroke, type BrushPreset } from './brushes'
 
 /**
@@ -30,7 +31,7 @@ async function paint(presets: readonly BrushPreset[]): Promise<Map<string, strin
     const drawn: string[] = []
     for (const [row, preset] of presets.entries()) {
       try {
-        await engine.execute('paint.stroke', { preset: preset.name, size: thumbnailSize(preset), color: '#000000', opacity: 1, flow: 1, points: thumbnailStroke(row), seed: 7 })
+        await engine.execute('paint.stroke', { preset: preset.name, size: thumbnailSize(preset), color: toEngine('#000000'), opacity: 1, flow: 1, points: thumbnailStroke(row), seed: 7 })
         drawn.push(preset.name)
       } catch {
         drawn.push('')

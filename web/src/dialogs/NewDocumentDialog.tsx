@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { KitEngine, PreviewDialog, toast, useKitEditor } from '@kition/sdk/editor'
 import { engineManifest } from '../engine'
+import { toEngine } from '../engineColor'
 import { ChoiceRow, NumberRow, TextRow } from './controls'
 import { DIALOG_BUTTONS, DIALOG_TEST_ID, useDialogPlace } from './DialogFrame'
 import { DOCUMENT_PRESETS, DOCUMENT_UNITS, fromPixels, roundIn, side, toPixels, unitDecimals, type LengthUnit } from './sizes'
@@ -57,7 +58,7 @@ export function NewDocumentDialog({ colors, onClose }: { colors: { foreground: s
     try {
       if (resolution !== 72) await engine.execute('image.imageSize', { resolution, resample: 'none' })
       if (background === 'black') await engine.execute('edit.fill', { contents: 'black' })
-      else if (background === 'background') await engine.execute('edit.fill', { contents: 'color', color: colors.background })
+      else if (background === 'background') await engine.execute('edit.fill', { contents: 'color', color: toEngine(colors.background) })
       else if (background === 'transparent') {
         await engine.execute('layer.new.layerFromBackground', {})
         await engine.execute('edit.selectAll', {})

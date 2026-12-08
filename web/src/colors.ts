@@ -7,7 +7,8 @@ type Query = <R>(id: string, params?: Record<string, unknown>) => Promise<R | nu
 
 export type ColorTarget = 'foreground' | 'background'
 export type PhotoColors = { foreground: string; background: string }
-export type Swatch = { name: string; hex: string }
+/** A swatch as `swatch.list` reads it: its colour the engine's colour object, in the swatch's own model. */
+export type Swatch = { name: string; color: unknown; kind?: string }
 export type SwatchList = { groups: { name: string; swatches: Swatch[] }[] }
 
 /** Upstream's defaults (`tool.defaultColors`): black on white. */
@@ -181,7 +182,7 @@ export function usePhotoColors(doc: unknown, revision: number, query: Query, say
       /** A swatch (its index across every group) becomes the foreground or the background. */
       pickSwatch: (index: number, target: ColorTarget) => command('swatch.use', { index, target }),
       /** Adds `color` as a new swatch (the name is generated). */
-      addSwatch: (color: string) => editLibrary('swatch.add', { color }),
+      addSwatch: (color: string) => editLibrary('swatch.add', { color: toEngine(color) }),
       /** Deletes the swatch at `index` across every group. */
       deleteSwatch: (index: number) => editLibrary('swatch.delete', { index }),
     }),

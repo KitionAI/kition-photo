@@ -307,14 +307,8 @@ impl PhotoDocument {
     pub(crate) fn take_editor_state(&self) -> Value {
         let Some(state) = Snapshot::take(&self.session) else { return Value::Null };
         let number = state.fingerprint();
-        let hex = |c: [f32; 4]| {
-            format!(
-                "#{:02x}{:02x}{:02x}",
-                (c[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-                (c[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-                (c[2].clamp(0.0, 1.0) * 255.0).round() as u8
-            )
-        };
+        // The colours as the colour objects `tool.setColors` takes.
+        let hex = |c: [f32; 4]| serde_json::to_value(kition_photo_engine::doc::Color::rgba(c[0], c[1], c[2], c[3])).unwrap_or(Value::Null);
         let answer = json!({
             "snapshot": number,
             "active": state.active_layer.map(|id| id.0),

@@ -1,5 +1,6 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
 import type { ExportField, ExportValue } from '@kition/tessera/ui'
+import { toEngine } from '../engineColor.ts'
 
 /**
  * What Photo's export dialog sends and shows (`exportOptions.tsx`): pure, so `node --test` checks it.
@@ -34,7 +35,8 @@ export function previewParams(value: ExportValue, scope: string | undefined, lay
     if (name === 'quality' && !(value.format === 'jpg' || (value.format === 'webp' && !lossless))) continue
     if (name === 'lossless' && value.format !== 'webp') continue
     if (name === 'background' && value.format === 'jpg' && field === 'transparent') continue
-    params[name] = field
+    // The dialog's colour field holds `#rrggbb`; the engine takes the colour object.
+    params[name] = name === 'background' && typeof field === 'string' && field.startsWith('#') ? toEngine(field) : field
   }
   return params
 }

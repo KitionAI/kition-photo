@@ -4,6 +4,7 @@ import { selectionModeFor, toolParams } from '../options'
 import { NO_REPAINT, accentTint, clipToDocument, dashed, strokeArea, tracePolyline, type KitGesture, type PhotoToolEnv } from './common'
 import { lockAxis } from './geometry'
 import { picksColour } from '../altPicks'
+import { toEngine } from '../../engineColor'
 import type { LivePreview } from './live'
 import { LIVE_COMMANDS } from './stroke'
 
@@ -18,7 +19,7 @@ const SOURCED = new Set(['CloneStamp', 'Healing'])
 
 /** What a tool adds to its stroke besides the brush options, or null when the press is not a stroke (Alt-click sets a source). */
 function strokeExtras(id: string, env: PhotoToolEnv, start: KitPointer): Record<string, unknown> | null {
-  if (COLOURED.has(id)) return { color: env.foreground }
+  if (COLOURED.has(id)) return { color: toEngine(env.foreground) }
   // The Eraser takes no colour: on a locked layer it paints the background colour, the engine's.
   if (id === 'Eraser') return { erase: true }
   if (!SOURCED.has(id)) return {}

@@ -19,6 +19,7 @@
 
 use std::collections::BTreeMap;
 
+use kition_photo_color::Color;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -195,7 +196,7 @@ pub struct Interface {
     pub theme: Theme,
     /// Pasteboard colour in standard screen mode (`canvasCustomColor` when "custom").
     pub canvas_color: CanvasColor,
-    pub canvas_custom_color: String,
+    pub canvas_custom_color: Color,
     /// Document border in standard screen mode.
     pub canvas_border: CanvasBorder,
     pub show_channels_in_color: bool,
@@ -213,7 +214,7 @@ impl Default for Interface {
         Self {
             theme: Theme::ProMedium,
             canvas_color: CanvasColor::Default,
-            canvas_custom_color: "#282828".into(),
+            canvas_custom_color: hex_color("#282828"),
             canvas_border: CanvasBorder::DropShadow,
             show_channels_in_color: false,
             dynamic_color_sliders: true,
@@ -417,7 +418,7 @@ pub struct Cursors {
     pub show_only_crosshair_while_painting: bool,
     pub other: OtherCursor,
     /// Brush preview (HUD) colour.
-    pub brush_preview_color: String,
+    pub brush_preview_color: Color,
 }
 
 impl Default for Cursors {
@@ -427,7 +428,7 @@ impl Default for Cursors {
             show_crosshair_in_brush_tip: false,
             show_only_crosshair_while_painting: false,
             other: OtherCursor::Standard,
-            brush_preview_color: "#ff0000".into(),
+            brush_preview_color: hex_color("#ff0000"),
         }
     }
 }
@@ -438,9 +439,9 @@ pub struct TransparencyAndGamut {
     pub grid_size: CheckerSize,
     pub grid_colors: CheckerColors,
     /// Checkerboard colours used when `gridColors` is "custom".
-    pub custom_light: String,
-    pub custom_dark: String,
-    pub gamut_warning_color: String,
+    pub custom_light: Color,
+    pub custom_dark: Color,
+    pub gamut_warning_color: Color,
     /// Gamut warning opacity, percent.
     pub gamut_warning_opacity: u32,
 }
@@ -450,9 +451,9 @@ impl Default for TransparencyAndGamut {
         Self {
             grid_size: CheckerSize::Medium,
             grid_colors: CheckerColors::Light,
-            custom_light: "#ffffff".into(),
-            custom_dark: "#cccccc".into(),
-            gamut_warning_color: "#808080".into(),
+            custom_light: hex_color("#ffffff"),
+            custom_dark: hex_color("#cccccc"),
+            gamut_warning_color: hex_color("#808080"),
             gamut_warning_opacity: 100,
         }
     }
@@ -479,7 +480,7 @@ impl TransparencyAndGamut {
             CheckerColors::Green => [[255, 255, 255], [204, 255, 204]],
             CheckerColors::Blue => [[255, 255, 255], [204, 229, 255]],
             CheckerColors::Purple => [[255, 255, 255], [229, 204, 255]],
-            CheckerColors::Custom => [parse_hex(&self.custom_light).unwrap_or([255; 3]), parse_hex(&self.custom_dark).unwrap_or([204; 3])],
+            CheckerColors::Custom => [bytes(&self.custom_light), bytes(&self.custom_dark)],
         }
     }
 }
@@ -521,31 +522,31 @@ impl UnitsAndRulers {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct GuidesGridAndSlices {
-    pub guide_color: String,
+    pub guide_color: Color,
     pub guide_style: LineStyle,
-    pub smart_guide_color: String,
-    pub grid_color: String,
+    pub smart_guide_color: Color,
+    pub grid_color: Color,
     pub grid_style: LineStyle,
     /// Major gridline spacing in `gridUnit`.
     pub gridline_every: f64,
     pub grid_unit: Unit,
     pub subdivisions: u32,
-    pub slice_color: String,
+    pub slice_color: Color,
     pub show_slice_numbers: bool,
 }
 
 impl Default for GuidesGridAndSlices {
     fn default() -> Self {
         Self {
-            guide_color: "#4affff".into(),
+            guide_color: hex_color("#4affff"),
             guide_style: LineStyle::Lines,
-            smart_guide_color: "#ff00ff".into(),
-            grid_color: "#8c8c8c".into(),
+            smart_guide_color: hex_color("#ff00ff"),
+            grid_color: hex_color("#8c8c8c"),
             grid_style: LineStyle::Lines,
             gridline_every: 1.0,
             grid_unit: Unit::Inches,
             subdivisions: 4,
-            slice_color: "#38b5ff".into(),
+            slice_color: hex_color("#38b5ff"),
             show_slice_numbers: true,
         }
     }
@@ -918,7 +919,19 @@ pub fn range(path: &str) -> Option<(f64, f64)> {
     })
 }
 
-/// Is this preference a `#rrggbb` colour?
+/// The opaque RGB colour `#rrggbb` names (black when it names none), for the defaults.
+fn hex_color(s: &str) -> Color {
+    let [r, g, b] = parse_hex(s).unwrap_or([0; 3]);
+    Color::rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0)
+}
+
+/// A colour preference as sRGB bytes.
+fn bytes(c: &Color) -> [u8; 3] {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    c.to_rgb().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// Is this preference a colour (stored, taken and read as the shared `kdm.Color` object)?
 pub fn is_color(path: &str) -> bool {
     if choices(path).is_some() || path.starts_with("shortcuts.") || path.starts_with("menus.") {
         return false;
@@ -938,6 +951,7 @@ pub fn is_color(path: &str) -> bool {
     )
 }
 
+/// The bytes of a `#rrggbb` string.
 pub fn parse_hex(s: &str) -> Option<[u8; 3]> {
     let s = s.trim().trim_start_matches('#');
     if s.len() != 6 {
@@ -1011,8 +1025,8 @@ fn check_value(path: &str, v: &Value) -> std::result::Result<(), String> {
             return Err(format!("`{path}` must be within {lo}..{hi} (got {x})"));
         }
     }
-    if is_color(path) && v.as_str().and_then(parse_hex).is_none() {
-        return Err(format!("`{path}` must be a #rrggbb colour"));
+    if is_color(path) && serde_json::from_value::<Color>(v.clone()).is_err() {
+        return Err(format!(r##"`{path}` takes a colour object such as {{"rgb": "#RRGGBB"}}; got {v}"##));
     }
     if let Some(sc) = path.strip_prefix("shortcuts.") {
         let s = v.as_str().ok_or_else(|| format!("shortcut for `{sc}` must be a string"))?;

@@ -11,7 +11,7 @@ fn defaults_match_expected_values() {
     let p = Preferences::default();
     assert_eq!(p.performance.history_states, 50);
     assert_eq!(p.guides_grid_and_slices.subdivisions, 4);
-    assert_eq!(p.guides_grid_and_slices.guide_color, "#4affff");
+    assert_eq!(serde_json::to_value(p.guides_grid_and_slices.guide_color).unwrap(), json!({"rgb": "#4AFFFF"}));
     assert_eq!(p.transparency_and_gamut.colors(), [[255, 255, 255], [204, 204, 204]]);
     assert_eq!(p.transparency_and_gamut.square(), Some(8.0));
     assert_eq!(p.cursors.painting, PaintingCursor::NormalTip);
@@ -160,12 +160,15 @@ fn set_validates_and_is_all_or_nothing() {
 #[test]
 fn whole_section_set_merges_keys() {
     let mut s = session();
-    s.execute("prefs.set", json!({"path": "transparencyAndGamut", "value": {"gridSize": "large", "gridColors": "custom", "customDark": "#336699"}}))
-        .unwrap();
+    s.execute(
+        "prefs.set",
+        json!({"path": "transparencyAndGamut", "value": {"gridSize": "large", "gridColors": "custom", "customDark": {"rgb": "#336699"}}}),
+    )
+    .unwrap();
     let t = &s.prefs().transparency_and_gamut;
     assert_eq!(t.square(), Some(16.0));
     assert_eq!(t.colors()[1], [0x33, 0x66, 0x99]);
-    assert_eq!(t.gamut_warning_color, "#808080", "untouched keys keep their values");
+    assert_eq!(serde_json::to_value(t.gamut_warning_color).unwrap(), json!({"rgb": "#808080"}), "untouched keys keep their values");
 }
 
 #[test]
@@ -316,7 +319,7 @@ fn choice_and_range_tables_cover_enum_fields() {
                 assert!(x >= lo && x <= hi, "{path} default {x} outside {lo}..{hi}");
             }
             if is_color(&path) {
-                assert!(parse_hex(v.as_str().unwrap()).is_some(), "{path}");
+                assert!(serde_json::from_value::<kition_photo_color::Color>(v.clone()).is_ok(), "{path}");
             }
         }
     }

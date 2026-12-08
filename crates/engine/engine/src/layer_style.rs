@@ -474,7 +474,6 @@ pub fn kind_of(e: &Effect) -> &'static str {
 fn same_kind(a: &Effect, b: &Effect) -> bool {
     std::mem::discriminant(a) == std::mem::discriminant(b)
 }
-/// A colour as `#rrggbb` (in RGB, whatever the document's mode).
 /// A colour as the readout gives it: the `kdm.Color` the parameter takes back.
 fn hex_of(c: &Color) -> Value {
     crate::color_arg::json(c)

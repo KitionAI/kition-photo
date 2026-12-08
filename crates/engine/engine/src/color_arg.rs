@@ -85,11 +85,8 @@ fn holds_colour(key: &str) -> bool {
 /// Refuses a call whose parameters write a colour as a `"#rrggbb"` string where a colour goes, or
 /// as an `[r, g, b]` array under a colour's name, anywhere in them: every colour parameter takes only the
 /// `kdm.Color` object. The error names the parameter's path, what it got and how to write it.
-/// Preferences (`prefs.*`) keep their own stored strings.
+/// Preferences (`prefs.*`) take their colours the same way.
 pub(crate) fn refuse_old_spellings(cmd: &str, params: &Value) -> Result<()> {
-    if cmd.starts_with("prefs.") {
-        return Ok(());
-    }
     fn walk(cmd: &str, path: &str, key: &str, v: &Value) -> Result<()> {
         match v {
             Value::String(s) if is_hex(s) && holds_colour(key) => Err(refuse(cmd, path, v)),

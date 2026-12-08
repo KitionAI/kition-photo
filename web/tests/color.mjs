@@ -48,7 +48,7 @@ try {
   const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
   const details = async () => (await inspect()).details
   const agent = async (command, params = {}) => (await page.evaluate(async ([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])).completed[0]?.result
-  const hex = (rgba) => `#${rgba.slice(0, 3).map((value) => Math.round(value * 255).toString(16).padStart(2, '0')).join('')}`
+  const hex = (color) => (color?.rgb ? color.rgb.toLowerCase() : `#${(color?.rgbFloat ?? [0, 0, 0]).map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`)
   const engineForeground = async () => hex((await agent('session.inspect')).foreground)
   const sample = async (x, y) => (await agent('file.sampleColor', { x, y, size: 'point', sampleLayer: 'all' })).slice(0, 3).map((value) => Math.round(value * 255))
   const near = (a, b, tolerance = 12) => a.every((value, index) => Math.abs(value - b[index]) <= tolerance)
@@ -264,7 +264,7 @@ try {
   await until(async () => (await count('photo-gradient-editor')) === 0)
   const current = await until(async () => {
     const list = await agent('gradient.presets.list')
-    return list.current.stops.length === 3 && list.current.stops.some(([location, colour]) => Math.abs(location - 0.5) < 0.02 && colour === '#ff0000')
+    return list.current.stops.length === 3 && list.current.stops.some(([location, colour]) => Math.abs(location - 0.5) < 0.02 && colour?.rgb?.toLowerCase() === '#ff0000')
   }, 30)
   step('the gradient editor adds a stop, colours it, and OK makes it the current gradient', added && current, JSON.stringify((await agent('gradient.presets.list')).current.stops))
   {

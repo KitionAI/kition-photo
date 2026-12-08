@@ -182,7 +182,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const at = (args[1]?.anchor as { point?: { x?: number; y?: number } } | undefined)?.point
     if (args[0] === 'comment.add' && note && at?.x === note.x && at?.y === note.y) {
       noteThread.current = null
-      args[1] = { ...args[1], color: note.color }
+      args[1] = { ...args[1], color: toEngine(note.color) }
     }
     const [id, params] = args
     // A dialog shows its own progress (its preview), and History's own steps are not ones to cancel.

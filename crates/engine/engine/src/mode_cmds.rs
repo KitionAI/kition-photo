@@ -374,7 +374,7 @@ fn default_inks(n: usize) -> Vec<DuotoneInk> {
 }
 
 fn parse_inks(cmd: &str, v: &Value, n: usize) -> Result<Vec<DuotoneInk>> {
-    let a = v.as_array().ok_or_else(|| bad(cmd, "inks: [{\"name\",\"color\":\"#rrggbb\",\"curve\":[[in,out],…] (0..100)}, …]"))?;
+    let a = v.as_array().ok_or_else(|| bad(cmd, "inks: [{\"name\",\"color\":{\"rgb\":\"#RRGGBB\"},\"curve\":[[in,out],…] (0..100)}, …]"))?;
     let defaults = default_inks(n.max(a.len()).min(4));
     let mut out = Vec::new();
     for (i, ink) in a.iter().take(4).enumerate() {
