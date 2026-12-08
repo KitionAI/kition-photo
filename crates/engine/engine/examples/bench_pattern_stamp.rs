@@ -22,9 +22,9 @@ fn main() {
     let stroke = json!({
         "points": [[100, 2000], [5900, 2000]],
         "size": 200,
-        "hardness": 0.01,
+        "hardness": 1,
         "pattern": "Checkerboard",
-        "scale": 0.01,
+        "scale": 1,
         "aligned": true,
         "impressionist": false,
     });
@@ -32,7 +32,7 @@ fn main() {
     match s.execute("paint.patternStamp", stroke.clone()) {
         Ok(r) => {
             let ms = t.elapsed().as_secs_f64() * 1000.0;
-            println!("patternStamp aligned hardness 1 size 200, 5800 px stroke: {ms:.1} ms");
+            println!("patternStamp aligned hardness 100 % size 200, 5800 px stroke: {ms:.1} ms");
             println!("area={}", r.get("area").unwrap_or(&json!(null)));
         }
         Err(e) => {
@@ -47,7 +47,7 @@ fn main() {
     match s.execute("paint.patternStamp", impressionist) {
         Ok(_) => {
             let ms = t.elapsed().as_secs_f64() * 1000.0;
-            println!("patternStamp impressionist hardness 1 size 200, 5800 px stroke: {ms:.1} ms");
+            println!("patternStamp impressionist hardness 100 % size 200, 5800 px stroke: {ms:.1} ms");
         }
         Err(e) => {
             eprintln!("paint.patternStamp impressionist: {e}");
