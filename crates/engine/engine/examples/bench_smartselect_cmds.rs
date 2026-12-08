@@ -50,7 +50,7 @@ fn main() {
     time(&mut s, "select.quick (brush 30)", "select.quick", json!({"points": [[x, c - 30.0], [x, c + 30.0]], "size": 30}));
     time(&mut s, "select.quick (brush 30, add)", "select.quick", json!({"points": [[x - 100.0, c]], "size": 30}));
     let m = (rad * 1.15) as i32;
-    time(&mut s, "select.object", "select.object", json!({"rect": [c as i32 - m, c as i32 - m, 2 * m, 2 * m]}));
+    time(&mut s, "select.object", "select.object", json!({"area": {"x": c as i32 - m, "y": c as i32 - m, "width": 2 * m, "height": 2 * m}}));
     time(&mut s, "select.edgeRefine (radius 20)", "select.edgeRefine", json!({"radius": 20}));
     s.execute("edit.undo", json!({})).unwrap();
     time(

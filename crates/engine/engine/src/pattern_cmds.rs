@@ -204,12 +204,9 @@ fn define(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "edit.definePattern";
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let doc = &st.doc;
-    let r = match p.get("rect").and_then(Value::as_array) {
-        Some(a) if a.len() == 4 => {
-            let v: Vec<i32> = a.iter().map(|x| x.as_f64().unwrap_or(0.0).round() as i32).collect();
-            Rect::new(v[0], v[1], v[2], v[3])
-        }
-        _ => doc.selection.as_ref().map_or(doc.bounds(), |m| m.content_bounds()),
+    let r = match crate::vector_cmds::frame_param(cmd, p, "area")? {
+        Some([x, y, w, h]) => Rect::new(x.round() as i32, y.round() as i32, (x + w).round() as i32, (y + h).round() as i32),
+        None => doc.selection.as_ref().map_or(doc.bounds(), |m| m.content_bounds()),
     }
     .intersect(&doc.bounds());
     if r.is_empty() {
@@ -365,7 +362,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Define Pattern…",
             menu: &["Edit"],
             shortcut: None,
-            params: r##"{"name":text,"rect":[x0,y0,x1,y1]?} → {"pattern":id} (name: default the document's name numbered past the library's names; rect: default the selection bounds or else the canvas; added to the library from the visible composite)"##,
+            params: r##"{"name":text,"area":{"x":px,"y":px,"width":px,"height":px}?} → {"pattern":id} (name: default the document's name numbered past the library's names; area: default the selection bounds or else the canvas; added to the library from the visible composite)"##,
             enabled: has_doc,
             journal: true,
             run: define,

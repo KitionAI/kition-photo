@@ -79,7 +79,7 @@ async fn public_receipts_omit_private_derived_premises() {
     let id = ids_by_name(&view)["L0"];
     let result = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.translate","params":{"layer":id,"dx":8,"dy":0}}]})).await.unwrap();
     let changes = result["changes"].to_string();
-    assert!(changes.contains("~bounds"), "proven public bounds change: {result}");
+    assert!(changes.contains("~area"), "proven public area change: {result}");
     for private in ["~pickState", "~canvasCoordinates", "~subtreeLabels", "~channelContents", "~inheritedLocks", "~linkGroups"] {
         assert!(!changes.contains(private), "private premise leaked: {result}");
     }

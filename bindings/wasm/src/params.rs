@@ -35,7 +35,6 @@ const READS: &[(&str, &[Read])] = &[
     ("file.printOneCopy", &[("dryRun", "boolean", "Lay the page out without printing.")]),
     ("filter.other.offset", &[("layer", "integer", "The layer to offset; the active layer by default.")]),
     ("image.analysis.recordMeasurements", &[("dateTime", "string", "The measurement's time (ISO 8601); now by default.")]),
-    ("layer.new.artboard", &[("x", "integer", "The artboard's left edge, in pixels.")]),
     ("text.add", &[("fontFamily", "string", "The font family."), ("kerning", "json", "\"metrics\", \"optical\" or a number (1/1000 em).")]),
 ];
 

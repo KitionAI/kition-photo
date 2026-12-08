@@ -25,7 +25,7 @@ test("typed X, Y, W and H run the Move tool's and Free Transform's commands", ()
   assert.deepEqual(boundsEdit(7, box, 'y', 20.4), { command: 'layer.translate', params: { layer: 7, dx: 0, dy: -30 } })
   assert.deepEqual(boundsEdit(7, box, 'w', 100), {
     command: 'edit.transform',
-    params: { layer: 7, rect: [100, 50, 300, 250], quad: [[100, 50], [200, 50], [200, 250], [100, 250]], interpolation: 'bicubic' },
+    params: { layer: 7, frame: { x: 100, y: 50, width: 200, height: 200 }, quad: [[100, 50], [200, 50], [200, 250], [100, 250]], interpolation: 'bicubic' },
   })
   assert.deepEqual(boundsEdit(7, box, 'h', 400).params.quad, [[100, 50], [300, 50], [300, 450], [100, 450]])
   // The same value, no size, or not a number: nothing to run.

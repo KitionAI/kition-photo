@@ -105,20 +105,19 @@ fn quick_selection(s: &mut Session, p: &Value) -> Result<Value> {
     apply(s, "Quick Selection", region, m)
 }
 
-fn rect_param(p: &Value) -> Option<Rect> {
-    let a = p.get("rect")?.as_array()?;
-    let v: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
-    if v.len() < 4 {
-        return None;
-    }
+/// `area` {x, y, width, height}: the box the object is looked for in.
+fn area_param(p: &Value) -> Result<Rect> {
+    let cmd = "select.object";
+    let v = crate::vector_cmds::frame_param(cmd, p, "area")?
+        .ok_or_else(|| bad(cmd, "`area` is missing; write {\"x\": n, \"y\": n, \"width\": n, \"height\": n} in pixels"))?;
     // Negative sizes (dragging up/left) are normalised.
     let (x0, x1) = (v[0].min(v[0] + v[2]), v[0].max(v[0] + v[2]));
     let (y0, y1) = (v[1].min(v[1] + v[3]), v[1].max(v[1] + v[3]));
-    Some(Rect::new(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32))
+    Ok(Rect::new(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32))
 }
 
 fn object_selection(s: &mut Session, p: &Value) -> Result<Value> {
-    let rect = rect_param(p).ok_or_else(|| bad("select.object", "needs \"rect\": [x, y, w, h]"))?;
+    let rect = area_param(p)?;
     let region = with_sampler(s, b(p, "sampleAllLayers", false), |smp, doc| grabcut::object_select(smp, doc.bounds(), rect, 160_000))?;
     apply(s, "Object Selection", region, mode(p, "replace"))
 }
@@ -244,7 +243,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.object",
             "Object Selection",
             [],
-            r##"{"rect":[x,y,w,h],"mode":"replace|add|subtract|intersect"="replace","sampleAllLayers":bool=false}"##,
+            r##"{"area":{"x":px,"y":px,"width":px,"height":px} (a negative size counts from the far edge),"mode":"replace|add|subtract|intersect"="replace","sampleAllLayers":bool=false}"##,
             has_doc,
             object_selection
         ),
@@ -398,14 +397,14 @@ mod tests {
     fn object_selection_disc() {
         for depth in [8, 16, 32] {
             let (mut s, inside) = disc(depth);
-            s.execute("select.object", json!({"rect": [40, 20, 120, 120]})).unwrap();
+            s.execute("select.object", json!({"area": {"x": 40, "y": 20, "width": 120, "height": 120}})).unwrap();
             let v = sel_iou(&s, 200, 160, &inside);
             assert!(v > 0.95, "depth {depth}: IoU {v}");
         }
         let (mut s, _) = disc(8);
-        assert!(s.execute("select.object", json!({"rect": [1, 2]})).is_err());
+        assert!(s.execute("select.object", json!({"area": {"x": 1, "y": 2}})).is_err());
         // Negative width/height (drag up-left) work too.
-        s.execute("select.object", json!({"rect": [160, 140, -120, -120]})).unwrap();
+        s.execute("select.object", json!({"area": {"x": 160, "y": 140, "width": -120, "height": -120}})).unwrap();
         assert!(cov(&s, 100, 80) >= 0.5);
     }
 

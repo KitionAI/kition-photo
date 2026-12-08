@@ -2519,7 +2519,7 @@ const ROWS: &[Row] = &[
     // filter.render.pictureFrame: layer id-else-active; editor active,area; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.render.pictureFrame",
-        r##"{"layer": "$P", "frame": "roses"}"##,
+        r##"{"layer": "$P", "frameStyle": "roses"}"##,
         "active,area",
         &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
     ),
@@ -3930,7 +3930,7 @@ const ROWS: &[Row] = &[
     r("layer.new.artboardFromLayers", r##"{"name": "AB"}"##, "selection", &[("$P", "*", true)]),
     // layer.artboard.set: layer id-else-active; editor active; reads T.content
     // was held less: $P not held
-    r("layer.artboard.set", r##"{"x": 10, "width": 300}"##, "active", &[("$P", "*", true)]),
+    r("layer.artboard.set", r##"{"frame": {"x": 10, "width": 300}}"##, "active", &[("$P", "*", true)]),
     // layer.newLayerBasedSlice: layer id-else-active; editor active,prefs; reads T.effects,T.pixels,T.position,docState.slices
     // was held less: image not held
     r("layer.newLayerBasedSlice", r##"{"layer": "$SH", "name": "btn"}"##, "active", &[("$SH", "*", true), ("image", "docState.slices", false)]),

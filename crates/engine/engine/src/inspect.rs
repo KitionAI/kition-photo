@@ -130,7 +130,7 @@ fn layer_sel(l: &Layer, selected: &[kition_photo_doc::LayerId], canvas: Rect) ->
             v["expanded"] = json!(g.expanded);
             if let Some(a) = &g.artboard {
                 v["artboard"] =
-                    json!({"rect": [a.rect.x0, a.rect.y0, a.rect.width(), a.rect.height()], "background": a.background.name(), "preset": a.preset});
+                    json!({"frame": kition_photo_doc::slices::rect_frame::json(&a.rect), "background": a.background.name(), "preset": a.preset});
             }
         }
         LayerContent::Adjustment(a) => {

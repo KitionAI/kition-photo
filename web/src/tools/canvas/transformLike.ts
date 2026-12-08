@@ -15,7 +15,8 @@ export function sliceTool(env: PhotoToolEnv): KitTool {
   })
 }
 
-type SliceList = { slices: { number: number; origin: string; rect: [number, number, number, number] }[] }
+type Frame = { x: number; y: number; width: number; height: number }
+type SliceList = { slices: { number: number; origin: string; frame: Frame }[] }
 
 /** Slice Select: drags the slice under the press (the user's slices before the automatic ones). */
 export function sliceSelectTool(env: PhotoToolEnv): KitTool {
@@ -24,11 +25,11 @@ export function sliceSelectTool(env: PhotoToolEnv): KitTool {
     const dy = Math.round(end.y - start.y)
     if (!dx && !dy) return
     const list = await env.query<SliceList>('slice.list')
-    const under = (list?.slices ?? []).filter(({ rect: [x, y, width, height] }) => start.x >= x && start.x < x + width && start.y >= y && start.y < y + height)
+    const under = (list?.slices ?? []).filter(({ frame: { x, y, width, height } }) => start.x >= x && start.x < x + width && start.y >= y && start.y < y + height)
     const slice = under.find((item) => item.origin === 'user') ?? under[0]
     if (!slice) return
-    const [x, y, width, height] = slice.rect
-    void env.run('slice.set', { number: slice.number, rect: [x + dx, y + dy, width, height] }, NO_REPAINT)
+    const { x, y, width, height } = slice.frame
+    void env.run('slice.set', { number: slice.number, frame: { x: x + dx, y: y + dy, width, height } }, NO_REPAINT)
   })
 }
 

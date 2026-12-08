@@ -180,7 +180,7 @@ export function singleLineMarqueeTool(id: 'SingleRowMarquee' | 'SingleColumnMarq
 export function objectSelectionTool(env: PhotoToolEnv): KitTool {
   const tool = rectDrag('ObjectSelection', 'crosshair', (area, start) => {
     if (area.width < 2 || area.height < 2) return false
-    void env.run('select.object', { rect: [area.x, area.y, area.width, area.height], mode: selectionModeFor('ObjectSelection', 'replace', start), ...toolParams('ObjectSelection', env.options) }, NO_REPAINT)
+    void env.run('select.object', { area: { x: area.x, y: area.y, width: area.width, height: area.height }, mode: selectionModeFor('ObjectSelection', 'replace', start), ...toolParams('ObjectSelection', env.options) }, NO_REPAINT)
   })
   return withOutlineMove('ObjectSelection', tool, env)
 }

@@ -13,7 +13,7 @@ use kition_photo_geom::Rect;
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
-use crate::commands::{CommandSpec, color_param, int, int_i32};
+use crate::commands::{CommandSpec, color_param};
 use crate::file_cmds::{SaveOpts, encode, f64_param, join, native_doc, sanitize, save_doc, stem, str_param, write_file};
 use crate::{EngineError, Result, Session};
 
@@ -101,7 +101,7 @@ fn background_param(p: &Value, cmd: &str) -> Result<Option<ArtboardBackground>> 
         Some("white") => Some(ArtboardBackground::White),
         Some("black") => Some(ArtboardBackground::Black),
         Some("transparent") => Some(ArtboardBackground::Transparent),
-        Some("custom" | "other") => Some(custom.unwrap_or(ArtboardBackground::White)),
+        Some("custom") => Some(custom.unwrap_or(ArtboardBackground::White)),
         Some(o) => return Err(bad(cmd, format!("unknown background `{o}` (white|black|transparent|custom)"))),
     })
 }
@@ -127,21 +127,29 @@ fn board_rect(cmd: &str, [x, y, w, h]: [i64; 4]) -> Result<Rect> {
     }
 }
 
-/// `rect` as `[x, y, w, h]` or `x`/`y`/`width`/`height` keys over `base` (`[x, y, w, h]`, wide so
-/// a default position past the edge reaches [`board_rect`] instead of overflowing).
+/// `frame` {x, y, width, height} over `base` (`[x, y, w, h]`, wide so a default position past the
+/// edge reaches [`board_rect`] instead of overflowing): a member left out keeps `base`'s value.
 fn rect_param(p: &Value, base: [i64; 4], cmd: &str) -> Result<Rect> {
-    if let Some(Value::Array(a)) = p.get("rect") {
-        let v: Vec<i64> = a.iter().filter_map(|x| x.as_i64().or_else(|| x.as_f64().filter(|f| f.is_finite()).map(|f| f.round() as i64))).collect();
-        let Ok(v) = <[i64; 4]>::try_from(v) else {
-            return Err(bad(cmd, "\"rect\" must be [x, y, width, height] with a positive size"));
-        };
-        return board_rect(cmd, v);
+    let Some(f) = p.get("frame").filter(|v| !v.is_null()) else { return board_rect(cmd, base) };
+    let form = "write {\"x\": n, \"y\": n, \"width\": n, \"height\": n} in pixels (a member left out keeps its value)";
+    let Some(o) = f.as_object() else { return Err(bad(cmd, format!("`frame`: got {f}; {form}"))) };
+    if let Some(k) = o.keys().find(|k| !["x", "y", "width", "height"].contains(&k.as_str())) {
+        return Err(bad(cmd, format!("`frame.{k}` is not a member; {form}")));
     }
-    let x = int_i32(cmd, p, "x")?.map_or(base[0], i64::from);
-    let y = int_i32(cmd, p, "y")?.map_or(base[1], i64::from);
-    let w = int(p, "width").unwrap_or(base[2]);
-    let h = int(p, "height").unwrap_or(base[3]);
-    board_rect(cmd, [x, y, w, h])
+    let mut v = base;
+    for (i, k) in ["x", "y", "width", "height"].into_iter().enumerate() {
+        let Some(m) = o.get(k) else { continue };
+        v[i] = m
+            .as_i64()
+            .or_else(|| m.as_f64().filter(|f| f.is_finite() && f.abs() < 9e18).map(|f| f.round() as i64))
+            .ok_or_else(|| bad(cmd, format!("`frame.{k}`: got {m}; {form}")))?;
+    }
+    board_rect(cmd, v)
+}
+
+/// `r` as the `frame` object a command answers.
+fn frame_json(r: Rect) -> Value {
+    kition_photo_doc::slices::rect_frame::json(&r)
 }
 
 /// `r` as `[x, y, w, h]` for [`rect_param`].
@@ -230,20 +238,16 @@ fn new_artboard(s: &mut Session, p: &Value) -> Result<Value> {
         None => [0, 0, i64::from(pw), i64::from(ph)],
     };
     // With no room right of the rightmost board, ask for a position rather than pick another
-    // spot that may overlap a board; an explicit `x` (or `rect`) still works.
-    let explicit_x = p.get("rect").is_some() || p.get("x").is_some_and(|v| !v.is_null());
+    // spot that may overlap a board; an explicit `frame.x` still works.
+    let explicit_x = p.get("frame").and_then(|f| f.get("x")).is_some_and(|v| !v.is_null());
     if let Some(edge) = right.filter(|_| !explicit_x && base[0] > i64::from(i32::MAX)) {
         return Err(bad(
             cmd,
-            format!("no room for a new artboard right of the rightmost one (its right edge is x = {edge}); pass \"x\" to place it"),
+            format!("no room for a new artboard right of the rightmost one (its right edge is x = {edge}); pass \"frame\": {{\"x\": …}} to place it"),
         ));
     }
-    // A preset decides the size (dialogs send the canvas size alongside it).
-    let rect = if preset.is_empty() || p.get("rect").is_some() {
-        rect_param(p, base, cmd)?
-    } else {
-        rect_param(&json!({"x": p.get("x"), "y": p.get("y")}), base, cmd)?
-    };
+    // A preset decides the size unless `frame` gives one.
+    let rect = rect_param(p, base, cmd)?;
     let background = background_param(p, cmd)?.unwrap_or_default();
     let name = p.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).map(str::to_string);
     let id = s.edit("New Artboard", |doc, active| {
@@ -255,7 +259,7 @@ fn new_artboard(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(id)
     })?;
     crate::layer_multi_cmds::set_selection(s, vec![id], Some(id), Some(id))?;
-    Ok(json!({"layer": id.0, "rect": [rect.x0, rect.y0, rect.width(), rect.height()]}))
+    Ok(json!({"layer": id.0, "frame": frame_json(rect)}))
 }
 
 fn artboard_from_group(s: &mut Session, p: &Value) -> Result<Value> {
@@ -274,7 +278,7 @@ fn artboard_from_group(s: &mut Session, p: &Value) -> Result<Value> {
         *active = Some(id);
         Ok(rect)
     })?;
-    Ok(json!({"layer": id.0, "rect": [rect.x0, rect.y0, rect.width(), rect.height()]}))
+    Ok(json!({"layer": id.0, "frame": frame_json(rect)}))
 }
 
 fn artboard_from_layers(s: &mut Session, p: &Value) -> Result<Value> {
@@ -302,7 +306,7 @@ fn artboard_from_layers(s: &mut Session, p: &Value) -> Result<Value> {
         Ok((gid, rect))
     })?;
     crate::layer_multi_cmds::set_selection(s, vec![gid], Some(gid), Some(gid))?;
-    Ok(json!({"layer": gid.0, "rect": [rect.x0, rect.y0, rect.width(), rect.height()]}))
+    Ok(json!({"layer": gid.0, "frame": frame_json(rect)}))
 }
 
 /// Properties panel / Artboard tool: board position and size, background, preset, name.
@@ -364,7 +368,7 @@ fn set_props(s: &mut Session, p: &Value) -> Result<Value> {
         fit_canvas(doc);
         Ok(())
     })?;
-    Ok(json!({"layer": id.0, "rect": [rect.x0, rect.y0, rect.width(), rect.height()]}))
+    Ok(json!({"layer": id.0, "frame": frame_json(rect)}))
 }
 
 fn clear_artboard_guides(s: &mut Session) -> Result<Value> {
@@ -542,7 +546,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.new.artboard",
             "Artboard…",
             &["Layer", "New"],
-            r##"{"rect":[x,y,w,h]? | "x","y","width","height"? (default: canvas size, right of the last board),"preset":"iPhone 14|Web 1920|A4|…"?,"name":str?,"background":"white|black|transparent|custom"="white","color":[r,g,b]|object? (custom)} → {layer, rect}"##,
+            r##"{"frame":{"x":px?,"y":px?,"width":px?,"height":px?}? (default: the preset's or the canvas size, right of the last board),"preset":"iPhone 14|Web 1920|A4|…"?,"name":str?,"background":"white|black|transparent|custom"="white","color":object? (custom)} → {layer, frame}"##,
             has_doc,
             new_artboard
         ),
@@ -550,7 +554,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.new.artboardFromGroup",
             "Artboard from Group…",
             &["Layer", "New"],
-            r##"{"layer":id? (a top-level group; default active),"background":…?} → {layer, rect}"##,
+            r##"{"layer":id? (a top-level group; default active),"background":…?} → {layer, frame}"##,
             has_plain_group,
             artboard_from_group
         ),
@@ -558,7 +562,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.new.artboardFromLayers",
             "Artboard from Layers…",
             &["Layer", "New"],
-            r##"{"name":str?,"background":…?} (the selected layers) → {layer, rect}"##,
+            r##"{"name":str?,"background":…?} (the selected layers) → {layer, frame}"##,
             has_free_layers,
             artboard_from_layers
         ),
@@ -566,7 +570,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.artboard.set",
             "Edit Artboard",
             &[],
-            r##"{"layer":id? (default: the active artboard),"x","y","width","height"?|"rect":[x,y,w,h]?,"preset":str?,"background":"white|black|transparent|custom"?,"color":…?,"name":str?,"moveContents":bool=true} → {layer, rect}"##,
+            r##"{"layer":id? (default: the active artboard),"frame":{"x":px?,"y":px?,"width":px?,"height":px?}? (a member left out keeps its value),"preset":str?,"background":"white|black|transparent|custom"?,"color":…?,"name":str?,"moveContents":bool=true} → {layer, frame}"##,
             has_active_artboard,
             set_props
         ),

@@ -153,7 +153,8 @@ impl ArtboardBackground {
 /// behind them (Layer › New › Artboard).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Artboard {
-    /// The board in document pixels.
+    /// The board in document pixels; stored as `frame` {x, y, width, height}.
+    #[serde(rename = "frame", with = "crate::slices::rect_frame")]
     pub rect: Rect,
     pub background: ArtboardBackground,
     /// Size preset the board was made from ("" = custom).

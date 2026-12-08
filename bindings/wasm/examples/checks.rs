@@ -128,7 +128,11 @@ fn split_scene() -> Result<(Session, u64), String> {
     })
     .map_err(|error| error.to_string())?;
     let r = scene.figure_rect;
-    let made = run(&mut s, "image.splitLayers", json!({ "subjects": [{ "name": "Figure", "rect": [r.x0, r.y0, r.width(), r.height()] }] }))?;
+    let made = run(
+        &mut s,
+        "image.splitLayers",
+        json!({ "subjects": [{ "name": "Figure", "area": { "x": r.x0, "y": r.y0, "width": r.width(), "height": r.height() } }] }),
+    )?;
     let figure = made["layers"]
         .as_array()
         .and_then(|layers| layers.iter().find(|l| l["role"] == "subject"))

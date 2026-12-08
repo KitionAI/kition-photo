@@ -28,7 +28,7 @@ fn session(scene: &Scene) -> Session {
 
 fn split(s: &mut Session, scene: &Scene) -> Value {
     let r = scene.figure_rect;
-    s.execute(CMD, json!({"subjects": [{"name": "Figure", "rect": [r.x0, r.y0, r.width(), r.height()]}], "names": {"foreground": "Ground"}})).unwrap()
+    s.execute(CMD, json!({"subjects": [{"name": "Figure", "area": {"x": r.x0, "y": r.y0, "width": r.width(), "height": r.height()}}], "names": {"foreground": "Ground"}})).unwrap()
 }
 
 fn by_name<'a>(doc: &'a Document, name: &str) -> &'a Layer {
@@ -61,9 +61,12 @@ fn one_call_makes_a_named_masked_stack_over_a_hidden_original() {
     // Subjects and strata carry editable masks; the subject's box matches the answer.
     let figure = by_name(doc, "Figure");
     assert!(figure.mask.is_some() && by_name(doc, "Sky").mask.is_some());
-    let b = &answer["layers"][1]["bounds"];
+    let b = &answer["layers"][1]["area"];
     let truth = sc.figure_rect;
-    assert!((b[0].as_i64().unwrap() - i64::from(truth.x0)).abs() <= 4 && (b[2].as_i64().unwrap() - i64::from(truth.width())).abs() <= 8, "{b}");
+    assert!(
+        (b["x"].as_i64().unwrap() - i64::from(truth.x0)).abs() <= 4 && (b["width"].as_i64().unwrap() - i64::from(truth.width())).abs() <= 8,
+        "{b}"
+    );
     // One undo step restores the flat picture.
     s.execute("edit.undo", json!({})).unwrap();
     let doc = &s.active().unwrap().doc;
@@ -119,8 +122,8 @@ fn bad_parameters_are_refused() {
     let sc = scene(160, 200);
     let mut s = session(&sc);
     for p in [
-        json!({"subjects": [{"rect": [1, 2, 3]}]}),
-        json!({"subjects": [{"rect": [0, 0, 0, 10]}]}),
+        json!({"subjects": [{"area": {"x": 1, "y": 2, "width": 3}}]}),
+        json!({"subjects": [{"area": {"x": 0, "y": 0, "width": 0, "height": 10}}]}),
         json!({"names": {"moon": "Moon"}}),
         json!({"overlays": "yes"}),
     ] {

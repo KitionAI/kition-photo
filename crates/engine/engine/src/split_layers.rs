@@ -56,18 +56,16 @@ fn int(v: &Value) -> Option<i32> {
     v.as_f64().filter(|f| f.is_finite()).map(|f| f.round() as i32)
 }
 
+/// A subject's `area` {x, y, width, height}.
 fn rect(v: &Value) -> Result<Rect> {
-    let (x, y, w, h) = if let Some(a) = v.as_array() {
-        if a.len() != 4 {
-            return Err(bad("rect must be [x, y, width, height]"));
-        }
-        (int(&a[0]), int(&a[1]), int(&a[2]), int(&a[3]))
-    } else {
-        (int(&v["x"]), int(&v["y"]), int(&v["width"]), int(&v["height"]))
-    };
-    match (x, y, w, h) {
+    let form =
+        || bad(format!("a subject's `area`: got {v}; write {{\"x\": n, \"y\": n, \"width\": n, \"height\": n}} in pixels with a positive size"));
+    if v.as_object().is_none_or(|o| o.len() != 4) {
+        return Err(form());
+    }
+    match (int(&v["x"]), int(&v["y"]), int(&v["width"]), int(&v["height"])) {
         (Some(x), Some(y), Some(w), Some(h)) if w > 0 && h > 0 => Ok(Rect::new(x, y, x.saturating_add(w), y.saturating_add(h))),
-        _ => Err(bad("rect must be [x, y, width, height] with a positive size")),
+        _ => Err(form()),
     }
 }
 
@@ -110,7 +108,7 @@ fn params(p: &Value) -> Result<Params> {
                 None | Some(Value::Null) => None,
                 Some(v) => Some(v.as_str().ok_or_else(|| bad("a subject's name must be a string"))?.chars().take(64).collect()),
             };
-            let r = s.get("rect").ok_or_else(|| bad("each subject needs a rect [x, y, width, height]"))?;
+            let r = s.get("area").ok_or_else(|| bad("each subject needs an `area` {x, y, width, height}"))?;
             hints.push(Hint { name, rect: rect(r)?, include: points(s.get("include"))?, exclude: points(s.get("exclude"))? });
         }
     }
@@ -191,7 +189,7 @@ fn mask(r: Rect, cover: impl Fn(usize) -> f32) -> LayerMask {
 }
 
 fn bounds_json(r: Rect) -> Value {
-    json!([r.x0, r.y0, r.width(), r.height()])
+    kition_photo_doc::slices::rect_frame::json(&r)
 }
 
 fn r3(v: f32) -> f64 {
@@ -234,7 +232,7 @@ fn build(doc: &mut Document, id: LayerId, split: &Split, names: &[(String, Strin
         l.mask = Some(mask(canvas, |i| stratum.mask[i]));
         tag(&mut l, stratum.band.key());
         let cover = coverage_bounds(&stratum.mask, w, 0.5);
-        listed.push(json!({"layer": l.id.0, "name": l.name, "role": stratum.band.key(), "bounds": bounds_json(cover)}));
+        listed.push(json!({"layer": l.id.0, "name": l.name, "role": stratum.band.key(), "area": bounds_json(cover)}));
         children.push(l);
     }
     if split.strata.is_empty() {
@@ -243,7 +241,7 @@ fn build(doc: &mut Document, id: LayerId, split: &Split, names: &[(String, Strin
             [p[0], p[1], p[2], 1.0]
         });
         tag(&mut l, "background");
-        listed.push(json!({"layer": l.id.0, "name": l.name, "role": "background", "bounds": bounds_json(canvas)}));
+        listed.push(json!({"layer": l.id.0, "name": l.name, "role": "background", "area": bounds_json(canvas)}));
         children.push(l);
     }
     for sub in &split.subjects {
@@ -264,7 +262,7 @@ fn build(doc: &mut Document, id: LayerId, split: &Split, names: &[(String, Strin
         }
         warnings.extend(&flags);
         listed.push(json!({
-            "layer": l.id.0, "name": l.name, "role": "subject", "bounds": bounds_json(sub.matte.content(0.02)),
+            "layer": l.id.0, "name": l.name, "role": "subject", "area": bounds_json(sub.matte.content(0.02)),
             "edge": {"uncertain": r3(q.uncertain), "halo": r3(q.halo)},
         }));
         children.push(l);
@@ -272,7 +270,7 @@ fn build(doc: &mut Document, id: LayerId, split: &Split, names: &[(String, Strin
     if let Some(o) = &split.overlay {
         let mut l = raster(&named("overlay", &o.name), fmt, o.bbox, |i| o.rgba[i]);
         tag(&mut l, "overlay");
-        listed.push(json!({"layer": l.id.0, "name": l.name, "role": "overlay", "bounds": bounds_json(o.bbox), "marks": o.marks}));
+        listed.push(json!({"layer": l.id.0, "name": l.name, "role": "overlay", "area": bounds_json(o.bbox), "marks": o.marks}));
         children.push(l);
     }
     if split.fill.seam > layer_split::quality::SEAM_LIMIT {
@@ -318,7 +316,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Split into Layers",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id?,"subjects":[{"name":str?,"rect":[x,y,w,h],"include":[[x,y]]?,"exclude":[[x,y]]?}]?,"autoSubjects":bool=true,"overlays":bool=true,"strata":bool=true,"fill":bool=true,"keepOriginal":bool=true,"names":{"sky"|"background"|"foreground"|"overlay"|"original":str}?} → {group,layers:[{layer,name,role,bounds,edge?,marks?}],original,filled:{pixels,seam},compositeError,warnings} (replaces the layer by a group: hidden Original, Sky/Background/Foreground masks over one completed plate, one masked layer per subject, an overlay of small bright marks)"##,
+        params: r##"{"layer":id?,"subjects":[{"name":str?,"area":{"x":px,"y":px,"width":px,"height":px},"include":[[x,y]]?,"exclude":[[x,y]]?}]?,"autoSubjects":bool=true,"overlays":bool=true,"strata":bool=true,"fill":bool=true,"keepOriginal":bool=true,"names":{"sky"|"background"|"foreground"|"overlay"|"original":str}?} → {group,layers:[{layer,name,role,area,edge?,marks?}],original,filled:{pixels,seam},compositeError,warnings} (replaces the layer by a group: hidden Original, Sky/Background/Foreground masks over one completed plate, one masked layer per subject, an overlay of small bright marks)"##,
         enabled,
         run,
         journal: true,

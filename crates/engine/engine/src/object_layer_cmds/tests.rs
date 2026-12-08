@@ -581,7 +581,7 @@ fn distort_survives_edit_contents() {
     let (x0, y0, x1, y1) = (r.x0, r.y0, r.x1, r.y1);
     // Distort: only the bottom-right corner moves (in by 12, up by 8): not a parallelogram.
     let quad = json!([[x0, y0], [x1, y0], [x1 - 12, y1 - 8], [x0, y1]]);
-    s.execute("edit.transform", json!({"layer": id, "rect": [x0, y0, x1, y1], "quad": quad})).unwrap();
+    s.execute("edit.transform", json!({"layer": id, "frame": {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}, "quad": quad})).unwrap();
     let placed = active_smart(&s);
     assert!(placed.perspective.is_some(), "Distort keeps a projective placement");
     let before = flat(&s);
@@ -607,7 +607,7 @@ fn warp_on_a_distorted_object_layer_follows_the_corners() {
     let r = active_smart(&s).cache.unwrap().content_bounds();
     let (x0, y0, x1, y1) = (f64::from(r.x0), f64::from(r.y0), f64::from(r.x1), f64::from(r.y1));
     let quad = [[x0, y0], [x1, y0], [x1 - 12.0, y1 - 8.0], [x0, y1]];
-    s.execute("edit.transform", json!({"layer": id, "rect": [x0, y0, x1, y1], "quad": quad})).unwrap();
+    s.execute("edit.transform", json!({"layer": id, "frame": {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}, "quad": quad})).unwrap();
     let mut sm = active_smart(&s);
     let h = placement(&sm);
     let inv = h.inverse().unwrap();

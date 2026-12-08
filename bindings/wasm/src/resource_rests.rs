@@ -319,15 +319,15 @@ pub(crate) fn sources_covered(
         covered: asks.iter().map(|a| Covered { id: a.id.clone(), covered: Some(false), ..Default::default() }).collect(),
     });
     if let Some(source) = source {
-        let now = doc.derived_values(std::slice::from_ref(source), &["bounds".to_owned()])?;
-        let now = now.first().and_then(|v| v.values.get("bounds"));
+        let now = doc.derived_values(std::slice::from_ref(source), &["area".to_owned()])?;
+        let now = now.first().and_then(|v| v.values.get("area"));
         if let Some(ask) = asks.iter().find(|a| crate::context::layer_of(&a.id) == crate::context::layer_of(source)) {
-            let before = ask.before.get("~bounds").or(now);
+            let before = ask.before.get("~area").or(now);
             if ask.deleted || before != now {
                 answer.under.retain(|id| crate::context::layer_of(id) != crate::context::layer_of(source));
             }
             if let Some(entry) = answer.covered.iter_mut().find(|a| a.id == ask.id) {
-                entry.covered = if ask.unknown.iter().any(|f| f == "~bounds") { None } else { Some(true) };
+                entry.covered = if ask.unknown.iter().any(|f| f == "~area") { None } else { Some(true) };
                 entry.gone = ask.deleted;
             }
         }

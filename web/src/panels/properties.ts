@@ -39,7 +39,7 @@ export function boundsEdit(layer: number, box: Box, field: 'x' | 'y' | 'w' | 'h'
     command: 'edit.transform',
     params: {
       layer,
-      rect: [x0, y0, x1, y1],
+      frame: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
       quad: [
         [x0, y0],
         [right, y0],

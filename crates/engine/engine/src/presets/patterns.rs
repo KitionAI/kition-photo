@@ -195,7 +195,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Pattern Preset",
             menu: &[],
             shortcut: None,
-            params: r##"{"name":str?,"group":name?,"rect":[x0,y0,x1,y1]?} (Define Pattern from the selection/canvas into a group)"##,
+            params: r##"{"name":str?,"group":name?,"area":{"x":px,"y":px,"width":px,"height":px}?} (Define Pattern from the selection/canvas into a group)"##,
             enabled: super::has_doc,
             run: new_preset,
             journal: true,

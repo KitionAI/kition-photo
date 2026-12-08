@@ -355,7 +355,7 @@ fn pattern_groups_select_apply_and_sync() {
     assert_eq!(r["layer"], json!(id.0));
     assert_eq!(name_of(&s), "Dots");
     // A newly defined pattern lands in the trailing group, and can be moved / grouped.
-    let r = s.execute("pattern.presets.new", json!({"name": "Mine", "rect": [0, 0, 8, 8], "group": "Custom"})).unwrap();
+    let r = s.execute("pattern.presets.new", json!({"name": "Mine", "area": {"x": 0, "y": 0, "width": 8, "height": 8}, "group": "Custom"})).unwrap();
     let pid = r["pattern"].as_str().unwrap().to_string();
     let v = s.execute("pattern.presets.list", json!({})).unwrap();
     let custom = v["groups"].as_array().unwrap().iter().find(|g| g["name"] == "Custom").unwrap().clone();

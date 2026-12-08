@@ -200,6 +200,7 @@ const PARAM_WORDS: ReadonlyArray<readonly [string, string, string]> = [
   ['arrangement', 'Arrangement', '排列'],
   ['flowerColor', 'Flower Color', '花朵颜色'],
   ['frame', 'Frame', '画框'],
+  ['frameStyle', 'Frame', '画框'],
   ['leafColor', 'Leaf Color', '叶子颜色'],
   ['thickness', 'Thickness', '粗细'],
   ['vineColor', 'Vine Color', '藤蔓颜色'],

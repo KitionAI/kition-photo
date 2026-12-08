@@ -463,7 +463,12 @@ fn transform_again_copy(s: &mut Session) -> Result<Value> {
 fn transform_again_params(s: &Session) -> Result<Value> {
     let (_, last) =
         s.journal.iter().rev().find(|(id, _)| id == "edit.transform").cloned().ok_or(EngineError::Other("there is no transform to repeat".into()))?;
-    let (rect, quad) = (last.get("rect").cloned(), last.get("quad").cloned());
+    let frame = |v: &Value| -> Option<Value> {
+        let n = |k: &str| v.get(k).and_then(Value::as_f64);
+        let (x, y, w, h) = (n("x")?, n("y")?, n("width")?, n("height")?);
+        Some(json!([x, y, x + w, y + h]))
+    };
+    let (rect, quad) = (last.get("frame").and_then(frame), last.get("quad").cloned());
     let mut p = json!({"interpolation": last.get("interpolation").cloned().unwrap_or(json!("bicubic"))});
     match (rect, quad, last.get("matrix").cloned()) {
         (Some(r), Some(q), _) => {
@@ -489,7 +494,7 @@ fn transform_again_params(s: &Session) -> Result<Value> {
                 let (a, b) = h.apply(x, y);
                 [a, b]
             });
-            p["rect"] = json!(nr);
+            p["frame"] = json!({"x": nr[0], "y": nr[1], "width": nr[2] - nr[0], "height": nr[3] - nr[1]});
             p["quad"] = json!(corners);
         }
         (_, _, Some(m)) => p["matrix"] = m,

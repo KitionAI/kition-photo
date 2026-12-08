@@ -26,18 +26,18 @@ fn add_square(s: &mut Session, r: Rect, rgba: [f32; 4]) -> LayerId {
 #[test]
 fn new_artboards_place_and_grow_canvas() {
     let mut s = session(8);
-    let r = s.execute("layer.new.artboard", json!({"rect": [0, 0, 100, 80]})).unwrap();
+    let r = s.execute("layer.new.artboard", json!({"frame": {"x": 0, "y": 0, "width": 100, "height": 80}})).unwrap();
     let a1 = LayerId(r["layer"].as_u64().unwrap());
     assert_eq!(doc(&s).layer(a1).unwrap().name, "Artboard 1");
     // Default: canvas-sized, right of the last board with a gap; the canvas grows.
     let r = s.execute("layer.new.artboard", json!({"background": "black"})).unwrap();
-    assert_eq!(r["rect"], json!([200, 0, 100, 80]));
+    assert_eq!(r["frame"], json!({"x": 200, "y": 0, "width": 100, "height": 80}));
     assert_eq!(doc(&s).size.width, 300);
-    let r = s.execute("layer.new.artboard", json!({"preset": "iPhone 14", "x": 0, "y": 100})).unwrap();
-    assert_eq!(r["rect"], json!([0, 100, 390, 844]));
+    let r = s.execute("layer.new.artboard", json!({"preset": "iPhone 14", "frame": {"x": 0, "y": 100}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": 0, "y": 100, "width": 390, "height": 844}));
     assert_eq!(doc(&s).artboards().len(), 3);
     assert!(s.execute("layer.new.artboard", json!({"preset": "Nope"})).is_err());
-    assert!(s.execute("layer.new.artboard", json!({"rect": [0, 0, 0, 5]})).is_err());
+    assert!(s.execute("layer.new.artboard", json!({"frame": {"x": 0, "y": 0, "width": 0, "height": 5}})).is_err());
     assert!(s.execute("layer.new.artboard", json!({"background": "plaid"})).is_err());
     // Undo removes the board (and the canvas growth).
     s.undo();
@@ -51,16 +51,16 @@ fn from_layers_and_group_then_compose_clips() {
         let mut s = session(depth);
         let red = add_square(&mut s, Rect::new(10, 10, 30, 30), [1.0, 0.0, 0.0, 1.0]);
         let r = s.execute("layer.new.artboardFromLayers", json!({"name": "Board"})).unwrap();
-        assert_eq!(r["rect"], json!([10, 10, 20, 20]));
+        assert_eq!(r["frame"], json!({"x": 10, "y": 10, "width": 20, "height": 20}));
         let gid = LayerId(r["layer"].as_u64().unwrap());
         assert_eq!(doc(&s).artboard_of(red), Some(gid));
         // Grow the board; the white background shows around the square, nothing outside it.
-        s.execute("layer.artboard.set", json!({"width": 40, "height": 40})).unwrap();
+        s.execute("layer.artboard.set", json!({"frame": {"width": 40, "height": 40}})).unwrap();
         let px = |s: &Session, x, y| kition_photo_compose::render(doc(s), Rect::new(x, y, x + 1, y + 1)).px[0];
         assert!(px(&s, 40, 40)[0] > 0.99 && px(&s, 40, 40)[1] > 0.99, "{depth}");
         assert!(px(&s, 15, 15)[1] < 0.01);
         // Moving the board moves its contents.
-        s.execute("layer.artboard.set", json!({"x": 50, "y": 20})).unwrap();
+        s.execute("layer.artboard.set", json!({"frame": {"x": 50, "y": 20}})).unwrap();
         let a = doc(&s).layer(gid).unwrap().artboard().unwrap().clone();
         assert_eq!(a.rect, Rect::from_xywh(50, 20, 40, 40));
         let surf = doc(&s).layer(red).unwrap().surface().unwrap();
@@ -80,7 +80,7 @@ fn from_layers_and_group_then_compose_clips() {
         let gid2 = g["layer"].as_u64().unwrap();
         assert!(s.is_enabled("layer.new.artboardFromGroup"));
         let r = s.execute("layer.new.artboardFromGroup", json!({"layer": gid2})).unwrap();
-        assert_eq!(r["rect"], json!([0, 60, 8, 10]));
+        assert_eq!(r["frame"], json!({"x": 0, "y": 60, "width": 8, "height": 10}));
         assert!(!s.is_enabled("layer.new.artboardFromGroup"));
     }
 }
@@ -88,7 +88,7 @@ fn from_layers_and_group_then_compose_clips() {
 #[test]
 fn clear_artboard_guides_only_inside() {
     let mut s = session(8);
-    s.execute("layer.new.artboard", json!({"rect": [0, 0, 50, 50]})).unwrap();
+    s.execute("layer.new.artboard", json!({"frame": {"x": 0, "y": 0, "width": 50, "height": 50}})).unwrap();
     s.edit("guides", |d, _| {
         d.guides.vertical = vec![10.0, 70.0].into_iter().map(kition_photo_doc::Guide::new).collect();
         d.guides.horizontal = vec![20.0].into_iter().map(kition_photo_doc::Guide::new).collect();
@@ -113,7 +113,8 @@ fn export_to_files_and_pdf() {
     let mut s = session(16);
     add_square(&mut s, Rect::new(0, 0, 10, 10), [1.0, 0.0, 0.0, 1.0]);
     s.execute("layer.new.artboardFromLayers", json!({"name": "Red Board"})).unwrap();
-    s.execute("layer.new.artboard", json!({"rect": [20, 0, 30, 15], "name": "Empty/One", "background": "transparent"})).unwrap();
+    s.execute("layer.new.artboard", json!({"frame": {"x": 20, "y": 0, "width": 30, "height": 15}, "name": "Empty/One", "background": "transparent"}))
+        .unwrap();
     let dir = std::env::temp_dir().join(format!("kition-photo-artboards-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -198,83 +199,83 @@ fn board_rect(s: &Session, id: u64) -> Rect {
 fn new_artboard_rejects_coordinates_past_the_32_bit_range() {
     let mut s = session(8);
     // A board flush with the far right edge: x1 = i32::MAX.
-    let r = s.execute("layer.new.artboard", json!({"x": i32::MAX - 50, "y": 0, "width": 50, "height": 50})).unwrap();
-    assert_eq!(r["rect"], json!([i32::MAX - 50, 0, 50, 50]));
+    let r = s.execute("layer.new.artboard", json!({"frame": {"x": i32::MAX - 50, "y": 0, "width": 50, "height": 50}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": i32::MAX - 50, "y": 0, "width": 50, "height": 50}));
     // Default placement right of it has no room: an error naming the edge, not a wrapped x.
     let msg = assert_rejected(&mut s, "layer.new.artboard", json!({}));
     assert!(msg.contains(&i32::MAX.to_string()), "{msg}");
     assert_rejected(&mut s, "layer.new.artboard", json!({"preset": "iPhone 14"}));
     // An explicit position still works beside it (the canvas grew to its 300000 px cap).
-    let r = s.execute("layer.new.artboard", json!({"x": 0})).unwrap();
-    assert_eq!(r["rect"], json!([0, 0, 300_000, 80]));
-    let r = s.execute("layer.new.artboard", json!({"preset": "A4", "x": 0, "y": 100})).unwrap();
-    assert_eq!(r["rect"], json!([0, 100, 595, 842]));
+    let r = s.execute("layer.new.artboard", json!({"frame": {"x": 0}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": 0, "y": 0, "width": 300_000, "height": 80}));
+    let r = s.execute("layer.new.artboard", json!({"preset": "A4", "frame": {"x": 0, "y": 100}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": 0, "y": 100, "width": 595, "height": 842}));
     assert_eq!(doc(&s).artboards().len(), 3);
 
     // Default placement whose x fits but whose canvas-sized width runs past the edge.
     let mut s = session(8);
-    s.execute("layer.new.artboard", json!({"x": i32::MAX - 250, "width": 50, "height": 50})).unwrap();
+    s.execute("layer.new.artboard", json!({"frame": {"x": i32::MAX - 250, "width": 50, "height": 50}})).unwrap();
     assert_rejected(&mut s, "layer.new.artboard", json!({}));
 
     // Explicit rects that would end past i32::MAX (or start outside it) are rejected, not clamped.
     let mut s = session(8);
     for p in [
-        json!({"x": i32::MAX, "width": 50, "height": 50}),
-        json!({"x": i32::MAX - 10, "width": 50, "height": 50}),
-        json!({"y": i32::MAX - 10, "width": 50, "height": 50}),
-        json!({"rect": [i32::MAX - 10, 0, 50, 50]}),
-        json!({"rect": [0, i32::MAX, 50, 50]}),
-        json!({"rect": [3e9, 0, 50, 50]}),
-        json!({"rect": [-3e9, 0, 50, 50]}),
-        json!({"rect": [0, 0, 3e9, 50]}),
-        json!({"x": 0, "width": 3_000_000_000_i64, "height": 50}),
+        json!({"frame": {"x": i32::MAX, "width": 50, "height": 50}}),
+        json!({"frame": {"x": i32::MAX - 10, "width": 50, "height": 50}}),
+        json!({"frame": {"y": i32::MAX - 10, "width": 50, "height": 50}}),
+        json!({"frame": {"x": i32::MAX - 10, "y": 0, "width": 50, "height": 50}}),
+        json!({"frame": {"x": 0, "y": i32::MAX, "width": 50, "height": 50}}),
+        json!({"frame": {"x": 3e9, "y": 0, "width": 50, "height": 50}}),
+        json!({"frame": {"x": -3e9, "y": 0, "width": 50, "height": 50}}),
+        json!({"frame": {"x": 0, "y": 0, "width": 3e9, "height": 50}}),
+        json!({"frame": {"x": 0, "width": 3_000_000_000_i64, "height": 50}}),
     ] {
         assert_rejected(&mut s, "layer.new.artboard", p);
     }
     // Representable extremes are fine: flush with either edge.
-    let r = s.execute("layer.new.artboard", json!({"x": i32::MIN, "y": i32::MIN, "width": 50, "height": 50})).unwrap();
-    assert_eq!(r["rect"], json!([i32::MIN, i32::MIN, 50, 50]));
-    let r = s.execute("layer.new.artboard", json!({"rect": [i32::MAX - 50, i32::MAX - 50, 50, 50]})).unwrap();
-    assert_eq!(r["rect"], json!([i32::MAX - 50, i32::MAX - 50, 50, 50]));
+    let r = s.execute("layer.new.artboard", json!({"frame": {"x": i32::MIN, "y": i32::MIN, "width": 50, "height": 50}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": i32::MIN, "y": i32::MIN, "width": 50, "height": 50}));
+    let r = s.execute("layer.new.artboard", json!({"frame": {"x": i32::MAX - 50, "y": i32::MAX - 50, "width": 50, "height": 50}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": i32::MAX - 50, "y": i32::MAX - 50, "width": 50, "height": 50}));
 }
 
 #[test]
 fn edit_artboard_rejects_moves_and_sizes_past_the_32_bit_range() {
     let mut s = session(8);
-    let r = s.execute("layer.new.artboard", json!({"x": i32::MIN, "y": i32::MIN, "width": 50, "height": 50})).unwrap();
+    let r = s.execute("layer.new.artboard", json!({"frame": {"x": i32::MIN, "y": i32::MIN, "width": 50, "height": 50}})).unwrap();
     let id = r["layer"].as_u64().unwrap();
     // Moving the board with its contents from one edge to the other needs an offset of about
     // 2^32, which no layer can be translated by.
-    let msg = assert_rejected(&mut s, "layer.artboard.set", json!({"x": i32::MAX - 50}));
+    let msg = assert_rejected(&mut s, "layer.artboard.set", json!({"frame": {"x": i32::MAX - 50}}));
     assert!(msg.contains("4294967245"), "{msg}");
-    assert_rejected(&mut s, "layer.artboard.set", json!({"y": i32::MAX - 50}));
+    assert_rejected(&mut s, "layer.artboard.set", json!({"frame": {"y": i32::MAX - 50}}));
     // A rect that would end past the edge is rejected with or without moving the contents.
-    assert_rejected(&mut s, "layer.artboard.set", json!({"x": i32::MAX, "moveContents": false}));
-    assert_rejected(&mut s, "layer.artboard.set", json!({"x": i32::MAX - 10}));
-    assert_rejected(&mut s, "layer.artboard.set", json!({"rect": [i32::MAX - 10, 0, 50, 50], "moveContents": false}));
+    assert_rejected(&mut s, "layer.artboard.set", json!({"frame": {"x": i32::MAX}, "moveContents": false}));
+    assert_rejected(&mut s, "layer.artboard.set", json!({"frame": {"x": i32::MAX - 10}}));
+    assert_rejected(&mut s, "layer.artboard.set", json!({"frame": {"x": i32::MAX - 10, "y": 0, "width": 50, "height": 50}, "moveContents": false}));
     // Without the contents only the board's own rect changes, so the far move is fine.
-    let r = s.execute("layer.artboard.set", json!({"x": i32::MAX - 50, "y": i32::MAX - 50, "moveContents": false})).unwrap();
-    assert_eq!(r["rect"], json!([i32::MAX - 50, i32::MAX - 50, 50, 50]));
+    let r = s.execute("layer.artboard.set", json!({"frame": {"x": i32::MAX - 50, "y": i32::MAX - 50}, "moveContents": false})).unwrap();
+    assert_eq!(r["frame"], json!({"x": i32::MAX - 50, "y": i32::MAX - 50, "width": 50, "height": 50}));
     assert_eq!(board_rect(&s, id), Rect::new(i32::MAX - 50, i32::MAX - 50, i32::MAX, i32::MAX));
     // Resizing past the edge is rejected instead of shrinking the board to fit.
-    assert_rejected(&mut s, "layer.artboard.set", json!({"width": 51}));
-    assert_rejected(&mut s, "layer.artboard.set", json!({"height": 3_000_000_000_i64}));
+    assert_rejected(&mut s, "layer.artboard.set", json!({"frame": {"width": 51}}));
+    assert_rejected(&mut s, "layer.artboard.set", json!({"frame": {"height": 3_000_000_000_i64}}));
     assert_rejected(&mut s, "layer.artboard.set", json!({"preset": "iPhone 14"}));
     // A board at the edge can still be shrunk or moved back in.
-    let r = s.execute("layer.artboard.set", json!({"width": 20})).unwrap();
-    assert_eq!(r["rect"], json!([i32::MAX - 50, i32::MAX - 50, 20, 50]));
-    let r = s.execute("layer.artboard.set", json!({"x": 0, "y": 0, "moveContents": false})).unwrap();
-    assert_eq!(r["rect"], json!([0, 0, 20, 50]));
+    let r = s.execute("layer.artboard.set", json!({"frame": {"width": 20}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": i32::MAX - 50, "y": i32::MAX - 50, "width": 20, "height": 50}));
+    let r = s.execute("layer.artboard.set", json!({"frame": {"x": 0, "y": 0}, "moveContents": false})).unwrap();
+    assert_eq!(r["frame"], json!({"x": 0, "y": 0, "width": 20, "height": 50}));
 }
 
 #[test]
 fn artboards_at_ordinary_coordinates_still_place_and_edit() {
     // Default placement leaves a 100 px gap right of the rightmost board.
     let mut s = session(8);
-    let r = s.execute("layer.new.artboard", json!({"x": 10, "width": 50, "height": 50})).unwrap();
+    let r = s.execute("layer.new.artboard", json!({"frame": {"x": 10, "width": 50, "height": 50}})).unwrap();
     let first = r["layer"].as_u64().unwrap();
-    let r = s.execute("layer.new.artboard", json!({"width": 50})).unwrap();
-    assert_eq!(r["rect"], json!([160, 0, 50, 80]));
+    let r = s.execute("layer.new.artboard", json!({"frame": {"width": 50}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": 160, "y": 0, "width": 50, "height": 80}));
     // Editing moves the board (and its contents) and resizes it.
     let red = add_square(&mut s, Rect::new(20, 10, 30, 20), [1.0, 0.0, 0.0, 1.0]);
     s.edit("into board", |doc, _| {
@@ -284,17 +285,17 @@ fn artboards_at_ordinary_coordinates_still_place_and_edit() {
         Ok(())
     })
     .unwrap();
-    let r = s.execute("layer.artboard.set", json!({"layer": first, "x": 200})).unwrap();
-    assert_eq!(r["rect"], json!([200, 0, 50, 50]));
+    let r = s.execute("layer.artboard.set", json!({"layer": first, "frame": {"x": 200}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": 200, "y": 0, "width": 50, "height": 50}));
     assert_eq!(doc(&s).layer(red).unwrap().surface().unwrap().content_bounds(), Rect::new(210, 10, 220, 20));
-    let r = s.execute("layer.artboard.set", json!({"layer": first, "width": 70, "height": 40})).unwrap();
-    assert_eq!(r["rect"], json!([200, 0, 70, 40]));
+    let r = s.execute("layer.artboard.set", json!({"layer": first, "frame": {"width": 70, "height": 40}})).unwrap();
+    assert_eq!(r["frame"], json!({"x": 200, "y": 0, "width": 70, "height": 40}));
 }
 
 #[test]
 fn export_rejects_a_board_too_far_from_the_origin() {
     let mut s = session(8);
-    s.execute("layer.new.artboard", json!({"x": i32::MIN, "width": 50, "height": 50, "name": "Far"})).unwrap();
+    s.execute("layer.new.artboard", json!({"frame": {"x": i32::MIN, "width": 50, "height": 50}, "name": "Far"})).unwrap();
     let dir = std::env::temp_dir().join(format!("kition-photo-artboards-931-{}", std::process::id()));
     let d = dir.to_string_lossy().into_owned();
     // Moving the board to the origin needs dx = 2^31, one past i32::MAX: an error, not a panic.
@@ -306,7 +307,7 @@ fn export_rejects_a_board_too_far_from_the_origin() {
     // One pixel in from the edge is representable and still exports.
     let one = artboard_document(doc(&s), doc(&s).artboards()[0].0);
     assert!(one.is_err());
-    s.execute("layer.artboard.set", json!({"x": i32::MIN + 1, "moveContents": false})).unwrap();
+    s.execute("layer.artboard.set", json!({"frame": {"x": i32::MIN + 1}, "moveContents": false})).unwrap();
     let one = artboard_document(doc(&s), doc(&s).artboards()[0].0).unwrap().unwrap();
     assert_eq!((one.size.width, one.size.height), (50, 50));
     assert_eq!(one.artboards()[0].2.rect, Rect::new(0, 0, 50, 50));
@@ -316,7 +317,7 @@ fn export_rejects_a_board_too_far_from_the_origin() {
 fn board_with_square(s: &mut Session) -> LayerId {
     add_square(s, Rect::new(10, 10, 30, 30), [1.0, 0.0, 0.0, 1.0]);
     let gid = LayerId(s.execute("layer.new.artboardFromLayers", json!({"name": "Board"})).unwrap()["layer"].as_u64().unwrap());
-    s.execute("layer.artboard.set", json!({"width": 40, "height": 40})).unwrap();
+    s.execute("layer.artboard.set", json!({"frame": {"width": 40, "height": 40}})).unwrap();
     s.execute("layer.select", json!({"layer": gid.0})).unwrap();
     gid
 }
@@ -360,7 +361,7 @@ fn duplicate_artboard_lands_beside_the_original_with_its_contents() {
 fn duplicating_several_artboards_places_each_copy_in_a_free_spot() {
     let mut s = session(8);
     let a = board_with_square(&mut s);
-    let b = s.execute("layer.new.artboard", json!({"rect": [10, 100, 40, 40]})).unwrap()["layer"].as_u64().unwrap();
+    let b = s.execute("layer.new.artboard", json!({"frame": {"x": 10, "y": 100, "width": 40, "height": 40}})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.select", json!({"layer": a.0})).unwrap();
     s.execute("layer.select", json!({"layer": b, "mode": "add"})).unwrap();
     let r = s.execute("layer.duplicate", json!({})).unwrap();

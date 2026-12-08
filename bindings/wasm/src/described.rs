@@ -908,7 +908,7 @@ fn describe(id: &str) -> &'static str {
             "Frame an embedded photo for a poster, preserving the subject. Choose layout automatically or set band, fullBleed or minimal. Returns the chosen layout and the subject and free rectangles in canvas pixels."
         }
         "image.splitLayers" => {
-            "Split a flat picture layer (`layer`, else the active one) into an editable group: a hidden Original, sky, background and foreground masks over one completed plate, one masked layer per subject (box each with `subjects` rect, optional include/exclude points) and an overlay of small bright marks. Returns layer ids, names, roles, bounds and quality warnings."
+            "Split a flat picture layer (`layer`, else the active one) into an editable group: a hidden Original, sky, background and foreground masks over one completed plate, one masked layer per subject (box each with a subject's `area`, optional include/exclude points) and an overlay of small bright marks. Returns layer ids, names, roles, areas and quality warnings."
         }
         "image.applyLook" => "Apply a named photographic grade as editable layers. The amount ranges from zero to one.",
         "text.posterLayout" => {
@@ -1128,9 +1128,7 @@ fn describe(id: &str) -> &'static str {
         "layer.mergeLayers" => "Merges the selected layers into one pixel layer (with one selected, merges it into the layer below).",
         "layer.new.groupFromLayers" => "Puts the selected layers into a new group named `name`.",
         "arrange.reverse" => "Reverse: moves `layer` (else the active layer) in the layer stack.",
-        "layer.lockLayers" => {
-            "Locks the selected layers' `transparency`, `pixels`, `position`, `artboard` nesting, or `all`, so those can't be edited."
-        }
+        "layer.lockLayers" => "Locks the selected layers' `opacity`, `pixels`, `position`, `artboard` nesting, or `all`, so those can't be edited.",
         "layer.renameLayer" => "Renames `layer` (else the active layer) to `name`.",
         "layer.copyToDocument" => {
             "Copies the selected layers into another open document (`document`, index from 0), optionally centered or placed `at` a point."
@@ -1384,7 +1382,7 @@ fn describe(id: &str) -> &'static str {
         }
         "image.mode.duotone" => "Converts a grayscale document to mono/duo/tri/quadtone printed with `inks`, each a color and a curve (0–1).",
         "image.mode.multichannel" => "Converts to multichannel mode: flattens, and each color channel becomes a separate spot-style channel.",
-        "edit.definePattern" => "Saves the selected rectangle `rect` (else the canvas) as a pattern preset named `name`; answers {pattern}.",
+        "edit.definePattern" => "Saves `area` (else the selection's bounds, else the canvas) as a pattern preset named `name`; answers {pattern}.",
         "pattern.list" => "Answers the patterns available: id, name, size, mode and depth, and whether each is in the document or the library.",
         "pattern.rename" => "Renames pattern `pattern` (id or name) to `name`.",
         "pattern.delete" => "Deletes pattern `pattern` from the library; documents keep their copies.",
@@ -1419,10 +1417,10 @@ fn describe(id: &str) -> &'static str {
         "file.export.layerCompsToFiles" => {
             "The File › Export › Layer Comps to Files command (reads, or changes only the view or selection); takes `dir`, `format`, `prefix`, `selectedOnly`, `comps`, `quality`; answers {files}."
         }
-        "layer.new.artboard" => "Adds an artboard named `name` at `rect` or of a `preset` size, with a `background`; answers its id.",
-        "layer.new.artboardFromGroup" => "Turns top-level group `layer` into an artboard fitted to its contents; answers {layer, rect}.",
-        "layer.new.artboardFromLayers" => "Puts the selected layers on a new artboard fitted to them; answers {layer, rect}.",
-        "layer.artboard.set" => "Changes artboard `layer`'s name, `rect` or `preset` size and background; `moveContents` moves its layers with it.",
+        "layer.new.artboard" => "Adds an artboard named `name` at `frame` or of a `preset` size, with a `background`; answers its id.",
+        "layer.new.artboardFromGroup" => "Turns top-level group `layer` into an artboard fitted to its contents; answers {layer, frame}.",
+        "layer.new.artboardFromLayers" => "Puts the selected layers on a new artboard fitted to them; answers {layer, frame}.",
+        "layer.artboard.set" => "Changes artboard `layer`'s name, `frame` or `preset` size and background; `moveContents` moves its layers with it.",
         "view.clearSelectedArtboardGuides" => "Deletes the guides inside the active artboard.",
         "file.export.artboardsToFiles" => {
             "The File › Export › Artboards to Files command (reads, or changes only the view or selection); takes `dir`, `format`, `prefix`, `artboards`, `quality`; answers {files}."
@@ -1535,7 +1533,7 @@ fn describe(id: &str) -> &'static str {
             "Selects pattern `pattern` as the default for fills and new pattern fill layers; can also change a selected pattern fill layer."
         }
         "pattern.presets.apply" => "Adds a pattern fill layer with `pattern` at `scale` % and `angle`; answers {layer}.",
-        "pattern.presets.new" => "Defines a pattern preset from the selection or canvas (`rect`) named `name` in `group`.",
+        "pattern.presets.new" => "Defines a pattern preset from `area` (else the selection or canvas) named `name` in `group`.",
         "pattern.presets.edit" => {
             "Edits the preset library (`action`: rename, delete, move, newGroup, renameGroup, deleteGroup on `preset`/`group`); app-wide, not the document."
         }

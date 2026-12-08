@@ -7,10 +7,10 @@ import { livePreview, type LivePreview } from './canvas/live'
 
 type Run = (command: string, params: Record<string, unknown>) => Promise<unknown>
 
-/** The engine's `edit.transform` for a box: its source rectangle and where the corners go. */
+/** The engine's `edit.transform` for a box: its source frame and where the corners go. */
 export const transformParams = (box: TransformBox) => ({
   layer: box.layer,
-  rect: box.rect,
+  frame: { x: box.rect[0], y: box.rect[1], width: box.rect[2] - box.rect[0], height: box.rect[3] - box.rect[1] },
   quad: box.quad.map((p) => [p.x, p.y]),
   interpolation: 'bicubic',
 })

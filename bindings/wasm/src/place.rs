@@ -31,7 +31,6 @@
 
 use kition_kit::{ContentPremise, Covered, CoveredAsk, CoveredAt, Covers, DerivedValues, Premise, Under, Within};
 use kition_photo_engine::doc::{Document, LayerContent, LayerId};
-use kition_photo_engine::inspect::xywh;
 use kition_photo_geom::Rect;
 use serde_json::{Value, json};
 
@@ -44,7 +43,7 @@ pub const IMAGE: &str = "image";
 
 /// The fields `covers` names for a pick by point: what besides the stack may move a layer into or
 /// out of the point.
-const PICK_FIELDS: [&str; 11] = ["hidden", "tiles", "mask", "data", "extra", "frames", "text", "kind", "locks", "~bounds", "~pickState"];
+const PICK_FIELDS: [&str; 11] = ["hidden", "tiles", "mask", "data", "extra", "frames", "text", "kind", "locks", "~area", "~pickState"];
 
 /// The per-pixel destructive adjustments: each output pixel depends on that pixel alone.
 const PER_PIXEL: [&str; 16] = [
@@ -371,7 +370,7 @@ fn inputs(doc: &PhotoDocument, under: &mut Under, command: &str, params: &Value)
         if let Some(id) = params.get("region").and_then(|r| r.get("layer")).and_then(layer_of) {
             hold(under, Premise::on(id.0).fields(["kind", "tiles", "data", "text"]).positions([] as [&str; 0]));
             under.objects.push(json!(id.0));
-            under.covers.get_or_insert_with(Covers::default).fields.push("~bounds".to_owned());
+            under.covers.get_or_insert_with(Covers::default).fields.push("~area".to_owned());
         }
         if let Some(channel) = params.get("region").and_then(|r| r.get("channel")) {
             let index =
@@ -642,7 +641,7 @@ impl PhotoDocument {
     /// `context.covered` ([`kition_kit::KitDocument::covered`]): for a pick by point, what the
     /// point named at `basis`. Exact where the layers' values then are known: a layer whose
     /// visibility changed is evaluated with its visibility then; one whose pixels changed is known
-    /// not to have covered the point when its bounds then (`~bounds`) did not hold it, and otherwise
+    /// not to have covered the point when its bounds then (`~area`) did not hold it, and otherwise
     /// unknown (`covered: None`, which the guard reads as a refusal); a deleted layer likewise from
     /// its bounds then; a moved one (its place in the stack then is not given) is unknown when it
     /// covers the point now or covered it then.
@@ -671,18 +670,18 @@ impl PhotoDocument {
                 covered.push(Covered { id: ask.id.clone(), covered: Some(false), ..Default::default() });
                 continue;
             }
-            // Its bounds then: as told when they changed, else as they are now (`~bounds` is one of
+            // Its bounds then: as told when they changed, else as they are now (`~area` is one of
             // the fields `covers` names, so a change of them is told).
             let bounds_now = then.layer(id).map(bounds);
-            let bounds_then = match ask.before.get("~bounds") {
+            let bounds_then = match ask.before.get("~area") {
                 Some(bounds) => Some(bounds.clone()),
-                None if ask.deleted || ask.unknown.iter().any(|u| u == "~bounds") => None,
+                None if ask.deleted || ask.unknown.iter().any(|u| u == "~area") => None,
                 None => bounds_now,
             };
             let fill = then.layer(id).is_some_and(|layer| matches!(layer.content, LayerContent::Fill(_)));
             // Null is also used for fills, groups and artboards, including deleted ones.
             // It cannot establish that their pixels (or descendants) missed the point.
-            let outside_then = !fill && bounds_then.as_ref().is_some_and(|bounds| bounds.is_array() && !holds(bounds, x, y));
+            let outside_then = !fill && bounds_then.as_ref().is_some_and(|bounds| bounds.is_object() && !holds(bounds, x, y));
             let pixels_changed = ["tiles", "mask", "data", "extra", "frames", "text", "kind"]
                 .iter()
                 .any(|field| ask.before.contains_key(*field) || ask.unknown.iter().any(|u| u == field));
@@ -732,7 +731,7 @@ impl PhotoDocument {
         let st = self.session.active().ok_or_else(|| disabled("no image is open"))?;
         let wanted: Vec<LayerId> =
             if ids.is_empty() { st.doc.walk().iter().map(|(_, _, layer)| layer.id).collect() } else { ids.iter().filter_map(layer_of).collect() };
-        let bounds_wanted = names.is_empty() || names.iter().any(|name| name == "bounds");
+        let bounds_wanted = names.is_empty() || names.iter().any(|name| name == "area");
         let mut out = Vec::new();
         if (ids.is_empty() || ids.iter().any(|id| id == IMAGE)) && (names.is_empty() || names.iter().any(|name| name == "channelContents")) {
             let mut values = serde_json::Map::new();
@@ -838,7 +837,7 @@ impl PhotoDocument {
                 values.insert("subtreeLabels".to_owned(), json!(labels));
             }
             if bounds_wanted {
-                values.insert("bounds".to_owned(), bounds(layer));
+                values.insert("area".to_owned(), bounds(layer));
             }
             out.push(DerivedValues { id: json!(id.0), values });
         }
@@ -846,22 +845,22 @@ impl PhotoDocument {
     }
 }
 
-/// A layer's non-transparent bounds as a function of its own fields: `[x, y, width, height]`, or
+/// A layer's non-transparent area as a function of its own fields: `{x, y, width, height}`, or
 /// `null` when it draws nothing, and for groups, adjustment and fill layers.
 pub fn bounds(layer: &kition_photo_engine::doc::Layer) -> Value {
     if matches!(layer.content, LayerContent::Group(_) | LayerContent::Adjustment(_) | LayerContent::Fill(_)) {
         return Value::Null;
     }
     match layer.surface().map(|surface| surface.content_bounds()) {
-        Some(rect) if !rect.is_empty() => json!(xywh(rect)),
+        Some(rect) if !rect.is_empty() => kition_photo_engine::doc::slices::rect_frame::json(&rect),
         _ => Value::Null,
     }
 }
 
-/// Whether `[x, y, width, height]` holds the pixel `(px, py)`; `null` holds nothing.
+/// Whether area `{x, y, width, height}` holds the pixel `(px, py)`; `null` holds nothing.
 fn holds(bounds: &Value, px: i32, py: i32) -> bool {
-    let get = |i: usize| bounds.get(i).and_then(Value::as_i64);
-    match (get(0), get(1), get(2), get(3)) {
+    let get = |k: &str| bounds.get(k).and_then(Value::as_i64);
+    match (get("x"), get("y"), get("width"), get("height")) {
         (Some(x), Some(y), Some(w), Some(h)) => {
             let (px, py) = (i64::from(px), i64::from(py));
             px >= x && py >= y && px < x.saturating_add(w) && py < y.saturating_add(h)

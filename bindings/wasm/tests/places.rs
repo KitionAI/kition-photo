@@ -114,7 +114,11 @@ fn covered_says_what_a_point_named_then() {
     assert_eq!(then.covered[0].covered, Some(true));
     // B painted far from the point, its bounds then not holding it: B was not there.
     let then = doc
-        .covered("layer.setProps", &json!({ "at": [200, 300] }), &[ask(b, json!({ "tiles": {}, "~bounds": [300, 50, 200, 200] }))])
+        .covered(
+            "layer.setProps",
+            &json!({ "at": [200, 300] }),
+            &[ask(b, json!({ "tiles": {}, "~area": {"x": 300, "y": 50, "width": 200, "height": 200} }))],
+        )
         .unwrap()
         .unwrap();
     assert_eq!((then.under.clone(), then.covered[0].covered), (vec![json!(background)], Some(false)));
@@ -130,9 +134,10 @@ fn covered_says_what_a_point_named_then() {
 #[test]
 fn derived_bounds_are_each_layers_non_transparent_extent() {
     let (doc, background, a, b) = image();
-    let values = doc.derived(&[json!(background), json!(a), json!(b), json!(999)], &["bounds".to_owned()]).unwrap();
-    let bounds: Vec<Value> = values.iter().map(|value| value.values["bounds"].clone()).collect();
-    assert_eq!(bounds, vec![json!([0, 0, 600, 400]), json!([10, 10, 100, 100]), json!([300, 50, 200, 200])]);
+    let values = doc.derived(&[json!(background), json!(a), json!(b), json!(999)], &["area".to_owned()]).unwrap();
+    let bounds: Vec<Value> = values.iter().map(|value| value.values["area"].clone()).collect();
+    let area = |x: i32, y: i32, width: i32, height: i32| json!({"x": x, "y": y, "width": width, "height": height});
+    assert_eq!(bounds, vec![area(0, 0, 600, 400), area(10, 10, 100, 100), area(300, 50, 200, 200)]);
 }
 
 #[test]
@@ -218,7 +223,7 @@ fn review_null_bounds_do_not_prove_a_deleted_fill_missed_the_point() {
             &[CoveredAsk {
                 id: json!(999),
                 deleted: true,
-                before: serde_json::from_value(json!({ "~bounds": null, "kind": "fill", "hidden": false })).unwrap(),
+                before: serde_json::from_value(json!({ "~area": null, "kind": "fill", "hidden": false })).unwrap(),
                 ..Default::default()
             }],
         )

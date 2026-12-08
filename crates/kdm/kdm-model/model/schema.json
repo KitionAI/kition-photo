@@ -366,8 +366,8 @@
           "premiseOnly": true,
           "description": "Descendant ids and labels sorted by id, held only by recursive writes to this layer."
         },
-        "bounds": {
-          "description": "The layer's non-transparent extent in image pixels, [x, y, width, height] (its pixels' for a pixel layer, its drawn content's for type, shape and object layers, the canvas for a fill layer); null when it draws nothing. A change says the pixels the layer covers grew, shrank or moved."
+        "area": {
+          "description": "The layer's non-transparent extent in image pixels, {x, y, width, height} (its pixels' for a pixel layer, its drawn content's for type, shape and object layers, the canvas for a fill layer); null when it draws nothing. A change says the pixels the layer covers grew, shrank or moved."
         }
       }
     },
@@ -599,15 +599,6 @@
     "Point": {
       "members": { "x": {"kind": "number", "unit": "px"}, "y": {"kind": "number", "unit": "px"} },
       "description": "A point in pixels of the image."
-    },
-    "Rect": {
-      "members": {
-        "x0": { "kind": "integer", "unit": "px" },
-        "y0": { "kind": "integer", "unit": "px" },
-        "x1": { "kind": "integer", "unit": "px" },
-        "y1": { "kind": "integer", "unit": "px" }
-      },
-      "description": "A rectangle in pixels of the image, from (x0, y0) to (x1, y1), the far edges outside it."
     },
     "Frame": {
       "members": {
@@ -1218,7 +1209,7 @@
     },
     "Artboard": {
       "members": {
-        "rect": { "type": "Rect" },
+        "frame": { "type": "Frame", "description": "The board's box." },
         "background": {
           "tag": "kind",
           "variants": { "white": {}, "black": {}, "transparent": {}, "custom": {"type": "kdm.Color"} },

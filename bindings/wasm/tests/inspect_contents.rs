@@ -66,7 +66,7 @@ fn shape_layers_show_their_fill_and_stroke() {
 fn commands_answer_bounds_as_inspect_does() {
     let mut image = PhotoDocument::create("bounds.psd", 200, 160).unwrap();
     // A render filter on a new layer.
-    let drawn = run(&mut image, "filter.render.pictureFrame", json!({ "frame": "dots", "newLayer": true }));
+    let drawn = run(&mut image, "filter.render.pictureFrame", json!({ "frameStyle": "dots", "newLayer": true }));
     assert_eq!(drawn["bounds"], layer(&image, &drawn["layer"])["bounds"], "{drawn}");
     // Type: text.add and text.info.
     let typed = run(&mut image, "text.add", json!({ "x": 20, "y": 60, "text": "Bounds", "fontSize": 24 }));

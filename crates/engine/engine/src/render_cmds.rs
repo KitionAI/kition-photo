@@ -43,13 +43,18 @@ fn spec_from<T: serde::de::DeserializeOwned>(m: Map<String, Value>) -> Result<T>
     serde_json::from_value(Value::Object(m)).map_err(|e| EngineError::Other(format!("invalid parameters: {e}")))
 }
 
-/// Accepts a 1-based number or a name (camelCase) for an enumerated option.
-fn index_param(m: &mut Map<String, Value>, k: &str, names: &[&str]) {
+/// Accepts a 1-based number or a name for an enumerated option; an unknown name is refused,
+/// naming `k` and the names it takes.
+fn index_param(cmd: &str, m: &mut Map<String, Value>, k: &str, names: &[&str]) -> Result<()> {
     if let Some(Value::String(n)) = m.get(k) {
-        let lower = n.to_ascii_lowercase().replace([' ', '-', '_'], "");
-        let i = names.iter().position(|s| s.to_ascii_lowercase().replace([' ', '-', '_'], "") == lower).map_or(1, |i| i + 1);
-        m.insert(k.to_string(), json!(i));
+        let key = |s: &str| s.to_ascii_lowercase().replace([' ', '-', '_'], "");
+        let i = names.iter().position(|s| key(s) == key(n)).ok_or_else(|| EngineError::BadParams {
+            cmd: cmd.into(),
+            msg: format!("`{k}`: got \"{n}\"; write one of {} (or 1..={})", names.join(", "), names.len()),
+        })?;
+        m.insert(k.to_string(), json!(i + 1));
     }
+    Ok(())
 }
 
 /// Polylines in document pixels.
@@ -192,7 +197,7 @@ fn run_flame(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let mut m = normalized(p, &["leavesColor", "branchesColor"]);
-    index_param(&mut m, "baseTreeType", &render2::tree_type_names());
+    index_param("filter.render.tree", &mut m, "baseTreeType", &render2::tree_type_names())?;
     if m.contains_key("leavesColor") && !m.contains_key("defaultLeaves") {
         m.insert("defaultLeaves".into(), json!(false));
     }
@@ -206,12 +211,30 @@ fn run_tree(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn run_frame(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "filter.render.pictureFrame";
     let mut m = normalized(p, &["vineColor", "flowerColor", "leafColor"]);
-    index_param(&mut m, "frame", &render2::FRAME_STYLES);
+    // `frameStyle` is a word; the spec numbers the styles from 1.
+    m.remove("frame");
+    match m.remove("frameStyle") {
+        None => {}
+        Some(Value::String(n)) => {
+            let i = render2::FRAME_STYLES.iter().position(|s| *s == n).ok_or_else(|| EngineError::BadParams {
+                cmd: CMD.into(),
+                msg: format!("`frameStyle`: got \"{n}\"; write one of {}", render2::FRAME_STYLES.join(", ")),
+            })?;
+            m.insert("frame".into(), json!(i + 1));
+        }
+        Some(v) => {
+            return Err(EngineError::BadParams {
+                cmd: CMD.into(),
+                msg: format!("`frameStyle`: got {v}; write one of {}", render2::FRAME_STYLES.join(", ")),
+            });
+        }
+    }
     let spec: FrameSpec = spec_from(m)?;
     let prims = render2::picture_frame(&spec, canvas(s)?);
     let name = render2::FRAME_STYLES[(spec.frame.clamp(1, render2::FRAME_STYLES.len() as u32) - 1) as usize];
-    draw(s, "Picture Frame…", p, prims, json!({ "frame": name }))
+    draw(s, "Picture Frame…", p, prims, json!({ "frameStyle": name }))
 }
 
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
@@ -236,7 +259,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Picture Frame…",
             menu: &["Filter", "Render"],
             shortcut: None,
-            params: r##"{"frame":"vineWithFlowers|vineWithLeaves|ivy|roses|daisies|berries|bamboo|waves|zigzag|dots|rope|scallops|doubleLine|snowflakes|stars|hearts","margin":0..30=4,"size":1..100=50,"arrangement":1..100=50,"lines":1..5=1,"thickness":1..100=30,"fade":0..100=0,"vineColor":object,"flowerColor":object,"leafColor":object,"seed":u32=0,"newLayer":bool} → {layer,newLayer,bounds,primitives,frame}"##,
+            params: r##"{"frameStyle":"vineWithFlowers|vineWithLeaves|ivy|roses|daisies|berries|bamboo|waves|zigzag|dots|rope|scallops|doubleLine|snowflakes|stars|hearts","margin":0..30=4,"size":1..100=50,"arrangement":1..100=50,"lines":1..5=1,"thickness":1..100=30,"fade":0..100=0,"vineColor":object,"flowerColor":object,"leafColor":object,"seed":u32=0,"newLayer":bool} → {layer,newLayer,bounds,primitives,frameStyle}"##,
             enabled: has_doc,
             run: run_frame,
             journal: true,
@@ -281,7 +304,7 @@ mod tests {
             for (id, p) in [
                 ("filter.render.flame", json!({})),
                 ("filter.render.tree", json!({"baseTreeType": 7})),
-                ("filter.render.pictureFrame", json!({"frame": "roses"})),
+                ("filter.render.pictureFrame", json!({"frameStyle": "roses"})),
             ] {
                 let mut s = session(depth);
                 let r = s.execute(id, p.clone()).unwrap_or_else(|e| panic!("{id}@{depth}: {e}"));
@@ -342,7 +365,9 @@ mod tests {
         for mode in ["cmyk", "grayscale", "lab"] {
             let mut s = Session::new();
             s.execute("file.new", json!({"width": 96, "height": 96, "mode": mode})).unwrap();
-            let r = s.execute("filter.render.pictureFrame", json!({"frame": 13, "newLayer": true})).unwrap_or_else(|e| panic!("{mode}: {e}"));
+            let r = s
+                .execute("filter.render.pictureFrame", json!({"frameStyle": "doubleLine", "newLayer": true}))
+                .unwrap_or_else(|e| panic!("{mode}: {e}"));
             assert!(r["bounds"].is_array(), "{mode}");
         }
     }
@@ -359,7 +384,7 @@ mod tests {
             ("filter.render.flame", json!({"length": 1500, "width": 400, "flameLines": 100, "quality": "fine"})),
             ("filter.render.tree", json!({"baseTreeType": 1, "leavesAmount": 100})),
             ("filter.render.tree", json!({"baseTreeType": 6, "leavesAmount": 100})),
-            ("filter.render.pictureFrame", json!({"frame": 1})),
+            ("filter.render.pictureFrame", json!({"frameStyle": "vineWithFlowers"})),
         ] {
             let t = std::time::Instant::now();
             let r = s.execute(id, p).unwrap();

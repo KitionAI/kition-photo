@@ -13,7 +13,7 @@
 ## Split a picture into layers
 
 1. `photo_create` with the workspace picture as `source` at its own size, then one saved `photo_run` with `image.splitLayers` on the picture's layer (`photo_inspect` gives its id). It replaces the layer with a group: a hidden `Original`, `Sky`, background and foreground layers (each an editable mask over one completed plate), one masked layer per subject and an overlay of small bright marks (embers, sparkles).
-2. Box each subject you can see, front or back, in canvas pixels: `{"subjects":[{"name":"Girl","rect":[x,y,w,h]}],"names":{"background":"Buildings","foreground":"Rubble"}}`. Add `include` points on parts that share the background's colour (dark hair against a night sky, a dark sleeve) and `exclude` points on background inside the box. Without `subjects` Photo boxes the salient parts itself, which merges touching subjects.
+2. Box each subject you can see, front or back, in canvas pixels: `{"subjects":[{"name":"Girl","area":{"x":x,"y":y,"width":w,"height":h}}],"names":{"background":"Buildings","foreground":"Rubble"}}`. Add `include` points on parts that share the background's colour (dark hair against a night sky, a dark sleeve) and `exclude` points on background inside the box. Without `subjects` Photo boxes the salient parts itself, which merges touching subjects.
 3. The answer lists each layer's id, name, role and bounds, `edge` scores per subject and any warning codes. Run `photo_check`; for `photo.split-matte-halo` or `photo.split-matte-uncertain` run the split again (undo first) with points on that edge. The fill is classical: plausible for walls, windows and sky, not for faces or text hidden behind a subject.
 
 <!-- extended-guide -->
@@ -189,7 +189,7 @@ the whole layer tree, including Clone/Healing Brush's `currentAndBelow` mode; a 
 the sampled subset or to a layer's name can conservatively refuse it. Channel source fingerprints are compared for the addressed channel. Link memberships and inherited locks remain aggregate inputs; unrelated changes to those aggregates can conservatively refuse a write.
 
 Receipts tell pixel changes per tile (`tiles.1,0`) and a layer's non-transparent extent as
-`~bounds`; a change of the image's own fields (its size) names it `image`. A `.psd` stores a
+`~area`; a change of the image's own fields (its size) names it `image`. A `.psd` stores a
 layer's opacity and fill in 8 bits: the value you set is kept as the file stores it (`0.37`
 becomes `94/255`, `0.3686…`), and the receipt says so. A `.psd` still stores type and shape
 layers otherwise than the image holds them (colors, path anchors in fixed point, the type's own
