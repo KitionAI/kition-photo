@@ -1303,7 +1303,12 @@
     },
     "ParagraphStyle": {
       "members": {
-        "align": { "values": ["left", "center", "right", "justifyLeft", "justifyCenter", "justifyRight", "justifyAll"] },
+        "align": { "values": ["left", "center", "right", "justify"] },
+        "alignLast": {
+          "values": ["center", "right", "justify"],
+          "description": "A justified paragraph's last line; left out when it is left-aligned.",
+          "optional": true
+        },
         "firstLineIndent": { "kind": "number", "unit": "pt" },
         "startIndent": { "kind": "number", "unit": "pt" },
         "endIndent": { "kind": "number", "unit": "pt" },
@@ -1322,7 +1327,8 @@
     },
     "ParaAttrs": {
       "members": {
-        "align": { "values": ["left", "center", "right", "justifyLeft", "justifyCenter", "justifyRight", "justifyAll"], "optional": true },
+        "align": { "values": ["left", "center", "right", "justify"], "optional": true },
+        "alignLast": { "values": ["center", "right", "justify"], "description": "A justified paragraph's last line.", "optional": true },
         "firstLineIndent": { "kind": "number", "unit": "pt", "optional": true },
         "startIndent": { "kind": "number", "unit": "pt", "optional": true },
         "endIndent": { "kind": "number", "unit": "pt", "optional": true },

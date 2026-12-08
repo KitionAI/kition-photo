@@ -166,9 +166,12 @@ pub enum TextDirection {
     Rtl,
 }
 
-/// Paragraph style (the Paragraph panel).
+/// Paragraph style (the Paragraph panel). Stored, taken and read with the alignment as two
+/// words ([`StoredParagraphStyle`]): `align` (`left`, `center`, `right`, `justify`) and, for a
+/// justified paragraph whose last line is not left-aligned, `alignLast` (`center`, `right`,
+/// `justify`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(into = "StoredParagraphStyle", from = "StoredParagraphStyle")]
 pub struct ParagraphStyle {
     pub align: TextAlign,
     pub first_line_indent: f32,
@@ -198,6 +201,118 @@ impl Default for ParagraphStyle {
             direction: TextDirection::Auto,
             hyphenate: false,
             style_sheet: None,
+        }
+    }
+}
+
+/// A paragraph's horizontal alignment, or its last line's, as a word.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Align {
+    #[default]
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+impl Align {
+    /// The alignment a word names (`left`, `center`, `right`, `justify`).
+    pub fn from_word(word: &str) -> Option<Align> {
+        Some(match word {
+            "left" => Align::Left,
+            "center" => Align::Center,
+            "right" => Align::Right,
+            "justify" => Align::Justify,
+            _ => return None,
+        })
+    }
+}
+
+impl TextAlign {
+    /// The paragraph's `align` and `alignLast` (left out for a justified paragraph's left last line).
+    pub fn words(self) -> (Align, Option<Align>) {
+        match self {
+            TextAlign::Left => (Align::Left, None),
+            TextAlign::Center => (Align::Center, None),
+            TextAlign::Right => (Align::Right, None),
+            TextAlign::JustifyLeft => (Align::Justify, None),
+            TextAlign::JustifyCenter => (Align::Justify, Some(Align::Center)),
+            TextAlign::JustifyRight => (Align::Justify, Some(Align::Right)),
+            TextAlign::JustifyAll => (Align::Justify, Some(Align::Justify)),
+        }
+    }
+
+    /// The alignment of `align` with its last line's `last` (only a justified paragraph has one).
+    pub fn from_words(align: Align, last: Option<Align>) -> TextAlign {
+        match (align, last) {
+            (Align::Left, _) => TextAlign::Left,
+            (Align::Center, _) => TextAlign::Center,
+            (Align::Right, _) => TextAlign::Right,
+            (Align::Justify, None | Some(Align::Left)) => TextAlign::JustifyLeft,
+            (Align::Justify, Some(Align::Center)) => TextAlign::JustifyCenter,
+            (Align::Justify, Some(Align::Right)) => TextAlign::JustifyRight,
+            (Align::Justify, Some(Align::Justify)) => TextAlign::JustifyAll,
+        }
+    }
+}
+
+/// [`ParagraphStyle`] as it is stored, taken and read: its alignment as `align` and `alignLast`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StoredParagraphStyle {
+    pub align: Align,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub align_last: Option<Align>,
+    pub first_line_indent: f32,
+    pub start_indent: f32,
+    pub end_indent: f32,
+    pub space_before: f32,
+    pub space_after: f32,
+    pub auto_leading: f32,
+    pub direction: TextDirection,
+    pub hyphenate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub style_sheet: Option<u32>,
+}
+
+impl Default for StoredParagraphStyle {
+    fn default() -> Self {
+        ParagraphStyle::default().into()
+    }
+}
+
+impl From<ParagraphStyle> for StoredParagraphStyle {
+    fn from(s: ParagraphStyle) -> Self {
+        let (align, align_last) = s.align.words();
+        StoredParagraphStyle {
+            align,
+            align_last,
+            first_line_indent: s.first_line_indent,
+            start_indent: s.start_indent,
+            end_indent: s.end_indent,
+            space_before: s.space_before,
+            space_after: s.space_after,
+            auto_leading: s.auto_leading,
+            direction: s.direction,
+            hyphenate: s.hyphenate,
+            style_sheet: s.style_sheet,
+        }
+    }
+}
+
+impl From<StoredParagraphStyle> for ParagraphStyle {
+    fn from(s: StoredParagraphStyle) -> Self {
+        ParagraphStyle {
+            align: TextAlign::from_words(s.align, s.align_last),
+            first_line_indent: s.first_line_indent,
+            start_indent: s.start_indent,
+            end_indent: s.end_indent,
+            space_before: s.space_before,
+            space_after: s.space_after,
+            auto_leading: s.auto_leading,
+            direction: s.direction,
+            hyphenate: s.hyphenate,
+            style_sheet: s.style_sheet,
         }
     }
 }

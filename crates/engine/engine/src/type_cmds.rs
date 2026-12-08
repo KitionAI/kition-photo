@@ -109,6 +109,13 @@ pub fn check_kerning(p: &Value) -> std::result::Result<(), String> {
 
 /// Validates text metrics that can otherwise exceed the rasterizer's supported range.
 pub fn check_size_tracking(p: &Value) -> std::result::Result<(), String> {
+    for key in ["align", "alignLast"] {
+        if let Some(v) = p.get(key)
+            && v.as_str().and_then(kition_photo_doc::text::Align::from_word).is_none()
+        {
+            return Err(format!("`{key}` must be one of left, center, right, justify; got {v}"));
+        }
+    }
     if let Some(v) = p.get("size") {
         match v.as_f64() {
             Some(size) if size.is_finite() && (TYPE_SIZE_MIN_PT..=TYPE_SIZE_MAX_PT).contains(&size) => {}
@@ -269,16 +276,14 @@ pub fn apply_char_props(s: &mut CharStyle, p: &Value) -> bool {
 /// Applies paragraph-style keys from JSON. Returns true if any key was present.
 pub fn apply_para_props(s: &mut ParagraphStyle, p: &Value) -> bool {
     let mut any = false;
-    if let Some(v) = p.get("align").and_then(Value::as_str) {
-        s.align = match v {
-            "center" => TextAlign::Center,
-            "right" => TextAlign::Right,
-            "justify" | "justifyLeft" => TextAlign::JustifyLeft,
-            "justifyCenter" => TextAlign::JustifyCenter,
-            "justifyRight" => TextAlign::JustifyRight,
-            "justifyAll" => TextAlign::JustifyAll,
-            _ => TextAlign::Left,
-        };
+    // `align` and, for a justified paragraph, its last line's `alignLast`: either one alone keeps
+    // the other as the paragraph has it.
+    let word = |key: &str| p.get(key).and_then(Value::as_str).and_then(kition_photo_doc::text::Align::from_word);
+    if p.get("align").is_some() || p.get("alignLast").is_some() {
+        let (align, last) = s.align.words();
+        let align = word("align").unwrap_or(align);
+        let last = if p.get("alignLast").is_some() { word("alignLast") } else { last };
+        s.align = TextAlign::from_words(align, last);
         any = true;
     }
     for (k, f) in [
@@ -554,7 +559,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Type Layer",
             menu: &["Layer", "New"],
             shortcut: None,
-            params: r##"{"x":px,"y":px (baseline anchor of point text),"text":str,"box":[x,y,w,h]? (paragraph text),"name":str?,"align":"left|center|right|justify…"?,"orientation":"horizontal|vertical"="horizontal","antialias":"none|sharp|crisp|strong|smooth"="smooth", …character keys: "font","size":pt=12,"color",…}"##,
+            params: r##"{"x":px,"y":px (baseline anchor of point text),"text":str,"box":[x,y,w,h]? (paragraph text),"name":str?,"align":"left|center|right|justify"?,"alignLast":"left|center|right|justify"?,"orientation":"horizontal|vertical"="horizontal","antialias":"none|sharp|crisp|strong|smooth"="smooth", …character keys: "font","size":pt=12,"color",…}"##,
             enabled: has_doc,
             journal: true,
             run: |s, p| {
@@ -729,7 +734,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: Box::leak(
-                format!(r##"{{"layer":id?,"range":[startChar,endChar]? (default all), {CHAR_PARAMS},"align":"left|center|right|justify|justifyCenter|justifyRight|justifyAll","firstLineIndent":pt,"startIndent":pt,"endIndent":pt,"spaceBefore":pt,"spaceAfter":pt,"autoLeading":ratio (of the type size, 1.2 = 120%),"direction":"auto|ltr|rtl","hyphenate":bool}}"##)
+                format!(r##"{{"layer":id?,"range":[startChar,endChar]? (default all), {CHAR_PARAMS},"align":"left|center|right|justify","alignLast":"left|center|right|justify" (a justified paragraph's last line),"firstLineIndent":pt,"startIndent":pt,"endIndent":pt,"spaceBefore":pt,"spaceAfter":pt,"autoLeading":ratio (of the type size, 1.2 = 120%),"direction":"auto|ltr|rtl","hyphenate":bool}}"##)
                     .into_boxed_str(),
             ),
             enabled: has_doc,

@@ -413,7 +413,7 @@ codecs read and write the Rust values, so their output does not follow from this
 
 - **Form.** Member names are lower camel case (`fillOpacity`, `fontSize`, `vectorMask`,
   `excludedChannels`, `globalLight`); words are lower camel case (`"passThrough"`, `"linearDodge"`,
-  `"rgb"`, `"u8"`, `"justifyCenter"`, `"allCaps"`). A value of several shapes names its shape by
+  `"rgb"`, `"u8"`, `"justify"`, `"allCaps"`). A value of several shapes names its shape by
   `kind`: an adjustment (`{"kind":"curves",…}`, `{"kind":"invert"}`), a fill (`{"kind":"solid",
   "rgb":"#FF8000"}`: every colour is the shared `kdm.Color`), an effect (`{"kind":"dropShadow",…}`), an effect's paint and
   contour, a text frame (`{"kind":"point"}`, `{"kind":"box","x":…}`), a live shape, an object

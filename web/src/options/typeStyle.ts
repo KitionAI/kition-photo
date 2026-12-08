@@ -42,6 +42,7 @@ export type RunStyle = {
 /** A paragraph's style as `text.info` reports it (the stored form of upstream's `ParagraphStyle`). */
 export type ParagraphStyle = {
   align?: string
+  alignLast?: string
   firstLineIndent?: number
   startIndent?: number
   endIndent?: number
@@ -114,10 +115,21 @@ const AUTO_LEADING = 1.2
 
 const tenth = (value: number) => Math.round(value * 10) / 10
 
-/** A stored alignment (`justifyLeft`) or a tool option's (`JustifyLeft`) as the panels name it (`justifyLeft`). */
-export function alignOf(engine: string | undefined): Alignment {
+/**
+ * A paragraph's alignment as the panels name it (`justifyCenter`), from the engine's `align` and
+ * `alignLast` (`justify`, `center`) or a tool option's (`Center`).
+ */
+export function alignOf(engine: string | undefined, last?: string): Alignment {
   const name = engine ? engine[0].toLowerCase() + engine.slice(1) : 'left'
-  return (ALIGNMENTS.find(([value]) => value === name)?.[0] ?? 'left') as Alignment
+  const shown = name === 'justify' ? `justify${(last ?? 'left')[0].toUpperCase()}${(last ?? 'left').slice(1)}`.replace('justifyJustify', 'justifyAll') : name
+  return (ALIGNMENTS.find(([value]) => value === shown)?.[0] ?? 'left') as Alignment
+}
+
+/** A panel alignment (`justifyCenter`) as `text.setStyle` takes it: `align` and, when justified, `alignLast`. */
+export function alignParams(align: Alignment): { align: string; alignLast?: string } {
+  if (!align.startsWith('justify')) return { align }
+  const last = align === 'justifyAll' ? 'justify' : align.slice('justify'.length).toLowerCase()
+  return { align: 'justify', alignLast: last }
 }
 
 /** A stored capitalization (`allCaps`) as `text.setStyle` takes it (`all`). */
@@ -187,7 +199,7 @@ export function typeLayerOf(layer: number, info: TypeInfo | null, hex: (rgb: rea
     caps: capsOf(run.caps),
     underline: run.underline ?? false,
     strikethrough: run.strikethrough ?? false,
-    align: alignOf(paragraph.align),
+    align: alignOf(paragraph.align, paragraph.alignLast),
     startIndent: paragraph.startIndent ?? 0,
     endIndent: paragraph.endIndent ?? 0,
     firstLineIndent: paragraph.firstLineIndent ?? 0,
@@ -275,7 +287,7 @@ export function typeEdit(edit: TypeEdit, scale = 1): { style: Record<string, unk
     if (kerning !== null) style.kerning = typeof kerning === 'number' ? kerning : kerning.toLowerCase()
   }
   if (edit.align !== undefined) {
-    style.align = edit.align
+    Object.assign(style, alignParams(edit.align))
     if (TOOL_ALIGNMENTS.includes(edit.align)) options.textAlign = edit.align
   }
   return { style, options }
