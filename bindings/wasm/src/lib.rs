@@ -11,7 +11,8 @@
 //! `layerThumbnail`, `maskThumbnail`, `channelThumbnails`, `maskTargetCommands`, `histogram`,
 //! `navigatorImage`, `viewState`, the person's view for the host's `view-state` store, and the
 //! canvas's live strokes `strokeBegin`, `strokePush`, `strokeEnd`, `strokeCancel` and `omitLayer`,
-//! see [`stroke`], and `addFace`, the Type tool's fonts loaded on demand) sit in [`web`].
+//! see [`stroke`], `addFace`, the Type tool's fonts loaded on demand, and `savePackage`, a
+//! `.kphoto` with its assets' bytes for a process no host keeps them for) sit in [`web`].
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -1128,6 +1129,14 @@ pub mod web {
         #[wasm_bindgen(js_name = bytesAs)]
         pub fn bytes_as(&self, name: &str) -> Result<Vec<u8>, JsError> {
             kition_kit::KitDocument::save(&self.0, Some(name)).map_err(error)
+        }
+
+        /// The image as a `.kphoto` package: the file with the bytes of every asset its content
+        /// names beside it, for a process no host keeps assets for (a test's input, a sample);
+        /// nothing is marked saved ([`crate::PhotoDocument::save_package`]).
+        #[wasm_bindgen(js_name = savePackage)]
+        pub fn save_package(&self) -> Result<Vec<u8>, JsError> {
+            self.0.save_package().map_err(error)
         }
 
         /// The assets the image names that this call has not listed before, as JSON asset

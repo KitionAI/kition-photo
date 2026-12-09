@@ -14,7 +14,10 @@ async function openPair(page) {
   execute(seed, 'text.add', { text: 'Type here', x: 45, y: 85, fontSize: 14 })
   const label = inspect(seed).activeLayer
   const ids = JSON.parse(seed.layerObjectIds())
-  const file = seed.save(name)
+  // A test's input is a package: this process is no host, so the page's store has none of the
+  // image's tiles; the package brings them to the editor and to the remote, as a file sent to
+  // someone does (a content-only file would open with Ink and Background empty).
+  const file = seed.savePackage()
   seed.free()
   await page.goto('/dev.html?locale=en-US&live=1&leases=1&presence=1')
   await expect(page.locator('#status')).toContainText('open in')
