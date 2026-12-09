@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Version 0.2.0: Kition's vocabulary unification is an incompatible change, so every Kition
+  package moves from 0.1.x to 0.2.0 together. Protocol and format versions stay 1.
+
 - The `.kphoto` is the Kition document file every kit writes (kition-sdk `KitModel` M25 to M27,
   through `kition-container`): `mimetype` (`application/vnd.kition.photo+zip`), `meta.json`
   (`kition.photo`, `kit.photo`, the document id) and `content.json`, the image's replica content,
