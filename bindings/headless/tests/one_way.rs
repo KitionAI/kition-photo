@@ -10,7 +10,8 @@
 //! - Each command and parameter `kit.json` keeps for a person (`agent.editorOnly`) is refused,
 //!   naming the kept way, and is not listed.
 //! - Read and write use one name: a layer `photo_inspect` reads, written back with the kept
-//!   commands, reads the same.
+//!   commands, reads the same; threads, comments and the layers of an anchor are named by the typed
+//!   ids `comment.list` reads (`thread:…`, `comment:…`, `layer:<n>`).
 //! - On the conformance images: two runs of two steps each with `basis` are not refused, and an
 //!   image saved by an agent's run keeps every layer and its id.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
@@ -54,10 +55,8 @@ const OFFERED: &[&str] = &[
     "arrange.sendToBack",
     "arrange.ungroup",
     "comment.add",
-    "comment.delete",
     "comment.edit",
     "comment.list",
-    "comment.move",
     "comment.reply",
     "comment.resolve",
     "edit.delete",
@@ -688,5 +687,99 @@ async fn an_image_saved_by_an_agents_run_keeps_every_layer_and_its_id() {
         assert_eq!(after.iter().map(|layer| layer["id"].clone()).collect::<Vec<_>>(), ids, "{name}: every layer and its id");
         assert_eq!(find(&after, &first)["name"], "Renamed");
     }
+    ws.close().await;
+}
+
+/// Comments as an agent writes them (KitCommon CM-C, the shared contract): each command lists
+/// exactly its members; threads, comments and an anchor's layers are written by the typed ids
+/// `comment.list` reads; a new thread or comment answers `{id}`; an anchor read back is written
+/// again as it reads; other spellings, moving and deleting are refused naming the one way.
+#[tokio::test(flavor = "multi_thread")]
+async fn comments_are_written_and_read_by_their_typed_ids() {
+    let ws = Workspace::new("comments");
+    ws.ok("photo_create", json!({ "path": "Plan.psd", "size": { "width": 64, "height": 48 } })).await;
+    for (command, takes) in [
+        ("comment.list", &["resolved", "author"][..]),
+        ("comment.add", &["anchor", "body", "name"][..]),
+        ("comment.reply", &["id", "body", "name"][..]),
+        ("comment.edit", &["id", "body"][..]),
+        ("comment.resolve", &["id", "resolved"][..]),
+    ] {
+        let listed = ws.listed("Plan.psd", command).await.unwrap_or_else(|| panic!("{command} is listed"));
+        assert_eq!(members(&listed), names(takes), "{command} lists what it takes");
+    }
+    let layer = ws.step("Plan.psd", "layer.add", json!({ "kind": "raster", "name": "Spot" })).await["id"].as_str().unwrap().to_owned();
+    let anchor = json!({ "point": { "x": 4.5, "y": 6.5 }, "ids": [layer], "label": "Here" });
+    let thread = ws.step("Plan.psd", "comment.add", json!({ "anchor": anchor, "body": "Look", "name": "Helper" })).await;
+    let thread = thread["id"].as_str().unwrap_or_else(|| panic!("an id: {thread}")).to_owned();
+    assert!(thread.starts_with("thread:"), "{thread}");
+    let reply = ws.step("Plan.psd", "comment.reply", json!({ "id": thread, "body": "Again" })).await;
+    let reply = reply["id"].as_str().unwrap_or_else(|| panic!("an id: {reply}")).to_owned();
+    assert!(reply.starts_with("comment:"), "{reply}");
+    assert_eq!(ws.step("Plan.psd", "comment.edit", json!({ "id": reply, "body": "Changed" })).await, json!({}));
+    assert_eq!(ws.step("Plan.psd", "comment.resolve", json!({ "id": thread })).await, json!({}));
+    let listed = ws.step("Plan.psd", "comment.list", json!({})).await;
+    let read = &listed["threads"][0];
+    assert_eq!(read["id"], json!(thread), "{listed}");
+    assert_eq!(read["anchor"], anchor, "the anchor reads as it was written");
+    assert_eq!(read["resolved"], json!(true));
+    let bodies: Vec<&str> = read["comments"].as_array().unwrap().iter().map(|c| c["body"].as_str().unwrap()).collect();
+    assert_eq!(bodies, ["Look", "Changed"]);
+    assert_eq!(read["comments"][1]["id"], json!(reply));
+    assert!(read["comments"][0]["id"].as_str().unwrap().starts_with("comment:"), "{listed}");
+    // The anchor read is written back as it reads.
+    let again = ws.step("Plan.psd", "comment.add", json!({ "anchor": read["anchor"], "body": "Same place" })).await;
+    assert!(again["id"].as_str().unwrap().starts_with("thread:"), "{again}");
+
+    let before = ws.read("Plan.psd");
+    let bare_thread = thread.trim_start_matches("thread:").to_owned();
+    let bare_comment = reply.trim_start_matches("comment:").to_owned();
+    let number = layer.trim_start_matches("layer:").parse::<u64>().unwrap();
+    for (command, params, says) in [
+        ("comment.reply", json!({ "id": bare_thread, "body": "x" }), "thread:"),
+        ("comment.resolve", json!({ "id": reply, "resolved": false }), "thread:"),
+        ("comment.edit", json!({ "id": thread, "body": "x" }), "comment:"),
+        ("comment.edit", json!({ "id": bare_thread, "comment": bare_comment, "body": "x" }), "comment:"),
+        ("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 }, "ids": [number] }, "body": "x" }), "layer:3"),
+        ("comment.add", json!({ "anchor": { "point": [1, 1] }, "body": "x" }), "{\"x\", \"y\"}"),
+        ("comment.delete", json!({ "id": thread }), "comment.resolve"),
+        ("comment.move", json!({ "id": thread, "anchor": { "point": { "x": 2, "y": 2 } } }), "comment.add"),
+    ] {
+        let refused = ws.step_refused("Plan.psd", command, params.clone()).await;
+        assert!(refused.contains(says), "{command} {params}: {refused}");
+    }
+    assert_eq!(ws.read("Plan.psd"), before, "nothing refused was written");
+    ws.close().await;
+}
+
+/// A check's `fix` is a step an agent runs as it is (the guide's "Checks"): on the conformance
+/// images whose diagnostics offer one, each fix runs through `photo_run` without a refusal.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_fix_a_check_offers_runs_as_it_is() {
+    let ws = Workspace::new("fixes");
+    let mut ran = 0;
+    for name in [
+        "check-empty-layer.psd",
+        "check-hidden-layer.psd",
+        "check-text-low-contrast.psd",
+        "check-text-outside-safe-area.psd",
+        "check-text-clipped.psd",
+        "check-text-over-subject.psd",
+        "check-hard-edged-scrim.psd",
+    ] {
+        ws.write(name, &corpus(name));
+        let checked = ws.ok("photo_check", json!({ "path": name })).await;
+        for diagnostic in checked["diagnostics"].as_array().unwrap() {
+            let Some(fix) = diagnostic.get("fix") else { continue };
+            let command = fix["command"].as_str().unwrap();
+            let params = fix.get("params").cloned().unwrap_or_else(|| json!({}));
+            match ws.call("photo_run", &json!({ "path": name, "steps": [{ "command": command, "params": params }] })).await {
+                Ok(_) => ran += 1,
+                Err(error) => panic!("{name} {}: the fix {fix} is refused: {}", diagnostic["code"], error.structured()),
+            }
+            break;
+        }
+    }
+    assert!(ran >= 4, "fixes ran: {ran}");
     ws.close().await;
 }

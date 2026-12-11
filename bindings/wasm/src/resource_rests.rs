@@ -18,7 +18,25 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
         // A comment command writes only comment threads, never the image: an anchor's layers
         // must be there, and a thread command holds what of the thread (and the comment) it
         // reads or writes.
-        "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => Some(thread_under(command, p)),
+        // An agent names a thread `thread:<id>` and a comment `comment:<id>` (its edit the comment
+        // alone): held by the object ids the guard reads their changes by (the model declares no
+        // tool id for them), the comment's thread found for an edit.
+        "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => {
+            let mut p = p.clone();
+            let typed = |value: Option<&Value>, prefix: &str| value.and_then(Value::as_str).and_then(|id| id.strip_prefix(prefix)).map(str::to_owned);
+            if let Some(thread) = typed(p.get("id"), crate::agent::THREAD) {
+                p["id"] = json!(thread);
+            } else if let Some(comment) = typed(p.get("id"), crate::agent::COMMENT).filter(|_| command == "comment.edit") {
+                // A comment gone now (another writer deleted it): held whole, so the guard
+                // refuses the edit as `deleted`.
+                let Some(thread) = doc.comments.iter().find(|thread| thread.comments.iter().any(|c| c.id == comment)) else {
+                    return one(Premise::on(json!(comment)));
+                };
+                p["id"] = json!(thread.id);
+                p["comment"] = json!(comment);
+            }
+            Some(thread_under(command, &p))
+        }
         "layerComp.rename" => {
             p.get("comp")?;
             Some(contents_under(&["~compContents"], NONE.to_vec()))

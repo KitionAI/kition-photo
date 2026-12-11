@@ -366,6 +366,9 @@ async fn s11_a_psd_holds_an_opacity_as_the_file_stores_it() {
 // ---- 12. The agent's own commands hold what they read ----
 
 /// What a colleague does to the file between the agent's inspect and its write.
+/// A colleague's edit: the engine's commands it runs.
+type Steps = Vec<(&'static str, Value)>;
+
 #[derive(Clone, Copy)]
 enum Change {
     /// The opacity of a layer.
@@ -398,8 +401,8 @@ fn colleague_steps(change: Change, names: &std::collections::BTreeMap<String, u6
 }
 
 /// Each command an agent writes (kition-plan `standards/agent-interface.md`), with `basis`: a
-/// colleague's change of what it reads is refused as a conflict and nothing is written; a change
-/// it does not read applies.
+/// colleague's change of what it reads is refused as a conflict naming the layer by its typed id
+/// (`layer:<n>`) and nothing is written; a change it does not read applies and the file holds both.
 #[tokio::test(flavor = "multi_thread")]
 async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another() {
     type Step = fn(&std::collections::BTreeMap<String, u64>) -> Value;
@@ -451,15 +454,17 @@ async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_n
         ),
         ("edit.duplicate", |n| json!({ "command": "edit.duplicate", "params": { "ids": [typed(n["L2"])] } }), Change::Paint(2), Change::Opacity(5)),
         ("arrange.group", |n| json!({ "command": "arrange.group", "params": { "ids": [typed(n["L2"])] } }), Change::Move(2, 4), Change::Paint(2)),
+        // Layers in two rows of blocks, so the line-up moves one of them.
         (
             "arrange.align",
-            |n| json!({ "command": "arrange.align", "params": { "ids": [typed(n["L2"]), typed(n["L3"])], "edge": "top" } }),
-            Change::Paint(3),
+            |n| json!({ "command": "arrange.align", "params": { "ids": [typed(n["L2"]), typed(n["L7"])], "edge": "top" } }),
+            Change::Paint(7),
             Change::Opacity(5),
         ),
+        // Three blocks not evenly spaced across, so the spacing moves the middle one.
         (
             "arrange.distribute",
-            |n| json!({ "command": "arrange.distribute", "params": { "ids": [typed(n["L1"]), typed(n["L2"]), typed(n["L3"])], "axis": "horizontal" } }),
+            |n| json!({ "command": "arrange.distribute", "params": { "ids": [typed(n["L0"]), typed(n["L1"]), typed(n["L4"])], "axis": "horizontal" } }),
             Change::Paint(1),
             Change::Opacity(5),
         ),
@@ -520,7 +525,150 @@ async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_n
                         wrong.push(format!("{command}: the conflict does not name {changed}: {error}"));
                     }
                 }
-                (Ok(_), false) => {}
+                (Ok(_), false) => {
+                    // Both changes are in the file: the agent's write and the colleague's change.
+                    if std::fs::read(f.file()).unwrap() == before {
+                        wrong.push(format!("{command}: applied but nothing written"));
+                    }
+                    if let Change::Opacity(n) = change
+                        && opacity_on_disk(&f, names[&format!("L{n}")]) != 0.5
+                    {
+                        wrong.push(format!("{command}: the colleague's change is lost"));
+                    }
+                }
+                _ => wrong.push(format!("{command} after {}: {outcome:?}", if refused { "a change of what it reads" } else { "another change" })),
+            }
+            f.shutdown().await;
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The comment commands an agent writes, with `basis`, named by their typed ids: a colleague's
+/// change of what a write reads (the agent's own comment deleted for an edit, the thread deleted for
+/// a reply, its `resolved` for a resolve) is refused as a conflict, nothing written; a change of a
+/// layer applies, and the file holds both.
+#[tokio::test(flavor = "multi_thread")]
+async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another() {
+    let mut doc = image_doc(FILE, LAYERS);
+    let added = doc.execute("comment.add", json!({ "anchor": { "point": [10, 10] }, "body": "first" })).unwrap();
+    let thread = added["thread"].as_str().unwrap().to_owned();
+    let bytes = doc.save(Some(FILE)).unwrap();
+    let other = ids_by_name(&doc.inspect().unwrap())["L5"];
+    let layer = vec![("layer.setProps", json!({ "layer": other, "opacity": 0.5 }))];
+    for command in ["comment.edit", "comment.reply", "comment.resolve"] {
+        for refused in [true, false] {
+            let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
+            // The agent's own comment, which only it may change.
+            let mine = f
+                .ok("run", json!({ "steps": [{ "command": "comment.reply", "params": { "id": format!("thread:{thread}"), "body": "mine" } }] }))
+                .await;
+            let mine = mine["completed"][0]["result"]["id"].as_str().unwrap_or_else(|| panic!("an id: {mine}")).to_owned();
+            let (_, basis) = f.inspect().await;
+            let (params, related) = match command {
+                "comment.edit" => (
+                    json!({ "id": mine, "body": "changed" }),
+                    vec![("comment.delete", json!({ "id": thread, "comment": mine.trim_start_matches("comment:") }))],
+                ),
+                "comment.reply" => (json!({ "id": format!("thread:{thread}"), "body": "again" }), vec![("comment.delete", json!({ "id": thread }))]),
+                _ => (json!({ "id": format!("thread:{thread}") }), vec![("comment.resolve", json!({ "id": thread, "resolved": true }))]),
+            };
+            f.colleague(if refused { &related } else { &layer });
+            let before = std::fs::read(f.file()).unwrap();
+            let outcome = f.call("run", json!({ "basis": basis, "steps": [{ "command": command, "params": params }] })).await;
+            match (&outcome, refused) {
+                (Err(error), true) if error["error"]["code"] == "conflict" => {
+                    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: refused, nothing written");
+                }
+                (Ok(_), false) => {
+                    assert_eq!(opacity_on_disk(&f, other), 0.5, "{command}: the colleague's change is kept");
+                    assert_ne!(std::fs::read(f.file()).unwrap(), before, "{command}: the agent's write is saved");
+                }
+                _ => panic!("{command} after {}: {outcome:?}", if refused { "a change of what it reads" } else { "another change" }),
+            }
+            f.shutdown().await;
+        }
+    }
+}
+
+/// The kept commands `s12` does not reach on its plain layers, on an image with a text layer, a
+/// group and a layer mask: each with `basis`, refused as a conflict naming the layer by its typed id after a
+/// colleague's change of what it reads, nothing written; applied after a change of another layer,
+/// the colleague's change kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn s14_text_group_mask_stack_and_canvas_commands_are_refused_after_a_change_of_what_they_read_and_not_after_another() {
+    let mut doc = image_doc(FILE, LAYERS);
+    let names = ids_by_name(&doc.inspect().unwrap());
+    doc.execute("layer.add", json!({ "kind": "text", "text": "Hello", "point": [20, 480], "name": "T" })).unwrap();
+    let text = ids_by_name(&doc.inspect().unwrap())["T"];
+    let before_group: std::collections::BTreeSet<u64> = ids_by_name(&doc.inspect().unwrap()).into_values().collect();
+    doc.execute("arrange.group", json!({ "ids": [typed(names["L6"]), typed(names["L7"])] })).unwrap();
+    let group = *ids_by_name(&doc.inspect().unwrap()).values().find(|id| !before_group.contains(id)).unwrap();
+    doc.execute("layer.layerMask.revealAll", json!({ "layer": names["L4"] })).unwrap();
+    let (width, height) = (i64::from(doc.width()), i64::from(doc.height()));
+    let bytes = doc.save(Some(FILE)).unwrap();
+    let (l0, l2, l3, l4, l5) = (names["L0"], names["L2"], names["L3"], names["L4"], names["L5"]);
+    let opacity = |id: u64| vec![("layer.setProps", json!({ "layer": id, "opacity": 0.5 }))];
+    let canvas = vec![("image.canvasSize", json!({ "width": width - 100, "height": height, "origin": "center" }))];
+    let cases: Vec<(&str, Value, Steps, Option<u64>)> = vec![
+        ("text.edit", json!({ "id": typed(text), "text": "Bye" }), vec![("text.edit", json!({ "layer": text, "text": "Theirs" }))], Some(text)),
+        (
+            "text.setStyle",
+            json!({ "id": typed(text), "fontSize": 30 }),
+            vec![("text.setStyle", json!({ "layer": text, "fontSize": 20 }))],
+            Some(text),
+        ),
+        (
+            "arrange.ungroup",
+            json!({ "ids": [typed(group)] }),
+            vec![("layer.moveTo", json!({ "layer": l0, "referenceLayer": group, "position": "into" }))],
+            Some(group),
+        ),
+        // A delete rests on the layer being there: another's delete of it.
+        ("edit.delete", json!({ "ids": [typed(l2)] }), vec![("layer.delete", json!({ "layer": l2 }))], Some(l2)),
+        // A member of a mask the layer has: the same member changed by another.
+        (
+            "layer.setMask",
+            json!({ "id": typed(l4), "mask": { "density": 0.5 } }),
+            vec![("layer.setProps", json!({ "layer": l4, "maskDensity": 0.3 }))],
+            Some(l4),
+        ),
+        (
+            "arrange.sendToBack",
+            json!({ "ids": [typed(l2)] }),
+            vec![("layer.moveTo", json!({ "layer": l3, "referenceLayer": l0, "position": "below" }))],
+            Some(l3),
+        ),
+        ("image.crop", json!({ "frame": { "x": 0, "y": 0, "width": 600, "height": 400 } }), canvas.clone(), None),
+        ("image.canvasSize", json!({ "width": width + 50, "height": height }), canvas.clone(), None),
+    ];
+    let mut wrong = Vec::new();
+    for (command, params, related, named) in cases {
+        for (change, refused) in [(related, true), (opacity(l5), false)] {
+            let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
+            let (_, basis) = f.inspect().await;
+            f.colleague(&change);
+            let before = std::fs::read(f.file()).unwrap();
+            let outcome = f.call("run", json!({ "basis": basis, "steps": [{ "command": command, "params": params }] })).await;
+            match (&outcome, refused) {
+                (Err(error), true) if error["error"]["code"] == "conflict" => {
+                    if std::fs::read(f.file()).unwrap() != before {
+                        wrong.push(format!("{command}: refused but the file changed"));
+                    }
+                    if let Some(named) = named
+                        && !error.to_string().contains(&format!("\"{}\"", typed(named)))
+                    {
+                        wrong.push(format!("{command}: the conflict does not name {}: {error}", typed(named)));
+                    }
+                }
+                (Ok(_), false) => {
+                    if opacity_on_disk(&f, l5) != 0.5 {
+                        wrong.push(format!("{command}: the colleague's change is lost"));
+                    }
+                    if std::fs::read(f.file()).unwrap() == before {
+                        wrong.push(format!("{command}: applied but nothing written"));
+                    }
+                }
                 _ => wrong.push(format!("{command} after {}: {outcome:?}", if refused { "a change of what it reads" } else { "another change" })),
             }
             f.shutdown().await;

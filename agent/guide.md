@@ -137,13 +137,24 @@ Make a `.kphoto` only when the person asks for Kition's own format.
 - [`layer.removeBackground`](/kits/photo/commands/layer.removeBackground/) `{id}` masks out a
   layer's background.
 
+## Comments
+
+- [`comment.list`](/kits/photo/commands/comment.list/) reads the threads, oldest first: each
+  `{id: "thread:…", anchor: {point: {x, y}, ids, label?}, resolved, comments: [{id: "comment:…",
+  author, name?, body, created}]}`, a layer in `ids` as `"layer:<n>"`.
+- [`comment.add`](/kits/photo/commands/comment.add/) `{anchor: {point: {x, y}, ids?, label?}, body}`
+  starts a thread and answers `{id: "thread:…"}`; `comment.reply {id: "thread:…", body}` answers
+  `{id: "comment:…"}`; `comment.edit {id: "comment:…", body}` changes your own comment;
+  `comment.resolve {id: "thread:…"}` resolves a thread you have dealt with. A comment is written
+  as you, now.
+
 ## What an agent does not do
 
 The person's editor keeps the selection, the active layer, the toolbox colours, brushes and the
 other painting and retouching tools, saved selections and channels, paths and vector masks,
 editable filters on object layers, layer comps, slices, artboards, video layers, colour modes and
-profiles, and its libraries of presets. `photo_commands` lists what an agent runs; a command of the
-person's is refused with the command to use instead.
+profiles, moving and deleting comment threads, and its libraries of presets. `photo_commands`
+lists what an agent runs; a command of the person's is refused with the command to use instead.
 
 ## Checks
 

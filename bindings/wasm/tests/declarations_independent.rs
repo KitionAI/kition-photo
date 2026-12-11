@@ -5309,8 +5309,9 @@ const ROWS: &[Row] = &[
     ),
     // layer.setStyle: layer.layerStyle.replace on the id.
     r("layer.setStyle", r##"{"id": "layer:$P", "effects": []}"##, "", &[("$P", "styleSettings,styles", false), ("image", "patterns", false)]),
-    // layer.setMask: the mask it keeps or replaces; null: layer.layerMask.delete.
-    r("layer.setMask", r##"{"id": "layer:$C", "mask": {"density": 0.5}}"##, "", &[("$C", "kind,locks,mask", false)]),
+    // layer.setMask: of a mask the layer has, only the members it sets; else the mask it makes or
+    // replaces; null: layer.layerMask.delete.
+    r("layer.setMask", r##"{"id": "layer:$C", "mask": {"density": 0.5}}"##, "", &[("$C", "kind,locks,mask.props.density", false)]),
     r("layer.setMask", r##"{"id": "layer:$C", "mask": null}"##, "", &[("$C", "kind,locks,mask,name", false)]),
     r(
         "layer.setMask",

@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/comments
+feature: photo.agent.one-way
+intent: >-
+  An agent writes comments in the shared form: threads, comments and an anchor's layers by the typed ids comment.list reads, a new thread or comment answering its id, an anchor read back written again as it reads; other spellings, moving and deleting refused naming the one way.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md; decisions batch 1, B1 and C6)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: comments_are_written_and_read_by_their_typed_ids }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

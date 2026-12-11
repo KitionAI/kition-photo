@@ -1513,8 +1513,8 @@ pub fn filter_command(kind: &str) -> Option<&'static str> {
 }
 
 /// Commands of the filter families that `filter.apply` does not take: a repeat of the session's
-/// last filter, dialogs over several filters, gestures, reads, and those that read a file, another
-/// layer or the toolbox colours.
+/// last filter, dialogs over several filters, gestures, reads, those that read a file, another
+/// layer or the toolbox colours, and HDR toning, which flattens the whole image.
 pub const FILTERS_NOT_APPLIED: &[&str] = &[
     "filter.lastFilter",
     "filter.filterGallery",
@@ -1525,6 +1525,7 @@ pub const FILTERS_NOT_APPLIED: &[&str] = &[
     "filter.render.clouds",
     "filter.render.differenceClouds",
     "filter.render.fibers",
+    "image.adjustments.hdrToning",
     "image.adjustments.listColorLookups",
     "image.adjustments.colorLookup",
     "image.adjustments.matchColor",

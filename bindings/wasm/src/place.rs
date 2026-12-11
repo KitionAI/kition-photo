@@ -588,15 +588,41 @@ impl PhotoDocument {
     /// it names by id holds, from the editor's calls it runs with that layer named. `None` for
     /// any other call, and for a call whose ids are not typed (the command refuses it).
     fn agent_under(&self, command: &str, params: &Value) -> Result<Option<Under>, String> {
+        let Some(mut under) = self.agent_under_found(command, params)? else { return Ok(None) };
+        // A layer the call names that is gone now (another writer deleted it since `basis`): held
+        // for being there, so the guard refuses the call as `deleted`.
+        let doc = &self.state()?.doc;
+        let none: [&str; 0] = [];
+        for key in ["id", "ids", "before", "parent"] {
+            for id in typed_ids(params, key).unwrap_or_default() {
+                if doc.layer(id).is_none() {
+                    hold(&mut under, Premise::on(id.0).fields(none).positions(none));
+                }
+            }
+        }
+        Ok(Some(under))
+    }
+
+    /// [`PhotoDocument::agent_under`] for the layers that are there.
+    fn agent_under_found(&self, command: &str, params: &Value) -> Result<Option<Under>, String> {
         let none: [&str; 0] = [];
         let mut under = Under::default();
         if crate::agent::KEPT_EDITOR.contains(&command) && crate::agent::agent_form(command, params) {
             let Ok(calls) = crate::agent::translate(command, params) else { return Ok(None) };
+            let doc = &self.state()?.doc;
             for call in calls {
                 let mut editor = call.params;
                 if command == "edit.fill" {
                     editor["region"] = agent_region(params);
                     region_reads(&mut under, &editor["region"]);
+                }
+                // One step up or down passes the sibling next to the layer: the window of the two
+                // (a layer put between them, or the sibling gone, makes it pass another one).
+                if matches!(command, "arrange.bringForward" | "arrange.sendBackward")
+                    && let Some(index) = editor.get("layer").and_then(layer_of).and_then(|id| doc.layers.iter().position(|l| l.id == id))
+                {
+                    let (from, to) = if command == "arrange.bringForward" { (index, index + 2) } else { (index.saturating_sub(1), index + 1) };
+                    under.within.push(Within { parent: json!(IMAGE), field: "layers".to_owned(), from, to, ..Default::default() });
                 }
                 self.editor_call(&mut under, &call.command, &editor)?;
             }

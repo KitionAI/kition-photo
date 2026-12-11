@@ -183,9 +183,18 @@ impl Fixture {
         colleague(&self.file(), steps)
     }
 
+    /// `photo_<action>` as the agent `ME`; `photo_batch` through the environment's channel
+    /// (`call_as_environment`): an agent writes through `photo_run`, and only the environment
+    /// replays object-model operations (kit.json declares no `agent.batch`).
     pub async fn call(&self, action: &str, mut input: Value) -> Result<Value, Value> {
         input["path"] = json!(self.name);
-        match tools::call_as(&self.kits, &format!("photo_{action}"), &input, self.options, ME).await {
+        let tool = format!("photo_{action}");
+        let called = if action == "batch" {
+            tools::call_as_environment(&self.kits, &tool, &input, self.options, ME).await
+        } else {
+            tools::call_as(&self.kits, &tool, &input, self.options, ME).await
+        };
+        match called {
             Some(Ok(output)) => Ok(output.output),
             Some(Err(error)) => Err(error.structured()),
             None => panic!("photo_{action} is no tool"),

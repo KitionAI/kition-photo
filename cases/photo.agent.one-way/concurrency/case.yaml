@@ -1,0 +1,19 @@
+format: 1
+id: photo.agent.one-way/concurrency
+feature: photo.agent.one-way
+intent: >-
+  Each command an agent writes, through the tools with basis: a colleague's change of what it reads refuses it as a conflict naming the layer, thread or comment by its typed id, the file unchanged; a change of another layer lets it apply, and the file holds both.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md, section 4: concurrency protection still works)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: outside, filter: s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another }
+  - cargo-test: { package: kition-photo, test: outside, filter: s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another }
+  - cargo-test: { package: kition-photo, test: outside, filter: s14_text_group_mask_stack_and_canvas_commands_are_refused_after_a_change_of_what_they_read_and_not_after_another }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

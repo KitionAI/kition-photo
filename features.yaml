@@ -51,9 +51,9 @@ features:
     dimension: [ai]
     priority: P0
     status: has
-    commands: [layer.add, layer.set, layer.setStyle, layer.setMask, layer.transform, layer.move, layer.merge, layer.clear, edit.duplicate, edit.delete, arrange.group, arrange.ungroup, arrange.align, arrange.distribute, filter.apply, image.rotate]
+    commands: [layer.add, layer.set, layer.setStyle, layer.setMask, layer.transform, layer.move, layer.merge, layer.clear, edit.duplicate, edit.delete, arrange.group, arrange.ungroup, arrange.align, arrange.distribute, filter.apply, image.rotate, comment.list, comment.add, comment.reply, comment.edit, comment.resolve]
     paths: [kit.json, agent/guide.md, bindings/wasm/src/agent.rs, crates/engine/engine/src/agent_cmds.rs]
-    cases: [photo.agent.one-way/start-guide, photo.agent.one-way/start-budget, photo.agent.one-way/written-forms, photo.agent.one-way/refusals, photo.agent.one-way/closed-commands, photo.agent.one-way/read-write, photo.agent.one-way/basis-corpus, photo.agent.one-way/save-unchanged, photo.agent.one-way/engine-commands]
+    cases: [photo.agent.one-way/start-guide, photo.agent.one-way/start-budget, photo.agent.one-way/written-forms, photo.agent.one-way/refusals, photo.agent.one-way/closed-commands, photo.agent.one-way/read-write, photo.agent.one-way/basis-corpus, photo.agent.one-way/save-unchanged, photo.agent.one-way/engine-commands, photo.agent.one-way/concurrency, photo.agent.one-way/comments, photo.agent.one-way/check-fixes]
     since: "2026-12-11"
   - id: photo.agent.observe
     title: An agent reads the layer stack and acts on what it finds

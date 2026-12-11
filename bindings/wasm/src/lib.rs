@@ -152,12 +152,21 @@ impl PhotoDocument {
     pub(crate) fn run(&mut self, command: &str, params: Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
         // A process that serves agents (the headless kit) runs for an agent only the agent's set
         // (an allow-list, [`agent::refuse_outside`]), however the call reaches it.
-        if agent::serves_agents() && (self.is_agent() || origin.is_some_and(|origin| origin.kind == kition_kit::kdm::OriginKind::Agent)) {
+        let served_agent =
+            agent::serves_agents() && (self.is_agent() || origin.is_some_and(|origin| origin.kind == kition_kit::kdm::OriginKind::Agent));
+        if served_agent {
             agent::refuse_outside(command, &params)?;
+            // Threads and comments by their typed ids, layers in an anchor too ([`agent::comment_call`]).
+            if agent::AGENT_COMMENTS.contains(&command) {
+                let call = agent::comment_call(self.state()?, command, &params)?;
+                let answer = self.run_unchecked(command, call, origin)?;
+                return Ok(agent::comment_answer(self.state()?, command, answer));
+            }
         }
         // The editor's commands an agent keeps, written in the agent's form ([`agent::translate`]).
         // Kition's agent tools refuse an agent the editor's own form (`agent.editorOnly`).
-        if agent::KEPT_EDITOR.contains(&command) && agent::agent_form(command, &params) {
+        // An agent's call of one in any form, answered with typed ids.
+        if agent::KEPT_EDITOR.contains(&command) && (served_agent || agent::agent_form(command, &params)) {
             return self.run_kept(command, &params, origin);
         }
         self.run_unchecked(command, params, origin)
@@ -796,7 +805,9 @@ impl KitDocument for PhotoDocument {
 
     /// What is wrong with the image (KHP A21): see [`kition_photo_engine::check`].
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        self.state().map(|state| kition_photo_engine::check::check_document(&state.doc)).unwrap_or_default()
+        let found = self.state().map(|state| kition_photo_engine::check::check_document(&state.doc)).unwrap_or_default();
+        // Served to agents, a fix is a step an agent runs as it is ([`agent::agent_fix`]).
+        if agent::serves_agents() { found.into_iter().map(agent::agent_fix).collect() } else { found }
     }
 
     /// `document.text` (KitText 1.0): the visible type layers' words, a part per layer, top

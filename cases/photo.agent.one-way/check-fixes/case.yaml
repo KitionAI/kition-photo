@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/check-fixes
+feature: photo.agent.one-way
+intent: >-
+  A check's fix is a step an agent runs as it is: on the conformance images whose diagnostics offer one, each fix runs through photo_run in the agent's one form without a refusal.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md, check 1: read and written with one name)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: every_fix_a_check_offers_runs_as_it_is }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"
