@@ -546,8 +546,9 @@ async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_n
 
 /// The comment commands an agent writes, with `basis`, named by their typed ids: a colleague's
 /// change of what a write reads (the agent's own comment deleted for an edit, the thread deleted for
-/// a reply, its `resolved` for a resolve) is refused as a conflict, nothing written; a change of a
-/// layer applies, and the file holds both.
+/// a reply, its `resolved` for a resolve) is refused as a conflict naming the comment or the thread
+/// by its typed id (`comment:…`, `thread:…`), nothing written; a change of a layer applies, and the
+/// file holds both.
 #[tokio::test(flavor = "multi_thread")]
 async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another() {
     let mut doc = image_doc(FILE, LAYERS);
@@ -579,6 +580,9 @@ async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_rea
             match (&outcome, refused) {
                 (Err(error), true) if error["error"]["code"] == "conflict" => {
                     assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: refused, nothing written");
+                    // Named as the agent names it: the comment for an edit, else the thread.
+                    let named = if command == "comment.edit" { mine.clone() } else { format!("thread:{thread}") };
+                    assert!(error.to_string().contains(&format!("\"{named}\"")), "{command}: the conflict names {named}: {error}");
                 }
                 (Ok(_), false) => {
                     assert_eq!(opacity_on_disk(&f, other), 0.5, "{command}: the colleague's change is kept");
@@ -670,6 +674,69 @@ async fn s14_text_group_mask_stack_and_canvas_commands_are_refused_after_a_chang
                     }
                 }
                 _ => wrong.push(format!("{command} after {}: {outcome:?}", if refused { "a change of what it reads" } else { "another change" })),
+            }
+            f.shutdown().await;
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// One step up or down inside a group holds the layer it passes there, as at the top level: the
+/// group's children. With `basis`, a colleague's layer put between the agent's layer and the one it
+/// passes is refused as a conflict naming a layer by its typed id, nothing written; a change of
+/// another layer applies, and the file holds both.
+#[tokio::test(flavor = "multi_thread")]
+async fn s15_a_one_step_restack_inside_a_group_holds_the_layer_it_passes() {
+    let mut doc = image_doc(FILE, LAYERS);
+    let names = ids_by_name(&doc.inspect().unwrap());
+    doc.execute("arrange.group", json!({ "ids": [typed(names["L2"]), typed(names["L3"]), typed(names["L4"])] })).unwrap();
+    let read = doc.inspect().unwrap();
+    let group = read["layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|layer| !names.contains_key(layer["name"].as_str().unwrap_or_default()))
+        .unwrap_or_else(|| panic!("the group: {read}"))
+        .clone();
+    // The group's children, top first, by their stored numbers.
+    let children: Vec<u64> =
+        group["children"].as_array().unwrap_or_else(|| panic!("{group}")).iter().map(|child| layer_number(&child["id"])).collect();
+    assert_eq!(children.len(), 3, "{group}");
+    let (top, bottom) = (children[0], children[2]);
+    let bytes = doc.save(Some(FILE)).unwrap();
+    let (l0, l5) = (names["L0"], names["L5"]);
+    let mut wrong = Vec::new();
+    // Each restack, the layer it moves, and where the colleague's layer goes: between them.
+    for (command, moved, position) in [("arrange.bringForward", bottom, "above"), ("arrange.sendBackward", top, "below")] {
+        for refused in [true, false] {
+            let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
+            let (_, basis) = f.inspect().await;
+            let change = if refused {
+                vec![("layer.moveTo", json!({ "layer": l0, "referenceLayer": moved, "position": position }))]
+            } else {
+                vec![("layer.setProps", json!({ "layer": l5, "opacity": 0.5 }))]
+            };
+            f.colleague(&change);
+            let before = std::fs::read(f.file()).unwrap();
+            let outcome = f.call("run", json!({ "basis": basis, "steps": [{ "command": command, "params": { "ids": [typed(moved)] } }] })).await;
+            match (&outcome, refused) {
+                (Err(error), true) if error["error"]["code"] == "conflict" => {
+                    if std::fs::read(f.file()).unwrap() != before {
+                        wrong.push(format!("{command}: refused but the file changed"));
+                    }
+                    if !error.to_string().contains("\"layer:") {
+                        wrong.push(format!("{command}: the conflict names no layer by its typed id: {error}"));
+                    }
+                }
+                (Ok(_), false) => {
+                    if opacity_on_disk(&f, l5) != 0.5 {
+                        wrong.push(format!("{command}: the colleague's change is lost"));
+                    }
+                    if std::fs::read(f.file()).unwrap() == before {
+                        wrong.push(format!("{command}: applied but nothing written"));
+                    }
+                }
+                _ => wrong.push(format!("{command} after {}: {outcome:?}", if refused { "a layer put between" } else { "another change" })),
             }
             f.shutdown().await;
         }

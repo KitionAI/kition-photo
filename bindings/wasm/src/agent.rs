@@ -12,7 +12,6 @@
 //! - **The read.** A headless kit serves agents ([`serve_agents`]): its `inspect` is [`inspect`],
 //!   one form per layer, every value in the form the commands write it.
 
-use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -40,28 +39,40 @@ pub fn serves_agents() -> bool {
     AGENT_FACE.load(Ordering::Relaxed)
 }
 
-/// `agent.editorOnly`: each closed command, or `<command>#<parameter>`, with what an agent uses instead.
-pub fn editor_only() -> &'static HashMap<String, String> {
-    static CLOSED: OnceLock<HashMap<String, String>> = OnceLock::new();
+/// `agent.editorOnly`: each closed command, `<command>#<parameter>` or family `<namespace>.*`, with
+/// what an agent uses instead; `None` for a key `false` (open to agents).
+pub fn editor_only() -> &'static Vec<(String, Option<String>)> {
+    static CLOSED: OnceLock<Vec<(String, Option<String>)>> = OnceLock::new();
     CLOSED.get_or_init(|| {
         let manifest: Value = serde_json::from_str(MANIFEST).unwrap_or(Value::Null);
         manifest["agent"]["editorOnly"]
             .as_object()
-            .map(|closed| closed.iter().filter_map(|(key, instead)| Some((key.clone(), instead.as_str()?.to_owned()))).collect())
+            .map(|closed| closed.iter().map(|(key, instead)| (key.clone(), instead.as_str().map(str::to_owned))).collect())
             .unwrap_or_default()
     })
+}
+
+/// What `agent.editorOnly` says an agent uses instead of `key` (a command or `<command>#<parameter>`),
+/// as Kition reads it: the exact key, else for a command the longest family `<namespace>.*` that
+/// covers it; `None` when it is open to agents.
+pub fn closed_text(key: &str) -> Option<&'static str> {
+    kition_kit::schema::editor_only_text(editor_only().iter().map(|(key, text)| (key.as_str(), text.as_deref())), key)
 }
 
 /// Refuses an agent's call of a command or parameter `kit.json` keeps for a person, in the words
 /// kition-kits uses.
 pub fn refuse_closed(command: &str, params: &Value) -> Result<(), String> {
-    let closed = editor_only();
-    if let Some(instead) = closed.get(command) {
+    if let Some(instead) = closed_text(command) {
         return Err(crate::context::disabled(format!("`{command}` is the editor's, not an agent's command (agent.editorOnly): use {instead}")));
     }
+    refuse_closed_members(command, params)
+}
+
+/// Refuses a parameter of `command` `kit.json` keeps for a person (`<command>#<parameter>`).
+fn refuse_closed_members(command: &str, params: &Value) -> Result<(), String> {
     if let Some(fields) = params.as_object() {
         for key in fields.keys() {
-            if let Some(instead) = closed.get(&format!("{command}#{key}")) {
+            if let Some(instead) = closed_text(&format!("{command}#{key}")) {
                 return Err(invalid(format!("`{command}`'s `{key}` is the editor's, not an agent's (agent.editorOnly): {instead}")));
             }
         }
@@ -95,12 +106,13 @@ pub const AGENT_SHARED: &[&str] = &[
 pub fn refuse_outside(command: &str, params: &Value) -> Result<(), String> {
     let offered = agent_cmds::COMMANDS.contains(&command) || KEPT_EDITOR.contains(&command) || AGENT_SHARED.contains(&command);
     if !offered {
-        if editor_only().contains_key(command) {
+        if closed_text(command).is_some() {
             return refuse_closed(command, params);
         }
         return Err(crate::context::disabled(format!("unknown command `{command}`: photo_commands lists the commands an agent runs")));
     }
-    refuse_closed(command, params)
+    // An offered command is never under a family (check-manifest): only its closed members.
+    refuse_closed_members(command, params)
 }
 
 /// The editor's commands an agent keeps, written in the agent's form ([`translate`]).
@@ -392,6 +404,10 @@ pub fn typed_answer(value: Value) -> Value {
                     ("layers", Value::Array(items)) if items.iter().all(Value::is_u64) => {
                         out.insert(key, json!(items.iter().filter_map(Value::as_u64).map(|n| format!("layer:{n}")).collect::<Vec<_>>()));
                     }
+                    // A look's strength is its group's opacity, kept as a PSD stores it (one byte).
+                    ("amount", Value::Number(n)) => {
+                        out.insert(key, n.as_f64().map_or(Value::Null, |n| stored_fraction(n as f32, true)));
+                    }
                     _ => {
                         out.insert(key, typed_answer(v));
                     }
@@ -400,7 +416,7 @@ pub fn typed_answer(value: Value) -> Value {
             Value::Object(out)
         }
         Value::Array(items) => Value::Array(items.into_iter().map(typed_answer).collect()),
-        other => other,
+        other => stored_numbers(other),
     }
 }
 
@@ -453,19 +469,74 @@ pub fn typed_derived(mut values: Vec<kition_kit::DerivedValues>) -> Vec<kition_k
     values
 }
 
+// ---------- what is stored, as it was written ----------
+//
+// Read equals write (standard R1): the image keeps a number at the precision its file stores it
+// (an `f32`; in a PSD a layer's opacity, fill opacity and mask density in one byte, the resolution
+// in 16.16 fixed point), so `0.85` is kept as 217/255. An agent reads each such number as the
+// shortest decimal that is stored as the same value: `0.85`, never `0.8509804010391235`. Written
+// back, it stores the same value. Storage is unchanged.
+
+/// The shortest decimal (at most nine places) that `stores` keeps as `kept`; `None` when there is
+/// none that short.
+fn shortest(kept: f32, stores: impl Fn(f64) -> f32) -> Option<f64> {
+    (0..=9).map(|places| 10f64.powi(places)).map(|scale| (f64::from(kept) * scale).round() / scale).find(|d| stores(*d).to_bits() == kept.to_bits())
+}
+
+/// A number the image stores as an `f32`, as the shortest decimal that is that `f32`.
+pub fn stored_f32(kept: f32) -> Value {
+    format!("{kept}").parse::<f64>().ok().filter(|d| d.is_finite()).map_or_else(|| json!(kept), |d| json!(d))
+}
+
+/// A fraction 0..1 a PSD stores in one byte (`round(v × 255)`), as the shortest decimal that
+/// stores the same byte; in an image saved otherwise, as its `f32`.
+pub fn stored_fraction(kept: f32, psd: bool) -> Value {
+    if !psd {
+        return stored_f32(kept);
+    }
+    shortest(kept, |d| kition_photo_io::stored::psd_fraction(d as f32)).map_or_else(|| stored_f32(kept), |d| json!(d))
+}
+
+/// The resolution, which a PSD stores in 16.16 fixed point, as the shortest decimal stored alike.
+fn stored_resolution(kept: f64, psd: bool) -> Value {
+    let kept32 = kept as f32;
+    if f64::from(kept32) != kept {
+        return json!(kept);
+    }
+    if !psd {
+        return stored_f32(kept32);
+    }
+    shortest(kept32, |d| ((f64::from(d as f32) * 65536.0).round() / 65536.0) as f32).map_or_else(|| stored_f32(kept32), |d| json!(d))
+}
+
+/// `value` with every number that is an `f32` (not a whole number) as the shortest decimal of
+/// that `f32`: what an adjustment, a fill, an effect or an answer holds, read as it was written.
+pub fn stored_numbers(value: Value) -> Value {
+    match value {
+        Value::Number(n) => match n.as_f64() {
+            Some(d) if d.fract() != 0.0 && f64::from(d as f32) == d => stored_f32(d as f32),
+            _ => Value::Number(n),
+        },
+        Value::Array(items) => Value::Array(items.into_iter().map(stored_numbers).collect()),
+        Value::Object(fields) => Value::Object(fields.into_iter().map(|(key, v)| (key, stored_numbers(v))).collect()),
+        other => other,
+    }
+}
+
 // ---------- the read ----------
 
 /// The image as an agent reads it: its size, mode and the layers top first, each in one form,
-/// every value written the way the commands take it.
+/// every value written the way the commands take it, at the precision it is stored at.
 pub fn inspect(st: &DocState) -> Value {
     let doc = &st.doc;
+    let psd = st.psd_values;
     json!({
         "width": doc.size.width,
         "height": doc.size.height,
         "mode": stored::to_value(&doc.mode).unwrap_or(Value::Null),
         "depth": doc.depth.bits(),
-        "resolution": doc.resolution_dpi,
-        "layers": doc.layers.iter().rev().map(|l| layer(doc, l)).collect::<Vec<_>>(),
+        "resolution": stored_resolution(f64::from(doc.resolution_dpi), psd),
+        "layers": doc.layers.iter().rev().map(|l| layer(doc, l, psd)).collect::<Vec<_>>(),
         "canUndo": st.history.can_undo(),
         "canRedo": st.history.can_redo(),
     })
@@ -477,14 +548,14 @@ fn kind(l: &Layer) -> &'static str {
     l.content.kind_word()
 }
 
-fn layer(doc: &kition_photo_engine::doc::Document, l: &Layer) -> Value {
+fn layer(doc: &kition_photo_engine::doc::Document, l: &Layer, psd: bool) -> Value {
     let mut v = json!({
         "id": typed(l.id),
         "name": l.name,
         "kind": kind(l),
         "hidden": !l.visible,
-        "opacity": l.opacity,
-        "fillOpacity": l.fill_opacity,
+        "opacity": stored_fraction(l.opacity, psd),
+        "fillOpacity": stored_fraction(l.fill_opacity, psd),
         "blend": stored::to_value(&l.blend).unwrap_or(Value::Null),
         "clipped": l.clipped,
         "locks": serde_json::to_value(l.locks).unwrap_or(Value::Null),
@@ -493,28 +564,29 @@ fn layer(doc: &kition_photo_engine::doc::Document, l: &Layer) -> Value {
         v["frame"] = json!({ "x": x, "y": y, "width": width, "height": height });
     }
     if let Some(m) = &l.mask {
-        v["mask"] = json!({ "density": m.density, "feather": f64::from(m.feather), "enabled": m.enabled, "linked": m.linked });
+        v["mask"] = json!({ "density": stored_fraction(m.density, psd), "feather": stored_f32(m.feather), "enabled": m.enabled, "linked": m.linked });
     }
     if !l.effects.items.is_empty() {
-        v["effects"] =
-            Value::Array(l.effects.items.iter().map(|e| agent_cmds::effect_from_stored(&stored::to_value(e).unwrap_or(Value::Null))).collect());
+        v["effects"] = Value::Array(
+            l.effects.items.iter().map(|e| stored_numbers(agent_cmds::effect_from_stored(&stored::to_value(e).unwrap_or(Value::Null)))).collect(),
+        );
     }
     match &l.content {
         LayerContent::Group(g) => {
-            v["children"] = Value::Array(g.children.iter().rev().map(|c| layer(doc, c)).collect());
+            v["children"] = Value::Array(g.children.iter().rev().map(|c| layer(doc, c, psd)).collect());
         }
         LayerContent::Adjustment(a) => {
-            v["adjustment"] = agent_cmds::adjustment_from_stored(&stored::to_value(a).unwrap_or(Value::Null));
+            v["adjustment"] = stored_numbers(agent_cmds::adjustment_from_stored(&stored::to_value(a).unwrap_or(Value::Null)));
         }
         LayerContent::Fill(f) => {
-            v["fill"] = agent_cmds::fill_from_stored(&stored::to_value(f).unwrap_or(Value::Null));
+            v["fill"] = stored_numbers(agent_cmds::fill_from_stored(&stored::to_value(f).unwrap_or(Value::Null)));
         }
         LayerContent::Text(t) => {
             let style = t.runs.first().map(|run| &run.style);
             v["text"] = json!({
                 "text": t.text,
                 "fontFamily": t.font_family,
-                "fontSize": t.font_size,
+                "fontSize": stored_numbers(json!(t.font_size)),
                 "weight": style.map_or(400, |s| s.weight),
             });
         }
@@ -599,7 +671,7 @@ pub fn declare(commands: &mut [KitCommand]) {
 /// their typed ids, `comment.edit` naming the comment itself.
 fn agent_comment(command: &mut KitCommand) {
     let thread = || id_prop("The thread, as comment.list reads its `id`, such as \"thread:…\".");
-    let name = || prop("string", "Your display name, shown with the comment (the author is the caller).");
+    let name = || prop("string", "Your display name, shown with the comment (the author is the caller); absent: the name Kition knows you by.");
     let mut s = Map::new();
     command.description = match command.id.as_str() {
         "comment.list" => {
@@ -633,8 +705,10 @@ fn agent_comment(command: &mut KitCommand) {
     }
     .to_owned();
     command.schema = Some(Value::Object(s));
-    // The kit's premises hold the thread and the comment (`resource_rests::under`): their typed ids
-    // are the agent's, not object ids the guard could resolve.
+    // As the shared comment commands (`kition_kit::comments::commands`): no parameter is declared
+    // an object; what a write holds of its thread or comment is the shared contract's premise, by
+    // the typed id (`kition_kit::comments::premise`), and the kit adds an anchor's layers
+    // (`resource_rests::under`).
     command.objects = &[];
     command.object_types = &[];
 }
@@ -947,8 +1021,17 @@ fn stored_anchor(st: &DocState, anchor: &Value) -> Result<Value, String> {
 
 /// The engine's call of an agent's comment command `command`: the typed ids made the object ids
 /// the engine keeps, and `comment.edit`'s comment found in its thread.
-pub fn comment_call(st: &DocState, command: &str, params: &Value) -> Result<Value, String> {
+///
+/// An agent's comment carries the agent's own name when it gives none: `label`, the name Kition
+/// knows the agent by (its origin's label, `originLabel`), as the shared contract writes it.
+pub fn comment_call(st: &DocState, command: &str, params: &Value, label: Option<&str>) -> Result<Value, String> {
     let mut p = params.as_object().cloned().unwrap_or_default();
+    if matches!(command, "comment.add" | "comment.reply")
+        && p.get("name").and_then(Value::as_str).is_none_or(|name| name.trim().is_empty())
+        && let Some(label) = label.filter(|label| !label.trim().is_empty())
+    {
+        p.insert("name".into(), json!(label));
+    }
     match command {
         "comment.add" => {
             let anchor = p.get("anchor").ok_or_else(|| invalid(format!("`comment.add` needs `anchor`: {ANCHOR_FORM}")))?;

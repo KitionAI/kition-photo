@@ -158,7 +158,8 @@ impl PhotoDocument {
             agent::refuse_outside(command, &params)?;
             // Threads and comments by their typed ids, layers in an anchor too ([`agent::comment_call`]).
             if agent::AGENT_COMMENTS.contains(&command) {
-                let call = agent::comment_call(self.state()?, command, &params)?;
+                let label = origin.and_then(|origin| origin.label.as_deref());
+                let call = agent::comment_call(self.state()?, command, &params, label)?;
                 let answer = self.run_unchecked(command, call, origin)?;
                 return Ok(agent::comment_answer(self.state()?, command, answer));
             }

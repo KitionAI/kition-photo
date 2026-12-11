@@ -348,11 +348,14 @@ pub fn rewritten(bytes: &[u8], edit: impl FnOnce(&mut kition_photo_engine::doc::
 /// members it keeps for the person; `None` when the call is open to agents.
 pub fn kept_way(command: &str, params: &Value) -> Option<String> {
     let manifest: Value = serde_json::from_str(include_str!("../../../../kit.json")).unwrap();
-    let closed = &manifest["agent"]["editorOnly"];
-    if let Some(instead) = closed[command].as_str() {
-        return Some(instead.to_owned());
+    let closed: Vec<(&str, Option<&str>)> =
+        manifest["agent"]["editorOnly"].as_object().unwrap().iter().map(|(key, text)| (key.as_str(), text.as_str())).collect();
+    // As Kition reads it: an exact key, else the longest family `<namespace>.*` covering the command.
+    let text = |key: &str| kition_kit::schema::editor_only_text(closed.iter().copied(), key).map(str::to_owned);
+    if let Some(instead) = text(command) {
+        return Some(instead);
     }
-    params.as_object()?.keys().find_map(|key| closed[format!("{command}#{key}")].as_str().map(str::to_owned))
+    params.as_object()?.keys().find_map(|key| text(&format!("{command}#{key}")))
 }
 
 /// A write in a command or form closed to agents (`agent.editorOnly`, decision 2026-12-11): the

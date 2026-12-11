@@ -565,6 +565,15 @@ fn agent_region(params: &Value) -> Value {
     params.get("region").filter(|region| !region.is_null()).cloned().unwrap_or_else(|| json!("all"))
 }
 
+/// The list that holds layer `id` and its index there, bottom first: the image's top level
+/// (`image`), or the children of the group holding it (that group, by its stored number).
+fn sibling_place(doc: &Document, id: LayerId) -> Option<(Value, usize)> {
+    let path = doc.path_of(id)?;
+    let (index, holder) = path.split_last()?;
+    let parent = if holder.is_empty() { json!(IMAGE) } else { json!(doc.layer_at(holder)?.id.0) };
+    Some((parent, *index))
+}
+
 /// What an agent's region reads besides the canvas: a region by colour, subject or sky is computed
 /// from the image as it looks (a region of a layer's pixels is held by the editor command's own
 /// region inputs).
@@ -617,12 +626,13 @@ impl PhotoDocument {
                     region_reads(&mut under, &editor["region"]);
                 }
                 // One step up or down passes the sibling next to the layer: the window of the two
-                // (a layer put between them, or the sibling gone, makes it pass another one).
+                // in the list that holds them, the image's top level or a group's children (a
+                // layer put between them, or the sibling gone, makes it pass another one).
                 if matches!(command, "arrange.bringForward" | "arrange.sendBackward")
-                    && let Some(index) = editor.get("layer").and_then(layer_of).and_then(|id| doc.layers.iter().position(|l| l.id == id))
+                    && let Some((parent, index)) = editor.get("layer").and_then(layer_of).and_then(|id| sibling_place(doc, id))
                 {
                     let (from, to) = if command == "arrange.bringForward" { (index, index + 2) } else { (index.saturating_sub(1), index + 1) };
-                    under.within.push(Within { parent: json!(IMAGE), field: "layers".to_owned(), from, to, ..Default::default() });
+                    under.within.push(Within { parent, field: "layers".to_owned(), from, to, ..Default::default() });
                 }
                 self.editor_call(&mut under, &call.command, &editor)?;
             }

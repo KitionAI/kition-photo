@@ -18,24 +18,22 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
         // A comment command writes only comment threads, never the image: an anchor's layers
         // must be there, and a thread command holds what of the thread (and the comment) it
         // reads or writes.
-        // An agent names a thread `thread:<id>` and a comment `comment:<id>` (its edit the comment
-        // alone): held by the object ids the guard reads their changes by (the model declares no
-        // tool id for them), the comment's thread found for an edit.
+        // An agent names a thread `thread:<id>` and a comment `comment:<id>`, the tool ids the
+        // model declares for them: what such a write holds of the thread or the comment is the
+        // shared comment contract's premise, which Kition states for every kit
+        // (`kition_kit::comments::premise`); the kit adds only the anchor's layers. The editor's
+        // own form (an object id, `comment`) keeps the kit's premises below.
         "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => {
-            let mut p = p.clone();
-            let typed = |value: Option<&Value>, prefix: &str| value.and_then(Value::as_str).and_then(|id| id.strip_prefix(prefix)).map(str::to_owned);
-            if let Some(thread) = typed(p.get("id"), crate::agent::THREAD) {
-                p["id"] = json!(thread);
-            } else if let Some(comment) = typed(p.get("id"), crate::agent::COMMENT).filter(|_| command == "comment.edit") {
-                // A comment gone now (another writer deleted it): held whole, so the guard
-                // refuses the edit as `deleted`.
-                let Some(thread) = doc.comments.iter().find(|thread| thread.comments.iter().any(|c| c.id == comment)) else {
-                    return one(Premise::on(json!(comment)));
-                };
-                p["id"] = json!(thread.id);
-                p["comment"] = json!(comment);
+            let typed =
+                p.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with(crate::agent::THREAD) || id.starts_with(crate::agent::COMMENT));
+            if typed {
+                let mut anchor = p.clone();
+                if let Some(fields) = anchor.as_object_mut() {
+                    fields.remove("id");
+                }
+                return Some(thread_under(command, &anchor));
             }
-            Some(thread_under(command, &p))
+            Some(thread_under(command, p))
         }
         "layerComp.rename" => {
             p.get("comp")?;

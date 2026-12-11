@@ -77,7 +77,8 @@ Make a `.kphoto` only when the person asks for Kition's own format.
 - `photo_inspect` lists each layer as `{id, name, kind, hidden, opacity, fillOpacity, blend,
   clipped, locks, frame?, mask?, effects?, adjustment?, fill?, text?, children?}`, top first.
   `kind` is `raster` (pixels), `group`, `text`, `shape`, `fill`, `adjustment` or `smart` (an object layer,
-  read only). `frame` is where its content is. A member that is not set is left out.
+  read only). `frame` is where its content is. A member that is not set is left out. A value reads
+  as you wrote it (`opacity: 0.85` reads `0.85`), and written back it changes nothing.
 - A layer keeps its id when the image is saved and opened again; `photo_query` and the receipts
   (`changes`) name it the same way.
 - [`layer.add`](/kits/photo/commands/layer.add/) makes any kind, at the top, directly above
@@ -146,7 +147,7 @@ Make a `.kphoto` only when the person asks for Kition's own format.
   starts a thread and answers `{id: "thread:…"}`; `comment.reply {id: "thread:…", body}` answers
   `{id: "comment:…"}`; `comment.edit {id: "comment:…", body}` changes your own comment;
   `comment.resolve {id: "thread:…"}` resolves a thread you have dealt with. A comment is written
-  as you, now.
+  as you, now, under the name Kition knows you by unless you give `name`.
 
 ## What an agent does not do
 

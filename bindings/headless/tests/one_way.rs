@@ -95,10 +95,28 @@ fn kit() -> &'static KitDefinition {
     KitDefinition::from_manifest_text(MANIFEST).unwrap()
 }
 
-/// `agent.editorOnly`: each key with what an agent uses instead.
-fn closed() -> Vec<(String, String)> {
+/// `agent.editorOnly`: each key (a command, `<command>#<parameter>` or a family `<namespace>.*`)
+/// with what an agent uses instead (`None`: a key `false`, open to agents).
+fn closed() -> Vec<(String, Option<String>)> {
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    manifest["agent"]["editorOnly"].as_object().unwrap().iter().map(|(key, instead)| (key.clone(), instead.as_str().unwrap().to_owned())).collect()
+    manifest["agent"]["editorOnly"].as_object().unwrap().iter().map(|(key, instead)| (key.clone(), instead.as_str().map(str::to_owned))).collect()
+}
+
+/// What `agent.editorOnly` says an agent uses instead of `key`, as Kition reads it (an exact key,
+/// else the longest family covering a command); `None` when it is open to agents.
+fn closed_text(key: &str) -> Option<String> {
+    let closed = closed();
+    kition_kit::schema::editor_only_text(closed.iter().map(|(key, text)| (key.as_str(), text.as_deref())), key).map(str::to_owned)
+}
+
+/// Every command of the kit and every parameter `agent.editorOnly` keeps for a person, with what
+/// an agent uses instead: the families expanded to the commands they close.
+fn closed_commands_and_members() -> Vec<(String, String)> {
+    let doc = PhotoDocument::create("Closed.psd", 16, 16).unwrap();
+    let mut out: Vec<(String, String)> =
+        doc.commands().into_iter().filter_map(|command| Some((command.id.clone(), closed_text(&command.id)?))).collect();
+    out.extend(closed().into_iter().filter(|(key, _)| key.contains('#')).filter_map(|(key, text)| Some((key, text?))));
+    out
 }
 
 /// A workspace served by the kits' MCP server's tools, with the `kition-photo` executable.
@@ -268,7 +286,8 @@ async fn every_example_in_the_guide_runs_as_written() {
             let layers = ws.layers("Card.psd").await;
             let kinds: Vec<&str> = layers.iter().map(|layer| layer["kind"].as_str().unwrap()).collect();
             assert_eq!(kinds, ["adjustment", "text", "shape", "fill", "raster"], "{layers:?}");
-            assert_eq!(layers[0]["opacity"], json!(0.8_f32), "{}", layers[0]);
+            // Read as the example wrote it (R1), though a PSD keeps 0.8 as 204/255.
+            assert_eq!(layers[0]["opacity"], json!(0.8), "{}", layers[0]);
             assert_eq!(layers[2]["effects"][0]["kind"], "outerGlow", "{}", layers[2]);
             assert_eq!(layers[3]["mask"]["feather"], json!(30.0), "{}", layers[3]);
             assert_eq!(layers[4]["id"], "layer:1", "a new image's Background");
@@ -455,12 +474,20 @@ fn dot_png() -> Vec<u8> {
 fn every_command_is_in_exactly_one_of_the_three_sets() {
     use kition_photo_kit::agent::{AGENT_SHARED, KEPT_EDITOR, refuse_outside};
     let doc = PhotoDocument::create("Sets.psd", 64, 48).unwrap();
-    let closed: BTreeSet<String> = closed().into_iter().map(|(key, _)| key).filter(|key| !key.contains('#')).collect();
     let mut wrong = Vec::new();
+    // A family key closes at least one of the kit's commands (check-manifest).
+    let ids: Vec<String> = doc.commands().into_iter().map(|command| command.id).collect();
+    for (key, _) in closed() {
+        if let Some(namespace) = key.strip_suffix(".*")
+            && !ids.iter().any(|id| id.strip_prefix(namespace).is_some_and(|rest| rest.len() > 1 && rest.starts_with('.')))
+        {
+            wrong.push(format!("{key}: names no command of the kit"));
+        }
+    }
     for command in doc.commands() {
         let id = command.id.as_str();
         let agents = kition_photo_engine::agent_cmds::COMMANDS.contains(&id) || KEPT_EDITOR.contains(&id);
-        let sets = [agents, AGENT_SHARED.contains(&id), closed.contains(id)];
+        let sets = [agents, AGENT_SHARED.contains(&id), closed_text(id).is_some()];
         if sets.iter().filter(|in_set| **in_set).count() != 1 {
             wrong.push(format!("{id}: in the agent's set {}, shared {}, editorOnly {}", sets[0], sets[1], sets[2]));
         }
@@ -480,9 +507,8 @@ fn every_command_is_in_exactly_one_of_the_three_sets() {
 async fn each_command_offered_lists_exactly_the_members_it_takes() {
     // The commands the kit has, less those it keeps for a person, are the ones offered.
     let doc = PhotoDocument::create("Plan.psd", 64, 48).unwrap();
-    let kept: Vec<String> = closed().into_iter().map(|(key, _)| key).filter(|key| !key.contains('#')).collect();
     let offered: BTreeSet<String> =
-        doc.commands().into_iter().map(|command| command.id).filter(|id| !kept.contains(id) && !SDK_CLOSED.contains(&id.as_str())).collect();
+        doc.commands().into_iter().map(|command| command.id).filter(|id| closed_text(id).is_none() && !SDK_CLOSED.contains(&id.as_str())).collect();
     assert_eq!(offered, names(OFFERED));
 
     let ws = Workspace::new("written-forms");
@@ -569,7 +595,7 @@ async fn each_command_kept_for_a_person_is_refused_naming_the_kept_way() {
     let ws = Workspace::new("closed");
     ws.ok("photo_create", json!({ "path": "Plan.psd", "size": { "width": 32, "height": 32 } })).await;
     let before = ws.read("Plan.psd");
-    let closed = closed();
+    let closed = closed_commands_and_members();
     assert!(closed.len() > 800, "{}", closed.len());
     for (key, instead) in &closed {
         let (command, params) = match key.split_once('#') {
@@ -615,7 +641,34 @@ async fn a_layer_read_and_written_back_reads_the_same() {
         )
         .await;
     assert_eq!(ran["completed"].as_array().map(Vec::len), Some(5), "{ran}");
+    let hue = ws
+        .step(
+            "Plan.psd",
+            "layer.add",
+            json!({ "kind": "adjustment", "adjustment": { "kind": "hueSaturation", "saturation": 0.2, "lightness": -0.35 }, "opacity": 0.85 }),
+        )
+        .await;
     let first = ws.layers("Plan.psd").await;
+    // Each value reads as it was written (R1), though the image keeps it as its file stores it: a
+    // PSD's opacities and mask density in one byte (0.85 is kept as 217/255), the rest as `f32`.
+    let made = |answer: &Value| answer["id"].as_str().unwrap_or_else(|| panic!("an id: {answer}")).to_owned();
+    let read = |id: String| first.iter().find(|layer| layer["id"] == id.as_str()).cloned().unwrap_or_else(|| panic!("{id} in {first:?}"));
+    let number = |layer: &Value, path: &[&str]| path.iter().fold(layer, |at, key| &at[*key]).as_f64();
+    let results: Vec<Value> = ran["completed"].as_array().unwrap().iter().map(|step| step["result"].clone()).collect();
+    let (adj, fill, px, hue) = (read(made(&results[0])), read(made(&results[1])), read(made(&results[2])), read(made(&hue)));
+    for (layer, path, written) in [
+        (&adj, &["opacity"][..], 0.6),
+        (&px, &["fillOpacity"][..], 0.4),
+        (&fill, &["mask", "density"][..], 0.5),
+        (&hue, &["opacity"][..], 0.85),
+        (&hue, &["adjustment", "saturation"][..], 0.2),
+        (&hue, &["adjustment", "lightness"][..], -0.35),
+    ] {
+        assert_eq!(number(layer, path), Some(written), "{path:?} reads as written: {layer}");
+    }
+    let curve = &adj["adjustment"]["master"];
+    let outputs: Vec<Option<f64>> = curve.as_array().unwrap_or_else(|| panic!("{adj}")).iter().map(|point| point["output"].as_f64()).collect();
+    assert_eq!(outputs, [Some(0.1), Some(0.9)], "the curve reads as written: {curve}");
     for layer in &first {
         let id = layer["id"].as_str().unwrap();
         let mut set = json!({ "ids": [id] });
