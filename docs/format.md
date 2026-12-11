@@ -337,6 +337,8 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 
 ### `Comment`
 
+tool id `comment:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `author` | string |  |  |
@@ -345,6 +347,8 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 | `name` | string |  | optional |
 
 ### `CommentThread`
+
+tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -379,7 +383,7 @@ tool id `comp:` + `number`.
 
 ### `Layer`
 
-tool id `` + `number`.
+tool id `layer:` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |

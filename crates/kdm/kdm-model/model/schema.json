@@ -5,6 +5,7 @@
   "root": "Image",
   "types": {
     "Image": {
+      "agentPrecision": {"dpi": "f32"},
       "batchOps": { "*": {"direct": true} },
       "fields": {
         "width": { "kind": "integer", "minimum": 1, "maximum": 25600, "multipleOf": 1 },
@@ -198,6 +199,7 @@
       }
     },
     "Layer": {
+      "agentPrecision": {"opacity": "byte", "fillOpacity": "byte", "data.brightness": "f32", "data.contrast": "f32", "data.master": "f32", "data.perChannel": "f32", "data.black": "f32", "data.exposure": "f32", "data.offset": "f32", "data.gamma": "f32", "data.vibrance": "f32", "data.saturation": "f32", "data.hue": "f32", "data.lightness": "f32", "data.ranges": "f32", "data.shadows": "f32", "data.midtones": "f32", "data.highlights": "f32", "data.weights": "f32", "data.density": "f32", "data.matrix": "f32", "data.lut": "f32", "data.level": "f32", "data.stops": "f32", "data.adjustments": "f32", "data.angle": "f32", "data.scale": "f32", "data.opacityStops": "f32", "data.midpoints": "f32", "data.phase": "f32", "data.defaultPixel": "f32", "data.fontSize": "f32", "data.shape": "f32", "data.warp": "f32", "data.fill": "f32", "data.stroke": "f32", "data.filterMask": "f32", "extra.vectorMask.density": "byte", "extra.vectorMask.feather": "f32", "extra.video.fps": "f32"},
       "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
@@ -391,8 +393,9 @@
         }
       }
     },
-    "Style": { "batchOps": {"*": {"direct": true}}, "batchIndependent": true, "fields": {"effect": {"kind": "json", "type": "Effect"}} },
+    "Style": { "agentPrecision": {"effect": "f32"}, "batchOps": {"*": {"direct": true}}, "batchIndependent": true, "fields": {"effect": {"kind": "json", "type": "Effect"}} },
     "Surface": {
+      "agentPrecision": {"props.defaultPixel": "f32", "props.density": "byte", "props.feather": "f32", "props.opacity": "f32", "props.spot": "f32"},
       "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {
@@ -533,6 +536,7 @@
       "label": "name"
     },
     "Pattern": {
+      "agentPrecision": {"pixels": "f32"},
       "batchOps": { "*": {"direct": true} },
       "batchIndependent": true,
       "fields": {

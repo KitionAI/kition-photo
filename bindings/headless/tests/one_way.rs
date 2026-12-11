@@ -669,6 +669,27 @@ async fn a_layer_read_and_written_back_reads_the_same() {
     let curve = &adj["adjustment"]["master"];
     let outputs: Vec<Option<f64>> = curve.as_array().unwrap_or_else(|| panic!("{adj}")).iter().map(|point| point["output"].as_f64()).collect();
     assert_eq!(outputs, [Some(0.1), Some(0.9)], "the curve reads as written: {curve}");
+    // The object model reads the same (`agentPrecision` in the schema): `photo_query` shows each
+    // stored number as the shortest decimal stored alike, and that value written back is kept.
+    let query = |id: String| {
+        let ws = &ws;
+        async move {
+            let read = ws.ok("photo_query", json!({ "path": "Plan.psd", "objects": [id], "fields": ["opacity", "fillOpacity", "data"] })).await;
+            read["objects"][0]["fields"].clone()
+        }
+    };
+    let (hue_id, adj_id, px_id) = (made(&hue), made(&results[0]), made(&results[2]));
+    let queried = query(hue_id.clone()).await;
+    for (path, written) in [(&["opacity"][..], 0.85), (&["data", "saturation"][..], 0.2), (&["data", "lightness"][..], -0.35)] {
+        assert_eq!(number(&queried, path), Some(written), "photo_query reads {path:?} as written: {queried}");
+    }
+    assert_eq!(number(&query(adj_id.clone()).await, &["opacity"]), Some(0.6), "photo_query reads the opacity as written");
+    assert_eq!(number(&query(px_id).await, &["fillOpacity"]), Some(0.4), "photo_query reads the fill opacity as written");
+    let points = query(adj_id).await["data"]["master"].clone();
+    let outputs: Vec<Option<f64>> = points.as_array().unwrap_or_else(|| panic!("{points}")).iter().map(|point| point["output"].as_f64()).collect();
+    assert_eq!(outputs, [Some(0.1), Some(0.9)], "photo_query reads the curve as written: {points}");
+    ws.step("Plan.psd", "layer.set", json!({ "ids": [hue_id.clone()], "opacity": queried["opacity"] })).await;
+    assert_eq!(query(hue_id).await, queried, "what photo_query reads, written back, reads the same");
     for layer in &first {
         let id = layer["id"].as_str().unwrap();
         let mut set = json!({ "ids": [id] });
@@ -781,6 +802,10 @@ async fn comments_are_written_and_read_by_their_typed_ids() {
     assert_eq!(bodies, ["Look", "Changed"]);
     assert_eq!(read["comments"][1]["id"], json!(reply));
     assert!(read["comments"][0]["id"].as_str().unwrap().starts_with("comment:"), "{listed}");
+    // An agent's comment is the agent's (the SDK's shared comment contract): the agent of the
+    // person it acts for, whatever display name it gives.
+    let authors: Vec<&Value> = read["comments"].as_array().unwrap().iter().map(|c| &c["author"]).collect();
+    assert_eq!(authors, [&json!("agent:local"), &json!("agent:local")], "{listed}");
     // The anchor read is written back as it reads.
     let again = ws.step("Plan.psd", "comment.add", json!({ "anchor": read["anchor"], "body": "Same place" })).await;
     assert!(again["id"].as_str().unwrap().starts_with("thread:"), "{again}");
