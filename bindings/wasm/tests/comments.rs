@@ -120,6 +120,21 @@ fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
 }
 
 #[test]
+fn an_agent_acting_for_a_person_writes_as_that_persons_agent() {
+    let mut doc = image();
+    let for_local = Origin::new(kition_kit::kdm::OriginKind::Agent, "person:local");
+    let added = doc.execute_as("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "Seen" }), &for_local).unwrap();
+    let thread = added["thread"].as_str().unwrap().to_owned();
+    let first = added["comment"].as_str().unwrap().to_owned();
+    assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], "agent:local");
+    // The agent changes its own comment; the person it acts for writes as themselves.
+    doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Seen twice" }), &for_local).unwrap();
+    doc.execute_as("comment.reply", json!({ "id": thread, "body": "Thanks" }), &Origin::person("person:local")).unwrap();
+    let authors: Vec<Value> = threads(&mut doc)[0]["comments"].as_array().unwrap().iter().map(|c| c["author"].clone()).collect();
+    assert_eq!(authors, [json!("agent:local"), json!("person:local")]);
+}
+
+#[test]
 fn threads_are_saved_with_the_image_and_undone_as_one_step() {
     let mut doc = image();
     run(&mut doc, "comment.add", json!({ "anchor": { "point": [20, 20] }, "body": "Keep me", "created": "2026-12-03T10:00:00Z" }));

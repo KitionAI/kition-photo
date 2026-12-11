@@ -7,7 +7,8 @@
 //! A thread is at a point of the image, in document pixels (`anchor.point`), on the image
 //! (`anchor.ids` `["image"]`) or about layers (their object ids); it is `orphaned` once every
 //! layer it names is gone. A comment is written as its caller: the page's own person names
-//! themselves (`author`, the principal the host knows them by), anyone else writes as the
+//! themselves (`author`, the principal the host knows them by), an agent acting for a person
+//! writes as that person's agent (`agent:local` for `person:local`), anyone else writes as the
 //! principal they run as; only a comment's author changes its text. Each write is one history
 //! step and writes only threads.
 
@@ -146,7 +147,9 @@ struct Caller {
 
 fn caller(s: &Session) -> Caller {
     let origin = s.origin();
-    Caller { local: origin == crate::kdm_bridge::local_person(), principal: origin.principal.clone(), now: now() }
+    // An agent acting for the person `person:<p>` writes as that person's agent, `agent:<p>`
+    // (the SDK's shared comment contract); anyone else as the principal they run as.
+    Caller { local: origin == crate::kdm_bridge::local_person(), principal: kdm_model::kition_kit::comments::author_of(&origin), now: now() }
 }
 
 fn opt_string<'a>(p: &'a Value, cmd: &str, key: &str) -> Result<Option<&'a str>> {
