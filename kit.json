@@ -195,6 +195,7 @@
   },
   "agent": {
     "prefix": "photo",
+    "on": "none",
     "tools": "document",
     "drafts": true,
     "objectModel": true,

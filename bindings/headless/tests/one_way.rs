@@ -556,7 +556,8 @@ async fn other_spellings_and_values_out_of_range_are_refused_with_the_one_form()
     }
     let refused =
         ws.refused("photo_run", json!({ "path": "Plan.psd", "steps": [{ "command": "layer.set", "on": [id], "params": { "hidden": true } }] })).await;
-    assert!(refused.contains("ids"), "{refused}");
+    // kit.json `agent.on: "none"`: Kition refuses a step's `on`, naming the command's own parameters.
+    assert!(refused.contains("`on` is not taken") && refused.contains("params"), "{refused}");
     assert_eq!(ws.read("Plan.psd"), before, "nothing ran");
     ws.close().await;
 }
