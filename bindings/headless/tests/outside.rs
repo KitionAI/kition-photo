@@ -354,7 +354,11 @@ async fn s11_a_psd_holds_an_opacity_as_the_file_stores_it() {
     let stored = 94.0 / 255.0;
     assert!((opacity_on_disk(&f, mine) - stored).abs() < 1e-6);
     let receipt = &ran["changes"]["changed"][0]["edits"][0];
-    assert!((receipt["after"].as_f64().unwrap() - stored).abs() < 1e-6, "the receipt tells the value the file stores: {ran}");
+    // The receipt tells the value the file stores as the shortest decimal stored as it (the
+    // schema's `agentPrecision`, SDK round 5): 0.37, which a PSD keeps as 94/255.
+    let after = receipt["after"].as_f64().unwrap();
+    assert_eq!(after, 0.37, "the receipt tells the value the file stores: {ran}");
+    assert_eq!(f32::from(((after as f32) * 255.0).round() as u8) / 255.0, stored as f32, "the receipt's value is the stored byte: {ran}");
     let basis = revision(&ran);
     f.colleague(&[("layer.setProps", json!({ "layer": names["L5"], "opacity": 0.5 }))]);
     let ran = f.ok("run", json!({ "basis": basis, "steps": [opacity(mine, 0.25)] })).await;
