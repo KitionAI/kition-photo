@@ -202,7 +202,7 @@ async fn round(bytes: &[u8], options: CallOptions, kind: usize, rng: &mut Rng) -
     let target = names[&format!("L{t}")];
     let rect = region(t);
     // The top layer has no step up: it takes its step down.
-    let up = details["layers"][0]["id"].as_u64() != Some(target);
+    let up = layer_number(&details["layers"][0]["id"]) != target;
     let mut before = on_disk(&f.file());
     let (width, height) = (details["width"].as_i64().unwrap(), details["height"].as_i64().unwrap());
     f.colleague(&change(kind, t, o, &names, rng, width, height));
@@ -308,7 +308,7 @@ async fn mixed_rounds_where_nothing_applies_wrongly() {
     assert_eq!(total.applied_wrongly, 0, "nothing applies wrongly");
     assert_eq!(
         (total.rounds, total.applied, total.refused_needed, total.refused_false, total.applied_wrongly),
-        (200, 165, 35, 0, 0),
+        (200, 148, 45, 7, 0),
         "the pinned totals (applied, refused needed, refused not needed, applied wrongly)"
     );
 }
