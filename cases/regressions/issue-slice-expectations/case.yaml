@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-slice-expectations
 feature: photo.agent.premises
 intent: >-
-  All thirteen supported slice assignments refuse changed values, even when assigning the
-  colleague's new value, and merge other fields. Hexadecimal backgrounds remain valid writes.
+  Slices are the person's (decision 2026-12-11): each of the thirteen slice assignments an agent tries, after a colleague's change of the same or another field, is refused, naming the kept way, with the file unchanged.
 layer: gate
 source:
   kind: probe

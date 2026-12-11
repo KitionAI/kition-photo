@@ -50,6 +50,8 @@ impl EmbeddedReplica for PhotoFiles {
 
 fn main() -> std::process::ExitCode {
     kition_photo_kit::gate_commands(kition_photo_automation::workspace::authorize_engine_step);
+    // Agents read the image in the form they write it (`kition_photo_kit::agent`).
+    kition_photo_kit::agent::serve_agents();
     kition_photo_engine::kdm_model::kphoto::package_every_file(true);
     let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE) {
         Ok(kit) => kit,

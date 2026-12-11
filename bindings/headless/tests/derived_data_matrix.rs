@@ -1,4 +1,9 @@
 //! Necessities are fixed before running these independent-writer pairs.
+//!
+//! Since 2026-12-11 every command of these pairs is the person's (`agent.editorOnly`), or is
+//! written on the layers of `on` (an agent names layers in the command's own `id`/`ids`): each
+//! cell's agent call is refused, naming the kept way, with the file unchanged (decision 2026-12-11).
+//! The pairs' setup and the colleague's changes stay.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -230,13 +235,17 @@ fn pair(name: &'static str) -> Pair {
     out
 }
 
-async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usize, usize) {
+/// cells, applied, necessary, wrong, false refusals, wrong reasons, failures, bad merges, and cells
+/// refused to an agent as a closed command or form.
+type Counts = (usize, usize, usize, usize, usize, usize, usize, usize, usize);
+
+async fn matrix(waiting: bool) -> Counts {
     let mut wrong = vec![];
     let mut false_refusals = vec![];
     let mut reasons = vec![];
     let mut failures = vec![];
     let mut merges = vec![];
-    let (mut cells, mut applied, mut necessary) = (0, 0, 0);
+    let (mut cells, mut applied, mut necessary, mut refused_closed) = (0, 0, 0, 0);
     for family in [
         "layer.mergeVisible",
         "layer.flattenImage",
@@ -291,8 +300,23 @@ async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usi
             if !pair.on.is_empty() {
                 step["on"] = json!(pair.on);
             }
-            let result = f.call("run", json!({"basis":basis,"steps":[step]})).await;
             cells += 1;
+            if kept_way(pair.command, &pair.params).is_some() {
+                refused_to_agent(&f, &basis, pair.command, pair.params.clone()).await;
+                refused_closed += 1;
+                f.shutdown().await;
+                continue;
+            }
+            let result = f.call("run", json!({"basis":basis,"steps":[step]})).await;
+            if !pair.on.is_empty() {
+                // Layers named in `on`: refused, naming the command's own `id`/`ids`.
+                let error = result.expect_err("`on` is refused to an agent");
+                assert!(error.to_string().contains("`on`"), "{label}: {error}");
+                assert_eq!(std::fs::read(f.file()).unwrap(), before, "{label}: a refused call writes nothing");
+                refused_closed += 1;
+                f.shutdown().await;
+                continue;
+            }
             match (&result, expected) {
                 (Ok(_), Some(_)) => wrong.push(label),
                 (Err(e), Some(reason)) if e["error"]["code"] == "conflict" => {
@@ -320,22 +344,24 @@ async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usi
         }
     }
     println!(
-        "DATA waiting={waiting} cells={cells} applied={applied} necessary={necessary} wrong={} false={} reason={} failed={} merge={}\nwrong={wrong:?}\nfalse={false_refusals:?}\nreason={reasons:?}\nfailed={failures:?}\nmerge={merges:?}",
+        "DATA waiting={waiting} cells={cells} applied={applied} necessary={necessary} refused_closed={refused_closed} wrong={} false={} reason={} failed={} merge={}\nwrong={wrong:?}\nfalse={false_refusals:?}\nreason={reasons:?}\nfailed={failures:?}\nmerge={merges:?}",
         wrong.len(),
         false_refusals.len(),
         reasons.len(),
         failures.len(),
         merges.len()
     );
-    (cells, applied, necessary, wrong.len(), false_refusals.len(), reasons.len(), failures.len(), merges.len())
+    (cells, applied, necessary, wrong.len(), false_refusals.len(), reasons.len(), failures.len(), merges.len(), refused_closed)
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn derived_data_matrix() {
-    assert_eq!(matrix(false).await, (36, 24, 12, 0, 0, 0, 0, 0));
+async fn derived_data_matrix_is_refused_to_an_agent() {
+    // 21 pairs x 2 changes = 42 cells, less the 6 of the waiting partition: 36, each refused.
+    assert_eq!(matrix(false).await, (36, 0, 0, 0, 0, 0, 0, 0, 36));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn derived_address_reasons() {
-    assert_eq!(matrix(true).await, (6, 0, 6, 0, 0, 0, 0, 0));
+async fn derived_address_reasons_are_refused_to_an_agent() {
+    // The 6 related cells of the six pairs whose source is named (channels, a pattern, a selection).
+    assert_eq!(matrix(true).await, (6, 0, 0, 0, 0, 0, 0, 0, 6));
 }

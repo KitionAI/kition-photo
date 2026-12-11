@@ -2,9 +2,7 @@ format: 1
 id: regressions/issue-photo-guard-review
 feature: photo.agent.premises
 intent: >-
-  Guard declarations follow the command's resolved inputs, including nested layer sources,
-  region sources, document presets, channels, the canvas and object layers. Relevant outside
-  changes refuse before writing; unrelated changes apply. Historical null bounds are unknown.
+  Guard declarations follow the command's resolved inputs, including region sources, the canvas, inherited locks, linked layers and object layers: for the agent's kept writes, relevant outside changes refuse before writing and unrelated changes apply. Writes closed to agents (channels or masks as targets, patterns, apply image, sampling paint tools, comps and text styles) are refused, naming the kept way. Historical null bounds are unknown.
 layer: gate
 source:
   kind: probe

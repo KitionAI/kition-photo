@@ -4,10 +4,12 @@
 //! works through the kits' MCP server's tools on the `kition-photo` executable, holding the ids and
 //! the `revision` of an inspect made before the colleague's edit.
 //!
-//! Photo's addresses: a layer by id (`layer: 7` or `on`), by its place in the top-level stack from
-//! the top as inspect lists it (`layer: "#3"`), by its whole name (`layer: "L2"`), or by a point (`at: [x, y]`, the
-//! topmost visible layer with a pixel there). Each write holds what its command reads or replaces
-//! (`src/place.rs`): a property, the 256-pixel tiles of a region and the image's size, a name.
+//! An agent names a layer by its typed id only (`"layer:7"`, kition-plan
+//! `standards/agent-interface.md`): `layer.set` and `edit.fill {id, region, fill}` by id. The
+//! editor's places (`"#3"`, a whole name, a point `at`) are refused to an agent, naming the id
+//! (their premises are asserted on the editor's path in the wasm crate's `places.rs`). Each write
+//! holds what its command reads or replaces (`src/place.rs`): a property, the 256-pixel tiles of a
+//! region and the image's size.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -25,16 +27,31 @@ fn saved(bytes: &[u8]) -> Value {
     common::saved(bytes)
 }
 
-fn opacity(layer: impl Into<Value>, value: f64) -> Value {
-    json!({ "command": "layer.setProps", "params": { "layer": layer.into(), "opacity": value } })
+/// The agent sets layer `id`'s opacity: `layer.set` by its typed id.
+fn opacity(id: u64, value: f64) -> Value {
+    json!({ "command": "layer.set", "params": { "ids": [typed(id)], "opacity": value } })
 }
 
-fn opacity_at(point: [i32; 2], value: f64) -> Value {
-    json!({ "command": "layer.setProps", "params": { "at": point, "opacity": value } })
+/// The agent fills `rect` of layer `id` with one colour: `edit.fill {id, region: {frame}, fill: {color}}`.
+fn fill(id: u64, rect: [i32; 4], color: &str) -> Value {
+    let [x, y, width, height] = rect;
+    json!({ "command": "edit.fill", "params": { "id": typed(id), "fill": { "color": {"rgb": color} }, "region": { "frame": { "x": x, "y": y, "width": width, "height": height } } } })
 }
 
-fn fill(layer: impl Into<Value>, rect: [i32; 4], color: &str) -> Value {
-    json!({ "command": "edit.fill", "params": { "layer": layer.into(), "color": {"rgb": color}, "region": { "rect": rect } } })
+/// The editor's property write by a place (`"#n"`, a name, a point), which an agent no longer
+/// makes: an agent names a layer by its typed id only.
+fn opacity_by_place(place: (&str, Value), value: f64) -> Value {
+    json!({ "command": "layer.setProps", "params": { place.0: place.1, "opacity": value } })
+}
+
+/// A call an agent no longer makes is refused before it runs, naming the kept way (`layer.set`),
+/// and leaves the file as it was.
+async fn refused_as_closed(f: &Fixture, basis: &str, step: Value, before: &[u8]) {
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
+    assert_ne!(refused["error"]["code"], "conflict", "{refused}");
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("layer.set {ids"), "names the kept way: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
 }
 
 /// The colleague paints a small block on layer `id` at `rect`.
@@ -53,7 +70,7 @@ fn opacity_on_disk(f: &Fixture, id: u64) -> f64 {
 
 /// The `"#n"` of top-level layer `id` (from the top, as inspect lists the top level) in an inspect.
 fn index_of(details: &Value, id: u64) -> String {
-    let top: Vec<u64> = details["layers"].as_array().unwrap().iter().map(|layer| layer["id"].as_u64().unwrap()).collect();
+    let top: Vec<u64> = details["layers"].as_array().unwrap().iter().map(|layer| layer_number(&layer["id"])).collect();
     format!("#{}", top.iter().position(|layer| *layer == id).unwrap() + 1)
 }
 
@@ -139,39 +156,40 @@ async fn s4a_a_write_by_id_after_a_layer_inserted_above_applies() {
     f.shutdown().await;
 }
 
-/// A layer inserted below the target leaves the target's `"#n"` (from the top) as it was: the
-/// write by it applies to the target.
+/// A layer inserted below the target: the agent's write by the target's `"#n"` (from the top) is
+/// refused as an address an agent no longer writes, naming `layer.set {ids}`, and nothing is
+/// written; the write by id applies. (The index's premise on the editor's path:
+/// wasm `places.rs` `an_index_names_the_top_level_from_the_top`.)
 #[tokio::test(flavor = "multi_thread")]
-async fn s4b_a_write_by_index_after_a_layer_inserted_below_applies() {
+async fn s4b_a_write_by_index_after_a_layer_inserted_below_is_refused_naming_the_id() {
     let f = Fixture::new(FILE, LAYERS);
     let (details, basis) = f.inspect().await;
     let names = ids_by_name(&details);
     let mine = names["L2"];
     let index = index_of(&details, mine);
     f.colleague(&[("layer.select", json!({ "layer": names["L1"] })), ("layer.new.layer", json!({ "name": "Below" }))]);
-    f.ok("run", json!({ "basis": basis, "steps": [opacity(index.clone(), 0.375)] })).await;
+    let before = std::fs::read(f.file()).unwrap();
+    refused_as_closed(&f, &basis, opacity_by_place(("layer", json!(index)), 0.375), &before).await;
+    f.ok("run", json!({ "basis": basis, "steps": [opacity(mine, 0.375)] })).await;
     assert_eq!(opacity_on_disk(&f, mine), 0.375);
-    println!("s4b: by {index} after an insert below: applied to the target");
+    println!("s4b: by {index} after an insert below: refused as closed; by id: applied to the target");
     f.shutdown().await;
 }
 
-/// A layer inserted above the target moves it down one from the top: the write by its old `"#n"`
-/// is refused as `relocated`, naming the target and where it is now (`now.spelled`), and nothing
-/// is written; the write by id applies.
+/// A layer inserted above the target moves it down one from the top: the agent's write by its old
+/// `"#n"` is refused as an address an agent no longer writes, naming `layer.set {ids}`, and
+/// nothing is written; the write by id applies. (The index's `relocated` premise on the editor's
+/// path: wasm `places.rs` `an_index_names_the_top_level_from_the_top`.)
 #[tokio::test(flavor = "multi_thread")]
-async fn s4c_a_write_by_index_after_a_layer_inserted_above_is_refused_as_relocated() {
+async fn s4c_a_write_by_index_after_a_layer_inserted_above_is_refused_naming_the_id() {
     let f = Fixture::new(FILE, LAYERS);
     let (details, basis) = f.inspect().await;
     let mine = ids_by_name(&details)["L2"];
     let index = index_of(&details, mine);
     f.colleague(&[("layer.select", json!({ "layer": mine })), ("layer.new.layer", json!({ "name": "Above" }))]);
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [opacity(index.clone(), 0.625)] })).await;
-    let conflict = assert_conflict(&refused, &mine.to_string(), "relocated");
-    let n: usize = index.trim_start_matches('#').parse().unwrap();
-    assert_eq!(conflict["now"]["spelled"], format!("#{}", n + 1), "{refused}");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
-    println!("s4c: by {index} after an insert above: refused {}", refused["conflicts"]);
+    refused_as_closed(&f, &basis, opacity_by_place(("layer", json!(index)), 0.625), &before).await;
+    println!("s4c: by {index} after an insert above: refused as closed");
     let ran = f.ok("run", json!({ "basis": basis, "steps": [opacity(mine, 0.875)] })).await;
     assert_eq!(opacity_on_disk(&f, mine), 0.875);
     println!("s4c: by id after an insert above: applied; others {}", ran["others"]);
@@ -205,6 +223,7 @@ async fn s5_paint_on_the_target_inside_and_outside_the_region() {
     let mut reference = PhotoDocument::open(FILE, &before).unwrap();
     let [x, y, width, height] = region(2);
     reference.execute("select.rect", json!({"x":x,"y":y,"width":width,"height":height})).unwrap();
+    // The person's fill of the same region, for the reference.
     reference.execute("edit.fill", json!({"layer":mine,"color":{"rgb": "#00ff00"}})).unwrap();
     assert_eq!(saved(&std::fs::read(f.file()).unwrap()), saved(&reference.save(None).unwrap()));
     println!("s5: outside, the same tile: applied; others {}", ran["others"]);
@@ -227,10 +246,10 @@ async fn s6_the_target_moved() {
     assert_conflict(&refused, &mine.to_string(), "changed");
     println!("s6: fill by coordinates on the moved layer: refused {}", refused["conflicts"]);
     let [x, y, ..] = block(2);
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [opacity_at([x + 20, y + 60], 0.3)] })).await;
-    assert_eq!(refused["error"]["code"], "conflict", "{refused}");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
-    println!("s6: pick where it was: refused {}", refused["conflicts"]);
+    // A pick by point is an address an agent no longer writes (its premise on the editor's path:
+    // wasm `places.rs` `covered_says_what_a_point_named_then`).
+    refused_as_closed(&f, &basis, opacity_by_place(("at", json!([x + 20, y + 60])), 0.3), &before).await;
+    println!("s6: pick where it was: refused as closed");
     let ran = f.ok("run", json!({ "basis": basis, "steps": [opacity(mine, 0.25)] })).await;
     println!("s6: opacity by id: applied; others {}", ran["others"]);
     f.shutdown().await;
@@ -262,7 +281,7 @@ async fn s7_the_canvas_resized() {
 // ---- 8. Names swapped ----
 
 #[tokio::test(flavor = "multi_thread")]
-async fn s8_a_name_that_now_names_another_layer_is_refused() {
+async fn s8_a_name_that_now_names_another_layer_is_refused_naming_the_id() {
     let f = Fixture::new(FILE, LAYERS);
     let (details, basis) = f.inspect().await;
     let names = ids_by_name(&details);
@@ -273,11 +292,10 @@ async fn s8_a_name_that_now_names_another_layer_is_refused() {
         ("layer.setProps", json!({ "layer": mine, "name": "L3" })),
     ]);
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [opacity("L2", 0.25)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "relocated");
-    assert_conflict(&refused, &other.to_string(), "relocated");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
-    println!("s8: by name after a swap: refused {}", refused["conflicts"]);
+    // A name is an address an agent no longer writes (its premise on the editor's path: wasm
+    // `places.rs` `a_name_names_one_layer_and_holds_that_it_still_does`).
+    refused_as_closed(&f, &basis, opacity_by_place(("layer", json!("L2")), 0.25), &before).await;
+    println!("s8: by name after a swap: refused as closed");
     let ran = f.ok("run", json!({ "basis": basis, "steps": [opacity(mine, 0.25)] })).await;
     println!("s8: by id after a swap: applied; others {}", ran["others"]);
     f.shutdown().await;
@@ -343,4 +361,170 @@ async fn s11_a_psd_holds_an_opacity_as_the_file_stores_it() {
     assert_eq!(ids(&ran["others"]["changed"]), [names["L5"].to_string()], "{ran}");
     println!("s11: psd: own opacity then a colleague's: applied; others {}", ran["others"]);
     f.shutdown().await;
+}
+
+// ---- 12. The agent's own commands hold what they read ----
+
+/// What a colleague does to the file between the agent's inspect and its write.
+#[derive(Clone, Copy)]
+enum Change {
+    /// The opacity of a layer.
+    Opacity(usize),
+    /// Paint inside block `n` of layer `n`.
+    Paint(usize),
+    /// A drop shadow on a layer.
+    Shadow(usize),
+    /// A mask on a layer.
+    Mask(usize),
+    /// A layer moved above another.
+    Move(usize, usize),
+    /// The canvas made 100 pixels narrower.
+    Canvas,
+}
+
+fn colleague_steps(change: Change, names: &std::collections::BTreeMap<String, u64>, width: i64, height: i64) -> Vec<(&'static str, Value)> {
+    let id = |n: usize| names[&format!("L{n}")];
+    match change {
+        Change::Opacity(n) => vec![("layer.setProps", json!({ "layer": id(n), "opacity": 0.5 }))],
+        Change::Paint(n) => {
+            let [x, y, ..] = region(n);
+            paint(id(n), [x + 5, y + 5, 10, 10], "#000000")
+        }
+        Change::Shadow(n) => vec![("layer.layerStyle.dropShadow", json!({ "layer": id(n), "distance": 9 }))],
+        Change::Mask(n) => vec![("layer.layerMask.hideAll", json!({ "layer": id(n) }))],
+        Change::Move(n, above) => vec![("layer.moveTo", json!({ "layer": id(n), "referenceLayer": id(above), "position": "above" }))],
+        Change::Canvas => vec![("image.canvasSize", json!({ "width": width - 100, "height": height, "origin": "center" }))],
+    }
+}
+
+/// Each command an agent writes (kition-plan `standards/agent-interface.md`), with `basis`: a
+/// colleague's change of what it reads is refused as a conflict and nothing is written; a change
+/// it does not read applies.
+#[tokio::test(flavor = "multi_thread")]
+async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another() {
+    type Step = fn(&std::collections::BTreeMap<String, u64>) -> Value;
+    let cases: Vec<(&str, Step, Change, Change)> = vec![
+        (
+            "layer.set",
+            |n| json!({ "command": "layer.set", "params": { "ids": [typed(n["L2"])], "opacity": 0.25 } }),
+            Change::Opacity(2),
+            Change::Opacity(5),
+        ),
+        (
+            "layer.setStyle",
+            |n| json!({ "command": "layer.setStyle", "params": { "id": typed(n["L2"]), "effects": [{ "kind": "outerGlow", "size": 4 }] } }),
+            Change::Shadow(2),
+            Change::Paint(2),
+        ),
+        (
+            "layer.setMask",
+            |n| json!({ "command": "layer.setMask", "params": { "id": typed(n["L2"]), "mask": { "density": 0.5 } } }),
+            Change::Mask(2),
+            Change::Opacity(2),
+        ),
+        (
+            "layer.transform",
+            |n| json!({ "command": "layer.transform", "params": { "ids": [typed(n["L2"])], "dx": 5 } }),
+            Change::Paint(2),
+            Change::Opacity(5),
+        ),
+        (
+            "layer.move",
+            |n| json!({ "command": "layer.move", "params": { "ids": [typed(n["L2"])], "before": typed(n["L6"]) } }),
+            Change::Move(2, 4),
+            Change::Paint(2),
+        ),
+        (
+            "layer.merge",
+            |n| json!({ "command": "layer.merge", "params": { "ids": [typed(n["L2"]), typed(n["L3"])] } }),
+            Change::Paint(3),
+            Change::Opacity(5),
+        ),
+        (
+            "layer.clear",
+            |n| {
+                let [x, y, w, h] = region(2);
+                json!({ "command": "layer.clear", "params": { "id": typed(n["L2"]), "region": { "frame": { "x": x, "y": y, "width": w, "height": h } } } })
+            },
+            Change::Paint(2),
+            Change::Opacity(2),
+        ),
+        ("edit.duplicate", |n| json!({ "command": "edit.duplicate", "params": { "ids": [typed(n["L2"])] } }), Change::Paint(2), Change::Opacity(5)),
+        ("arrange.group", |n| json!({ "command": "arrange.group", "params": { "ids": [typed(n["L2"])] } }), Change::Move(2, 4), Change::Paint(2)),
+        (
+            "arrange.align",
+            |n| json!({ "command": "arrange.align", "params": { "ids": [typed(n["L2"]), typed(n["L3"])], "edge": "top" } }),
+            Change::Paint(3),
+            Change::Opacity(5),
+        ),
+        (
+            "arrange.distribute",
+            |n| json!({ "command": "arrange.distribute", "params": { "ids": [typed(n["L1"]), typed(n["L2"]), typed(n["L3"])], "axis": "horizontal" } }),
+            Change::Paint(1),
+            Change::Opacity(5),
+        ),
+        (
+            "filter.apply",
+            |n| json!({ "command": "filter.apply", "params": { "id": typed(n["L2"]), "filter": { "kind": "gaussianBlur", "radius": 2 } } }),
+            Change::Paint(2),
+            Change::Opacity(5),
+        ),
+        ("image.rotate", |_| json!({ "command": "image.rotate", "params": { "angle": 90 } }), Change::Canvas, Change::Opacity(5)),
+        (
+            "layer.add",
+            |n| json!({ "command": "layer.add", "params": { "kind": "raster", "before": typed(n["L2"]) } }),
+            Change::Move(2, 4),
+            Change::Paint(2),
+        ),
+        (
+            "edit.fill",
+            |n| {
+                let [x, y, w, h] = region(2);
+                json!({ "command": "edit.fill", "params": { "id": typed(n["L2"]), "region": { "frame": { "x": x, "y": y, "width": w, "height": h } }, "fill": { "color": { "rgb": "#00ff00" } } } })
+            },
+            Change::Paint(2),
+            Change::Opacity(2),
+        ),
+        (
+            "arrange.bringForward",
+            |n| json!({ "command": "arrange.bringForward", "params": { "ids": [typed(n["L2"])] } }),
+            Change::Move(2, 4),
+            Change::Paint(2),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (command, step, related, unrelated) in cases {
+        for (change, refused) in [(related, true), (unrelated, false)] {
+            let f = Fixture::new(FILE, LAYERS);
+            let (details, basis) = f.inspect().await;
+            let names = ids_by_name(&details);
+            let (width, height) = (details["width"].as_i64().unwrap(), details["height"].as_i64().unwrap());
+            f.colleague(&colleague_steps(change, &names, width, height));
+            let before = std::fs::read(f.file()).unwrap();
+            let outcome = f.call("run", json!({ "basis": basis, "steps": [step(&names)] })).await;
+            // The layer the colleague changed, as an agent names it (`layer:<n>`): the conflict names it so.
+            let changed = match change {
+                Change::Opacity(n) | Change::Paint(n) | Change::Shadow(n) | Change::Mask(n) | Change::Move(n, _) => {
+                    Some(typed(names[&format!("L{n}")]))
+                }
+                Change::Canvas => None,
+            };
+            match (&outcome, refused) {
+                (Err(error), true) if error["error"]["code"] == "conflict" => {
+                    if std::fs::read(f.file()).unwrap() != before {
+                        wrong.push(format!("{command}: refused but the file changed"));
+                    }
+                    if let Some(changed) = &changed
+                        && !error.to_string().contains(&format!("\"{changed}\""))
+                    {
+                        wrong.push(format!("{command}: the conflict does not name {changed}: {error}"));
+                    }
+                }
+                (Ok(_), false) => {}
+                _ => wrong.push(format!("{command} after {}: {outcome:?}", if refused { "a change of what it reads" } else { "another change" })),
+            }
+            f.shutdown().await;
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

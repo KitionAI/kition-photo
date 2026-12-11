@@ -43,7 +43,7 @@ async fn rectangle_guard_compares_the_addressed_pixels_inside_a_tile() {
             ("edit.deselectAll", json!({})),
         ]);
         let before = std::fs::read(f.file()).unwrap();
-        let params = json!({"layer":id,"color":{"rgb": "#00ff00"},"region":{"rect":[70,70,40,40]}});
+        let params = json!({"id":typed(id),"fill":{"color":{"rgb": "#00ff00"}},"region":{"frame":{"x":70,"y":70,"width":40,"height":40}}});
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.fill","params":params}]})).await;
         if inside {
             assert_conflict(&answer.expect_err("same addressed pixels changed"), &id.to_string(), "changed");
@@ -60,7 +60,7 @@ async fn rectangle_guard_compares_the_addressed_pixels_inside_a_tile() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn json_comp_names_keep_same_field_and_deletion_reasons() {
+async fn a_comp_rename_is_refused_to_an_agent() {
     for deleted in [false, true] {
         let mut doc = PhotoDocument::create("art.kphoto", 32, 24).unwrap();
         doc.execute("layerComp.new", json!({"name":"Comp"})).unwrap();
@@ -71,14 +71,14 @@ async fn json_comp_names_keep_same_field_and_deletion_reasons() {
         } else {
             ("layerComp.rename", json!({"comp":"Comp","name":"Away"}))
         }]);
-        let answer = f.refused("run", json!({"basis":basis,"steps":[{"command":"layerComp.rename","params":{"comp":"Comp","name":"Final"}}]})).await;
-        assert_conflict(&answer, "image", if deleted { "deleted" } else { "changed" });
+        // Layer comps are the person's (agent.editorOnly, decision 2026-12-11).
+        refused_to_agent(&f, &basis, "layerComp.rename", json!({"comp":"Comp","name":"Final"})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn json_pattern_sources_keep_rename_and_deletion_reasons() {
+async fn a_pattern_fill_is_refused_to_an_agent() {
     for deleted in [false, true] {
         let mut doc = image_doc("art.kphoto", 1);
         doc.execute("layer.newFillLayer.pattern", json!({"pattern":"Checkerboard"})).unwrap();
@@ -93,21 +93,14 @@ async fn json_pattern_sources_keep_rename_and_deletion_reasons() {
             }
         });
         std::fs::write(f.file(), changed).unwrap();
-        let answer = f
-            .refused(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"edit.fill","params":{
-                    "layer":id,"contents":"pattern","pattern":"Checkerboard"
-                }}]}),
-            )
-            .await;
-        assert_conflict(&answer, "image", if deleted { "deleted" } else { "relocated" });
+        // A pattern fill is the person's (`edit.fill`'s `contents`, agent.editorOnly, decision 2026-12-11).
+        refused_to_agent(&f, &basis, "edit.fill", json!({"layer":id,"contents":"pattern","pattern":"Checkerboard"})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn json_text_style_ids_still_need_a_resource_identity_contract() {
+async fn a_text_style_rename_is_refused_to_an_agent() {
     for prefix in ["text.characterStyle", "text.paragraphStyle"] {
         for deleted in [false, true] {
             let mut doc = PhotoDocument::create("art.kphoto", 32, 24).unwrap();
@@ -117,9 +110,8 @@ async fn json_text_style_ids_still_need_a_resource_identity_contract() {
             let command = format!("{prefix}.{}", if deleted { "delete" } else { "rename" });
             let params = if deleted { json!({"id":id}) } else { json!({"id":id,"name":"Away"}) };
             f.colleague(&[(&command, params)]);
-            let answer =
-                f.refused("run", json!({"basis":basis,"steps":[{"command":format!("{prefix}.rename"),"params":{"id":id,"name":"Final"}}]})).await;
-            assert_conflict(&answer, "image", "changed");
+            // Text styles are the person's (agent.editorOnly, decision 2026-12-11).
+            refused_to_agent(&f, &basis, &format!("{prefix}.rename"), json!({"id":id,"name":"Final"})).await;
             f.shutdown().await;
         }
     }

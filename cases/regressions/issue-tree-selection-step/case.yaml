@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-tree-selection-step
 feature: photo.agent.premises
 intent: >-
-  Isolated selection-step planning holds recursive recipients and group-owned derived facts.
-  An outside edit of a descendant label refuses the recursive assignment and preserves the file.
+  Selected layers and label colours are the person's (decision 2026-12-11): selection steps before a recursive label write, and the matrix's waiting cells, are refused to an agent; the colleague's descendant label survives in the unchanged file.
 layer: gate
 timeout_s: 60
 source: { kind: probe, from: "tree_address_matrix.rs", license: Apache-2.0 }

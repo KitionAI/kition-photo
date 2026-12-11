@@ -31,8 +31,8 @@ async fn an_agents_batches_save_content_only() {
     let f = Fixture::new("Content.kphoto", 2);
     let (seen, _) = f.inspect().await;
     let id = ids_by_name(&seen)["L0"];
-    f.ok("batch", json!({"ops":[{"op":"set","target":id.to_string(),"field":"name","value":OVERWRITTEN}]})).await;
-    f.ok("batch", json!({"ops":[{"op":"set","target":id.to_string(),"field":"name","value":"Kept"}]})).await;
+    f.ok("batch", json!({"ops":[{"op":"set","target":typed(id),"field":"name","value":OVERWRITTEN}]})).await;
+    f.ok("batch", json!({"ops":[{"op":"set","target":typed(id),"field":"name","value":"Kept"}]})).await;
     let file = std::fs::read(f.file()).unwrap();
     let entry: Value = serde_json::from_slice(&content(&file)).unwrap();
     assert!(entry.get("version").is_none() && entry.get("changes").is_none(), "the state alone: no version, no change");

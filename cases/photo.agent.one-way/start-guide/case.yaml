@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/start-guide
+feature: photo.agent.one-way
+intent: >-
+  The guide's start section stays within 3,500 characters and every example in the guide runs as written through the kits' MCP server, from a new image to an exported PNG.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: every_example_in_the_guide_runs_as_written }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

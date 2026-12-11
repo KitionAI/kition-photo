@@ -124,6 +124,11 @@ const fn r(command: &'static str, params: &'static str, editor: &'static str, ho
 
 fn with_roles(value: &Value, roles: &[(&str, u64)]) -> Value {
     match value {
+        // An agent's typed id of a role, `layer:$P`.
+        Value::String(text) if text.starts_with("layer:$") => roles
+            .iter()
+            .find(|(role, _)| text.strip_prefix("layer:") == Some(*role))
+            .map_or_else(|| value.clone(), |(_, id)| json!(format!("layer:{id}"))),
         Value::String(text) => roles.iter().find(|(role, _)| role == text).map_or_else(|| value.clone(), |(_, id)| json!(id)),
         Value::Array(items) => Value::Array(items.iter().map(|item| with_roles(item, roles)).collect()),
         Value::Object(fields) => Value::Object(fields.iter().map(|(key, item)| (key.clone(), with_roles(item, roles))).collect()),
@@ -216,7 +221,7 @@ fn every_write_rests_on_what_its_handler_reads() {
     for gone in rows.difference(&writes) {
         wrong.push(format!("{gone}: a reading of no write command"));
     }
-    assert_eq!(writes.len(), 677, "the write commands read");
+    assert_eq!(writes.len(), 692, "the write commands read");
     // The path comparison above retains the frozen rows and checks the source-backed
     // refinements at field leaves, including content and historical coverage callbacks.
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -5281,4 +5286,103 @@ const ROWS: &[Row] = &[
     ),
     // action.play: layer none; editor library; reads -
     r("action.play", r##"{"action": "Action 1", "from": 0}"##, "", &[]),
+    // ---- The agent's commands (kition-plan `standards/agent-interface.md`): each names its layers
+    // by typed id and runs the editor's commands on them; what each holds is what those calls
+    // read or replace of the layers it names, never the active or selected layers. ----
+    // layer.add: before (directly above it: where it is), parent (a group: its kind); an adjustment
+    // is checked against the image's mode; a raster from a file is centred and fitted to the canvas.
+    r("layer.add", r##"{"kind": "raster", "before": "layer:$P"}"##, "", &[("$P", "-", true)]),
+    r(
+        "layer.add",
+        r##"{"kind": "adjustment", "parent": "layer:$G", "adjustment": {"kind": "invert"}}"##,
+        "",
+        &[("$G", "kind", false), ("image", "mode", false)],
+    ),
+    // layer.set: layer.setProps on each id (the members it sets); an adjustment or fill replaces the
+    // content of a layer of that kind.
+    r("layer.set", r##"{"ids": ["layer:$P"], "opacity": 0.5, "name": "x"}"##, "", &[("$P", "name,opacity", false)]),
+    r(
+        "layer.set",
+        r##"{"ids": ["layer:$ADJ"], "adjustment": {"kind": "curves"}}"##,
+        "",
+        &[("$ADJ", "kind,data,text", false), ("image", "mode", false)],
+    ),
+    // layer.setStyle: layer.layerStyle.replace on the id.
+    r("layer.setStyle", r##"{"id": "layer:$P", "effects": []}"##, "", &[("$P", "styleSettings,styles", false), ("image", "patterns", false)]),
+    // layer.setMask: the mask it keeps or replaces; null: layer.layerMask.delete.
+    r("layer.setMask", r##"{"id": "layer:$C", "mask": {"density": 0.5}}"##, "", &[("$C", "kind,locks,mask", false)]),
+    r("layer.setMask", r##"{"id": "layer:$C", "mask": null}"##, "", &[("$C", "kind,locks,mask,name", false)]),
+    r(
+        "layer.setMask",
+        r##"{"id": "layer:$C", "mask": {"region": {"layer": "layer:$P"}}}"##,
+        "",
+        &[("$C", "kind,locks,mask", false), ("$P", "kind,tiles,data,text", false), ("image", "height,width", false)],
+    ),
+    // layer.transform: layer.translate (whole pixels) or edit.transform on each id.
+    r("layer.transform", r##"{"ids": ["layer:$P"], "dx": 5}"##, "", &[("$P", "*", true), ("image", "~linkGroups", false)]),
+    r("layer.transform", r##"{"ids": ["layer:$P"], "rotate": 30}"##, "", &[("$P", "*", true)]),
+    // layer.move: where each layer is and the place it goes to.
+    r("layer.move", r##"{"ids": ["layer:$P"], "before": "layer:$T"}"##, "", &[("$P", "-", true), ("$T", "-", true)]),
+    r("layer.move", r##"{"ids": ["layer:$P"], "parent": "layer:$G"}"##, "", &[("$P", "-", true), ("$G", "kind", false)]),
+    // layer.merge: every layer merged and its place, into a layer of the image's size and mode.
+    r(
+        "layer.merge",
+        r##"{"ids": ["layer:$P", "layer:$P2"]}"##,
+        "",
+        &[("$P", "*", true), ("$P2", "*", true), ("image", "depth,height,mode,width", false)],
+    ),
+    // layer.clear: edit.delete on the id inside the region, or every pixel of it.
+    r(
+        "layer.clear",
+        r##"{"id": "layer:$P", "region": {"frame": {"x": 60, "y": 60, "width": 20, "height": 20}}}"##,
+        "",
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+    ),
+    r(
+        "layer.clear",
+        r##"{"id": "layer:$P"}"##,
+        "",
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+    ),
+    // edit.duplicate: layer.duplicate on each id.
+    r("edit.duplicate", r##"{"ids": ["layer:$P"]}"##, "", &[("$P", "*", true)]),
+    // arrange.group: where each layer is.
+    r("arrange.group", r##"{"ids": ["layer:$P", "layer:$P2"]}"##, "", &[("$P", "-", true), ("$P2", "-", true)]),
+    // arrange.ungroup: layer.ungroupLayers on each id.
+    r("arrange.ungroup", r##"{"ids": ["layer:$G"]}"##, "", &[("$G", "*", true)]),
+    // arrange.align, arrange.distribute: the layers moved (with their linked layers) and their bounds.
+    r(
+        "arrange.align",
+        r##"{"ids": ["layer:$P", "layer:$SH"], "edge": "left"}"##,
+        "",
+        &[("$P", "*", true), ("$SH", "*", true), ("image", "~linkGroups", false)],
+    ),
+    r(
+        "arrange.distribute",
+        r##"{"ids": ["layer:$P", "layer:$SH", "layer:$T"], "axis": "horizontal"}"##,
+        "",
+        &[("$P", "*", true), ("$SH", "*", true), ("$T", "*", true), ("image", "~linkGroups", false)],
+    ),
+    // filter.apply: the editor's filter or destructive adjustment on the id, in the region or all of it.
+    r(
+        "filter.apply",
+        r##"{"id": "layer:$P", "filter": {"kind": "gaussianBlur", "radius": 2}}"##,
+        "",
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+    ),
+    r(
+        "filter.apply",
+        r##"{"id": "layer:$P", "region": {"frame": {"x": 60, "y": 60, "width": 20, "height": 20}}, "filter": {"kind": "invert"}}"##,
+        "",
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+    ),
+    // image.rotate: the editor's rotation of the whole image.
+    r("image.rotate", r##"{"angle": 90}"##, "", &[("image", "height,width", false)]),
+    // The kept editor commands in the agent's form: the editor's call on the id.
+    r(
+        "edit.fill",
+        r##"{"id": "layer:$P", "region": {"frame": {"x": 60, "y": 60, "width": 20, "height": 20}}, "fill": {"color": {"rgb": "#ff0000"}}}"##,
+        "active,area,colors",
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+    ),
 ];

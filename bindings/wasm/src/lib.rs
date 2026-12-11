@@ -17,6 +17,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod acts;
+pub mod agent;
 mod collab;
 mod comments;
 mod content;
@@ -45,7 +46,7 @@ use serde_json::{Value, json};
 /// Commands a headless kit (`kition-photo`'s SANDBOXED) lists for the agent although a parameter
 /// names a file: `file.export`, whose `path` the binding itself refuses to anyone but a person in an
 /// ungated native session ([`EXPORT`]); without `path` the bytes come back in the answer.
-pub const SANDBOXED: &[&str] = &[EXPORT, "file.placeEmbedded"];
+pub const SANDBOXED: &[&str] = &[EXPORT, "file.placeEmbedded", "layer.add"];
 
 pub use context::EDITOR_STATE;
 
@@ -149,6 +150,47 @@ impl PhotoDocument {
     /// commands (export, the agent's preview and measurements), and an agent's command with what
     /// its call gave of the state it reads, for that call only ([`context`]).
     pub(crate) fn run(&mut self, command: &str, params: Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
+        // A process that serves agents (the headless kit) runs for an agent only the agent's set
+        // (an allow-list, [`agent::refuse_outside`]), however the call reaches it.
+        if agent::serves_agents() && (self.is_agent() || origin.is_some_and(|origin| origin.kind == kition_kit::kdm::OriginKind::Agent)) {
+            agent::refuse_outside(command, &params)?;
+        }
+        // The editor's commands an agent keeps, written in the agent's form ([`agent::translate`]).
+        // Kition's agent tools refuse an agent the editor's own form (`agent.editorOnly`).
+        if agent::KEPT_EDITOR.contains(&command) && agent::agent_form(command, &params) {
+            return self.run_kept(command, &params, origin);
+        }
+        self.run_unchecked(command, params, origin)
+    }
+
+    /// The editor's calls of an agent's call of a kept editor command, as one step: a failure
+    /// takes back what the call changed. The answer names layers by their typed ids.
+    fn run_kept(&mut self, command: &str, params: &Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
+        let calls = agent::translate(command, params)?;
+        let revision = self.revision();
+        let key = (calls.len() > 1).then(|| format!("{command}#agent#{revision}"));
+        let mut last = Value::Null;
+        for call in calls {
+            let mut step = call.params;
+            if let Some(key) = &key {
+                step["coalesce"] = json!(key);
+            }
+            match self.run_unchecked(&call.command, step, origin) {
+                Ok(answer) => last = answer,
+                Err(error) => {
+                    if self.revision() != revision {
+                        let previous = self.session.set_origin(origin.cloned());
+                        self.session.undo();
+                        self.session.set_origin(previous);
+                    }
+                    return Err(error);
+                }
+            }
+        }
+        Ok(agent::typed_answer(last))
+    }
+
+    fn run_unchecked(&mut self, command: &str, params: Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
         params::check(command, &params)?;
         if command == EXPORT {
             let agent = self.is_agent() || origin.is_some_and(|origin| origin.kind == kition_kit::kdm::OriginKind::Agent);
@@ -188,7 +230,8 @@ impl PhotoDocument {
                 "`layer` is {value}: `{command}` takes a layer by its id as inspect lists it, not by a name or a place in the stack"
             )));
         }
-        if agent && !context::moves_the_editor(command) {
+        // The agent's own commands say what they act on and hold the editor's state themselves.
+        if agent && !context::moves_the_editor(command) && !kition_photo_engine::agent_cmds::COMMANDS.contains(&command) {
             let mut params = params;
             let given = self.given(command, &mut params)?;
             return self.bracketed(given, |doc| engine(doc, params));
@@ -589,11 +632,12 @@ impl KitDocument for PhotoDocument {
     }
 
     fn fork_for_premises(&self) -> Result<Self, String> {
-        // A `.kphoto` holds content, not its line of changes: a fork for planning is the live
-        // replica's own (its snapshot, on the same line and at the same version).
+        // A fork for planning is the live replica's own (its snapshot, on the same line and at the
+        // same version), whatever the file's format: a PSD reopened from its bytes would be a new
+        // replica, in which a plan's step cannot say which object it made (an agent's `as`).
         let state = self.state()?;
         let mut fork = match state.kdm() {
-            Some(kdm) if kition_photo_engine::kition_photo_bridge::is_kition_photo_name(&self.name) => {
+            Some(kdm) => {
                 let mut session = new_session();
                 session
                     .open_snapshot(&kdm.snapshot().map_err(|error| error.to_string())?, kdm.blobs().clone(), &self.name)
@@ -620,11 +664,15 @@ impl KitDocument for PhotoDocument {
     }
 
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        self.under_call(command, params)
+        let under = self.under_call(command, params)?;
+        // Served to agents, a layer is its tool id `layer:<n>` (the model's `toolId`), as the
+        // guard reads others' changes.
+        Ok(if agent::serves_agents() { under.map(agent::typed_under) } else { under })
     }
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
-        self.covered_at(command, params, objects)
+        let at = self.covered_at(command, params, objects)?;
+        Ok(if agent::serves_agents() { at.map(agent::typed_covered) } else { at })
     }
 
     fn content_at(&self, ask: &kition_kit::ContentAsk, history: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
@@ -638,37 +686,22 @@ impl KitDocument for PhotoDocument {
         objects: &[kition_kit::CoveredAsk],
         history: &dyn kition_kit::HistoricalBlobs,
     ) -> Result<Option<kition_kit::CoveredAt>, String> {
-        if command == "channel.rename" {
-            let now = self.derived_values(&[json!(place::IMAGE)], &["channelContents".to_owned()])?;
-            return Ok(now
-                .first()
-                .and_then(|v| v.values.get("channelContents"))
-                .and_then(|now| resource_rests::channel_covered(params.get("channel").unwrap_or(&Value::Null), true, objects, now)));
-        }
-        if matches!(command, "layerComp.rename" | "path.rename" | "view.moveGuide") {
-            let state = self.state()?;
-            let Some(kdm) = state.kdm() else { return Ok(None) };
-            let id = kition_kit::kdm::ObjectId::from_string(place::IMAGE.to_owned());
-            let guides: serde_json::Map<String, Value> = kdm.replica().map_entries(&id, "guides").map_err(|e| e.to_string())?.into_iter().collect();
-            let mut contents = self
-                .derived_values(&[json!(place::IMAGE)], &["compContents".to_owned(), "pathContents".to_owned()])?
-                .into_iter()
-                .next()
-                .map(|values| values.values)
-                .unwrap_or_default();
-            contents.insert("guides".to_owned(), Value::Object(guides));
-            return Ok(resource_rests::address_covered(command, params, objects, &Value::Object(contents)));
-        }
-        let answer = point::covered(self, command, params, objects, history)?;
-        resource_rests::sources_covered(self, command, params, objects, answer)
+        let at = self.covered_with_history(command, params, objects, history)?;
+        // Served to agents, a layer is its tool id, as in `under`.
+        Ok(if agent::serves_agents() { at.map(agent::typed_covered) } else { at })
     }
 
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        self.derived_values(ids, names)
+        let values = self.derived_values(ids, names)?;
+        // Served to agents, keyed by the tool id change sets name a layer by.
+        Ok(if agent::serves_agents() { agent::typed_derived(values) } else { values })
     }
 
     /// The document as JSON: size, mode, depth, layers, history, selection.
     fn inspect(&self) -> Result<Value, String> {
+        if agent::serves_agents() {
+            return Ok(agent::inspect(self.state()?));
+        }
         Ok(kition_photo_engine::inspect::document(self.state()?))
     }
 
@@ -708,10 +741,12 @@ impl KitDocument for PhotoDocument {
         commands.extend(render::commands(self.state().is_ok()));
         comments::declare(&mut commands);
         described::fill(&mut commands);
+        agent::declare(&mut commands);
         kition_kit::files::declare(&mut commands, files::FILES);
         params::declare(&mut commands);
         acts::declare(&mut commands);
         names::declare(&mut commands);
+        agent::finish(&mut commands);
         commands
     }
 
@@ -1203,6 +1238,42 @@ pub mod web {
         pub fn has_replica(&self) -> bool {
             self.0.has_replica()
         }
+    }
+}
+
+impl PhotoDocument {
+    /// `context.covered` with the image's history: what a place named at `basis`, the layers by
+    /// their stored numbers ([`KitDocument::covered_at`] types them for agents).
+    fn covered_with_history(
+        &self,
+        command: &str,
+        params: &Value,
+        objects: &[kition_kit::CoveredAsk],
+        history: &dyn kition_kit::HistoricalBlobs,
+    ) -> Result<Option<kition_kit::CoveredAt>, String> {
+        if command == "channel.rename" {
+            let now = self.derived_values(&[json!(place::IMAGE)], &["channelContents".to_owned()])?;
+            return Ok(now
+                .first()
+                .and_then(|v| v.values.get("channelContents"))
+                .and_then(|now| resource_rests::channel_covered(params.get("channel").unwrap_or(&Value::Null), true, objects, now)));
+        }
+        if matches!(command, "layerComp.rename" | "path.rename" | "view.moveGuide") {
+            let state = self.state()?;
+            let Some(kdm) = state.kdm() else { return Ok(None) };
+            let id = kition_kit::kdm::ObjectId::from_string(place::IMAGE.to_owned());
+            let guides: serde_json::Map<String, Value> = kdm.replica().map_entries(&id, "guides").map_err(|e| e.to_string())?.into_iter().collect();
+            let mut contents = self
+                .derived_values(&[json!(place::IMAGE)], &["compContents".to_owned(), "pathContents".to_owned()])?
+                .into_iter()
+                .next()
+                .map(|values| values.values)
+                .unwrap_or_default();
+            contents.insert("guides".to_owned(), Value::Object(guides));
+            return Ok(resource_rests::address_covered(command, params, objects, &Value::Object(contents)));
+        }
+        let answer = point::covered(self, command, params, objects, history)?;
+        resource_rests::sources_covered(self, command, params, objects, answer)
     }
 }
 

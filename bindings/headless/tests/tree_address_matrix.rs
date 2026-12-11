@@ -1,5 +1,10 @@
 //! Nested/selected addresses and recursive group writes.
 //! Necessities below were written before the first run, independently of declarations.
+//!
+//! Since 2026-12-11 an agent names a layer only by its typed id and has no label colours or
+//! selected layers: the rows of the nested layer by id (`layer.set {ids}`) keep their outcomes; the
+//! rows by a name, by the selected layers and of a group's label colour (`layer.setLabelColor`) are
+//! refused to an agent, naming the kept way, with the file unchanged (decision 2026-12-11).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 mod common;
 
@@ -221,10 +226,14 @@ fn precision_cases(form: Form, edit: Change, scope: usize) -> bool {
         }
 }
 
-async fn matrix(waiting: bool, forms: &[Form]) -> (usize, usize, usize, usize, usize, usize, usize, usize) {
+/// The matrix's counts: cells, applied, necessary, wrong, false refusals, wrong reasons, failures,
+/// bad merges, and cells in a form closed to agents (refused naming the kept way).
+type Counts = (usize, usize, usize, usize, usize, usize, usize, usize, usize);
+
+async fn matrix(waiting: bool, forms: &[Form]) -> Counts {
     let bytes = fixture();
     let ids = ids_by_name(&PhotoDocument::open(FILE, &bytes).unwrap().inspect().unwrap());
-    let (mut cells, mut applied, mut necessary) = (0, 0, 0);
+    let (mut cells, mut applied, mut necessary, mut refused_closed) = (0, 0, 0, 0);
     let (mut wrong, mut false_refusals, mut reasons, mut failures, mut merges) = (vec![], vec![], vec![], vec![], vec![]);
     for &form in forms {
         for edit in [
@@ -279,8 +288,17 @@ async fn matrix(waiting: bool, forms: &[Form]) -> (usize, usize, usize, usize, u
                     steps.push(json!({"command":"layer.select","params":{"layer":ids["L2"],"mode":"add"}}));
                 }
                 steps.push(json!({"command":command,"params":params}));
-                let result = f.call("run", json!({"basis":basis,"steps":steps})).await;
                 cells += 1;
+                if form != Form::NestedId {
+                    let first = &steps[0];
+                    refused_to_agent(&f, &basis, first["command"].as_str().unwrap(), first["params"].clone()).await;
+                    refused_closed += 1;
+                    f.shutdown().await;
+                    continue;
+                }
+                // The kept form: the nested layer by its typed id.
+                let steps = vec![json!({"command":"layer.set","params":{"ids":[typed(ids["L3"])],"opacity":0.6}})];
+                let result = f.call("run", json!({"basis":basis,"steps":steps})).await;
                 match (&result, expected) {
                     (Ok(_), Some(_)) => wrong.push(label),
                     (Err(e), Some(reason)) if e["error"]["code"] == "conflict" => {
@@ -310,66 +328,58 @@ async fn matrix(waiting: bool, forms: &[Form]) -> (usize, usize, usize, usize, u
         }
     }
     println!(
-        "TREE waiting={waiting} forms={forms:?} cells={cells} applied={applied} necessary={necessary} wrong={} false={} reason={} failed={} merge={}\nwrong={wrong:?}\nfalse={false_refusals:?}\nreason={reasons:?}\nfailed={failures:?}\nmerge={merges:?}",
+        "TREE waiting={waiting} forms={forms:?} cells={cells} applied={applied} necessary={necessary} refused_closed={refused_closed} wrong={} false={} reason={} failed={} merge={}\nwrong={wrong:?}\nfalse={false_refusals:?}\nreason={reasons:?}\nfailed={failures:?}\nmerge={merges:?}",
         wrong.len(),
         false_refusals.len(),
         reasons.len(),
         failures.len(),
         merges.len()
     );
-    (cells, applied, necessary, wrong.len(), false_refusals.len(), reasons.len(), failures.len(), merges.len())
+    (cells, applied, necessary, wrong.len(), false_refusals.len(), reasons.len(), failures.len(), merges.len(), refused_closed)
 }
 
 macro_rules! form_test {
-    ($test:ident, $form:ident, $cells:literal, $applied:literal, $necessary:literal) => {
+    ($test:ident, $form:ident, $cells:literal, $applied:literal, $necessary:literal, $refused:literal) => {
         #[tokio::test(flavor = "multi_thread")]
         async fn $test() {
-            assert_eq!(matrix(false, &[Form::$form]).await, ($cells, $applied, $necessary, 0, 0, 0, 0, 0));
+            assert_eq!(matrix(false, &[Form::$form]).await, ($cells, $applied, $necessary, 0, 0, 0, 0, 0, $refused));
         }
     };
 }
 
-form_test!(tree_address_matrix_nested_id, NestedId, 65, 62, 3);
-form_test!(tree_address_matrix_nested_name, NestedName, 65, 61, 4);
-form_test!(tree_address_matrix_selected, SelectedLeaves, 40, 35, 5);
-form_test!(tree_address_matrix_group_id, GroupId, 60, 45, 15);
-form_test!(tree_address_matrix_group_name, GroupName, 60, 44, 16);
+// Cells: 15 changes x 4 scopes + 5 global = 65 per form, less its cells in the waiting partition
+// (`precision_cases`: SelectedLeaves 25, each group form 5). Only NestedId is an agent's form: its
+// outcomes stay; every cell of the other forms is refused to an agent.
+form_test!(tree_address_matrix_nested_id, NestedId, 65, 62, 3, 0);
+form_test!(tree_address_matrix_nested_name_is_refused_to_an_agent, NestedName, 65, 0, 0, 65);
+form_test!(tree_address_matrix_selected_is_refused_to_an_agent, SelectedLeaves, 40, 0, 0, 40);
+form_test!(tree_address_matrix_group_id_label_is_refused_to_an_agent, GroupId, 60, 0, 0, 60);
+form_test!(tree_address_matrix_group_name_is_refused_to_an_agent, GroupName, 60, 0, 0, 60);
 
 #[tokio::test(flavor = "multi_thread")]
-async fn selection_step_and_group_fact_premises() {
+async fn selection_step_and_group_fact_premises_are_refused_to_an_agent() {
+    // The 35 waiting cells are SelectedLeaves' 25 and the group forms' 5 each: all closed forms.
     assert_eq!(
         matrix(true, &[Form::NestedId, Form::NestedName, Form::SelectedLeaves, Form::GroupId, Form::GroupName]).await,
-        (35, 35, 0, 0, 0, 0, 0, 0)
+        (35, 0, 0, 0, 0, 0, 0, 0, 35)
     );
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn selection_steps_before_a_recursive_write_preserve_changed_child_labels() {
+async fn selection_steps_before_a_recursive_label_write_are_refused_to_an_agent() {
+    // `layer.select` and `layer.setLabelColor` are the person's (agent.editorOnly, decision
+    // 2026-12-11): the run's first step is refused naming the kept way; the file, with the
+    // colleague's green child label, is unchanged.
     let bytes = fixture();
     let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
     let (details, basis) = f.inspect().await;
     let ids = ids_by_name(&details);
     f.colleague(&[("layer.setLabelColor", json!({"layer":ids["L3"],"color":"green"}))]);
     let before = std::fs::read(f.file()).unwrap();
-    let result = f
-        .call(
-            "run",
-            json!({"basis":basis,"steps":[
-                {"command":"layer.select","params":{"layer":ids["G"]}},
-                {"command":"layer.select","params":{"layer":ids["L0"],"mode":"add"}},
-                {"command":"layer.setLabelColor","params":{"color":"red"}}
-            ]}),
-        )
-        .await;
-    // same-field decision: the selected group's child label is also assigned.
+    refused_to_agent(&f, &basis, "layer.select", json!({"layer":ids["G"]})).await;
     let after = std::fs::read(f.file()).unwrap();
     f.shutdown().await;
-    let error = result.expect_err("the recursive assignment must refuse the changed child label");
-    assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");
-    assert_eq!(after, before, "a refused recursive write must leave the saved file intact");
-    let before = kition_photo_engine::kdm_model::kphoto::open_document(&before).unwrap();
+    assert_eq!(after, before, "a refused write must leave the saved file intact");
     let after = kition_photo_engine::kdm_model::kphoto::open_document(&after).unwrap();
-    let child = LayerId(ids["L3"]);
-    assert_eq!(before.layer(child).unwrap().label, LabelColor::Green);
-    assert_eq!(after.layer(child).unwrap().label, LabelColor::Green);
+    assert_eq!(after.layer(LayerId(ids["L3"])).unwrap().label, LabelColor::Green);
 }

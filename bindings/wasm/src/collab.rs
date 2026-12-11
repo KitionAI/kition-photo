@@ -814,8 +814,16 @@ mod tests {
         draft.export_changes(since).unwrap()
     }
 
+    /// A stroke of the person's, or the agent's fill of the same 40 x 40 area of the active layer
+    /// (strokes are the person's; an agent paints with `edit.fill {id, region}`).
     fn paint(doc: &mut PhotoDocument, origin: &Origin, from: [i32; 2], color: &str) {
         let [x, y] = from;
+        if origin.kind == kition_kit::kdm::OriginKind::Agent {
+            let id = doc.state().unwrap().active_layer.unwrap().0;
+            let fill = json!({"id": format!("layer:{id}"), "region": {"frame": {"x": x, "y": y, "width": 40, "height": 40}}, "fill": {"color": {"rgb": color}}});
+            doc.execute_as("edit.fill", fill, origin).unwrap();
+            return;
+        }
         doc.execute_as("paint.stroke", json!({"points": [[x, y, 1], [x + 40, y + 40, 1]], "size": 8, "color": {"rgb": color}}), origin).unwrap();
     }
 
@@ -1007,7 +1015,7 @@ mod tests {
         assert!(refused["unavailable"].is_string());
     }
 
-    /// `modelReply` names the one layer a reply holds by its tool id (its number), as the whole
+    /// `modelReply` names the one layer a reply holds by its tool id (`layer:<number>`), as the whole
     /// document's tool ids name it, and leaves a reply naming no object as it was.
     #[test]
     fn model_reply_names_only_the_objects_the_reply_holds() {
@@ -1024,7 +1032,7 @@ mod tests {
         let reply = doc.model_reply(&json!({"target": object, "note": "kept"}).to_string()).unwrap();
         let reply: Value = serde_json::from_str(&reply).unwrap();
         assert_eq!(reply["target"], json!(want), "the same id as the full read");
-        assert_eq!(reply["target"], json!(layer.to_string()));
+        assert_eq!(reply["target"], json!(format!("layer:{layer}")));
         assert_eq!(reply["note"], "kept");
         let plain = json!({"answer": 42, "text": "no ids here"});
         assert_eq!(serde_json::from_str::<Value>(&doc.model_reply(&plain.to_string()).unwrap()).unwrap(), plain);
@@ -1037,8 +1045,9 @@ mod tests {
         let described = doc.model_describe().unwrap();
         assert!(described.to_string().contains("Layer"), "{described}");
         let layer = doc.inspect().unwrap()["activeLayer"].as_u64().unwrap();
-        let answer =
-            doc.model_batch(&json!({"ops": [{"op": "set", "target": layer.to_string(), "field": "name", "value": "Batched"}]}).to_string()).unwrap();
+        let answer = doc
+            .model_batch(&json!({"ops": [{"op": "set", "target": format!("layer:{layer}"), "field": "name", "value": "Batched"}]}).to_string())
+            .unwrap();
         assert!(answer.is_object(), "{answer}");
         assert!(doc.inspect().unwrap()["layers"].to_string().contains("Batched"), "the batch renamed the layer");
         let refused = doc.model_batch("not json").unwrap_err();

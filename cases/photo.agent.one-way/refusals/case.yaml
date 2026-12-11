@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/refusals
+feature: photo.agent.one-way
+intent: >-
+  Bare numbers, "#n", names and `on` name no layer; opacity 80 or "50%", a misspelt blend, an adjustment in another unit and a region in the old box spelling are refused with the one form, and nothing runs.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: other_spellings_and_values_out_of_range_are_refused_with_the_one_form }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

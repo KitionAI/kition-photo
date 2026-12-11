@@ -20,8 +20,8 @@ async fn precision(class: &str) {
             "mask" => {
                 doc.execute("layer.layerMask.revealAll", json!({"layer":id})).unwrap();
                 (
-                    "layer.layerMask.enabled",
-                    json!({"layer":id,"enabled":false}),
+                    "layer.setMask",
+                    json!({"id":common::typed(id.as_u64().unwrap()),"mask":{"enabled":false}}),
                     if related {
                         vec![("layer.layerMask.enabled", json!({"layer":id,"enabled":false}))]
                     } else {
@@ -58,6 +58,13 @@ async fn precision(class: &str) {
         let f = Fixture::from_bytes("Precision.kphoto", &doc.save(None).unwrap(), CallOptions::default());
         let (_, basis) = f.inspect().await;
         f.colleague(&change);
+        if class != "mask" {
+            // `layer.vectorMask.edit` and `layer.linkLayers` are the person's (agent.editorOnly,
+            // decision 2026-12-11): the agent's call is refused, naming the kept way.
+            common::refused_to_agent(&f, &basis, command, params).await;
+            f.shutdown().await;
+            continue;
+        }
         let before = std::fs::read(f.file()).unwrap();
         let mut step = json!({"command":command,"params":params});
         if class == "links" {
@@ -89,11 +96,11 @@ async fn mask_flags() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn vector_mask_properties() {
+async fn vector_mask_properties_are_refused_to_an_agent() {
     precision("vector").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn layer_links() {
+async fn layer_links_are_refused_to_an_agent() {
     precision("links").await;
 }

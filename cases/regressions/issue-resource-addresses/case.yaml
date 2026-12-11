@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-resource-addresses
 feature: photo.agent.premises
 intent: >-
-  Stored channel, path, comp, note, slice and guide addresses survive unrelated file edits. Stable resource deletion refuses deleted, displaced indexes refuse relocated, and assigned fields refuse changed.
+  Channels, paths, comps, slices and guides are the person's (decision 2026-12-11): after each unrelated or related file edit, an agent's write by a stored resource address is refused, naming the kept way, with the file unchanged.
 layer: gate
 source:
   kind: probe

@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/written-forms
+feature: photo.agent.one-way
+intent: >-
+  The commands offered to an agent are exactly the kept set; each lists exactly the members it takes, every listed member is taken, and an unlisted member is refused by name.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: each_command_offered_lists_exactly_the_members_it_takes }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

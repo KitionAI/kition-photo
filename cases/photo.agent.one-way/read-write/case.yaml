@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/read-write
+feature: photo.agent.one-way
+intent: >-
+  A layer photo_inspect reads (look, adjustment, fill, effects, mask), written back with layer.set, layer.setStyle and layer.setMask, reads the same.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: a_layer_read_and_written_back_reads_the_same }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-tree-group-id
 feature: photo.agent.premises
 intent: >-
-  A group addressed by id holds the descendant identities and labels assigned by a recursive write. Unrelated changes preserve complete saved merges.
+  A group's label colour is the person's (decision 2026-12-11): after each separate file rewrite, an agent's recursive label write on a group by id is refused, naming the kept way, with the file unchanged.
 layer: gate
 timeout_s: 60
 source: { kind: probe, from: "tree_address_matrix.rs", license: Apache-2.0 }

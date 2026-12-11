@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/save-unchanged
+feature: photo.agent.one-way
+intent: >-
+  A conformance image opened and saved unchanged gives the same bytes, and saved after an agent's run keeps every layer and its id.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: an_image_saved_by_an_agents_run_keeps_every_layer_and_its_id }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

@@ -35,29 +35,37 @@ async fn receipt_bytes() {
         let (l0, l1) = (names["L0"], names["L1"]);
         let mut rows = Vec::new();
         if layers == 5 {
-            let property = receipt(&f, json!({ "command": "layer.setProps", "params": { "layer": l1, "opacity": 0.5 } })).await;
+            let property = receipt(&f, json!({ "command": "layer.set", "params": { "ids": [typed(l1)], "opacity": 0.5 } })).await;
             rows.push(("property (opacity)", property));
+            // A stroke is the person's; an agent's smallest paint is a fill of a small area in one tile.
             let [x, y, ..] = block(1);
-            let stroke = receipt(
+            let small = receipt(
                 &f,
-                json!({ "command": "paint.stroke", "params": { "layer": l1, "points": [[x, y, 1], [x + 100, y + 100, 1]], "size": 10, "color": {"rgb": "#000000"} } }),
+                json!({ "command": "edit.fill", "params": { "id": typed(l1), "fill": { "color": {"rgb": "#000000"} }, "region": { "frame": { "x": x, "y": y, "width": 100, "height": 100 } } } }),
             )
             .await;
-            rows.push(("paint stroke (one tile)", stroke));
+            rows.push(("fill of a small area (one tile)", small));
+            let [rx, ry, rw, rh] = region(1);
             let fill = receipt(
                 &f,
-                json!({ "command": "edit.fill", "params": { "layer": l1, "color": {"rgb": "#00ff00"}, "region": { "rect": region(1) } } }),
+                json!({ "command": "edit.fill", "params": { "id": typed(l1), "fill": { "color": {"rgb": "#00ff00"} }, "region": { "frame": { "x": rx, "y": ry, "width": rw, "height": rh } } } }),
             )
             .await;
             rows.push(("fill of a region", fill));
-            let filter = receipt(&f, json!({ "command": "filter.blur.gaussianBlur", "params": { "layer": l1, "radius": 3 } })).await;
+            let filter =
+                receipt(&f, json!({ "command": "filter.apply", "params": { "id": typed(l1), "filter": { "kind": "gaussianBlur", "radius": 3 } } }))
+                    .await;
             rows.push(("filter on a full layer", filter));
-            let whole = receipt(&f, json!({ "command": "edit.fill", "params": { "layer": l1, "color": {"rgb": "#00ff00"}, "region": "all" } })).await;
+            let whole = receipt(
+                &f,
+                json!({ "command": "edit.fill", "params": { "id": typed(l1), "fill": { "color": {"rgb": "#00ff00"} }, "region": "all" } }),
+            )
+            .await;
             rows.push(("fill of the whole canvas (1280 x 256, 5 tiles)", whole));
-            let moved = receipt(&f, json!({ "command": "layer.translate", "params": { "layer": l0, "dx": 300, "dy": 0 } })).await;
+            let moved = receipt(&f, json!({ "command": "layer.transform", "params": { "ids": [typed(l0)], "dx": 300, "dy": 0 } })).await;
             rows.push(("move layer (its pixels 300 px right)", moved));
         }
-        let reorder = receipt(&f, json!({ "command": "arrange.bringToFront", "params": { "layer": l0 } })).await;
+        let reorder = receipt(&f, json!({ "command": "arrange.bringToFront", "params": { "ids": [typed(l0)] } })).await;
         rows.push(("reorder: bottom to top", reorder));
         let width = details["width"].as_i64().unwrap();
         let resize = receipt(
@@ -112,9 +120,9 @@ async fn timings(name: &str, bytes: &[u8], what: &str) {
     let (details, _) = f.inspect().await;
     let layers = layers_of(&details);
     let pixel: Vec<&Value> = layers.iter().filter(|layer| layer["kind"] == "raster").collect();
-    let target = pixel.first().map_or_else(|| layers[0]["id"].as_u64().unwrap(), |layer| layer["id"].as_u64().unwrap());
-    let other = layers.iter().map(|layer| layer["id"].as_u64().unwrap()).find(|id| *id != target).unwrap();
-    let step = json!({ "command": "layer.setProps", "params": { "layer": target, "opacity": 0.5 } });
+    let target = pixel.first().map_or_else(|| layer_number(&layers[0]["id"]), |layer| layer_number(&layer["id"]));
+    let other = layers.iter().map(|layer| layer_number(&layer["id"])).find(|id| *id != target).unwrap();
+    let step = json!({ "command": "layer.set", "params": { "ids": [typed(target)], "opacity": 0.5 } });
     let mut row = Vec::new();
     for mode in ["plain", "basis", "unrelated", "refused"] {
         row.push(format!("{mode} {:.0} ms", timed(&f, &step, mode, target, other).await));

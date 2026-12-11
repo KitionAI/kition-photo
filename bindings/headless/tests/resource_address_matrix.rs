@@ -1,4 +1,8 @@
 //! Non-layer addresses and outside-file rewrites, with independent necessities.
+//!
+//! Since 2026-12-11 channels, paths, layer comps, slices and guides are the person's
+//! (`agent.editorOnly`): every cell's agent call is refused, naming the kept way, with the file
+//! unchanged (decision 2026-12-11). The colleague's rewrites stay as the cells' setup.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 mod common;
 
@@ -7,7 +11,7 @@ use kition_kit::KitDocument;
 use kition_kits::tools::CallOptions;
 use kition_photo_engine::doc::{Document, NamedPath};
 use kition_photo_kit::PhotoDocument;
-use serde_json::{Value, json};
+use serde_json::json;
 
 const FILE: &str = "Resources.kphoto";
 
@@ -32,10 +36,6 @@ enum Change {
     Before,
     After,
     Layer,
-}
-
-fn saved(bytes: &[u8]) -> Value {
-    common::saved(bytes)
 }
 
 fn fixture() -> Vec<u8> {
@@ -179,15 +179,10 @@ fn indexed_or_identity_cases(form: Form, edit: Change, scope: usize) -> bool {
     }
 }
 
-async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usize, usize) {
+async fn matrix(waiting: bool) -> (usize, usize) {
     let bytes = fixture();
     let engine = kition_photo_engine::kdm_model::kphoto::open_document(&bytes).unwrap();
-    let mut wrong = vec![];
-    let mut false_refusals = vec![];
-    let mut failures = vec![];
-    let mut merges = vec![];
-    let mut reasons = vec![];
-    let (mut cells, mut applied, mut necessary) = (0, 0, 0);
+    let (mut cells, mut refused_closed) = (0, 0);
     for form in [Form::ChannelName, Form::ChannelIndex, Form::PathName, Form::CompId, Form::CompName, Form::SliceId, Form::GuideIndex] {
         let (command, params) = match form {
             Form::ChannelName => ("channel.rename", json!({"channel":"C1","name":"Mine"})),
@@ -206,60 +201,30 @@ async fn matrix(waiting: bool) -> (usize, usize, usize, usize, usize, usize, usi
                 if indexed_or_identity_cases(form, edit, scope) != waiting {
                     continue;
                 }
-                let expected = necessity(form, edit, scope);
-                let label = format!("{form:?}/{edit:?}/{scope}");
                 let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
                 let (_, basis) = f.inspect().await;
                 let changed = common::rewritten(&std::fs::read(f.file()).unwrap(), |colleague| change(colleague, form, edit, scope));
                 std::fs::write(f.file(), changed).unwrap();
-                let before = std::fs::read(f.file()).unwrap();
-                let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
                 cells += 1;
-                match (&result, expected) {
-                    (Ok(_), Some(_)) => wrong.push(label),
-                    (Err(e), Some(reason)) if e["error"]["code"] == "conflict" => {
-                        necessary += 1;
-                        if !e["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == reason) {
-                            reasons.push(format!("{label} expected {reason}: {e}"));
-                        }
-                        assert_eq!(std::fs::read(f.file()).unwrap(), before);
-                    }
-                    (Err(e), None) if e["error"]["code"] == "conflict" => false_refusals.push(format!("{label}: {}", e["conflicts"])),
-                    (Err(e), _) => failures.push(format!("{label}: {e}")),
-                    (Ok(_), None) => {
-                        let mut reference = PhotoDocument::open(FILE, &before).unwrap();
-                        reference.execute(command, params.clone()).unwrap();
-                        if saved(&std::fs::read(f.file()).unwrap()) != saved(&reference.save(Some(FILE)).unwrap()) {
-                            merges.push(label);
-                        }
-                        applied += 1;
-                    }
-                }
+                refused_to_agent(&f, &basis, command, params.clone()).await;
+                refused_closed += 1;
                 f.shutdown().await;
             }
         }
     }
-    println!(
-        "RESOURCE waiting={waiting} cells={cells} applied={applied} necessary={necessary} wrong={} false={} reason={} failed={} merge={}\nwrong={wrong:?}\nfalse={false_refusals:?}\nreason={reasons:?}\nfailed={failures:?}\nmerge={merges:?}",
-        wrong.len(),
-        false_refusals.len(),
-        reasons.len(),
-        failures.len(),
-        merges.len()
-    );
-    (cells, applied, necessary, wrong.len(), false_refusals.len(), reasons.len(), failures.len(), merges.len())
+    println!("RESOURCE waiting={waiting} cells={cells} refused_closed={refused_closed}");
+    (cells, refused_closed)
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn resource_address_matrix() {
-    // Without the notes addressed by index (comment threads are addressed by id, H8): 9 cells,
-    // 8 applied and 1 refused fewer.
-    assert_eq!(matrix(false).await, (99, 87, 12, 0, 0, 0, 0, 0));
+async fn resource_address_matrix_is_refused_to_an_agent() {
+    // 7 forms x (7 changes x 3 scopes + 1 layer change) = 154 cells, less the 55 of the waiting
+    // partition (`indexed_or_identity_cases`): 99, every one refused to an agent.
+    assert_eq!(matrix(false).await, (99, 99));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn resource_array_addresses() {
-    // Indexed continuity and resource reasons use persistent member identities.
-    // Without the notes addressed by index (H8): 13 cells, 6 applied and 7 refused fewer.
-    assert_eq!(matrix(true).await, (55, 36, 19, 0, 0, 0, 0, 0));
+async fn resource_array_addresses_are_refused_to_an_agent() {
+    // The waiting partition's 55 cells, every one refused to an agent.
+    assert_eq!(matrix(true).await, (55, 55));
 }

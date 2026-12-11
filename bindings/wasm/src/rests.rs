@@ -314,43 +314,47 @@ pub fn other_layers(doc: &Document, command: &str, id: LayerId) -> Vec<Premise> 
         "layer.mergeDown" | "layer.stampDown" => {
             let Some(lower) = below(doc, id) else { return Vec::new() };
             let mut out = vec![Premise::on(lower.0)];
-            let paths: Vec<_> = [lower, id].into_iter().filter_map(|id| doc.path_of(id)).collect();
-            let mut light = false;
-            let mut patterns = false;
-            for (path, _, layer) in doc.walk() {
-                if !paths.iter().any(|root| path.starts_with(root)) {
-                    continue;
-                }
-                patterns |= matches!(layer.content, LayerContent::Fill(Fill::Pattern { .. }));
-                if !layer.effects.enabled {
-                    continue;
-                }
-                for effect in layer.effects.items.iter().filter(|effect| effect.enabled()) {
-                    match effect {
-                        Effect::DropShadow(shadow) | Effect::InnerShadow(shadow) => light |= shadow.use_global_light,
-                        Effect::BevelEmboss(bevel) => {
-                            light |= bevel.use_global_light;
-                            patterns |= bevel.texture.is_some();
-                        }
-                        Effect::PatternOverlay { .. } => patterns = true,
-                        Effect::OuterGlow(glow) | Effect::InnerGlow(glow) => patterns |= matches!(glow.paint, FxPaint::Pattern { .. }),
-                        Effect::Stroke(stroke) => patterns |= matches!(stroke.paint, FxPaint::Pattern { .. }),
-                        _ => {}
-                    }
-                }
-            }
-            let mut fields = Vec::new();
-            if light {
-                fields.push("docState.globalLight");
-            }
-            if patterns {
-                fields.push("patterns");
-            }
-            if !fields.is_empty() {
-                out.push(Premise::on(crate::place::IMAGE).fields(fields).positions(NONE));
-            }
+            out.extend(baked_resources(doc, &[lower, id]));
             out
         }
         _ => Vec::new(),
     }
+}
+
+/// The image's resources a merge of `layers` bakes in: the global light of their effects that use
+/// it and the stored patterns their fills and effects paint with (`None`: neither).
+pub fn baked_resources(doc: &Document, layers: &[LayerId]) -> Option<Premise> {
+    let paths: Vec<_> = layers.iter().filter_map(|id| doc.path_of(*id)).collect();
+    let mut light = false;
+    let mut patterns = false;
+    for (path, _, layer) in doc.walk() {
+        if !paths.iter().any(|root| path.starts_with(root)) {
+            continue;
+        }
+        patterns |= matches!(layer.content, LayerContent::Fill(Fill::Pattern { .. }));
+        if !layer.effects.enabled {
+            continue;
+        }
+        for effect in layer.effects.items.iter().filter(|effect| effect.enabled()) {
+            match effect {
+                Effect::DropShadow(shadow) | Effect::InnerShadow(shadow) => light |= shadow.use_global_light,
+                Effect::BevelEmboss(bevel) => {
+                    light |= bevel.use_global_light;
+                    patterns |= bevel.texture.is_some();
+                }
+                Effect::PatternOverlay { .. } => patterns = true,
+                Effect::OuterGlow(glow) | Effect::InnerGlow(glow) => patterns |= matches!(glow.paint, FxPaint::Pattern { .. }),
+                Effect::Stroke(stroke) => patterns |= matches!(stroke.paint, FxPaint::Pattern { .. }),
+                _ => {}
+            }
+        }
+    }
+    let mut fields = Vec::new();
+    if light {
+        fields.push("docState.globalLight");
+    }
+    if patterns {
+        fields.push("patterns");
+    }
+    (!fields.is_empty()).then(|| Premise::on(crate::place::IMAGE).fields(fields).positions(NONE))
 }

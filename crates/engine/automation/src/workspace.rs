@@ -181,6 +181,10 @@ pub fn authorize_engine_command(id: &str, params: &Value) -> Result<(), Automati
     if id.starts_with("file.") && !safe_file_command {
         return Err(command_error(id));
     }
+    // `layer.add {kind: "raster", path}` places a file as `file.placeEmbedded` does: only a file the host lends.
+    if id == "layer.add" && params.get("path").is_some_and(|path| !path.is_null()) && !kition_photo_format::host_files::host_files_only() {
+        return Err(command_error(id));
+    }
     // Contents commands re-check the resolved source in the engine before any disk read.
     // PSD embedded linked-layer blocks count as in-memory sources too.
     let in_memory_smart_command = matches!(

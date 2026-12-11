@@ -177,6 +177,9 @@ const LISTED: &str = "layers' ids are in photo_inspect's `layers` (`id`)";
 
 /// A layer id as `on`, `layer` and a region's `layer` take it: a whole number or its digits.
 pub(crate) fn layer_of(value: &Value) -> Option<LayerId> {
+    if let Some(id) = kition_photo_engine::agent_cmds::parse(value) {
+        return Some(id);
+    }
     value.as_u64().or_else(|| value.as_str().and_then(|text| text.trim().parse().ok())).map(LayerId)
 }
 
@@ -216,82 +219,13 @@ fn color(value: &Value, key: &str) -> Result<[f32; 4], String> {
     Ok([r, g, b, c.alpha])
 }
 
-/// Four whole numbers `[x, y, width, height]`.
-fn rect(value: &Value, what: &str) -> Result<[i64; 4], String> {
-    let items = value.as_array().filter(|items| items.len() == 4);
-    let numbers: Option<Vec<i64>> =
-        items.and_then(|items| items.iter().map(|item| item.as_f64().filter(|n| n.is_finite()).map(|n| n.round() as i64)).collect());
-    match numbers.as_deref() {
-        Some([x, y, w, h]) if *w > 0 && *h > 0 => Ok([*x, *y, *w, *h]),
-        _ => Err(invalid(format!("a region's `{what}` is [x, y, width, height] in pixels, width and height above 0, not {value}"))),
-    }
-}
-
 /// The forms `region` takes, for messages and the schema.
-pub(crate) const REGION_FORMS: &str = "{\"rect\": [x, y, width, height]}, {\"ellipse\": [x, y, width, height]}, {\"polygon\": [[x, y], …]} (3 points or more), {\"layer\": id} (that layer's pixels, by their opacity), {\"channel\": name or index} (a saved selection or alpha channel), or \"all\"; add \"invert\": true to take everything else";
+pub(crate) const REGION_FORMS: &str = kition_photo_engine::agent_cmds::REGION_FORMS;
 
-/// The pixel selection `region` names, computed by the engine's own selection commands on a copy
-/// of the document (no edit of this one).
+/// The pixel selection `region` names ([`kition_photo_engine::agent_cmds::region`]), no edit of
+/// the document.
 pub(crate) fn region_mask(st: &DocState, region: &Value) -> Result<Option<Surface>, String> {
-    if region.is_null() {
-        return Ok(None);
-    }
-    let mut scratch = Session::new();
-    scratch.add_document((*st.doc).clone(), None);
-    let run = |scratch: &mut Session, command: &str, params: Value| -> Result<(), String> {
-        scratch.execute(command, params).map(|_| ()).map_err(|error| invalid(format!("the region: {error}")))
-    };
-    let invert = region.get("invert").and_then(Value::as_bool).unwrap_or(false);
-    match region {
-        Value::String(text) if text == "all" => run(&mut scratch, "edit.selectAll", json!({}))?,
-        Value::Object(fields) => {
-            let named: Vec<&String> = fields.keys().filter(|key| *key != "invert").collect();
-            let [key] = named.as_slice() else {
-                return Err(invalid(format!("`region` is {region}: it names one area, {REGION_FORMS}")));
-            };
-            let value = &fields[key.as_str()];
-            match key.as_str() {
-                "rect" | "ellipse" => {
-                    let [x, y, width, height] = rect(value, key)?;
-                    run(&mut scratch, "select.rect", json!({ "x": x, "y": y, "width": width, "height": height, "ellipse": *key == "ellipse" }))?;
-                }
-                "polygon" => {
-                    let points = value
-                        .as_array()
-                        .filter(|points| points.len() >= 3)
-                        .ok_or_else(|| invalid(format!("a region's `polygon` is [[x, y], …], 3 points or more, not {value}")))?;
-                    run(&mut scratch, "select.lasso", json!({ "points": points }))?;
-                }
-                "layer" => {
-                    let id = layer_of(value)
-                        .filter(|id| st.doc.layer(*id).is_some())
-                        .ok_or_else(|| invalid(format!("a region's `layer` is {value}, which names no layer: {LISTED}")))?;
-                    run(&mut scratch, "select.loadSelection", json!({ "channel": "transparency", "layer": id.0 }))?;
-                }
-                "channel" => {
-                    let known = st
-                        .doc
-                        .channels
-                        .iter()
-                        .enumerate()
-                        .any(|(index, channel)| value.as_str() == Some(channel.name.as_str()) || value.as_u64() == Some(index as u64));
-                    if !known {
-                        let names: Vec<&str> = st.doc.channels.iter().map(|channel| channel.name.as_str()).collect();
-                        return Err(invalid(format!(
-                            "a region's `channel` is {value}, which names no saved selection or alpha channel; the image has {names:?}"
-                        )));
-                    }
-                    run(&mut scratch, "select.loadSelection", json!({ "channel": value }))?;
-                }
-                _ => return Err(invalid(format!("`region` is {region}: {REGION_FORMS}"))),
-            }
-        }
-        _ => return Err(invalid(format!("`region` is {region}: {REGION_FORMS}"))),
-    }
-    if invert {
-        run(&mut scratch, "select.inverse", json!({}))?;
-    }
-    Ok(scratch.active().and_then(|scratch| scratch.doc.selection.clone()))
+    kition_photo_engine::agent_cmds::region(st, region).map_err(invalid)
 }
 
 impl PhotoDocument {
@@ -358,6 +292,12 @@ impl PhotoDocument {
         }
         if context.on.is_empty() {
             return Ok(());
+        }
+        if self.is_agent() || crate::agent::serves_agents() {
+            return Err(invalid(format!(
+                "`on` holds {:?}: a step names its layers in the command's own `id` or `ids` ({LISTED}), not in `on`",
+                context.on
+            )));
         }
         let st = self.session.active().ok_or_else(|| disabled("no image is open"))?;
         let mut ids: Vec<LayerId> = Vec::new();

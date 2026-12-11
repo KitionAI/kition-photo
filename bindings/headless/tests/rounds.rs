@@ -3,17 +3,23 @@
 //! inspects it, a colleague's program (this kit's engine, its own instance) changes the file, and
 //! the agent writes four ways on a target layer with the `basis` of its inspect:
 //!
-//! - A: the target's opacity by id (`layer: 7`);
-//! - B: the target's opacity by its place in the stack (`layer: "#9"`, from the top);
-//! - C: a fill of a 40 x 40 region of the target, by id and image coordinates;
-//! - D: the opacity of the layer picked at the middle of the target's block (`at: [x, y]`).
+//! - A: the target's opacity by id (`layer.set {ids: ["layer:7"], opacity}`);
+//! - B: the target one step up the stack by id (`arrange.bringForward {ids}`; the top layer, which
+//!   has no step up, one step down, `arrange.sendBackward`): a write that rests on where the target
+//!   is among its neighbours, the class the closed write by stack place (`layer: "#9"`) exercised;
+//! - C: a fill of a 40 x 40 region of the target, by id and image coordinates
+//!   (`edit.fill {id, region: {frame}, fill: {color}}`);
+//! - D: the target moved by 3 pixels by id (`layer.transform {ids, dx}`): a write that rests on the
+//!   target's pixels, wherever they are, the derived class the closed pick by point (`at: [x, y]`)
+//!   exercised.
 //!
 //! A write is *needed refused* when running it now would not do what it did at `basis`:
-//! A when the target is gone or others changed its opacity; B when `"#n"` names another layer
-//! now (or none); C when the target is gone, the image's size changed (its coordinates name
-//! other pixels), or the target's stored pixels inside the region differ (compared byte
-//! for byte); D when the layer picked at the point or its opacity differs. Otherwise a refusal is *not needed*
-//! (false). Each outcome: applied, refused (`conflict`), or failed at the kit (any other error).
+//! A when the target is gone or others changed its opacity; B when the target is gone or the layer
+//! directly above it (below it, for the top layer: the one it moves past) is another one now; C when the target is gone, the
+//! image's size changed (its coordinates name other pixels), or the target's stored pixels inside
+//! the region differ (compared byte for byte); D when the target is gone or any of its stored
+//! pixels differ, or where they are. Otherwise a refusal is *not needed* (false). Each outcome:
+//! applied, refused (`conflict`), or failed at the kit (any other error).
 //!
 //! The rounds print their tables (`--nocapture`); the assertions hold what the report states.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
@@ -45,7 +51,7 @@ const CHANGES: [&str; 9] = [
     "rename swap",
 ];
 
-const WRITES: [&str; 4] = ["A by id", "B by #n", "C region by id", "D by point"];
+const WRITES: [&str; 4] = ["A by id", "B one step up by id", "C region by id", "D move by id"];
 
 fn paint(id: u64, rect: [i32; 4], color: &str) -> Vec<(&'static str, Value)> {
     vec![
@@ -94,16 +100,20 @@ fn change(kind: usize, t: usize, o: usize, names: &BTreeMap<String, u64>, rng: &
     }
 }
 
-/// The layer `"#n"` names in `doc`: the n-th of the top level as inspect lists it, from the top.
-fn at_index(doc: &PhotoDocument, index: &str) -> Option<u64> {
-    let n: usize = index.trim_start_matches('#').parse().ok()?;
+/// The layer directly above `id` (below it when `up` is false) in the top level of `doc` (`None`
+/// at the end of the stack, or when `id` is gone).
+fn neighbour(doc: &PhotoDocument, id: u64, up: bool) -> Option<Option<u64>> {
     let top: Vec<u64> = doc.inspect().unwrap()["layers"].as_array().unwrap().iter().map(|layer| layer["id"].as_u64().unwrap()).collect();
-    n.checked_sub(1).and_then(|from_top| top.get(from_top).copied())
+    let at = top.iter().position(|layer| *layer == id)?;
+    Some(if up { at.checked_sub(1).map(|i| top[i]) } else { top.get(at + 1).copied() })
 }
 
-/// The layer picked at `point` in `doc`.
-fn picked(doc: &PhotoDocument, point: [i32; 2]) -> Option<u64> {
-    doc.under("layer.setProps", &json!({ "at": point })).ok().flatten().and_then(|under| under.objects.first().and_then(Value::as_u64))
+/// All of `id`'s stored pixels and where they are, before display opacity, masks or blending.
+fn all_pixels(doc: &mut PhotoDocument, id: u64) -> Option<Value> {
+    let raw = kition_photo_engine::kdm_model::kphoto::open_document(&doc.save(Some(FILE)).unwrap()).unwrap();
+    let surface = raw.layer(kition_photo_engine::doc::LayerId(id))?.surface()?;
+    let area = surface.content_bounds();
+    Some(json!({ "format": surface.format(), "area": [area.x0, area.y0, area.x1, area.y1], "pixels": surface.to_interleaved(area) }))
 }
 
 fn layer(doc: &PhotoDocument, id: u64) -> Option<Value> {
@@ -119,14 +129,13 @@ fn pixels(doc: &mut PhotoDocument, id: u64, rect: [i32; 4]) -> Option<Value> {
 }
 
 /// Which of the four writes is needed refused after the change from `before` to `after`.
-fn needed(before: &mut PhotoDocument, after: &mut PhotoDocument, target: u64, index: &str, rect: [i32; 4], point: [i32; 2]) -> [bool; 4] {
+fn needed(before: &mut PhotoDocument, after: &mut PhotoDocument, target: u64, rect: [i32; 4], up: bool) -> [bool; 4] {
     let gone = layer(after, target).is_none();
     let a = gone || layer(before, target).map(|l| l["opacity"].clone()) != layer(after, target).map(|l| l["opacity"].clone());
-    let b = at_index(after, index) != Some(target) || a;
+    let b = gone || neighbour(before, target, up) != neighbour(after, target, up);
     let size = |doc: &PhotoDocument| (doc.width(), doc.height());
     let c = gone || size(before) != size(after) || pixels(before, target, rect) != pixels(after, target, rect);
-    let opacity_at = |doc: &PhotoDocument| picked(doc, point).and_then(|id| layer(doc, id)).map(|l| l["opacity"].clone());
-    let d = picked(before, point) != picked(after, point) || opacity_at(before) != opacity_at(after);
+    let d = gone || all_pixels(before, target) != all_pixels(after, target);
     [a, b, c, d]
 }
 
@@ -137,7 +146,7 @@ fn review_needed_counts_the_written_property_but_not_raw_pixel_appearance() {
     let target = ids_by_name(&before.inspect().unwrap())["L0"];
     let mut after = PhotoDocument::open(FILE, &bytes).unwrap();
     after.execute("layer.setProps", json!({ "layer": target, "opacity": 0.5 })).unwrap();
-    assert_eq!(needed(&mut before, &mut after, target, "#20", region(0), middle(0)), [true, true, false, true]);
+    assert_eq!(needed(&mut before, &mut after, target, region(0), true), [true, false, false, false]);
 }
 
 #[derive(Default, Clone, Copy)]
@@ -172,12 +181,14 @@ impl Tally {
     }
 }
 
-fn steps(target: u64, index: &str, rect: [i32; 4], point: [i32; 2]) -> [Value; 4] {
+fn steps(target: u64, rect: [i32; 4], up: bool) -> [Value; 4] {
+    let id = typed(target);
+    let frame = json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] });
     [
-        json!({ "command": "layer.setProps", "params": { "layer": target, "opacity": 0.25 } }),
-        json!({ "command": "layer.setProps", "params": { "layer": index, "opacity": 0.375 } }),
-        json!({ "command": "edit.fill", "params": { "layer": target, "color": {"rgb": "#00ff00"}, "region": { "rect": rect } } }),
-        json!({ "command": "layer.setProps", "params": { "at": point, "opacity": 0.625 } }),
+        json!({ "command": "layer.set", "params": { "ids": [id], "opacity": 0.25 } }),
+        json!({ "command": if up { "arrange.bringForward" } else { "arrange.sendBackward" }, "params": { "ids": [id] } }),
+        json!({ "command": "edit.fill", "params": { "id": id, "fill": { "color": {"rgb": "#00ff00"} }, "region": { "frame": frame } } }),
+        json!({ "command": "layer.transform", "params": { "ids": [id], "dx": 3 } }),
     ]
 }
 
@@ -189,20 +200,20 @@ async fn round(bytes: &[u8], options: CallOptions, kind: usize, rng: &mut Rng) -
     let (details, basis) = f.inspect().await;
     let names = ids_by_name(&details);
     let target = names[&format!("L{t}")];
-    let top: Vec<u64> = details["layers"].as_array().unwrap().iter().map(|layer| layer["id"].as_u64().unwrap()).collect();
-    let index = format!("#{}", top.iter().position(|id| *id == target).unwrap() + 1);
-    let (rect, point) = (region(t), middle(t));
+    let rect = region(t);
+    // The top layer has no step up: it takes its step down.
+    let up = details["layers"][0]["id"].as_u64() != Some(target);
     let mut before = on_disk(&f.file());
     let (width, height) = (details["width"].as_i64().unwrap(), details["height"].as_i64().unwrap());
     f.colleague(&change(kind, t, o, &names, rng, width, height));
     let mut after = on_disk(&f.file());
-    let needed = needed(&mut before, &mut after, target, &index, rect, point);
+    let needed = needed(&mut before, &mut after, target, rect, up);
     let mut outcomes = Vec::new();
-    for step in steps(target, &index, rect, point) {
+    for step in steps(target, rect, up) {
         outcomes.push(f.call("run", json!({ "basis": basis, "steps": [step] })).await);
     }
     f.shutdown().await;
-    (outcomes.try_into().unwrap(), needed, format!("L{t} {index} other L{o}"))
+    (outcomes.try_into().unwrap(), needed, format!("L{t} other L{o}"))
 }
 
 fn print_table(title: &str, rows: &BTreeMap<(usize, usize), Tally>, labels: &[&str]) {

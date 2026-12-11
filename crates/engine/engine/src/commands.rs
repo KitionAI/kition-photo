@@ -281,7 +281,7 @@ fn new_adjustment(s: &mut Session, adj: Adjustment, p: &Value, cmd: &str) -> Res
     Ok(json!({ "layer": id.0 }))
 }
 
-fn destructive_adjust(s: &mut Session, label: &str, adj: Adjustment, p: &Value) -> Result<Value> {
+pub(crate) fn destructive_adjust(s: &mut Session, label: &str, adj: Adjustment, p: &Value) -> Result<Value> {
     if is_mask_target(p) {
         // The targeted layer mask: ⌘I inverts it.
         let id = layer_param(s, p)?;
@@ -1248,6 +1248,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::fx_visibility_cmds::specs());
     v.extend(crate::mask_view_cmds::specs());
     v.extend(crate::actions_cmds::specs());
+    v.extend(crate::agent_cmds::specs());
     // The dispatch guard's unit test needs a command that panics on purpose.
     #[cfg(test)]
     v.push(test_panic_command());

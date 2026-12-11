@@ -526,13 +526,296 @@ fn premises(doc: &PhotoDocument, command: &str, params: &Value, id: LayerId) -> 
     })
 }
 
+/// Adds what `found` holds to `under`.
+fn join(under: &mut Under, found: Under) {
+    for premise in found.premises {
+        hold(under, premise);
+    }
+    for object in found.objects {
+        if !under.objects.contains(&object) {
+            under.objects.push(object);
+        }
+    }
+    under.within.extend(found.within);
+    under.orders.extend(found.orders);
+    under.content.extend(found.content);
+    under.inputs.extend(found.inputs);
+    if let Some(covers) = found.covers {
+        let kept = under.covers.get_or_insert_with(Covers::default);
+        for field in covers.fields {
+            if !kept.fields.contains(&field) {
+                kept.fields.push(field);
+            }
+        }
+    }
+}
+
+/// The layers an agent's call names in `key` (`"layer:3"`, or a list of them); `None` when one is
+/// not a typed id (the command refuses the call).
+fn typed_ids(params: &Value, key: &str) -> Option<Vec<LayerId>> {
+    match params.get(key)? {
+        Value::Array(items) => items.iter().map(kition_photo_engine::agent_cmds::parse).collect(),
+        value => kition_photo_engine::agent_cmds::parse(value).map(|id| vec![id]),
+    }
+}
+
+/// Where an agent's call changes pixels: its `region`, else every pixel of the layer (`"all"`,
+/// never the editor's selection).
+fn agent_region(params: &Value) -> Value {
+    params.get("region").filter(|region| !region.is_null()).cloned().unwrap_or_else(|| json!("all"))
+}
+
+/// What an agent's region reads besides the canvas: a region by colour, subject or sky is computed
+/// from the image as it looks (a region of a layer's pixels is held by the editor command's own
+/// region inputs).
+fn region_reads(under: &mut Under, region: &Value) {
+    if ["colorRange", "subject", "sky"].iter().any(|form| region.get(*form).is_some()) {
+        composite(under);
+    }
+}
+
 impl PhotoDocument {
+    /// What the editor's call `command` with `params` (its layer named by id) holds, added to `under`.
+    fn editor_call(&self, under: &mut Under, command: &str, params: &Value) -> Result<(), String> {
+        if let Some(found) = self.under_call(command, params)? {
+            join(under, found);
+        }
+        Ok(())
+    }
+
+    /// `context.under` of an agent's call ([`kition_photo_engine::agent_cmds::COMMANDS`], and the
+    /// kept editor commands in the agent's form, [`crate::agent::KEPT_EDITOR`]): what each layer
+    /// it names by id holds, from the editor's calls it runs with that layer named. `None` for
+    /// any other call, and for a call whose ids are not typed (the command refuses it).
+    fn agent_under(&self, command: &str, params: &Value) -> Result<Option<Under>, String> {
+        let none: [&str; 0] = [];
+        let mut under = Under::default();
+        if crate::agent::KEPT_EDITOR.contains(&command) && crate::agent::agent_form(command, params) {
+            let Ok(calls) = crate::agent::translate(command, params) else { return Ok(None) };
+            for call in calls {
+                let mut editor = call.params;
+                if command == "edit.fill" {
+                    editor["region"] = agent_region(params);
+                    region_reads(&mut under, &editor["region"]);
+                }
+                self.editor_call(&mut under, &call.command, &editor)?;
+            }
+            return Ok(Some(under));
+        }
+        if !kition_photo_engine::agent_cmds::COMMANDS.contains(&command) {
+            return Ok(None);
+        }
+        let ids = match command {
+            "layer.add" | "image.rotate" => Vec::new(),
+            "layer.setStyle" | "layer.setMask" | "layer.clear" | "filter.apply" => {
+                let Some(ids) = typed_ids(params, "id") else { return Ok(None) };
+                ids
+            }
+            _ => {
+                let Some(ids) = typed_ids(params, "ids") else { return Ok(None) };
+                ids
+            }
+        };
+        let st = self.state()?;
+        match command {
+            "layer.add" => {
+                // Directly above `before`: where it is; at the top inside `parent`: that it is a group.
+                if let Some(before) = typed_ids(params, "before") {
+                    for id in before {
+                        hold(&mut under, Premise::on(id.0).fields(none));
+                    }
+                }
+                if let Some(parent) = typed_ids(params, "parent") {
+                    for id in parent {
+                        hold(&mut under, Premise::on(id.0).fields(["kind"]).positions(none));
+                    }
+                }
+                match params.get("kind").and_then(Value::as_str) {
+                    // Centred and scaled to fit the canvas.
+                    Some("raster") if params.get("path").is_some() => image_fields(&mut under, ["width", "height", "mode", "depth"]),
+                    // Checked against the image's colour mode.
+                    Some("adjustment") => image_fields(&mut under, ["mode"]),
+                    _ => {}
+                }
+            }
+            "layer.set" => {
+                let look: serde_json::Map<String, Value> = params
+                    .as_object()
+                    .map(|fields| {
+                        fields
+                            .iter()
+                            .filter(|(key, _)| !matches!(key.as_str(), "ids" | "adjustment" | "fill"))
+                            .map(|(k, v)| (k.clone(), v.clone()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                for id in &ids {
+                    if !look.is_empty() {
+                        let mut props = Value::Object(look.clone());
+                        props["layer"] = json!(id.0);
+                        self.editor_call(&mut under, "layer.setProps", &props)?;
+                    }
+                    // The adjustment or fill replaces the layer's content, of a layer of that kind.
+                    if params.get("adjustment").is_some() || params.get("fill").is_some() {
+                        hold(&mut under, Premise::on(id.0).fields(["kind", "data", "text"]).positions(none));
+                    }
+                }
+                if params.get("adjustment").is_some() {
+                    image_fields(&mut under, ["mode"]);
+                }
+            }
+            "layer.setStyle" => {
+                for id in &ids {
+                    self.editor_call(&mut under, "layer.layerStyle.replace", &json!({ "layer": id.0, "effects": params.get("effects") }))?;
+                }
+            }
+            "layer.setMask" => {
+                for id in &ids {
+                    let mask = params.get("mask").unwrap_or(&Value::Null);
+                    if mask.is_null() {
+                        self.editor_call(&mut under, "layer.layerMask.delete", &json!({ "layer": id.0 }))?;
+                        continue;
+                    }
+                    // Only flags and numbers of a mask the layer has: those members (the mask's
+                    // pixels stay as they are); else the mask it makes or replaces, of a layer that
+                    // can have one.
+                    const PROPS: [&str; 4] = ["enabled", "linked", "density", "feather"];
+                    let flags_only = mask.get("region").is_none_or(Value::is_null)
+                        && mask.as_object().is_some_and(|members| members.keys().all(|key| PROPS.contains(&key.as_str())))
+                        && st.doc.layer(*id).is_some_and(|layer| layer.mask.is_some());
+                    if flags_only {
+                        let mut fields = vec!["kind".to_owned(), "locks".to_owned()];
+                        fields.extend(mask.as_object().into_iter().flatten().map(|(key, _)| format!("mask.props.{key}")));
+                        hold(&mut under, Premise::on(id.0).fields(fields).positions(none));
+                        continue;
+                    }
+                    hold(&mut under, Premise::on(id.0).fields(["kind", "locks", "mask"]).positions(none));
+                    if let Some(region) = mask.get("region").filter(|region| !region.is_null()) {
+                        image_fields(&mut under, ["width", "height"]);
+                        region_reads(&mut under, region);
+                        if let Some(source) = region.get("layer").and_then(layer_of) {
+                            hold(&mut under, Premise::on(source.0).fields(["kind", "tiles", "data", "text"]).positions(none));
+                        }
+                    }
+                }
+            }
+            "layer.clear" => {
+                for id in &ids {
+                    let region = agent_region(params);
+                    region_reads(&mut under, &region);
+                    self.editor_call(&mut under, "edit.delete", &json!({ "layer": id.0, "region": region }))?;
+                }
+            }
+            "filter.apply" => {
+                let kind = params.get("filter").and_then(|filter| filter.get("kind")).and_then(Value::as_str).unwrap_or_default();
+                let editor = if kition_photo_engine::agent_cmds::ADJUSTMENTS.contains(&kind) {
+                    format!("image.adjustments.{kind}")
+                } else {
+                    let Some(editor) = kition_photo_engine::agent_cmds::filter_command(kind) else { return Ok(None) };
+                    editor.to_owned()
+                };
+                let mut settings = params.get("filter").cloned().unwrap_or_else(|| json!({}));
+                if let Some(fields) = settings.as_object_mut() {
+                    fields.remove("kind");
+                }
+                for id in &ids {
+                    let region = agent_region(params);
+                    region_reads(&mut under, &region);
+                    let mut call = settings.clone();
+                    call["layer"] = json!(id.0);
+                    call["region"] = region;
+                    self.editor_call(&mut under, &editor, &call)?;
+                }
+            }
+            "layer.transform" => {
+                let pure_move = ["rotate", "scale", "flip", "frame", "quad"].iter().all(|key| params.get(*key).is_none())
+                    && ["dx", "dy"].iter().all(|key| params.get(*key).and_then(Value::as_f64).is_none_or(|v| v.fract() == 0.0));
+                for id in &ids {
+                    if pure_move {
+                        let (dx, dy) = (params.get("dx").cloned().unwrap_or(json!(0)), params.get("dy").cloned().unwrap_or(json!(0)));
+                        self.editor_call(&mut under, "layer.translate", &json!({ "layer": id.0, "dx": dx, "dy": dy }))?;
+                    } else {
+                        self.editor_call(&mut under, "edit.transform", &json!({ "layer": id.0, "matrix": [1, 0, 0, 1, 0, 0] }))?;
+                    }
+                }
+            }
+            "layer.move" | "arrange.group" => {
+                // Where each layer is, and nothing of what it holds; the place it goes to.
+                for id in &ids {
+                    hold(&mut under, Premise::on(id.0).fields(none));
+                }
+                if let Some(before) = typed_ids(params, "before") {
+                    for id in before {
+                        hold(&mut under, Premise::on(id.0).fields(none));
+                    }
+                }
+                if let Some(parent) = typed_ids(params, "parent") {
+                    for id in parent {
+                        hold(&mut under, Premise::on(id.0).fields(["kind"]).positions(none));
+                    }
+                }
+            }
+            "layer.merge" => {
+                // Every layer merged, all it holds and where it is (the order they composite in),
+                // into a layer of the image's size and mode.
+                for id in &ids {
+                    hold(&mut under, Premise::on(id.0));
+                }
+                image_fields(&mut under, ["width", "height", "mode", "depth"]);
+                // The image's global light and stored patterns the merged effects and fills bake in.
+                if let Some(resources) = crate::rests::baked_resources(&st.doc, &ids) {
+                    hold(&mut under, resources);
+                }
+            }
+            "edit.duplicate" => {
+                // Everything of each layer copied, and where it is (the copy goes directly above).
+                for id in &ids {
+                    hold(&mut under, Premise::on(id.0));
+                }
+            }
+            "arrange.ungroup" => {
+                for id in &ids {
+                    self.editor_call(&mut under, "layer.ungroupLayers", &json!({ "layer": id.0 }))?;
+                }
+            }
+            "arrange.align" | "arrange.distribute" => {
+                // The layers that move with them (linked layers) and their bounds.
+                for id in kition_photo_engine::layer_multi_cmds::move_targets(&st.doc, &ids) {
+                    hold(&mut under, Premise::on(id.0));
+                }
+                image_fields(&mut under, ["~linkGroups"]);
+            }
+            "image.rotate" => {
+                let angle = params.get("angle").and_then(Value::as_f64).unwrap_or(0.0).rem_euclid(360.0);
+                let mut calls = Vec::new();
+                match kition_photo_engine::agent_cmds::quarter_turn(angle) {
+                    Some("") => {}
+                    Some(editor) => calls.push(editor),
+                    None => calls.push("image.rotation.arbitrary"),
+                }
+                match params.get("flip").and_then(Value::as_str) {
+                    Some("horizontal") => calls.push("image.imageRotation.flipCanvasHorizontal"),
+                    Some(_) => calls.push("image.imageRotation.flipCanvasVertical"),
+                    None => {}
+                }
+                for call in calls {
+                    self.editor_call(&mut under, call, &json!({ "angle": angle, "direction": "clockwise" }))?;
+                }
+            }
+            _ => return Ok(None),
+        }
+        Ok(Some(under))
+    }
+
     /// `context.under` ([`kition_kit::KitDocument::under`]): for a command that reads the active
     /// layer, the layer its call names (by id, by `"#n"`, by `at`, else the active one) and what the
     /// call reads of it; `None` for other commands.
     pub(crate) fn under_call(&self, command: &str, params: &Value) -> Result<Option<Under>, String> {
         let st = self.session.active().ok_or_else(|| disabled("no image is open"))?;
         let doc = &st.doc;
+        if let Some(under) = self.agent_under(command, params)? {
+            return Ok(Some(under));
+        }
         if command == "layer.select" && matches!(params.get("mode").and_then(Value::as_str).unwrap_or("replace"), "replace" | "add" | "toggle") {
             let id = params.get("layer").and_then(layer_of).ok_or_else(|| invalid("layer.select requires a layer id"))?;
             return Ok(Some(Under { premises: vec![Premise::on(id.0).fields([] as [&str; 0]).positions([] as [&str; 0])], ..Default::default() }));

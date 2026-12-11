@@ -123,9 +123,22 @@ pub fn layer_on_disk(file: &Path, id: u64) -> Option<Value> {
     layers_of(&on_disk(file).inspect().unwrap()).into_iter().find(|layer| layer["id"] == id)
 }
 
+/// A layer's number from its id as an inspect lists it: the agent's typed `"layer:<n>"`, or the
+/// editor's `n`.
+pub fn layer_number(id: &Value) -> u64 {
+    id.as_u64()
+        .or_else(|| id.as_str().and_then(|text| text.strip_prefix("layer:")).and_then(|n| n.parse().ok()))
+        .unwrap_or_else(|| panic!("a layer id: {id}"))
+}
+
+/// A layer's typed id, as an agent names it: `"layer:<n>"`.
+pub fn typed(id: u64) -> String {
+    format!("layer:{id}")
+}
+
 /// The ids of the layers an inspect lists, by name.
 pub fn ids_by_name(inspected: &Value) -> std::collections::BTreeMap<String, u64> {
-    layers_of(inspected).iter().map(|layer| (layer["name"].as_str().unwrap().to_owned(), layer["id"].as_u64().unwrap())).collect()
+    layers_of(inspected).iter().map(|layer| (layer["name"].as_str().unwrap().to_owned(), layer_number(&layer["id"]))).collect()
 }
 
 static WORKSPACES: AtomicUsize = AtomicUsize::new(0);
@@ -206,10 +219,10 @@ pub fn revision(answer: &Value) -> String {
     answer["revision"].as_str().unwrap_or_else(|| panic!("a revision: {answer}")).to_owned()
 }
 
-/// An id as an answer gives it, as text: an integer tool id is a number in receipts, `others` and
-/// conflicts, a string elsewhere.
+/// An id as an answer gives it, as text: a layer's tool id (`layer:7` in receipts, `others` and
+/// conflicts) as its number (`7`), the number the tests name layers by; any other id as it is.
 pub fn id_text(id: &Value) -> Option<String> {
-    id.as_str().map(str::to_owned).or_else(|| id.as_u64().map(|id| id.to_string()))
+    id.as_str().map(|text| text.strip_prefix("layer:").unwrap_or(text).to_owned()).or_else(|| id.as_u64().map(|id| id.to_string()))
 }
 
 /// The ids a change list names.
@@ -320,4 +333,31 @@ pub fn rewritten(bytes: &[u8], edit: impl FnOnce(&mut kition_photo_engine::doc::
     edit(&mut doc);
     opened.session.record(&kition_photo_engine::kdm_bridge::local_person(), &doc).unwrap();
     kphoto::write(&opened.session, &opened.extra, true).unwrap()
+}
+
+/// What `agent.editorOnly` names an agent uses instead of `command`, or of the first of `params`'
+/// members it keeps for the person; `None` when the call is open to agents.
+pub fn kept_way(command: &str, params: &Value) -> Option<String> {
+    let manifest: Value = serde_json::from_str(include_str!("../../../../kit.json")).unwrap();
+    let closed = &manifest["agent"]["editorOnly"];
+    if let Some(instead) = closed[command].as_str() {
+        return Some(instead.to_owned());
+    }
+    params.as_object()?.keys().find_map(|key| closed[format!("{command}#{key}")].as_str().map(str::to_owned))
+}
+
+/// A write in a command or form closed to agents (`agent.editorOnly`, decision 2026-12-11): the
+/// agent's call with `basis` is refused, the refusal names the kept way, and the file is unchanged.
+pub async fn refused_to_agent(f: &Fixture, basis: &str, command: &str, params: Value) {
+    let instead = kept_way(command, &params).unwrap_or_else(|| panic!("{command} {params}: closed to agents in kit.json"));
+    let before = std::fs::read(f.file()).unwrap();
+    let result = f.call("run", json!({ "basis": basis, "steps": [{ "command": command, "params": params }] })).await;
+    let error = result.expect_err("a call closed to agents is refused");
+    let escaped = serde_json::to_string(&instead).unwrap();
+    let text = error.to_string();
+    assert!(
+        text.contains(&instead) || text.contains(&escaped[1..escaped.len() - 1]),
+        "{command}: the refusal names the kept way ({instead}): {error}"
+    );
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call writes nothing");
 }

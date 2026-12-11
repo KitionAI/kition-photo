@@ -1,5 +1,10 @@
 //! Necessity expectations independently reviewed after the first run.
 //! Each cell has a fresh server and an independent writer which really rewrites the file.
+//!
+//! Since 2026-12-11 an agent names a layer only by its typed id (`layer:<n>`): the rows by id
+//! (`Id`: `layer.set {ids}`; `Rect`: `edit.fill {id, region: {frame}}`) keep their outcomes, and
+//! the rows by a name, the top place, the active layer, a point or the selection are refused to an
+//! agent, naming the kept way, with the file unchanged (decision 2026-12-11).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -169,6 +174,14 @@ struct Totals {
     wrong_reasons: usize,
     failed: usize,
     bad_merge: usize,
+    /// Cells in a form closed to agents, refused naming the kept way.
+    refused_closed: usize,
+}
+
+/// Whether an agent may no longer name the target this way (a name, a place, the active layer, a
+/// point, the selection).
+fn closed(address: Address) -> bool {
+    !matches!(address, Address::Id | Address::Rect)
 }
 
 /// The former SDK-gap partition retains its independent necessity expectations.
@@ -241,10 +254,26 @@ async fn matrix(which: Partition) -> Totals {
                 } else if address == Address::Selection {
                     steps.push(step("select.rect", json!({"x":x,"y":y,"width":w,"height":h})));
                 }
-                steps.push(step(command, params));
-                let outcome = f.call("run", json!({"basis":basis,"steps":steps})).await;
                 let label = format!("{address:?}/{change:?}/{scope}");
                 totals.cells += 1;
+                if closed(address) {
+                    let first = steps.first().cloned().unwrap_or_else(|| step(command, params.clone()));
+                    refused_to_agent(&f, &basis, first["command"].as_str().unwrap(), first["params"].clone()).await;
+                    totals.refused_closed += 1;
+                    f.shutdown().await;
+                    continue;
+                }
+                // The kept forms: the target by its typed id.
+                let (command, params) = if pixels(address) {
+                    (
+                        "edit.fill",
+                        json!({"id":typed(target),"fill":{"color":{"rgb": "#00ff00"}},"region":{"frame":{"x":x,"y":y,"width":w,"height":h}}}),
+                    )
+                } else {
+                    ("layer.set", json!({"ids":[typed(target)],"opacity":0.6}))
+                };
+                steps.push(step(command, params));
+                let outcome = f.call("run", json!({"basis":basis,"steps":steps})).await;
                 match (&outcome, expected) {
                     (Ok(_), Some(_)) => {
                         totals.wrong += 1;
@@ -276,7 +305,7 @@ async fn matrix(which: Partition) -> Totals {
                         }
                         reference
                             .execute(
-                                command,
+                                if pixels(address) { "edit.fill" } else { "layer.setProps" },
                                 if pixels(address) { json!({"color":{"rgb": "#00ff00"}}) } else { json!({"layer":target,"opacity":0.6}) },
                             )
                             .unwrap();
@@ -301,7 +330,11 @@ async fn matrix(which: Partition) -> Totals {
 #[tokio::test(flavor = "multi_thread")]
 async fn address_matrix() {
     let totals = matrix(Partition::Strict).await;
-    assert_eq!((totals.cells, totals.applied, totals.necessary), (281, 255, 26));
+    // Id: 43 cells (13 changes x 3 scopes + 4 global), refused when the target is deleted or its
+    // opacity set (2). Rect: 40 (43 less PaintOutside on the target, Resize and Crop, in the other
+    // partitions), refused on the target deleted, moved, locked or painted inside, and on Depth (5).
+    // The five closed forms: 5 x 43 less the 15 SDK and 2 kit cells = 198, each refused.
+    assert_eq!((totals.cells, totals.applied, totals.necessary, totals.refused_closed), (281, 76, 7, 198));
     assert_eq!((totals.wrong, totals.false_refusals, totals.wrong_reasons, totals.failed, totals.bad_merge), (0, 0, 0, 0, 0), "{totals:?}");
 }
 
@@ -310,9 +343,12 @@ async fn address_reload_and_historical_pixels() {
     let totals = matrix(Partition::Sdk).await;
     assert_eq!(
         (totals.cells, totals.applied, totals.necessary, totals.wrong, totals.false_refusals, totals.wrong_reasons, totals.failed, totals.bad_merge),
-        (16, 14, 2, 0, 0, 0, 0, 0),
+        (16, 1, 0, 0, 0, 0, 0, 0),
         "Necessity expectations remain in necessity(). {totals:?}"
     );
+    // Rect: PaintOutside on the target applies (1); the 15 others name the target by a closed form
+    // (Active 5, Point 9, Selection 1) and are refused.
+    assert_eq!(totals.refused_closed, 15, "{totals:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -320,7 +356,9 @@ async fn unchanged_canvas_region() {
     let totals = matrix(Partition::Kit).await;
     assert_eq!(
         (totals.cells, totals.applied, totals.necessary, totals.wrong, totals.false_refusals, totals.wrong_reasons, totals.failed, totals.bad_merge),
-        (4, 4, 0, 0, 0, 0, 0, 0),
+        (4, 2, 0, 0, 0, 0, 0, 0),
         "The kit needs premises on effective clipping, rather than unconditional canvas dimensions. {totals:?}"
     );
+    // Rect's Resize and Crop apply (2); Selection's are refused as a closed form (2).
+    assert_eq!(totals.refused_closed, 2, "{totals:?}");
 }

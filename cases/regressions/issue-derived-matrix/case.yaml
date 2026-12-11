@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-derived-matrix
 feature: photo.agent.premises
 intent: >-
-  Merge Down, Stamp Down and Flatten All Layer Effects hold global light and stored patterns
-  that they bake. A colleague's note remains independent and survives in the saved merge.
+  An agent's merge (`layer.merge {ids}`) holds the global light and stored patterns it bakes, and a colleague's note survives in the saved merge; Stamp Down and Flatten All Layer Effects are the person's and are refused to an agent, naming the kept way.
 layer: gate
 source:
   kind: probe

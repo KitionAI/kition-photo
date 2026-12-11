@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/start-budget
+feature: photo.agent.one-way
+intent: >-
+  The guide's agent-start section is at most 3,500 characters, names the one rule and the workflow, and teaches no selection commands and no photo_batch.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: the_start_section_stays_within_its_budget }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

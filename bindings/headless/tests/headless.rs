@@ -84,7 +84,7 @@ fn creates_edits_saves_and_reopens_a_psd() {
     let created = create(&mut b, &folder, "art.psd");
     assert_eq!(created.format, "psd");
 
-    let executed = b.execute(&created.id, "layer.new.layer", params(json!({ "name": "Ink" })), Origin::Agent).unwrap();
+    let executed = b.execute(&created.id, "layer.add", params(json!({ "kind": "raster", "name": "Ink" })), Origin::Agent).unwrap();
     assert!(executed.changed);
     assert!(b.document(&created.id).unwrap().dirty);
     let described = b.describe(&created.id).unwrap();
@@ -161,10 +161,17 @@ fn the_agent_sees_schemas_and_no_file_commands() {
     }
     let error = b.execute(&created.id, "file.open", Map::new(), Origin::Agent).unwrap_err();
     assert_eq!(error.reason(), Some(ErrorReason::CommandNotFound));
-    // A command the gate refuses only for some parameters runs with others and is refused with them.
-    let refused = b.execute(&created.id, "edit.assignProfile", params(json!({ "profile": "/etc/x.icc" })), Origin::Agent).unwrap_err();
-    assert!(!refused.message.is_empty());
-    b.execute(&created.id, "edit.assignProfile", params(json!({ "profile": "srgb" })), Origin::Agent).unwrap();
+    // `edit.assignProfile` is the person's whole (agent.editorOnly): refused, naming the kept way.
+    let refused = b.execute(&created.id, "edit.assignProfile", params(json!({ "profile": "srgb" })), Origin::Agent).unwrap_err();
+    assert!(format!("{refused:?}").contains("prepress settings"), "the refusal names the kept way: {refused:?}");
+    // A command the gate refuses only for some parameters runs with others and is refused with them:
+    // `edit.fill`'s `color` is the person's, its `fill` the agent's.
+    let layer = b.execute(&created.id, "layer.add", params(json!({ "kind": "raster" })), Origin::Agent).unwrap();
+    let answer = layer.result.unwrap_or_default();
+    let id = answer["id"].as_str().unwrap_or_else(|| panic!("an id: {answer}")).to_owned();
+    let refused = b.execute(&created.id, "edit.fill", params(json!({ "id": id, "color": { "rgb": "#ff0000" } })), Origin::Agent).unwrap_err();
+    assert!(format!("{refused:?}").contains("edit.fill {id, region?, fill: {color}"), "the refusal names the kept way: {refused:?}");
+    b.execute(&created.id, "edit.fill", params(json!({ "id": id, "fill": { "color": { "rgb": "#ff0000" } } })), Origin::Agent).unwrap();
 }
 
 #[test]
@@ -314,6 +321,7 @@ fn the_image_as_described_is_what_its_file_holds() {
     let (mut b, folder) = backend(&root);
     let opened = b.open(OpenRequest { file: &folder.file("basic.psd").unwrap(), read_only: false, create: None }).unwrap();
     let edit: Value = serde_json::from_str(include_str!("../../../conformance/edit.json")).unwrap();
+    // The conformance edit is an agent's step in the agent's form: it runs as the agent.
     for step in edit["steps"].as_array().unwrap() {
         b.execute(&opened.id, step["command"].as_str().unwrap(), params(step["params"].clone()), Origin::Agent).unwrap();
     }
@@ -523,7 +531,7 @@ fn the_agents_edit_is_the_agents() {
     let root = temp_root("origin");
     let (mut b, folder) = backend(&root);
     let created = create(&mut b, &folder, "a.psd");
-    b.execute(&created.id, "layer.new.layer", params(json!({ "name": "Agent" })), Origin::Agent).unwrap();
+    b.execute(&created.id, "layer.add", params(json!({ "kind": "raster", "name": "Agent" })), Origin::Agent).unwrap();
     assert!(!b.document(&created.id).unwrap().can_undo, "nothing of the person's to undo");
     b.execute(&created.id, "layer.new.layer", params(json!({ "name": "Person" })), Origin::User).unwrap();
     assert!(b.document(&created.id).unwrap().can_undo);
@@ -538,14 +546,18 @@ fn a_parameter_of_the_wrong_type_is_refused() {
     let (mut b, folder) = backend(&root);
     let created = create(&mut b, &folder, "a.psd");
     let before = layer_names(&mut b, &created.id).len();
-    for origin in [Origin::Agent, Origin::User] {
-        let error = b.execute(&created.id, "layer.new.layer", params(json!({ "name": { "not": "a name" } })), origin).unwrap_err();
+    // The agent's create is layer.add {kind}; the person's is layer.new.layer.
+    for (origin, command, given) in [
+        (Origin::Agent, "layer.add", json!({ "kind": "raster", "name": { "not": "a name" } })),
+        (Origin::User, "layer.new.layer", json!({ "name": { "not": "a name" } })),
+    ] {
+        let error = b.execute(&created.id, command, params(given), origin).unwrap_err();
         assert_eq!(error.code, ErrorReason::InvalidParams.code());
         let detail = error.data.unwrap()["detail"].as_str().unwrap().to_owned();
         assert!(detail.contains("`name`: expected a string"), "{detail}");
         assert_eq!(layer_names(&mut b, &created.id).len(), before);
     }
-    b.execute(&created.id, "layer.new.layer", params(json!({ "name": "Kept" })), Origin::Agent).unwrap();
+    b.execute(&created.id, "layer.add", params(json!({ "kind": "raster", "name": "Kept" })), Origin::Agent).unwrap();
     assert_eq!(layer_names(&mut b, &created.id).len(), before + 1);
 }
 
@@ -558,12 +570,21 @@ fn colour_parameters_take_the_colour_object() {
     let (mut b, folder) = backend(&root);
     let info = create(&mut b, &folder, "colours.psd");
     let id = info.id;
-    b.execute(&id, "edit.selectAll", Map::new(), Origin::Agent).unwrap();
+    // The agent fills a layer's region with edit.fill {id, region, fill: {color}} and strokes with a
+    // shape's `stroke` (edit.fill's `contents`/`color` and edit.stroke are the person's).
+    let layer = b.describe(&id).unwrap().state["layers"][0]["id"].clone();
+    let layer = layer.as_u64().map_or(layer, |n| json!(format!("layer:{n}")));
     for color in [json!({"rgb": "#c0392b"}), json!({"rgbFloat": [0.2, 0.4, 0.6], "alpha": 1.0})] {
-        let filled = b.execute(&id, "edit.fill", params(json!({ "contents": "color", "color": color.clone() })), Origin::Agent);
+        let filled = b.execute(&id, "edit.fill", params(json!({ "id": layer, "region": "all", "fill": { "color": color.clone() } })), Origin::Agent);
         assert!(filled.is_ok(), "edit.fill {color}: {:?}", filled.err());
-        let stroked = b.execute(&id, "edit.stroke", params(json!({ "width": 2, "color": color.clone() })), Origin::Agent);
-        assert!(stroked.is_ok(), "edit.stroke {color}: {:?}", stroked.err());
+        let frame = json!({ "x": 4, "y": 4, "width": 20, "height": 10 });
+        let stroked = b.execute(
+            &id,
+            "layer.add",
+            params(json!({ "kind": "shape", "shape": "rectangle", "frame": frame, "stroke": { "width": 2, "color": color.clone() } })),
+            Origin::Agent,
+        );
+        assert!(stroked.is_ok(), "a stroke of {color}: {:?}", stroked.err());
     }
     let _ = std::fs::remove_dir_all(root);
 }

@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-tree-nested-name
 feature: photo.agent.premises
 intent: >-
-  A nested layer addressed by name retains its observed target and written fields after a
-  separate file rewrite. Its 65 matrix cells compare saved merges and refusal reasons.
+  A name names no layer for an agent (decision 2026-12-11): after each of the 65 separate file rewrites, an agent's write on a nested layer by name is refused, naming `layer.set {ids}`, with the file unchanged.
 layer: gate
 timeout_s: 60
 source: { kind: probe, from: "tree_address_matrix.rs", license: Apache-2.0 }

@@ -7,23 +7,15 @@ use kition_photo_kit::PhotoDocument;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn non_target_layer_names_refuse_rename_and_deletion() {
+async fn a_measure_by_layer_names_is_refused_to_an_agent() {
+    // `image.measure` and names as layer addresses are the person's (agent.editorOnly, decision
+    // 2026-12-11): refused naming the kept way, the file unchanged, whatever the colleague did.
     for deleted in [false, true] {
         let f = Fixture::new("art.kphoto", 2);
         let (details, basis) = f.inspect().await;
         let id = ids_by_name(&details)["L0"];
         f.colleague(&[if deleted { ("layer.delete", json!({"layer":id})) } else { ("layer.setProps", json!({"layer":id,"name":"Away"})) }]);
-        // Measurement's non-target `with` uses render::layer_named, including whole names.
-        let refused = f
-            .refused(
-                "run",
-                json!({"basis":basis,"steps":[
-                    {"command":"image.measure","params":{"layer":1,"with":"L0"}},
-                    {"command":"layer.setProps","params":{"layer":1,"opacity":0.5}}
-                ]}),
-            )
-            .await;
-        assert_conflict(&refused, &id.to_string(), if deleted { "deleted" } else { "relocated" });
+        refused_to_agent(&f, &basis, "image.measure", json!({"layer":1,"with":"L0"})).await;
         f.shutdown().await;
     }
 }
@@ -37,7 +29,7 @@ async fn batch_group_delete_matches_command_and_receipt() {
         doc.execute("layer.layerMask.revealAll", json!({"layer":child})).unwrap();
         let bytes = doc.save(None).unwrap();
         let f = Fixture::from_bytes(name, &bytes, Default::default());
-        let refused = f.refused("batch", json!({"ops":[{"op":"delete","target":group.to_string()}]})).await;
+        let refused = f.refused("batch", json!({"ops":[{"op":"delete","target":typed(group)}]})).await;
         assert_eq!(refused["error"]["code"], "invalid-value", "{refused}");
         assert!(refused["error"]["message"].as_str().unwrap().contains("has children"), "{refused}");
         assert!(layer_on_disk(&f.file(), group).is_some());
@@ -45,8 +37,8 @@ async fn batch_group_delete_matches_command_and_receipt() {
             .ok(
                 "batch",
                 json!({"ops":[
-                    {"op":"delete","target":child.to_string()},
-                    {"op":"delete","target":group.to_string()}
+                    {"op":"delete","target":typed(child)},
+                    {"op":"delete","target":typed(group)}
                 ]}),
             )
             .await;
@@ -64,7 +56,7 @@ async fn batch_group_delete_matches_command_and_receipt() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn stored_path_name_is_held_even_without_a_model_object() {
+async fn a_stored_path_rename_is_refused_to_an_agent() {
     let mut doc = PhotoDocument::create("art.kphoto", 32, 24).unwrap();
     doc.execute(
         "path.set",
@@ -74,43 +66,36 @@ async fn stored_path_name_is_held_even_without_a_model_object() {
     let f = Fixture::from_bytes("art.kphoto", &doc.save(None).unwrap(), Default::default());
     let (_, basis) = f.inspect().await;
     f.colleague(&[("path.rename", json!({"name":"Clip","to":"Away"}))]);
-    let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"path.rename","params":{"name":"Clip","to":"Final"}}]})).await;
-    // SDK cannot classify names held inside JSON; its whole-register premise is conservative.
-    assert_conflict(&refused, "image", "changed");
+    // Paths are the person's (agent.editorOnly, decision 2026-12-11).
+    refused_to_agent(&f, &basis, "path.rename", json!({"name":"Clip","to":"Final"})).await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn point_coordinates_are_not_layer_ids() {
+async fn a_layer_by_a_point_is_refused_to_an_agent() {
     let f = Fixture::new("art.kphoto", 2);
     let (_, basis) = f.inspect().await;
     f.colleague(&[("layer.setProps", json!({"layer":2,"name":"Away"}))]);
-    let answer = f.ok("run", json!({"basis":basis,"steps":[{"command":"layer.setProps","params":{"at":[2,2],"opacity":0.5}}]})).await;
-    assert_eq!(ids(&answer["changes"]["changed"]), vec!["1"]);
+    // A point names no layer for an agent (decision 2026-12-11): refused, naming `layer.set {ids}`.
+    refused_to_agent(&f, &basis, "layer.setProps", json!({"at":[2,2],"opacity":0.5})).await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn channel_names_are_scoped_and_hold_their_resource() {
+async fn a_channel_rename_is_refused_to_an_agent() {
+    // Channels are the person's (agent.editorOnly, decision 2026-12-11).
     for deleted in [false, true] {
         let mut doc = PhotoDocument::create("art.kphoto", 32, 24).unwrap();
         doc.execute("layer.setProps", json!({"layer":1,"name":"Shared"})).unwrap();
         doc.execute("channel.new", json!({"name":"Shared"})).unwrap();
         let f = Fixture::from_bytes("art.kphoto", &doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
-        f.colleague(&[("layer.setProps", json!({"layer":1,"name":"Other"}))]);
-        f.ok("run", json!({"basis":basis,"steps":[{"command":"channel.rename","params":{"channel":"Shared","name":"Alpha"}}]})).await;
-        let (_, basis) = f.inspect().await;
         f.colleague(&[if deleted {
-            ("channel.delete", json!({"channel":"Alpha"}))
+            ("channel.delete", json!({"channel":"Shared"}))
         } else {
-            ("channel.rename", json!({"channel":"Alpha","name":"Away"}))
+            ("channel.rename", json!({"channel":"Shared","name":"Away"}))
         }]);
-        let refused =
-            f.refused("run", json!({"basis":basis,"steps":[{"command":"channel.rename","params":{"channel":"Alpha","name":"Final"}}]})).await;
-        println!("CHANNEL NAME deleted={deleted}: {refused}");
-        assert_eq!(refused["error"]["code"], "conflict", "{refused}");
-        assert_conflict(&refused, "image", if deleted { "deleted" } else { "changed" });
+        refused_to_agent(&f, &basis, "channel.rename", json!({"channel":"Shared","name":"Final"})).await;
         f.shutdown().await;
     }
 }

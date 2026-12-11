@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-tree-selected
 feature: photo.agent.premises
 intent: >-
-  Explicit selected layers and isolated selection prefixes preserve their recipients after independent file rewrites. Recursive assignments refuse changes to descendant labels.
+  Selected layers name no layer for an agent (decision 2026-12-11): after each independent file rewrite, an agent's write on the selected layers is refused, naming the kept way, with the file unchanged.
 layer: gate
 timeout_s: 60
 source: { kind: probe, from: "tree_address_matrix.rs", license: Apache-2.0 }

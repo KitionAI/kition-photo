@@ -1,0 +1,840 @@
+//! The agent's face of the kit: one way per thing (kition-plan `standards/agent-interface.md`).
+//!
+//! - **Ids.** A layer is `layer:<n>` (its stored number) in every read, parameter and answer an
+//!   agent sees; `"#n"`, a name, a point and the active layer name no layer for an agent.
+//! - **The kept commands.** The engine's agent commands (`kition_photo_engine::agent_cmds`) and a
+//!   few of the editor's commands an agent writes in its own form ([`KEPT_EDITOR`]): `id`/`ids`
+//!   instead of `layer`, a `frame` instead of `x, y, width, height`, a fill value instead of
+//!   `contents` and `color`. [`translate`] turns that form into the editor's call.
+//! - **Closed commands and parameters.** `kit.json`'s `agent.editorOnly`: kition-kits refuses them
+//!   before a step runs; this kit refuses them too for an agent's call that reaches it another way
+//!   (an open editor's `executeAs`), with the same words ([`refuse_closed`]).
+//! - **The read.** A headless kit serves agents ([`serve_agents`]): its `inspect` is [`inspect`],
+//!   one form per layer, every value in the form the commands write it.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use kition_kit::KitCommand;
+use kition_photo_engine::DocState;
+use kition_photo_engine::agent_cmds::{self, NAMED, parse, typed};
+use kition_photo_engine::doc::{Layer, LayerContent, stored};
+use serde_json::{Map, Value, json};
+
+use crate::context::invalid;
+
+/// The kit's manifest, for `agent.editorOnly`.
+const MANIFEST: &str = include_str!("../../../kit.json");
+
+static AGENT_FACE: AtomicBool = AtomicBool::new(false);
+
+/// This process serves agents (the headless kit `kition-photo`): `inspect` answers the agent's
+/// read ([`inspect`]).
+pub fn serve_agents() {
+    AGENT_FACE.store(true, Ordering::Relaxed);
+}
+
+/// Whether this process serves agents ([`serve_agents`]).
+pub fn serves_agents() -> bool {
+    AGENT_FACE.load(Ordering::Relaxed)
+}
+
+/// `agent.editorOnly`: each closed command, or `<command>#<parameter>`, with what an agent uses instead.
+pub fn editor_only() -> &'static HashMap<String, String> {
+    static CLOSED: OnceLock<HashMap<String, String>> = OnceLock::new();
+    CLOSED.get_or_init(|| {
+        let manifest: Value = serde_json::from_str(MANIFEST).unwrap_or(Value::Null);
+        manifest["agent"]["editorOnly"]
+            .as_object()
+            .map(|closed| closed.iter().filter_map(|(key, instead)| Some((key.clone(), instead.as_str()?.to_owned()))).collect())
+            .unwrap_or_default()
+    })
+}
+
+/// Refuses an agent's call of a command or parameter `kit.json` keeps for a person, in the words
+/// kition-kits uses.
+pub fn refuse_closed(command: &str, params: &Value) -> Result<(), String> {
+    let closed = editor_only();
+    if let Some(instead) = closed.get(command) {
+        return Err(crate::context::disabled(format!("`{command}` is the editor's, not an agent's command (agent.editorOnly): use {instead}")));
+    }
+    if let Some(fields) = params.as_object() {
+        for key in fields.keys() {
+            if let Some(instead) = closed.get(&format!("{command}#{key}")) {
+                return Err(invalid(format!("`{command}`'s `{key}` is the editor's, not an agent's (agent.editorOnly): {instead}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The engine's and the binding's commands an agent also runs in their one form, beside the
+/// engine's agent commands and [`KEPT_EDITOR`]: undo and redo, the document's properties, the
+/// comments, the read (`file.inspect`), the export and the picture (`file.render`). With those two sets this
+/// is everything an agent may call ([`refuse_outside`]): a command the editor gains later is the
+/// editor's until it is added to one of them.
+pub const AGENT_SHARED: &[&str] = &[
+    "edit.undo",
+    "edit.redo",
+    "file.properties",
+    "file.inspect",
+    "file.export",
+    "file.render",
+    "comment.list",
+    "comment.add",
+    "comment.reply",
+    "comment.edit",
+    "comment.resolve",
+    "comment.move",
+    "comment.delete",
+];
+
+/// Refuses an agent's call of a command outside the agent's set ([`agent_cmds::COMMANDS`],
+/// [`KEPT_EDITOR`], [`AGENT_SHARED`]), naming the kept way when `agent.editorOnly` keeps it for
+/// the person, and a parameter `agent.editorOnly` keeps ([`refuse_closed`]). An allow-list: any
+/// other id is refused before its parameters are read.
+pub fn refuse_outside(command: &str, params: &Value) -> Result<(), String> {
+    let offered = agent_cmds::COMMANDS.contains(&command) || KEPT_EDITOR.contains(&command) || AGENT_SHARED.contains(&command);
+    if !offered {
+        if editor_only().contains_key(command) {
+            return refuse_closed(command, params);
+        }
+        return Err(crate::context::disabled(format!("unknown command `{command}`: photo_commands lists the commands an agent runs")));
+    }
+    refuse_closed(command, params)
+}
+
+/// The editor's commands an agent keeps, written in the agent's form ([`translate`]).
+pub const KEPT_EDITOR: &[&str] = &[
+    "arrange.bringForward",
+    "arrange.bringToFront",
+    "arrange.sendBackward",
+    "arrange.sendToBack",
+    "edit.delete",
+    "edit.fill",
+    "image.applyLook",
+    "image.canvasSize",
+    "image.crop",
+    "image.imageSize",
+    "image.reframe",
+    "image.splitLayers",
+    "image.trim",
+    "layer.removeBackground",
+    "text.edit",
+    "text.posterLayout",
+    "text.setStyle",
+];
+
+/// Every command an agent is offered: the engine's agent commands, [`KEPT_EDITOR`], undo and redo,
+/// the comment commands and the document's properties.
+pub fn offered() -> Vec<&'static str> {
+    let mut all: Vec<&'static str> = agent_cmds::COMMANDS.to_vec();
+    all.extend(KEPT_EDITOR);
+    all.extend(AGENT_SHARED.iter().filter(|id| !matches!(**id, "file.inspect" | "file.export" | "file.render")));
+    all.sort_unstable();
+    all
+}
+
+/// Whether `params` are a call in the agent's form of kept editor command `command`: they hold a
+/// member the agent writes and the editor's form does not have.
+pub fn agent_form(command: &str, params: &Value) -> bool {
+    const AGENT_ONLY: &[&str] = &["id", "ids", "frame", "fill", "start", "end", "subjects"];
+    let Some(fields) = params.as_object() else { return false };
+    fields.keys().any(|key| AGENT_ONLY.contains(&key.as_str()) && kept_members(command).contains(&key.as_str()))
+        && !(command == "image.splitLayers" && fields.contains_key("layer"))
+}
+
+/// Takes out of the agent's commands the members the kit adds to every command for the editor
+/// (`coalesce`, a mask or channel `target`).
+pub fn finish(commands: &mut [KitCommand]) {
+    for command in commands.iter_mut().filter(|c| agent_cmds::COMMANDS.contains(&c.id.as_str())) {
+        if let Some(Value::Object(schema)) = command.schema.as_mut() {
+            schema.remove("coalesce");
+            schema.remove("target");
+        }
+    }
+}
+
+/// The members an agent writes for each command of [`KEPT_EDITOR`] (besides `region`, which the
+/// commands that act inside an area take as the agent's call context).
+pub fn kept_members(command: &str) -> &'static [&'static str] {
+    match command {
+        "arrange.bringForward" | "arrange.bringToFront" | "arrange.sendBackward" | "arrange.sendToBack" | "edit.delete" => &["ids"],
+        "edit.fill" => &["id", "region", "fill", "blend", "opacity"],
+        "image.crop" => &["frame", "angle"],
+        "image.canvasSize" => &["width", "height", "origin", "extensionColor"],
+        "image.imageSize" => &["width", "height", "resolution", "resample"],
+        "image.trim" => &["basedOn", "top", "bottom", "left", "right"],
+        "image.reframe" => &["id", "aspect", "layout"],
+        "image.splitLayers" => &["id", "subjects", "autoSubjects", "overlays", "strata", "fill", "keepOriginal", "names"],
+        "layer.removeBackground" => &["id", "sampleAllLayers", "refine"],
+        "image.applyLook" => &["style", "amount"],
+        "text.posterLayout" => &["title", "subtitle", "tagline", "credits", "date", "style", "emphasis", "layout", "position"],
+        "text.edit" => &["id", "text", "start", "end"],
+        "text.setStyle" => TEXT_STYLE_MEMBERS,
+        _ => &[],
+    }
+}
+
+/// `text.setStyle`'s members for an agent: the layer, the range and the character and paragraph keys.
+const TEXT_STYLE_MEMBERS: &[&str] = &[
+    "id",
+    "start",
+    "end",
+    "align",
+    "alignLast",
+    "autoLeading",
+    "baselineShift",
+    "caps",
+    "color",
+    "direction",
+    "discretionaryLigatures",
+    "endIndent",
+    "fauxBold",
+    "fauxItalic",
+    "features",
+    "firstLineIndent",
+    "fontFamily",
+    "fontSize",
+    "fontStyle",
+    "horizontalScale",
+    "hyphenate",
+    "italic",
+    "kerning",
+    "language",
+    "leading",
+    "ligatures",
+    "spaceAfter",
+    "spaceBefore",
+    "startIndent",
+    "strikethrough",
+    "tracking",
+    "underline",
+    "variations",
+    "verticalScale",
+    "weight",
+];
+
+/// A step of the editor's commands an agent's call of a kept command runs.
+pub struct Call {
+    pub command: String,
+    pub params: Value,
+}
+
+fn layer_number(params: &Value, key: &str, command: &str) -> Result<u64, String> {
+    let value = params.get(key).filter(|v| !v.is_null()).ok_or_else(|| invalid(format!("`{command}` needs `{key}`: {NAMED}")))?;
+    parse(value).map(|id| id.0).ok_or_else(|| invalid(format!("`{key}` is {value}: {NAMED}")))
+}
+
+fn layer_numbers(params: &Value, command: &str) -> Result<Vec<u64>, String> {
+    let list = params.get("ids").and_then(Value::as_array).filter(|l| !l.is_empty());
+    let list = list.ok_or_else(|| invalid(format!("`{command}` needs `ids`, the layers it acts on, such as [\"layer:3\"]: {NAMED}")))?;
+    list.iter().map(|item| parse(item).map(|id| id.0).ok_or_else(|| invalid(format!("`ids` holds {item}: {NAMED}")))).collect()
+}
+
+/// Refuses a member of `command` an agent does not write.
+fn only_members(command: &str, params: &Value) -> Result<(), String> {
+    let takes = kept_members(command);
+    if let Some(fields) = params.as_object() {
+        for key in fields.keys() {
+            if !takes.contains(&key.as_str()) {
+                let list: Vec<String> = takes.iter().map(|k| format!("`{k}`")).collect();
+                return Err(invalid(format!("`{command}` takes no `{key}`: it takes {}", list.join(", "))));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The editor's calls an agent's call of a kept editor command makes: one per layer for the
+/// commands that act on one, the agent's members renamed to the editor's.
+pub fn translate(command: &str, params: &Value) -> Result<Vec<Call>, String> {
+    only_members(command, params)?;
+    let call = |command: &str, params: Value| Call { command: command.to_owned(), params };
+    let mut p = params.as_object().cloned().unwrap_or_default();
+    let renamed = |p: &mut Map<String, Value>, number: Option<u64>| {
+        p.remove("id");
+        if let Some(n) = number {
+            p.insert("layer".into(), json!(n));
+        }
+    };
+    Ok(match command {
+        "arrange.bringForward" | "arrange.bringToFront" | "arrange.sendBackward" | "arrange.sendToBack" => {
+            layer_numbers(params, command)?.into_iter().map(|n| call(command, json!({ "layer": n }))).collect()
+        }
+        "edit.delete" => layer_numbers(params, command)?.into_iter().map(|n| call("layer.delete", json!({ "layer": n }))).collect(),
+        "edit.fill" => {
+            let n = layer_number(params, "id", command)?;
+            let how = "`fill` is {\"color\": colour}: edit.fill paints one colour (a gradient is a fill layer, layer.add {kind: \"fill\", fill: {gradient}})";
+            let fill = p.remove("fill").ok_or_else(|| invalid(format!("`edit.fill` needs `fill`: {how}")))?;
+            let color = fill
+                .as_object()
+                .filter(|f| f.len() == 1)
+                .and_then(|f| f.get("color"))
+                .filter(|c| c.is_object())
+                .ok_or_else(|| invalid(format!("`fill` is {fill}: {how}")))?;
+            let mut out = json!({ "layer": n, "contents": "color", "color": color });
+            if let Some(blend) = p.remove("blend") {
+                if !blend.as_str().is_some_and(|b| agent_cmds::BLEND_MODES.contains(&b) && b != "passThrough") {
+                    return Err(invalid(format!("`blend` is {blend}: one of the blend modes photo_inspect reads, such as \"multiply\"")));
+                }
+                out["mode"] = blend;
+            }
+            if let Some(opacity) = p.remove("opacity") {
+                ratio("opacity", &opacity)?;
+                out["opacity"] = opacity;
+            }
+            if let Some(region) = p.remove("region") {
+                out["region"] = region;
+            }
+            vec![call(command, out)]
+        }
+        "image.crop" => {
+            let box_ = p
+                .remove("frame")
+                .ok_or_else(|| invalid("`image.crop` needs `frame`, the box kept: {\"x\", \"y\", \"width\", \"height\"} in image pixels"))?;
+            let [x, y, width, height] = agent_cmds::frame("image.crop", "frame", &box_).map_err(|e| invalid(e.to_string()))?;
+            let mut out = json!({ "x": x, "y": y, "width": width, "height": height });
+            if let Some(angle) = p.remove("angle") {
+                out["angle"] = angle;
+            }
+            vec![call(command, out)]
+        }
+        "image.canvasSize" => {
+            if let Some(color) = p.get("extensionColor")
+                && !(color.is_object() || color == "transparent")
+            {
+                return Err(invalid(format!("`extensionColor` is {color}: a colour object such as {{\"rgb\": \"#ffffff\"}}, or \"transparent\"")));
+            }
+            vec![call(command, Value::Object(p))]
+        }
+        "image.reframe" | "layer.removeBackground" => {
+            let n = match p.get("id") {
+                Some(_) => Some(layer_number(params, "id", command)?),
+                None if command == "layer.removeBackground" => return Err(invalid(format!("`{command}` needs `id`: {NAMED}"))),
+                None => None,
+            };
+            renamed(&mut p, n);
+            vec![call(command, Value::Object(p))]
+        }
+        "image.splitLayers" => {
+            let n = layer_number(params, "id", command)?;
+            renamed(&mut p, Some(n));
+            if let Some(Value::Array(subjects)) = p.get_mut("subjects") {
+                for subject in subjects.iter_mut().filter_map(Value::as_object_mut) {
+                    if subject.contains_key("area") {
+                        return Err(invalid("a subject's box is `frame`: {\"name\"?, \"frame\": {x, y, width, height}, \"include\"?, \"exclude\"?}"));
+                    }
+                    if let Some(frame) = subject.remove("frame") {
+                        subject.insert("area".into(), frame);
+                    }
+                }
+            }
+            vec![call(command, Value::Object(p))]
+        }
+        "text.edit" => {
+            let n = layer_number(params, "id", command)?;
+            let text = p.get("text").and_then(Value::as_str).ok_or_else(|| invalid("`text.edit` needs `text`: the words, as a string"))?.to_owned();
+            match (p.get("start"), p.get("end")) {
+                (None, None) => vec![call(command, json!({ "layer": n, "text": text }))],
+                (Some(start), Some(end)) => vec![call(command, json!({ "layer": n, "replace": { "start": start, "end": end, "text": text } }))],
+                _ => {
+                    return Err(invalid(
+                        "`start` and `end` go together: the characters `text` replaces, counted from 0; without both the whole text is replaced",
+                    ));
+                }
+            }
+        }
+        "text.setStyle" => {
+            let n = layer_number(params, "id", command)?;
+            let start = p.remove("start");
+            let end = p.remove("end");
+            renamed(&mut p, Some(n));
+            match (start, end) {
+                (None, None) => {}
+                (Some(start), Some(end)) => {
+                    p.insert("range".into(), json!([start, end]));
+                }
+                _ => {
+                    return Err(invalid(
+                        "`start` and `end` go together: the characters styled, counted from 0; without both the whole text is styled",
+                    ));
+                }
+            }
+            vec![call(command, Value::Object(p))]
+        }
+        _ => vec![call(command, Value::Object(p))],
+    })
+}
+
+fn ratio(key: &str, value: &Value) -> Result<(), String> {
+    match value.as_f64() {
+        Some(n) if (0.0..=1.0).contains(&n) => Ok(()),
+        _ => Err(invalid(format!("`{key}` is {value}: a number from 0 to 1"))),
+    }
+}
+
+/// An answer as an agent reads it: a layer is its typed id, and the layer a command made or acted
+/// on is `id` (`{"layer": 3}` answers `{"id": "layer:3"}`).
+pub fn typed_answer(value: Value) -> Value {
+    match value {
+        Value::Object(fields) => {
+            let mut out = Map::new();
+            for (key, v) in fields {
+                match (key.as_str(), &v) {
+                    ("layer", Value::Number(n)) => {
+                        out.insert("id".into(), json!(n.as_u64().map(|n| format!("layer:{n}"))));
+                    }
+                    ("group" | "original", Value::Number(n)) => {
+                        out.insert(key, json!(n.as_u64().map(|n| format!("layer:{n}"))));
+                    }
+                    ("layers", Value::Array(items)) if items.iter().all(Value::is_u64) => {
+                        out.insert(key, json!(items.iter().filter_map(Value::as_u64).map(|n| format!("layer:{n}")).collect::<Vec<_>>()));
+                    }
+                    _ => {
+                        out.insert(key, typed_answer(v));
+                    }
+                }
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(typed_answer).collect()),
+        other => other,
+    }
+}
+
+/// What a call depends on ([`kition_kit::Under`]) with each layer named by its tool id
+/// (`layer:<n>`, the model's `toolId`), the id the premise guard reads others' changes by.
+pub fn typed_under(mut under: kition_kit::Under) -> kition_kit::Under {
+    for premise in &mut under.premises {
+        typed_id(&mut premise.id);
+    }
+    for object in &mut under.objects {
+        typed_id(object);
+    }
+    for window in &mut under.within {
+        typed_id(&mut window.parent);
+    }
+    for order in &mut under.orders {
+        typed_id(&mut order.parent);
+        order.objects.iter_mut().for_each(typed_id);
+    }
+    for content in &mut under.content {
+        typed_id(&mut content.id);
+    }
+    under
+}
+
+/// A layer the kit names by its stored number, named by its tool id (`3` → `"layer:3"`); any other
+/// id (the image, a typed id) stays. Every answer the premise guard reads goes through it
+/// ([`typed_under`], [`typed_covered`], [`typed_derived`]), so the guard and the kit name a layer alike.
+pub fn typed_id(value: &mut Value) {
+    if let Some(n) = value.as_u64() {
+        *value = json!(format!("{}{n}", agent_cmds::LAYER));
+    }
+}
+
+/// What a place named at `basis` ([`kition_kit::CoveredAt`]) with each layer named by its tool id.
+pub fn typed_covered(mut at: kition_kit::CoveredAt) -> kition_kit::CoveredAt {
+    at.under.iter_mut().for_each(typed_id);
+    for entry in &mut at.covered {
+        typed_id(&mut entry.id);
+    }
+    at
+}
+
+/// Derived values ([`kition_kit::DerivedValues`]) keyed by each layer's tool id, the id change sets
+/// name it by.
+pub fn typed_derived(mut values: Vec<kition_kit::DerivedValues>) -> Vec<kition_kit::DerivedValues> {
+    for object in &mut values {
+        typed_id(&mut object.id);
+    }
+    values
+}
+
+// ---------- the read ----------
+
+/// The image as an agent reads it: its size, mode and the layers top first, each in one form,
+/// every value written the way the commands take it.
+pub fn inspect(st: &DocState) -> Value {
+    let doc = &st.doc;
+    json!({
+        "width": doc.size.width,
+        "height": doc.size.height,
+        "mode": stored::to_value(&doc.mode).unwrap_or(Value::Null),
+        "depth": doc.depth.bits(),
+        "resolution": doc.resolution_dpi,
+        "layers": doc.layers.iter().rev().map(|l| layer(doc, l)).collect::<Vec<_>>(),
+        "canUndo": st.history.can_undo(),
+        "canRedo": st.history.can_redo(),
+    })
+}
+
+/// The kind of a layer as `layer.add` names it and the object model stores it (`smart`, an
+/// object layer, is read only).
+fn kind(l: &Layer) -> &'static str {
+    l.content.kind_word()
+}
+
+fn layer(doc: &kition_photo_engine::doc::Document, l: &Layer) -> Value {
+    let mut v = json!({
+        "id": typed(l.id),
+        "name": l.name,
+        "kind": kind(l),
+        "hidden": !l.visible,
+        "opacity": l.opacity,
+        "fillOpacity": l.fill_opacity,
+        "blend": stored::to_value(&l.blend).unwrap_or(Value::Null),
+        "clipped": l.clipped,
+        "locks": serde_json::to_value(l.locks).unwrap_or(Value::Null),
+    });
+    if let Some([x, y, width, height]) = agent_cmds::frame_of(doc, l) {
+        v["frame"] = json!({ "x": x, "y": y, "width": width, "height": height });
+    }
+    if let Some(m) = &l.mask {
+        v["mask"] = json!({ "density": m.density, "feather": f64::from(m.feather), "enabled": m.enabled, "linked": m.linked });
+    }
+    if !l.effects.items.is_empty() {
+        v["effects"] =
+            Value::Array(l.effects.items.iter().map(|e| agent_cmds::effect_from_stored(&stored::to_value(e).unwrap_or(Value::Null))).collect());
+    }
+    match &l.content {
+        LayerContent::Group(g) => {
+            v["children"] = Value::Array(g.children.iter().rev().map(|c| layer(doc, c)).collect());
+        }
+        LayerContent::Adjustment(a) => {
+            v["adjustment"] = agent_cmds::adjustment_from_stored(&stored::to_value(a).unwrap_or(Value::Null));
+        }
+        LayerContent::Fill(f) => {
+            v["fill"] = agent_cmds::fill_from_stored(&stored::to_value(f).unwrap_or(Value::Null));
+        }
+        LayerContent::Text(t) => {
+            let style = t.runs.first().map(|run| &run.style);
+            v["text"] = json!({
+                "text": t.text,
+                "fontFamily": t.font_family,
+                "fontSize": t.font_size,
+                "weight": style.map_or(400, |s| s.weight),
+            });
+        }
+        _ => {}
+    }
+    v
+}
+
+// ---------- what an agent is told ----------
+
+fn prop(kind: &str, description: &str) -> Value {
+    json!({ "type": kind, "description": description })
+}
+
+fn required(mut spec: Value) -> Value {
+    spec["required"] = json!(true);
+    spec
+}
+
+fn ratio_prop(description: &str) -> Value {
+    json!({ "type": "number", "minimum": 0, "maximum": 1, "description": description })
+}
+
+fn words(list: &[&str], description: &str) -> Value {
+    json!({ "type": "string", "enum": list, "description": description })
+}
+
+fn ids_prop(description: &str) -> Value {
+    json!({ "type": "array", "items": { "type": "string" }, "required": true, "description": description })
+}
+
+fn id_prop(description: &str) -> Value {
+    required(prop("string", description))
+}
+
+/// What a fill is, wherever one is written or read.
+pub const FILL_FORM: &str = "A fill, as photo_inspect reads a fill layer's `fill`, exactly one member: {\"color\": colour} or {\"gradient\": {\"stops\": [{\"position\": 0..1, \"color\": colour}, …] (2 or more), \"kind\"?: \"linear|radial|angle|reflected|diamond\", \"angle\"?: degrees, \"reverse\"?: bool, \"scale\"?: ratio}} ({\"pattern\": {…}} is read, not written). A colour is a colour object such as {\"rgb\": \"#336699\"} (also rgbFloat, gray, cmyk, lab, each with \"alpha\" 0..1).";
+
+/// What an adjustment is, wherever one is written or read.
+pub const ADJUSTMENT_FORM: &str = "An adjustment, as photo_inspect reads an adjustment layer's `adjustment`: {\"kind\", …members}; a member left out keeps the kind's neutral value; ratios are 0..1; a channel, range or axis is a named member, never a place in a list. Kinds and members: brightnessContrast {brightness -150..150, contrast -50..100 (legacy: -100..100), legacy bool}; levels {master, perChannel {red, green, blue} (space cmyk: {cyan, magenta, yellow}; lab: {lightness, a, b}), black (cmyk), space \"rgb|cmyk|lab\"}, each record {inBlack, inWhite, outBlack, outWhite 0..1, gamma 0.01..9.99}; curves {master, perChannel (as levels), black, space}, each curve [{input 0..1, output 0..1}, …]; exposure {exposure -20..20 stops, offset -0.5..0.5, gamma 0.01..9.99}; vibrance {vibrance -1..1, saturation -1..1}; hueSaturation {hue -180..180 (colorize: 0..360), saturation -1..1, lightness -1..1, colorize bool, ranges {reds, yellows, greens, cyans, blues, magentas} each {hue, saturation, lightness, bounds [4 degrees]}}; colorBalance {shadows, midtones, highlights: each {cyanRed, magentaGreen, yellowBlue} -100..100, preserveLuminosity bool}; blackWhite {weights {reds, yellows, greens, cyans, blues, magentas} each -2..3, tint colour?}; photoFilter {color colour, density 0..1, preserveLuminosity bool}; channelMixer {matrix {red, green, blue} each {red, green, blue, constant} -2..2, monochrome bool}; invert {}; posterize {levels 2..255}; threshold {level 0..1}; gradientMap {stops [{position 0..1, color colour}, …], reverse bool, dither bool}; selectiveColor {relative bool, adjustments {reds, yellows, greens, cyans, blues, magentas, whites, neutrals, blacks} each {cyan, magenta, yellow, black} -100..100}.";
+
+/// The forms of `region`.
+fn region_prop() -> Value {
+    json!({ "description": format!("Where pixels change; absent: the whole layer. {}", agent_cmds::REGION_FORMS), "oneOf": [{ "type": "string" }, { "type": "object", "additionalProperties": true }] })
+}
+
+fn object_prop(description: &str) -> Value {
+    json!({ "type": "object", "additionalProperties": true, "description": description })
+}
+
+/// The look members of a layer, as layer.add and layer.set take them.
+fn look_props(schema: &mut Map<String, Value>) {
+    schema.insert("name".into(), prop("string", "The layer's name."));
+    schema.insert("hidden".into(), prop("boolean", "Whether the layer is hidden."));
+    schema.insert("opacity".into(), ratio_prop("The layer's opacity, 0..1."));
+    schema.insert("fillOpacity".into(), ratio_prop("The opacity of the layer's own pixels, not of its layer style, 0..1."));
+    schema.insert("blend".into(), words(agent_cmds::BLEND_MODES, "The blend mode."));
+    schema.insert("clipped".into(), prop("boolean", "Whether the layer is clipped to the layer below it."));
+}
+
+const FRAME_DESCRIPTION: &str = "A box {\"x\", \"y\", \"width\", \"height\"} in image pixels.";
+
+/// Sets the schemas and descriptions an agent reads for the commands it is offered.
+pub fn declare(commands: &mut [KitCommand]) {
+    for command in commands.iter_mut() {
+        let id = command.id.clone();
+        if agent_cmds::COMMANDS.contains(&id.as_str()) {
+            let (description, schema) = agent_command(&id);
+            command.description = description;
+            command.schema = Some(Value::Object(schema));
+            command.reads = &[];
+            command.targets = None;
+        } else if KEPT_EDITOR.contains(&id.as_str()) {
+            kept_editor(command);
+        }
+    }
+}
+
+fn agent_command(id: &str) -> (String, Map<String, Value>) {
+    let mut s = Map::new();
+    let description = match id {
+        "layer.add" => {
+            s.insert("kind".into(), required(words(agent_cmds::ADD_KINDS, "What the layer is.")));
+            s.insert(
+                "before".into(),
+                prop("string", "A sibling's id: the layer goes directly above it. Not with `parent` unless it is in that group."),
+            );
+            s.insert("parent".into(), prop("string", "A group's id: the layer goes at the top inside it."));
+            look_props(&mut s);
+            s.insert("path".into(), prop("string", "raster: a workspace image file (png, jpg, tiff, webp, psd) whose pixels the layer holds, centred, scaled down to fit when larger than the image."));
+            s.insert("text".into(), prop("string", "text: the words."));
+            s.insert("point".into(), json!({ "type": "array", "items": { "type": "number" }, "description": "text: [x, y], where the first line's baseline starts (one line of point text). Or `frame`." }));
+            s.insert(
+                "frame".into(),
+                object_prop(&format!(
+                    "text: the text box (paragraph text), or `point`. shape: the shape's box (all but a line). {FRAME_DESCRIPTION}"
+                )),
+            );
+            s.insert("fontFamily".into(), prop("string", "text: the font family."));
+            s.insert("fontSize".into(), json!({ "type": "number", "minimum": 0.1, "maximum": 1296, "description": "text: the size in points." }));
+            s.insert(
+                "weight".into(),
+                json!({ "type": "number", "minimum": 100, "maximum": 900, "description": "text: the weight, 400 regular, 700 bold." }),
+            );
+            s.insert("italic".into(), prop("boolean", "text: italic."));
+            s.insert("color".into(), object_prop("text: the colour, a colour object such as {\"rgb\": \"#1a1a1a\"}."));
+            s.insert(
+                "tracking".into(),
+                json!({ "type": "number", "minimum": -1000, "maximum": 10000, "description": "text: the spacing in 1/1000 em." }),
+            );
+            s.insert(
+                "leading".into(),
+                json!({ "type": "number", "minimum": 0.1, "maximum": 5000, "description": "text: the line distance in points; absent: automatic." }),
+            );
+            s.insert("align".into(), words(&["left", "center", "right", "justify"], "text: the paragraph alignment."));
+            s.insert("shape".into(), words(agent_cmds::SHAPES, "shape: which shape."));
+            s.insert("from".into(), json!({ "type": "array", "items": { "type": "number" }, "description": "shape line: [x, y] where it starts." }));
+            s.insert("to".into(), json!({ "type": "array", "items": { "type": "number" }, "description": "shape line: [x, y] where it ends." }));
+            s.insert(
+                "radius".into(),
+                json!({ "type": "number", "minimum": 0, "description": "shape roundedRectangle: the corners' radius in pixels." }),
+            );
+            s.insert(
+                "sides".into(),
+                json!({ "type": "integer", "minimum": 3, "maximum": 100, "description": "shape polygon or star: how many sides (points)." }),
+            );
+            s.insert("starRatio".into(), ratio_prop("shape star: the inner radius as a share of the outer, 0..1."));
+            s.insert("fill".into(), object_prop(&format!("fill: the layer's fill. shape: its fill (absent: none). {FILL_FORM}")));
+            s.insert(
+                "stroke".into(),
+                object_prop("shape: its outline, {\"width\": px, \"color\": colour, \"align\"?: \"inside|center|outside\"} (absent: none)."),
+            );
+            s.insert("adjustment".into(), object_prop(&format!("adjustment: what it does to the layers below it. {ADJUSTMENT_FORM}")));
+            "Makes one layer with its content and look in one call, at the top of the image, directly above `before`, or at the top inside the group `parent`, and answers {\"id\": \"layer:<n>\"}. Each kind takes its own members: raster {path?} (a pixel layer, empty without it); group {}; text {text, point | frame, fontFamily?, fontSize?, weight?, italic?, color?, tracking?, leading?, align?}; shape {shape, frame (a line: from, to), radius?, sides?, starRatio?, fill?, stroke?}; fill {fill}; adjustment {adjustment}. Every kind takes name, hidden, opacity, fillOpacity, blend and clipped. A value out of its range is refused, not clamped.".to_owned()
+        }
+        "layer.set" => {
+            s.insert("ids".into(), ids_prop("The layers changed, such as [\"layer:3\"]."));
+            look_props(&mut s);
+            s.insert("locks".into(), object_prop("What the layers' own locks keep: {\"opacity\"?, \"pixels\"?, \"position\"?, \"artboard\"?, \"all\"?}, each true or false; a lock left out stays as it is."));
+            s.insert("adjustment".into(), object_prop(&format!("Adjustment layers only: the whole adjustment, replacing theirs. {ADJUSTMENT_FORM}")));
+            s.insert("fill".into(), object_prop(&format!("Fill layers only: the whole fill, replacing theirs. {FILL_FORM}")));
+            "Changes the layers `ids` by the members given, the names photo_inspect reads: name, hidden, opacity, fillOpacity, blend, clipped, locks, and for adjustment layers `adjustment`, for fill layers `fill`. A member left out stays as it is; a value out of its range is refused, not clamped.".to_owned()
+        }
+        "layer.setStyle" => {
+            s.insert("id".into(), id_prop("The layer, such as \"layer:3\"."));
+            s.insert("effects".into(), json!({ "type": "array", "items": { "type": "object", "additionalProperties": true }, "required": true, "description": "The layer's whole list of effects, as photo_inspect reads its `effects` ([] for none): each {\"kind\": \"dropShadow|innerShadow|outerGlow|innerGlow|stroke|colorOverlay|gradientOverlay|patternOverlay|satin|bevelEmboss\", \"hidden\"?, \"blend\"?, \"opacity\"? 0..1, …the effect's members}; a member left out takes the effect's default. A shadow has color, angle (degrees), distance (px), spread 0..1, size (px), noise 0..1; a stroke width (px), position \"outside|inside|center\", paint; a colour overlay color; a glow color, size, spread." }));
+            "Replaces the whole layer style (its effects) of layer `id` with `effects`, in the form photo_inspect reads them.".to_owned()
+        }
+        "layer.setMask" => {
+            s.insert("id".into(), id_prop("The layer, such as \"layer:3\"."));
+            s.insert("mask".into(), json!({ "required": true, "oneOf": [{ "type": "object", "additionalProperties": true }, { "type": "null" }], "description": format!("{{\"region\"?, \"density\"?: 0..1, \"feather\"?: 0..1000 px, \"enabled\"?: bool, \"linked\"?: bool}}, or null to remove the mask. `region` is what the mask shows (the rest is hidden): {}; absent: the mask keeps what it shows (a new mask shows everything).", agent_cmds::REGION_FORMS) }));
+            "Gives layer `id` a layer mask, changes it, or removes it (`mask: null`); photo_inspect reads the mask's density, feather, enabled and linked.".to_owned()
+        }
+        "layer.transform" => {
+            s.insert("ids".into(), ids_prop("The layers, such as [\"layer:3\"]."));
+            s.insert("dx".into(), prop("number", "Moves right by this many pixels (negative: left)."));
+            s.insert("dy".into(), prop("number", "Moves down by this many pixels (negative: up)."));
+            s.insert("rotate".into(), json!({ "type": "number", "minimum": -360, "maximum": 360, "description": "Turns clockwise by this many degrees about each layer's frame centre." }));
+            s.insert("scale".into(), json!({ "type": "number", "minimum": 0.001, "maximum": 1000, "description": "Scales by this factor about each layer's frame centre (1 is unchanged)." }));
+            s.insert("flip".into(), words(&["horizontal", "vertical"], "Mirrors each layer about its frame centre."));
+            s.insert(
+                "frame".into(),
+                object_prop(&format!(
+                    "One layer only: the box its content is scaled and moved into, as photo_inspect reads its `frame`. {FRAME_DESCRIPTION}"
+                )),
+            );
+            s.insert("quad".into(), json!({ "type": "array", "items": { "type": "array", "items": { "type": "number" } }, "description": "One layer only: where the four corners of its frame go, [[x, y] ×4] clockwise from the top-left (a perspective or skew)." }));
+            "Moves, turns, scales or mirrors layers: `{ids, dx?, dy?, rotate?, scale?, flip?}`, each layer about its own frame centre. `frame` (the box its content goes into) and `quad` (where its frame's corners go) are written for one layer alone, `{ids: [one id], frame}`, with no other member.".to_owned()
+        }
+        "layer.move" => {
+            s.insert("ids".into(), ids_prop("The layers moved, such as [\"layer:3\"]; they keep their order."));
+            s.insert("before".into(), prop("string", "A layer's id: the layers go directly above it, in its group."));
+            s.insert("parent".into(), prop("string", "A group's id: the layers go at the top inside it."));
+            "Moves layers in the stack: directly above `before`, at the top inside the group `parent`, or with neither at the top of the image. (One step up or down, or to the front or back of their group: arrange.bringForward, arrange.sendBackward, arrange.bringToFront, arrange.sendToBack.)".to_owned()
+        }
+        "layer.merge" => {
+            s.insert("ids".into(), ids_prop("Two layers or more, such as [\"layer:3\", \"layer:4\"]."));
+            "Merges the layers `ids` into one pixel layer and answers its id.".to_owned()
+        }
+        "layer.clear" => {
+            s.insert("id".into(), id_prop("The layer, such as \"layer:3\"."));
+            s.insert("region".into(), region_prop());
+            "Clears pixels of layer `id` to transparency (a Background layer to its background colour), inside `region` or all of them.".to_owned()
+        }
+        "edit.duplicate" => {
+            s.insert("ids".into(), ids_prop("The layers copied, such as [\"layer:3\"]."));
+            "Copies each layer of `ids` directly above itself and answers the copies' ids, {\"ids\": [...]}, in the same order.".to_owned()
+        }
+        "arrange.group" => {
+            s.insert("ids".into(), ids_prop("The layers put in the new group."));
+            "Puts the layers `ids` into a new group where the top one was, and answers the group's id.".to_owned()
+        }
+        "arrange.ungroup" => {
+            s.insert("ids".into(), ids_prop("Groups."));
+            "Removes each group of `ids`, leaving its layers in its place in their order.".to_owned()
+        }
+        "arrange.align" => {
+            s.insert("ids".into(), ids_prop("Two layers or more."));
+            s.insert(
+                "edge".into(),
+                required(words(&["left", "center", "right", "top", "middle", "bottom"], "The edge or centre line the layers line up on.")),
+            );
+            "Lines the layers `ids` up on their common `edge`: left, center (vertical centre line), right, top, middle (horizontal centre line) or bottom.".to_owned()
+        }
+        "arrange.distribute" => {
+            s.insert("ids".into(), ids_prop("Three layers or more."));
+            s.insert("axis".into(), required(words(&["horizontal", "vertical"], "The direction spaced.")));
+            "Spaces the layers `ids` evenly along `axis`, the outermost staying where they are.".to_owned()
+        }
+        "filter.apply" => {
+            s.insert("id".into(), id_prop("A pixel layer, such as \"layer:3\"."));
+            s.insert("region".into(), region_prop());
+            s.insert("filter".into(), required(object_prop(&filter_form())));
+            "Changes the pixels of layer `id` (inside `region`, or all of them) by one filter or adjustment: `{id, region?, filter: {kind, …its settings}}`. For a change that stays editable, add an adjustment layer (layer.add {kind: \"adjustment\"}).".to_owned()
+        }
+        "image.rotate" => {
+            s.insert("angle".into(), json!({ "type": "number", "minimum": -360, "maximum": 360, "description": "Degrees clockwise; the canvas grows to fit any angle but a multiple of 90." }));
+            s.insert("flip".into(), words(&["horizontal", "vertical"], "Mirrors the whole image."));
+            "Turns or mirrors the whole image and every layer: `{angle?, flip?}`, one of them or both.".to_owned()
+        }
+        _ => String::new(),
+    };
+    (description, s)
+}
+
+/// The kinds `filter.apply` takes and each one's settings.
+fn filter_form() -> String {
+    static FORM: OnceLock<String> = OnceLock::new();
+    FORM.get_or_init(|| {
+        let mut lines = vec![format!(
+            "{{\"kind\", …settings}}. The adjustment kinds take the members of an adjustment: {ADJUSTMENT_FORM} The other kinds and their settings (a setting left out takes its default):"
+        )];
+        for kind in agent_cmds::filter_kinds() {
+            if agent_cmds::ADJUSTMENTS.contains(&kind) {
+                continue;
+            }
+            let Some(command) = agent_cmds::filter_command(kind) else { continue };
+            let notation = kition_photo_engine::commands::find(command).map(|spec| settings_notation(spec.params)).unwrap_or_default();
+            lines.push(format!("{kind} {notation}"));
+        }
+        lines.join("; ")
+    })
+    .clone()
+}
+
+/// A filter command's notation without the members an agent does not write there.
+fn settings_notation(params: &str) -> String {
+    let text = params.split(" → ").next().unwrap_or(params).trim();
+    if text == "{}" { "{}".to_owned() } else { text.to_owned() }
+}
+
+/// An editor command an agent keeps, in the agent's form: the members of [`kept_members`] (the
+/// editor's own stay in the schema for the editor, closed to agents in `agent.editorOnly`).
+fn kept_editor(command: &mut KitCommand) {
+    let id = command.id.clone();
+    let Some(Value::Object(schema)) = command.schema.as_mut() else { return };
+    // Not marked required: the person's editor writes the same command in its own form.
+    let mut set = |key: &str, mut spec: Value| {
+        if let Some(fields) = spec.as_object_mut() {
+            fields.remove("required");
+        }
+        schema.insert(key.to_owned(), spec);
+    };
+    match id.as_str() {
+        "arrange.bringForward" | "arrange.bringToFront" | "arrange.sendBackward" | "arrange.sendToBack" => {
+            set("ids", ids_prop("The layers moved, such as [\"layer:3\"]."));
+            let what = match id.as_str() {
+                "arrange.bringForward" => "one step up",
+                "arrange.bringToFront" => "to the top of its group",
+                "arrange.sendBackward" => "one step down",
+                _ => "to the bottom of its group",
+            };
+            command.description = format!("Moves each layer of `ids` {what} in the stack.");
+        }
+        "edit.delete" => {
+            set("ids", ids_prop("The layers deleted, such as [\"layer:3\"]."));
+            command.description = "Deletes the layers `ids`. (The person's editor runs it without `ids` to clear the selected pixels; an agent clears pixels with layer.clear.)".to_owned();
+        }
+        "edit.fill" => {
+            set("id", id_prop("A pixel layer, such as \"layer:3\"."));
+            set("fill", required(object_prop("The colour: {\"color\": colour}, a colour object such as {\"rgb\": \"#336699\"}.")));
+            set("blend", words(agent_cmds::BLEND_MODES, "How the colour mixes with the pixels; absent: normal."));
+            command.description = "Paints layer `id` with one colour, inside `region` or all of it: `{id, region?, fill: {color}, blend?, opacity?}`. (A gradient or a colour that stays editable is a fill layer, layer.add {kind: \"fill\"}.)".to_owned();
+        }
+        "image.crop" => {
+            set("frame", required(object_prop(&format!("The box kept. {FRAME_DESCRIPTION}"))));
+            command.description = "Crops the image to `frame` (turned by `angle` degrees when given).".to_owned();
+        }
+        "text.edit" => {
+            set("id", id_prop("A text layer, such as \"layer:3\"."));
+            set("text", required(prop("string", "The words: the whole text, or what replaces the characters `start`..`end`.")));
+            set("start", json!({ "type": "integer", "minimum": 0, "description": "With `end`: the first character replaced, counted from 0." }));
+            set("end", json!({ "type": "integer", "minimum": 0, "description": "With `start`: the character after the last one replaced." }));
+            command.description = "Changes the words of text layer `id`, keeping its styles: `{id, text}` replaces them all, `{id, start, end, text}` the characters start..end. (Style: text.setStyle; place and size: layer.transform.)".to_owned();
+        }
+        "text.setStyle" => {
+            set("id", id_prop("A text layer, such as \"layer:3\"."));
+            set(
+                "start",
+                json!({ "type": "integer", "minimum": 0, "description": "With `end`: the first character styled, counted from 0; without both, the whole text." }),
+            );
+            set("end", json!({ "type": "integer", "minimum": 0, "description": "With `start`: the character after the last one styled." }));
+            command.description = "Sets character and paragraph styles of text layer `id`, for the characters start..end or all of them: font, size (points), colour, tracking, leading, alignment and the other members listed.".to_owned();
+        }
+        "image.reframe" | "image.splitLayers" | "layer.removeBackground" => {
+            set(
+                "id",
+                if id == "image.reframe" {
+                    prop("string", "The photo's layer, such as \"layer:3\"; absent: the image's largest picture layer.")
+                } else {
+                    id_prop("A picture layer, such as \"layer:3\".")
+                },
+            );
+            if id == "image.splitLayers" {
+                set(
+                    "subjects",
+                    json!({ "type": "array", "items": { "type": "object", "additionalProperties": true }, "description": "Subjects to cut out, each {\"name\"?, \"frame\": {x, y, width, height}, \"include\"?: [[x, y], …], \"exclude\"?: [[x, y], …]}." }),
+                );
+            }
+        }
+        _ => {}
+    }
+}

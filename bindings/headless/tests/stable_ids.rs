@@ -79,9 +79,9 @@ fn a_failed_run_rolled_back_leaves_inspect_answering_the_same_ids() {
     let before = b.describe(&opened.id).unwrap().state;
     let ids = layer_ids(&before);
     let ink = ids.iter().find(|(name, _)| name == "Ink").unwrap().1;
-    b.execute(&opened.id, "layer.new.layer", params(json!({ "name": "Draft" })), Origin::Agent).unwrap();
-    b.execute(&opened.id, "layer.setProps", params(json!({ "layer": ink, "opacity": 0.5 })), Origin::Agent).unwrap();
-    assert!(b.execute(&opened.id, "layer.setProps", params(json!({ "layer": 987_654, "opacity": 0.5 })), Origin::Agent).is_err());
+    b.execute(&opened.id, "layer.add", params(json!({ "kind": "raster", "name": "Draft" })), Origin::Agent).unwrap();
+    b.execute(&opened.id, "layer.set", params(json!({ "ids": [format!("layer:{ink}")], "opacity": 0.5 })), Origin::Agent).unwrap();
+    assert!(b.execute(&opened.id, "layer.set", params(json!({ "ids": ["layer:987654"], "opacity": 0.5 })), Origin::Agent).is_err());
     b.close(&opened.id, true).unwrap();
     let reopened = b.open(OpenRequest { file: &folder.file("art.psd").unwrap(), read_only: false, create: None }).unwrap();
     let after = b.describe(&reopened.id).unwrap().state;
@@ -99,12 +99,12 @@ fn ids_of_one_open_document_do_not_depend_on_another() {
     let (mut b, folder) = backend(&root);
     let alone = b.open(OpenRequest { file: &folder.file("a.psd").unwrap(), read_only: false, create: None }).unwrap();
     let want = layer_ids(&b.describe(&alone.id).unwrap().state);
-    b.execute(&alone.id, "layer.new.layer", params(json!({ "name": "More" })), Origin::Agent).unwrap();
+    b.execute(&alone.id, "layer.add", params(json!({ "kind": "raster", "name": "More" })), Origin::Agent).unwrap();
     let second = b.open(OpenRequest { file: &folder.file("b.psd").unwrap(), read_only: false, create: None }).unwrap();
     assert_eq!(layer_ids(&b.describe(&second.id).unwrap().state), want, "the second document's ids are its file's");
     // A layer made in each takes the next id of its own document.
-    b.execute(&alone.id, "layer.new.layer", params(json!({ "name": "Next" })), Origin::Agent).unwrap();
-    b.execute(&second.id, "layer.new.layer", params(json!({ "name": "Next" })), Origin::Agent).unwrap();
+    b.execute(&alone.id, "layer.add", params(json!({ "kind": "raster", "name": "Next" })), Origin::Agent).unwrap();
+    b.execute(&second.id, "layer.add", params(json!({ "kind": "raster", "name": "Next" })), Origin::Agent).unwrap();
     let next = |state: &Map<String, Value>| layer_ids(state).into_iter().find(|(name, _)| name == "Next").unwrap().1;
     let in_b = next(&b.describe(&second.id).unwrap().state);
     let in_a = next(&b.describe(&alone.id).unwrap().state);

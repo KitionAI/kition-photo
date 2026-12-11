@@ -1,13 +1,14 @@
 format: 1
 id: regressions/issue-raw-surface-masks
 feature: photo.agent.premises
-intent: Point addresses compare the owning layer's historical mask when outside edits create, change or delete raw surfaces. A changed pick refuses as relocated; an unrelated mask edit merges and preserves the complete saved document.
+intent: >-
+  An agent names no layer by a point (decision 2026-12-11): after outside edits that create, change or delete a layer's mask, an agent's write by a point is refused, naming `layer.set {ids}`, and the file is unchanged.
 dimension: collab
 layer: gate
 source: { kind: probe, from: a review of what the agent tools' writes rest on, license: Apache-2.0 }
 input: []
 steps:
-  - cargo-test: { package: kition-photo, test: sdk_adoption, filter: point_addresses_compare_masks_with_raw_surface_changes }
+  - cargo-test: { package: kition-photo, test: sdk_adoption, filter: a_layer_by_a_point_is_refused_to_an_agent_whatever_its_mask }
 expected:
   - actual: out:exit
     compare: exit

@@ -16,6 +16,7 @@ pub const FILES: &[FileParam] = &[
     FileParam::create("file.export", "path", &["png", "jpg", "tiff", "webp"]),
     FileParam::read("file.openAs", "path", &[]),
     FileParam::read("file.placeEmbedded", "path", &[]),
+    FileParam::read("layer.add", "path", &["png", "jpg", "jpeg", "tif", "tiff", "webp", "psd", "psb", "gif", "bmp"]),
     FileParam::read("file.placeLinked", "path", &[]),
     FileParam::read("file.scripts.loadFilesIntoStack", "paths", &[]),
     FileParam::folder("file.export.layersToFiles", "dir"),
@@ -52,7 +53,7 @@ pub const FILES: &[FileParam] = &[
 /// by path, and a kit works only on its workspace's files, through its host. Whoever runs it
 /// (directly, inside `model.batch`, or as a step of `action.play` or a script) is refused alike.
 pub fn refuse_for_agent(command: &str, _params: &serde_json::Value) -> kition_photo_engine::Result<()> {
-    if command == "file.placeEmbedded" && (cfg!(target_arch = "wasm32") || kition_kit::host::hosting().files_only) {
+    if matches!(command, "file.placeEmbedded" | "layer.add") && (cfg!(target_arch = "wasm32") || kition_kit::host::hosting().files_only) {
         return Ok(());
     }
     if FILES.iter().any(|file| file.command == command) {

@@ -45,7 +45,7 @@ fn the_schema_declares_the_layer_number_as_the_tool_id_and_what_layers_hold() {
     let schema = PhotoModel::schema();
     let layer = schema.types.get("Layer").expect("a Layer type");
     let tool = layer.tool_id.as_ref().expect("Layer declares a tool id");
-    assert_eq!((tool.field.as_str(), tool.prefix.as_str(), tool.parent.as_deref()), ("number", "", None));
+    assert_eq!((tool.field.as_str(), tool.prefix.as_str(), tool.parent.as_deref()), ("number", "layer:", None));
     let number = layer.fields.get("number").expect("Layer.number");
     assert!(number.read_only && number.optional, "Layer.number is read-only and optional: only the kit writes it");
     assert!(layer.fields["mask"].owns, "a layer's mask is part of the layer");
@@ -58,7 +58,7 @@ fn the_schema_declares_the_layer_number_as_the_tool_id_and_what_layers_hold() {
 fn layers_are_named_by_the_ids_the_kit_lists_and_keep_them_after_a_reorder_and_a_new_replica() {
     let doc = document();
     let mut session = PhotoSession::create(&doc).unwrap();
-    let want = vec![(4, "4".to_owned()), (9, "9".to_owned()), (12, "12".to_owned())];
+    let want = vec![(4, "layer:4".to_owned()), (9, "layer:9".to_owned()), (12, "layer:12".to_owned())];
     assert_eq!(named(&session), want);
     let mut after = doc.clone();
     after.layers.reverse();

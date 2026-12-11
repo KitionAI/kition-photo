@@ -136,7 +136,10 @@ fn an_agents_command_given_a_layer_acts_on_it_and_leaves_the_active_layer() {
     let before = editor(&doc);
     as_agent(|| doc.execute("layer.setProps", json!({ "layer": a, "opacity": 0.4 }))).unwrap();
     as_agent(|| doc.execute("filter.other.offset", json!({ "layer": a, "horizontal": 3, "vertical": 0 }))).unwrap();
-    as_agent(|| doc.execute("edit.fill", json!({ "layer": a, "contents": "black", "region": { "rect": [4, 4, 6, 6] } }))).unwrap();
+    as_agent(|| {
+        doc.execute("edit.fill", json!({ "layer": a, "contents": "black", "region": { "frame": { "x": 4, "y": 4, "width": 6, "height": 6 } } }))
+    })
+    .unwrap();
     assert_eq!(editor(&doc), before, "the person's active layer, selection and colors stay");
     assert_eq!(bounds(&doc, a), json!({"x": 4, "y": 4, "width": 6, "height": 6}), "the fill went to A, inside the region");
     assert_eq!(bounds(&doc, b), Value::Null, "B is untouched");
@@ -149,7 +152,7 @@ fn an_agents_fill_given_a_region_and_a_color_fills_there_with_it() {
     as_agent(|| {
         doc.execute(
             "edit.fill",
-            json!({ "layer": a, "contents": "foreground", "foregroundColor": {"rgb": "#0000ff"}, "region": { "ellipse": [10, 10, 8, 8] } }),
+            json!({ "layer": a, "contents": "foreground", "foregroundColor": {"rgb": "#0000ff"}, "region": { "ellipse": { "x": 10, "y": 10, "width": 8, "height": 8 } } }),
         )
     })
     .unwrap();
@@ -162,8 +165,11 @@ fn an_agents_fill_given_a_region_and_a_color_fills_there_with_it() {
 #[test]
 fn a_region_names_a_layers_pixels_a_channel_or_a_polygon() {
     let Image { mut doc, a, b } = image();
-    as_agent(|| doc.execute("edit.fill", json!({ "layer": a, "contents": "black", "region": { "rect": [0, 0, 8, 8] } }))).unwrap();
-    as_agent(|| doc.execute("edit.fill", json!({ "layer": b, "contents": "black", "region": { "layer": a } }))).unwrap();
+    as_agent(|| {
+        doc.execute("edit.fill", json!({ "layer": a, "contents": "black", "region": { "frame": { "x": 0, "y": 0, "width": 8, "height": 8 } } }))
+    })
+    .unwrap();
+    as_agent(|| doc.execute("edit.fill", json!({ "layer": b, "contents": "black", "region": { "layer": format!("layer:{a}") } }))).unwrap();
     assert_eq!(bounds(&doc, b), json!({"x": 0, "y": 0, "width": 8, "height": 8}));
     as_agent(|| doc.execute("edit.fill", json!({ "layer": b, "contents": "black", "region": { "polygon": [[20, 20], [30, 20], [30, 30]] } })))
         .unwrap();

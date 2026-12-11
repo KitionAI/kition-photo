@@ -355,7 +355,7 @@
         },
         "frames": { "kind": "list", "of": "Surface" }
       },
-      "toolId": { "field": "number" },
+      "toolId": { "field": "number", "prefix": "layer:" },
       "label": "name",
       "derived": {
         "pickState": {

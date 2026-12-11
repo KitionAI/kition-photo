@@ -1,7 +1,7 @@
 //! An agent's run leaves its editor state out of the file (task card C-photo): a `.kphoto` stores
-//! the pixel selection of the session that saved it, and an agent that selects and fills in a run,
-//! by `on` and by its own `select.rect`, saves the file with the selection it was opened with, not
-//! its own: the saved bytes' manifest says so.
+//! the pixel selection of the session that saved it, and an agent that fills a region of a layer in
+//! a run (`edit.fill {id, region, fill}`) saves the file with the selection it was opened with, not
+//! its region: the saved bytes' manifest says so.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -26,8 +26,7 @@ async fn an_agents_selection_and_layer_are_not_saved_into_the_file() {
         .ok(
             "run",
             json!({ "steps": [
-                { "command": "select.rect", "params": { "x": 300, "y": 60, "width": 50, "height": 50 } },
-                { "command": "edit.fill", "on": [l1], "params": { "color": {"rgb": "#ff00ff"} } },
+                { "command": "edit.fill", "params": { "id": typed(l1), "region": { "frame": { "x": 300, "y": 60, "width": 50, "height": 50 } }, "fill": { "color": {"rgb": "#ff00ff"} } } },
             ] }),
         )
         .await;

@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/engine-commands
+feature: photo.agent.one-way
+intent: >-
+  The engine's agent commands add a layer with its look in its place as one undo step, leave the editor's state as it was, refuse out-of-range values and other spellings without changing anything, read and write an adjustment in one form, and apply a filter inside a region.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: agent_cmds }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

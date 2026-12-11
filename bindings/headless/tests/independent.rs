@@ -51,24 +51,26 @@ fn names() -> std::collections::BTreeMap<String, u64> {
     ids_by_name(&image_doc(FILE, LAYERS).inspect().unwrap())
 }
 
-/// Class "a read that is not held": a command acting on the active layer (no `layer`) outside the
-/// pixel families held nothing of it, so another writer's change of what it reads let it land.
+/// Class "a read that is not held" (a command acting on the active layer): closed to agents since
+/// 2026-12-11, so an agent's call is refused (decision 2026-12-11).
 #[tokio::test(flavor = "multi_thread")]
-async fn the_active_layer_a_command_acts_on_is_held() {
+async fn a_style_on_the_active_layer_is_refused_to_an_agent_naming_the_kept_way() {
+    // The active layer names no layer for an agent and `layer.layerStyle.dropShadow` is the
+    // person's (agent.editorOnly): after the colleague's change the call is refused, naming
+    // `layer.setStyle {id, effects: …}`, and the file is unchanged. What the command rests on, on the
+    // editor's path: wasm tests/declarations_independent.rs every_write_rests_on_what_its_handler_reads.
     let ids = names();
     let top = ids["L2"];
-    // The colleague gives the active layer (L2, the top) an effect: the drop shadow rests on its effects.
-    let (result, f, _) =
-        after(&[("layer.layerStyle.colorOverlay", json!({ "layer": top, "color": {"rgb": "#ff0000"} }))], "layer.layerStyle.dropShadow", |_| {
-            json!({})
-        })
-        .await;
-    conflict(&result, "an effect added to the active layer");
-    f.shutdown().await;
-    let (result, f, _) =
-        after(&[("layer.setProps", json!({ "layer": ids["L0"], "opacity": 0.5 }))], "layer.layerStyle.dropShadow", |_| json!({})).await;
-    applied(&result, "another layer's opacity");
-    f.shutdown().await;
+    for change in [
+        ("layer.layerStyle.colorOverlay", json!({ "layer": top, "color": {"rgb": "#ff0000"} })),
+        ("layer.setProps", json!({ "layer": ids["L0"], "opacity": 0.5 })),
+    ] {
+        let f = Fixture::new(FILE, LAYERS);
+        let (_, basis) = f.inspect().await;
+        f.colleague(&[change]);
+        refused_to_agent(&f, &basis, "layer.layerStyle.dropShadow", json!({})).await;
+        f.shutdown().await;
+    }
 }
 
 /// Class "a read that is not held": a crop by a rectangle rests on the canvas its coordinates are
@@ -79,7 +81,7 @@ async fn a_crop_rests_on_the_canvas() {
     let (result, f, _) = after(
         &[("image.canvasSize", json!({ "width": 400, "height": 256, "origin": "center" }))],
         "image.crop",
-        |_| json!({ "x": 0, "y": 0, "width": 200, "height": 200 }),
+        |_| json!({ "frame": { "x": 0, "y": 0, "width": 200, "height": 200 } }),
     )
     .await;
     conflict(&result, "the canvas changed");
@@ -87,7 +89,7 @@ async fn a_crop_rests_on_the_canvas() {
     let (result, f, _) = after(
         &[("layer.setProps", json!({ "layer": ids["L0"], "opacity": 0.5 }))],
         "image.crop",
-        |_| json!({ "x": 0, "y": 0, "width": 200, "height": 200 }),
+        |_| json!({ "frame": { "x": 0, "y": 0, "width": 200, "height": 200 } }),
     )
     .await;
     applied(&result, "a layer's opacity");
@@ -120,9 +122,13 @@ async fn a_reply_rests_on_its_thread() {
     }
 }
 
-/// Class "a read that is not held": a command on the selected layers (no `on`) held none of them.
+/// Class "a read that is not held" (a command on the selected layers): closed to agents since
+/// 2026-12-11, so an agent's call is refused (decision 2026-12-11).
 #[tokio::test(flavor = "multi_thread")]
-async fn the_selected_layers_a_command_acts_on_are_held() {
+async fn a_duplicate_of_the_selected_layers_is_refused_to_an_agent_naming_the_kept_way() {
+    // The selected layers name no layer for an agent and `layer.duplicate` is the person's
+    // (agent.editorOnly): refused, naming `edit.duplicate {ids}`, the file unchanged. What it rests
+    // on, on the editor's path: declarations_independent.rs every_write_rests_on_what_its_handler_reads.
     let ids = names();
     let top = ids["L2"];
     let paint = vec![
@@ -131,10 +137,11 @@ async fn the_selected_layers_a_command_acts_on_are_held() {
         ("edit.fill", json!({ "color": {"rgb": "#000000"} })),
         ("edit.deselectAll", json!({})),
     ];
-    let (result, f, _) = after(&paint, "layer.duplicate", |_| json!({})).await;
-    conflict(&result, "paint on the selected layer it duplicates");
-    f.shutdown().await;
-    let (result, f, _) = after(&[("layer.setProps", json!({ "layer": ids["L0"], "opacity": 0.5 }))], "layer.duplicate", |_| json!({})).await;
-    applied(&result, "another layer's opacity");
-    f.shutdown().await;
+    for change in [paint, vec![("layer.setProps", json!({ "layer": ids["L0"], "opacity": 0.5 }))]] {
+        let f = Fixture::new(FILE, LAYERS);
+        let (_, basis) = f.inspect().await;
+        f.colleague(&change);
+        refused_to_agent(&f, &basis, "layer.duplicate", json!({})).await;
+        f.shutdown().await;
+    }
 }

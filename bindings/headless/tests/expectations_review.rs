@@ -1,4 +1,5 @@
-//! Every supported slice assignment holds its observed field.
+//! Every slice assignment an agent tries is refused: slices are the person's (agent.editorOnly,
+//! decision 2026-12-11).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -7,21 +8,16 @@ use common::*;
 use kition_kit::KitDocument;
 use kition_kits::tools::CallOptions;
 use kition_photo_kit::PhotoDocument;
-use serde_json::{Value, json};
+use serde_json::json;
 
 const FILE: &str = "SliceExpectations.kphoto";
 
-fn saved(bytes: &[u8]) -> Value {
-    common::saved(bytes)
-}
-
 #[tokio::test(flavor = "multi_thread")]
-async fn slice_same_field_matrix() {
+async fn slice_assignments_are_refused_to_an_agent() {
     let mut doc = PhotoDocument::create(FILE, 96, 64).unwrap();
     doc.execute("slice.new", json!({"frame":{"x": 8, "y": 8, "width": 16, "height": 16},"name":"Observed"})).unwrap();
     let bytes = doc.save(Some(FILE)).unwrap();
-    let mut wrong = vec![];
-    let (mut applied, mut necessary) = (0, 0);
+    let mut refused = 0;
     for (field, mine, other) in [
         ("name", json!("Mine"), json!("Colleague")),
         ("kind", json!("noImage"), json!("table")),
@@ -49,32 +45,14 @@ async fn slice_same_field_matrix() {
             let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
             let (_, basis) = f.inspect().await;
             f.colleague(&[("slice.set", change)]);
-            let before = std::fs::read(f.file()).unwrap();
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"slice.set","params":params}]})).await;
-            let label = format!("slice.set/{field}/{edit}");
-            // same-field decision: even assigning the colleague's new value refuses.
-            if edit != "other field" {
-                if let Err(error) = result {
-                    assert_eq!(error["error"]["code"], "conflict", "{label}: {error}");
-                    assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == "changed"), "{label}: {error}");
-                    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{label}");
-                    necessary += 1;
-                } else {
-                    wrong.push(label);
-                }
-            } else {
-                result.unwrap_or_else(|error| panic!("{label}: {error}"));
-                let mut reference = PhotoDocument::open(FILE, &before).unwrap();
-                reference.execute("slice.set", params).unwrap();
-                let expected = saved(&reference.save(Some(FILE)).unwrap());
-                let actual = saved(&std::fs::read(f.file()).unwrap());
-                assert_eq!(actual, expected, "{label}: saved merge");
-                applied += 1;
-            }
+            // `slice.set` is the person's (agent.editorOnly, decision 2026-12-11): every cell's
+            // agent call is refused, naming the kept way, and writes nothing.
+            refused_to_agent(&f, &basis, "slice.set", params).await;
+            refused += 1;
             f.shutdown().await;
         }
     }
-    println!("SLICE cells=39 applied={applied} necessary={necessary} wrong={} {wrong:?}", wrong.len());
-    assert!(wrong.is_empty(), "same-field overwrites: {wrong:?}");
-    assert_eq!((applied, necessary), (13, 26));
+    // 13 fields x 3 colleague edits: every one of the 39 cells is refused to an agent.
+    println!("SLICE cells=39 refused={refused}");
+    assert_eq!(refused, 39);
 }

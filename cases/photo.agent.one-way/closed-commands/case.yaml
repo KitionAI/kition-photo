@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/closed-commands
+feature: photo.agent.one-way
+intent: >-
+  Every command and parameter kit.json keeps for a person (agent.editorOnly) is refused for an agent, naming the kept way, and is not listed.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: each_command_kept_for_a_person_is_refused_naming_the_kept_way }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

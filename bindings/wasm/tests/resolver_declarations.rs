@@ -36,8 +36,8 @@ fn batch_values_are_the_values_the_file_stores() {
                 &mut doc,
                 &json!({"ops":[
                     {"op":"set","target":"image","field":"dpi","value":72.12345},
-                    {"op":"set","target":"1","field":"opacity","value":0.37},
-                    {"op":"set","target":"1","field":"fillOpacity","value":0.63}
+                    {"op":"set","target":"layer:1","field":"opacity","value":0.37},
+                    {"op":"set","target":"layer:1","field":"fillOpacity","value":0.63}
                 ]}),
                 false,
             )
@@ -65,7 +65,7 @@ fn owned_surfaces_delete_with_only_their_owner() {
     let replica = exchange.replica(&mut doc).unwrap();
     assert_eq!(replica.objects_of_type("Surface").len(), 2);
     let channel = replica.objects_of_type("Channel").pop().unwrap();
-    exchange.batch(&mut doc, &json!({"ops":[{"op":"delete","target":"1"}]}), false).unwrap();
+    exchange.batch(&mut doc, &json!({"ops":[{"op":"delete","target":"layer:1"}]}), false).unwrap();
     let replica = exchange.replica(&mut doc).unwrap();
     assert!(replica.objects_of_type("Layer").is_empty());
     assert_eq!(replica.objects_of_type("Surface").len(), 1);

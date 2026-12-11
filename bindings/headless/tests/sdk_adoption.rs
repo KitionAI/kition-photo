@@ -14,7 +14,7 @@ async fn raw_field_contracts_keep_same_field_decisions_and_merge_other_fields() 
         let id = ids_by_name(&view)["L0"];
         f.colleague(&[("layer.setProps", if related { json!({"layer":id,"opacity":0.5}) } else { json!({"layer":id,"name":"Outside"}) })]);
         let before = std::fs::read(f.file()).unwrap();
-        let result = f.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":id,"field":"opacity","value":0.5}]})).await;
+        let result = f.call("batch", json!({"basis":basis,"ops":[{"op":"set","target":typed(id),"field":"opacity","value":0.5}]})).await;
         if related {
             let error = result.expect_err("same-field raw assignment");
             assert_eq!(error["error"]["code"], "conflict", "{error}");
@@ -30,7 +30,7 @@ async fn raw_field_contracts_keep_same_field_decisions_and_merge_other_fields() 
     }
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn several_channel_sources_merge_private_coverage_on_the_image() {
+async fn calculations_from_channel_sources_are_refused_to_an_agent() {
     for pixels in [false, true] {
         for source in ["First", "Second", "Unrelated"] {
             let mut doc = PhotoDocument::create("Sources.kphoto", 32, 32).unwrap();
@@ -50,23 +50,9 @@ async fn several_channel_sources_merge_private_coverage_on_the_image() {
             } else {
                 f.colleague(&[("channel.rename", json!({"channel":source,"name":format!("Changed {source}")}))]);
             }
-            let before = std::fs::read(f.file()).unwrap();
-            let result = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[{"command":"image.calculations","params":{
-            "source1":{"channel":"First"},"source2":{"channel":"Second"},"name":"Result"}}]}),
-                )
+            // Channels are the person's (agent.editorOnly, decision 2026-12-11).
+            refused_to_agent(&f, &basis, "image.calculations", json!({"source1":{"channel":"First"},"source2":{"channel":"Second"},"name":"Result"}))
                 .await;
-            if source == "Unrelated" {
-                result.unwrap_or_else(|e| panic!("unrelated channel must merge: {e}"));
-            } else {
-                let error = result.expect_err("either source rename must refuse");
-                assert_eq!(error["error"]["code"], "conflict", "{error}");
-                let reason = if pixels { "changed" } else { "relocated" };
-                assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == reason), "{error}");
-                assert_eq!(std::fs::read(f.file()).unwrap(), before);
-            }
             f.shutdown().await;
         }
     }
@@ -77,7 +63,8 @@ async fn public_receipts_omit_private_derived_premises() {
     let f = Fixture::new("Receipt.kphoto", 2);
     let (view, basis) = f.inspect().await;
     let id = ids_by_name(&view)["L0"];
-    let result = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.translate","params":{"layer":id,"dx":8,"dy":0}}]})).await.unwrap();
+    let result =
+        f.call("run", json!({"basis":basis,"steps":[{"command":"layer.transform","params":{"ids":[typed(id)],"dx":8,"dy":0}}]})).await.unwrap();
     let changes = result["changes"].to_string();
     assert!(changes.contains("~area"), "proven public area change: {result}");
     for private in ["~pickState", "~canvasCoordinates", "~subtreeLabels", "~channelContents", "~inheritedLocks", "~linkGroups"] {
@@ -90,7 +77,7 @@ async fn public_receipts_omit_private_derived_premises() {
         .ok(
             "run",
             json!({"basis":result["revision"],"steps":[{
-                "command":"layer.setProps","params":{"layer":id,"opacity":0.5}
+                "command":"layer.set","params":{"ids":[typed(id)],"opacity":0.5}
             }]}),
         )
         .await;
@@ -101,8 +88,7 @@ async fn public_receipts_omit_private_derived_premises() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn point_addresses_compare_masks_with_raw_surface_changes() {
-    let mut failures = Vec::new();
+async fn a_layer_by_a_point_is_refused_to_an_agent_whatever_its_mask() {
     for change in ["create", "update", "delete"] {
         for related in [true, false] {
             let mut doc = image_doc("PointMasks.kphoto", 4);
@@ -128,57 +114,20 @@ async fn point_addresses_compare_masks_with_raw_surface_changes() {
                 ),
                 _ => ("layer.layerMask.hideAll", json!({"layer":changed})),
             }]);
-            let before = std::fs::read(f.file()).unwrap();
-            let result = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[{
-                        "command":"layer.setProps","params":{"at":middle(3),"opacity":0.625}
-                    }]}),
-                )
-                .await;
-            if related {
-                match result {
-                    Err(error) => {
-                        if error["error"]["code"] != "conflict" || !error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == "relocated")
-                        {
-                            failures.push(format!("{change}/related: {error}"));
-                        }
-                    }
-                    Ok(answer) => failures.push(format!("{change}/related applied: {answer}")),
-                }
-                assert!(std::fs::read(f.file()).unwrap() == before, "{change}/related must not write");
-            } else {
-                match result {
-                    Err(error) => failures.push(format!("{change}/unrelated: {error}")),
-                    Ok(_) => {
-                        let mut reference = PhotoDocument::open("PointMasks.kphoto", &before).unwrap();
-                        reference.execute("layer.setProps", json!({"layer":target,"opacity":0.625})).unwrap();
-                        // The image each file holds, apart from the ids each session minted.
-                        let stored = common::saved;
-                        assert_eq!(
-                            stored(&std::fs::read(f.file()).unwrap()),
-                            stored(&reference.save(None).unwrap()),
-                            "{change}/unrelated saved merge"
-                        );
-                    }
-                }
-            }
+            // A point names no layer for an agent (decision 2026-12-11): refused, naming `layer.set {ids}`.
+            refused_to_agent(&f, &basis, "layer.setProps", json!({"at":middle(3),"opacity":0.625})).await;
+            let _ = target;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn closing_returns_a_completion_without_a_document_view() {
+async fn closing_is_refused_to_an_agent_naming_the_tools() {
     let f = Fixture::new("Close.kphoto", 1);
     let (_, basis) = f.inspect().await;
-    let before = std::fs::read(f.file()).unwrap();
-    let result = f.call("run", json!({"basis":basis,"steps":[{"command":"file.close","params":{}}]})).await.unwrap();
-    assert_eq!(result["completed"][0]["result"]["closed"], true, "{result}");
-    assert!(result.get("document").is_none(), "closed document has no view: {result}");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+    // `file.close` is the person's (agent.editorOnly, decision 2026-12-11): the tools open and save.
+    refused_to_agent(&f, &basis, "file.close", json!({})).await;
     f.shutdown().await;
 }
 
@@ -189,11 +138,12 @@ async fn centered_canvas_resize_changes_the_region_coordinate_frame() {
     let target = ids_by_name(&view)["L11"];
     f.colleague(&[("image.canvasSize", json!({"width":1152,"height":1024,"origin":"center"}))]);
     let before = std::fs::read(f.file()).unwrap();
+    let [x, y, width, height] = region(11);
     let error = f
         .call(
             "run",
             json!({"basis":basis,"steps":[{"command":"edit.fill","params":{
-        "layer":target,"color":{"rgb": "#00ff00"},"region":{"rect":region(11)}}}]}),
+        "id":typed(target),"fill":{"color":{"rgb": "#00ff00"}},"region":{"frame":{"x":x,"y":y,"width":width,"height":height}}}}]}),
         )
         .await
         .expect_err("shifted canvas coordinates must refuse");
@@ -203,29 +153,26 @@ async fn centered_canvas_resize_changes_the_region_coordinate_frame() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn point_comparison_reads_tiles_from_prior_agent_steps() {
+async fn a_point_after_an_agent_fill_is_refused_to_an_agent() {
     let f = Fixture::new("PointSteps.kphoto", 20);
     let (view, basis) = f.inspect().await;
     let target = ids_by_name(&view)["L10"];
     f.colleague(&[("layer.select", json!({"layer":target})), ("layer.new.layer", json!({"name":"Inserted"}))]);
+    let [x, y, width, height] = region(10);
     f.ok(
         "run",
         json!({"basis":basis,"steps":[{"command":"edit.fill","params":{
-        "layer":target,"color":{"rgb": "#00ff00"},"region":{"rect":region(10)}}}]}),
+        "id":typed(target),"fill":{"color":{"rgb": "#00ff00"}},"region":{"frame":{"x":x,"y":y,"width":width,"height":height}}}}]}),
     )
     .await;
-    f.ok(
-        "run",
-        json!({"basis":basis,"steps":[{"command":"layer.setProps","params":{
-        "at":middle(10),"opacity":0.625}}]}),
-    )
-    .await;
-    assert_eq!(layer_on_disk(&f.file(), target).unwrap()["opacity"], 0.625);
+    // A point names no layer for an agent (decision 2026-12-11).
+    refused_to_agent(&f, &basis, "layer.setProps", json!({"at":middle(10),"opacity":0.625})).await;
+    assert_eq!(layer_on_disk(&f.file(), target).unwrap()["opacity"], 1.0);
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn point_comparison_keeps_outside_pixels_after_an_agent_fill() {
+async fn a_point_after_an_agent_fill_outside_is_refused_to_an_agent() {
     for moved in [false, true] {
         let f = Fixture::new("OutsidePointSteps.kphoto", 20);
         let (view, basis) = f.inspect().await;
@@ -242,16 +189,12 @@ async fn point_comparison_keeps_outside_pixels_after_an_agent_fill() {
         f.ok(
             "run",
             json!({"basis":basis,"steps":[{"command":"edit.fill","params":{
-            "layer":target,"color":{"rgb": "#00ff00"},"region":{"rect":[90,850,8,8]}}}]}),
+            "id":typed(target),"fill":{"color":{"rgb": "#00ff00"}},"region":{"frame":{"x":90,"y":850,"width":8,"height":8}}}}]}),
         )
         .await;
-        f.ok(
-            "run",
-            json!({"basis":basis,"steps":[{"command":"layer.setProps","params":{
-            "at":middle(15),"opacity":0.625}}]}),
-        )
-        .await;
-        assert_eq!(layer_on_disk(&f.file(), target).unwrap()["opacity"], 0.625);
+        // A point names no layer for an agent (decision 2026-12-11).
+        refused_to_agent(&f, &basis, "layer.setProps", json!({"at":middle(15),"opacity":0.625})).await;
+        assert_eq!(layer_on_disk(&f.file(), target).unwrap()["opacity"], 1.0);
         f.shutdown().await;
     }
 }

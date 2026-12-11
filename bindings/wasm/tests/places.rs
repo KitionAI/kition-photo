@@ -43,8 +43,13 @@ fn a_property_write_by_id_holds_the_fields_it_sets_and_no_position() {
 #[test]
 fn a_fill_in_a_region_holds_destination_content_and_effective_canvas_clipping() {
     let (doc, _, a, _) = image();
-    let under =
-        doc.under("edit.fill", &json!({ "layer": a, "color": {"rgb": "#000000"}, "region": { "rect": [250, 10, 20, 300] } })).unwrap().unwrap();
+    let under = doc
+        .under(
+            "edit.fill",
+            &json!({ "layer": a, "color": {"rgb": "#000000"}, "region": { "frame": { "x": 250, "y": 10, "width": 20, "height": 300 } } }),
+        )
+        .unwrap()
+        .unwrap();
     let premise = premise_of(&under, a);
     assert_eq!(premise.fields, Some(["kind", "locks", "data", "text"].map(str::to_owned).to_vec()));
     assert_eq!(premise_of(&under, "image").fields, Some(["mode", "depth", "~inheritedLocks"].map(str::to_owned).to_vec()));
@@ -154,7 +159,8 @@ fn a_name_names_one_layer_and_holds_that_it_still_does() {
 #[test]
 fn review_a_region_loaded_from_a_layer_holds_its_source_pixels() {
     let (doc, _, a, b) = image();
-    let under = doc.under("edit.fill", &json!({ "layer": a, "region": { "layer": b }, "color": {"rgb": "#000000"} })).unwrap().unwrap();
+    let under =
+        doc.under("edit.fill", &json!({ "layer": a, "region": { "layer": format!("layer:{b}") }, "color": {"rgb": "#000000"} })).unwrap().unwrap();
     assert_eq!(premise_of(&under, b).fields, Some(vec!["kind".to_owned(), "tiles".to_owned(), "data".to_owned(), "text".to_owned()]));
 }
 
@@ -190,7 +196,10 @@ fn review_inherited_lock_inputs_belong_to_the_image_that_owns_the_ancestors() {
 fn review_smart_fill_holds_its_surroundings_for_every_accepted_spelling() {
     let (doc, _, a, _) = image();
     for spelling in ["smart", "SMART"] {
-        let under = doc.under("edit.fill", &json!({ "layer": a, "contents": spelling, "region": { "rect": [20, 20, 4, 4] } })).unwrap().unwrap();
+        let under = doc
+            .under("edit.fill", &json!({ "layer": a, "contents": spelling, "region": { "frame": { "x": 20, "y": 20, "width": 4, "height": 4 } } }))
+            .unwrap()
+            .unwrap();
         assert!(premise_of(&under, a).fields.unwrap().contains(&"tiles".to_owned()), "{spelling}: inpainting reads outside the filled area");
     }
 }

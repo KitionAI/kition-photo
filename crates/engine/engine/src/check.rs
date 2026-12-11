@@ -233,7 +233,7 @@ fn layers(list: &[Layer], meta: &Metadata, canvas: Rect, fonts: &mut BTreeMap<St
                     found.push(
                         Diagnostic::new("photo.empty-text", Severity::Info, format!("Type layer \"{name}\" has no text."))
                             .on(on(id))
-                            .fix("layer.delete", Some(json!({ "layer": id }))),
+                            .fix("edit.delete", Some(json!({ "ids": [format!("layer:{id}")] }))),
                     );
                 }
                 // One diagnostic per family, on the first layer that uses it.
@@ -265,7 +265,7 @@ fn layers(list: &[Layer], meta: &Metadata, canvas: Rect, fonts: &mut BTreeMap<St
                 found.push(
                     Diagnostic::new("photo.empty-layer", Severity::Info, format!("Pixel layer \"{name}\" has no pixels."))
                         .on(on(id))
-                        .fix("layer.delete", Some(json!({ "layer": id }))),
+                        .fix("edit.delete", Some(json!({ "ids": [format!("layer:{id}")] }))),
                 );
             }
             continue;
@@ -283,7 +283,7 @@ fn layers(list: &[Layer], meta: &Metadata, canvas: Rect, fonts: &mut BTreeMap<St
             found.push(
                 Diagnostic::new("photo.hidden-layer", Severity::Info, format!("Layer \"{name}\" is hidden: its content is saved but does not show."))
                     .on(on(id))
-                    .fix("layer.showLayers", Some(json!({ "layer": id }))),
+                    .fix("layer.set", Some(json!({ "ids": [format!("layer:{id}")], "hidden": false }))),
             );
         }
     }
@@ -328,7 +328,7 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].code, "photo.empty-layer");
         assert_eq!(found[0].target.path.as_deref(), Some(format!("layer:{id}").as_str()));
-        assert_eq!(found[0].fix.as_ref().map(|f| f.command.as_str()), Some("layer.delete"));
+        assert_eq!(found[0].fix.as_ref().map(|f| f.command.as_str()), Some("edit.delete"));
     }
 
     #[test]

@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/basis-corpus
+feature: photo.agent.one-way
+intent: >-
+  On the conformance images, two photo_run calls of two steps each with basis (a new layer named with `as` and painted, then a move and a transform) are not refused.
+layer: gate
+source:
+  kind: synthetic
+  from: "one way per thing (kition-plan standards/agent-interface.md)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: one_way, filter: two_runs_of_two_steps_with_basis_are_not_refused_on_the_corpus }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-11"

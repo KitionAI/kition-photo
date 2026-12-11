@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-address-matrix
 feature: photo.agent.premises
 intent: >-
-  Independent file rewrites preserve the observed active layer and point target. Bounded pixel writes compare historical destination bytes and effective canvas clipping; applying cells compare complete saved merges.
+  Independent file rewrites preserve the target an agent names by id; bounded pixel writes by id compare historical destination bytes and effective canvas clipping, and applying cells compare complete saved merges. A name, the top place, the active layer, a point or the selection name no layer for an agent and are refused, naming the kept way.
 layer: gate
 source:
   kind: probe

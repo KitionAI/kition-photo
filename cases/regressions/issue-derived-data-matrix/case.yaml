@@ -2,8 +2,7 @@ format: 1
 id: regressions/issue-derived-data-matrix
 feature: photo.agent.premises
 intent: >-
-  Computed writes hold their other data, while live references and unrelated edits merge.
-  Every applying cell compares the saved document fields and pixel hashes with a reference merge.
+  The computed writes of these pairs are the person's (decision 2026-12-11): after each related or unrelated outside edit, the agent's call is refused, naming the kept way, with the file unchanged.
 layer: gate
 source:
   kind: probe

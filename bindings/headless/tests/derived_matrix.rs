@@ -1,4 +1,9 @@
 //! A merge/bake reads rendering resources outside its addressed layers.
+//!
+//! Since 2026-12-11 an agent merges with `layer.merge {ids}` (the rows of `layer.mergeDown` are
+//! respelled: L2 and the layer below it, L1); `layer.stampDown` and
+//! `file.scripts.flattenAllLayerEffects` are the person's, and their rows are refused to an agent,
+//! naming the kept way, with the file unchanged (decision 2026-12-11).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -36,6 +41,7 @@ async fn derived_resource_matrix() {
     let mut wrong_reasons = Vec::new();
     let mut applied = 0;
     let mut necessary = 0;
+    let mut refused_closed = 0;
     for command in ["layer.mergeDown", "layer.stampDown", "file.scripts.flattenAllLayerEffects"] {
         for pattern in [false, true] {
             let bytes = fixture(pattern);
@@ -58,8 +64,15 @@ async fn derived_resource_matrix() {
                 } else {
                     f.colleague(&[("comment.add", json!({"anchor":{"point":[10,10]},"body":"Colleague"}))]);
                 }
-                let before = std::fs::read(f.file()).unwrap();
                 let params = if command.starts_with("layer.") { json!({"layer":id}) } else { json!({}) };
+                if command != "layer.mergeDown" {
+                    refused_to_agent(&f, &basis, command, params).await;
+                    refused_closed += 1;
+                    f.shutdown().await;
+                    continue;
+                }
+                let (command, params) = ("layer.merge", json!({"ids":[typed(id), typed(ids_by_name(&details)["L1"])]}));
+                let before = std::fs::read(f.file()).unwrap();
                 let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
                 match (result, expected_refusal) {
                     (Ok(_), true) => wrong.push(label),
@@ -86,10 +99,13 @@ async fn derived_resource_matrix() {
         }
     }
     println!(
-        "DERIVED cells=12 applied={applied} necessary={necessary} wrong={} false={} reason={}\nwrong={wrong:?}\nfalse={false_refusals:?}",
+        "DERIVED cells=12 applied={applied} necessary={necessary} refused_closed={refused_closed} wrong={} false={} reason={}\nwrong={wrong:?}\nfalse={false_refusals:?}",
         wrong.len(),
         false_refusals.len(),
         wrong_reasons.len()
     );
     assert!(wrong.is_empty() && false_refusals.is_empty() && wrong_reasons.is_empty());
+    // 3 commands x 2 resources x 2 changes: layer.merge's 4 cells (2 refused, 2 applied); the 8 of
+    // the two closed commands refused to an agent.
+    assert_eq!((applied, necessary, refused_closed), (2, 2, 8));
 }

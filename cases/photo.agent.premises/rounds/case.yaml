@@ -2,7 +2,7 @@ format: 1
 id: photo.agent.premises/rounds
 feature: photo.agent.premises
 intent: >-
-  50 unrelated rounds on 20 layers (premise against epoch) and 50 mixed rounds with seed 0x9e3779b97f4a7c15 where nothing applies wrongly, pinned.
+  50 unrelated rounds on 20 layers (premise against epoch) and 50 mixed rounds with seed 0x9e3779b97f4a7c15 of four agent writes by typed id (opacity, one step up the stack, a region fill, a move), where nothing applies wrongly, pinned.
 layer: gate
 source:
   kind: synthetic

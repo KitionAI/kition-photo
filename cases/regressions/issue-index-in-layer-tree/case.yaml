@@ -2,9 +2,11 @@ format: 1
 id: regressions/issue-index-in-layer-tree
 feature: photo.agent.premises
 intent: >-
-  A write by "#n" (the n-th layer of the top level from the top) after a colleague inserted a
-  layer above the target is refused as relocated, with where the target is now; it applied to the
-  layer then at that place before kition-sdk read an index window in a KDM tree.
+  After a colleague inserted a layer above the target, an agent's write by "#n" (the n-th layer of
+  the top level from the top) is refused before it runs, naming the typed id, and nothing is
+  written (an agent names a layer by its id only since 2026-12-11); the write by id applies. The
+  index's relocated premise stays asserted on the editor's path (wasm places.rs). Before kition-sdk
+  read an index window in a KDM tree, the write by "#n" applied to the layer then at that place.
 layer: gate
 source:
   kind: probe
@@ -12,7 +14,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-photo, test: outside, filter: s4c_a_write_by_index_after_a_layer_inserted_above_is_refused_as_relocated }
+  - cargo-test: { package: kition-photo, test: outside, filter: s4c_a_write_by_index_after_a_layer_inserted_above_is_refused_naming_the_id }
 expected:
   - actual: out:exit
     compare: exit

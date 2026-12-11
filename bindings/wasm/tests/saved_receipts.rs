@@ -40,7 +40,7 @@ fn mask_member_limits_refuse_atomically() {
     let mut exchange = Exchange::new();
     for (field, value) in [("mask.props.density", json!(2)), ("mask.props.feather", json!(-1))] {
         let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
-        let answer = exchange.batch(&mut doc, &json!({"ops":[{"op":"set","target":"1","field":field,"value":value}]}), false);
+        let answer = exchange.batch(&mut doc, &json!({"ops":[{"op":"set","target":"layer:1","field":field,"value":value}]}), false);
         assert!(answer.is_err(), "accepted {field}: {answer:?}");
         assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
     }
@@ -109,7 +109,7 @@ fn deleting_the_last_layer_stays_deleted_on_disk() {
     for name in ["art.psd", "art.psb", "art.kphoto"] {
         let mut doc = PhotoDocument::create(name, 32, 24).unwrap();
         let mut exchange = Exchange::new();
-        exchange.batch(&mut doc, &json!({"ops":[{"op":"delete","target":"1"}]}), false).unwrap();
+        exchange.batch(&mut doc, &json!({"ops":[{"op":"delete","target":"layer:1"}]}), false).unwrap();
         let diff = saved_diff(&mut doc, &mut exchange, name);
         for list in ["created", "changed", "moved", "deleted"] {
             assert_eq!(diff[list], json!([]), "{name}: {diff}");
@@ -230,9 +230,9 @@ fn json_mask_values_are_quantized_before_the_receipt() {
             .batch(
                 &mut doc,
                 &json!({"ops":[
-                    {"op":"set","target":"1","field":"extra.vectorMask.density","value":0.37123456},
-                    {"op":"set","target":"1","field":"mask.props.density","value":0.37123456},
-                    {"op":"set","target":"1","field":"mask.props.feather","value":0.123456789}
+                    {"op":"set","target":"layer:1","field":"extra.vectorMask.density","value":0.37123456},
+                    {"op":"set","target":"layer:1","field":"mask.props.density","value":0.37123456},
+                    {"op":"set","target":"layer:1","field":"mask.props.feather","value":0.123456789}
                 ]}),
                 false,
             )
