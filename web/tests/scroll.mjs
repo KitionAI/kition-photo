@@ -26,7 +26,7 @@ try {
   for (let attempt = 0; attempt < 200 && !(await workspace.getAttribute('data-view')); attempt += 1) await page.waitForTimeout(150)
 
   // The picture: the document's own size, in document pixels.
-  const { width, height } = (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+  const { width, height } = (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
   const picture = { width, height }
   assert(picture.width > 0 && picture.height > 0, `the picture has a size: ${JSON.stringify(picture)}`)
   const box = await surface.boundingBox()

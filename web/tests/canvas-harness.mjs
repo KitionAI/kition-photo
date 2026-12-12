@@ -45,11 +45,11 @@ export async function openEditor(which, { query: search = '', clipboard = false 
   const workspace = kit.getByTestId('photo-workspace')
   // The editor takes Cmd or Ctrl from navigator.platform (kit-editor's isMac).
   const primary = (await page.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform))) ? 'Meta' : 'Control'
-  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   const details = async () => (await inspect()).details
   const query = async (command, params = {}) => {
     try {
-      return (await page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])).completed?.[0]?.result ?? null
+      return (await page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false, { origin: 'system' }), [command, params])).completed?.[0]?.result ?? null
     } catch {
       return null
     }

@@ -41,7 +41,7 @@ try {
   const kit = page.frameLocator('#kit')
   const surface = kit.getByTestId('kit-canvas-surface')
   const workspace = kit.getByTestId('photo-workspace')
-  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   const details = async () => (await inspect()).details
   const history = async () => (await details()).history.length
   const option = (name) => kit.locator(`[data-option="${name}"] input`)

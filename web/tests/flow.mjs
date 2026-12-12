@@ -59,7 +59,7 @@ const okDialog = async () => {
   await kit.getByTestId('photo-dialog-ok').click()
   await kit.getByTestId('photo-dialog').waitFor({ state: 'detached', timeout: 10000 })
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 
 try {
@@ -139,7 +139,7 @@ try {
   await kit.getByTestId('photo-text-field').press('Enter')
   await until(async () => (await details()).layers.some((layer) => layer.name === '极光'))
   step('places Chinese text as a type layer', (await details()).layers.some((layer) => layer.name === '极光'))
-  const typeInfo = async (layer) => (await page.evaluate((id) => window.devHost.connection().ai.run([{ command: 'text.info', params: { layer: id } }], false), layer)).completed[0].result
+  const typeInfo = async (layer) => (await page.evaluate((id) => window.devHost.connection().ai.run([{ command: 'text.info', params: { layer: id } }], false, { origin: 'system' }), layer)).completed[0].result
   const textLayer = (await details()).layers.find((layer) => layer.name === '极光')
   step("new text takes the bar's anti-aliasing (Sharp) in its one step", (await typeInfo(textLayer.id)).antialias === 'sharp', (await typeInfo(textLayer.id)).antialias)
 
@@ -180,7 +180,7 @@ try {
   // Tool keys as upstream: with Preferences › Tools › Use Shift Key for Tool Switch off, the slot's
   // key again cycles, Shift or not; with it on (the
   // default), only Shift and the key cycles. This part sets the preference off first.
-  const shiftSwitch = (value) => page.evaluate((on) => window.devHost.connection().ai.run([{ command: 'prefs.set', params: { path: 'tools.useShiftKeyForToolSwitch', value: on } }], false), value)
+  const shiftSwitch = (value) => page.evaluate((on) => window.devHost.connection().ai.run([{ command: 'prefs.set', params: { path: 'tools.useShiftKeyForToolSwitch', value: on } }], false, { origin: 'system' }), value)
   const press = async (key, expected) => {
     await page.keyboard.press(key)
     await until(async () => (await activeTool()) === expected, 10)
@@ -248,7 +248,7 @@ try {
     await page.mouse.click(point.x, point.y)
   }
   await page.keyboard.press('Enter')
-  const workPath = async () => (await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'path.info', params: { name: 'work' } }], false)).catch(() => null))?.completed?.[0]?.result?.path
+  const workPath = async () => (await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'path.info', params: { name: 'work' } }], false, { origin: 'system' })).catch(() => null))?.completed?.[0]?.result?.path
   await until(async () => (await workPath())?.subpaths?.[0]?.knots?.length === 2, 30)
   step('makes a work path with two Pen clicks and Enter', (await workPath())?.subpaths?.[0]?.knots?.length === 2)
   const shapes = (await details()).layers.length
@@ -274,7 +274,7 @@ try {
     }
     return null
   }
-  const runAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])
+  const runAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false, { origin: 'system' }), [command, params])
   // The person's Undo (Edit › Undo): an agent's edit.undo takes back only the agent's own
   // steps (KitAgent A7), so it would undo the agent's last layer.new.layer, not the person's edit.
   const undo = async () => {
@@ -1179,7 +1179,8 @@ try {
   const feathered = await until(async () => (await inspect()).revision > unfeathered, 30)
   step("Shift+F6 feathers the selection (upstream's key)", feathered && (await details()).hasSelection === true, `selection: ${(await details()).hasSelection}`)
 
-  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.new.layer', params: {} }], false))
+  // The agent's create is layer.add (layer.new.layer is the person's).
+  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layer.add', params: { kind: 'raster' } }], false))
   await page.waitForTimeout(300)
   step('the agent edits the live image', run.completed[0].changed && (await page.evaluate(() => window.devHost.changes.at(-1).by)) === 'agent')
   await kit.getByTestId('photo-save').click()
@@ -1378,7 +1379,7 @@ try {
   const kitB = pageB.frameLocator('#kit')
   await kitB.getByTestId('photo-foreground').waitFor()
   const engineForeground = async (which) => {
-    const answer = (await which.evaluate(() => window.devHost.connection().ai.run([{ command: 'session.inspect', params: {} }], false))).completed[0].result
+    const answer = (await which.evaluate(() => window.devHost.connection().ai.run([{ command: 'session.inspect', params: {} }], false, { origin: 'system' }))).completed[0].result
     return ((color) => (color?.rgb ? color.rgb.toLowerCase() : `#${(color?.rgbFloat ?? [0, 0, 0]).map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`))(answer.foreground)
   }
   await kit.getByTestId('photo-foreground').fill('#aa0000')
@@ -1392,7 +1393,7 @@ try {
   const storedForeground = () => page.evaluate(() => JSON.parse(document.getElementById('kit').contentWindow.localStorage.getItem('kit:kit.photo:colors') ?? 'null')?.foreground)
   await kit.getByTestId('photo-foreground').fill('#00bb00')
   await until(async () => (await storedForeground()) === '#00bb00', 40)
-  await pageB.evaluate(() => window.devHost.connection().ai.run([{ command: 'layer.new.layer', params: {} }], false))
+  await pageB.evaluate(() => window.devHost.connection().ai.run([{ command: 'layer.new.layer', params: {} }], false, { origin: 'system' }))
   const heldBack = (await kitB.getByTestId('photo-foreground').inputValue()) === '#aa0000'
   await page.waitForTimeout(2500)
   await frameB.evaluate(() => {

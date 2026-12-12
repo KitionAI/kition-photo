@@ -29,7 +29,7 @@ const until = async (check, message) => {
 /** The layers of the image (every field, children included), or (`draft`) of the agent's draft, as JSON text. */
 const names = async (draft = false) => {
   if (draft) return JSON.stringify(await run('file.inspect', {}, { draft: true }))
-  const details = (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+  const details = (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
   return JSON.stringify(details.layers)
 }
 /** How many groups the image holds, at any depth (a group made while a group is active goes into it). */
@@ -58,8 +58,8 @@ try {
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await page.waitForTimeout(1000)
 
-  // The agent drafts a layer; the image does not show it.
-  await run('layer.new.layer', { name: 'From the draft' }, { draft: true })
+  // The agent drafts a layer (its create is layer.add); the image does not show it.
+  await run('layer.add', { kind: 'raster', name: 'From the draft' }, { draft: true })
   assert.ok((await names(true)).includes('From the draft'), 'the draft holds the agent\'s layer')
   assert.ok(!(await names()).includes('From the draft'), 'the image does not, yet')
   // The person makes a group meanwhile.

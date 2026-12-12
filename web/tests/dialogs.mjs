@@ -33,7 +33,7 @@ const until = async (check, tries = 60) => {
   }
   return false
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const shot = async (name) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png` })
@@ -255,7 +255,7 @@ try {
   const setTo30 = await until(async () => findLayer((await details()).layers, adjustment)?.adjustmentParams?.inBlack === 30, 40)
   await shot('properties-levels')
   step('a Levels adjustment layer is edited in Properties with the Levels editor', editorShown && setTo30, JSON.stringify({ editorShown, setTo30 }))
-  await page.evaluate((id) => window.devHost.connection().ai.run([{ command: 'layer.delete', params: { layer: id } }], false), adjustment)
+  await page.evaluate((id) => window.devHost.connection().ai.run([{ command: 'layer.delete', params: { layer: id } }], false, { origin: 'system' }), adjustment)
   await kit.getByTestId('photo-dock-area-tab-layers').click()
   await kit.getByTestId(`photo-layer-${painted.id}`).click()
   const levelsFrom2 = await history()

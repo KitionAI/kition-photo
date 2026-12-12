@@ -38,7 +38,7 @@ const until = async (check, tries = 100) => {
 const kit = page.frameLocator('#kit')
 const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
 const inspect = async () => {
-  const answer = await page.evaluate(async () => window.devHost.connection().ai.inspect())
+  const answer = await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   return answer.details ?? answer
 }
 const threads = async () => (await ai([{ command: 'comment.list', params: {} }])).completed[0].result.threads
@@ -53,7 +53,9 @@ const screen = async (x, y) => {
 const near = (a, b, by = 3) => Math.abs(a - b) <= by
 /** Where a thread's pin points (its bottom-left corner), in page pixels; null without a pin. */
 const pinAt = async (thread) => {
-  const pin = kit.getByTestId(`photo-comment-marker-${thread}`)
+  // comment.list names a thread `thread:<id>`; its pin's test id carries the bare id.
+  if (!thread.startsWith('thread:')) throw new Error(`Expected a thread id, received ${thread}`)
+  const pin = kit.getByTestId(`photo-comment-marker-${thread.slice('thread:'.length)}`)
   if ((await pin.count()) === 0) return null
   const box = await pin.boundingBox()
   return box ? { x: box.x, y: box.y + box.height } : null

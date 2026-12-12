@@ -8,7 +8,7 @@ const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 const which = process.argv[2] ?? 'chromium'
 const e = await openEditor(which)
 const { page, kit, step, until, details, query, choose, drag, click, workspace, settle, tool } = e
-const agent = async (command, params) => (await page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])).completed?.[0]?.result
+const agent = async (command, params) => (await page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false, { origin: 'system' }), [command, params])).completed?.[0]?.result
 const colour = async (x, y, sampleLayer = 'all') => (await query('file.sampleColor', { x, y, size: 'point', sampleLayer })) ?? [0, 0, 0, 0]
 const steps = async () => (await details()).history.length
 try {

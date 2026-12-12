@@ -49,10 +49,10 @@ try {
   const editor = kit.getByTestId('photo-type-editor')
   const input = kit.getByTestId('photo-type-input')
   const field = kit.getByTestId('photo-text-field')
-  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   const details = async () => (await inspect()).details
   const history = async () => (await details()).historyIndex
-  const engine = (command, params = {}) => page.evaluate(async ([command, params]) => (await window.devHost.connection().ai.run([{ command, params }], false)).completed[0].result, [command, params])
+  const engine = (command, params = {}) => page.evaluate(async ([command, params]) => (await window.devHost.connection().ai.run([{ command, params }], false, { origin: 'system' })).completed[0].result, [command, params])
   const info = (layer) => engine('text.info', { layer })
   const view = async () => {
     const [zoom, x, y] = (await workspace.getAttribute('data-view')).split(' ').map(Number)

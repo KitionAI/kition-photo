@@ -5,6 +5,40 @@ agent adds layers of every kind with their content and look in one call, changes
 applies filters and adjustments to an area, transforms and restacks them, sets type, changes the
 canvas, checks the image and exports a flat PNG, JPEG, TIFF or WebP.
 
+## Make a poster or video cover
+
+1. Create an editable image from a workspace photo with
+   `photo_create {"path":"Cover.psd","source":"landscape.png","size":{"width":1920,"height":1080}}`.
+2. Give `photo_run` the path, the returned revision as `basis`, `"save":true` and these steps.
+
+```json
+[
+  {"command":"image.reframe","params":{"aspect":"16:9","layout":"fullBleed"}},
+  {"command":"image.applyLook","params":{"style":"cinematic","amount":0.8}},
+  {"command":"text.posterLayout","params":{"title":"The Crossing","subtitle":"A summer film"}}
+]
+```
+
+[`image.reframe`](/kits/photo/commands/image.reframe/) can choose the layout automatically.
+Use `band` to leave a strip for type, `fullBleed` to fill the frame or `minimal` for small type near
+an edge. [`image.applyLook`](/kits/photo/commands/image.applyLook/) adds editable layers.
+Its styles include `cinematic`, `golden-hour`, `japanese-film`, `night-neon` and `mono`.
+
+Revise [`text.posterLayout`](/kits/photo/commands/text.posterLayout/) using the latest revision.
+Send only the changes to the title, subtitle, tagline, date or design. To enlarge the title use
+`{"command":"text.posterLayout","params":{"emphasis":1.25}}`. To move it to the upper right use
+`{"command":"text.posterLayout","params":{"position":"topRight"}}`.
+Run `photo_check` and review the subject clearance. Use `photo_export` for a PNG or JPEG.
+
+## Split a picture into layers
+
+[`image.splitLayers`](/kits/photo/commands/image.splitLayers/)
+`{id, subjects?: [{name?, frame, include?, exclude?}], names?}` replaces the picture's layer by a
+group: a hidden Original, sky, background and foreground masks over one completed plate, one
+masked layer per subject. It answers each layer's id, role and area.
+
+<!-- extended-guide -->
+
 <!-- agent-start -->
 ## Start here
 
@@ -123,18 +157,6 @@ Make a `.kphoto` only when the person asks for Kition's own format.
 
 ## Recipes
 
-- **Poster, video cover or thumbnail from a photo.** `photo_create` with the workspace picture as
-  `source` at the size wanted (1920 × 1080 for a 16:9 cover). Then, in one saved `photo_run`:
-  [`image.reframe`](/kits/photo/commands/image.reframe/) `{aspect?, layout?}` frames it
-  (`band`, `fullBleed`, `minimal`; it answers the subjects' areas), [`image.applyLook`](/kits/photo/commands/image.applyLook/)
-  `{style, amount}` grades it with editable layers (`cinematic`, `golden-hour`, `japanese-film`,
-  `night-neon`, `mono`), and [`text.posterLayout`](/kits/photo/commands/text.posterLayout/)
-  `{title, subtitle?, tagline?, date?, emphasis?, position?}` sets editable type. Revise by
-  calling `text.posterLayout` again with only what changes.
-- **Split a picture into layers.** [`image.splitLayers`](/kits/photo/commands/image.splitLayers/)
-  `{id, subjects?: [{name?, frame, include?, exclude?}], names?}` replaces the picture's layer by a
-  group: a hidden Original, sky, background and foreground masks over one completed plate, one
-  masked layer per subject. It answers each layer's id, role and area.
 - [`layer.removeBackground`](/kits/photo/commands/layer.removeBackground/) `{id}` masks out a
   layer's background.
 

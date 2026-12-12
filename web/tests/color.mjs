@@ -45,9 +45,9 @@ try {
   const count = (testId) => kit.getByTestId(testId).count()
   const surface = kit.getByTestId('kit-canvas-surface')
   const workspace = kit.getByTestId('photo-workspace')
-  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   const details = async () => (await inspect()).details
-  const agent = async (command, params = {}) => (await page.evaluate(async ([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])).completed[0]?.result
+  const agent = async (command, params = {}) => (await page.evaluate(async ([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false, { origin: 'system' }), [command, params])).completed[0]?.result
   const hex = (color) => (color?.rgb ? color.rgb.toLowerCase() : `#${(color?.rgbFloat ?? [0, 0, 0]).map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`)
   const engineForeground = async () => hex((await agent('session.inspect')).foreground)
   const sample = async (x, y) => (await agent('file.sampleColor', { x, y, size: 'point', sampleLayer: 'all' })).slice(0, 3).map((value) => Math.round(value * 255))

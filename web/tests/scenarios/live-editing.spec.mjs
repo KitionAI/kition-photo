@@ -40,7 +40,7 @@ async function openPair(page) {
   return { ink, group, label, ids, deliver, remote, kit: page.frameLocator('#kit') }
 }
 
-const run = (page, command, params) => page.evaluate(async ([command, params]) => (await window.devHost.connection().ai.run([{command, params}], false)).completed[0].result, [command, params])
+const run = (page, command, params) => page.evaluate(async ([command, params]) => (await window.devHost.connection().ai.run([{command, params}], false, { origin: 'system' })).completed[0].result, [command, params])
 const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
 const marks = (page, presence, scope) => page.evaluate(([peer, presence, scope]) => window.devHost.setPeers([{ ...peer, selection: [], ...presence }], scope ? [{ scope, holder: { self: false, principalId: peer.principal, name: peer.name, color: peer.color } }] : []), [peer, presence, scope])
 
@@ -66,7 +66,7 @@ test('peer colours, personal presence and refused edits', async ({ page }) => {
   try {
     await kit.getByTestId('photo-layer-' + ink).click()
     await expect.poll(() => page.evaluate(() => window.devHost.presences.at(-1)?.selection)).toContain(ids[ink])
-    const history = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details.history)
+    const history = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.history)
     const before = await version(page), steps = await history()
     const outputs = async () => [(await run(page, 'file.export', { format: 'png' })).data, await page.evaluate(async () => (await window.devHost.connection().ai.preview(64)).png)]
     const clean = await outputs()
@@ -84,7 +84,7 @@ test('peer colours, personal presence and refused edits', async ({ page }) => {
     for (const [held, cmd, layer] of [[ink, 'layer.setProps', ink], [ink, 'layer.groupLayers', ink], [ink, 'arrange.bringForward', ink], [ink, 'layer.delete', ink], [ink, 'layer.delete', group], [group, 'layer.setProps', ink]]) {
       await marks(page, {}, 'layer:' + ids[held])
       const error = await page.evaluate(async ([command, layer]) => {
-        try { await window.devHost.connection().ai.run([{ command, params: command === 'layer.setProps' ? { layer, opacity: 0.4 } : { layer } }], false) }
+        try { await window.devHost.connection().ai.run([{ command, params: command === 'layer.setProps' ? { layer, opacity: 0.4 } : { layer } }], false, { origin: 'system' }) }
         catch (error) { return error.data }
       }, [cmd, layer])
       expect(error).toMatchObject({ reason: 'held', holder: { name: peer.name, color: peer.color } })
@@ -129,7 +129,7 @@ test('a remote change during a stroke and an IME composition keeps the edit', as
     await deliver('layer.delete', { layer: label })
     await expect(edit).toHaveCount(0)
     await expect(kit.getByTestId('photo-layer-' + label)).toHaveCount(0)
-    expect((await page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)).activeLayer).not.toBe(label)
+    expect((await page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)).activeLayer).not.toBe(label)
   } finally { remote.free() }
 })
 
@@ -167,7 +167,7 @@ test('typing in a type layer takes no lease while its properties stay leased', a
   try {
     const info = async () => (await run(page, 'text.info', { layer: label })).text
     const refused = (command, params) => page.evaluate(async ([command, params]) => {
-      try { await window.devHost.connection().ai.run([{ command, params }], false); return null }
+      try { await window.devHost.connection().ai.run([{ command, params }], false, { origin: 'system' }); return null }
       catch (error) { return error.data }
     }, [command, params])
     // Ada holds the layer (she is moving its frame).

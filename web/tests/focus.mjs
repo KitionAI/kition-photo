@@ -15,7 +15,7 @@ const app = kit.locator('.kui-app')
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 // The active tool, as the options bar names it.
 const tool = () => kit.getByTestId('photo-options-tool').getAttribute('data-tool')
 const until = async (name, check) => {

@@ -38,7 +38,7 @@ const until = async (check, tries = 80) => {
   }
   return false
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const shot = async (name) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png` })

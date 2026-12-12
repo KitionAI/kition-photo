@@ -15,8 +15,8 @@ const kit = page.frameLocator('#kit')
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
-const runAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
+const runAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false, { origin: 'system' }), [command, params])
 const layerOf = async (id) => (await details()).layers.find((layer) => layer.id === id)
 const until = async (name, check) => {
   for (let attempt = 0; attempt < 60; attempt += 1) {

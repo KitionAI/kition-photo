@@ -46,9 +46,9 @@ try {
   const kit = page.frameLocator('#kit')
   const surface = kit.getByTestId('kit-canvas-surface')
   const workspace = kit.getByTestId('photo-workspace')
-  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   const details = async () => (await inspect()).details
-  const runAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])
+  const runAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false, { origin: 'system' }), [command, params])
   const layerNamed = async (name) => (await details()).layers.find((layer) => layer.name === name)
   const layerById = async (id) => (await details()).layers.find((layer) => layer.id === id)
   const tool = () => kit.getByTestId('photo-options-tool').getAttribute('data-tool')
@@ -398,10 +398,13 @@ try {
     }
     const shapeRefused = !(await distortRow())
     const historyBeforePixels = await history()
-    // A pixel layer of its own, away from the ellipse (taken back below).
-    const made = await runAgent('shape.add', { kind: 'rectangle', frame: { x: 300, y: 200, width: 300, height: 200 }, fill: { rgb: '#2a9d8f' } })
-    const pixelsId = made.completed[0].result.layer
-    await runAgent('layer.rasterize.shape', { layer: pixelsId })
+    // A pixel layer of its own, away from the ellipse (taken back below), made by an agent in its
+    // own commands (a new layer, a filled frame), which are not the person's history.
+    const asAgent = (command, params) => page.evaluate(([name, values]) => window.devHost.connection().ai.run([{ command: name, params: values }], false), [command, params])
+    const made = await asAgent('layer.add', { kind: 'raster', name: 'Pixels' })
+    const typedPixels = made.completed[0].result.id
+    const pixelsId = Number(typedPixels.slice('layer:'.length))
+    await asAgent('edit.fill', { id: typedPixels, region: { frame: { x: 300, y: 200, width: 300, height: 200 } }, fill: { color: { rgb: '#2a9d8f' } } })
     await until(async () => (await layerById(pixelsId))?.kind === 'raster', 40)
     await selectLayer(pixelsId)
     const pb = xywh((await layerById(pixelsId)).area)
@@ -421,7 +424,7 @@ try {
     await kit.getByTestId('photo-cmd-edit.undo').click()
     await until(async () => (await history()) === distortHistory, 40)
     const undone = JSON.stringify(xywh((await layerById(pixelsId)).area)) === JSON.stringify(pb)
-    await runAgent('layer.delete', { layer: pixelsId })
+    await asAgent('edit.delete', { ids: [typedPixels] })
     await until(async () => (await layerById(pixelsId)) == null, 40)
     await selectLayer(ellipse.id)
     step('Undo takes the distortion back; the transform modes leave the ellipse and the history as before', undone && JSON.stringify(xywh((await layerById(ellipse.id)).area)) === JSON.stringify(halved) && (await history()) === historyBeforePixels, `undone ${undone}, history ${(await history()) - historyBeforePixels}, ellipse ${JSON.stringify(xywh((await layerById(ellipse.id)).area))} vs ${JSON.stringify(halved)}`)

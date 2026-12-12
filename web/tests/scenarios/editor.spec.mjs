@@ -32,9 +32,9 @@ async function shortcut(page, keys) {
 
 function makeEditor(page) {
   const kit = page.frameLocator('#kit')
-  const state = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)
+  const state = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)
   const run = async (command, params = {}) => {
-    const answer = await page.evaluate(([command, params]) => window.devHost.connection().ai.run([{ command, params }], false), [command, params])
+    const answer = await page.evaluate(([command, params]) => window.devHost.connection().ai.run([{ command, params }], false, { origin: 'system' }), [command, params])
     expect(answer.completed, JSON.stringify(answer)).toHaveLength(1)
     return answer.completed[0].result
   }
@@ -126,7 +126,7 @@ function makeEditor(page) {
     const version = await page.evaluate((name) => window.devHost.files.get(name).version, name)
     await kit.getByTestId('photo-save').click()
     await expect.poll(() => page.evaluate((name) => window.devHost.files.get(name).version, name)).toBeGreaterThan(version)
-    await expect.poll(() => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+    await expect.poll(() => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
     return Buffer.from(await page.evaluate((name) => [...new Uint8Array(window.devHost.files.get(name).bytes)], name))
   }
   const reopen = async (name = 'Scenario.psd', savedBytes) => {
@@ -1103,7 +1103,7 @@ for (const cancel of ['Escape', 'toolbar']) {
       await expect(field).toHaveCount(0)
     } finally { await e.page.evaluate(() => window.cancelSaveGate.release()) }
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 2)
-    await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+    await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
     const checkStored = async (expected) => {
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
@@ -1119,7 +1119,7 @@ for (const cancel of ['Escape', 'toolbar']) {
     await field.press(await shortcut(e.page, 'ControlOrMeta+s'))
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 3)
     await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
-    await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+    await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
     const bytes = await checkStored(['Keep this title', 'Save after cancellation'])
     await e.undo()
     await expect.poll(async () => (await e.state()).layers.filter((item) => item.kind === 'text').length).toBe(1)
@@ -1195,7 +1195,7 @@ for (const history of ['undo', 'redo']) {
       const first = sdk.PhotoDocument.open('Scenario.psd', Buffer.from(await e.page.evaluate(() => window.historyHostGate.first)))
       try { expect(engineInspect(first).layers.filter((item) => item.kind === 'text')).toHaveLength(history === 'undo' ? 1 : 0) } finally { first.free() }
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version), { message: 'Save must include history already requested, even before its revision arrives' }).toBe(version + 2)
-      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
@@ -1245,7 +1245,7 @@ for (const tool of ['Type', 'VerticalType']) {
           const file = window.devHost.files.get('Scenario.psd')
           return { version: file.version, bytes: [...new Uint8Array(file.bytes)] }
         })).toEqual(original)
-        expect(await e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(true)
+        expect(await e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(true)
         const texts = (await e.state()).layers.filter((item) => item.kind === 'text')
         expect(texts).toHaveLength(1)
         expect(await e.run('text.info', { layer: texts[0].id })).toMatchObject({ text: 'Keep after write failure', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical' })
@@ -1320,14 +1320,14 @@ for (const next of ['draft save', 'committed save', 'committed without save']) {
     } finally { first.free() }
     if (next === 'committed without save') {
       await expect(e.kit.getByTestId('photo-save')).toBeEnabled()
-      expect(await e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(true)
+      expect(await e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(true)
       expect(await e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version)).toBe(version + 1)
       await e.kit.getByTestId('photo-save').click()
     }
     await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version), { message: 'A save requested for newer edits must run after the first write' }).toBe(version + 2)
     await expect(field).toHaveCount(0)
     await expect(e.kit.getByTestId('photo-save')).toHaveCount(0)
-    await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+    await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
     const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
     const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
     try {
@@ -1370,7 +1370,7 @@ for (const tool of ['Type', 'VerticalType']) {
       } finally { saved.free() }
       await expect(field).toHaveCount(0)
       await expect(save).toHaveCount(0)
-      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await e.menu('edit.undo')
       await expect.poll(async () => (await texts()).length).toBe(0)
@@ -1608,7 +1608,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect.poll(async () => (await texts()).length).toBe(1)
       const content = { text: 'Preserve this text recovered', transform: [1, 0, 0, 1, 24, 50], orientation: tool === 'Type' ? 'horizontal' : 'vertical', runs: [{ style: { fontSize: 30 } }] }
       expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject(content)
-      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
       const bytes = Buffer.from(await e.page.evaluate(() => [...new Uint8Array(window.devHost.files.get('Scenario.psd').bytes)]))
       const saved = sdk.PhotoDocument.open('Scenario.psd', bytes)
       try {
@@ -1641,7 +1641,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await e.page.keyboard.press(await shortcut(e.page, 'ControlOrMeta+s'))
       await expect.poll(() => e.page.evaluate(() => window.devHost.files.get('Scenario.psd').version), { message: 'The save shortcut must write the file while a text draft is focused' }).toBe(version + 1)
       await expect(field).toHaveCount(0)
-      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect()).dirty)).toBe(false)
+      await expect.poll(() => e.page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
       const expected = text.trim() ? 1 : 0
       const texts = async () => (await e.state()).layers.filter((item) => item.kind === 'text')
       await expect.poll(async () => (await texts()).length).toBe(expected)
@@ -2010,7 +2010,7 @@ for (const tool of ['PolygonLasso', 'MagneticLasso', 'Pen']) {
       if (tool === 'Pen') {
         const path = () => e.page.evaluate(async () => {
           try {
-            return (await window.devHost.connection().ai.run([{ command: 'path.info', params: { name: 'work' } }], false)).completed[0]?.result?.path
+            return (await window.devHost.connection().ai.run([{ command: 'path.info', params: { name: 'work' } }], false, { origin: 'system' })).completed[0]?.result?.path
           } catch (error) {
             if (error.message.includes('no work path')) return undefined
             throw error
