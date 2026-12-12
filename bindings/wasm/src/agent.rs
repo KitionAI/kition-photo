@@ -104,8 +104,7 @@ pub const AGENT_SHARED: &[&str] = &[
 /// the person, and a parameter `agent.editorOnly` keeps ([`refuse_closed`]). An allow-list: any
 /// other id is refused before its parameters are read.
 pub fn refuse_outside(command: &str, params: &Value) -> Result<(), String> {
-    let offered = agent_cmds::COMMANDS.contains(&command) || KEPT_EDITOR.contains(&command) || AGENT_SHARED.contains(&command);
-    if !offered {
+    if !allowed(command) {
         if closed_text(command).is_some() {
             return refuse_closed(command, params);
         }
@@ -144,6 +143,11 @@ pub fn offered() -> Vec<&'static str> {
     all.extend(AGENT_SHARED.iter().filter(|id| !matches!(**id, "file.inspect" | "file.export" | "file.render")));
     all.sort_unstable();
     all
+}
+
+/// Whether `command` is one an agent may call at all ([`refuse_outside`]'s allow-list).
+pub fn allowed(command: &str) -> bool {
+    agent_cmds::COMMANDS.contains(&command) || KEPT_EDITOR.contains(&command) || AGENT_SHARED.contains(&command)
 }
 
 /// Whether `params` are a call in the agent's form of kept editor command `command`: they hold a
@@ -649,8 +653,10 @@ fn look_props(schema: &mut Map<String, Value>) {
 
 const FRAME_DESCRIPTION: &str = "A box {\"x\", \"y\", \"width\", \"height\"} in image pixels.";
 
-/// Sets the schemas and descriptions an agent reads for the commands it is offered.
-pub fn declare(commands: &mut [KitCommand]) {
+/// Sets the schemas and descriptions an agent reads for the commands it is offered; `agent`: the
+/// list is the agent's (the headless kit's, or `agent_commands` through the person's editor), so
+/// the comment commands are in the agent's form too.
+pub fn declare(commands: &mut [KitCommand], agent: bool) {
     for command in commands.iter_mut() {
         let id = command.id.clone();
         if agent_cmds::COMMANDS.contains(&id.as_str()) {
@@ -661,7 +667,7 @@ pub fn declare(commands: &mut [KitCommand]) {
             command.targets = None;
         } else if KEPT_EDITOR.contains(&id.as_str()) {
             kept_editor(command);
-        } else if AGENT_COMMENTS.contains(&id.as_str()) && serves_agents() {
+        } else if AGENT_COMMENTS.contains(&id.as_str()) && agent {
             agent_comment(command);
         }
     }

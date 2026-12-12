@@ -56,6 +56,18 @@ test('a part of the document state is its own scope', () => {
   assert.deepEqual(scopesFor(three, 'layer.newLayerBasedSlice', {}, null), ['layer:L2', 'state:image:slices'])
 })
 
+test("an agent's step names layers and threads by typed ids: its leases are the same layers' and threads'", () => {
+  const grouped = scene([layer(1, 'L1'), layer(2, 'G', 'image', { group: true }), layer(3, 'L3', 'G')], 1)
+  assert.deepEqual(scopesFor(three, 'layer.set', { ids: ['layer:3'], opacity: 0.5 }, null), ['layer:L3'])
+  assert.deepEqual(scopesFor(three, 'layer.setStyle', { id: 'layer:1', effects: [] }, null), ['layer:L1'])
+  assert.deepEqual(scopesFor(grouped, 'layer.add', { kind: 'raster', parent: 'layer:2' }, null), ['order:G:layers'])
+  assert.deepEqual(scopesFor(grouped, 'layer.add', { kind: 'raster', before: 'layer:3' }, null), ['order:G:layers'])
+  assert.deepEqual(scopesFor(grouped, 'layer.add', { kind: 'raster' }, null), ['order:image:layers'])
+  assert.deepEqual(scopesFor(grouped, 'layer.move', { ids: ['layer:1'], parent: 'layer:2' }, null), ['layer:L1', 'order:image:layers', 'order:G:layers'])
+  assert.deepEqual(scopesFor(three, 'comment.reply', { id: 'thread:T1', body: 'Seen' }, null), ['thread:T1'])
+  assert.deepEqual(scopesFor(three, 'comment.resolve', { id: 'thread:T1' }, null), ['thread:T1'])
+})
+
 test('a new layer takes only its container\'s order, a deleted one itself and that order (L5)', () => {
   assert.deepEqual(scopesFor(three, 'layer.new.layer', {}, null), ['order:image:layers'])
   assert.deepEqual(scopesFor(three, 'layer.delete', {}, null), ['order:image:layers', 'layer:L2'])

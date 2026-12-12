@@ -76,7 +76,10 @@ const INSERTS = /^(text\.add|layer\.new(?!\.(groupFromLayers|artboardFromGroup|a
  */
 export function scopesFor(scene: PhotoScene, command: string, p: Params, info: ScopeInfo, agent?: ScopeAgent): string[] | null {
   const saved = agent?.state.state ? JSON.parse(agent.state.state) : null
-  const supplied = [p.layer, p.layers, p.addTo, p.from, p.to, agent?.set?.on, agent?.set?.part?.layer].flat(2).filter(v => v != null)
+  // An agent's step names layers by their typed ids (`layer:<n>`, the number the editor's
+  // commands take) in `ids` or `id`, and where a new or moved layer goes in `parent`/`before`.
+  const typedId = typeof p.id === 'string' && LAYER_ID.test(p.id) ? p.id : null
+  const supplied = [p.layer, p.layers, p.addTo, p.from, p.to, p.ids, typedId, agent?.set?.on, agent?.set?.part?.layer].flat(2).filter(v => v != null).map(sceneLocal)
   const active = saved?.active ?? scene.active
   const selected = saved?.selection ?? scene.selected
   const ids = supplied.length ? supplied : selected.length ? selected : [active]
@@ -92,7 +95,12 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
   if (onlyText || p.target === 'quickMask' || APPLICATION.test(command)) return []
   // A thread's commands hold the thread (taken with the comment permission), never the image; a
   // new thread is new: no lease.
-  if (command.startsWith('comment.')) return THREAD_COMMANDS.has(command) && typeof p.id === 'string' ? [thread(p.id)] : []
+  // An agent names a thread `thread:<id>`; a comment it edits (`comment:<id>`) names no thread
+  // the scene knows, so that edit takes none.
+  if (command.startsWith('comment.')) {
+    if (!THREAD_COMMANDS.has(command) || typeof p.id !== 'string' || p.id.startsWith('comment:')) return []
+    return [thread(p.id.startsWith('thread:') ? p.id.slice('thread:'.length) : p.id)]
+  }
   if (command.startsWith('timeline.') || ['layerComp.apply', 'layerComp.previous', 'layerComp.next', 'layerComp.restoreLastDocumentState', 'channel.merge', 'channel.split'].includes(command)) return ['*']
   if (/^(image\.(?!adjustments\.)|canvas\.|file\.(?!place|import\.videoFramesToLayers)|action\.|history\.|edit\.(undo|redo|assignProfile|convertToProfile)$)/.test(command)) return ['*']
 
@@ -123,6 +131,17 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
   if (frameOrder) return nonEmpty(layers.flatMap(l => [order(l.id, 'frames'), ...l.frames.map(surface)]))
 
   const acted = layers.length ? layers : primary ? [primary] : []
+  // An agent's new layer goes into `parent`, or beside `before`, or to the top of the image: that
+  // container's order. An agent's move takes the layers moved, the orders they leave and the one
+  // they enter.
+  if (command === 'layer.add' || command === 'layer.move') {
+    const named = (v: unknown) => scene.layers.find(l => l.local === sceneLocal(v))
+    const into = p.parent != null ? named(p.parent)?.id : p.before != null ? named(p.before)?.parent : scene.root
+    if (into == null) return null
+    const dest = order(into, 'layers')
+    if (command === 'layer.add') return withPart([dest])
+    return nonEmpty([...new Set([...layers.flatMap(l => [layerScope(l.id), order(l.parent, 'layers')]), dest])])
+  }
   // A new layer goes into the active layer's container (into the active group itself): it takes
   // only that container's order, so people painting its other layers go on (L5).
   if (INSERTS.test(command) && p.addTo == null) {
@@ -175,6 +194,14 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
     if (command.startsWith('layer.videoLayers.')) return [layerScope(l.id), ...l.frames.map(surface)]
     return l.group ? members(scene, l) : [layerScope(l.id)]
   })))
+}
+
+/** A layer's typed id as an agent writes it. */
+const LAYER_ID = /^layer:\d+$/
+
+/** The scene's number of a layer an agent names by its typed id; any other value as it is. */
+function sceneLocal(v: unknown): unknown {
+  return typeof v === 'string' && LAYER_ID.test(v) ? Number(v.slice('layer:'.length)) : v
 }
 
 function nonEmpty(scopes: string[]): string[] | null {

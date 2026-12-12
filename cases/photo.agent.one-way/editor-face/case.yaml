@@ -1,0 +1,17 @@
+format: 1
+id: photo.agent.one-way/editor-face
+feature: photo.agent.one-way
+intent: >-
+  An agent working through the person's open editor meets the face the headless kit serves: its read (agentInspect) and its offered commands (agentCommands) are the agent's, a step with an agent origin runs in the agent's form and is refused a person's command, and a premise read names layers by their typed ids; the person's own reads and commands stay the editor's.
+layer: gate
+source:
+  kind: synthetic
+  from: "kition-sdk 8dfc553 (SDK round 6, 2026-12-11)"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: editor_agent_face }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-12"

@@ -139,6 +139,53 @@ impl PhotoDocument {
 }
 
 impl PhotoDocument {
+    /// Every command as the person's editor lists it, or (`agent`) with the agent's forms of the
+    /// commands an agent is offered.
+    fn listed(&self, agent: bool) -> Vec<KitCommand> {
+        let mut commands: Vec<KitCommand> = command_specs()
+            .iter()
+            .filter(|spec| self.admitted(spec.id))
+            .map(|spec| {
+                KitCommand {
+                    id: spec.id.to_owned(),
+                    title: spec.label.to_owned(),
+                    menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
+                    shortcut: spec.shortcut.map(str::to_owned),
+                    params: Some(spec.params.to_owned()),
+                    mutates: mutates::changes_document(spec),
+                    enabled: self.session.is_enabled(spec.id),
+                    ..Default::default()
+                }
+                .with_kit_schema()
+            })
+            .collect();
+        // The agent's `<prefix>_export` (kit.json `agent.export`): the bytes in the answer, so no
+        // path reaches the engine and it runs headless.
+        commands.push(KitCommand {
+            id: EXPORT.to_owned(),
+            title: "Export…".to_owned(),
+            menu: Some(vec!["File".to_owned()]),
+            params: Some(
+                r##"{"format": "png|jpg|tiff|webp", "path": str? (absent: the bytes in the answer), "ids": [layer id]? (one layer alone, trimmed to its pixels), "scale": number? (1 is the image's size), "width": px?, "height": px? (one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|colour object? (jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
+                    .to_owned(),
+            ),
+            schema: serde_json::from_str(EXPORT_SCHEMA).ok(),
+            mutates: false,
+            enabled: self.state().is_ok(),
+            ..Default::default()
+        });
+        commands.extend(render::commands(self.state().is_ok()));
+        comments::declare(&mut commands);
+        described::fill(&mut commands);
+        agent::declare(&mut commands, agent);
+        kition_kit::files::declare(&mut commands, files::FILES);
+        params::declare(&mut commands);
+        acts::declare(&mut commands);
+        names::declare(&mut commands);
+        agent::finish(&mut commands);
+        commands
+    }
+
     /// The image as a `.kphoto` package: the file a save writes, with the bytes of every asset its
     /// content names (`assets/<sha256>`), for a process that has no host to keep them (a test's
     /// input, a sample). Nothing is marked saved.
@@ -150,10 +197,12 @@ impl PhotoDocument {
     /// commands (export, the agent's preview and measurements), and an agent's command with what
     /// its call gave of the state it reads, for that call only ([`context`]).
     pub(crate) fn run(&mut self, command: &str, params: Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
-        // A process that serves agents (the headless kit) runs for an agent only the agent's set
-        // (an allow-list, [`agent::refuse_outside`]), however the call reaches it.
-        let served_agent =
-            agent::serves_agents() && (self.is_agent() || origin.is_some_and(|origin| origin.kind == kition_kit::kdm::OriginKind::Agent));
+        // An agent runs only the agent's set (an allow-list, [`agent::refuse_outside`]), in the
+        // agent's form: in a process that serves agents (the headless kit) however the call
+        // reaches it, and through the person's editor when the call says it is an agent's (a step
+        // with an agent origin, on the document or on the agent's draft: kition-sdk 8dfc553).
+        let for_agent = origin.is_some_and(|origin| origin.kind == kition_kit::kdm::OriginKind::Agent);
+        let served_agent = for_agent || (agent::serves_agents() && self.is_agent());
         if served_agent {
             agent::refuse_outside(command, &params)?;
             // Threads and comments by their typed ids, layers in an anchor too ([`agent::comment_call`]).
@@ -710,54 +759,45 @@ impl KitDocument for PhotoDocument {
     /// The document as JSON: size, mode, depth, layers, history, selection.
     fn inspect(&self) -> Result<Value, String> {
         if agent::serves_agents() {
-            return Ok(agent::inspect(self.state()?));
+            return self.agent_inspect();
         }
         Ok(kition_photo_engine::inspect::document(self.state()?))
     }
 
+    /// The image as an agent reads it, in the headless kit and through the person's editor alike
+    /// ([`agent::inspect`]): layers by their typed ids, every value in the form the commands write it.
+    fn agent_inspect(&self) -> Result<Value, String> {
+        Ok(agent::inspect(self.state()?))
+    }
+
     fn commands(&self) -> Vec<KitCommand> {
-        let mut commands: Vec<KitCommand> = command_specs()
-            .iter()
-            .filter(|spec| self.admitted(spec.id))
-            .map(|spec| {
-                KitCommand {
-                    id: spec.id.to_owned(),
-                    title: spec.label.to_owned(),
-                    menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
-                    shortcut: spec.shortcut.map(str::to_owned),
-                    params: Some(spec.params.to_owned()),
-                    mutates: mutates::changes_document(spec),
-                    enabled: self.session.is_enabled(spec.id),
-                    ..Default::default()
-                }
-                .with_kit_schema()
-            })
-            .collect();
-        // The agent's `<prefix>_export` (kit.json `agent.export`): the bytes in the answer, so no
-        // path reaches the engine and it runs headless.
-        commands.push(KitCommand {
-            id: EXPORT.to_owned(),
-            title: "Export…".to_owned(),
-            menu: Some(vec!["File".to_owned()]),
-            params: Some(
-                r##"{"format": "png|jpg|tiff|webp", "path": str? (absent: the bytes in the answer), "ids": [layer id]? (one layer alone, trimmed to its pixels), "scale": number? (1 is the image's size), "width": px?, "height": px? (one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|colour object? (jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
-                    .to_owned(),
-            ),
-            schema: serde_json::from_str(EXPORT_SCHEMA).ok(),
-            mutates: false,
-            enabled: self.state().is_ok(),
-            ..Default::default()
-        });
-        commands.extend(render::commands(self.state().is_ok()));
-        comments::declare(&mut commands);
-        described::fill(&mut commands);
-        agent::declare(&mut commands);
-        kition_kit::files::declare(&mut commands, files::FILES);
-        params::declare(&mut commands);
-        acts::declare(&mut commands);
-        names::declare(&mut commands);
-        agent::finish(&mut commands);
+        self.listed(agent::serves_agents())
+    }
+
+    /// The commands an agent is offered, in the headless kit and through the person's editor
+    /// alike: the agent's set ([`agent::allowed`], an allow-list) in the agent's forms.
+    fn agent_commands(&self) -> Vec<KitCommand> {
+        let mut commands = self.listed(true);
+        commands.retain(|command| agent::allowed(&command.id));
         commands
+    }
+
+    /// A premise read (`ai/premise` of the person's editor, the guard of the headless kit) is only
+    /// ever asked for an agent's write: its layers are named by their tool ids wherever the image
+    /// is served.
+    fn under_step(&self, command: &str, params: &Value, _step: &kition_kit::PremiseStep) -> Result<Option<kition_kit::Under>, String> {
+        Ok(self.under_call(command, params)?.map(agent::typed_under))
+    }
+
+    fn covered_step(
+        &self,
+        command: &str,
+        params: &Value,
+        objects: &[kition_kit::CoveredAsk],
+        history: &dyn kition_kit::HistoricalBlobs,
+        _step: &kition_kit::PremiseStep,
+    ) -> Result<Option<kition_kit::CoveredAt>, String> {
+        Ok(self.covered_with_history(command, params, objects, history)?.map(agent::typed_covered))
     }
 
     /// The commands that cannot run now, without building the full list and its schemas: what
