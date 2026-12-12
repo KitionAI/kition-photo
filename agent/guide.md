@@ -9,15 +9,10 @@ canvas, checks the image and exports a flat PNG, JPEG, TIFF or WebP.
 
 1. Create an editable image from a workspace photo with
    `photo_create {"path":"Cover.psd","source":"landscape.png","size":{"width":1920,"height":1080}}`.
-2. Give `photo_run` the path, the returned revision as `basis`, `"save":true` and these steps.
-
-```json
-[
-  {"command":"image.reframe","params":{"aspect":"16:9","layout":"fullBleed"}},
-  {"command":"image.applyLook","params":{"style":"cinematic","amount":0.8}},
-  {"command":"text.posterLayout","params":{"title":"The Crossing","subtitle":"A summer film"}}
-]
-```
+2. Give `photo_run` the path, the returned revision as `basis`, `"save":true` and three steps.
+   Reframe the photo for the cover with `image.reframe` and `{"aspect":"16:9","layout":"auto"}`.
+   Apply a colour grade with `image.applyLook` and `{"style":"cinematic","amount":0.8}`.
+   Add type with `text.posterLayout` and `{"title":"The Crossing","subtitle":"A summer film"}`.
 
 [`image.reframe`](/kits/photo/commands/image.reframe/) can choose the layout automatically.
 Use `band` to leave a strip for type, `fullBleed` to fill the frame or `minimal` for small type near
@@ -60,6 +55,8 @@ A `region` is `"all"`, `{"frame": {x, y, width, height}}`, `{"ellipse": {…}}`,
 …]}`, `{"layer": id}`, `{"subject": {}}`, `{"sky": {}}` or `{"colorRange": {"color", "fuzziness"}}`,
 with `"invert": true` for the rest. Opacity and other ratios are 0..1; a colour is `{"rgb": "#RRGGBB"}`.
 
+Make a card, then use its PNG as the picture for a separate cover.
+
 ```json
 photo_create {"path": "Card.psd", "size": {"width": 800, "height": 600}}
 photo_run {"path": "Card.psd", "steps": [
@@ -72,7 +69,16 @@ photo_run {"path": "Card.psd", "steps": [
   {"command": "layer.add", "params": {"kind": "adjustment", "adjustment": {"kind": "hueSaturation", "saturation": 0.2}, "opacity": 0.8}}
 ]}
 photo_export {"path": "Card.psd", "format": "png", "to": "Card.png"}
+photo_create {"path":"Cover.psd","source":"Card.png","size":{"width":1280,"height":720}}
+photo_run {"path":"Cover.psd","save":true,"steps":[
+  {"command":"image.reframe","params":{"aspect":"16:9","layout":"auto"}},
+  {"command":"image.applyLook","params":{"style":"cinematic","amount":0.8}},
+  {"command":"text.posterLayout","params":{"title":"The Crossing","subtitle":"A summer film"}}
+]}
+photo_export {"path":"Cover.psd","format":"png","to":"Cover.png"}
 ```
+
+<!-- /agent-start -->
 
 ### When something is wrong
 
@@ -84,7 +90,6 @@ photo_export {"path": "Card.psd", "format": "png", "to": "Card.png"}
 | `has no member` | write the adjustment, effect or fill as `photo_inspect` reads it |
 | `not a pixel layer` | `filter.apply` changes a pixel layer; above a text or shape layer add an adjustment layer |
 | `conflict` | others changed the image: `photo_inspect` again and use the new `revision` |
-<!-- /agent-start -->
 
 ## Tools
 
