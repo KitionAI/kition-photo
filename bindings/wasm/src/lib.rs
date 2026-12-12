@@ -846,9 +846,18 @@ impl KitDocument for PhotoDocument {
 
     /// What is wrong with the image (KHP A21): see [`kition_photo_engine::check`].
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        if agent::serves_agents() {
+            return self.agent_check();
+        }
+        self.state().map(|state| kition_photo_engine::check::check_document(&state.doc)).unwrap_or_default()
+    }
+
+    /// What is wrong with the image as an agent reads it, in the headless kit and through the
+    /// person's editor alike: each fix a step an agent runs as it is, naming layers by their typed
+    /// ids ([`agent::agent_fix`]).
+    fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         let found = self.state().map(|state| kition_photo_engine::check::check_document(&state.doc)).unwrap_or_default();
-        // Served to agents, a fix is a step an agent runs as it is ([`agent::agent_fix`]).
-        if agent::serves_agents() { found.into_iter().map(agent::agent_fix).collect() } else { found }
+        found.into_iter().map(agent::agent_fix).collect()
     }
 
     /// `document.text` (KitText 1.0): the visible type layers' words, a part per layer, top
