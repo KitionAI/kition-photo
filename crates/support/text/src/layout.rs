@@ -542,6 +542,8 @@ impl Layouter {
             // fetches it (`served`); it joins the fallback stack once it arrives.
             crate::served::request_for_text(&ptext);
             let fallback: Vec<String> = fonts.fallback_stack().map(str::to_string).collect();
+            // A paragraph with kana is Japanese: its Han takes the Japanese face too.
+            let fallback = if crate::kition_fonts::has_kana(&ptext) { crate::kition_fonts::japanese_first(&fallback) } else { fallback };
             let mut layout: Layout<RunBrush> = {
                 let mut b = self.lcx.ranged_builder(&mut fonts.fcx, &ptext, 1.0, false);
                 // Paragraph-start style as the default (covers the direction mark and empty

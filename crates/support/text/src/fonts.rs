@@ -1,5 +1,5 @@
 //! Font database: bundled fonts (always available, also on the web), the optional kition-fonts
-//! Japanese fonts ([`crate::kition_fonts`], when built with `KITION_FONTS_DIR`), optional system
+//! ([`crate::kition_fonts`], when built with `KITION_FONTS_DIR`), optional system
 //! fonts found by scanning the platform font directories (no fontconfig), user-registered font
 //! data, and PostScript-name lookup for PSD import.
 
@@ -129,8 +129,11 @@ impl FontDb {
             db.register_font_data(bytes.to_vec());
         }
         // The optional kition-fonts (empty unless built with KITION_FONTS_DIR; always empty on
-        // wasm32), before any system font.
-        for f in crate::kition_fonts::KITION_FONTS.iter().filter(|f| f.is_japanese() || matches!(f.family, "Smiley Sans" | "Noto Sans SC")) {
+        // wasm32), before any system font: every family its manifest names, under that name, except
+        // the ones bundled above (Inter, JetBrains Mono), which keep the bundled faces.
+        let bundled: Vec<&str> =
+            crate::kition_fonts::KITION_FONTS.iter().map(|f| f.family).filter(|family| db.fcx.collection.family_id(family).is_some()).collect();
+        for f in crate::kition_fonts::KITION_FONTS.iter().filter(|f| !bundled.contains(&f.family)) {
             db.register_static_font(f.bytes);
         }
         db.refresh_generics();
