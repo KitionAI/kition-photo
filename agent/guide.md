@@ -10,7 +10,7 @@ canvas, checks the image and exports a flat PNG, JPEG, TIFF or WebP.
 1. Create an editable image from a workspace photo with
    `photo_create {"path":"Cover.psd","source":"landscape.png","size":{"width":1920,"height":1080}}`.
 2. Give `photo_run` the path, the returned revision as `basis`, `"save":true` and three steps.
-   Reframe the photo for the cover with `image.reframe` and `{"aspect":"16:9","layout":"auto"}`.
+   Reframe the photo for the cover with `image.reframe` and `{"aspect":"16:9"}`.
    Apply a colour grade with `image.applyLook` and `{"style":"cinematic","amount":0.8}`.
    Add type with `text.posterLayout` and `{"title":"The Crossing","subtitle":"A summer film"}`.
 
@@ -71,7 +71,7 @@ photo_run {"path": "Card.psd", "steps": [
 photo_export {"path": "Card.psd", "format": "png", "to": "Card.png"}
 photo_create {"path":"Cover.psd","source":"Card.png","size":{"width":1280,"height":720}}
 photo_run {"path":"Cover.psd","save":true,"steps":[
-  {"command":"image.reframe","params":{"aspect":"16:9","layout":"auto"}},
+  {"command":"image.reframe","params":{"aspect":"16:9"}},
   {"command":"image.applyLook","params":{"style":"cinematic","amount":0.8}},
   {"command":"text.posterLayout","params":{"title":"The Crossing","subtitle":"A summer film"}}
 ]}
