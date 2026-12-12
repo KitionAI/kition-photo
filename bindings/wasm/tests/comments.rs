@@ -114,21 +114,24 @@ fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
     assert!(error.contains("only its author"), "{error}");
     doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Carol's words" }), &carol).unwrap();
     assert_eq!(bodies(&threads(&mut doc)[0]), ["Carol's words"]);
+    // An agent names the thread by its typed id, as comment.list reads it for an agent.
     let agent = Origin::agent("agent:helper");
-    doc.execute_as("comment.reply", json!({ "id": thread, "body": "Noted" }), &agent).unwrap();
+    doc.execute_as("comment.reply", json!({ "id": format!("thread:{thread}"), "body": "Noted" }), &agent).unwrap();
     assert_eq!(threads(&mut doc)[0]["comments"][1]["author"], "agent:helper");
 }
 
 #[test]
 fn an_agent_acting_for_a_person_writes_as_that_persons_agent() {
     let mut doc = image();
+    // The agent writes in the agent's form: a point is {x, y}, a thread and a comment are named by
+    // their typed ids (`comment.edit`'s `id` is the comment itself).
     let for_local = Origin::new(kition_kit::kdm::OriginKind::Agent, "person:local");
-    let added = doc.execute_as("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "Seen" }), &for_local).unwrap();
-    let thread = added["thread"].as_str().unwrap().to_owned();
-    let first = added["comment"].as_str().unwrap().to_owned();
+    let added = doc.execute_as("comment.add", json!({ "anchor": { "point": { "x": 5, "y": 5 } }, "body": "Seen" }), &for_local).unwrap();
+    let thread = added["id"].as_str().unwrap().strip_prefix("thread:").unwrap().to_owned();
+    let first = threads(&mut doc)[0]["comments"][0]["id"].as_str().unwrap().to_owned();
     assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], "agent:local");
     // The agent changes its own comment; the person it acts for writes as themselves.
-    doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Seen twice" }), &for_local).unwrap();
+    doc.execute_as("comment.edit", json!({ "id": format!("comment:{first}"), "body": "Seen twice" }), &for_local).unwrap();
     doc.execute_as("comment.reply", json!({ "id": thread, "body": "Thanks" }), &Origin::person("person:local")).unwrap();
     let authors: Vec<Value> = threads(&mut doc)[0]["comments"].as_array().unwrap().iter().map(|c| c["author"].clone()).collect();
     assert_eq!(authors, [json!("agent:local"), json!("person:local")]);
