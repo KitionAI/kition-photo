@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Comment navigation resolves the current anchor and cycles through open threads with a surviving location.
 - The manifest declares KHP 202612. The document format is unchanged.
 - Activate a comment with Enter or a double-click to find its pixel at the current zoom.
 

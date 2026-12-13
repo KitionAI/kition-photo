@@ -183,6 +183,7 @@ impl PhotoDocument {
         acts::declare(&mut commands);
         names::declare(&mut commands);
         agent::finish(&mut commands);
+        commands.extend(kition_kit::comments::navigation_commands());
         commands
     }
 
@@ -218,6 +219,10 @@ impl PhotoDocument {
         // An agent's call of one in any form, answered with typed ids.
         if agent::KEPT_EDITOR.contains(&command) && (served_agent || agent::agent_form(command, &params)) {
             return self.run_kept(command, &params, origin);
+        }
+        if kition_kit::comments::NAVIGATION.contains(&command) {
+            let listed = self.run_unchecked("comment.list", json!({}), origin)?;
+            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
         }
         self.run_unchecked(command, params, origin)
     }

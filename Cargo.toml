@@ -35,17 +35,17 @@ kition-photo-engine = { path = "crates/engine/engine" }
 kition-photo-kit = { path = "bindings/wasm" }
 
 # kition-sdk, pinned by commit (one revision for every crate of it)
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "e2f252f75d5cecd1ae20983b45f150ed685ae50f" }
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "e2f252f75d5cecd1ae20983b45f150ed685ae50f" }
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "e2f252f75d5cecd1ae20983b45f150ed685ae50f" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "e2f252f75d5cecd1ae20983b45f150ed685ae50f" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }
 # The Kition document file (`mimetype`, `meta.json`, `content.json`) every kit writes.
-kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "e2f252f75d5cecd1ae20983b45f150ed685ae50f" }
+kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }
 # The shared document model: kdm.Color, the one colour every stored, taken and read colour is.
-kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "e2f252f75d5cecd1ae20983b45f150ed685ae50f" }
+kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "e2f252f75d5cecd1ae20983b45f150ed685ae50f" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "5403822415211e221a4a5c0ebbe5a945dadba693" }
 
 # external
 thiserror = "2"

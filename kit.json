@@ -211,6 +211,9 @@
       ]
     },
     "editorOnly": {
+      "comment.goto": "comment.list (each thread with its id and anchor)",
+      "comment.next": "comment.list (each thread with its id and anchor)",
+      "comment.previous": "comment.list (each thread with its id and anchor)",
       "action.*": "nothing for an agent: the person's editor, tools and libraries",
       "action.get": "photo_inspect (photo_query for stored values): an agent reads the image there",
       "action.list": "photo_inspect (photo_query for stored values): an agent reads the image there",
