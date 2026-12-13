@@ -30,7 +30,7 @@ import {
 } from '@kition/sdk/editor'
 import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
-import { CommentPins } from './CommentPins'
+import { anchorPoint, CommentPins } from './CommentPins'
 import { PhotoAssets, assetBundle, type AssetRef, type AssetStore } from './assets'
 import { copyFormat, copyPath } from './io/copyFormat'
 import { TileArrivals } from './panels/tileArrivals'
@@ -420,6 +420,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       markerVariant: () => 'pin',
+      onActivate: (thread) => {
+        const point = anchorPoint(thread.anchor)
+        const shown = view.get()
+        if (!point || !shown || !(shown.zoom > 0)) return
+        canvas.current?.panTo(point.x - shown.width / (2 * shown.zoom), point.y - shown.height / (2 * shown.zoom))
+      },
       selectionAnchor: () => {
         const image = stateNow.current
         if (!image) return null
