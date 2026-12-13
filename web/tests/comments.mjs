@@ -114,6 +114,7 @@ try {
   step('and stays on it when the view zooms', await until(() => pinOn(thread.id, at.x, at.y)), JSON.stringify({ view: await view(), pin: await pinAt(thread.id), spot: await screen(at.x, at.y) }))
 
   // Zoom in until the note is outside the viewport, then locate it from the panel.
+  const replyZoom = (await view())[0]
   await zoom.fill(String(Math.round(zoomBefore * 800)))
   await zoom.press('Enter')
   step('the zoomed view no longer contains the pin', await until(async () => (await view())[0] > zoomBefore * 5 && !(await pinAt(thread.id))))
@@ -121,6 +122,10 @@ try {
   await panel().locator('[data-thread]').first().press('Enter')
   step('activating the comment reveals its pixel', await until(() => pinOn(thread.id, at.x, at.y)))
   step('locating a comment preserves zoom and layers', (await view())[0] === detailZoom && JSON.stringify((await inspect()).layers) === layers)
+  // Restore the zoom used for the reply, resolve and file reopen checks below.
+  await zoom.fill(String(Math.round(replyZoom * 100)))
+  await zoom.press('Enter')
+  step('the same point stays marked after zooming back', await until(async () => (await view())[0] === replyZoom && await pinOn(thread.id, at.x, at.y)))
 
   // Reply.
   await kit.getByTestId('photo-comments-panel-thread-body').first().click()
