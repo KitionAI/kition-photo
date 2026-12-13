@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-comment-panel-anchor
+feature: photo.review.comments
+intent: >-
+  Activating an image comment brings its point back into view at the current zoom without moving the note or editing any layer.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, run, test:comments] }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+requires: [chromium, webkit]
+since: "2026-12-13"
+timeout_s: 60
