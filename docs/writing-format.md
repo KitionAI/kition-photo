@@ -21,8 +21,7 @@ photo_run { "path": "<file>", "steps": [{ "command": "<command id>", "params": {
 A run is one step in the document's history. `photo_commands` finds commands by words; the
 lists below are the whole catalogue. A parameter marked required must be given; a parameter left out
 takes the engine's default (listed where the engine states one). Commands marked (reads) answer
-without changing the document. Every time and duration is a number of seconds (`1.5`), as the
-parameters marked seconds below say; Kition converts it to the kit's own ticks.
+without changing the document.
 
 ## Value lists
 
@@ -297,7 +296,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File
 
-- `file.properties` (writes): Reads the image's facts (dimensions, resolution, colour mode, bit depth, layers) and its metadata as text (title, author, description, keywords, copyright and more, saved with the file); `set`, an object of the changed metadata, changes them in one step.
+- `file.properties` (reads, writes with `set`): Reads the image's facts (dimensions, resolution, colour mode, bit depth, layers) and its metadata as text (title, author, description, keywords, copyright and more, saved with the file); `set`, an object of the changed metadata, changes them in one step.
   - `set` object, absent: read
 
 ## Examples
