@@ -203,9 +203,10 @@ fn placed_movie_survives_reopen_and_composites_each_frame() {
     assert_eq!(before, doc.execute("timeline.info", json!({})).unwrap());
     assert_eq!(export["mime"], "video/mp4");
     let mut pixels = Vec::new();
-    let report = samples(&bytes(&export), SampleOptions { format: Format::Rgba, ..Default::default() }, &mut pixels).unwrap();
+    let report = samples(bytes(&export), SampleOptions { format: Format::Rgba, ..Default::default() }, &mut pixels).unwrap();
     assert_eq!((report.size, report.frames, report.duration), (Some([64, 32]), 3, 0.125));
-    for (channel, frame) in pixels.chunks_exact(64 * 32 * 4).enumerate() {
+    assert_eq!(pixels.len(), 3 * 64 * 32 * 4);
+    for (channel, frame) in pixels.as_chunks::<{ 64 * 32 * 4 }>().0.iter().enumerate() {
         let pixel = &frame[4 * (16 * 64 + 32)..][..4];
         assert!(pixel[channel] > 180 && pixel[(channel + 1) % 3] < 50, "{pixel:?}");
     }

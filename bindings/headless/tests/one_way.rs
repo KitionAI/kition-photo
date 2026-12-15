@@ -880,7 +880,7 @@ async fn place_and_export_movie() {
     ws.step(path, "layer.add", json!({"kind":"raster","path":"source.mp4"})).await;
     let saved = ws.read(path);
     ws.ok("photo_export", json!({"path":path,"to":"Result.mp4"})).await;
-    let result = samples(&ws.read("Result.mp4"), SampleOptions::default(), std::io::sink()).unwrap();
+    let result = samples(ws.read("Result.mp4"), SampleOptions::default(), std::io::sink()).unwrap();
     assert_eq!((result.size, result.frames), (Some([64, 32]), 2));
     assert_eq!(saved, ws.read(path));
     ws.close().await;
