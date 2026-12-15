@@ -178,3 +178,40 @@ fn webp_is_lossless_or_lossy_at_a_quality() {
         assert!(doc.execute("file.export", json!({ "format": "webp", "quality": quality })).is_err(), "{quality}");
     }
 }
+
+#[test]
+fn placed_movie_survives_reopen_and_composites_each_frame() {
+    use base64::Engine as _;
+    use kition_media_assembly::{Format, MovieWriter, RawFrames, SampleOptions, samples};
+    let mut source = std::io::Cursor::new(Vec::new());
+    let spec = RawFrames { size: [64, 32], fps: 24, count: 3, rgba: false, quality: 12 };
+    let mut writer = MovieWriter::new(&mut source, &spec, None).unwrap();
+    for rgb in [[240, 0, 0], [0, 240, 0], [0, 0, 240]] {
+        writer.push(&rgb.repeat(64 * 32)).unwrap();
+    }
+    writer.finish().unwrap();
+    let data = base64::engine::general_purpose::STANDARD.encode(source.into_inner());
+    let mut doc = PhotoDocument::create("clip.kphoto", 64, 32).unwrap();
+    assert!(doc.execute("file.export", json!({"format":"mp4"})).is_err());
+    let placed = doc.execute("file.placeEmbedded", json!({"name":"clip.mp4","data":data})).unwrap();
+    assert_eq!(placed["frames"], 3);
+    let saved = doc.save_package().unwrap();
+    let mut doc = PhotoDocument::open("clip.kphoto", &saved).unwrap();
+    doc.execute("timeline.setFrame", json!({"frame":1})).unwrap();
+    let before = doc.execute("timeline.info", json!({})).unwrap();
+    let export = doc.execute("file.export", json!({"format":"mp4"})).unwrap();
+    assert_eq!(before, doc.execute("timeline.info", json!({})).unwrap());
+    assert_eq!(export["mime"], "video/mp4");
+    let mut pixels = Vec::new();
+    let report = samples(&bytes(&export), SampleOptions { format: Format::Rgba, ..Default::default() }, &mut pixels).unwrap();
+    assert_eq!((report.size, report.frames, report.duration), (Some([64, 32]), 3, 0.125));
+    for (channel, frame) in pixels.chunks_exact(64 * 32 * 4).enumerate() {
+        let pixel = &frame[4 * (16 * 64 + 32)..][..4];
+        assert!(pixel[channel] > 180 && pixel[(channel + 1) % 3] < 50, "{pixel:?}");
+    }
+    for args in [json!({"format":"mp4","background":"transparent"}), json!({"format":"mp4","ids":[1]}), json!({"format":"mp4","width":63})] {
+        assert!(doc.execute("file.export", args).is_err());
+    }
+    assert!(doc.execute("file.placeEmbedded", json!({"name":"broken.mp4","data":"AQID"})).is_err());
+    assert_eq!(before, doc.execute("timeline.info", json!({})).unwrap());
+}

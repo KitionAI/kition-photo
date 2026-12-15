@@ -25,6 +25,17 @@ Send only the changes to the title, subtitle, tagline, date or design. To enlarg
 `{"command":"text.posterLayout","params":{"position":"topRight"}}`.
 Run `photo_check` and review the subject clearance. Use `photo_export` for a PNG or JPEG.
 
+## Edit a short video as layers
+
+Use a `.kphoto` project to keep all frames. Place a short clip with `layer.add` and
+`{"kind":"raster","path":"clip.mp4"}`. MP4, MOV and WebM picture tracks become editable
+frames. The first clip sets the timeline rate. Existing layers and new overlays composite
+on each frame. Sound stays in the source file.
+
+Use `photo_export {"path":"Edit.kphoto","to":"Edit.mp4"}` for a silent movie. Choose even
+dimensions with `options.width` and `options.height` if necessary. Reduce the source length
+or canvas size if the decoded frames exceed the editable layer budget.
+
 ## Split a picture into layers
 
 [`image.splitLayers`](/kits/photo/commands/image.splitLayers/)
@@ -103,7 +114,7 @@ The kit's prefix is `photo`. Its tools are:
 | `photo_run` | Runs a list of command steps, then saves |
 | `photo_check` | What is wrong with the image, as diagnostics |
 | `photo_create` | Makes a new `.psd` image |
-| `photo_export` | Writes the image to a new PNG, JPEG, TIFF or WebP file |
+| `photo_export` | Writes the image to PNG, JPEG, TIFF or WebP, or the timeline to MP4 |
 | `photo_draft_ready`, `photo_draft_reopen` | Asks the person to review your draft, or takes it back to edit |
 
 Every tool takes `path`, the image's path in the workspace. With `draft: true` your edits go to

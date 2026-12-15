@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [dependencies]
+kition-media-assembly = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-photo-codecs = { workspace = true }
 kition-photo-compose = { workspace = true }

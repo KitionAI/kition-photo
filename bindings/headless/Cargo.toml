@@ -26,6 +26,7 @@ kition-photo-engine = { workspace = true }
 kition-kit-server = { workspace = true }
 
 [dev-dependencies]
+kition-media-assembly = { workspace = true }
 # The saved .kphoto's own manifest (its stored selection), for context.rs.
 kition-photo-format = { workspace = true }
 kition-photo-io = { workspace = true }

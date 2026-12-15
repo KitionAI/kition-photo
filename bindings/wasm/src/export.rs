@@ -8,7 +8,8 @@ use kition_photo_engine::doc::{ColorMode, Document, Layer, LayerContent, PixelFo
 use serde_json::{Value, json};
 
 /// The formats `file.export` writes, with their MIME types: the manifest's `exports`.
-pub const FORMATS: [(&str, &str); 4] = [("png", "image/png"), ("jpg", "image/jpeg"), ("webp", "image/webp"), ("tiff", "image/tiff")];
+pub const FORMATS: [(&str, &str); 5] =
+    [("png", "image/png"), ("jpg", "image/jpeg"), ("webp", "image/webp"), ("tiff", "image/tiff"), ("mp4", "video/mp4")];
 
 /// The largest side an export may have, as Image Size's own limit keeps a resample bounded.
 const MAX_SIDE: u32 = 30_000;
@@ -104,8 +105,11 @@ pub fn options(params: &Value, width: u32, height: u32) -> Result<Options, Strin
     }
     .filter(|&(w, h)| (w, h) != (width, height));
     let (transparency, matte) = match params.get("background") {
-        None | Some(Value::Null) => (format != "jpg", [1.0; 3]),
+        None | Some(Value::Null) => (!matches!(format, "jpg" | "mp4"), [1.0; 3]),
         Some(Value::String(text)) if text == "transparent" => {
+            if format == "mp4" {
+                return Err("MP4 needs an opaque background".into());
+            }
             if format == "jpg" {
                 return Err(r##"jpg has no transparency: give `background` as a colour object such as {"rgb": "#RRGGBB"}"##.to_owned());
             }
@@ -164,6 +168,9 @@ pub struct Exported {
 
 /// `doc` as a flat file with `options`.
 pub fn export(doc: &Document, options: &Options) -> Result<Exported, String> {
+    if options.format == "mp4" {
+        return movie(doc, options);
+    }
     let mut sized = match options.size {
         Some(size) => Some(resized(doc, size)?),
         None => None,
@@ -184,6 +191,54 @@ pub fn export(doc: &Document, options: &Options) -> Result<Exported, String> {
     let export = kition_photo_io::ExportOptions { encode, ..Default::default() };
     let exported = kition_photo_io::export(image, &format!("export.{}", options.format), &export).map_err(|error| error.to_string())?;
     Ok(Exported { bytes: exported.bytes, width: image.size.width, height: image.size.height })
+}
+
+/// Render one frame at a time from a private copy, including unsaved paint on
+/// the current frame. The display frame and its selection stay where they were.
+fn movie(doc: &Document, options: &Options) -> Result<Exported, String> {
+    use kition_media_assembly::{MovieWriter, RawFrames};
+    use kition_photo_engine::{store_video_frames, sync_video_frames};
+    let timeline = doc.timeline.as_ref().ok_or("Place a clip or create a video timeline before exporting MP4")?;
+    let (width, height) = options.size.unwrap_or((doc.size.width, doc.size.height));
+    let pixels = u64::from(width) * u64::from(height);
+    let canvas = u64::from(doc.size.width) * u64::from(doc.size.height);
+    if !width.is_multiple_of(2) || !height.is_multiple_of(2) || width > 8192 || height > 8192 || pixels.max(canvas) > 16_777_216 {
+        return Err("MP4 needs even dimensions up to 8192 per side and at most 16 megapixels".into());
+    }
+    let rate = f64::from(timeline.fps);
+    if !(1.0..=240.0).contains(&rate) || timeline.duration == 0 {
+        return Err("MP4 needs a nonempty timeline between 1 and 240 fps".into());
+    }
+    let fps = rate.round() as u32;
+    let count = (timeline.duration as f64 * f64::from(fps) / rate).round().max(1.0) as u32;
+    if count > fps * 120 || pixels.max(canvas) * u64::from(count) > 2_500_000_000 {
+        return Err("Use a shorter timeline or a smaller canvas for MP4".into());
+    }
+    let mut copy = doc.clone();
+    store_video_frames(&mut copy);
+    let raw = RawFrames { size: [width, height], fps, count, rgba: false, quality: 18 };
+    let mut out = std::io::Cursor::new(Vec::new());
+    let mut writer = MovieWriter::new(&mut out, &raw, None).map_err(|e| e.to_string())?;
+    let mut rgb = Vec::with_capacity(pixels as usize * 3);
+    for frame in 0..count {
+        if let Some(t) = copy.timeline.as_mut() {
+            t.current = ((f64::from(frame) * rate / f64::from(fps)).round() as usize).min(t.duration - 1);
+        }
+        sync_video_frames(&mut copy);
+        let sized = options.size.map(|size| resized(&copy, size)).transpose()?;
+        let picture = sized.as_ref().unwrap_or(&copy);
+        let buffer = kition_photo_compose::render(picture, picture.bounds());
+        rgb.clear();
+        for [r, g, b, a] in buffer.px {
+            let a = a.clamp(0., 1.);
+            for (c, matte) in [r, g, b].into_iter().zip(options.matte) {
+                rgb.push(((c * a + matte * (1. - a)).clamp(0., 1.) * 255.).round() as u8);
+            }
+        }
+        writer.push(&rgb).map_err(|e| e.to_string())?;
+    }
+    writer.finish().map_err(|e| e.to_string())?;
+    Ok(Exported { bytes: out.into_inner(), width, height })
 }
 
 /// The engine's clipboard (after Copy, Copy Merged or Cut) as a document its size, or `None` when it is empty.

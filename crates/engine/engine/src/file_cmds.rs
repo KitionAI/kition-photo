@@ -8,6 +8,8 @@
 //! pickers) and are unavailable on the web, where there is no file system; their byte-level
 //! cores ([`place_bytes`], [`open_bytes_as`]) work everywhere.
 
+pub(crate) mod movie;
+
 use std::sync::Arc;
 
 use kition_photo_algo::resample::{Resample, resize_surface, translate_surface};
@@ -418,6 +420,9 @@ pub fn place_bytes(s: &mut Session, name: &str, bytes: Vec<u8>, linked: Option<S
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let (cw, ch) = (d.doc.size.width as f64, d.doc.size.height as f64);
     let fmt = d.doc.pixel_format();
+    if linked.is_none() && movie::movie_file(name, &bytes) {
+        return movie::place_movie(s, name, bytes, p);
+    }
     let vector = kition_photo_io::svg::is_svg(&bytes);
     let src = import(name, &bytes)?;
     let (w, h) = (src.size.width as f64, src.size.height as f64);

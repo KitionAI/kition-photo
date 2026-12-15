@@ -631,6 +631,7 @@ const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['export.sizing.size', 'Width × height', '宽 × 高'],
   ['export.sizing.width', 'Width', '宽度'],
   ['export.sizing.height', 'Height', '高度'],
+  ['export.movieScope', 'Choose Image to export the full timeline.', '选择“图像”以导出整条时间线。'],
   ['export.preview', 'Preview', '预览'],
   ['export.scope.image', 'Image', '图像'],
   ['export.scope.layer', 'Selected Layer', '所选图层'],

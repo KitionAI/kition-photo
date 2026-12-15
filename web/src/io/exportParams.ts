@@ -34,7 +34,7 @@ export function previewParams(value: ExportValue, scope: string | undefined, lay
     if (name === 'scale' && sizing !== 'scale') continue
     if (name === 'quality' && !(value.format === 'jpg' || (value.format === 'webp' && !lossless))) continue
     if (name === 'lossless' && value.format !== 'webp') continue
-    if (name === 'background' && value.format === 'jpg' && field === 'transparent') continue
+    if (name === 'background' && (value.format === 'jpg' || value.format === 'mp4') && field === 'transparent') continue
     // The dialog's colour field holds `#rrggbb`; the engine takes the colour object.
     params[name] = name === 'background' && typeof field === 'string' && field.startsWith('#') ? toEngine(field) : field
   }
@@ -58,7 +58,7 @@ export function shownFields(value: ExportValue, made: readonly ExportField[], si
     }
     if (field.name === 'quality' && value.format === 'webp' && value.lossless === true) continue
     if (field.kind === 'color' && field.name === 'background') {
-      fields.push(value.format === 'jpg' ? { ...field, transparent: false, default: '#ffffff' } : { ...field, default: 'transparent' })
+      fields.push(value.format === 'jpg' || value.format === 'mp4' ? { ...field, transparent: false, default: '#ffffff' } : { ...field, default: 'transparent' })
     } else {
       fields.push(field)
     }

@@ -9,17 +9,18 @@
 export const PLACEABLE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'tif', 'tiff', 'bmp', 'psd', 'psb', 'kphoto', 'svg', 'tga', 'ico', 'heic', 'avif'] as const
 
 /** What the host's picker offers for Place (its `accept`). */
-export const PLACE_ACCEPT: readonly string[] = PLACEABLE_EXTENSIONS.map((extension) => `.${extension}`)
+const MOVIE_EXTENSIONS = ['mp4', 'mov', 'webm']
+export const PLACE_ACCEPT: readonly string[] = [...PLACEABLE_EXTENSIONS, ...MOVIE_EXTENSIONS].map((extension) => `.${extension}`)
 
 /** What the host's picker offers for Open: the documents Photo edits, and images it opens as one. */
-export const OPEN_ACCEPT: readonly string[] = PLACE_ACCEPT
+export const OPEN_ACCEPT: readonly string[] = PLACEABLE_EXTENSIONS.map((extension) => `.${extension}`)
 
 const extensionOf = (name: string) => (/\.([^./\\]+)$/.exec(name)?.[1] ?? '').toLowerCase()
 
 /** Whether a file (its name and MIME type) is one to place: an image type, or a known extension. */
 export function isPlaceable(file: { name: string; type?: string }): boolean {
   if (file.type && /^image\//i.test(file.type)) return true
-  return (PLACEABLE_EXTENSIONS as readonly string[]).includes(extensionOf(file.name))
+  return (PLACEABLE_EXTENSIONS as readonly string[]).includes(extensionOf(file.name)) || MOVIE_EXTENSIONS.includes(extensionOf(file.name))
 }
 
 /** Whether a drag carries files (not text or a link): only then is the canvas a drop target. */

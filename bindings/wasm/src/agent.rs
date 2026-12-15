@@ -730,7 +730,7 @@ fn agent_command(id: &str) -> (String, Map<String, Value>) {
             );
             s.insert("parent".into(), prop("string", "A group's id: the layer goes at the top inside it."));
             look_props(&mut s);
-            s.insert("path".into(), prop("string", "raster: a workspace image file (png, jpg, tiff, webp, psd) whose pixels the layer holds, centred, scaled down to fit when larger than the image."));
+            s.insert("path".into(), prop("string", "raster: a workspace image or short video (mp4, mov, webm, picture track only) whose pixels the layer holds, centred, scaled down to fit when larger than the image."));
             s.insert("text".into(), prop("string", "text: the words."));
             s.insert("point".into(), json!({ "type": "array", "items": { "type": "number" }, "description": "text: [x, y], where the first line's baseline starts (one line of point text). Or `frame`." }));
             s.insert(

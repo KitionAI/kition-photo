@@ -862,3 +862,26 @@ async fn every_fix_a_check_offers_runs_as_it_is() {
     assert!(ran >= 4, "fixes ran: {ran}");
     ws.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn place_and_export_movie() {
+    use kition_media_assembly::{MovieWriter, RawFrames, SampleOptions, samples};
+    let ws = Workspace::new("timeline-movie");
+    let path = "Edit.kphoto";
+    let mut source = std::io::Cursor::new(Vec::new());
+    let spec = RawFrames { size: [64, 32], fps: 24, count: 2, rgba: false, quality: 16 };
+    let mut writer = MovieWriter::new(&mut source, &spec, None).unwrap();
+    for c in [32, 224] {
+        writer.push(&vec![c; 64 * 32 * 3]).unwrap();
+    }
+    writer.finish().unwrap();
+    ws.write("source.mp4", &source.into_inner());
+    ws.ok("photo_create", json!({"path":path,"size":{"width":64,"height":32}})).await;
+    ws.step(path, "layer.add", json!({"kind":"raster","path":"source.mp4"})).await;
+    let saved = ws.read(path);
+    ws.ok("photo_export", json!({"path":path,"to":"Result.mp4"})).await;
+    let result = samples(&ws.read("Result.mp4"), SampleOptions::default(), std::io::sink()).unwrap();
+    assert_eq!((result.size, result.frames), (Some([64, 32]), 2));
+    assert_eq!(saved, ws.read(path));
+    ws.close().await;
+}

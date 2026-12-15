@@ -1,9 +1,19 @@
 format: 1
 kit: photo
-updated: "2026-12-13"
+updated: "2026-12-14"
 gate_budget_s: 600
 protected: []
 features:
+  - id: photo.timeline.movie
+    title: Place short clips as editable frames and export the composited timeline
+    priority: P1
+    status: partial
+    dimension: [function, conversion, ai]
+    commands: [file.placeEmbedded, layer.add, file.export]
+    paths: [crates/engine/engine/src/file_cmds/movie.rs, bindings/wasm/src/export.rs, web/src/io/files.ts, web/src/io/exportOptions.tsx]
+    gap: The video layer holds pictures only. Sound stays in the source clip.
+    cases: [photo.timeline.movie/placed-frames]
+    since: "2026-12-14"
   - id: photo.poster.layout
     title: Editable poster typography and revisions
     dimension: [ai, function, fidelity]

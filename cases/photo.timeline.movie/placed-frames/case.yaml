@@ -1,0 +1,16 @@
+format: 1
+id: photo.timeline.movie/placed-frames
+feature: photo.timeline.movie
+intent: >-
+  Placing a short clip makes an editable sequence whose pictures survive saving and reopening.
+  The host writes the composited frames as a new MP4 without changing the project.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/export_options.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: export_options, filter: placed_movie }
+  - cargo-test: { package: kition-photo, test: one_way, filter: place_and_export_movie }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-14"
+timeout_s: 60

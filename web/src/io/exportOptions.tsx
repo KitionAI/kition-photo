@@ -70,7 +70,7 @@ export function usePhotoExportOptions({ engine, info, t }: { engine: ExportEngin
       sizePresets: Object.entries(DOCUMENT_PRESETS)
         .filter(([, preset]) => preset.unit === 'pixels')
         .map(([id, { width, height }]) => ({ id, label: t(`dialog.preset.${id}`), width, height })),
-      formatLabels: { png: 'PNG', jpg: 'JPEG', webp: 'WebP', tiff: 'TIFF' },
+      formatLabels: { png: 'PNG', jpg: 'JPEG', webp: 'WebP', tiff: 'TIFF', mp4: 'MP4' },
       fields: (value, scope, fields) => shownFields(value, fields, sizing, nativeSize(scope)),
       extraActions: () => (
         <Select aria-label={t('export.sizing')} value={sizing} onChange={(event) => setSizing(event.target.value as Sizing)} data-testid="photo-export-sizing">
@@ -78,7 +78,14 @@ export function usePhotoExportOptions({ engine, info, t }: { engine: ExportEngin
         </Select>
       ),
       preview: (value, scope) => {
+        // A still preview should never encode the full timeline on each field change.
+        if (value.format === 'mp4' && scope === 'layer') return { content: null, error: t('export.movieScope') }
         const params = previewParams(value, scope, layer, sizing, nativeSize(scope))
+        const movie = value.format === 'mp4'
+        if (movie) {
+          params.format = 'png'
+          params.background ??= { rgb: '#FFFFFF' }
+        }
         const key = JSON.stringify(params)
         if (made?.key === key) {
           if ('error' in made) return { content: null, error: made.error }
@@ -86,7 +93,7 @@ export function usePhotoExportOptions({ engine, info, t }: { engine: ExportEngin
             content: <img className="photo-export-picture" src={made.url} alt={t('export.preview')} data-testid="photo-export-preview" data-width={made.width} data-height={made.height} data-bytes={made.bytes} />,
             width: made.width,
             height: made.height,
-            bytes: made.bytes,
+            bytes: movie ? undefined : made.bytes,
           }
         }
         request(key, params)
