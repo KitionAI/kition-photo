@@ -1,11 +1,12 @@
 //! `kition-photo` exports the image flattened to PNG, JPEG, TIFF and WebP through the host's
-//! `document.export` (KHP A41): each as a new file, the image unchanged, an existing file kept, and
+//! `document.export` (KHP A41), and timelines to MP4. Each is a new file, the image unchanged, an existing file kept, and
 //! only the manifest's formats.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_headless::{Headless, HostFolder, KitInfo};
 use kition_kit::KitDocument;
 use kition_kit_server::{KitBackend, OpenRequest};
+use kition_media_assembly::{SampleOptions, samples};
 use kition_photo_kit::PhotoDocument;
 use serde_json::json;
 
@@ -24,7 +25,7 @@ fn the_host_exports_the_image_as_new_flat_files() {
     let manifest = include_str!("../../../kit.json");
     let mut kit =
         Headless::<PhotoDocument>::new(KitInfo::from_manifest(manifest, kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE).unwrap());
-    assert_eq!(kit.capabilities()["formats"]["export"], json!(["png", "jpg", "tiff", "webp"]), "the host is told what the kit exports");
+    assert_eq!(kit.capabilities()["formats"]["export"], json!(["png", "jpg", "tiff", "webp", "mp4"]), "the host is told what the kit exports");
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("poster.psd").unwrap(), read_only: false, create: None }).unwrap().id;
@@ -71,18 +72,38 @@ fn every_export_entry_names_the_agents_export_command() {
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("poster.psd").unwrap(), read_only: false, create: None }).unwrap().id;
+    let mut clip = PhotoDocument::create("clip.kphoto", 64, 32).unwrap();
+    clip.execute("timeline.add", json!({"duration":3, "fps":24})).unwrap();
+    let saved = clip.save_package().unwrap();
+    std::fs::write(root.join("clip.kphoto"), &saved).unwrap();
+    let movie = kit.open(OpenRequest { file: &folder.file("clip.kphoto").unwrap(), read_only: false, create: None }).unwrap().id;
     let entries = manifest["exports"].as_array().unwrap();
-    assert_eq!(entries.len(), 4);
+    assert_eq!(entries.len(), 5);
+    assert_eq!(entries.iter().map(|entry| entry["extension"].as_str().unwrap()).collect::<Vec<_>>(), ["png", "jpg", "tiff", "webp", "mp4"]);
     for entry in entries {
         let extension = entry["extension"].as_str().unwrap();
         assert_eq!(entry["command"], command, "{extension}");
         let params = serde_json::Map::from_iter([("format".into(), json!(extension))]);
+        let target = if extension == "mp4" { &movie } else { &id };
         let answer =
-            kit.execute(&id, command, params, kition_kit_server::protocol::Origin::Agent).unwrap_or_else(|error| panic!("{extension}: {error:?}"));
+            kit.execute(target, command, params, kition_kit_server::protocol::Origin::Agent).unwrap_or_else(|error| panic!("{extension}: {error:?}"));
         let result = answer.result.unwrap();
         assert_eq!(result["mime"], entry["mime"], "{extension}");
         assert!(result["data"].as_str().is_some_and(|data| !data.is_empty()), "{extension}");
     }
+    let handle = folder.export("clip.mp4").unwrap();
+    assert!(kit.export(&id, &handle, "mp4", None).is_err(), "a still image needs a timeline");
+    assert!(!root.join("clip.mp4").exists());
+    let handle = folder.export("clip.mp4").unwrap();
+    kit.export(&movie, &handle, "mp4", None).unwrap();
+    let bytes = std::fs::read(root.join("clip.mp4")).unwrap();
+    let decoded = samples(bytes.clone(), SampleOptions::default(), std::io::sink()).unwrap();
+    assert_eq!((decoded.size, decoded.frames, decoded.duration), (Some([64, 32]), 3, 0.125));
+    assert!(kit.export(&movie, &handle, "mp4", None).is_err());
+    assert!(folder.export("clip.mp4").is_err());
+    assert_eq!(std::fs::read(root.join("clip.mp4")).unwrap(), bytes);
+    assert_eq!(std::fs::read(root.join("clip.kphoto")).unwrap(), saved);
+    assert!(!kit.document(&movie).unwrap().dirty);
     assert!(!kit.document(&id).unwrap().dirty);
     let _ = std::fs::remove_dir_all(root);
 }

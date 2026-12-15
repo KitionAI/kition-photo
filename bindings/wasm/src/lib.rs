@@ -834,16 +834,16 @@ impl KitDocument for PhotoDocument {
         Ok(exported.bytes)
     }
 
-    /// Still image formats of the flat document interface (KHP A41). Timeline output goes through `file.export`.
+    /// The host (KHP A41) and `file.export` expose the same formats. MP4 requires a timeline.
     fn exports() -> Vec<&'static str> {
-        vec!["png", "jpg", "tiff", "webp"]
+        vec!["png", "jpg", "tiff", "webp", "mp4"]
     }
 
-    /// The image flattened to `format`, with `file.export`'s options (quality, size,
+    /// The flattened image or composited timeline, with `file.export`'s options (quality, size,
     /// background; [`export::options`]); the document is unchanged.
     fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {
         if !Self::exports().contains(&format) {
-            return Err(format!("Photo exports png, jpg, tiff or webp, not {format}"));
+            return Err(format!("Photo exports png, jpg, tiff, webp or mp4, not {format}"));
         }
         let doc = &self.state()?.doc;
         let mut params = if options.is_object() { options.clone() } else { json!({}) };
