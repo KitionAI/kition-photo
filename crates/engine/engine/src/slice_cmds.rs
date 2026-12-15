@@ -182,8 +182,15 @@ fn apply_options(sl: &mut Slice, p: &Value, cmd: &str) -> Result<()> {
                 let i = kition_photo_doc::stored::named::sides_tlbr::NAMES.iter().position(|name| name == side).ok_or_else(|| {
                     bad(cmd, format!("`outsets` has no member `{side}`: write {{\"top\", \"left\", \"bottom\", \"right\"}} in pixels"))
                 })?;
-                sl.outsets[i] =
-                    v.as_i64().ok_or_else(|| bad(cmd, format!("`outsets.{side}` is {v}: a whole number of pixels")))?.clamp(-10_000, 10_000) as i32;
+                sl.outsets[i] = v
+                    .as_i64()
+                    .ok_or_else(|| {
+                        bad(
+                            cmd,
+                            format!("`outsets.{side}` is {v}: write {{\"top\", \"left\", \"bottom\", \"right\"}}, each a whole number of pixels"),
+                        )
+                    })?
+                    .clamp(-10_000, 10_000) as i32;
             }
         }
         Some(other) => {

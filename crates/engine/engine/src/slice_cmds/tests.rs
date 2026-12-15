@@ -202,6 +202,23 @@ fn layer_based_slice_follows_the_layer_and_its_effects() {
     }
 }
 
+/// `outsets` is `{top, left, bottom, right}`; a list of four, an unknown side or a side that is
+/// not a whole number is refused with the parameter and the form to write, and changes nothing.
+#[test]
+fn outsets_in_another_form_are_refused_not_dropped() {
+    let mut s = session(8);
+    add_square(&mut s, Rect::new(10, 10, 30, 20));
+    let slice = s.execute("layer.newLayerBasedSlice", json!({})).unwrap()["slice"].as_u64().unwrap() as u32;
+    let before = doc(&s).slices.clone();
+    for wrong in [json!([1, 2, 3, 4]), json!({"top": 1, "middle": 2}), json!({"top": "1"}), json!(5)] {
+        let error = s.execute("slice.set", json!({"slice": slice, "outsets": wrong})).unwrap_err().to_string();
+        assert!(error.contains("`outsets") && error.contains("\"top\""), "{error}");
+        assert_eq!(doc(&s).slices, before, "a refused edit changes nothing");
+    }
+    s.execute("slice.set", json!({"slice": slice, "outsets": {"top": 2, "right": 3}})).unwrap();
+    assert_eq!(doc(&s).slices.get(slice).unwrap().outsets, [2, 0, 0, 3]);
+}
+
 #[test]
 fn layer_slice_outsets_saturate_when_a_layer_moves_near_coordinate_limits() {
     for offset in [i32::MIN + 100, i32::MAX - 100] {

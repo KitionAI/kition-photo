@@ -141,18 +141,30 @@ pub(crate) fn nums<const N: usize>(p: &Value, k: &str) -> Option<[f64; N]> {
 }
 
 /// `[tl, tr, br, bl]` from one number for every corner or `{topLeft, topRight, bottomRight,
-/// bottomLeft}` (the corners the readout's `live.radii` names, all four given).
-fn radii(p: &Value) -> Option<[f64; 4]> {
-    match p.get("radii")? {
-        Value::Number(n) => n.as_f64().map(|r| [r; 4]),
-        Value::Object(corners) if corners.len() == 4 => {
+/// bottomLeft}` (the corners the readout's `live.radii` names, all four given); `None` when
+/// `radii` is not given. Any other form is refused, never ignored.
+fn radii(cmd: &str, p: &Value) -> Result<Option<[f64; 4]>> {
+    let Some(value) = p.get("radii") else { return Ok(None) };
+    let names = kition_photo_doc::stored::named::corners::NAMES;
+    let refused = || {
+        bad(
+            cmd,
+            format!(
+                "`radii` is {value}: write one number of pixels for every corner, or {{{}}}, each a number of pixels",
+                names.map(|name| format!("\"{name}\"")).join(", ")
+            ),
+        )
+    };
+    match value {
+        Value::Number(n) => n.as_f64().map(|r| Some([r; 4])).ok_or_else(refused),
+        Value::Object(corners) if corners.len() == names.len() => {
             let mut out = [0.0; 4];
-            for (slot, name) in out.iter_mut().zip(kition_photo_doc::stored::named::corners::NAMES) {
-                *slot = corners.get(name)?.as_f64()?;
+            for (slot, name) in out.iter_mut().zip(names) {
+                *slot = corners.get(name).and_then(Value::as_f64).ok_or_else(refused)?;
             }
-            Some(out)
+            Ok(Some(out))
         }
-        _ => None,
+        _ => Err(refused()),
     }
 }
 
@@ -378,14 +390,14 @@ fn live_from_params(cmd: &str, kind: &str, p: &Value, prev: Option<&LiveShape>) 
                 Some(LiveShape::Rect { radii, .. }) => *radii,
                 _ => [0.0; 4],
             };
-            LiveShape::Rect { rect: rect()?, radii: radii(p).unwrap_or(r) }
+            LiveShape::Rect { rect: rect()?, radii: radii(cmd, p)?.unwrap_or(r) }
         }
         "roundedRectangle" => {
             let r = match prev {
                 Some(LiveShape::Rect { radii, .. }) if radii.iter().any(|v| *v > 0.0) => *radii,
                 _ => [10.0; 4],
             };
-            LiveShape::Rect { rect: rect()?, radii: radii(p).unwrap_or(r) }
+            LiveShape::Rect { rect: rect()?, radii: radii(cmd, p)?.unwrap_or(r) }
         }
         "ellipse" => LiveShape::Ellipse { rect: rect()? },
         "polygon" | "star" => {
@@ -634,7 +646,7 @@ fn shape_edit(s: &mut Session, p: &Value) -> Result<Value> {
             let kind = kind.ok_or_else(|| bad(CMD, "this shape has no live-shape parameters; pass `kind` or `path`"))?;
             // Explicit radii on a plain rectangle keep it a (now rounded) rectangle.
             let kind =
-                if kind == "rectangle" && radii(p).is_some_and(|r| r.iter().any(|v| *v > 0.0)) { "roundedRectangle".to_string() } else { kind };
+                if kind == "rectangle" && radii(CMD, p)?.is_some_and(|r| r.iter().any(|v| *v > 0.0)) { "roundedRectangle".to_string() } else { kind };
             let l = live_from_params(CMD, &kind, p, sh.live.as_ref())?;
             sh.path = vector::shapes::live_path(&l);
             sh.live = Some(l);

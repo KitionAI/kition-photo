@@ -100,6 +100,36 @@ fn shape_create_fill_stroke_and_composite() {
     assert!(s.execute("shape.add", json!({"kind": "blob", "frame": {"x": 0, "y": 0, "width": 1, "height": 1}})).is_err());
 }
 
+/// `radii` is one number or the four corners by name; any other form (a list of four, a corner
+/// left out or misspelled, a word) is refused with the parameter, what came and the form to
+/// write, and changes nothing.
+#[test]
+fn radii_in_another_form_are_refused_not_dropped() {
+    let mut s = session(200, 200, 8);
+    let frame = json!({"x": 10, "y": 10, "width": 50, "height": 50});
+    for wrong in [
+        json!([8, 8, 8, 8]),
+        json!({"topLeft": 8, "topRight": 8, "bottomRight": 8}),
+        json!({"topLeft": 8, "topRight": 8, "bottomRight": 8, "bottomleft": 8}),
+        json!("8"),
+    ] {
+        let error = s.execute("shape.add", json!({"kind": "roundedRectangle", "frame": frame, "radii": wrong})).unwrap_err().to_string();
+        assert!(error.contains("`radii`") && error.contains(&wrong.to_string()) && error.contains("topLeft"), "{error}");
+    }
+    let id = s.execute("shape.add", json!({"kind": "rectangle", "frame": frame})).unwrap()["layer"].as_u64().unwrap();
+    let before = shape(&s, id).live;
+    for wrong in [json!([8, 8, 8, 8]), json!({"topLeft": "8", "topRight": 8, "bottomRight": 8, "bottomLeft": 8})] {
+        let error = s.execute("shape.edit", json!({"layer": id, "radii": wrong})).unwrap_err().to_string();
+        assert!(error.contains("`radii`") && error.contains("topLeft"), "{error}");
+        assert_eq!(shape(&s, id).live, before, "a refused edit changes nothing");
+    }
+    // The object form and one number still work.
+    let r = s.execute("shape.edit", json!({"layer": id, "radii": {"topLeft": 8, "topRight": 8, "bottomRight": 8, "bottomLeft": 8}})).unwrap();
+    assert_eq!(r["live"]["radii"], json!({"topLeft": 8.0, "topRight": 8.0, "bottomRight": 8.0, "bottomLeft": 8.0}));
+    let r = s.execute("shape.edit", json!({"layer": id, "radii": 4})).unwrap();
+    assert_eq!(r["live"]["radii"], json!({"topLeft": 4.0, "topRight": 4.0, "bottomRight": 4.0, "bottomLeft": 4.0}));
+}
+
 #[test]
 fn shape_edit_live_params_and_undo() {
     let mut s = session(200, 200, 8);
