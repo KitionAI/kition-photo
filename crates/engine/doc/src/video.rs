@@ -18,11 +18,12 @@ pub enum VideoSource {
 /// A video layer's frame stack (Layer › Video Layers). The layer's displayed content surface is a
 /// cache of `frames[timeline.current]`, which the engine keeps in sync as the playhead moves.
 ///
-/// Frames are full raster surfaces held in memory. (`.kphoto` persistence of the stack is a
-/// follow-up; a saved document keeps the current frame as the layer's raster content.)
+/// A project stores the frames as raster assets and the original sound as a separate recording.
 #[derive(Clone, Debug)]
 pub struct VideoData {
     pub frames: Vec<Surface>,
+    /// Stereo WAV on the clip clock, shared between edits.
+    pub sound: Option<std::sync::Arc<[u8]>>,
     pub source: VideoSource,
     pub fps: f32,
     /// Show the altered (painted) frames rather than the original footage.
@@ -31,7 +32,7 @@ pub struct VideoData {
 
 impl VideoData {
     pub fn new(frames: Vec<Surface>, fps: f32) -> Self {
-        VideoData { frames: if frames.is_empty() { Vec::new() } else { frames }, source: VideoSource::Blank, fps, show_altered: true }
+        VideoData { frames, sound: None, source: VideoSource::Blank, fps, show_altered: true }
     }
     pub fn len(&self) -> usize {
         self.frames.len()
@@ -45,7 +46,11 @@ impl VideoData {
 // by shape, not contents — enough for change detection.
 impl PartialEq for VideoData {
     fn eq(&self, o: &Self) -> bool {
-        self.frames.len() == o.frames.len() && self.source == o.source && self.fps == o.fps && self.show_altered == o.show_altered
+        self.frames.len() == o.frames.len()
+            && self.sound == o.sound
+            && self.source == o.source
+            && self.fps == o.fps
+            && self.show_altered == o.show_altered
     }
 }
 

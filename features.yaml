@@ -11,8 +11,8 @@ features:
     dimension: [function, conversion, ai]
     commands: [file.placeEmbedded, layer.add, file.export]
     paths: [crates/engine/engine/src/file_cmds/movie.rs, bindings/wasm/src/export.rs, web/src/io/files.ts, web/src/io/exportOptions.tsx]
-    gap: The video layer holds pictures only. Sound stays in the source clip.
-    cases: [photo.timeline.movie/placed-frames]
+    gap: Sound follows layer visibility and playback rate. Individual frame edits do not splice the source recording.
+    cases: [photo.timeline.movie/placed-frames, photo.timeline.movie/sound]
     since: "2026-12-14"
   - id: photo.poster.layout
     title: Editable poster typography and revisions

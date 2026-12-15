@@ -40,7 +40,7 @@ fn every_part() -> Document {
     let mut video = Layer::raster("Video", pf);
     let mut frame = Surface::new(pf);
     frame.write_pixel(3, 3, &[1.0, 0.0, 0.0, 1.0]);
-    video.video = Some(VideoData { frames: vec![frame], source: VideoSource::Blank, fps: 30.0, show_altered: false });
+    video.video = Some(VideoData { sound: None, frames: vec![frame], source: VideoSource::Blank, fps: 30.0, show_altered: false });
     let kept = Layer::new("Kept", LayerContent::Adjustment(Adjustment::Unsupported { psd_key: "blwh".into(), raw: vec![1, 2, 3, 4] }));
     let invert = Layer::new("Invert", LayerContent::Adjustment(Adjustment::Invert));
     let mut board = Layer::group("Board", vec![]);
@@ -680,8 +680,13 @@ fn every_feature() -> Document {
 
     // A video layer from a file, a white artboard.
     let mut film = Layer::raster("Film", pf);
-    film.video =
-        Some(VideoData { frames: vec![Surface::new(pf)], source: VideoSource::File { path: "clip.mp4".into() }, fps: 24.0, show_altered: true });
+    film.video = Some(VideoData {
+        sound: None,
+        frames: vec![Surface::new(pf)],
+        source: VideoSource::File { path: "clip.mp4".into() },
+        fps: 24.0,
+        show_altered: true,
+    });
     let mut board = Layer::group("White board", vec![film]);
     if let LayerContent::Group(group) = &mut board.content {
         group.artboard =

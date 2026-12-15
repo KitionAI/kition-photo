@@ -166,7 +166,7 @@ impl PhotoDocument {
             title: "Export…".to_owned(),
             menu: Some(vec!["File".to_owned()]),
             params: Some(
-                r##"{"format": "png|jpg|tiff|webp", "path": str? (absent: the bytes in the answer), "ids": [layer id]? (one layer alone, trimmed to its pixels), "scale": number? (1 is the image's size), "width": px?, "height": px? (one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|colour object? (jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
+                r##"{"format": "png|jpg|tiff|webp|mp4", "sourceAudio": bool? (mp4), "audio": [cue]? (mp4), "path": str? (absent: the bytes in the answer), "ids": [layer id]? (one layer alone, trimmed to its pixels), "scale": number? (1 is the image's size), "width": px?, "height": px? (one side keeps the aspect ratio), "quality": 1..100? (jpg, lossy webp), "lossless": bool=false (webp), "background": "transparent"|colour object? (jpg takes no transparent)} → {data: base64, mime, bytes, width, height}"##
                     .to_owned(),
             ),
             schema: serde_json::from_str(EXPORT_SCHEMA).ok(),
@@ -368,13 +368,15 @@ const EXPORT: &str = "file.export";
 
 /// `file.export`'s parameters, each naming the formats it applies to (KitCommon CM-F3).
 const EXPORT_SCHEMA: &str = r##"{
-"format":{"type":"string","enum":["png","jpg","tiff","webp","mp4"],"required":true,"description":"The file format: png, jpg, tiff, webp or mp4 (the timeline without audio)."},
+"format":{"type":"string","enum":["png","jpg","tiff","webp","mp4"],"required":true,"description":"The file format: png, jpg, tiff, webp or mp4 (the timeline with sound)."},
 "path":{"type":"string","description":"Where to write the file. Absent: the bytes come back in the answer as base64 `data`. Refused for an agent and in a kit whose host owns the files."},
 "ids":{"type":"array","items":{"type":"string"},"description":"Formats: png, jpg, tiff, webp. Only this layer, by its id as file.inspect lists it: the layer alone, trimmed to its pixels. Absent: the whole image. One layer per call."},
 "scale":{"type":"number","description":"The size as a factor of the image's own, 1 being its size (0.5 half, 2 double). Not with `width` or `height`."},
 "width":{"type":"integer","minimum":1,"maximum":30000,"description":"The width in pixels; alone, the height keeps the aspect ratio. Not with `scale`."},
 "height":{"type":"integer","minimum":1,"maximum":30000,"description":"The height in pixels; alone, the width keeps the aspect ratio. Not with `scale`."},
 "quality":{"type":"integer","minimum":1,"maximum":100,"default":90,"description":"Formats: jpg, webp. The quality, 1–100 (default 90); webp takes it only when not `lossless`."},
+"sourceAudio":{"type":"boolean","title":"Include original sound","default":true,"description":"Formats: mp4. Include the original sound from the document."},
+"audio":{"type":"array","items":{"type":"object","additionalProperties":true},"description":"Formats: mp4. Sound cues with base64 data and optional name, at, offset, duration, gain, loop, fadeIn and fadeOut. Times in seconds. Export tools accept a workspace path in place of data."},
 "lossless":{"type":"boolean","default":false,"description":"Formats: webp. Lossless instead of `quality`."},
 "background":{"oneOf":[{"type":"string","enum":["transparent"]},{"type":"object","additionalProperties":true}],"description":"\"transparent\" keeps transparent pixels (png, tiff, webp; their default), or a colour object ({\"rgb\": \"#RRGGBB\"}) they are flattened onto (jpg and mp4 default to white and take no \"transparent\")."}
 }"##;

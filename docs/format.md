@@ -441,7 +441,7 @@ Told apart by `kind`:
 | `blendIf` | [`BlendIf`](#blendif) |  | required |  |
 | `advanced` | [`AdvancedBlending`](#advancedblending) |  | required |  |
 | `psdBlocksKept` | array of object: `key`, `data` |  |  | The `.psd` layer blocks the model does not read, kept to write them back. |
-| `video` | object: `source`, `fps`, `showAltered` |  |  | A video layer's source and rate; its frames are the layer's `frames`. |
+| `video` | object: `source`, `fps`, `showAltered`, `sound` |  |  | A video layer's source and rate; its frames are the layer's `frames`. |
 
 `Layer.extra.psdBlocksKept[]` members:
 
@@ -457,6 +457,7 @@ Told apart by `kind`:
 | `source` | object tagged by `kind`: `blank`, `file` |  | required | Where the footage came from. |
 | `fps` | number |  | required | Frames per second. |
 | `showAltered` | boolean |  | required |  |
+| `sound` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  |  | The clip's stereo WAV recording. |
 
 `Layer.locks` members:
 

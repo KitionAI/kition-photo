@@ -16,13 +16,14 @@ fn fail(message: impl std::fmt::Display) -> EngineError {
     EngineError::Other(format!("Video frames: {message}"))
 }
 
-pub(crate) fn decode(bytes: Vec<u8>, fmt: PixelFormat, placement: Option<(&Document, &Value)>) -> Result<(Vec<Surface>, f32)> {
+pub(crate) fn decode(bytes: Vec<u8>, fmt: PixelFormat, placement: Option<(&Document, &Value)>) -> Result<VideoData> {
     if bytes.len() > 128 * 1024 * 1024 {
         return Err(fail("use a clip of at most 128 MiB"));
     }
     let bytes = Arc::new(bytes);
-    let info = probe(&bytes).map_err(fail)?.video.ok_or_else(|| fail("no video track"))?;
-    let mut decoder = VideoDecoder::open(bytes).map_err(fail)?;
+    let tracks = probe(&bytes).map_err(fail)?;
+    let info = tracks.video.ok_or_else(|| fail("no video track"))?;
+    let mut decoder = VideoDecoder::open(bytes.clone()).map_err(fail)?;
     let (width, height) = decoder.size();
     if width == 0 || height == 0 || u64::from(width) * u64::from(height) > 16_777_216 {
         return Err(fail("unsupported frame size"));
@@ -108,14 +109,20 @@ pub(crate) fn decode(bytes: Vec<u8>, fmt: PixelFormat, placement: Option<(&Docum
     if count > frames.len() {
         frames.resize(count, last);
     }
-    Ok((frames, rate as f32))
+    let mut video = VideoData::new(frames, rate as f32);
+    if tracks.audio.is_some() {
+        let duration = video.len() as f64 / rate;
+        video.sound = Some(kition_media_assembly::clip_sound("source", bytes.as_slice().into(), duration).map_err(fail)?);
+    }
+    Ok(video)
 }
 
 pub(super) fn place_movie(s: &mut Session, name: &str, bytes: Vec<u8>, p: &Value) -> Result<Value> {
     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
     let fmt = doc.pixel_format();
-    let (frames, fps) = decode(bytes, PixelFormat::new(fmt.mode, fmt.sample, true), Some((doc, p)))?;
-    let n = frames.len();
+    let video = decode(bytes, PixelFormat::new(fmt.mode, fmt.sample, true), Some((doc, p)))?;
+    let n = video.len();
+    let fps = video.fps;
     let id = s.edit(PLACE_EMBEDDED, |doc, active| {
         crate::video_cmds::store(doc);
         let timeline = doc.timeline.get_or_insert_with(|| Timeline::new(n, fps));
@@ -126,7 +133,7 @@ pub(super) fn place_movie(s: &mut Session, name: &str, bytes: Vec<u8>, p: &Value
             timeline.duration = n;
         }
         let mut layer = Layer::raster(stem(name), fmt);
-        layer.video = Some(VideoData::new(frames, fps));
+        layer.video = Some(video);
         let id = doc.insert_new(*active, layer);
         *active = Some(id);
         crate::video_cmds::sync(doc);

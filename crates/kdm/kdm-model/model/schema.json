@@ -325,7 +325,8 @@
                   "description": "Where the footage came from."
                 },
                 "fps": { "kind": "number", "description": "Frames per second." },
-                "showAltered": { "kind": "boolean" }
+                "showAltered": { "kind": "boolean" },
+                "sound": { "type": "kdm.AssetRef", "description": "The clip's stereo WAV recording.", "optional": true }
               },
               "description": "A video layer's source and rate; its frames are the layer's `frames`.",
               "optional": true

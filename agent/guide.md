@@ -30,9 +30,12 @@ Run `photo_check` and review the subject clearance. Use `photo_export` for a PNG
 Use a `.kphoto` project to keep all frames. Place a short clip with `layer.add` and
 `{"kind":"raster","path":"clip.mp4"}`. MP4, MOV and WebM picture tracks become editable
 frames. The first clip sets the timeline rate. Existing layers and new overlays composite
-on each frame. Sound stays in the source file.
+on each frame. The project keeps each clip's original sound.
 
-Use `photo_export {"path":"Edit.kphoto","to":"Edit.mp4"}` for a silent movie. Choose even
+Use `photo_export {"path":"Edit.kphoto","to":"Edit.mp4"}` to include sound from visible clips.
+To replace it, set `options.sourceAudio` to false. For music or narration add
+`options.audio`, for example `[{"path":"music.wav","at":0,"gain":0.3,"loop":true}]`.
+Times in `at`, `offset`, `duration`, `fadeIn` and `fadeOut` are seconds. Choose even
 dimensions with `options.width` and `options.height` if necessary. Reduce the source length
 or canvas size if the decoded frames exceed the editable layer budget.
 

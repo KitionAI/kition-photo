@@ -1,0 +1,14 @@
+format: 1
+id: photo.timeline.movie/sound
+feature: photo.timeline.movie
+intent: Keep a placed recording across save and reopen, mute it, or mix in a workspace recording.
+layer: gate
+source: { kind: synthetic, from: Generated frames and sine wave, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: export_options, filter: timeline_sound }
+  - cargo-test: { package: kition-photo, test: one_way, filter: exported_movie_music }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-14"
+timeout_s: 60

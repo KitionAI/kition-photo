@@ -594,7 +594,8 @@ fn extra_fields_equal(before: &Layer, after: &Layer) -> bool {
         && before.blend_if == after.blend_if
         && before.advanced == after.advanced
         && before.psd_blocks == after.psd_blocks
-        && before.video.as_ref().map(|v| (&v.source, v.fps, v.show_altered)) == after.video.as_ref().map(|v| (&v.source, v.fps, v.show_altered))
+        && before.video.as_ref().map(|v| (&v.source, v.fps, v.show_altered, &v.sound))
+            == after.video.as_ref().map(|v| (&v.source, v.fps, v.show_altered, &v.sound))
 }
 
 /// Whether the two layers' content needs no `kind`, `data` or text body write: same kind, and (for

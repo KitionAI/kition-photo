@@ -885,3 +885,36 @@ async fn place_and_export_movie() {
     assert_eq!(saved, ws.read(path));
     ws.close().await;
 }
+
+fn tone() -> Vec<u8> {
+    use kition_media_assembly::{Wave, wave};
+    let pcm: Vec<u8> = (0..12000).flat_map(|i| (0.36 * (i as f64 * 0.12).sin()).to_le_bytes()).collect();
+    let mut out = Vec::new();
+    wave(pcm.as_slice(), &mut out, Wave { channels: 1, sample_rate: 48000, bits: 16 }).unwrap();
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn exported_movie_music_uses_workspace_files() {
+    use kition_media_assembly::{Format, MovieWriter, RawFrames, SampleOptions, samples};
+    let ws = Workspace::new("timeline-music");
+    let path = "Edit.kphoto";
+    let mut source = std::io::Cursor::new(Vec::new());
+    let spec = RawFrames { size: [64, 32], fps: 12, count: 3, rgba: false, quality: 16 };
+    let mut writer = MovieWriter::new(&mut source, &spec, None).unwrap();
+    for c in [32, 128, 224] {
+        writer.push(&[c; 64 * 32 * 3]).unwrap();
+    }
+    writer.finish().unwrap();
+    ws.write("source.mp4", &source.into_inner());
+    ws.write("music.wav", &tone());
+    ws.ok("photo_create", json!({"path":path,"size":{"width":64,"height":32}})).await;
+    ws.step(path, "layer.add", json!({"kind":"raster","path":"source.mp4"})).await;
+    let saved = ws.read(path);
+    ws.ok("photo_export", json!({"path":path,"to":"Sound.mp4","options":{"audio":[{"path":"music.wav","at":0.05}]}})).await;
+    let result = samples(ws.read("Sound.mp4"), SampleOptions { format: Format::F32le, ..Default::default() }, std::io::sink()).unwrap();
+    assert_eq!((result.track_count, result.frames), (2, 12000));
+    assert!(result.true_peak_dbtp.unwrap() > -20.);
+    assert_eq!(saved, ws.read(path));
+    ws.close().await;
+}

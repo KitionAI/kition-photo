@@ -216,3 +216,43 @@ fn placed_movie_survives_reopen_and_composites_each_frame() {
     assert!(doc.execute("file.placeEmbedded", json!({"name":"broken.mp4","data":"AQID"})).is_err());
     assert_eq!(before, doc.execute("timeline.info", json!({})).unwrap());
 }
+
+fn tone() -> Vec<u8> {
+    use kition_media_assembly::{Wave, wave};
+    let pcm: Vec<u8> = (0..12000).flat_map(|i| (0.36 * (i as f64 * 0.12).sin()).to_le_bytes()).collect();
+    let mut out = Vec::new();
+    wave(pcm.as_slice(), &mut out, Wave { channels: 1, sample_rate: 48000, bits: 16 }).unwrap();
+    out
+}
+
+#[test]
+fn timeline_sound_survives_reopen_and_can_be_muted_or_replaced() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use kition_media_assembly::{Format, Mix, MovieWriter, RawFrames, SampleOptions, samples};
+    let spec = RawFrames { size: [64, 32], fps: 12, count: 3, rgba: false, quality: 16 };
+    let mut source = std::io::Cursor::new(Vec::new());
+    let mut writer = MovieWriter::new(&mut source, &spec, Some(Mix::Wav { wav: tone().into(), bitrate: None })).unwrap();
+    for rgb in [32, 128, 192] {
+        writer.push(&[rgb; 64 * 32 * 3]).unwrap();
+    }
+    writer.finish().unwrap();
+    let mut doc = PhotoDocument::create("sound.kphoto", 64, 32).unwrap();
+    let placed = doc.execute("file.placeEmbedded", json!({"name":"clip.mp4","data":STANDARD.encode(source.into_inner())})).unwrap();
+    let mut doc = PhotoDocument::open("sound.kphoto", &doc.save_package().unwrap()).unwrap();
+    let opts = || SampleOptions { format: Format::F32le, ..Default::default() };
+    let output = bytes(&doc.execute("file.export", json!({"format":"mp4"})).unwrap());
+    let report = samples(output, opts(), std::io::sink()).unwrap();
+    assert_eq!((report.track_count, report.frames), (2, 12000));
+    assert!(report.true_peak_dbtp.unwrap() > -20.);
+    let silent = bytes(&doc.execute("file.export", json!({"format":"mp4","sourceAudio":false})).unwrap());
+    assert_eq!(samples(silent, SampleOptions::default(), std::io::sink()).unwrap().track_count, 1);
+    doc.execute("layer.setProps", json!({"layer":placed["layer"],"hidden":true})).unwrap();
+    let hidden = bytes(&doc.execute("file.export", json!({"format":"mp4"})).unwrap());
+    assert_eq!(samples(hidden, SampleOptions::default(), std::io::sink()).unwrap().track_count, 1);
+    let replaced = bytes(&doc.execute("file.export", json!({"format":"mp4","audio":[{"data":STANDARD.encode(tone()),"gain":0.25}]})).unwrap());
+    let quieter = samples(replaced, opts(), std::io::sink()).unwrap();
+    assert!(quieter.true_peak_dbtp.unwrap() < report.true_peak_dbtp.unwrap() - 8.);
+    for args in [json!({"format":"png","audio":[]}), json!({"format":"mp4","sourceAudio":1}), json!({"format":"mp4","audio":[{"data":"!"}]})] {
+        assert!(doc.execute("file.export", args).is_err());
+    }
+}

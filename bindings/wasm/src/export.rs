@@ -37,6 +37,7 @@ pub struct Options {
     pub transparency: bool,
     /// The colour under transparent pixels when they are not kept (`background`), straight RGB 0–1.
     pub matte: [f32; 3],
+    pub soundtrack: Value,
 }
 
 fn number(params: &Value, key: &str) -> Result<Option<f64>, String> {
@@ -123,7 +124,16 @@ pub fn options(params: &Value, width: u32, height: u32) -> Result<Options, Strin
             return Err(format!(r##"`background` must be a colour object such as {{"rgb": "#RRGGBB"}} or "transparent", not {other}"##));
         }
     };
-    Ok(Options { format, mime, quality: quality.round() as u8, lossless, size, transparency, matte })
+    let mut soundtrack = json!({});
+    for key in ["audio", "sourceAudio"] {
+        if let Some(value) = params.get(key) {
+            if format != "mp4" {
+                return Err(format!("`{key}` applies to mp4 only"));
+            }
+            soundtrack[key] = value.clone();
+        }
+    }
+    Ok(Options { format, mime, quality: quality.round() as u8, lossless, size, transparency, matte, soundtrack })
 }
 
 /// `doc` resized to `size` (bicubic, every layer, as Image Size does).
@@ -193,6 +203,26 @@ pub fn export(doc: &Document, options: &Options) -> Result<Exported, String> {
     Ok(Exported { bytes: exported.bytes, width: image.size.width, height: image.size.height })
 }
 
+fn source_sounds(layers: &[Layer], track: &mut kition_media_assembly::Soundtrack, fps: f64) -> Result<(), String> {
+    for layer in layers.iter().filter(|l| l.visible) {
+        if let Some(video) = &layer.video
+            && let Some(sound) = &video.sound
+            && !video.is_empty()
+        {
+            let cue = kition_media_assembly::AudioCue {
+                duration: Some(video.len() as f64 / fps),
+                rate: Some(fps / f64::from(video.fps)),
+                ..Default::default()
+            };
+            track.add("clip.wav", sound.clone(), cue, false).map_err(|e| e.to_string())?;
+        }
+        if let Some(children) = layer.children() {
+            source_sounds(children, track, fps)?;
+        }
+    }
+    Ok(())
+}
+
 /// Render one frame at a time from a private copy, including unsaved paint on
 /// the current frame. The display frame and its selection stay where they were.
 fn movie(doc: &Document, options: &Options) -> Result<Exported, String> {
@@ -218,7 +248,12 @@ fn movie(doc: &Document, options: &Options) -> Result<Exported, String> {
     store_video_frames(&mut copy);
     let raw = RawFrames { size: [width, height], fps, count, rgba: false, quality: 18 };
     let mut out = std::io::Cursor::new(Vec::new());
-    let mut writer = MovieWriter::new(&mut out, &raw, None).map_err(|e| e.to_string())?;
+    let mut track = kition_media_assembly::Soundtrack::new(count, fps, &options.soundtrack).map_err(|e| e.to_string())?;
+    if track.source_audio() {
+        source_sounds(&doc.layers, &mut track, rate)?;
+    }
+    let sound = track.finish().map_err(|e| e.to_string())?;
+    let mut writer = MovieWriter::new(&mut out, &raw, sound).map_err(|e| e.to_string())?;
     let mut rgb = Vec::with_capacity(pixels as usize * 3);
     for frame in 0..count {
         if let Some(t) = copy.timeline.as_mut() {

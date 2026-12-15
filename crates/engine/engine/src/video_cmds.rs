@@ -180,11 +180,11 @@ fn rasterize(s: &mut Session, _p: &Value) -> Result<Value> {
 
 /// Load frames from `path`: a single image (1 frame), or a directory of images (sorted = an image
 /// sequence). Each becomes a full raster frame in the document's format.
-fn load_frames(path: &str, fmt: kition_photo_color::PixelFormat) -> Result<Vec<Surface>> {
+fn load_frames(path: &str, fmt: kition_photo_color::PixelFormat) -> Result<VideoData> {
     crate::file_cmds::by_path(path)?;
     let p = std::path::Path::new(path);
     if !p.is_dir() && crate::file_cmds::movie::movie_file(path, &[]) {
-        return crate::file_cmds::movie::decode(crate::file_cmds::read_file(path)?, fmt, None).map(|(frames, _)| frames);
+        return crate::file_cmds::movie::decode(crate::file_cmds::read_file(path)?, fmt, None);
     }
     let is_img = |f: &std::path::Path| {
         matches!(
@@ -213,7 +213,7 @@ fn load_frames(path: &str, fmt: kition_photo_color::PixelFormat) -> Result<Vec<S
         let doc = crate::file_cmds::import(&name, &bytes)?;
         frames.push(crate::file_cmds::flattened(&doc, fmt));
     }
-    Ok(frames)
+    Ok(VideoData::new(frames, 30.0))
 }
 
 fn new_from_file(s: &mut Session, p: &Value) -> Result<Value> {
@@ -222,10 +222,10 @@ fn new_from_file(s: &mut Session, p: &Value) -> Result<Value> {
         .and_then(Value::as_str)
         .ok_or_else(|| EngineError::BadParams { cmd: "layer.videoLayers.newVideoLayerFromFile".into(), msg: "need `path`".into() })?
         .to_string();
-    let fps = p.get("fps").and_then(Value::as_f64).unwrap_or(30.0) as f32;
     let fmt = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
-    let frames = load_frames(&path, fmt)?;
-    let n = frames.len();
+    let mut v = load_frames(&path, fmt)?;
+    let fps = p.get("fps").and_then(Value::as_f64).map_or(v.fps, |f| f as f32);
+    let n = v.len();
     let id = s.edit("New Video Layer from File", |doc, active| {
         store(doc);
         if doc.timeline.is_none() {
@@ -236,7 +236,7 @@ fn new_from_file(s: &mut Session, p: &Value) -> Result<Value> {
         }
         let name = doc.next_layer_name(std::path::Path::new(&path).file_stem().and_then(|s| s.to_str()).unwrap_or("Video"));
         let mut l = Layer::raster(name, fmt);
-        let mut v = VideoData::new(frames, fps);
+        v.fps = fps;
         v.source = kition_photo_doc::VideoSource::File { path: path.clone() };
         l.video = Some(v);
         let id = doc.insert_new(*active, l);
@@ -254,9 +254,10 @@ fn replace_footage(s: &mut Session, p: &Value) -> Result<Value> {
         .ok_or_else(|| EngineError::BadParams { cmd: "layer.videoLayers.replaceFootage".into(), msg: "need `path`".into() })?
         .to_string();
     let fmt = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
-    let frames = load_frames(&path, fmt)?;
+    let footage = load_frames(&path, fmt)?;
     edit_video(s, "Replace Footage", move |v, _| {
-        v.frames = frames;
+        v.frames = footage.frames;
+        v.sound = footage.sound;
         v.source = kition_photo_doc::VideoSource::File { path: path.clone() };
         Ok(())
     })
@@ -287,9 +288,10 @@ fn reload_frame(s: &mut Session, _p: &Value) -> Result<Value> {
     let kition_photo_doc::VideoSource::File { path } = src else {
         return Err(EngineError::BadParams { cmd: "layer.videoLayers.reloadFrame".into(), msg: "this layer has no file source to reload".into() });
     };
-    let frames = load_frames(&path, fmt)?;
+    let footage = load_frames(&path, fmt)?;
     edit_video(s, "Reload Frame", move |v, _| {
-        v.frames = frames;
+        v.frames = footage.frames;
+        v.sound = footage.sound;
         Ok(())
     })
 }
@@ -302,7 +304,7 @@ fn frames_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
         .ok_or_else(|| EngineError::BadParams { cmd: "file.import.videoFramesToLayers".into(), msg: "need `path`".into() })?
         .to_string();
     let fmt = s.active().ok_or(EngineError::NoDocument)?.doc.pixel_format();
-    let frames = load_frames(&path, fmt)?;
+    let frames = load_frames(&path, fmt)?.frames;
     let n = frames.len();
     s.edit("Video Frames to Layers", |doc, active| {
         let mut above = *active;

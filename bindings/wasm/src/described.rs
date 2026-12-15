@@ -1738,7 +1738,7 @@ fn describe(id: &str) -> &'static str {
         "action.play" => "Runs action `action` from step `from` (0-based), stopping at the first error; answers {action, ran, failed?}.",
         "action.delete" => "Deletes action `action`, or only step `step` of it.",
         "file.export" => {
-            "Exports the flattened image as png, jpg, tiff or webp, or the composited timeline as a silent mp4 (`format`): at a `scale` or a `width`/`height`, with `quality` (jpg, lossy webp), `lossless` (webp) and a `background` colour or \"transparent\"; a parameter the format does not take is refused. Without `path` it answers base64 {data, mime, bytes, width, height}; the document is unchanged."
+            "Exports the flattened image as png, jpg, tiff or webp, or the composited timeline as an mp4 with visible clips’ original audio (`sourceAudio`) and optional sound cues (`audio`) (`format`): at a `scale` or a `width`/`height`, with `quality` (jpg, lossy webp), `lossless` (webp) and a `background` colour or \"transparent\"; a parameter the format does not take is refused. Without `path` it answers base64 {data, mime, bytes, width, height}; the document is unchanged."
         }
         _ => "",
     }

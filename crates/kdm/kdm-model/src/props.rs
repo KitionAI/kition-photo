@@ -127,11 +127,18 @@ pub(crate) struct VideoMeta {
     pub source: VideoSource,
     pub fps: f32,
     pub show_altered: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound: Option<AssetRef>,
 }
 
 impl LayerExtra {
     pub fn from_layer(layer: &Layer, width: u32, height: u32, blobs: &mut Sink<'_>) -> KdmResult<Self> {
-        let video = layer.video.as_ref().map(|video| VideoMeta { source: video.source.clone(), fps: video.fps, show_altered: video.show_altered });
+        let video = layer.video.as_ref().map(|video| VideoMeta {
+            sound: video.sound.as_ref().map(|bytes| crate::asset::embed(blobs, bytes, "audio/wav")),
+            source: video.source.clone(),
+            fps: video.fps,
+            show_altered: video.show_altered,
+        });
         // A newly written vector mask has no source block. Its canonical block adds no
         // information on reread; keep only source bytes the writer cannot regenerate exactly.
         let generated_mask = layer
@@ -170,8 +177,16 @@ impl LayerExtra {
             .into_iter()
             .map(|block| Ok((unhex4(&block.key)?, Arc::new(fetch(blobs, &block.data)?.to_vec()))))
             .collect::<KdmResult<Vec<_>>>()?;
-        layer.video =
-            self.video.map(|video| kition_photo_doc::VideoData { frames, source: video.source, fps: video.fps, show_altered: video.show_altered });
+        layer.video = match self.video {
+            None => None,
+            Some(video) => Some(kition_photo_doc::VideoData {
+                sound: video.sound.as_ref().map(|asset| fetch(blobs, asset)).transpose()?,
+                frames,
+                source: video.source,
+                fps: video.fps,
+                show_altered: video.show_altered,
+            }),
+        };
         Ok(())
     }
 }
