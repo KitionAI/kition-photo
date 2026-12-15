@@ -580,18 +580,22 @@
     "ColorMode": { "values": ["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"], "description": "A colour model." },
     "Affine": {
       "members": {
-        "x": { "type": "AffineRow", "description": "What a point's x goes to: x' = x.x·x + x.y·y + x.constant." },
-        "y": { "type": "AffineRow", "description": "What a point's y goes to: y' = y.x·x + y.y·y + y.constant." }
+        "a": { "kind": "number" },
+        "b": { "kind": "number" },
+        "c": { "kind": "number" },
+        "d": { "kind": "number" },
+        "e": { "kind": "number", "unit": "px", "description": "The horizontal move, in pixels of the image." },
+        "f": { "kind": "number", "unit": "px", "description": "The vertical move, in pixels of the image." }
       },
-      "description": "A 2-D affine transform, a row per output coordinate."
+      "description": "A 2-D affine transform `{a, b, c, d, e, f}`: a point (x, y) goes to (a·x + c·y + e, b·x + d·y + f)."
     },
-    "AffineRow": {
+    "ProjectiveRow": {
       "members": {
         "x": { "kind": "number", "description": "The factor of the point's x." },
         "y": { "kind": "number", "description": "The factor of the point's y." },
-        "constant": { "kind": "number", "description": "What is added: pixels of the image in an `x` or `y` row, a plain number in a projective map's `divisor` row." }
+        "constant": { "kind": "number", "description": "What is added: pixels of the image in the `x` and `y` rows, a plain number in the `divisor` row." }
       },
-      "description": "One output coordinate of an affine or projective map: what the point's x, y and a constant add to it."
+      "description": "One output row of a projective map: what the point's x, y and a constant add to it."
     },
     "PixelFormat": {
       "members": {
@@ -1483,9 +1487,9 @@
         },
         "perspective": {
           "members": {
-            "x": { "type": "AffineRow", "description": "x' before the division by `divisor`." },
-            "y": { "type": "AffineRow", "description": "y' before the division by `divisor`." },
-            "divisor": { "type": "AffineRow", "description": "x' = (x.x·x + x.y·y + x.constant) / (divisor.x·x + divisor.y·y + divisor.constant), likewise y'." }
+            "x": { "type": "ProjectiveRow", "description": "x' before the division by `divisor`." },
+            "y": { "type": "ProjectiveRow", "description": "y' before the division by `divisor`." },
+            "divisor": { "type": "ProjectiveRow", "description": "x' = (x.x·x + x.y·y + x.constant) / (divisor.x·x + divisor.y·y + divisor.constant), likewise y'." }
           },
           "description": "The projective map from the contents' pixels to the image's; it overrides `transform`.",
           "optional": true

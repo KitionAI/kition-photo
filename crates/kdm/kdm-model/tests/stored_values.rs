@@ -331,7 +331,7 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
             "fontFamily": "Inter",
             "fontSize": 24.0,
             "color": {"rgb": "#000000"},
-            "transform": {"x": {"x": 1.0, "y": 0.0, "constant": 10.0}, "y": {"x": 0.0, "y": 1.0, "constant": 20.0}},
+            "transform": {"a": 1.0, "b": 0.0, "c": 0.0, "d": 1.0, "e": 10.0, "f": 20.0},
             "shape": {"kind": "point"},
             "orientation": "horizontal",
             "antialias": "smooth"
@@ -399,7 +399,7 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
                 "fileName": "inner.png",
                 "contents": {"asset": format!("kition-asset:{}", sha256_hex(&inner)), "mime": "application/octet-stream", "size": 3}
             },
-            "transform": {"x": {"x": 0.5, "y": 0.0, "constant": 0.0}, "y": {"x": 0.0, "y": 0.5, "constant": 0.0}},
+            "transform": {"a": 0.5, "b": 0.0, "c": 0.0, "d": 0.5, "e": 0.0, "f": 0.0},
             "editableFilters": [],
             "filtersEnabled": true
         }),

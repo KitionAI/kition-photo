@@ -63,7 +63,7 @@ by `kind`, or a type, shape or object layer's content:
   "perChannel": { "red": [], "green": [], "blue": [] }, "space": "rgb", "black": [] }
 { "kind": "solid", "rgb": "#1A334D", "alpha": 0.9 }
 { "source": { "kind": "embedded", "fileName": "inner.png", "contents": { "asset": "kition-asset:…", "mime": "application/octet-stream", "size": 2000 } },
-  "transform": { "x": { "x": 0.5, "y": 0, "constant": 0 }, "y": { "x": 0, "y": 0.5, "constant": 0 } }, "editableFilters": [], "filtersEnabled": true }
+  "transform": { "a": 0.5, "b": 0, "c": 0, "d": 0.5, "e": 0, "f": 0 }, "editableFilters": [], "filtersEnabled": true }
 ```
 
 A **colour** is the shared `kdm.Color`: `{"rgb": "#RRGGBB"}` on the 8-bit grid, `{"rgbFloat": [r, g, b]}`
@@ -659,22 +659,16 @@ The advanced blending switches.
 
 ### `Affine`
 
-A 2-D affine transform, a row per output coordinate.
+A 2-D affine transform `{a, b, c, d, e, f}`: a point (x, y) goes to (a·x + c·y + e, b·x + d·y + f).
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `x` | [`AffineRow`](#affinerow) |  | required | What a point's x goes to: x' = x.x·x + x.y·y + x.constant. |
-| `y` | [`AffineRow`](#affinerow) |  | required | What a point's y goes to: y' = y.x·x + y.y·y + y.constant. |
-
-### `AffineRow`
-
-One output coordinate of an affine or projective map: what the point's x, y and a constant add to it.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `x` | number |  | required | The factor of the point's x. |
-| `y` | number |  | required | The factor of the point's y. |
-| `constant` | number |  | required | What is added: pixels of the image in an `x` or `y` row, a plain number in a projective map's `divisor` row. |
+| `a` | number |  | required |  |
+| `b` | number |  | required |  |
+| `c` | number |  | required |  |
+| `d` | number |  | required |  |
+| `e` | number | pixels | required | The horizontal move, in pixels of the image. |
+| `f` | number | pixels | required | The vertical move, in pixels of the image. |
 
 ### `Artboard`
 
@@ -1255,6 +1249,16 @@ A point in pixels of the image.
 | `x` | number | pixels | required |  |
 | `y` | number | pixels | required |  |
 
+### `ProjectiveRow`
+
+One output row of a projective map: what the point's x, y and a constant add to it.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number |  | required | The factor of the point's x. |
+| `y` | number |  | required | The factor of the point's y. |
+| `constant` | number |  | required | What is added: pixels of the image in the `x` and `y` rows, a plain number in the `divisor` row. |
+
 ### `SelectiveColorInks`
 
 Selective Color's cyan, magenta, yellow and black change for one colour range, each a ratio from -1 to 1 (1 is 100%).
@@ -1371,9 +1375,9 @@ Told apart by `kind`:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `x` | [`AffineRow`](#affinerow) |  | required | x' before the division by `divisor`. |
-| `y` | [`AffineRow`](#affinerow) |  | required | y' before the division by `divisor`. |
-| `divisor` | [`AffineRow`](#affinerow) |  | required | x' = (x.x·x + x.y·y + x.constant) / (divisor.x·x + divisor.y·y + divisor.constant), likewise y'. |
+| `x` | [`ProjectiveRow`](#projectiverow) |  | required | x' before the division by `divisor`. |
+| `y` | [`ProjectiveRow`](#projectiverow) |  | required | y' before the division by `divisor`. |
+| `divisor` | [`ProjectiveRow`](#projectiverow) |  | required | x' = (x.x·x + x.y·y + x.constant) / (divisor.x·x + divisor.y·y + divisor.constant), likewise y'. |
 
 `SmartData.filterMask` members:
 
