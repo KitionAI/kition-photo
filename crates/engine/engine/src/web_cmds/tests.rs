@@ -110,7 +110,7 @@ fn platform_writer_checks_authorization_before_dropping_floating_pixels() {
 #[test]
 fn platform_writer_receives_slices_spacer_and_html_with_sibling_references() {
     let mut s = session(8);
-    s.execute("slice.new", json!({"frame": {"x": 8, "y": 8, "width": 24, "height": 24}, "name": "logo", "alt": "Logo"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 8, "y": 8, "width": 24, "height": 24}, "name": "logo", "altText": "Logo"})).unwrap();
     s.execute("slice.new", json!({"frame": {"x": 40, "y": 0, "width": 24, "height": 20}, "kind": "noImage", "cellText": "Hello & bye"})).unwrap();
     let params = json!({"format": "png24", "dir": "downloads", "imagesFolder": "", "html": true});
     let mut files = std::collections::BTreeMap::new();
@@ -193,7 +193,7 @@ fn gif_and_png8_keep_transparency_and_palette() {
     assert!(colors.len() <= 7, "8 colours including the transparent one, got {}", colors.len());
     // Transparency off: everything over the matte.
     let png8 = format!("{dir}/a.png");
-    s.execute("file.export.saveForWebLegacy", json!({"format": "png8", "transparency": false, "matte": {"rgb": "#00ff00"}, "path": png8})).unwrap();
+    s.execute("file.export.saveForWebLegacy", json!({"format": "png8", "alphaChannel": false, "matte": {"rgb": "#00ff00"}, "path": png8})).unwrap();
     let img = decode(&png8).convert(kition_photo_codecs::ChannelLayout::Rgba, kition_photo_codecs::SampleType::U8);
     assert_eq!(&img.data()[..4], &[0, 255, 0, 255]);
 }
@@ -223,7 +223,7 @@ fn slices_export_with_html_table() {
     let mut s = session(8);
     s.execute(
         "slice.new",
-        json!({"frame": {"x": 8, "y": 8, "width": 24, "height": 24}, "name": "logo", "url": "https://example.org/", "alt": "Logo"}),
+        json!({"frame": {"x": 8, "y": 8, "width": 24, "height": 24}, "name": "logo", "url": "https://example.org/", "altText": "Logo"}),
     )
     .unwrap();
     s.execute("slice.new", json!({"frame": {"x": 40, "y": 0, "width": 24, "height": 20}, "kind": "noImage", "cellText": "Hello & bye"})).unwrap();
@@ -375,7 +375,7 @@ fn previews_show_the_optimised_pixels() {
     let (wd, _, _) = web_document(&doc, &json!({}), &WebSettings::default()).unwrap();
     let buf = kition_photo_compose::flatten(&wd);
     for f in ["jpeg", "gif", "png8", "png24", "wbmp"] {
-        let st = WebSettings::from_params(&json!({"format": f, "quality": 90, "transparency": false}), "x").unwrap();
+        let st = WebSettings::from_params(&json!({"format": f, "quality": 90, "alphaChannel": false}), "x").unwrap();
         let o = optimize(&buf.px, 64, wd.bounds(), &st, None, None, 72.0, true).unwrap();
         assert_eq!(o.preview.len(), 64 * 48 * 4, "{f}");
         // Red square centre stays red (WBMP: dark).

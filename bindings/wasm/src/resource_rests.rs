@@ -68,7 +68,7 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
                 "url",
                 "target",
                 "message",
-                "alt",
+                "altText",
                 "cellText",
                 "cellTextIsHtml",
                 "horizontalAlign",

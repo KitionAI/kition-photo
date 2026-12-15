@@ -11,6 +11,7 @@ use crate::adjust::CurvePoint;
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ColorTable {
     /// sRGB 8-bit entries.
+    #[serde(with = "crate::stored::named::rgb8_list")]
     pub colors: Vec<[u8; 3]>,
     /// Index of the entry shown as transparent (Indexed Color › Transparency).
     #[serde(default)]

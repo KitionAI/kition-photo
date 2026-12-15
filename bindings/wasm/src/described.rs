@@ -1587,16 +1587,16 @@ fn describe(id: &str) -> &'static str {
         "slice.new" => "Adds a user web slice at `frame` with slice options (name, kind, URL, target, alt text); answers the slice.",
         "slice.fromGuides" => "Replaces every slice with the grid made by the canvas guides; answers {slices}.",
         "slice.set" => {
-            "Changes slice options of `slice` (or auto slice `number`, which becomes a user slice): name, kind, URL, target, alt, cell text."
+            "Changes slice options of `slice` (or auto slice `number`, which becomes a user slice): name, kind, URL, target, alt text, cell text."
         }
         "slice.promote" => "Turns an auto or layer-based slice into a user slice that can be edited; answers {slice}.",
         "slice.delete" => "Deletes `slice`, slice `number`, or several `slices`; answers {deleted}.",
         "slice.divide" => "Divides `slice` into `horizontal` rows and `vertical` columns of equal size; answers {slices}.",
         "slice.list" => {
-            "Answers every slice (auto, layer-based and user): number, id, origin, name, frame, kind, layer, URL, alt, and whether slices are locked."
+            "Answers every slice (auto, layer-based and user): number, id, origin, name, frame, kind, layer, URL, alt text, and whether slices are locked."
         }
         "layer.newLayerBasedSlice" => {
-            "Adds a web slice that follows `layer`'s bounds (effects included), with optional `name`, `url` and `alt`; answers the slice."
+            "Adds a web slice that follows `layer`'s bounds (effects included), with optional `name`, `url` and `altText`; answers the slice."
         }
         "view.lockSlices" => "Locks or unlocks all slices so they can't be moved or resized (`on`, else toggle); answers {locked}.",
         "view.clearSlices" => "Deletes every user and layer-based slice; answers {cleared}.",
@@ -1987,7 +1987,7 @@ fn output(id: &str) -> Option<Value> {
         }
         "file.presets.list" => r#"{"type":"object","additionalProperties":true,"properties":{"presets":{"type":"array"}}}"#,
         "slice.list" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"locked":{"type":"boolean"},"slices":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"alt":{"type":"string"},"background":{"type":"object","additionalProperties":true},"cellText":{"type":"string"},"id":{"type":"integer"},"kind":{"type":"string"},"layer":{"type":"integer"},"message":{"type":"string"},"name":{"type":"string"},"number":{"type":"integer"},"origin":{"type":"string"},"frame":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"target":{"type":"string"},"url":{"type":"string"}}}}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"locked":{"type":"boolean"},"slices":{"type":"array","items":{"type":"object","additionalProperties":true,"properties":{"altText":{"type":"string"},"background":{"type":"object","additionalProperties":true},"cellText":{"type":"string"},"id":{"type":"integer"},"kind":{"type":"string"},"layer":{"type":"integer"},"message":{"type":"string"},"name":{"type":"string"},"number":{"type":"integer"},"origin":{"type":"string"},"frame":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"target":{"type":"string"},"url":{"type":"string"}}}}}}"#
         }
         "file.export.saveForWebLegacy" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"bytes":{"type":"integer"},"colors":{"type":"json"},"format":{"type":"string"},"height":{"type":"integer"},"width":{"type":"integer"}}}"#
@@ -2251,7 +2251,6 @@ fn output(id: &str) -> Option<Value> {
 fn type_key(key: &str, node: &mut Value) {
     use serde_json::json;
     let any_of = |kinds: &[Value]| json!({ "oneOf": kinds });
-    let number_list = json!({ "type": "array", "items": { "type": "number" } });
     let typed = match key {
         // A colour is the kdm.Color object; a background may also be a word ("transparent", "white").
         "color" | "foreground" => json!({ "type": "object", "additionalProperties": true }),
@@ -2262,7 +2261,10 @@ fn type_key(key: &str, node: &mut Value) {
         "red" | "green" | "blue" | "gray" | "reds" | "yellows" | "greens" | "cyans" | "blues" | "magentas" | "whites" | "neutrals" | "blacks"
         | "shadows" | "midtones" | "highlights" => any_of(&[json!({ "type": "array" }), json!({ "type": "object", "additionalProperties": true })]),
         "points" | "stops" | "pins" => json!({ "type": "array" }),
-        "radii" => number_list,
+        "radii" => any_of(&[
+            json!({ "type": "number" }),
+            json!({ "type": "object", "additionalProperties": false, "properties": { "topLeft": { "type": "number" }, "topRight": { "type": "number" }, "bottomRight": { "type": "number" }, "bottomLeft": { "type": "number" } } }),
+        ]),
         "index" => json!({ "type": "integer" }),
         "group" | "name" | "to" | "output" => json!({ "type": "string" }),
         _ => return,

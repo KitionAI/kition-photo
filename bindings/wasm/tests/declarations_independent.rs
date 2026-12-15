@@ -5321,7 +5321,7 @@ const ROWS: &[Row] = &[
     ),
     // layer.transform: layer.translate (whole pixels) or edit.transform on each id.
     r("layer.transform", r##"{"ids": ["layer:$P"], "dx": 5}"##, "", &[("$P", "*", true), ("image", "~linkGroups", false)]),
-    r("layer.transform", r##"{"ids": ["layer:$P"], "rotate": 30}"##, "", &[("$P", "*", true)]),
+    r("layer.transform", r##"{"ids": ["layer:$P"], "rotation": 30}"##, "", &[("$P", "*", true)]),
     // layer.move: where each layer is and the place it goes to.
     r("layer.move", r##"{"ids": ["layer:$P"], "before": "layer:$T"}"##, "", &[("$P", "-", true), ("$T", "-", true)]),
     r("layer.move", r##"{"ids": ["layer:$P"], "parent": "layer:$G"}"##, "", &[("$P", "-", true), ("$G", "kind", false)]),

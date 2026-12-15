@@ -24,13 +24,13 @@ async fn slice_assignments_are_refused_to_an_agent() {
         ("url", json!("Mine"), json!("Colleague")),
         ("target", json!("Mine"), json!("Colleague")),
         ("message", json!("Mine"), json!("Colleague")),
-        ("alt", json!("Mine"), json!("Colleague")),
+        ("altText", json!("Mine"), json!("Colleague")),
         ("cellText", json!("Mine"), json!("Colleague")),
         ("cellTextIsHtml", json!(true), json!(true)),
         ("horizontalAlign", json!(1), json!(2)),
         ("verticalAlign", json!(1), json!(2)),
         ("background", json!({"rgb": "#00ff00"}), json!({"rgb": "#ff0000"})),
-        ("outsets", json!([1, 0, 0, 0]), json!([2, 0, 0, 0])),
+        ("outsets", json!({"top": 1, "left": 0, "bottom": 0, "right": 0}), json!({"top": 2, "left": 0, "bottom": 0, "right": 0})),
         ("frame", json!({"x": 12, "y": 8, "width": 16, "height": 16}), json!({"x": 16, "y": 8, "width": 16, "height": 16})),
     ] {
         for edit in ["different value", "same final value", "other field"] {

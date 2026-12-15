@@ -140,11 +140,19 @@ pub(crate) fn nums<const N: usize>(p: &Value, k: &str) -> Option<[f64; N]> {
     Some(out)
 }
 
-/// `[tl, tr, br, bl]` from an array or a single number.
+/// `[tl, tr, br, bl]` from one number for every corner or `{topLeft, topRight, bottomRight,
+/// bottomLeft}` (the corners the readout's `live.radii` names, all four given).
 fn radii(p: &Value) -> Option<[f64; 4]> {
     match p.get("radii")? {
         Value::Number(n) => n.as_f64().map(|r| [r; 4]),
-        _ => nums::<4>(p, "radii"),
+        Value::Object(corners) if corners.len() == 4 => {
+            let mut out = [0.0; 4];
+            for (slot, name) in out.iter_mut().zip(kition_photo_doc::stored::named::corners::NAMES) {
+                *slot = corners.get(name)?.as_f64()?;
+            }
+            Some(out)
+        }
+        _ => None,
     }
 }
 
@@ -1310,7 +1318,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Shape Layer",
             ["Layer", "New"],
             leak(format!(
-                r##"{{"kind":"rectangle|roundedRectangle|ellipse|polygon|star|line|path"="rectangle","frame":{{"x":px,"y":px,"width":px,"height":px}} (rectangle/roundedRectangle/ellipse/polygon/star),"radii":[tl,tr,br,bl]|r (roundedRectangle=10),"sides":3..100=5,"starRatio":0..1 (star=0.5),"from":[x,y],"to":[x,y],"strokeWidth":px=1 (line),"path":{{…}} (kind path),{fill}=foreground,{stroke}=none,"name":str?,"addTo":layerId? (append to an existing shape layer instead of making one),"operation":"combine|subtract|intersect|exclude"="combine" (with addTo)}} → shape.info. {PATH_FORM}"##
+                r##"{{"kind":"rectangle|roundedRectangle|ellipse|polygon|star|line|path"="rectangle","frame":{{"x":px,"y":px,"width":px,"height":px}} (rectangle/roundedRectangle/ellipse/polygon/star),"radii":{{"topLeft","topRight","bottomRight","bottomLeft"}}|r (roundedRectangle=10),"sides":3..100=5,"starRatio":0..1 (star=0.5),"from":[x,y],"to":[x,y],"strokeWidth":px=1 (line),"path":{{…}} (kind path),{fill}=foreground,{stroke}=none,"name":str?,"addTo":layerId? (append to an existing shape layer instead of making one),"operation":"combine|subtract|intersect|exclude"="combine" (with addTo)}} → shape.info. {PATH_FORM}"##
             )),
             has_doc,
             shape_create
@@ -1320,7 +1328,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Shape",
             [],
             leak(format!(
-                r##"{{"layer":id?,"path":{{…}}? (replaces; drops live shape),"kind":str?,"frame":{{"x":px,"y":px,"width":px,"height":px}}?,"radii":[tl,tr,br,bl]|r?,"sides":n?,"starRatio":r?,"from":[x,y]?,"to":[x,y]?,"strokeWidth":px? (live-shape params regenerate the path),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"operation":"combine|subtract|intersect|exclude|join"? + "subpath":index? (default all but the first),"fillRule":"nonZero|evenOdd"?,{fill}?,{stroke}? (merged into the current stroke),"name":str?}} → shape.info"##
+                r##"{{"layer":id?,"path":{{…}}? (replaces; drops live shape),"kind":str?,"frame":{{"x":px,"y":px,"width":px,"height":px}}?,"radii":{{"topLeft","topRight","bottomRight","bottomLeft"}}|r?,"sides":n?,"starRatio":r?,"from":[x,y]?,"to":[x,y]?,"strokeWidth":px? (live-shape params regenerate the path),"move":[dx,dy]?,"transform":[a,b,c,d,e,f]?,"operation":"combine|subtract|intersect|exclude|join"? + "subpath":index? (default all but the first),"fillRule":"nonZero|evenOdd"?,{fill}?,{stroke}? (merged into the current stroke),"name":str?}} → shape.info"##
             )),
             has_layer,
             shape_edit

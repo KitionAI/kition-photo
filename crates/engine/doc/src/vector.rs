@@ -284,6 +284,7 @@ pub enum LiveShape {
     Rect {
         #[serde(rename = "frame", with = "frame")]
         rect: [f64; 4],
+        #[serde(with = "crate::stored::named::corners")]
         radii: [f64; 4],
     },
     Ellipse {

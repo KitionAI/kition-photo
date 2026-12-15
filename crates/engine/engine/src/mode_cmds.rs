@@ -202,7 +202,7 @@ fn indexed_color(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let amount = num(p, "amount", 0.75).clamp(0.0, 1.0);
-    let transparency = p.get("transparency").and_then(Value::as_bool).unwrap_or(true);
+    let transparency = p.get("alphaChannel").and_then(Value::as_bool).unwrap_or(true);
     let (pal_len, transparent) = s.edit("Indexed Color", |doc, active| {
         let mut px = composite(doc, !transparency);
         let has_clear = transparency && px.iter().any(|q| q[3] < 0.5);
@@ -447,7 +447,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.mode.indexedColor",
             "Indexed Color…",
             ["Image", "Mode"],
-            r##"{"palette":"selective|perceptual|adaptive|exact|systemMac|systemWindows|web|uniform"="selective","colors":2..256=256,"forced":"blackWhite|none|primaries|web"="blackWhite","transparency":bool=true,"dither":"diffusion|none|pattern|noise"="diffusion","amount":0..1=0.75} (flattens)"##,
+            r##"{"palette":"selective|perceptual|adaptive|exact|systemMac|systemWindows|web|uniform"="selective","colors":2..256=256,"forced":"blackWhite|none|primaries|web"="blackWhite","alphaChannel":bool=true,"dither":"diffusion|none|pattern|noise"="diffusion","amount":0..1=0.75} (flattens)"##,
             |s| mode_is(
                 s,
                 &[ColorMode::Rgb, ColorMode::Grayscale, ColorMode::Indexed, ColorMode::Duotone, ColorMode::Cmyk, ColorMode::Lab],

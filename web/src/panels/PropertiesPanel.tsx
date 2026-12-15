@@ -333,7 +333,7 @@ function Blending({ layer }: { layer: PhotoLayer }) {
 type ShapeInfo = {
   fill: unknown
   stroke: { width: number; paint: unknown; align: string } | null
-  live: { kind: string; frame?: { x: number; y: number; width: number; height: number }; radii?: number[]; sides?: number; starRatio?: number; strokeWidth?: number } | null
+  live: { kind: string; frame?: { x: number; y: number; width: number; height: number }; radii?: { topLeft: number; topRight: number; bottomRight: number; bottomLeft: number }; sides?: number; starRatio?: number; strokeWidth?: number } | null
 }
 
 /**
@@ -407,7 +407,7 @@ function ShapeSections({ layer }: { layer: number }) {
             </Row>
           ) : null}
           {live.kind === 'rectangle' ? (
-            <NumberField label={phrase('Corner radius')} value={live.radii?.[0] ?? 0} min={0} max={100000} unit="px" onChange={(radii, final) => edit({ radii }, 'radius', final)} testId="photo-props-shape-radius" />
+            <NumberField label={phrase('Corner radius')} value={live.radii?.topLeft ?? 0} min={0} max={100000} unit="px" onChange={(radii, final) => edit({ radii }, 'radius', final)} testId="photo-props-shape-radius" />
           ) : null}
           {live.kind === 'polygon' ? (
             <Row>

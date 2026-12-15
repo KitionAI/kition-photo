@@ -134,9 +134,42 @@ impl Point {
 }
 
 /// 2D affine transform `[a c e; b d f; 0 0 1]` (column vectors).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+///
+/// Stored, taken and read as a row per output coordinate, each naming its sources:
+/// `{"x": {"x": a, "y": c, "constant": e}, "y": {"x": b, "y": d, "constant": f}}`, so x' = a·x + c·y + e.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine {
     pub m: [f64; 6],
+}
+
+/// One output row of an [`Affine`]: what x, y and a constant add to that coordinate.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AffineRow {
+    x: f64,
+    y: f64,
+    constant: f64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AffineRows {
+    x: AffineRow,
+    y: AffineRow,
+}
+
+impl Serialize for Affine {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let [a, b, c, d, e, f] = self.m;
+        AffineRows { x: AffineRow { x: a, y: c, constant: e }, y: AffineRow { x: b, y: d, constant: f } }.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Affine {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let AffineRows { x, y } = AffineRows::deserialize(d)?;
+        Ok(Affine { m: [x.x, y.x, x.y, y.y, x.constant, y.constant] })
+    }
 }
 
 impl Default for Affine {

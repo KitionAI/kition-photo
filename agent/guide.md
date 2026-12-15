@@ -144,7 +144,7 @@ Make a `.kphoto` only when the person asks for Kition's own format.
   `arrange.bringForward`, `arrange.sendBackward`, `arrange.bringToFront`, `arrange.sendToBack`
   `{ids}` move one step or to an end; `arrange.group`, `arrange.ungroup`, `edit.duplicate`,
   `edit.delete`, `layer.merge` take `ids`.
-- [`layer.transform`](/kits/photo/commands/layer.transform/) `{ids, dx?, dy?, rotate?, scale?,
+- [`layer.transform`](/kits/photo/commands/layer.transform/) `{ids, dx?, dy?, rotation?, scale?,
   flip?}` moves, turns, scales or mirrors each layer about its frame's centre; for one layer,
   `{ids: [id], frame}` puts its content in that box and `{ids: [id], quad}` moves its corners.
   `arrange.align {ids, edge}` and `arrange.distribute {ids, axis}` line layers up.

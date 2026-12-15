@@ -5,7 +5,7 @@ import { SOFT_EDGE, ellipseOutline, lineDrag, rectArea, rectDrag, type PhotoTool
 /** What each shape tool asks `shape.add` for, beyond its box, fill, and stroke (upstream's `shape_geometry`). */
 function kind(id: string, env: PhotoToolEnv): Record<string, unknown> {
   const o = env.options
-  if (id === 'Rectangle') return o.radius > 0 ? { kind: 'roundedRectangle', radii: [o.radius, o.radius, o.radius, o.radius] } : { kind: 'rectangle' }
+  if (id === 'Rectangle') return o.radius > 0 ? { kind: 'roundedRectangle', radii: o.radius } : { kind: 'rectangle' }
   if (id === 'EllipseShape') return { kind: 'ellipse' }
   if (id === 'Triangle') return { kind: 'polygon', sides: 3 }
   return { kind: 'polygon', sides: Math.max(3, o.sides) }

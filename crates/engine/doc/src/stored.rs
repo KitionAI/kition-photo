@@ -17,6 +17,10 @@
 //! - A pair of values of two meanings is an object with named members ([`PAIRS`]): a gradient's
 //!   colour stop `{"offset":0.5,"color":…}`, an opacity stop `{"offset":0.5,"opacity":1}`, a Blend
 //!   If entry `{"thisLayer":…,"underlying":…}`.
+//! - Any other list whose places have meanings (six hue ranges, three channels, four corners) is
+//!   an object naming them ([`named`], on the member's serde attributes); only a point `[x, y]` and
+//!   a colour's own components stay lists. Levels' and Curves' three channel records are named by
+//!   the adjustment's `space` ([`channel_names`]).
 //!
 //! Map keys and strings are data and stay as they are. An enum that tags itself (`#[serde(tag =
 //! "kind")]`) keeps its own form; such an enum's members are named in its own serde attributes,
@@ -43,6 +47,44 @@ pub const SHAPES: [&str; 5] = ["Adjustment", "Contour", "VideoSource", "Artboard
 /// items are not pairs (Hue/Saturation's six `ranges`) stays as it is.
 pub const PAIRS: [(&str, [&str; 2]); 3] =
     [("stops", ["offset", "color"]), ("opacityStops", ["offset", "opacity"]), ("ranges", ["thisLayer", "underlying"])];
+
+/// The names of Levels' and Curves' three channel records (`perChannel`) in the adjustment's
+/// `space` as stored (`rgb`, `cmyk`, `lab`).
+pub fn channel_names(space: &str) -> [&'static str; 3] {
+    match space {
+        "cmyk" => ["cyan", "magenta", "yellow"],
+        "lab" => ["lightness", "a", "b"],
+        _ => ["red", "green", "blue"],
+    }
+}
+
+/// The adjustments (serde variant names of `Adjustment`) whose `perChannel` is named by `space`.
+const CHANNEL_RECORDS: [&str; 2] = ["Levels", "Curves"];
+
+/// A Levels or Curves adjustment's `perChannel` list as an object named by its `space`.
+fn name_channels(map: &mut Map<String, Value>) {
+    let names = channel_names(map.get("space").and_then(Value::as_str).unwrap_or("rgb"));
+    if let Some(Value::Array(items)) = map.get_mut("perChannel")
+        && items.len() == names.len()
+    {
+        let items = std::mem::take(items);
+        map.insert("perChannel".into(), Value::Object(names.iter().map(|name| (*name).to_owned()).zip(items).collect()));
+    }
+}
+
+/// [`name_channels`] read back; a list, or an object without exactly the space's names, is refused.
+fn list_channels(map: &mut Map<String, Value>) -> Result<(), Error> {
+    let names = channel_names(map.get("space").and_then(Value::as_str).unwrap_or("rgb"));
+    let Some(value) = map.remove("perChannel") else { return Ok(()) };
+    let how =
+        || format!("`perChannel` is an object with the named members {} (by `space`), not a list", names.map(|name| format!("`{name}`")).join(", "));
+    let Value::Object(mut records) = value else { return Err(de::Error::custom(how())) };
+    if records.len() != names.len() || !names.iter().all(|name| records.contains_key(*name)) {
+        return Err(de::Error::custom(how()));
+    }
+    map.insert("perChannel".into(), Value::Array(names.iter().filter_map(|name| records.remove(*name)).collect()));
+    Ok(())
+}
 
 /// The names of the pairs member `name` holds, if it is one of [`PAIRS`].
 fn pair_names(name: &str) -> Option<[&'static str; 2]> {
@@ -283,10 +325,10 @@ impl ser::Serializer for Ser {
         Ok(MapSer(Map::new(), None))
     }
     fn serialize_struct(self, _: &'static str, _: usize) -> Result<StructSer, Error> {
-        Ok(StructSer(Map::new()))
+        Ok(StructSer(Map::new(), false))
     }
-    fn serialize_struct_variant(self, _: &'static str, _: u32, variant: &'static str, _: usize) -> Result<StructSer, Error> {
-        Ok(StructSer(kind(variant)))
+    fn serialize_struct_variant(self, name: &'static str, _: u32, variant: &'static str, _: usize) -> Result<StructSer, Error> {
+        Ok(StructSer(kind(variant), name == "Adjustment" && CHANNEL_RECORDS.contains(&variant)))
     }
 }
 
@@ -370,7 +412,8 @@ impl ser::SerializeMap for MapSer {
     }
 }
 
-struct StructSer(Map<String, Value>);
+/// A struct's members, and whether they are a Levels or Curves adjustment's ([`name_channels`]).
+struct StructSer(Map<String, Value>, bool);
 
 impl ser::SerializeStruct for StructSer {
     type Ok = Value;
@@ -387,7 +430,10 @@ impl ser::SerializeStruct for StructSer {
         }
         Ok(())
     }
-    fn end(self) -> Result<Value, Error> {
+    fn end(mut self) -> Result<Value, Error> {
+        if self.1 {
+            name_channels(&mut self.0);
+        }
         Ok(Value::Object(self.0))
     }
 }
@@ -399,7 +445,7 @@ impl ser::SerializeStructVariant for StructSer {
         ser::SerializeStruct::serialize_field(self, key, value)
     }
     fn end(self) -> Result<Value, Error> {
-        Ok(Value::Object(self.0))
+        ser::SerializeStruct::end(self)
     }
 }
 
@@ -506,14 +552,18 @@ impl<'de> de::Deserializer<'de> for De {
         }
     }
 
-    fn deserialize_enum<V: Visitor<'de>>(self, _: &'static str, variants: &'static [&'static str], visitor: V) -> Result<V::Value, Error> {
+    fn deserialize_enum<V: Visitor<'de>>(self, name: &'static str, variants: &'static [&'static str], visitor: V) -> Result<V::Value, Error> {
         match self.0 {
             Value::String(word) => visitor.visit_enum(EnumDe { variant: original(word, variants, camel), payload: None }),
             Value::Object(mut members) => {
                 let Some(Value::String(word)) = members.remove("kind") else {
                     return Err(de::Error::custom("a value of several shapes names its shape by `kind`"));
                 };
-                visitor.visit_enum(EnumDe { variant: original(word, variants, camel), payload: Some(members) })
+                let variant = original(word, variants, camel);
+                if name == "Adjustment" && CHANNEL_RECORDS.contains(&variant.as_str()) {
+                    list_channels(&mut members)?;
+                }
+                visitor.visit_enum(EnumDe { variant, payload: Some(members) })
             }
             other => Err(de::Error::invalid_type(unexpected(&other), &visitor)),
         }
@@ -634,6 +684,302 @@ pub mod hidden {
     }
 }
 
+/// Fixed-length lists whose places have meanings, stored, taken and read as objects naming each
+/// place (`#[serde(with = "crate::stored::named::hues")]` on a `[T; 6]`). Every name is written and
+/// required; a list in their place is refused.
+pub mod named {
+    use std::fmt;
+    use std::marker::PhantomData;
+
+    use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
+    use serde::ser::{Serialize, SerializeStruct, Serializer};
+
+    /// `items` as an object of `names`, in their order.
+    pub fn write<T: Serialize, S: Serializer>(items: &[T], names: &'static [&'static str], s: S) -> Result<S::Ok, S::Error> {
+        let mut out = s.serialize_struct("Named", names.len())?;
+        for (name, item) in names.iter().zip(items) {
+            out.serialize_field(name, item)?;
+        }
+        out.end()
+    }
+
+    /// An object of `names` read as a list in their order.
+    pub fn read<'de, T: Deserialize<'de>, D: Deserializer<'de>, const N: usize>(d: D, names: &'static [&'static str; N]) -> Result<[T; N], D::Error> {
+        struct Places<T, const N: usize>(&'static [&'static str; N], PhantomData<T>);
+        impl<'de, T: Deserialize<'de>, const N: usize> Visitor<'de> for Places<T, N> {
+            type Value = [T; N];
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "an object with the named members {}", self.0.map(|name| format!("`{name}`")).join(", "))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<[T; N], A::Error> {
+                let mut slots: [Option<T>; N] = std::array::from_fn(|_| None);
+                while let Some(key) = map.next_key::<String>()? {
+                    let Some(at) = self.0.iter().position(|name| *name == key) else {
+                        return Err(de::Error::unknown_field(&key, self.0));
+                    };
+                    if slots[at].is_some() {
+                        return Err(de::Error::duplicate_field(self.0[at]));
+                    }
+                    slots[at] = Some(map.next_value()?);
+                }
+                let mut items = Vec::with_capacity(N);
+                for (slot, name) in slots.into_iter().zip(self.0) {
+                    items.push(slot.ok_or_else(|| de::Error::missing_field(name))?);
+                }
+                items.try_into().map_err(|_| de::Error::custom("a named list of the wrong length"))
+            }
+        }
+        d.deserialize_struct("Named", names, Places(names, PhantomData))
+    }
+
+    macro_rules! places {
+        ($(#[$doc:meta])* $module:ident, $len:literal, [$($name:literal),+ $(,)?]) => {
+            $(#[$doc])*
+            pub mod $module {
+                use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+                /// The places' names, in the list's order.
+                pub const NAMES: [&str; $len] = [$($name),+];
+
+                pub fn serialize<T: Serialize, S: Serializer>(items: &[T; $len], s: S) -> Result<S::Ok, S::Error> {
+                    super::write(items, &NAMES, s)
+                }
+
+                pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<[T; $len], D::Error> {
+                    super::read(d, &NAMES)
+                }
+            }
+        };
+    }
+
+    places!(
+        /// Hue/Saturation's and Black & White's six colour ranges.
+        hues,
+        6,
+        ["reds", "yellows", "greens", "cyans", "blues", "magentas"]
+    );
+    places!(
+        /// Colour Balance's three axes, each from the first colour (negative) to the second.
+        balance,
+        3,
+        ["cyanRed", "magentaGreen", "yellowBlue"]
+    );
+    places!(
+        /// The four inks of a Selective Color range.
+        inks,
+        4,
+        ["cyan", "magenta", "yellow", "black"]
+    );
+    places!(
+        /// A Channel Mixer row's sources: the three colour channels and a constant.
+        mix_sources,
+        4,
+        ["red", "green", "blue", "constant"]
+    );
+    places!(
+        /// A Blend If point's two halves.
+        halves,
+        2,
+        ["low", "high"]
+    );
+    places!(
+        /// Hue/Saturation range's four hues: where it fades in, is fully on, starts fading out and ends.
+        hue_bounds,
+        4,
+        ["start", "fullStart", "fullEnd", "end"]
+    );
+    places!(
+        /// A rectangle's four corners, clockwise from the top left.
+        corners,
+        4,
+        ["topLeft", "topRight", "bottomRight", "bottomLeft"]
+    );
+    places!(
+        /// Four sides in the order `[top, left, bottom, right]`.
+        sides_tlbr,
+        4,
+        ["top", "left", "bottom", "right"]
+    );
+
+    /// A list of rows, each row a list, as an object of named rows of named members.
+    struct Rows<'a, T, const N: usize>(&'a [T; N], &'static [&'static str; N]);
+    impl<T: Serialize, const N: usize> Serialize for Rows<'_, T, N> {
+        fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            write(self.0, self.1, s)
+        }
+    }
+
+    /// Selective Color's nine ranges, each `{cyan, magenta, yellow, black}`.
+    pub mod selective {
+        use serde::{Deserialize, Deserializer, Serializer};
+
+        /// The ranges' names, in the list's order.
+        pub const NAMES: [&str; 9] = ["reds", "yellows", "greens", "cyans", "blues", "magentas", "whites", "neutrals", "blacks"];
+
+        struct Row([f32; 4]);
+        impl<'de> Deserialize<'de> for Row {
+            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                super::read(d, &super::inks::NAMES).map(Row)
+            }
+        }
+
+        pub fn serialize<S: Serializer>(rows: &[[f32; 4]; 9], s: S) -> Result<S::Ok, S::Error> {
+            let rows: Vec<super::Rows<'_, f32, 4>> = rows.iter().map(|row| super::Rows(row, &super::inks::NAMES)).collect();
+            super::write(&rows, &NAMES, s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[[f32; 4]; 9], D::Error> {
+            let rows: [Row; 9] = super::read(d, &NAMES)?;
+            Ok(rows.map(|row| row.0))
+        }
+    }
+
+    /// Channel Mixer's matrix: a row per output channel `{red, green, blue}`, each
+    /// `{red, green, blue, constant}`.
+    pub mod mixer {
+        use serde::{Deserialize, Deserializer, Serializer};
+
+        /// The output channels, in the list's order.
+        pub const NAMES: [&str; 3] = ["red", "green", "blue"];
+
+        struct Row([f32; 4]);
+        impl<'de> Deserialize<'de> for Row {
+            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                super::read(d, &super::mix_sources::NAMES).map(Row)
+            }
+        }
+
+        pub fn serialize<S: Serializer>(rows: &[[f32; 4]; 3], s: S) -> Result<S::Ok, S::Error> {
+            let rows: Vec<super::Rows<'_, f32, 4>> = rows.iter().map(|row| super::Rows(row, &super::mix_sources::NAMES)).collect();
+            super::write(&rows, &NAMES, s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[[f32; 4]; 3], D::Error> {
+            let rows: [Row; 3] = super::read(d, &NAMES)?;
+            Ok(rows.map(|row| row.0))
+        }
+    }
+
+    /// A projective map, row-major 3 × 3, as a row per output `{x, y, divisor}` (`divisor` divides
+    /// the other two), each `{x, y, constant}`:
+    /// x' = (x.x·x + x.y·y + x.constant) / (divisor.x·x + divisor.y·y + divisor.constant).
+    pub mod projective {
+        use serde::{Deserialize, Deserializer, Serializer};
+
+        /// The output rows, in the list's order.
+        pub const ROWS: [&str; 3] = ["x", "y", "divisor"];
+        /// A row's sources, in its order.
+        pub const SOURCES: [&str; 3] = ["x", "y", "constant"];
+
+        struct Row([f64; 3]);
+        impl<'de> Deserialize<'de> for Row {
+            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                super::read(d, &SOURCES).map(Row)
+            }
+        }
+
+        fn rows(m: &[f64; 9]) -> [[f64; 3]; 3] {
+            [[m[0], m[1], m[2]], [m[3], m[4], m[5]], [m[6], m[7], m[8]]]
+        }
+
+        pub fn serialize<S: Serializer>(m: &[f64; 9], s: S) -> Result<S::Ok, S::Error> {
+            let rows = rows(m);
+            let rows: Vec<super::Rows<'_, f64, 3>> = rows.iter().map(|row| super::Rows(row, &SOURCES)).collect();
+            super::write(&rows, &ROWS, s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 9], D::Error> {
+            let [x, y, divisor]: [Row; 3] = super::read(d, &ROWS)?;
+            Ok([x.0[0], x.0[1], x.0[2], y.0[0], y.0[1], y.0[2], divisor.0[0], divisor.0[1], divisor.0[2]])
+        }
+
+        /// `#[serde(default, with = "crate::stored::named::projective::option")]` on an `Option<[f64; 9]>`.
+        pub mod option {
+            use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+            struct Map([f64; 9]);
+            impl Serialize for Map {
+                fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                    super::serialize(&self.0, s)
+                }
+            }
+            impl<'de> Deserialize<'de> for Map {
+                fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                    super::deserialize(d).map(Map)
+                }
+            }
+
+            pub fn serialize<S: Serializer>(m: &Option<[f64; 9]>, s: S) -> Result<S::Ok, S::Error> {
+                m.map(Map).serialize(s)
+            }
+
+            pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[f64; 9]>, D::Error> {
+                Option::<Map>::deserialize(d).map(|m| m.map(|m| m.0))
+            }
+        }
+    }
+
+    /// A rectangle `[left, top, right, bottom]` as the frame `{x, y, width, height}`.
+    pub mod ltrb_frame {
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        #[derive(Serialize, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Frame {
+            x: f64,
+            y: f64,
+            width: f64,
+            height: f64,
+        }
+
+        pub fn serialize<S: Serializer>(r: &[f64; 4], s: S) -> Result<S::Ok, S::Error> {
+            Frame { x: r[0], y: r[1], width: r[2] - r[0], height: r[3] - r[1] }.serialize(s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 4], D::Error> {
+            let f = Frame::deserialize(d)?;
+            Ok([f.x, f.y, f.x + f.width, f.y + f.height])
+        }
+    }
+
+    /// An 8-bit RGB colour `[r, g, b]` as the shared colour `{"rgb": "#RRGGBB"}`, in a list.
+    pub mod rgb8_list {
+        use kition_photo_color::Color;
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        fn color(c: [u8; 3]) -> Color {
+            Color::rgb(f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0)
+        }
+
+        #[allow(clippy::ptr_arg)]
+        pub fn serialize<S: Serializer>(colors: &Vec<[u8; 3]>, s: S) -> Result<S::Ok, S::Error> {
+            colors.iter().map(|c| color(*c)).collect::<Vec<_>>().serialize(s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<[u8; 3]>, D::Error> {
+            Ok(Vec::<Color>::deserialize(d)?.iter().map(|c| c.to_rgb().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)).collect())
+        }
+    }
+
+    /// An 8-bit colour `[alpha, r, g, b]` as the shared colour `{"rgb": "#RRGGBB", "alpha"?}`.
+    pub mod argb8_option {
+        use kition_photo_color::Color;
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        pub fn serialize<S: Serializer>(c: &Option<[u8; 4]>, s: S) -> Result<S::Ok, S::Error> {
+            c.map(|[a, r, g, b]| Color::rgba(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, f32::from(a) / 255.0)).serialize(s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[u8; 4]>, D::Error> {
+            let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            Ok(Option::<Color>::deserialize(d)?.map(|c| {
+                let [r, g, b] = c.to_rgb();
+                [byte(c.alpha), byte(r), byte(g), byte(b)]
+            }))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -729,21 +1075,21 @@ mod tests {
     }
 
     /// Blend If's ranges: each channel's pair of the layer's own range and the underlying layers'
-    /// is an object naming the two; Hue/Saturation's six ranges, which are no pairs, stay a list.
+    /// is an object naming the two; Hue/Saturation's six ranges, which are no pairs, are named.
     #[test]
-    fn blend_if_ranges_are_objects_and_hue_ranges_stay_a_list() {
+    fn blend_if_ranges_are_objects_and_hue_ranges_are_named() {
         let blend_if = crate::BlendIf { ranges: vec![[crate::BlendRange { black: [10, 20], white: [200, 250] }, crate::BlendRange::FULL]] };
         let stored = to_value(&blend_if).unwrap();
         assert_eq!(
             stored,
-            json!({"ranges": [{"thisLayer": {"black": [10, 20], "white": [200, 250]}, "underlying": {"black": [0, 0], "white": [255, 255]}}]})
+            json!({"ranges": [{"thisLayer": {"black": {"low": 10, "high": 20}, "white": {"low": 200, "high": 250}}, "underlying": {"black": {"low": 0, "high": 0}, "white": {"low": 255, "high": 255}}}]})
         );
         assert_eq!(from_value::<crate::BlendIf>(stored).unwrap(), blend_if);
 
         let hue = crate::Adjustment::default_hue_saturation();
         let stored = to_value(&hue).unwrap();
-        assert_eq!(stored["ranges"].as_array().map(Vec::len), Some(6), "{stored}");
-        assert!(stored["ranges"][0]["bounds"].is_array(), "{stored}");
+        assert_eq!(stored["ranges"].as_object().map(Map::len), Some(6), "{stored}");
+        assert!(stored["ranges"]["reds"]["bounds"].is_object(), "{stored}");
         assert_eq!(from_value::<crate::Adjustment>(stored).unwrap(), hue);
     }
 

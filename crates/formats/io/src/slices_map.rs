@@ -42,7 +42,7 @@ pub fn slices_from_psd(raw: Option<&[u8]>, layers: &HashSet<LayerId>) -> Slices 
                 url: s.url.clone(),
                 target: s.target.clone(),
                 message: s.message.clone(),
-                alt: s.alt.clone(),
+                alt_text: s.alt.clone(),
                 cell_text_is_html: s.cell_text_is_html,
                 cell_text: s.cell_text.clone(),
                 horizontal_align: s.horizontal_align,
@@ -91,7 +91,7 @@ pub fn export_resource(doc: &Document, layer_ids: &HashMap<LayerId, u32>) -> (Op
             url: s.url.clone(),
             target: s.target.clone(),
             message: s.message.clone(),
-            alt: s.alt.clone(),
+            alt: s.alt_text.clone(),
             cell_text_is_html: s.cell_text_is_html,
             cell_text: s.cell_text.clone(),
             horizontal_align: s.horizontal_align,
@@ -155,7 +155,7 @@ mod tests {
             name: "hero".into(),
             rect: Rect::new(10, 10, 60, 40),
             url: "https://example.org".into(),
-            alt: "Hero".into(),
+            alt_text: "Hero".into(),
             ..Default::default()
         });
         d.slices.list.push(Slice {

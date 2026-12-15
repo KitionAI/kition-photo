@@ -155,7 +155,7 @@ impl WebSettings {
         if let Some(a) = p.get("ditherAmount").and_then(Value::as_f64) {
             st.dither_amount = (a as f32).clamp(0.0, 1.0);
         }
-        if let Some(b) = p.get("transparency").and_then(Value::as_bool) {
+        if let Some(b) = p.get("alphaChannel").and_then(Value::as_bool) {
             st.transparency = b;
         }
         match p.get("matte") {
@@ -230,7 +230,7 @@ impl WebSettings {
             WebMetadata::All => "all",
         };
         let matte = self.matte.map_or(json!("none"), |c| crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0]));
-        json!({"format": format, "palette": palette, "colors": self.colors, "dither": dither, "ditherAmount": kition_photo_color::short(self.dither_amount), "transparency": self.transparency, "matte": matte, "interlaced": self.interlaced, "webSnap": kition_photo_color::short(self.web_snap), "quality": self.quality, "progressive": self.progressive, "optimized": self.optimized, "embedIcc": self.embed_icc, "metadata": metadata, "convertToSrgb": self.convert_to_srgb})
+        json!({"format": format, "palette": palette, "colors": self.colors, "dither": dither, "ditherAmount": kition_photo_color::short(self.dither_amount), "alphaChannel": self.transparency, "matte": matte, "interlaced": self.interlaced, "webSnap": kition_photo_color::short(self.web_snap), "quality": self.quality, "progressive": self.progressive, "optimized": self.optimized, "embedIcc": self.embed_icc, "metadata": metadata, "convertToSrgb": self.convert_to_srgb})
     }
 }
 
@@ -833,7 +833,7 @@ pub fn save_for_web_with_writer(s: &mut Session, p: &Value, write: &mut dyn FnMu
             write(&out, &o.bytes)?;
             total += o.bytes.len();
             files.push(out);
-            let alt = stored.map_or(String::new(), |s| html_escape(&s.alt));
+            let alt = stored.map_or(String::new(), |s| html_escape(&s.alt_text));
             let img = format!("\n\t\t\t<img src=\"{}\" width=\"{}\" height=\"{}\" alt=\"{alt}\">", html_escape(&rel), piece.width(), piece.height());
             let body = match stored.filter(|s| !s.url.is_empty()) {
                 Some(s) => {
@@ -1162,7 +1162,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save for Web (Legacy)…",
             &["File", "Export"],
             Some("Cmd+Alt+Shift+S"),
-            r##"{"preset":"GIF 128 Dithered|JPEG High|PNG-24|…"?,"format":"gif|png8|png24|jpeg|wbmp"="png24","palette":"perceptual|selective|adaptive|restrictive|exact|systemMac|systemWindows|uniform"="selective","colors":2..256=256,"dither":"none|diffusion|pattern|noise"="diffusion","ditherAmount":0..1=0.88,"transparency":bool=true,"matte":object|"none"=white,"interlaced":bool=false,"webSnap":0..1=0,"quality":0..100=60,"progressive":bool=false,"optimized":bool=true,"embedIcc":bool=false,"metadata":"none|copyright|copyrightAndContact|all"="copyright","convertToSrgb":bool=true,"width":px? (image size),"height":px? (image size),"scale":ratio? (image size, 1 = 100%),"resample":"bicubic|bilinear|nearest"?,"path":file? (whole image),"dir":folder? (one file per slice in images/),"html":bool=false,"slices":"all|user"="all","numbers":[n]?} → no path/dir: {bytes,width,height,colors} estimate; else {files, html, bytes}"##,
+            r##"{"preset":"GIF 128 Dithered|JPEG High|PNG-24|…"?,"format":"gif|png8|png24|jpeg|wbmp"="png24","palette":"perceptual|selective|adaptive|restrictive|exact|systemMac|systemWindows|uniform"="selective","colors":2..256=256,"dither":"none|diffusion|pattern|noise"="diffusion","ditherAmount":0..1=0.88,"alphaChannel":bool=true,"matte":object|"none"=white,"interlaced":bool=false,"webSnap":0..1=0,"quality":0..100=60,"progressive":bool=false,"optimized":bool=true,"embedIcc":bool=false,"metadata":"none|copyright|copyrightAndContact|all"="copyright","convertToSrgb":bool=true,"width":px? (image size),"height":px? (image size),"scale":ratio? (image size, 1 = 100%),"resample":"bicubic|bilinear|nearest"?,"path":file? (whole image),"dir":folder? (one file per slice in images/),"html":bool=false,"slices":"all|user"="all","numbers":[n]?} → no path/dir: {bytes,width,height,colors} estimate; else {files, html, bytes}"##,
             has_doc,
             save_for_web
         ),

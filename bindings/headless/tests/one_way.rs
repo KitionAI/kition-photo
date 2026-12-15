@@ -362,9 +362,9 @@ fn written(id: &str, bottom: &str, top: &str, text: &str, adjustment: &str, fill
             vec![json!({ "id": top, "mask": { "region": { "ellipse": frame }, "density": 1, "feather": 2, "enabled": true, "linked": true } })],
         ),
         "layer.transform" => (
-            vec!["ids", "dx", "dy", "rotate", "scale", "flip", "frame", "quad"],
+            vec!["ids", "dx", "dy", "rotation", "scale", "flip", "frame", "quad"],
             vec![
-                json!({ "ids": [top], "dx": 2, "dy": 1, "rotate": 10, "scale": 1.1, "flip": "horizontal" }),
+                json!({ "ids": [top], "dx": 2, "dy": 1, "rotation": 10, "scale": 1.1, "flip": "horizontal" }),
                 json!({ "ids": [top], "frame": frame }),
                 json!({ "ids": [top], "quad": [[4, 4], [24, 4], [24, 20], [4, 20]] }),
             ],

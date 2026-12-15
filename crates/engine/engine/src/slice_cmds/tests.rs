@@ -31,7 +31,7 @@ fn user_slices_and_options() {
         let r = s
             .execute(
                 "slice.new",
-                json!({"frame": {"x": 20, "y": 10, "width": 40, "height": 20}, "name": "logo", "url": "https://example.org", "alt": "Logo"}),
+                json!({"frame": {"x": 20, "y": 10, "width": 40, "height": 20}, "name": "logo", "url": "https://example.org", "altText": "Logo"}),
             )
             .unwrap();
         let id = r["slice"].as_u64().unwrap() as u32;
@@ -208,7 +208,7 @@ fn layer_slice_outsets_saturate_when_a_layer_moves_near_coordinate_limits() {
         let mut s = session(8);
         let layer = add_square(&mut s, Rect::new(10, 10, 30, 20));
         let slice = s.execute("layer.newLayerBasedSlice", json!({})).unwrap()["slice"].as_u64().unwrap() as u32;
-        s.execute("slice.set", json!({"slice": slice, "outsets": [10_000, 10_000, 10_000, 10_000]})).unwrap();
+        s.execute("slice.set", json!({"slice": slice, "outsets": {"top": 10_000, "left": 10_000, "bottom": 10_000, "right": 10_000}})).unwrap();
         let before = doc(&s).slices.clone();
         s.execute("layer.translate", json!({"layer": layer.0, "dx": offset, "dy": offset})).unwrap();
         let moved = doc(&s).slices.get(slice).unwrap().rect;
@@ -230,14 +230,14 @@ fn slices_round_trip_through_psd_and_kphoto() {
     let mut s = session(8);
     add_square(&mut s, Rect::new(50, 40, 70, 60));
     s.execute("layer.newLayerBasedSlice", json!({})).unwrap();
-    s.execute("slice.new", json!({"frame": {"x": 5, "y": 5, "width": 30, "height": 20}, "name": "hero", "url": "https://example.org", "alt": "Hero", "target": "_blank"})).unwrap();
+    s.execute("slice.new", json!({"frame": {"x": 5, "y": 5, "width": 30, "height": 20}, "name": "hero", "url": "https://example.org", "altText": "Hero", "target": "_blank"})).unwrap();
     let d = doc(&s).clone();
     for ext in ["psd", "kphoto"] {
         let bytes = kition_photo_io::export(&d, &format!("x.{ext}"), &crate::kition_photo_bridge::export_options()).unwrap().bytes;
         let back = crate::kition_photo_bridge::import(&format!("x.{ext}"), &bytes).unwrap().document;
         assert_eq!(back.slices.list.len(), 2, "{ext}");
         let hero = back.slices.list.iter().find(|s| s.name == "hero").unwrap();
-        assert_eq!((hero.url.as_str(), hero.alt.as_str(), hero.target.as_str()), ("https://example.org", "Hero", "_blank"));
+        assert_eq!((hero.url.as_str(), hero.alt_text.as_str(), hero.target.as_str()), ("https://example.org", "Hero", "_blank"));
         assert_eq!(hero.rect, Rect::new(5, 5, 35, 25));
         let ls = back.slices.list.iter().find(|s| s.origin == SliceOrigin::Layer).unwrap();
         let layer = back.layer(ls.layer.unwrap()).unwrap();

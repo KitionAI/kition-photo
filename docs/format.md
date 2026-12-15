@@ -60,10 +60,10 @@ by `kind`, or a type, shape or object layer's content:
 
 ```json
 { "kind": "curves", "master": [{ "input": 0, "output": 0 }, { "input": 1, "output": 1 }],
-  "perChannel": [[], [], []], "space": "rgb", "black": [] }
+  "perChannel": { "red": [], "green": [], "blue": [] }, "space": "rgb", "black": [] }
 { "kind": "solid", "rgb": "#1A334D", "alpha": 0.9 }
 { "source": { "kind": "embedded", "fileName": "inner.png", "contents": { "asset": "kition-asset:…", "mime": "application/octet-stream", "size": 2000 } },
-  "transform": { "m": [0.5, 0, 0, 0.5, 0, 0] }, "editableFilters": [], "filtersEnabled": true }
+  "transform": { "x": { "x": 0.5, "y": 0, "constant": 0 }, "y": { "x": 0, "y": 0.5, "constant": 0 } }, "editableFilters": [], "filtersEnabled": true }
 ```
 
 A **colour** is the shared `kdm.Color`: `{"rgb": "#RRGGBB"}` on the 8-bit grid, `{"rgbFloat": [r, g, b]}`
@@ -284,7 +284,7 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `colors` | array of [integer, integer, integer] |  | required |  |
+| `colors` | array of [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `transparent` | integer |  |  | The entry shown transparent. |
 
 `Image.docState.duotone` members:
@@ -355,7 +355,7 @@ tool id `thread:` + `$id`.
 | `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) | The image (`image`) or layers by their object ids, and a point in pixels of the image. |
 | `color` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The colour of the thread's note in a `.psd`. |
 | `comments` | list | `Comment` |  |
-| `popup` | json | [number, number, number, number] | optional, The rectangle `[left, top, right, bottom]` of the note's popup in a `.psd`, all 0 for its default place. |
+| `popup` | json | [`Frame`](#frame) | optional, Where the note's popup opens in a `.psd`, all 0 for its default place. |
 | `resolved` | boolean |  | optional |
 
 ### `Comp`
@@ -564,22 +564,64 @@ Value: object tagged by `kind`: `brightnessContrast`, `levels`, `curves`, `expos
 Told apart by `kind`:
 
 - `brightnessContrast`: `brightness`: number; `contrast`: number; `legacy`: boolean
-- `levels`: `master`: [`LevelsChannel`](#levelschannel); `perChannel`: [[`LevelsChannel`](#levelschannel), [`LevelsChannel`](#levelschannel), [`LevelsChannel`](#levelschannel)]; `space`: one of `rgb`, `cmyk`, `lab`; `black`: [`LevelsChannel`](#levelschannel)
-- `curves`: `master`: array of [`CurvePoint`](#curvepoint); `perChannel`: [array of [`CurvePoint`](#curvepoint), array of [`CurvePoint`](#curvepoint), array of [`CurvePoint`](#curvepoint)]; `space`: one of `rgb`, `cmyk`, `lab`; `black`: array of [`CurvePoint`](#curvepoint)
+- `levels`: `master`: [`LevelsChannel`](#levelschannel); `perChannel`: object of [`LevelsChannel`](#levelschannel); `space`: one of `rgb`, `cmyk`, `lab`; `black`: [`LevelsChannel`](#levelschannel)
+- `curves`: `master`: array of [`CurvePoint`](#curvepoint); `perChannel`: object of array of [`CurvePoint`](#curvepoint); `space`: one of `rgb`, `cmyk`, `lab`; `black`: array of [`CurvePoint`](#curvepoint)
 - `exposure`: `exposure`: number; `offset`: number; `gamma`: number
 - `vibrance`: `vibrance`: number; `saturation`: number
-- `hueSaturation`: `hue`: number; `saturation`: number; `lightness`: number; `colorize`: boolean; `ranges`: [[`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange), [`HueRange`](#huerange)]
-- `colorBalance`: `shadows`: [number, number, number]; `midtones`: [number, number, number]; `highlights`: [number, number, number]; `preserveLuminosity`: boolean
-- `blackWhite`: `weights`: [number, number, number, number, number, number]; `tint`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) (optional)
+- `hueSaturation`: `hue`: number; `saturation`: number; `lightness`: number; `colorize`: boolean; `ranges`: object: `reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`
+- `colorBalance`: `shadows`: [`ColorBalanceTone`](#colorbalancetone); `midtones`: [`ColorBalanceTone`](#colorbalancetone); `highlights`: [`ColorBalanceTone`](#colorbalancetone); `preserveLuminosity`: boolean
+- `blackWhite`: `weights`: object: `reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`; `tint`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) (optional)
 - `photoFilter`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `density`: number; `preserveLuminosity`: boolean
-- `channelMixer`: `matrix`: [[number, number, number, number], [number, number, number, number], [number, number, number, number]]; `monochrome`: boolean
+- `channelMixer`: `matrix`: object: `red`, `green`, `blue`; `monochrome`: boolean
 - `colorLookup`: `name`: string; `lut`: array of number (optional); `size`: integer; `tetrahedral`: boolean; `dither`: boolean
 - `invert`: no further members
 - `posterize`: `levels`: integer
 - `threshold`: `level`: number
 - `gradientMap`: `stops`: array of object: `offset`, `color`; `reverse`: boolean; `dither`: boolean
-- `selectiveColor`: `relative`: boolean; `adjustments`: [[number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number], [number, number, number, number]]
+- `selectiveColor`: `relative`: boolean; `adjustments`: object: `reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`, `whites`, `neutrals` and 1 more
 - `unsupported`: `psdKey`: string; `psdKept`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+
+`Adjustment.perChannel` members (variant `levels`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | [`LevelsChannel`](#levelschannel) |  | required |  |
+
+`Adjustment.perChannel` members (variant `curves`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | array of [`CurvePoint`](#curvepoint) |  | required |  |
+
+`Adjustment.ranges` members (variant `hueSaturation`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `reds` | [`HueRange`](#huerange) |  | required |  |
+| `yellows` | [`HueRange`](#huerange) |  | required |  |
+| `greens` | [`HueRange`](#huerange) |  | required |  |
+| `cyans` | [`HueRange`](#huerange) |  | required |  |
+| `blues` | [`HueRange`](#huerange) |  | required |  |
+| `magentas` | [`HueRange`](#huerange) |  | required |  |
+
+`Adjustment.weights` members (variant `blackWhite`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `reds` | number | fraction | required |  |
+| `yellows` | number | fraction | required |  |
+| `greens` | number | fraction | required |  |
+| `cyans` | number | fraction | required |  |
+| `blues` | number | fraction | required |  |
+| `magentas` | number | fraction | required |  |
+
+`Adjustment.matrix` members (variant `channelMixer`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `red` | [`ChannelMixerRow`](#channelmixerrow) |  | required |  |
+| `green` | [`ChannelMixerRow`](#channelmixerrow) |  | required |  |
+| `blue` | [`ChannelMixerRow`](#channelmixerrow) |  | required |  |
 
 `Adjustment.stops[]` members (variant `gradientMap`):
 
@@ -587,6 +629,20 @@ Told apart by `kind`:
 | --- | --- | --- | --- | --- |
 | `offset` | number | fraction | required |  |
 | `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | An RGB colour. |
+
+`Adjustment.adjustments` members (variant `selectiveColor`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `reds` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `yellows` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `greens` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `cyans` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `blues` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `magentas` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `whites` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `neutrals` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
+| `blacks` | [`SelectiveColorInks`](#selectivecolorinks) |  | required |  |
 
 ### `AdvancedBlending`
 
@@ -603,11 +659,22 @@ The advanced blending switches.
 
 ### `Affine`
 
-A 2-D affine transform.
+A 2-D affine transform, a row per output coordinate.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `m` | [number, number, number, number, number, number] |  | required | `[a, b, c, d, e, f]`: a point (x, y) goes to (a·x + c·y + e, b·x + d·y + f); `e` and `f` in pixels of the image. |
+| `x` | [`AffineRow`](#affinerow) |  | required | What a point's x goes to: x' = x.x·x + x.y·y + x.constant. |
+| `y` | [`AffineRow`](#affinerow) |  | required | What a point's y goes to: y' = y.x·x + y.y·y + y.constant. |
+
+### `AffineRow`
+
+One output coordinate of an affine or projective map: what the point's x, y and a constant add to it.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number |  | required | The factor of the point's x. |
+| `y` | number |  | required | The factor of the point's y. |
+| `constant` | number |  | required | What is added: pixels of the image in an `x` or `y` row, a plain number in a projective map's `divisor` row. |
 
 ### `Artboard`
 
@@ -710,14 +777,34 @@ A blend mode.
 
 Value: one of `passThrough`, `normal`, `dissolve`, `darken`, `multiply`, `colorBurn`, `linearBurn`, `darkerColor`, `lighten`, `screen`, `colorDodge`, `linearDodge` and 16 more.
 
+### `BlendPoint`
+
+One Blend If point and its two halves.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `low` | integer |  | required | The low half, 0 to 255. |
+| `high` | integer |  | required | The high half, 0 to 255; above `low` when the point is split. |
+
 ### `BlendRange`
 
 One Blend If slider pair, on the 8-bit scale.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `black` | [integer, integer] |  | required | The black point's low and high halves, 0 to 255. |
-| `white` | [integer, integer] |  | required | The white point's low and high halves, 0 to 255. |
+| `black` | [`BlendPoint`](#blendpoint) |  | required | The black point. |
+| `white` | [`BlendPoint`](#blendpoint) |  | required | The white point. |
+
+### `ChannelMixerRow`
+
+What one output channel of Channel Mixer takes from red, green and blue, and a constant.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `red` | number | fraction | required |  |
+| `green` | number | fraction | required |  |
+| `blue` | number | fraction | required |  |
+| `constant` | number | fraction | required |  |
 
 ### `CharAttrs`
 
@@ -809,6 +896,16 @@ A run's character style, whole; `leading` is left out for automatic leading.
 | --- | --- | --- | --- | --- |
 | `axis` | string |  | required | A variation axis tag. |
 | `value` | number |  | required | In the axis's own units. |
+
+### `ColorBalanceTone`
+
+Colour Balance's three axes for one tonal range.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `cyanRed` | number |  | required | Cyan (negative) to red, -100 to 100. |
+| `magentaGreen` | number |  | required | Magenta (negative) to green, -100 to 100. |
+| `yellowBlue` | number |  | required | Yellow (negative) to blue, -100 to 100. |
 
 ### `ColorMode`
 
@@ -1028,7 +1125,16 @@ One of Hue/Saturation's six colour ranges.
 | `hue` | number | degrees | required | The hue shift, -180 to 180. |
 | `saturation` | number | fraction | required | -1 to 1 (1 is 100%). |
 | `lightness` | number | fraction | required | -1 to 1 (1 is 100%). |
-| `bounds` | [number, number, number, number] |  | required | The hues `[start, full, fade, end]` where the range fades in, is fully on, starts fading out and ends; may pass 0 or 360. |
+| `bounds` | object: `start`, `fullStart`, `fullEnd`, `end` |  | required | The hues that bound the range; they may pass 0 or 360. |
+
+`HueRange.bounds` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `start` | number | degrees | required | Where the range starts fading in. |
+| `fullStart` | number | degrees | required | Where it is fully on. |
+| `fullEnd` | number | degrees | required | Where it starts fading out. |
+| `end` | number | degrees | required | Where it ends. |
 
 ### `Knot`
 
@@ -1061,10 +1167,19 @@ Value: object tagged by `kind`: `rectangle`, `ellipse`, `polygon`, `line`.
 
 Told apart by `kind`:
 
-- `rectangle`: `frame`: [`Frame`](#frame); `radii`: [number, number, number, number]
+- `rectangle`: `frame`: [`Frame`](#frame); `radii`: object: `topLeft`, `topRight`, `bottomRight`, `bottomLeft`
 - `ellipse`: `frame`: [`Frame`](#frame)
 - `polygon`: `frame`: [`Frame`](#frame); `sides`: integer; `starRatio`: number
 - `line`: `from`: [number, number]; `to`: [number, number]; `strokeWidth`: number
+
+`LiveShape.radii` members (variant `rectangle`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `topLeft` | number | pixels | required |  |
+| `topRight` | number | pixels | required |  |
+| `bottomRight` | number | pixels | required |  |
+| `bottomLeft` | number | pixels | required |  |
 
 ### `OpacityStop`
 
@@ -1140,6 +1255,17 @@ A point in pixels of the image.
 | `x` | number | pixels | required |  |
 | `y` | number | pixels | required |  |
 
+### `SelectiveColorInks`
+
+Selective Color's cyan, magenta, yellow and black change for one colour range, each a ratio from -1 to 1 (1 is 100%).
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `cyan` | number | fraction | required |  |
+| `magenta` | number | fraction | required |  |
+| `yellow` | number | fraction | required |  |
+| `black` | number | fraction | required |  |
+
 ### `Shadow`
 
 A drop or an inner shadow.
@@ -1202,13 +1328,22 @@ One slice.
 | `url` | string |  | required |  |
 | `target` | string |  | required |  |
 | `message` | string |  | required |  |
-| `alt` | string |  | required |  |
+| `altText` | string |  | required | The image's alternative text. |
 | `cellTextIsHtml` | boolean |  | required |  |
 | `cellText` | string |  | required |  |
 | `horizontalAlign` | integer |  | required | A no-image cell's alignment: 0 default, 1 left, 2 centre, 3 right. |
 | `verticalAlign` | integer |  | required | A no-image cell's alignment: 0 default, 1 top, 2 middle, 3 bottom, 4 baseline. |
-| `background` | [integer, integer, integer, integer] |  |  | Alpha, red, green, blue, 0 to 255. |
-| `outsets` | [integer, integer, integer, integer] |  | required | A layer slice's margins `[top, left, bottom, right]`. |
+| `background` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  | The cell's background, an RGB colour on the 8-bit grid. |
+| `outsets` | object: `top`, `left`, `bottom`, `right` |  | required | A layer slice's margins around its layer. |
+
+`Slice.outsets` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `top` | integer | pixels | required |  |
+| `left` | integer | pixels | required |  |
+| `bottom` | integer | pixels | required |  |
+| `right` | integer | pixels | required |  |
 
 ### `SmartData`
 
@@ -1223,7 +1358,7 @@ An object layer's `data`.
 | `filtersEnabled` | boolean |  | required |  |
 | `warp` | [`Warp`](#warp) |  |  |  |
 | `stackMode` | one of `entropy`, `kurtosis`, `maximum`, `mean`, `median`, `minimum`, `range`, `skewness`, `standardDeviation`, `summation`, `variance` |  |  | The statistic that combines the contents' layers, pixel by pixel. |
-| `perspective` | [number, number, number, number, number, number, number, number, number] |  |  | The projective map from the contents' pixels to the image's, row by row; it overrides `transform`. |
+| `perspective` | object: `x`, `y`, `divisor` |  |  | The projective map from the contents' pixels to the image's; it overrides `transform`. |
 | `filterMask` | object: `surface`, `enabled`, `linked`, `density`, `feather` |  |  | Where the filters' result shows over the unfiltered contents. |
 
 `SmartData.source` variants:
@@ -1231,6 +1366,14 @@ An object layer's `data`.
 Told apart by `kind`:
 - `embedded`: `fileName`: string; `contents`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - `linked`: `path`: string
+
+`SmartData.perspective` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | [`AffineRow`](#affinerow) |  | required | x' before the division by `divisor`. |
+| `y` | [`AffineRow`](#affinerow) |  | required | y' before the division by `divisor`. |
+| `divisor` | [`AffineRow`](#affinerow) |  | required | x' = (x.x·x + x.y·y + x.constant) / (divisor.x·x + divisor.y·y + divisor.constant), likewise y'. |
 
 `SmartData.filterMask` members:
 

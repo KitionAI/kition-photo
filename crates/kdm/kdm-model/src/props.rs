@@ -278,7 +278,7 @@ struct SmartData {
     warp: Option<Warp>,
     #[serde(default)]
     stack_mode: Option<StackMode>,
-    #[serde(default)]
+    #[serde(default, with = "kition_photo_doc::stored::named::projective::option")]
     perspective: Option<[f64; 9]>,
     #[serde(default)]
     filter_mask: Option<FilterMaskData>,

@@ -110,9 +110,9 @@ fn shape_edit_live_params_and_undo() {
     assert_eq!(r["area"], json!({"x": 10, "y": 10, "width": 100, "height": 50}));
     assert!((alpha_sum(&shape(&s, id)) - 5000.0).abs() < 1.0);
     // Radii turn it into a rounded rectangle.
-    let r = s.execute("shape.edit", json!({"layer": id, "radii": [20, 0, 20, 0]})).unwrap();
+    let r = s.execute("shape.edit", json!({"layer": id, "radii": {"topLeft": 20, "topRight": 0, "bottomRight": 20, "bottomLeft": 0}})).unwrap();
     assert_eq!(r["kind"], "roundedRectangle");
-    assert_eq!(r["live"]["radii"], json!([20.0, 0.0, 20.0, 0.0]));
+    assert_eq!(r["live"]["radii"], json!({"topLeft": 20.0, "topRight": 0.0, "bottomRight": 20.0, "bottomLeft": 0.0}));
     // Move keeps the live shape; a rotation drops it.
     let r = s.execute("shape.edit", json!({"layer": id, "move": [5, 7]})).unwrap();
     assert_eq!(r["live"]["frame"], json!({"x": 15.0, "y": 17.0, "width": 100.0, "height": 50.0}));

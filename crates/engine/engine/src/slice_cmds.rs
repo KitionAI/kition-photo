@@ -148,9 +148,13 @@ fn apply_options(sl: &mut Slice, p: &Value, cmd: &str) -> Result<()> {
     if let Some(v) = text("kind") {
         sl.kind = SliceKind::from_id(&v).ok_or_else(|| bad(cmd, format!("kind: unknown slice kind `{v}`; write image, noImage or table")))?;
     }
-    for (k, slot) in
-        [("url", &mut sl.url), ("target", &mut sl.target), ("message", &mut sl.message), ("alt", &mut sl.alt), ("cellText", &mut sl.cell_text)]
-    {
+    for (k, slot) in [
+        ("url", &mut sl.url),
+        ("target", &mut sl.target),
+        ("message", &mut sl.message),
+        ("altText", &mut sl.alt_text),
+        ("cellText", &mut sl.cell_text),
+    ] {
         if let Some(v) = text(k) {
             *slot = v;
         }
@@ -172,10 +176,20 @@ fn apply_options(sl: &mut Slice, p: &Value, cmd: &str) -> Result<()> {
         Some(other) => return Err(bad(cmd, format!("`background` is \"none\" or {}; got {other}", crate::color_arg::HOW))),
         None => {}
     }
-    if let Some(a) = p.get("outsets").and_then(Value::as_array).filter(|a| a.len() == 4) {
-        for (i, v) in a.iter().enumerate() {
-            sl.outsets[i] = v.as_i64().unwrap_or(0).clamp(-10_000, 10_000) as i32;
+    match p.get("outsets") {
+        Some(Value::Object(sides)) => {
+            for (side, v) in sides {
+                let i = kition_photo_doc::stored::named::sides_tlbr::NAMES.iter().position(|name| name == side).ok_or_else(|| {
+                    bad(cmd, format!("`outsets` has no member `{side}`: write {{\"top\", \"left\", \"bottom\", \"right\"}} in pixels"))
+                })?;
+                sl.outsets[i] =
+                    v.as_i64().ok_or_else(|| bad(cmd, format!("`outsets.{side}` is {v}: a whole number of pixels")))?.clamp(-10_000, 10_000) as i32;
+            }
         }
+        Some(other) => {
+            return Err(bad(cmd, format!("`outsets` is {{\"top\", \"left\", \"bottom\", \"right\"}} in pixels, each optional; got {other}")));
+        }
+        None => {}
     }
     if let Some(r) = rect_param(p) {
         if sl.origin == SliceOrigin::Layer {
@@ -246,7 +260,7 @@ pub fn resolved_json(doc: &Document, r: &ResolvedSlice) -> Value {
         "url": s.map_or("", |s| s.url.as_str()),
         "target": s.map_or("", |s| s.target.as_str()),
         "message": s.map_or("", |s| s.message.as_str()),
-        "alt": s.map_or("", |s| s.alt.as_str()),
+        "altText": s.map_or("", |s| s.alt_text.as_str()),
         "cellText": s.map_or("", |s| s.cell_text.as_str()),
         "background": s.and_then(|s| s.background).map(|c| crate::color_arg::json_rgba([f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0, f32::from(c[3]) / 255.0, 1.0])),
     }))
@@ -468,7 +482,7 @@ fn layer_based(s: &mut Session, p: &Value) -> Result<Value> {
             rect,
             name: text("name"),
             url: text("url"),
-            alt: text("alt"),
+            alt_text: text("altText"),
             ..Default::default()
         });
         Ok(id)
@@ -502,7 +516,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "slice.new",
             "Slice Tool",
             &[],
-            r##"{"frame":{"x":px,"y":px,"width":px,"height":px},"name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]?} → {slice, number}"##,
+            r##"{"frame":{"x":px,"y":px,"width":px,"height":px},"name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"altText"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":{"top","left","bottom","right"}?} → {slice, number}"##,
             unlocked,
             new_slice
         ),
@@ -518,7 +532,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "slice.set",
             "Slice Options…",
             &[],
-            r##"{"slice":id | "number":n (an auto slice is promoted), "name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"alt"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":[t,l,b,r]? (layer slices),"frame":{"x":px,"y":px,"width":px,"height":px}? (move/resize; a layer slice becomes a user slice)} → the slice"##,
+            r##"{"slice":id | "number":n (an auto slice is promoted), "name"?,"kind":"image|noImage|table"?,"url"?,"target"?,"message"?,"altText"?,"cellText"?,"cellTextIsHtml"?,"horizontalAlign":0..4?,"verticalAlign":0..4?,"background":"none"|object?,"outsets":{"top","left","bottom","right"}? (layer slices),"frame":{"x":px,"y":px,"width":px,"height":px}? (move/resize; a layer slice becomes a user slice)} → the slice"##,
             unlocked,
             set_slice
         ),
@@ -537,7 +551,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "List Slices",
             menu: &[],
             shortcut: None,
-            params: "{} → {slices:[{number,id,origin:auto|layer|user,name,frame:{x,y,width,height},kind,layer,url,alt,…}], locked}",
+            params: "{} → {slices:[{number,id,origin:auto|layer|user,name,frame:{x,y,width,height},kind,layer,url,altText,…}], locked}",
             enabled: has_doc,
             journal: false,
             run: |s, _| list(s),
@@ -546,7 +560,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.newLayerBasedSlice",
             "New Layer Based Slice",
             &["Layer"],
-            r##"{"layer":id?,"name":str?,"url":str?,"alt":str?} (follows the layer's bounds with effects) → {slice, frame}"##,
+            r##"{"layer":id?,"name":str?,"url":str?,"altText":str?} (follows the layer's bounds with effects) → {slice, frame}"##,
             has_layer_for_slice,
             layer_based
         ),

@@ -31,7 +31,10 @@ fn keys_the_session_and_commands_read_beyond_their_notation_are_taken() {
     // notation only), and `layer` on a layer style effect.
     image.execute("image.adjustments.invert", json!({ "target": "pixels", "coalesce": "k" })).unwrap();
     image
-        .execute("slice.new", json!({ "frame": {"x": 0, "y": 0, "width": 8, "height": 8}, "name": "a", "alt": "A", "url": "https://example.com" }))
+        .execute(
+            "slice.new",
+            json!({ "frame": {"x": 0, "y": 0, "width": 8, "height": 8}, "name": "a", "altText": "A", "url": "https://example.com" }),
+        )
         .unwrap();
     let layer = image.execute("layer.new.layer", json!({ "name": "A" })).unwrap()["layer"].clone();
     image.execute("layer.layerStyle.stroke", json!({ "layer": layer, "width": 2 })).unwrap();

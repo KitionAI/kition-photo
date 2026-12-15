@@ -59,10 +59,7 @@
             "colorTable": {
               "members": {
                 "colors": {
-                  "items": {
-                    "tuple": [{"kind": "integer"}, {"kind": "integer"}, {"kind": "integer"}],
-                    "description": "Red, green and blue, 0 to 255."
-                  }
+                  "items": { "type": "kdm.Color", "description": "An RGB colour on the 8-bit grid." }
                 },
                 "transparent": { "kind": "integer", "description": "The entry shown transparent.", "optional": true }
               },
@@ -460,13 +457,8 @@
         "popup": {
           "kind": "json",
           "optional": true,
-          "tuple": [
-            { "kind": "number", "unit": "px" },
-            { "kind": "number", "unit": "px" },
-            { "kind": "number", "unit": "px" },
-            { "kind": "number", "unit": "px" }
-          ],
-          "description": "The rectangle `[left, top, right, bottom]` of the note's popup in a `.psd`, all 0 for its default place."
+          "type": "Frame",
+          "description": "Where the note's popup opens in a `.psd`, all 0 for its default place."
         }
       }
     },
@@ -588,12 +580,18 @@
     "ColorMode": { "values": ["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"], "description": "A colour model." },
     "Affine": {
       "members": {
-        "m": {
-          "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}, {"kind": "number"}],
-          "description": "`[a, b, c, d, e, f]`: a point (x, y) goes to (a·x + c·y + e, b·x + d·y + f); `e` and `f` in pixels of the image."
-        }
+        "x": { "type": "AffineRow", "description": "What a point's x goes to: x' = x.x·x + x.y·y + x.constant." },
+        "y": { "type": "AffineRow", "description": "What a point's y goes to: y' = y.x·x + y.y·y + y.constant." }
       },
-      "description": "A 2-D affine transform."
+      "description": "A 2-D affine transform, a row per output coordinate."
+    },
+    "AffineRow": {
+      "members": {
+        "x": { "kind": "number", "description": "The factor of the point's x." },
+        "y": { "kind": "number", "description": "The factor of the point's y." },
+        "constant": { "kind": "number", "description": "What is added: pixels of the image in an `x` or `y` row, a plain number in a projective map's `divisor` row." }
+      },
+      "description": "One output coordinate of an affine or projective map: what the point's x, y and a constant add to it."
     },
     "PixelFormat": {
       "members": {
@@ -877,16 +875,42 @@
         "saturation": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
         "lightness": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
         "bounds": {
-          "tuple": [
-            { "kind": "number", "unit": "deg" },
-            { "kind": "number", "unit": "deg" },
-            { "kind": "number", "unit": "deg" },
-            { "kind": "number", "unit": "deg" }
-          ],
-          "description": "The hues `[start, full, fade, end]` where the range fades in, is fully on, starts fading out and ends; may pass 0 or 360."
+          "members": {
+            "start": { "kind": "number", "unit": "deg", "description": "Where the range starts fading in." },
+            "fullStart": { "kind": "number", "unit": "deg", "description": "Where it is fully on." },
+            "fullEnd": { "kind": "number", "unit": "deg", "description": "Where it starts fading out." },
+            "end": { "kind": "number", "unit": "deg", "description": "Where it ends." }
+          },
+          "description": "The hues that bound the range; they may pass 0 or 360."
         }
       },
       "description": "One of Hue/Saturation's six colour ranges."
+    },
+    "ColorBalanceTone": {
+      "members": {
+        "cyanRed": { "kind": "number", "description": "Cyan (negative) to red, -100 to 100." },
+        "magentaGreen": { "kind": "number", "description": "Magenta (negative) to green, -100 to 100." },
+        "yellowBlue": { "kind": "number", "description": "Yellow (negative) to blue, -100 to 100." }
+      },
+      "description": "Colour Balance's three axes for one tonal range."
+    },
+    "ChannelMixerRow": {
+      "members": {
+        "red": { "kind": "number", "unit": "ratio" },
+        "green": { "kind": "number", "unit": "ratio" },
+        "blue": { "kind": "number", "unit": "ratio" },
+        "constant": { "kind": "number", "unit": "ratio" }
+      },
+      "description": "What one output channel of Channel Mixer takes from red, green and blue, and a constant."
+    },
+    "SelectiveColorInks": {
+      "members": {
+        "cyan": { "kind": "number", "unit": "ratio" },
+        "magenta": { "kind": "number", "unit": "ratio" },
+        "yellow": { "kind": "number", "unit": "ratio" },
+        "black": { "kind": "number", "unit": "ratio" }
+      },
+      "description": "Selective Color's cyan, magenta, yellow and black change for one colour range, each a ratio from -1 to 1 (1 is 100%)."
     },
     "Adjustment": {
       "tag": "kind",
@@ -902,8 +926,8 @@
           "members": {
             "master": { "type": "LevelsChannel" },
             "perChannel": {
-              "tuple": [{"type": "LevelsChannel"}, {"type": "LevelsChannel"}, {"type": "LevelsChannel"}],
-              "description": "The records of the three channels `space` names, in its order."
+              "members": { "*": {"type": "LevelsChannel"} },
+              "description": "The records of the three channels `space` names, by name: `red`, `green`, `blue` (rgb); `cyan`, `magenta`, `yellow` (cmyk); `lightness`, `a`, `b` (lab)."
             },
             "space": {
               "values": ["rgb", "cmyk", "lab"],
@@ -916,8 +940,8 @@
           "members": {
             "master": { "items": {"type": "CurvePoint"} },
             "perChannel": {
-              "tuple": [{"items": {"type": "CurvePoint"}}, {"items": {"type": "CurvePoint"}}, {"items": {"type": "CurvePoint"}}],
-              "description": "The curves of the three channels `space` names, in its order."
+              "members": { "*": {"items": {"type": "CurvePoint"}} },
+              "description": "The curves of the three channels `space` names, by name: `red`, `green`, `blue` (rgb); `cyan`, `magenta`, `yellow` (cmyk); `lightness`, `a`, `b` (lab)."
             },
             "space": {
               "values": ["rgb", "cmyk", "lab"],
@@ -946,34 +970,38 @@
             "lightness": { "kind": "number", "unit": "ratio", "description": "-1 to 1 (1 is 100%)." },
             "colorize": { "kind": "boolean" },
             "ranges": {
-              "tuple": [
-                { "type": "HueRange" },
-                { "type": "HueRange" },
-                { "type": "HueRange" },
-                { "type": "HueRange" },
-                { "type": "HueRange" },
-                { "type": "HueRange" }
-              ],
-              "description": "Reds, yellows, greens, cyans, blues, magentas."
+              "members": {
+                "reds": { "type": "HueRange" },
+                "yellows": { "type": "HueRange" },
+                "greens": { "type": "HueRange" },
+                "cyans": { "type": "HueRange" },
+                "blues": { "type": "HueRange" },
+                "magentas": { "type": "HueRange" }
+              },
+              "description": "The six colour ranges."
             }
           }
         },
         "colorBalance": {
           "members": {
-            "shadows": {
-              "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}],
-              "description": "Cyan to red, magenta to green, yellow to blue, each -100 to 100."
-            },
-            "midtones": { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}], "description": "As `shadows`." },
-            "highlights": { "tuple": [{"kind": "number"}, {"kind": "number"}, {"kind": "number"}], "description": "As `shadows`." },
+            "shadows": { "type": "ColorBalanceTone", "description": "The shadows' balance." },
+            "midtones": { "type": "ColorBalanceTone", "description": "The midtones' balance." },
+            "highlights": { "type": "ColorBalanceTone", "description": "The highlights' balance." },
             "preserveLuminosity": { "kind": "boolean" }
           }
         },
         "blackWhite": {
           "members": {
             "weights": {
-              "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}],
-              "description": "Reds, yellows, greens, cyans, blues, magentas, as ratios from -2 to 3 (1 is 100%)."
+              "members": {
+                "reds": {"kind": "number", "unit": "ratio"},
+                "yellows": {"kind": "number", "unit": "ratio"},
+                "greens": {"kind": "number", "unit": "ratio"},
+                "cyans": {"kind": "number", "unit": "ratio"},
+                "blues": {"kind": "number", "unit": "ratio"},
+                "magentas": {"kind": "number", "unit": "ratio"}
+              },
+              "description": "The six colour ranges' weights, as ratios from -2 to 3 (1 is 100%)."
             },
             "tint": {
               "type": "kdm.Color", "description": "The tint colour (an RGB colour).",
@@ -993,33 +1021,12 @@
         "channelMixer": {
           "members": {
             "matrix": {
-              "tuple": [
-                {
-                  "tuple": [
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" }
-                  ]
-                },
-                {
-                  "tuple": [
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" }
-                  ]
-                },
-                {
-                  "tuple": [
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" },
-                    { "kind": "number", "unit": "ratio" }
-                  ]
-                }
-              ],
-              "description": "For red, green and blue output: the amounts of red, green and blue and a constant."
+              "members": {
+                "red": { "type": "ChannelMixerRow" },
+                "green": { "type": "ChannelMixerRow" },
+                "blue": { "type": "ChannelMixerRow" }
+              },
+              "description": "A row per output channel."
             },
             "monochrome": { "kind": "boolean" }
           }
@@ -1060,18 +1067,18 @@
           "members": {
             "relative": { "kind": "boolean" },
             "adjustments": {
-              "tuple": [
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] },
-                { "tuple": [{"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}, {"kind": "number", "unit": "ratio"}] }
-              ],
-              "description": "For reds, yellows, greens, cyans, blues, magentas, whites, neutrals and blacks: the cyan, magenta, yellow and black change, each a ratio from -1 to 1 (1 is 100%)."
+              "members": {
+                "reds": { "type": "SelectiveColorInks" },
+                "yellows": { "type": "SelectiveColorInks" },
+                "greens": { "type": "SelectiveColorInks" },
+                "cyans": { "type": "SelectiveColorInks" },
+                "blues": { "type": "SelectiveColorInks" },
+                "magentas": { "type": "SelectiveColorInks" },
+                "whites": { "type": "SelectiveColorInks" },
+                "neutrals": { "type": "SelectiveColorInks" },
+                "blacks": { "type": "SelectiveColorInks" }
+              },
+              "description": "The ink changes of each of the nine colour ranges."
             }
           }
         },
@@ -1189,10 +1196,17 @@
     },
     "BlendRange": {
       "members": {
-        "black": { "tuple": [{"kind": "integer"}, {"kind": "integer"}], "description": "The black point's low and high halves, 0 to 255." },
-        "white": { "tuple": [{"kind": "integer"}, {"kind": "integer"}], "description": "The white point's low and high halves, 0 to 255." }
+        "black": { "type": "BlendPoint", "description": "The black point." },
+        "white": { "type": "BlendPoint", "description": "The white point." }
       },
       "description": "One Blend If slider pair, on the 8-bit scale."
+    },
+    "BlendPoint": {
+      "members": {
+        "low": { "kind": "integer", "description": "The low half, 0 to 255." },
+        "high": { "kind": "integer", "description": "The high half, 0 to 255; above `low` when the point is split." }
+      },
+      "description": "One Blend If point and its two halves."
     },
     "BlendIf": {
       "members": {
@@ -1385,13 +1399,13 @@
           "members": {
             "frame": { "type": "Frame" },
             "radii": {
-              "tuple": [
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" },
-                { "kind": "number", "unit": "px" }
-              ],
-              "description": "Top left, top right, bottom right, bottom left."
+              "members": {
+                "topLeft": { "kind": "number", "unit": "px" },
+                "topRight": { "kind": "number", "unit": "px" },
+                "bottomRight": { "kind": "number", "unit": "px" },
+                "bottomLeft": { "kind": "number", "unit": "px" }
+              },
+              "description": "The corners' radii."
             }
           }
         },
@@ -1468,18 +1482,12 @@
           "optional": true
         },
         "perspective": {
-          "tuple": [
-            { "kind": "number" },
-            { "kind": "number" },
-            { "kind": "number" },
-            { "kind": "number" },
-            { "kind": "number" },
-            { "kind": "number" },
-            { "kind": "number" },
-            { "kind": "number" },
-            { "kind": "number" }
-          ],
-          "description": "The projective map from the contents' pixels to the image's, row by row; it overrides `transform`.",
+          "members": {
+            "x": { "type": "AffineRow", "description": "x' before the division by `divisor`." },
+            "y": { "type": "AffineRow", "description": "y' before the division by `divisor`." },
+            "divisor": { "type": "AffineRow", "description": "x' = (x.x·x + x.y·y + x.constant) / (divisor.x·x + divisor.y·y + divisor.constant), likewise y'." }
+          },
+          "description": "The projective map from the contents' pixels to the image's; it overrides `transform`.",
           "optional": true
         },
         "filterMask": {
@@ -1521,24 +1529,24 @@
         "url": { "kind": "string" },
         "target": { "kind": "string" },
         "message": { "kind": "string" },
-        "alt": { "kind": "string" },
+        "altText": { "kind": "string", "description": "The image's alternative text." },
         "cellTextIsHtml": { "kind": "boolean" },
         "cellText": { "kind": "string" },
         "horizontalAlign": { "kind": "integer", "description": "A no-image cell's alignment: 0 default, 1 left, 2 centre, 3 right." },
         "verticalAlign": { "kind": "integer", "description": "A no-image cell's alignment: 0 default, 1 top, 2 middle, 3 bottom, 4 baseline." },
         "background": {
-          "tuple": [{"kind": "integer"}, {"kind": "integer"}, {"kind": "integer"}, {"kind": "integer"}],
-          "description": "Alpha, red, green, blue, 0 to 255.",
+          "type": "kdm.Color",
+          "description": "The cell's background, an RGB colour on the 8-bit grid.",
           "optional": true
         },
         "outsets": {
-          "tuple": [
-            { "kind": "integer", "unit": "px" },
-            { "kind": "integer", "unit": "px" },
-            { "kind": "integer", "unit": "px" },
-            { "kind": "integer", "unit": "px" }
-          ],
-          "description": "A layer slice's margins `[top, left, bottom, right]`."
+          "members": {
+            "top": { "kind": "integer", "unit": "px" },
+            "left": { "kind": "integer", "unit": "px" },
+            "bottom": { "kind": "integer", "unit": "px" },
+            "right": { "kind": "integer", "unit": "px" }
+          },
+          "description": "A layer slice's margins around its layer."
         }
       },
       "description": "One slice."

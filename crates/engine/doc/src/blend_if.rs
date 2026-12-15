@@ -11,7 +11,9 @@ use serde::{Deserialize, Serialize};
 /// One Blend If slider pair: `black` = (low, high), `white` = (low, high), all on 0..=255.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BlendRange {
+    #[serde(with = "crate::stored::named::halves")]
     pub black: [u8; 2],
+    #[serde(with = "crate::stored::named::halves")]
     pub white: [u8; 2],
 }
 

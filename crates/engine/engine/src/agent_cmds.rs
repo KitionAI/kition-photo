@@ -520,50 +520,18 @@ fn check_ranges(cmd: &str, what: &str, value: &Value, ranges: &[(String, f64, f6
     Ok(())
 }
 
-/// The names of Levels' and Curves' three per-channel records in `space` (`rgb`, `cmyk`, `lab`).
-fn channel_names(space: &str) -> [&'static str; 3] {
-    match space {
-        "cmyk" => ["cyan", "magenta", "yellow"],
-        "lab" => ["lightness", "a", "b"],
-        _ => ["red", "green", "blue"],
+/// The members of an adjustment of `kind` that name their records (a channel, a range, an axis),
+/// as the stored form does: a list in their place is not a second way to write them.
+fn named_members(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "levels" | "curves" => &["perChannel"],
+        "colorBalance" => &["shadows", "midtones", "highlights"],
+        "blackWhite" => &["weights"],
+        "hueSaturation" => &["ranges"],
+        "channelMixer" => &["matrix"],
+        "selectiveColor" => &["adjustments"],
+        _ => &[],
     }
-}
-
-/// The six colour ranges of Hue/Saturation and Black & White.
-const HUES: [&str; 6] = ["reds", "yellows", "greens", "cyans", "blues", "magentas"];
-/// Selective Color's nine ranges.
-const SELECTIVE: [&str; 9] = ["reds", "yellows", "greens", "cyans", "blues", "magentas", "whites", "neutrals", "blacks"];
-/// The inks of a Selective Color range.
-const INKS: [&str; 4] = ["cyan", "magenta", "yellow", "black"];
-/// Colour Balance's three axes.
-const BALANCE: [&str; 3] = ["cyanRed", "magentaGreen", "yellowBlue"];
-/// A Channel Mixer row's sources.
-const MIX: [&str; 4] = ["red", "green", "blue", "constant"];
-
-/// A list as an object of `names` (items past the names are dropped; a list of another length
-/// stays a list, so the parse refuses it).
-fn named(value: &Value, names: &[&str], item: &dyn Fn(&Value) -> Value) -> Value {
-    match value {
-        Value::Array(items) if items.len() == names.len() => {
-            Value::Object(names.iter().zip(items).map(|(name, v)| ((*name).to_owned(), item(v))).collect())
-        }
-        other => other.clone(),
-    }
-}
-
-/// An object of `names` as a list in their order ([`named`]'s inverse); a member it does not
-/// have stays in the object, so the parse refuses it.
-fn listed(value: &Value, names: &[&str], item: &dyn Fn(&Value) -> Value) -> Value {
-    match value {
-        Value::Object(o) if o.keys().all(|k| names.contains(&k.as_str())) && o.len() == names.len() => {
-            Value::Array(names.iter().filter_map(|name| o.get(*name)).map(item).collect())
-        }
-        other => other.clone(),
-    }
-}
-
-fn same(v: &Value) -> Value {
-    v.clone()
 }
 
 /// Renames the members of each object of a list.
@@ -585,25 +553,17 @@ fn renamed_items(value: &Value, from: &str, to: &str) -> Value {
 }
 
 /// An adjustment as an agent reads and writes it (batch-3 section 2: read, write and store use
-/// the same member names): every record of a channel, range or axis is a named member, not a
-/// place in a list (`perChannel: {red, green, blue}`, `ranges: {reds, …}`, `matrix: {red: {red,
-/// green, blue, constant}, …}`), and a gradient map's stops are `{position, color}` as a fill's.
-/// The stored form keeps the lists this round; [`adjustment_to_stored`] turns one into the other.
+/// the same member names): the stored form, whose every record of a channel, range or axis is a
+/// named member (`perChannel: {red, green, blue}`, `ranges: {reds, …}`, `matrix: {red: {red,
+/// green, blue, constant}, …}`), but a gradient map's stops are `{position, color}` as a fill's.
+/// [`adjustment_to_stored`] turns one into the other.
 pub fn adjustment_from_stored(value: &Value) -> Value {
     let mut v = value.clone();
     let Some(o) = v.as_object_mut() else { return v };
-    let space = o.get("space").and_then(Value::as_str).unwrap_or("rgb").to_owned();
-    for (key, member) in o.iter_mut() {
-        *member = match (key.as_str(), value.get("kind").and_then(Value::as_str)) {
-            ("perChannel", _) => named(member, &channel_names(&space), &same),
-            ("shadows" | "midtones" | "highlights", Some("colorBalance")) => named(member, &BALANCE, &same),
-            ("weights", Some("blackWhite")) => named(member, &HUES, &same),
-            ("ranges", Some("hueSaturation")) => named(member, &HUES, &same),
-            ("matrix", Some("channelMixer")) => named(member, &MIX[..3], &|row| named(row, &MIX, &same)),
-            ("adjustments", Some("selectiveColor")) => named(member, &SELECTIVE, &|row| named(row, &INKS, &same)),
-            ("stops", Some("gradientMap")) => renamed_items(member, "offset", "position"),
-            _ => continue,
-        };
+    if value.get("kind").and_then(Value::as_str) == Some("gradientMap")
+        && let Some(stops) = o.get_mut("stops")
+    {
+        *stops = renamed_items(stops, "offset", "position");
     }
     v
 }
@@ -612,18 +572,10 @@ pub fn adjustment_from_stored(value: &Value) -> Value {
 pub fn adjustment_to_stored(value: &Value) -> Value {
     let mut v = value.clone();
     let Some(o) = v.as_object_mut() else { return v };
-    let space = o.get("space").and_then(Value::as_str).unwrap_or("rgb").to_owned();
-    for (key, member) in o.iter_mut() {
-        *member = match (key.as_str(), value.get("kind").and_then(Value::as_str)) {
-            ("perChannel", _) => listed(member, &channel_names(&space), &same),
-            ("shadows" | "midtones" | "highlights", Some("colorBalance")) => listed(member, &BALANCE, &same),
-            ("weights", Some("blackWhite")) => listed(member, &HUES, &same),
-            ("ranges", Some("hueSaturation")) => listed(member, &HUES, &same),
-            ("matrix", Some("channelMixer")) => listed(member, &MIX[..3], &|row| listed(row, &MIX, &same)),
-            ("adjustments", Some("selectiveColor")) => listed(member, &SELECTIVE, &|row| listed(row, &INKS, &same)),
-            ("stops", Some("gradientMap")) => renamed_items(member, "position", "offset"),
-            _ => continue,
-        };
+    if value.get("kind").and_then(Value::as_str) == Some("gradientMap")
+        && let Some(stops) = o.get_mut("stops")
+    {
+        *stops = renamed_items(stops, "position", "offset");
     }
     v
 }
@@ -634,17 +586,14 @@ pub fn adjustment(cmd: &str, value: &Value, mode: ColorMode) -> Result<Adjustmen
     let kind = value.get("kind").and_then(Value::as_str).filter(|k| ADJUSTMENTS.contains(k)).ok_or_else(|| {
         bad(cmd, format!("an adjustment is {{\"kind\", …members}} with `kind` one of {} (photo_inspect reads it so), not {value}", list(ADJUSTMENTS)))
     })?;
-    if let Some(member) = value.as_object().and_then(|o| {
-        let named = adjustment_from_stored(value);
-        o.keys().find(|k| named.get(k.as_str()) != o.get(k.as_str())).cloned()
-    }) {
+    if let Some(member) = named_members(kind).iter().find(|member| value.get(**member).is_some_and(Value::is_array)) {
         return Err(bad(cmd, format!("the {kind} adjustment's `{member}` is written with named members, as photo_inspect reads it, not as a list")));
     }
     let neutral = crate::adjust_params::default_for(kind, mode)?;
     let mut merged = adjustment_from_stored(&stored::to_value(&neutral).map_err(|e| EngineError::Other(e.to_string()))?);
     if let (Some(space), Some(Value::Object(channels))) = (value.get("space"), merged.get_mut("perChannel")) {
         // The channels' names follow the space written; a record left out stays neutral.
-        let names = channel_names(space.as_str().unwrap_or_default());
+        let names = stored::channel_names(space.as_str().unwrap_or_default());
         let records: Vec<Value> = channels.values().cloned().collect();
         *channels = names.iter().map(|name| (*name).to_owned()).zip(records).collect();
     }
@@ -1291,9 +1240,9 @@ pub fn frame_of(doc: &kition_photo_doc::Document, layer: &kition_photo_doc::Laye
 fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "layer.transform";
     let o = p.as_object().ok_or_else(|| bad(CMD, "takes an object"))?;
-    only(CMD, "`layer.transform`", o, &["ids", "dx", "dy", "rotate", "scale", "flip", "frame", "quad"])?;
+    only(CMD, "`layer.transform`", o, &["ids", "dx", "dy", "rotation", "scale", "flip", "frame", "quad"])?;
     let ids = the_layers(s, CMD, p, 1)?;
-    let relative = ["dx", "dy", "rotate", "scale", "flip"].iter().any(|k| o.contains_key(*k));
+    let relative = ["dx", "dy", "rotation", "scale", "flip"].iter().any(|k| o.contains_key(*k));
     let absolute = ["frame", "quad"].iter().filter(|k| o.contains_key(**k)).count();
     if absolute > 1 || (absolute == 1 && (relative || ids.len() != 1)) {
         return Err(bad(
@@ -1306,7 +1255,7 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let dx = o.get("dx").map(|v| number(CMD, "dx", v, -1e6, 1e6)).transpose()?.unwrap_or(0.0);
     let dy = o.get("dy").map(|v| number(CMD, "dy", v, -1e6, 1e6)).transpose()?.unwrap_or(0.0);
-    let rotate = o.get("rotate").map(|v| number(CMD, "rotate", v, -360.0, 360.0)).transpose()?.unwrap_or(0.0);
+    let rotate = o.get("rotation").map(|v| number(CMD, "rotation", v, -360.0, 360.0)).transpose()?.unwrap_or(0.0);
     let scale = o.get("scale").map(|v| number(CMD, "scale", v, 0.001, 1000.0)).transpose()?.unwrap_or(1.0);
     let flip = o.get("flip").map(|v| word(CMD, "flip", v, &["horizontal", "vertical"])).transpose()?;
     let target = match (o.get("frame"), o.get("quad")) {
@@ -1647,7 +1596,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
         agent!(
             "layer.transform",
             "Transform Layers",
-            r##"{"ids":[id],"dx":px?,"dy":px?,"rotate":deg?,"scale":ratio?,"flip":"horizontal|vertical"?,"frame":{"x":px,"y":px,"width":px,"height":px}?,"quad":[[x,y]×4]?}"##,
+            r##"{"ids":[id],"dx":px?,"dy":px?,"rotation":deg?,"scale":ratio?,"flip":"horizontal|vertical"?,"frame":{"x":px,"y":px,"width":px,"height":px}?,"quad":[[x,y]×4]?}"##,
             transform
         ),
         agent!("layer.move", "Move Layers", r##"{"ids":[id],"before":id?,"parent":id?}"##, move_cmd),
@@ -1768,8 +1717,14 @@ mod tests {
             unknown(&written, &read, "", &mut found);
             assert!(found.is_empty(), "{written} read as {read}: {found:?}");
             assert!(same_leaves(&written, &read), "{written} read as {read}");
-            // The list form photo_query shows is not a second way to write it.
-            let refused = s.execute("layer.set", json!({"ids": [typed(id)], "adjustment": stored_form})).unwrap_err();
+            // A list in the named members' place is not a second way to write it.
+            let mut listed = stored_form.clone();
+            for member in named_members(written["kind"].as_str().unwrap()) {
+                if let Some(Value::Object(records)) = listed.get(*member).cloned() {
+                    listed[*member] = Value::Array(records.into_iter().map(|(_, record)| record).collect());
+                }
+            }
+            let refused = s.execute("layer.set", json!({"ids": [typed(id)], "adjustment": listed})).unwrap_err();
             assert!(refused.to_string().contains("named members"), "{refused}");
         }
     }

@@ -69,6 +69,7 @@ pub struct HueRange {
     pub lightness: f32,
     /// Hue degrees where the range starts fading in, is fully on, starts fading out and ends
     /// (the four range sliders). May wrap past 0/360.
+    #[serde(with = "crate::stored::named::hue_bounds")]
     pub bounds: [f32; 4],
 }
 
@@ -163,15 +164,20 @@ pub enum Adjustment {
         saturation: f32,
         lightness: f32,
         colorize: bool,
+        #[serde(with = "crate::stored::named::hues")]
         ranges: [HueRange; 6],
     },
     ColorBalance {
+        #[serde(with = "crate::stored::named::balance")]
         shadows: [f32; 3],
+        #[serde(with = "crate::stored::named::balance")]
         midtones: [f32; 3],
+        #[serde(with = "crate::stored::named::balance")]
         highlights: [f32; 3],
         preserve_luminosity: bool,
     },
     BlackWhite {
+        #[serde(with = "crate::stored::named::hues")]
         weights: [f32; 6],
         #[serde(default, with = "kition_photo_color::rgb3_option")]
         tint: Option<[f32; 3]>,
@@ -183,6 +189,7 @@ pub enum Adjustment {
         preserve_luminosity: bool,
     },
     ChannelMixer {
+        #[serde(with = "crate::stored::named::mixer")]
         matrix: [[f32; 4]; 3],
         monochrome: bool,
     },
@@ -215,6 +222,7 @@ pub enum Adjustment {
     /// cyan, magenta, yellow and black change in percent (-100..=100).
     SelectiveColor {
         relative: bool,
+        #[serde(with = "crate::stored::named::selective")]
         adjustments: [[f32; 4]; 9],
     },
     /// A PSD adjustment we can't evaluate yet; preserved raw for round-trip.

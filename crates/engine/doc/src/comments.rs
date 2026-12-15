@@ -60,7 +60,7 @@ pub struct CommentThread {
     pub comments: Vec<Comment>,
     #[serde(default = "default_color")]
     pub color: Color,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::named::ltrb_frame")]
     pub popup: [f64; 4],
 }
 

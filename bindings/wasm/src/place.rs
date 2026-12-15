@@ -764,7 +764,7 @@ impl PhotoDocument {
                 }
             }
             "layer.transform" => {
-                let pure_move = ["rotate", "scale", "flip", "frame", "quad"].iter().all(|key| params.get(*key).is_none())
+                let pure_move = ["rotation", "scale", "flip", "frame", "quad"].iter().all(|key| params.get(*key).is_none())
                     && ["dx", "dy"].iter().all(|key| params.get(*key).and_then(Value::as_f64).is_none_or(|v| v.fract() == 0.0));
                 for id in &ids {
                     if pure_move {

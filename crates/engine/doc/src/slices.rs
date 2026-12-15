@@ -115,15 +115,18 @@ pub struct Slice {
     pub url: String,
     pub target: String,
     pub message: String,
-    pub alt: String,
+    /// The image's alternative text.
+    pub alt_text: String,
     pub cell_text_is_html: bool,
     pub cell_text: String,
     /// HTML alignment of no-image cells (0 default, 1 left, 2 centre, 3 right / top, middle, …).
     pub horizontal_align: u32,
     pub vertical_align: u32,
     /// Slice background (ARGB, 8-bit); None = none.
+    #[serde(with = "crate::stored::named::argb8_option")]
     pub background: Option<[u8; 4]>,
     /// Layer-based slices: extra margin [top, left, bottom, right].
+    #[serde(with = "crate::stored::named::sides_tlbr")]
     pub outsets: [i32; 4],
 }
 

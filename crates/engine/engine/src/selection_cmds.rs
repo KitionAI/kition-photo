@@ -201,22 +201,22 @@ impl ColorRangeSamples {
     fn with_samples(s: &Session, p: &Value, area: Rect, plus: &[sel::RangeSample], minus: &[sel::RangeSample]) -> Result<Self> {
         let bad = |msg: String| EngineError::BadParams { cmd: "select.colorRange".into(), msg };
         let fuzz = |d: f32| f(p, "fuzziness", d).max(0.0);
-        // The order the eyedropper clicks came in ("+" a point, "-" a subtracted point):
+        // The order the eyedropper clicks came in ("add" a point, "subtract" a subtracted point):
         // They apply one after another. Without it, all additions come first.
         let order: Vec<bool> = match p.get("order") {
             None => std::iter::repeat_n(true, plus.len()).chain(std::iter::repeat_n(false, minus.len())).collect(),
             Some(o) => {
-                let o = o.as_array().ok_or_else(|| bad("`order` must be a list of \"+\" and \"-\"".into()))?;
+                let o = o.as_array().ok_or_else(|| bad("`order` must be a list of \"add\" and \"subtract\"".into()))?;
                 let order = o
                     .iter()
                     .map(|v| match v.as_str() {
-                        Some("+") => Ok(true),
-                        Some("-") => Ok(false),
-                        _ => Err(bad(format!("bad entry {v} in `order` (want \"+\" or \"-\")"))),
+                        Some("add") => Ok(true),
+                        Some("subtract") => Ok(false),
+                        _ => Err(bad(format!("bad entry {v} in `order` (want \"add\" or \"subtract\")"))),
                     })
                     .collect::<Result<Vec<bool>>>()?;
                 if order.iter().filter(|x| **x).count() != plus.len() || order.iter().filter(|x| !**x).count() != minus.len() {
-                    return Err(bad("`order` must list each of `points` (\"+\") and `subtractPoints` (\"-\") once".into()));
+                    return Err(bad("`order` must list each of `points` (\"add\") and `subtractPoints` (\"subtract\") once".into()));
                 }
                 order
             }
@@ -542,7 +542,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.colorRange",
             "Color Range…",
             ["Select"],
-            r##"{"select":"sampledColors|reds|yellows|greens|cyans|blues|magentas|highlights|midtones|shadows|outOfGamut"="sampledColors","color":object=foreground,"colors":[object,…]?,"points":[[x,y],…]? (eyedropper samples),"subtractPoints":[[x,y],…]? (minus eyedropper),"order":["+"|"-",…]? (click order of points and subtractPoints; default all points first),"fuzziness":0..200=40 (a color distance, not a share; tones: 0..100 %=20),"localized":bool=false,"range":0..100=100 (% of the longer side),"tonalRange":level|[lo,hi] (shadows 65, highlights 190, midtones [105,150]),"invert":bool=false,"sampleAllLayers":bool=true,"mode":"replace|add|subtract|intersect"="replace"}"##,
+            r##"{"select":"sampledColors|reds|yellows|greens|cyans|blues|magentas|highlights|midtones|shadows|outOfGamut"="sampledColors","color":object=foreground,"colors":[object,…]?,"points":[[x,y],…]? (eyedropper samples),"subtractPoints":[[x,y],…]? (minus eyedropper),"order":["add"|"subtract",…]? (click order of points and subtractPoints; default all points first),"fuzziness":0..200=40 (a color distance, not a share; tones: 0..100 %=20),"localized":bool=false,"range":0..100=100 (% of the longer side),"tonalRange":level|[lo,hi] (shadows 65, highlights 190, midtones [105,150]),"invert":bool=false,"sampleAllLayers":bool=true,"mode":"replace|add|subtract|intersect"="replace"}"##,
             has_doc,
             color_range
         ),
@@ -645,7 +645,7 @@ mod tests {
                 s.add_document(doc, None);
                 for p in [
                     json!({"points": [[2, 3]], "fuzziness": 0}),
-                    json!({"points": [[2, 3], [10, 3]], "subtractPoints": [[10, 3]], "order": ["+", "+", "-"], "fuzziness": 40}),
+                    json!({"points": [[2, 3], [10, 3]], "subtractPoints": [[10, 3]], "order": ["add", "add", "subtract"], "fuzziness": 40}),
                     json!({"points": [[2, 3]], "localized": true, "range": 50, "fuzziness": 80}),
                 ] {
                     let q = ColorRangeSamples::new(&s, &p).unwrap();
@@ -788,12 +788,14 @@ mod tests {
         let cut = run(&mut s, json!({"subtractPoints": [[15, 5]]}));
         assert!(cut[0] < 0.5 && cut[1] > 0.99 && cut[4] > 0.99, "{cut:?}");
         // Order matters: adding the dark strip back after the subtraction restores it.
-        let readd = run(&mut s, json!({"points": [[5, 5], [45, 5], [5, 5]], "subtractPoints": [[15, 5]], "order": ["+", "+", "-", "+"]}));
+        let readd =
+            run(&mut s, json!({"points": [[5, 5], [45, 5], [5, 5]], "subtractPoints": [[15, 5]], "order": ["add", "add", "subtract", "add"]}));
         assert!(readd[0] > 0.99, "{readd:?}");
-        let sub_last = run(&mut s, json!({"points": [[5, 5], [45, 5], [5, 5]], "subtractPoints": [[15, 5]], "order": ["+", "+", "+", "-"]}));
+        let sub_last =
+            run(&mut s, json!({"points": [[5, 5], [45, 5], [5, 5]], "subtractPoints": [[15, 5]], "order": ["add", "add", "add", "subtract"]}));
         assert!(sub_last[0] < 0.5, "{sub_last:?}");
         // A malformed or inconsistent order is an error, never a panic.
-        for bad in [json!(["+"]), json!(["+", "+", "x"]), json!("+-"), json!(["-", "-", "+"])] {
+        for bad in [json!(["add"]), json!(["add", "add", "x"]), json!("addSubtract"), json!(["subtract", "subtract", "add"])] {
             assert!(
                 s.execute("select.colorRange", json!({"points": [[5, 5], [45, 5]], "subtractPoints": [[15, 5]], "order": bad})).is_err(),
                 "{bad}"
