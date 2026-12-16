@@ -43,8 +43,8 @@
     "test:ci:full": "node scripts/test-ci.mjs --full"
   },
   "dependencies": {
-    "@kition/sdk": "0.2.3",
-    "@kition/tessera": "0.2.1",
+    "@kition/sdk": "0.2.4",
+    "@kition/tessera": "0.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
