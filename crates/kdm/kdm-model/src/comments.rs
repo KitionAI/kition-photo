@@ -5,8 +5,9 @@
 //! so every replica names them alike. Photo adds two optional fields to a thread: the `color` and
 //! `popup` a PSD note shows it with.
 //!
-//! The anchor is KitCommon's (CM-C3): `{ ids, point: { x, y }, label? }`, `ids` the image's id or
-//! layers' object ids, `point` in document pixels.
+//! The anchor is KitCommon's (CM-C3): `{ ids, point: { x, y }, quote?, label? }`, `ids` the image's
+//! id or layers' object ids, `point` in document pixels, `quote` a type layer's words; Photo adds
+//! `area: { x, y, width, height }`, the part of the image a thread on a selection is about.
 
 use std::collections::{HashMap, HashSet};
 
@@ -24,8 +25,16 @@ type KdmResult<T> = Result<T, KdmError>;
 /// A thread's anchor as the replica keeps it.
 pub fn anchor_json(anchor: &ThreadAnchor) -> Value {
     let mut out = json!({ "ids": anchor.ids, "point": { "x": anchor.point[0], "y": anchor.point[1] } });
-    if let (Some(label), Some(fields)) = (&anchor.label, out.as_object_mut()) {
-        fields.insert("label".into(), json!(label));
+    if let Some(fields) = out.as_object_mut() {
+        if let Some([x, y, width, height]) = anchor.area {
+            fields.insert("area".into(), json!({ "x": x, "y": y, "width": width, "height": height }));
+        }
+        if let Some(quote) = &anchor.quote {
+            fields.insert("quote".into(), json!(quote));
+        }
+        if let Some(label) = &anchor.label {
+            fields.insert("label".into(), json!(label));
+        }
     }
     out
 }
@@ -37,9 +46,15 @@ pub fn anchor_of(value: &Value) -> ThreadAnchor {
     let number = |key: &str| {
         value.get("point").and_then(|point| point.get(key).or_else(|| point.get(usize::from(key == "y")))).and_then(Value::as_f64).unwrap_or(0.0)
     };
+    let area = value.get("area").and_then(|area| {
+        let member = |key: &str| area.get(key).and_then(Value::as_f64);
+        Some([member("x")?, member("y")?, member("width")?, member("height")?])
+    });
     ThreadAnchor {
         ids: if ids.is_empty() { vec![IMAGE_OBJECT.to_owned()] } else { ids },
         point: [number("x"), number("y")],
+        area,
+        quote: value.get("quote").and_then(Value::as_str).map(str::to_owned),
         label: value.get("label").and_then(Value::as_str).map(str::to_owned),
     }
 }

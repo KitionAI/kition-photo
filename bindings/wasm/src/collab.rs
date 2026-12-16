@@ -72,7 +72,13 @@ impl PhotoDocument {
         // a PSD back is not exact for every layer, so its content is compared as the saved bytes).
         if !carried && opened.save(Some(name)).ok().as_deref() != Some(bytes) {
             let file = Self::open(name, bytes)?;
-            let taken = match (opened.session.reconcile_reread(&file.state()?.doc), opened.session.active_mut()) {
+            // The comment threads the file still holds as the stored replica has them keep what
+            // their notes cannot hold (their layers, area, quote, label and replies).
+            let mut fresh = (*file.state()?.doc).clone();
+            if let Ok(stored) = opened.state() {
+                kition_photo_io::annotations_map::keep_stored_threads(&stored.doc.comments, &mut fresh.comments);
+            }
+            let taken = match (opened.session.reconcile_reread(&fresh), opened.session.active_mut()) {
                 (Ok(()), Some(state)) => {
                     // What it took is the file's own content: nothing to save.
                     state.saved_to(name.to_owned());

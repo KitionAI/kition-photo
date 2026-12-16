@@ -417,6 +417,28 @@ pub(crate) fn written_ids(doc: &Document, data: &[u8]) -> Vec<WrittenIds> {
         .collect()
 }
 
+/// Whether two threads are written as the same note (what a PSD keeps of a thread, at the
+/// precision it stores).
+pub fn same_note(a: &CommentThread, b: &CommentThread) -> bool {
+    let note = |thread: &CommentThread| parse_anno(&write_anno(&[annotation_of(thread)], &[])).and_then(|mut n| n.pop());
+    match (note(a), note(b)) {
+        (Some(a), Some(b)) => note_key(&a) == note_key(&b) && same_color(&a, &b),
+        _ => false,
+    }
+}
+
+/// Puts back what a note cannot hold of the threads a file read again still holds as `stored`
+/// has them (the same id, written as the same note): each takes `stored`'s thread whole, its
+/// anchor's layers, area, quote and label, its replies and names. A thread the file changed, or
+/// one only the file has, stays as the file reads it.
+pub fn keep_stored_threads(stored: &[CommentThread], read: &mut [CommentThread]) {
+    for thread in read {
+        if let Some(kept) = stored.iter().find(|kept| kept.id == thread.id && same_note(kept, thread)) {
+            *thread = kept.clone();
+        }
+    }
+}
+
 /// [`threads_from_blocks`] for notes another file holds (File › Import › Comments): new ids.
 pub fn threads_of_notes(notes: &[Annotation]) -> Vec<CommentThread> {
     let mut ids = file_ids();

@@ -25,6 +25,8 @@ pub const MAX_BODY: usize = 10_000;
 pub const MAX_LABEL: usize = 200;
 /// The most layers one anchor names.
 pub const MAX_ANCHOR_IDS: usize = 100;
+/// The longest quote, in characters (the protocol's limit for an anchor's text).
+pub const MAX_QUOTE: usize = 500;
 
 /// The commands that write only comment threads (kit.json `collaboration.comments.commands`): a
 /// person who may only comment runs them.
@@ -105,6 +107,54 @@ fn layer_objects(s: &Session) -> std::collections::HashSet<String> {
     let Some(kdm) = st.kdm() else { return Default::default() };
     let ids = kdm.model().ids();
     st.doc.walk().into_iter().filter_map(|(_, _, layer)| ids.object(layer.id).map(|id| id.as_str().to_owned())).collect()
+}
+
+/// Moves the point of each thread on a layer as its layer changed from `before` to `after`: the
+/// point keeps its place in the layer's area ([`kition_photo_doc::comments::follow`]), so a pin on
+/// the layer's top-right corner stays there as the layer is moved, transformed or painted. A thread
+/// follows the first layer it names that is in both documents and has an area in both. Answers
+/// the threads (by index in `after`) whose point moves, and where to; `object_of` gives a layer's
+/// object id.
+pub(crate) fn follow_layers(
+    before: &Document,
+    after: &Document,
+    object_of: impl Fn(kition_photo_doc::LayerId) -> Option<String>,
+) -> Vec<(usize, [f64; 2])> {
+    if after.comments.iter().all(|thread| thread.anchor.ids.iter().all(|id| id == IMAGE_OBJECT)) {
+        return Vec::new();
+    }
+    let named: std::collections::HashSet<&str> =
+        after.comments.iter().flat_map(|thread| thread.anchor.ids.iter().map(String::as_str)).filter(|id| *id != IMAGE_OBJECT).collect();
+    let boxes = |doc: &Document| -> std::collections::HashMap<String, [f64; 4]> {
+        let canvas = doc.bounds();
+        doc.walk()
+            .into_iter()
+            .filter_map(|(_, _, layer)| {
+                let object = object_of(layer.id).filter(|object| named.contains(object.as_str()))?;
+                let r = crate::inspect::layer_area(layer, canvas)?;
+                Some((object, [f64::from(r.x0), f64::from(r.y0), f64::from(r.x1), f64::from(r.y1)]))
+            })
+            .collect()
+    };
+    if named.is_empty() {
+        return Vec::new();
+    }
+    let (was, now) = (boxes(before), boxes(after));
+    after
+        .comments
+        .iter()
+        .enumerate()
+        .filter_map(|(index, thread)| {
+            let id = thread.anchor.ids.iter().find(|id| was.contains_key(id.as_str()) && now.contains_key(id.as_str()))?;
+            let (a, b) = (was[id.as_str()], now[id.as_str()]);
+            if a == b {
+                return None;
+            }
+            let point = kition_photo_doc::comments::follow(thread.anchor.point, a, b);
+            let point = [(point[0] * 100.0).round() / 100.0, (point[1] * 100.0).round() / 100.0];
+            (point != thread.anchor.point).then_some((index, point))
+        })
+        .collect()
 }
 
 /// Whether every layer `thread` names is gone (a thread on the image never is).
@@ -193,15 +243,17 @@ fn new_comment(p: &Value, cmd: &str, caller: &Caller) -> Result<Comment> {
     Ok(Comment { id: new_id(), author, name, body, created: Some(created) })
 }
 
-/// A Photo anchor: `{ ids?, point, label? }`, `ids` the image's id (the default) or layers' object
-/// ids, `point` `[x, y]` or `{ x, y }` in document pixels.
+/// A Photo anchor: `{ ids?, point, area?, quote?, label? }`, `ids` the image's id (the default) or
+/// layers' object ids, `point` `[x, y]` or `{ x, y }` in document pixels, `area` `{ x, y, width,
+/// height }` in document pixels (the part of the image a thread is about), `quote` a type layer's
+/// words.
 fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor> {
     let Some(Value::Object(fields)) = value else {
-        return Err(bad(cmd, "`anchor` must be { ids?, point, label? }"));
+        return Err(bad(cmd, "`anchor` must be { ids?, point, area?, quote?, label? }"));
     };
     for key in fields.keys() {
-        if !matches!(key.as_str(), "ids" | "point" | "label") {
-            return Err(bad(cmd, format!("`anchor.{key}` is not part of an image anchor (ids, point, label)")));
+        if !matches!(key.as_str(), "ids" | "point" | "area" | "quote" | "label") {
+            return Err(bad(cmd, format!("`anchor.{key}` is not part of an image anchor (ids, point, area, quote, label)")));
         }
     }
     let layers = layer_objects(s);
@@ -242,15 +294,28 @@ fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor>
     if !x.is_finite() || !y.is_finite() || x.abs() > 1e7 || y.abs() > 1e7 {
         return Err(bad(cmd, "`anchor.point` must be finite and within 10,000,000 pixels"));
     }
-    let label = match fields.get("label") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(label)) if label.chars().count() > MAX_LABEL => {
-            return Err(bad(cmd, format!("`anchor.label` is longer than {MAX_LABEL} characters")));
+    let text = |key: &str, most: usize| -> Result<Option<String>> {
+        match fields.get(key) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(text)) if text.chars().count() > most => Err(bad(cmd, format!("`anchor.{key}` is longer than {most} characters"))),
+            Some(Value::String(text)) => Ok(Some(text.clone()).filter(|text| !text.trim().is_empty())),
+            Some(_) => Err(bad(cmd, format!("`anchor.{key}` must be a string"))),
         }
-        Some(Value::String(label)) => Some(label.clone()).filter(|label| !label.trim().is_empty()),
-        Some(_) => return Err(bad(cmd, "`anchor.label` must be a string")),
     };
-    Ok(ThreadAnchor { ids, point: [x, y], label })
+    let label = text("label", MAX_LABEL)?;
+    let quote = text("quote", MAX_QUOTE)?;
+    let area = match fields.get("area") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(area)) => {
+            let member = |key: &str| area.get(key).and_then(Value::as_f64).filter(|v| v.is_finite() && v.abs() <= 1e7);
+            match (member("x"), member("y"), member("width"), member("height")) {
+                (Some(x), Some(y), Some(width), Some(height)) if width >= 0.0 && height >= 0.0 => Some([x, y, width, height]),
+                _ => return Err(bad(cmd, "`anchor.area` must be { x, y, width, height } in document pixels, finite, its size not negative")),
+            }
+        }
+        Some(_) => return Err(bad(cmd, "`anchor.area` must be { x, y, width, height } in document pixels")),
+    };
+    Ok(ThreadAnchor { ids, point: [x, y], area, quote, label })
 }
 
 /// The index of the thread `id` names.
@@ -462,7 +527,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Comment",
             menu: &[],
             shortcut: None,
-            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"label":str?},"body":str,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
+            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?},"body":str,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
             enabled: has_doc,
             run: add,
             journal: true,
@@ -502,7 +567,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Move Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"label":str?}}"#,
+            params: r#"{"id":thread id,"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?}}"#,
             enabled: has_threads,
             run: move_thread,
             journal: true,

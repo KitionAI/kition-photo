@@ -87,6 +87,17 @@ impl DocState {
                 return 0;
             }
         }
+        // A thread on a layer follows its layer, in the same transaction as the layer's change.
+        if let Some(kdm) = self.kdm.as_ref() {
+            let ids = kdm.model().ids();
+            let moves = crate::comments_cmds::follow_layers(&self.synced, &self.doc, |layer| ids.object(layer).map(|id| id.as_str().to_owned()));
+            if !moves.is_empty() {
+                let doc = Arc::make_mut(&mut self.doc);
+                for (index, point) in moves {
+                    doc.comments[index].anchor.point = point;
+                }
+            }
+        }
         let Some(kdm) = self.kdm.as_mut() else { return 0 };
         match kdm.record(origin, &self.doc) {
             Ok(steps) => {

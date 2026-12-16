@@ -182,8 +182,11 @@ Make a `.kphoto` only when the person asks for Kition's own format.
 ## Comments
 
 - [`comment.list`](/kits/photo/commands/comment.list/) reads the threads, oldest first: each
-  `{id: "thread:…", anchor: {point: {x, y}, ids, label?}, resolved, comments: [{id: "comment:…",
-  author, name?, body, created}]}`, a layer in `ids` as `"layer:<n>"`.
+  `{id: "thread:…", anchor: {point: {x, y}, ids, area?, quote?, label?}, resolved, comments:
+  [{id: "comment:…", author, name?, body, created}]}`, a layer in `ids` as `"layer:<n>"`. A person's
+  thread may be on a part of the image (`area: {x, y, width, height}`, a selection's bounds) or on
+  a type layer's words (`quote`); the point of a thread on a layer keeps its place on the layer
+  as the layer moves.
 - [`comment.add`](/kits/photo/commands/comment.add/) `{anchor: {point: {x, y}, ids?, label?}, body}`
   starts a thread and answers `{id: "thread:…"}`; `comment.reply {id: "thread:…", body}` answers
   `{id: "comment:…"}`; `comment.edit {id: "comment:…", body}` changes your own comment;

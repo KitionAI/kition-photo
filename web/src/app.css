@@ -1550,6 +1550,57 @@
   transform: translateY(-100%);
 }
 
+/* The selected thread's pin (selected in the panel, or open beside it) is drawn stronger. */
+.photo-comment-pin .kui-comment-marker[data-selected] {
+  transform: scale(1.15);
+  transform-origin: 0 100%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kit-primary) 35%, transparent);
+}
+
+/* The place of the comment being written: its layers or area outlined, or its point. */
+.photo-comment-pending {
+  position: absolute;
+  pointer-events: none;
+}
+
+.photo-comment-pending-area {
+  border: 2px dashed var(--kit-primary);
+  border-radius: var(--kui-radius-sm);
+  background: color-mix(in srgb, var(--kit-primary) 8%, transparent);
+}
+
+.photo-comment-pending-spot {
+  width: 14px;
+  height: 14px;
+  border: 2px dashed var(--kit-primary);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--kit-primary) 20%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+/* New Comment with nothing selected: a press on the image places it (Escape cancels). */
+.photo-comment-place {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  cursor: crosshair;
+}
+
+.photo-comment-place-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .photo-type-editor {
   position: absolute;
   inset: 0;

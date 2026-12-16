@@ -741,6 +741,10 @@ const enUS: Catalog = {
   "options.noteColor": "Note color",
   // A comment thread's place, shown with it.
   "comment.point": "Point {x}, {y}",
+  "comment.area": "Selection {width} × {height}",
+  // New Comment in the canvas's and the Layers rows' menus, and the hint while it asks for a place.
+  "comment.new": "New Comment",
+  "comment.place": "Click the image where the comment goes · Esc to cancel",
   "swapColors": "Swap colors (X)",
   "defaultColors": "Default colors (D)",
   "close": "Close",
@@ -867,6 +871,9 @@ const zhCN: Catalog = {
   "options.bgTolerance": "背景橡皮擦容差",
   "options.noteColor": "注释颜色",
   "comment.point": "点 {x}, {y}",
+  "comment.area": "选区 {width} × {height}",
+  "comment.new": "新建批注",
+  "comment.place": "在图像上点击放置批注 · Esc 取消",
   "swapColors": "互换颜色 (X)",
   "defaultColors": "默认颜色 (D)",
   "close": "关闭",

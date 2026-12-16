@@ -449,7 +449,19 @@
         "anchor": {
           "kind": "json",
           "type": "kdm.CommentAnchor",
-          "description": "The image (`image`) or layers by their object ids, and a point in pixels of the image."
+          "members": {
+            "area": {
+              "optional": true,
+              "members": {
+                "x": { "kind": "number", "unit": "px" },
+                "y": { "kind": "number", "unit": "px" },
+                "width": { "kind": "number", "unit": "px" },
+                "height": { "kind": "number", "unit": "px" }
+              },
+              "description": "The part of the image the thread is about (a selection's bounds), in pixels of the image."
+            }
+          },
+          "description": "The image (`image`) or layers by their object ids, and a point in pixels of the image; on a layer, the point keeps its place in the layer's bounds as the layer moves. `quote` is the words of a type layer the thread is about."
         },
         "resolved": { "kind": "boolean", "optional": true },
         "comments": { "kind": "list", "of": "Comment" },

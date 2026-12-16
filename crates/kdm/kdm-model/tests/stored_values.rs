@@ -748,7 +748,17 @@ fn every_feature() -> Document {
         body: "Brighter".into(),
         created: Some("2026-12-04T10:00:00Z".into()),
     };
-    let mut thread = CommentThread::new(id(), ThreadAnchor { ids: vec!["image".into()], point: [5.0, 6.0], label: Some("Sky".into()) }, first);
+    let mut thread = CommentThread::new(
+        id(),
+        ThreadAnchor {
+            ids: vec!["image".into()],
+            point: [5.0, 6.0],
+            area: Some([5.0, 6.0, 40.0, 30.0]),
+            quote: Some("Northern".into()),
+            label: Some("Sky".into()),
+        },
+        first,
+    );
     thread.resolved = true;
     thread.popup = [10.0, 10.0, 110.0, 60.0];
     doc.comments.push(thread);

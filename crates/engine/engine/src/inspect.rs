@@ -98,9 +98,28 @@ pub fn without_nulls(mut v: Value) -> Value {
     v
 }
 
+/// A layer's area as `inspect` reads it (`layers[].area`), in document pixels: where a fill layer
+/// draws, a group's children together (an artboard's board), the content of any other layer;
+/// `None` when that is nothing (an adjustment layer, an empty layer).
+pub fn layer_area(l: &Layer, canvas: Rect) -> Option<Rect> {
+    let r = match &l.content {
+        LayerContent::Fill(_) => return fill_rect(l, canvas),
+        LayerContent::Group(g) => match &g.artboard {
+            Some(a) => a.rect,
+            None => g.children.iter().filter_map(|child| layer_area(child, canvas)).fold(Rect::EMPTY, |all, r| all.union(&r)),
+        },
+        _ => l.surface().map_or(Rect::EMPTY, |s| s.content_bounds()),
+    };
+    (!r.is_empty()).then_some(r)
+}
+
 /// Where a fill layer draws: the canvas, cut to its layer mask when the mask hides everything it
 /// does not reveal, and to its vector mask's path. `None` when that is nothing.
 fn fill_area(l: &Layer, canvas: Rect) -> Option<Value> {
+    fill_rect(l, canvas).map(area)
+}
+
+fn fill_rect(l: &Layer, canvas: Rect) -> Option<Rect> {
     let mut r = canvas;
     if let Some(m) = l.mask.as_ref().filter(|m| m.enabled && m.density >= 1.0)
         && m.surface.default_pixel().first().is_some_and(|v| *v < 0.5)
@@ -113,7 +132,7 @@ fn fill_area(l: &Layer, canvas: Rect) -> Option<Value> {
         let edge = |v: f64| if v.is_finite() { v.clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32 } else { 0 };
         r = r.intersect(&Rect::new(edge(x0.floor()), edge(y0.floor()), edge(x1.ceil()), edge(y1.ceil())));
     }
-    (!r.is_empty()).then(|| area(r))
+    (!r.is_empty()).then_some(r)
 }
 
 /// [`layer`] with a `selected` flag on every node (Layers panel multi-selection); `canvas` bounds

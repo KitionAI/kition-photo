@@ -7,6 +7,7 @@ import { BLEND_MODES } from '../tools/options'
 import { hiddenReason } from '../menus/hidden'
 import { ICON_KINDS, LayerRow, THUMB, kindLine, partOf } from './LayerRow'
 import { useLayerDrag } from './useLayerDrag'
+import { usePhotoComments } from '../commentTarget'
 import { useThumbnails, type ThumbnailSource } from './thumbnails'
 import { layersLeasedByOthers, useLayerObjectIds } from '../layerLeases'
 import { gestureKey } from './gesture'
@@ -144,6 +145,8 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
   // (blend mode, opacity, locks, fill, the eyes, the footer's buttons, the row menu, renaming,
   // dragging, Alt+arrows) are not there.
   const readOnly = useReadOnly()
+  // New Comment on a row's layer (comments-by-hand-1216, H3).
+  const comments = usePhotoComments()
   const [kinds, setKinds] = useState<readonly string[]>([])
   const [search, setSearch] = useState('')
   const [renaming, setRenaming] = useState<{ key: number; text: string } | null>(null)
@@ -274,7 +277,8 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
   /** The row menu acts on the selection: a row outside it is selected first (as upstream's), so the menu's states are that row's. */
   const openMenu = (event: ReactMouseEvent<HTMLElement>, layer: PhotoLayer) => {
     event.preventDefault()
-    if (listDisabled || readOnly) return
+    // A person who may only comment has New Comment alone; a viewer has no menu.
+    if (listDisabled || (readOnly && !comments.canComment)) return
     if (!layer.selected && layer.id !== info.activeLayer) void run('layer.select', { layer: layer.id, mode: 'replace' })
     setMenu({ at: { x: event.clientX, y: event.clientY }, layer })
   }
@@ -512,6 +516,10 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
           {menu
             ? (() => {
                 const layer = menu.layer
+                const comment = comments.canComment ? (
+                  <MenuItem label={t('comment.new')} onSelect={() => comments.start({ kind: 'layer', layer: layer.id! })} uiId="control:layers.menu" testId="photo-layers-menu-comment" />
+                ) : null
+                if (readOnly) return comment
                 const set = onSet(layer)
                 const items = menuEntries(layer, set, info.hasSelection).filter((entry) => !entry || (byId.has(entry[1]) && !hiddenReason(entry[1])))
                 return (
@@ -525,6 +533,8 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
                     )}
                     <MenuSeparator />
                     <MenuItem label={label('Rename Layer…')} onSelect={() => setRenaming({ key: layer.id!, text: layer.name })} uiId="control:layers.menu" testId="photo-layers-menu-rename" />
+                    {comment ? <MenuSeparator /> : null}
+                    {comment}
                   </>
                 )
               })()

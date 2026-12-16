@@ -260,3 +260,127 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
     assert_eq!(doc.execute("comment.list", json!({}))?, before);
     Ok(())
 }
+
+/// A thread on a layer, its pin at the layer's top-right corner, keeps that place as the layer is
+/// moved (in the same undo step as the move) and as it grows; the point read back is the one
+/// saved (case `photo.review.comments/by-hand`).
+#[test]
+fn a_thread_on_a_layer_follows_the_layer() {
+    let mut doc = image();
+    let (id, object) = layer(&mut doc, "Patch");
+    run(&mut doc, "select.rect", json!({ "x": 20, "y": 10, "width": 30, "height": 20 }));
+    run(&mut doc, "edit.fill", json!({ "color": { "rgb": "#ff0000" } }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let thread =
+        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [50, 10], "label": "Patch" }, "body": "Redder" }))["thread"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+    let point = |doc: &mut PhotoDocument| threads(doc).into_iter().find(|t| t["id"] == json!(thread)).unwrap()["anchor"]["point"].clone();
+    assert_eq!(point(&mut doc), json!({ "x": 50.0, "y": 10.0 }));
+    run(&mut doc, "layer.translate", json!({ "layer": id, "dx": 15, "dy": 25 }));
+    assert_eq!(point(&mut doc), json!({ "x": 65.0, "y": 35.0 }), "the pin moved with the layer");
+    // One undo takes the move and the pin's move back together.
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(point(&mut doc), json!({ "x": 50.0, "y": 10.0 }));
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(point(&mut doc), json!({ "x": 65.0, "y": 35.0 }));
+    // The layer grows to the right: the pin stays on its top-right corner.
+    run(&mut doc, "select.rect", json!({ "x": 60, "y": 40, "width": 40, "height": 10 }));
+    run(&mut doc, "edit.fill", json!({ "color": { "rgb": "#ff0000" } }));
+    assert_eq!(point(&mut doc), json!({ "x": 100.0, "y": 35.0 }));
+    // Saved and opened again, the thread is where it was last.
+    let listed = threads(&mut doc);
+    let mut reopened = PhotoDocument::open("Review.kphoto", &doc.save(None).unwrap()).unwrap();
+    assert_eq!(threads(&mut reopened), listed);
+    // A thread on the image stays where it is.
+    let still = run(&mut doc, "comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "Here" }))["thread"].as_str().unwrap().to_owned();
+    run(&mut doc, "layer.translate", json!({ "layer": id, "dx": -5, "dy": 0 }));
+    let on_image = threads(&mut doc).into_iter().find(|t| t["id"] == json!(still)).unwrap();
+    assert_eq!(on_image["anchor"]["point"], json!({ "x": 5.0, "y": 5.0 }));
+}
+
+/// A thread on a part of the image keeps that `area`, and one on a type layer's words keeps them
+/// as its `quote`; both are read back as written and kept in the saved image; a malformed area is
+/// refused (case `photo.review.comments/by-hand`).
+#[test]
+fn a_thread_keeps_its_area_and_quote() {
+    let mut doc = image();
+    let (_, object) = layer(&mut doc, "Title");
+    let area = json!({ "x": 10.0, "y": 20.0, "width": 60.0, "height": 30.0 });
+    run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": ["image"], "point": [70, 20], "area": area, "label": "Selection" }, "body": "Crop here" }),
+    );
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [0, 0], "quote": "Lights", "label": "Title" }, "body": "Brighter" }));
+    let listed = threads(&mut doc);
+    let on_area = listed.iter().find(|t| bodies(t) == ["Crop here"]).unwrap();
+    assert_eq!(on_area["anchor"], json!({ "ids": ["image"], "point": { "x": 70.0, "y": 20.0 }, "area": area, "label": "Selection" }));
+    let on_words = listed.iter().find(|t| bodies(t) == ["Brighter"]).unwrap();
+    assert_eq!(on_words["anchor"]["quote"], "Lights");
+    assert_eq!(on_words["anchor"]["ids"], json!([object]));
+    let mut reopened = PhotoDocument::open("Review.kphoto", &doc.save(None).unwrap()).unwrap();
+    assert_eq!(threads(&mut reopened), listed);
+    for bad in [json!({ "x": 1, "y": 2 }), json!({ "x": 1, "y": 2, "width": -3, "height": 4 }), json!([1, 2, 3, 4])] {
+        assert!(doc.execute("comment.add", json!({ "anchor": { "point": [1, 1], "area": bad }, "body": "?" })).is_err(), "{bad}");
+    }
+    assert!(doc.execute("comment.add", json!({ "anchor": { "point": [1, 1], "quote": 3 }, "body": "?" })).is_err());
+    assert_eq!(threads(&mut doc).len(), 2, "the refused calls wrote nothing");
+}
+
+/// A thread on a type layer's words, saved as a PSD and opened again on the replica the host
+/// stored with it, is the same thread: on the layer, its point, quote and label (case
+/// `photo.review.comments/by-hand`). The PSD's note keeps what the format holds (the text at the
+/// point).
+#[test]
+fn a_psd_opened_on_its_stored_replica_keeps_a_thread_on_a_layer() {
+    let mut doc = PhotoDocument::create("Review.psd", 200, 120).unwrap();
+    let (_, object) = layer(&mut doc, "Title");
+    run(&mut doc, "select.rect", json!({ "x": 20, "y": 10, "width": 30, "height": 20 }));
+    run(&mut doc, "edit.fill", json!({ "color": { "rgb": "#ff0000" } }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [object], "point": [50, 10], "quote": "Lights", "label": "Title" }, "body": "Brighter", "created": "2026-12-16T09:00:00Z" }),
+    );
+    let listed = threads(&mut doc);
+    let bytes = doc.save(Some("Review.psd")).unwrap();
+    doc.mark_saved();
+    let (stored, blobs) = (doc.snapshot().unwrap(), doc.blobs().unwrap());
+    let mut opened = PhotoDocument::open_with_replica("Review.psd", &bytes, &stored, &blobs).unwrap();
+    assert_eq!(threads(&mut opened), listed);
+    let notes = kition_photo_io::annotations_map::parse_anno(&anno_of(&bytes)).unwrap();
+    assert_eq!((notes[0].text.as_str(), notes[0].position), ("Brighter", [50.0, 10.0]));
+}
+
+/// A PSD with type, which reads back not quite as its replica holds it, opened on its stored
+/// replica: the threads the file still holds as the replica has them keep what their notes cannot
+/// hold (their layer, quote and label), and their layer is still theirs (case
+/// `photo.review.comments/by-hand`).
+#[test]
+fn a_psd_with_type_read_again_keeps_what_its_notes_cannot_hold() {
+    let mut doc = PhotoDocument::create("Review.psd", 200, 120).unwrap();
+    let made = run(&mut doc, "text.add", json!({ "x": 10, "y": 60, "text": "Northern Lights", "fontSize": 24 }));
+    let text = made["layer"].as_u64().unwrap_or_else(|| panic!("text.add answers its layer: {made}"));
+    doc.version().unwrap();
+    let object = doc.layer_object_ids()[text.to_string()].as_str().unwrap().to_owned();
+    run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [object], "point": [120, 40], "quote": "Lights", "label": "Northern Lights" }, "body": "Brighter" }),
+    );
+    run(&mut doc, "layer.translate", json!({ "layer": text, "dx": 20, "dy": -10 }));
+    let listed = threads(&mut doc);
+    let bytes = doc.save(Some("Review.psd")).unwrap();
+    doc.mark_saved();
+    let (stored, blobs) = (doc.snapshot().unwrap(), doc.blobs().unwrap());
+    let mut opened = PhotoDocument::open_with_replica("Review.psd", &bytes, &stored, &blobs).unwrap();
+    assert_eq!(threads(&mut opened), listed);
+    assert!(threads(&mut opened)[0].get("orphaned").is_none(), "the thread's layer is still there");
+    // A plain open has only the note: the thread at its point, on the image.
+    let mut plain = PhotoDocument::open("Review.psd", &bytes).unwrap();
+    let read = threads(&mut plain);
+    assert_eq!((read[0]["anchor"]["ids"].clone(), read[0]["anchor"]["point"].clone()), (json!(["image"]), listed[0]["anchor"]["point"].clone()));
+}

@@ -14,12 +14,21 @@ pub const DEFAULT_THREAD_COLOR: Color = Color::rgb(1.0, 1.0, 0.51);
 
 /// Where a thread is: a point of the image in document pixels (a PSD note's icon corner), on the
 /// image or on the layers `ids` names (their object ids), with an optional short name of the place.
+/// A thread on an area of the image (a selection's bounds) has that `area`; a thread on a type
+/// layer's words carries them as its `quote`. The point of a thread on a layer keeps its place in
+/// the layer's bounds as the layer moves or changes size ([`follow`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ThreadAnchor {
     /// The objects the thread is about: [`IMAGE_OBJECT`], or layers' object ids.
     pub ids: Vec<String>,
     /// `[x, y]` in document pixels.
     pub point: [f64; 2],
+    /// `[x, y, width, height]` in document pixels: the part of the image the thread is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<[f64; 4]>,
+    /// The words of a type layer the thread is about, as they read when it was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
 }
@@ -27,8 +36,20 @@ pub struct ThreadAnchor {
 impl ThreadAnchor {
     /// A thread on the image at `point`.
     pub fn on_image(point: [f64; 2]) -> Self {
-        Self { ids: vec![IMAGE_OBJECT.to_owned()], point, label: None }
+        Self { ids: vec![IMAGE_OBJECT.to_owned()], point, area: None, quote: None, label: None }
     }
+}
+
+/// `point` keeping its place in a box that went from `before` to `after` (`[x0, y0, x1, y1]`): the
+/// same fraction of the box's width and height from its top-left corner, so a point on a corner
+/// stays on that corner as the box moves and changes size. A box without size moves the point by
+/// its top-left corner's move.
+pub fn follow(point: [f64; 2], before: [f64; 4], after: [f64; 4]) -> [f64; 2] {
+    let along = |p: f64, a0: f64, a1: f64, b0: f64, b1: f64| {
+        let span = a1 - a0;
+        if span.abs() < f64::EPSILON { p - a0 + b0 } else { b0 + (p - a0) / span * (b1 - b0) }
+    };
+    [along(point[0], before[0], before[2], after[0], after[2]), along(point[1], before[1], before[3], after[1], after[3])]
 }
 
 /// One comment of a thread.
@@ -107,6 +128,18 @@ mod tests {
         assert_eq!(id.as_bytes()[14], b'4');
         assert!(id.chars().all(|c| c == '-' || c.is_ascii_digit() || c.is_ascii_lowercase()));
         assert_ne!(fresh_object_id(), Some(id));
+    }
+
+    #[test]
+    fn a_point_keeps_its_place_in_a_box() {
+        // A move: the corner moves with it.
+        assert_eq!(follow([110.0, 20.0], [10.0, 20.0, 110.0, 70.0], [40.0, 0.0, 140.0, 50.0]), [140.0, 0.0]);
+        // Twice as wide and tall from the same top-left: the top-right corner stays the corner.
+        assert_eq!(follow([110.0, 20.0], [10.0, 20.0, 110.0, 70.0], [10.0, 20.0, 210.0, 120.0]), [210.0, 20.0]);
+        // A point inside stays at the same fraction.
+        assert_eq!(follow([60.0, 45.0], [10.0, 20.0, 110.0, 70.0], [0.0, 0.0, 200.0, 100.0]), [100.0, 50.0]);
+        // A box without width moves the point by its corner.
+        assert_eq!(follow([5.0, 5.0], [5.0, 5.0, 5.0, 5.0], [8.0, 9.0, 8.0, 9.0]), [8.0, 9.0]);
     }
 
     #[test]

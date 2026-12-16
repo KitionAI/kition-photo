@@ -11,8 +11,8 @@ export type CanvasMenuAction =
   | { layer: number }
   | { own: OwnAction; value?: string }
 
-/** The editor's own actions a row can take (no engine command stands for them). */
-export type OwnAction = 'freeTransform' | 'editType' | 'commitType' | 'cancelType' | 'cropCommit' | 'cropCancel' | 'sampleSize' | 'view' | 'deleteAnchor' | 'addAnchor' | 'closePath'
+/** The editor's own actions a row can take (no engine command stands for them); `comment` is New Comment, which the editor adds for a person who may comment. */
+export type OwnAction = 'freeTransform' | 'editType' | 'commitType' | 'cancelType' | 'cropCommit' | 'cropCancel' | 'sampleSize' | 'view' | 'deleteAnchor' | 'addAnchor' | 'closePath' | 'comment'
 
 export type CanvasMenuRow =
   | { kind: 'separator' }

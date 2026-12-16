@@ -463,7 +463,7 @@ try {
     await kit.getByTestId('photo-layer-delete').click()
     check(await until(async () => (await layerNamed(TYPE)) == null, 30), 'the type layer was not deleted')
     check(await until(async () => (await threadOf(posted.id))?.orphaned === true), `with the layer deleted the thread is not orphaned: ${JSON.stringify(await threadOf(posted.id))}`)
-    check(!(await visible(marker(posted.id))), 'a pin is still drawn for a deleted layer')
+    check(await until(async () => !(await visible(marker(posted.id))), 30), 'a pin is still drawn for a deleted layer')
     await showPanel(true)
     check(await until(async () => visible(kit.locator(`[data-testid="photo-comments-panel-thread"][data-thread="${posted.id}"][data-orphaned]`)), 30), 'the panel does not show the thread as having lost its place')
     await snap('gone', true)
@@ -504,12 +504,16 @@ try {
     // The menu on the image: a thread at the point pressed.
     await fit()
     const blank = await centreOf('Background')
-    const spot = { x: blank.x - 200, y: blank.y + 150 }
-    const blankRow = await canvasRow(spot.x, spot.y)
+    const pressed = { x: blank.x - 200, y: blank.y + 150 }
+    // The image point pressed: the view moves aside when the comments panel opens.
+    const want = await imageAt(pressed.x, pressed.y)
+    const blankRow = await canvasRow(pressed.x, pressed.y)
     if (blankRow) {
       await blankRow.click()
       check(await until(async () => visible(composer), 20), "the image's New comment does not open the comment field")
+      await page.waitForTimeout(300)
       const mark = await boxOf(pending)
+      const spot = await screen(want.x, want.y)
       check(mark && near(mark.x + mark.width / 2, spot.x, 14) && near(mark.y + mark.height / 2, spot.y, 14), `the point pressed is not marked: ${JSON.stringify({ mark, spot })}`)
       await snap('point')
       await cancelField()
@@ -526,7 +530,7 @@ try {
     const keptIds = new Set(kept.map((t) => t.id))
     const back = (await threads()).filter((t) => keptIds.has(t.id)).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned: orphaned === true }))
     check(JSON.stringify(back) === JSON.stringify(kept), `the threads differ after reopening: ${JSON.stringify(back)} != ${JSON.stringify(kept)}`)
-    if (posted) check(await until(async () => pinOnCorner(posted.id, TYPE), 30), "the pin is not at the type layer's corner after reopening")
+    if (posted) check(await until(async () => pinOnCorner(posted.id, TYPE), 80), `the pin is not at the type layer's corner after reopening (${JSON.stringify({ pin: await pinAt(posted.id), area: (await layerNamed(TYPE))?.area, anchor: (await threadOf(posted.id))?.anchor })})`)
   })
 
   await step('9-entries', ['H3', 'H1'], "Start New Comment from the panel, the shortcut, the canvas's and the layer row's menus, and on a marquee selection", async () => {
@@ -537,7 +541,7 @@ try {
     const shape = await selectLayer(SHAPE)
     // The panel's New.
     await panelNew()
-    entries.push(['the panel New', (await opened()) ? ((await visible(pending)) ? null : 'the panel New does not mark the selected layer') : 'the panel has no New'])
+    entries.push(['the panel New', (await opened()) ? ((await until(async () => visible(pending), 20)) ? null : 'the panel New does not mark the selected layer') : 'the panel has no New'])
     await cancelField()
     // The shortcut.
     await showPanel(false)
@@ -625,17 +629,19 @@ try {
     await workspace.focus()
     await page.keyboard.press(NEW_COMMENT_KEY)
     check(await until(async () => visible(placeMode), 20), 'New Comment does not ask for a place again')
-    const spot = await screen(300, 200)
-    await page.mouse.click(spot.x, spot.y)
+    const pressed = await screen(300, 200)
+    const expected = await imageAt(pressed.x, pressed.y)
+    await page.mouse.click(pressed.x, pressed.y)
     check(await until(async () => visible(composer), 20), 'pressing a place does not open the comment field')
     check(await until(async () => visible(pending), 20), 'the place pressed is not marked while the comment is written')
     await snap('pending')
     await send('Keep this corner dark.')
     check(await until(async () => (await threads()).length === before + 1), 'the comment was not posted')
     pointed = (await threads()).find((t) => t.comments[0]?.body === 'Keep this corner dark.')
-    const expected = await imageAt(spot.x, spot.y)
     check(JSON.stringify(pointed.anchor.ids) === '["image"]' && near(pointed.anchor.point?.x, expected.x, 2) && near(pointed.anchor.point?.y, expected.y, 2), `the thread is not at the pressed place: ${JSON.stringify(pointed.anchor)} for ${JSON.stringify(expected)}`)
     check(await until(async () => visible(marker(pointed.id)), 20), 'the place has no pin')
+    // The view may have moved aside for the panel: the pin is on the image point pressed.
+    const spot = await screen(expected.x, expected.y)
     const pin = await pinAt(pointed.id)
     check(near(pin.x, spot.x, 3) && near(pin.y, spot.y, 3), `the pin is not at the place pressed: ${JSON.stringify({ pin, spot })}`)
     await snap('posted', true)

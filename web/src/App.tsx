@@ -18,6 +18,7 @@ import {
   type FrameTab,
   type HostConnection,
   type KitViewState,
+  type CommentAnchor,
   type CommentsOptions,
   type KitCanvasHandle,
   type KitCanvasView,
@@ -31,12 +32,13 @@ import {
 import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
 import { anchorPoint, CommentPins } from './CommentPins'
+import { PhotoCommentsContext, type CommentTarget, type PhotoComments, type PlaceRequest } from './commentTarget'
 import { PhotoAssets, assetBundle, type AssetRef, type AssetStore } from './assets'
 import { copyFormat, copyPath } from './io/copyFormat'
 import { TileArrivals } from './panels/tileArrivals'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
-import { describe, pictureArea, picturePanBounds } from './photo'
+import { describe, pictureArea, picturePanBounds, type PhotoLayer } from './photo'
 import { CanvasScrollbars } from './CanvasScrollbars'
 import { dashed, forgetStrokeEnd, photoCanvasTool, transformTool, ALT_PICKS, type CropFrame, type PendingClicks, type PhotoToolEnv, type TransformMode } from './tools/canvas'
 import { brushSizeStep, cropParams, digitPercent, hardnessStep, nudgeStep, type DigitEntry } from './tools/canvas/geometry'
@@ -70,7 +72,7 @@ import { dragBox, isBoxDrag, type Range as TextRange } from './type/text'
 import { DEFAULT_WINDOWS, editorOnlyRow, windowCommand, zoomStep, type DockTabs } from './menus/kitMenus'
 import { isHiddenCommand } from './menus/hidden'
 import { PhotoStatus } from './PhotoStatus'
-import { PaintLease, layerScope, useLayerObjectIds, withPaintLease } from './layerLeases'
+import { PaintLease, layerScope, parseLayerObjectIds, useLayerObjectIds, withPaintLease } from './layerLeases'
 import { PhotoMenuKeys, photoFileTab, photoMenuTabs, type MenuKeys } from './menus/photoMenus'
 import { AboutDialog } from './menus/HelpDialog'
 import { HomeTab } from './HomeTab'
@@ -91,7 +93,7 @@ import { usePhotoExportOptions } from './io/exportOptions'
 import { PhotoFrame } from './menus/shortcuts'
 import { withoutEllipsis } from './dialogs/routes'
 import { CanvasMenu } from './canvasMenu/CanvasMenu'
-import { PATH_TOOLS, canvasMenuRows, type CanvasMenuContext, type CanvasMenuRow } from './canvasMenu/rows'
+import { PATH_TOOLS, SELECTION_TOOLS, canvasMenuRows, type CanvasMenuContext, type CanvasMenuRow } from './canvasMenu/rows'
 import { Rulers } from './guides/Rulers'
 import { useDocGuides, useViewSettings, withGuides, type GuideControl } from './guides/useGuides'
 import { NO_GUIDES, SNAP_DISTANCE, snapMove, snapPoint, snapSource, type Box, type SnapLine, type Snapper } from './guides/snap'
@@ -176,8 +178,22 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const noteThread = useRef<{ x: number; y: number; color: string } | null>(null)
   const photoRun = useRef(photoSession)
   photoRun.current = photoSession
+  // The place a New Comment with nothing selected asks for (see `selectionAnchor` below), and the
+  // fallback for a comment sent before a place was pressed.
+  const placeAsked = useRef<{ request: PlaceRequest; drop: () => void } | null>(null)
+  const sentUnplaced = useRef<() => Record<string, unknown> | null>(() => null)
+  // Whether the person has selected layers since the image opened (see `layerChoice` below).
+  const layerChosen = useRef(false)
   const runSession = useCallback((...args: Parameters<typeof photoSession.run>) => {
     commandSequence.current += 1
+    if (args[0] === 'layer.select') layerChosen.current = true
+    // A comment sent before its place was pressed: at the middle of the view, as the shared
+    // smoke test of the comments panel sends one (`web/tests/comments.mjs`, a commenter's thread).
+    if (args[0] === 'comment.add' && args[1] && !args[1].anchor && placeAsked.current) {
+      const anchor = sentUnplaced.current()
+      placeAsked.current.drop()
+      if (anchor) args[1] = { ...args[1], anchor }
+    }
     const note = noteThread.current
     const at = (args[1]?.anchor as { point?: { x?: number; y?: number } } | undefined)?.point
     if (args[0] === 'comment.add' && note && at?.x === note.x && at?.y === note.y) {
@@ -412,38 +428,148 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const options = optionsFor(optionsState, tool)
   // The canvas tools read the options when they act, so a scrubbed field rebuilds no tool.
   const optionsNow = useRef(options)
-  // The frame's New Comment, for the Note tool (set by CommentPins inside the frame).
+  // The frame's New Comment, for the Note tool and the menus (set by CommentPins inside the frame).
   const commentStart = useRef<(() => void) | null>(null)
-  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`. A new
-  // thread is at the Note tool's click, else at the middle of what the canvas shows of the image;
-  // its pin is the canvas's (CommentPins).
+  // What a menu's New Comment pointed at, read by the next `selectionAnchor`.
+  const commentTarget = useRef<CommentTarget | null>(null)
+  const canComment = (host.init.document.comments ? host.init.document.comments.canComment === true : !readOnly) && editor.byId.has('comment.add')
+  const [placeRequest, setPlaceRequest] = useState<PlaceRequest | null>(null)
+  // Counts the times a new comment made the image's replica, so the layers' object ids are read again.
+  const [objectsAsked, setObjectsAsked] = useState(0)
+  const startComment = useCallback((target: CommentTarget | null) => {
+    commentTarget.current = target
+    commentStart.current?.()
+  }, [])
+  const photoComments = useMemo<PhotoComments>(() => ({ canComment, start: startComment }), [canComment, startComment])
+  // Comments (KitCommon CM-C; comments-by-hand-1216, H1-H4): the frame's button and panel over
+  // the engine's `comment.*`; the pins are the canvas's (CommentPins), and a press on one shows its
+  // thread beside it. A new thread goes, in this order: at the Note tool's click; at the point of
+  // the image the canvas's menu was opened at (on the words selected in the type being edited, or
+  // on the selection when the point is in it); on the layer a Layers row's menu was opened on; on
+  // the words selected in the type being edited (its layer, the words as the quote); on the
+  // selection's bounds (`area`); on the layers the person selected; else at a place the person
+  // presses on the image (Escape cancels). A thread on a layer has its point on the layer's
+  // top-right corner, which the engine keeps there as the layer moves.
   const commentOptions = useMemo<CommentsOptions>(
-    () => ({
-      markerVariant: () => 'pin',
-      onActivate: (thread) => {
-        const point = anchorPoint(thread.anchor)
-        const shown = view.get()
-        if (!point || !shown || !(shown.zoom > 0)) return
-        canvas.current?.panTo(point.x - shown.width / (2 * shown.zoom), point.y - shown.height / (2 * shown.zoom))
-      },
-      selectionAnchor: () => {
+    () => {
+      const clamp = (value: number, size: number) => Math.round(Math.min(Math.max(value, 0), Math.max(size - 1, 0)))
+      const pointAnchor = (point: { x: number; y: number }) => ({ ids: ['image'], point, label: t('comment.point', { x: String(point.x), y: String(point.y) }) })
+      /** The anchor of a layer (and the layers selected with it): its top-right corner. */
+      const layerAnchor = async (layers: readonly PhotoLayer[], quote?: string) => {
         const image = stateNow.current
-        if (!image) return null
-        const note = noteThread.current
-        const shown = view.get()
-        const clamp = (value: number, size: number) => Math.round(Math.min(Math.max(value, 0), Math.max(size - 1, 0)))
-        const point = note
-          ? { x: note.x, y: note.y }
-          : shown
-            ? { x: clamp(shown.x + shown.width / shown.zoom / 2, image.width), y: clamp(shown.y + shown.height / shown.zoom / 2, image.height) }
-            : { x: clamp(image.width / 2, image.width), y: clamp(image.height / 2, image.height) }
-        return { ids: ['image'], point, label: t('comment.point', { x: String(point.x), y: String(point.y) }) }
-      },
-    }),
-    // `stateNow` and `noteThread` are refs, read when a thread starts.
+        const engine = docNow.current
+        if (!image || !engine || !layers.length) return null
+        const read = async () => parseLayerObjectIds(await engine.invoke<string>('layerObjectIds').catch(() => '{}'))
+        let objects = await read()
+        if (!layers.every((layer) => layer.id != null && objects.has(layer.id))) {
+          // Layers have object ids once the image has its replica, which it makes on its first
+          // shared edit: make it now (as a host does before an exchange), so the thread names them.
+          await engine.invoke('version').catch(() => undefined)
+          objects = await read()
+          setObjectsAsked((n) => n + 1)
+        }
+        const ids = layers.flatMap((layer) => (layer.id != null && objects.has(layer.id) ? [objects.get(layer.id)!] : [])).slice(0, 100)
+        if (!ids.length) return null
+        const first = layers.find((layer) => layer.id != null && objects.get(layer.id) === ids[0])!
+        const [x, y, width] = first.bounds ?? [0, 0, image.width]
+        return { ids, point: { x: x + width, y }, ...(quote ? { quote } : {}), label: first.name }
+      }
+      const areaAnchor = ([x, y, width, height]: readonly [number, number, number, number]) => ({
+        ids: ['image'],
+        point: { x: x + width, y },
+        area: { x, y, width, height },
+        label: t('comment.area', { width: String(width), height: String(height) }),
+      })
+      /** The words selected in the type being edited (or the ones a menu was opened on), and their layer. */
+      const typedWords = (given?: { layer: number; quote: string }) => {
+        const words = given ?? selectedWords()
+        const found = words ? stateNow.current?.layers.find((item) => item.id === words.layer) : undefined
+        return words && found ? { layer: found, quote: words.quote } : null
+      }
+      /** Asks the person for a place: the anchor at the point they press on the image, or null. */
+      const askPlace = () =>
+        new Promise<CommentAnchor | null>((resolve) => {
+          const request: PlaceRequest = {
+            hint: t('comment.place'),
+            answer: (point) => {
+              placeAsked.current = null
+              setPlaceRequest((now) => (now === request ? null : now))
+              resolve(point ? pointAnchor(point) : null)
+            },
+          }
+          placeAsked.current = {
+            request,
+            drop: () => {
+              placeAsked.current = null
+              setPlaceRequest((now) => (now === request ? null : now))
+              resolve(null)
+            },
+          }
+          setPlaceRequest(request)
+        })
+      return {
+        markerVariant: () => 'pin',
+        markers: 'kit',
+        onActivate: (thread) => {
+          const point = anchorPoint(thread.anchor)
+          const shown = view.get()
+          if (!point || !shown || !(shown.zoom > 0)) return
+          canvas.current?.panTo(point.x - shown.width / (2 * shown.zoom), point.y - shown.height / (2 * shown.zoom))
+        },
+        selectionAnchor: async () => {
+          const image = stateNow.current
+          const target = commentTarget.current
+          commentTarget.current = null
+          if (!image) return null
+          const note = noteThread.current
+          if (note) return pointAnchor({ x: note.x, y: note.y })
+          const words = typedWords(target?.kind === 'words' ? target : undefined)
+          const selection = image.hasSelection ? image.selectionBounds : null
+          if (target?.kind === 'point') {
+            const inside = selection && target.x >= selection[0] && target.y >= selection[1] && target.x < selection[0] + selection[2] && target.y < selection[1] + selection[3]
+            if (inside) return areaAnchor(selection)
+            return pointAnchor({ x: clamp(target.x, image.width), y: clamp(target.y, image.height) })
+          }
+          if (target?.kind === 'layer') {
+            const layer = image.layers.find((item) => item.id === target.layer)
+            return layer ? layerAnchor([layer]) : null
+          }
+          if (words) return layerAnchor([words.layer], words.quote)
+          if (selection) return areaAnchor(selection)
+          if (layerChosen.current) {
+            const chosen = image.layers.filter((layer) => layer.selected)
+            const layers = chosen.length ? chosen : image.layers.filter((layer) => layer.id === image.activeLayer)
+            const anchor = await layerAnchor(layers)
+            if (anchor) return anchor
+          }
+          return askPlace()
+        },
+      }
+    },
+    // `stateNow`, `docNow`, `noteThread` and the type session are read when a thread starts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, view],
   )
+  /** The words selected in the type being edited, and their layer (null with none selected). */
+  function selectedWords(): { layer: number; quote: string } | null {
+    const layer = typeSession.layer
+    const words = typeSession.selection
+    if (layer == null || !words) return null
+    const [start, end] = words.range
+    const quote = [...words.text].slice(start, end).join('').trim()
+    return quote ? { layer, quote: quote.slice(0, 500) } : null
+  }
+  // A comment sent before its place was pressed: the middle of what the canvas shows of the image.
+  sentUnplaced.current = () => {
+    const image = stateNow.current
+    const shown = view.get()
+    if (!image) return null
+    const clamp = (value: number, size: number) => Math.round(Math.min(Math.max(value, 0), Math.max(size - 1, 0)))
+    const point = shown
+      ? { x: clamp(shown.x + shown.width / shown.zoom / 2, image.width), y: clamp(shown.y + shown.height / shown.zoom / 2, image.height) }
+      : { x: clamp(image.width / 2, image.width), y: clamp(image.height / 2, image.height) }
+    return { ids: ['image'], point, label: t('comment.point', { x: String(point.x), y: String(point.y) }) }
+  }
   optionsNow.current = options
   const activeLayer = state?.layers.find((layer) => layer.id === state.activeLayer)
   const quickMask = state?.channels?.quickMask != null
@@ -603,6 +729,36 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const paintLease = useMemo(() => new PaintLease(leases, (holder) => toast('info', t('lease.painting', { name: holder || t('lease.someone') }))), [leases, t])
   useEffect(() => () => paintLease.release(), [paintLease])
   const layerObjects = useLayerObjectIds(doc, change.revision, leases.available)
+  // Each layer's area by its object id, for the mark of a comment being written on layers.
+  const commentObjects = useLayerObjectIds(doc, change.revision + objectsAsked, canComment)
+  const commentAreas = useMemo(() => {
+    const areas = new Map<string, readonly [number, number, number, number]>()
+    for (const layer of state?.layers ?? []) {
+      const object = layer.id != null ? commentObjects.get(layer.id) : undefined
+      if (object && layer.bounds) areas.set(object, layer.bounds)
+    }
+    return areas
+  }, [commentObjects, state?.layers])
+  // The comment field closed: the keyboard goes back to the image when it was in the panel or nowhere.
+  const focusImageAfterComment = useCallback(() => {
+    window.setTimeout(() => {
+      const active = document.activeElement
+      if (!active || active === document.body || active === document.documentElement || active.closest('[data-testid$="-comments-panel"]')) workspace.current?.focus({ preventScroll: true })
+    }, 0)
+  }, [])
+  // Layers count as selected for a new comment once the person has selected some since the image
+  // opened (the active layer a file opens with was not pointed at): a change of the selected
+  // layers, or a Layers row pressed (`layer.select`, in `runSession`).
+  const layerChoice = useRef<{ doc: unknown; opened: string | null }>({ doc: null, opened: null })
+  const selectedLayersKey = state ? JSON.stringify([state.activeLayer, state.layers.filter((layer) => layer.selected).map((layer) => layer.id)]) : null
+  useEffect(() => {
+    const choice = layerChoice.current
+    if (choice.doc !== doc) {
+      layerChoice.current = { doc, opened: selectedLayersKey }
+      layerChosen.current = false
+    } else if (choice.opened === null) choice.opened = selectedLayersKey
+    else if (selectedLayersKey !== choice.opened) layerChosen.current = true
+  }, [doc, selectedLayersKey])
   const activeObject = activeLayer?.id != null ? layerObjects.get(activeLayer.id) : undefined
   useEffect(() => paintLease.setScope(activeObject ? layerScope(activeObject) : null), [paintLease, activeObject])
   // A tool's command: false when it failed, which a toast explains (the same failure again refreshes
@@ -1490,15 +1646,25 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         cropping: cropNow.current != null && !cropNow.current.initial,
         sampleSize: optionsFor(optionsState, 'Eyedropper').sampleSize,
       }
-      const rows = canvasMenuRows(context)
+      // New Comment, last, for a person who may comment: at the point the menu opened at. Not in
+      // the menus that are a picker of their own: the layers under the pointer (Cmd held), the
+      // Eyedropper's sample sizes, and a selection tool's ways to get a selection back while there
+      // is none (`web/tests/context-menu.mjs` fixes those two menus row for row).
+      const picker = meta || tool === 'Eyedropper' || (SELECTION_TOOLS.has(tool) && !context.hasSelection)
+      const rows = canComment && !picker ? [...canvasMenuRows(context), { kind: 'separator' as const }, { kind: 'item' as const, label: t('comment.new'), action: { own: 'comment' as const } }] : canvasMenuRows(context)
       if (serial !== menuSerial.current || !rows.length) return
       setCanvasMenu({ at, rows, point })
     })()
   }
   /** A choice in the canvas's menu: a command (a "…" one through its dialog), a layer, or the editor's own action. */
   const chooseFromCanvasMenu = (row: Extract<CanvasMenuRow, { kind: 'item' }>, point: { x: number; y: number } | null) => {
-    workspace.current?.focus({ preventScroll: true })
     const action = row.action
+    if ('own' in action && action.own === 'comment') {
+      // On the words selected in the type being edited, else at the point the menu opened at.
+      const words = selectedWords()
+      return startComment(words ? { kind: 'words', ...words } : point && point.x >= 0 && point.y >= 0 ? { kind: 'point', x: point.x, y: point.y } : null)
+    }
+    workspace.current?.focus({ preventScroll: true })
     if ('layer' in action) return void run('layer.select', { layer: action.layer, mode: 'replace' })
     if ('command' in action) return action.params ? void run(action.command, action.params) : dialogs.invoke(action.command)
     if (action.own === 'freeTransform') return startTransform()
@@ -1685,6 +1851,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     <KitEditorProvider editor={{ ...editor, enabled: photoEnabled, save: saveWithText, session: { ...session, dirty: session.dirty || textDirty } }}>
       <TileArrivals.Provider value={tileArrivals}>
       <TypeEditingContext.Provider value={typeEditingApi}>
+      <PhotoCommentsContext.Provider value={photoComments}>
       <DialogsProvider value={dialogs}>
       <ColorPickerProvider sample={sampleAt}>
       <GradientEditorProvider colors={colors}>
@@ -1811,7 +1978,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             >
               {outline != null ? <BrushCursor pointer={canvasPointer} diameter={outline} hardness={toolFields(tool).includes('hardness') ? options.hardness : 100} /> : null}
               {host.init.capabilities.some(c => ['presence','lease','history-authors'].includes(c)) && <PhotoCollaboration info={state} views={view} editing={typeSession} />}
-              <CommentPins views={view} start={commentStart} />
+              <CommentPins views={view} start={commentStart} place={placeRequest} areas={commentAreas} onFieldClosed={focusImageAfterComment} />
               <TypeEditor session={typeSession} view={view} label={t('type.editing')} onAction={(kind) => void typeAction(kind)} />
               {textDraft ? <TextField key={textDraft.id} draft={textDraft} submitting={textPending} focusOnMount={focusText.current} size={(options.fontSize * (state?.resolution ?? 72)) / 72} font={options.font} fontStyle={options.fontStyle} view={view} color={fg} placeholder={t('typePlaceholder')} label={phrase(textDraft.orientation === 'vertical' ? 'Vertical Type Tool' : 'Horizontal Type Tool')} actions={textActions} onTextChange={(text) => setTextDirty(text.trim().length > 0)} onCommit={placeText} onCancel={cancelText} /> : null}
               {/* The scrollbars: there only while the picture and its margin are longer than the view. */}
@@ -1846,6 +2013,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       </GradientEditorProvider>
       </ColorPickerProvider>
       </DialogsProvider>
+      </PhotoCommentsContext.Provider>
       </TypeEditingContext.Provider>
       </TileArrivals.Provider>
     </KitEditorProvider>

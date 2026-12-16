@@ -1,0 +1,31 @@
+format: 1
+id: photo.review.comments/by-hand
+feature: photo.review.comments
+intent: >-
+  A person comments on exactly what they selected, with the mouse and keyboard (comments-by-hand,
+  rules H1-H10): words selected in a type layer give a thread on that layer quoting them; the
+  selected layers, a selection's bounds (`area`) or a point pressed on the image give a thread
+  there, and with nothing selected New Comment asks for a place (Escape cancels). The place stays
+  marked while the comment is written; a thread on a layer has its pin on the layer's top-right
+  corner and keeps it there as the layer moves (in the same undo step), and is marked as having
+  lost its place when the layer is deleted. A press on a pin shows the thread beside it; choosing
+  it in the panel brings it into view, its pin stronger; resolved threads have no pin unless
+  chosen. The panel, the shortcut and the canvas's and Layers rows' menus start a comment, also
+  for a person who may only comment; a viewer sees and opens threads only. The keyboard goes back
+  to the image after a comment is sent or cancelled. A PSD opened on its stored replica keeps what
+  its notes cannot hold.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments-by-hand.mjs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: comments }
+  - exec: { cmd: [pnpm, --dir, web, run, test:comments-by-hand] }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+requires: [chromium, webkit]
+since: "2026-12-16"
+timeout_s: 60

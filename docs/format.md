@@ -352,11 +352,26 @@ tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) | The image (`image`) or layers by their object ids, and a point in pixels of the image. |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor); members `area` | The image (`image`) or layers by their object ids, and a point in pixels of the image; on a layer, the point keeps its place in the layer's bounds as the layer moves. `quote` is the words of a type layer the thread is about. |
 | `color` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The colour of the thread's note in a `.psd`. |
 | `comments` | list | `Comment` |  |
 | `popup` | json | [`Frame`](#frame) | optional, Where the note's popup opens in a `.psd`, all 0 for its default place. |
 | `resolved` | boolean |  | optional |
+
+`CommentThread.anchor` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `area` | object: `x`, `y`, `width`, `height` |  |  | The part of the image the thread is about (a selection's bounds), in pixels of the image. |
+
+`CommentThread.anchor.area` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number | pixels | required |  |
+| `y` | number | pixels | required |  |
+| `width` | number | pixels | required |  |
+| `height` | number | pixels | required |  |
 
 ### `Comp`
 
