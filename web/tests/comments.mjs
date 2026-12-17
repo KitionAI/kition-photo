@@ -3,8 +3,9 @@
 // point of the image and stays on it as the view zooms; a reply, resolve (the pin goes) and reopen
 // (it comes back); saved as the PSD's notes and opened again, the thread keeps its id, its text and
 // its pin; a reply deleted, then the thread with its last comment. A person who may only comment
-// (`?role=commenter`) starts a thread on the read-only image, written as them, while the image
-// stays as it was.
+// (`?role=commenter`) presses New with nothing chosen: the field asks for a place and its Send
+// waits; a press on the image places it, and the thread is written as them at that point, while
+// the image stays as it was.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
@@ -187,11 +188,20 @@ try {
   const begin = (await kit.getByTestId('photo-comments-panel-new').count()) ? kit.getByTestId('photo-comments-panel-new') : kit.getByTestId('photo-comments-panel-empty-new')
   await begin.click()
   await until(async () => (await input.count()) === 1)
+  // Nothing is chosen: the field asks for a place, and Send waits for one (plan 5.2 D5, D10).
+  const send = kit.getByTestId('photo-comments-panel-composer-send')
+  step('with nothing chosen, New asks for a place on the image', await until(async () => (await kit.getByTestId('photo-comment-place').count()) === 1))
+  step('the field says to click a place', await until(async () => (await input.getAttribute('placeholder')) === 'Click to place a comment'), String(await input.getAttribute('placeholder')))
   await input.fill('A commenter\'s question')
-  await kit.getByTestId('photo-comments-panel-composer-send').click()
+  step('Send waits until a place is pressed', await until(async () => await send.isDisabled()))
+  const place = { x: Math.round(width / 4), y: Math.round((height * 2) / 3) }
+  const spot = await screen(place.x, place.y)
+  await page.mouse.click(spot.x, spot.y)
+  step('pressing a place lets Send send', await until(async () => !(await send.isDisabled())))
+  await send.click()
   step('the commenter\'s thread is written', await until(async () => (await threads()).some((item) => item.comments[0]?.body === 'A commenter\'s question')))
   const theirs = (await threads()).find((item) => item.comments[0]?.body === 'A commenter\'s question')
-  step('on the image, written as the commenter', theirs && JSON.stringify(theirs.anchor.ids) === '["image"]' && theirs.comments[0].author === 'dev-commenter', JSON.stringify(theirs))
+  step('at the place pressed on the image, written as the commenter', theirs && JSON.stringify(theirs.anchor.ids) === '["image"]' && near(theirs.anchor.point.x, place.x, 2) && near(theirs.anchor.point.y, place.y, 2) && theirs.comments[0].author === 'dev-commenter', JSON.stringify(theirs))
   step('its pin shows', await until(async () => (await pinAt(theirs.id)) !== null))
   step('the image itself stays as it was', JSON.stringify((await inspect()).layers) === before)
 } catch (error) {

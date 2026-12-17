@@ -605,7 +605,7 @@ try {
   })
 
   let pointed = null
-  await step('10-nothing', ['H2', 'H4', 'H5'], 'With nothing selected, New Comment, Escape; again, then press a place on the image and send', async () => {
+  await step('10-nothing', ['H2', 'H4', 'H5'], 'With nothing selected, New Comment: the field waits for a place; Escape; again, then press a place on the image and send', async () => {
     await showPanel(false)
     await pick('v', 'Move')
     await selectNothing()
@@ -613,6 +613,18 @@ try {
     const before = (await threads()).length
     await panelNew()
     const armed = await until(async () => visible(placeMode), 20)
+    // The field opens at once and says to click a place; Send waits for one (plan 5.2 D5).
+    const sendButton = kit.getByTestId('photo-comments-panel-composer-send')
+    if (armed) {
+      check(await until(async () => visible(composer), 20), 'New Comment with nothing selected opens no field')
+      check(await until(async () => (await composer.getAttribute('placeholder')) === 'Click to place a comment', 20), `the field does not say to click a place: ${await composer.getAttribute('placeholder')}`)
+      await composer.click()
+      await page.keyboard.type('Too early.')
+      check(await until(async () => sendButton.isDisabled(), 20), 'Send works before a place is pressed')
+      await page.keyboard.press(`${mod}+Enter`)
+      await page.waitForTimeout(300)
+      check((await threads()).length === before, 'Mod+Enter sent a comment before a place was pressed')
+    }
     await snap('place')
     if (!armed) {
       if (await visible(composer)) {

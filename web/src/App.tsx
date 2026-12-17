@@ -93,7 +93,7 @@ import { usePhotoExportOptions } from './io/exportOptions'
 import { PhotoFrame } from './menus/shortcuts'
 import { withoutEllipsis } from './dialogs/routes'
 import { CanvasMenu } from './canvasMenu/CanvasMenu'
-import { PATH_TOOLS, SELECTION_TOOLS, canvasMenuRows, type CanvasMenuContext, type CanvasMenuRow } from './canvasMenu/rows'
+import { PATH_TOOLS, canvasMenuRows, type CanvasMenuContext, type CanvasMenuRow } from './canvasMenu/rows'
 import { Rulers } from './guides/Rulers'
 import { useDocGuides, useViewSettings, withGuides, type GuideControl } from './guides/useGuides'
 import { NO_GUIDES, SNAP_DISTANCE, snapMove, snapPoint, snapSource, type Box, type SnapLine, type Snapper } from './guides/snap'
@@ -178,22 +178,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const noteThread = useRef<{ x: number; y: number; color: string } | null>(null)
   const photoRun = useRef(photoSession)
   photoRun.current = photoSession
-  // The place a New Comment with nothing selected asks for (see `selectionAnchor` below), and the
-  // fallback for a comment sent before a place was pressed.
-  const placeAsked = useRef<{ request: PlaceRequest; drop: () => void } | null>(null)
-  const sentUnplaced = useRef<() => Record<string, unknown> | null>(() => null)
   // Whether the person has selected layers since the image opened (see `layerChoice` below).
   const layerChosen = useRef(false)
   const runSession = useCallback((...args: Parameters<typeof photoSession.run>) => {
     commandSequence.current += 1
     if (args[0] === 'layer.select') layerChosen.current = true
-    // A comment sent before its place was pressed: at the middle of the view, as the shared
-    // smoke test of the comments panel sends one (`web/tests/comments.mjs`, a commenter's thread).
-    if (args[0] === 'comment.add' && args[1] && !args[1].anchor && placeAsked.current) {
-      const anchor = sentUnplaced.current()
-      placeAsked.current.drop()
-      if (anchor) args[1] = { ...args[1], anchor }
-    }
     const note = noteThread.current
     const at = (args[1]?.anchor as { point?: { x?: number; y?: number } } | undefined)?.point
     if (args[0] === 'comment.add' && note && at?.x === note.x && at?.y === note.y) {
@@ -491,18 +480,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         new Promise<CommentAnchor | null>((resolve) => {
           const request: PlaceRequest = {
             hint: t('comment.place'),
+            field: t('comment.placeField'),
             answer: (point) => {
-              placeAsked.current = null
               setPlaceRequest((now) => (now === request ? null : now))
               resolve(point ? pointAnchor(point) : null)
-            },
-          }
-          placeAsked.current = {
-            request,
-            drop: () => {
-              placeAsked.current = null
-              setPlaceRequest((now) => (now === request ? null : now))
-              resolve(null)
             },
           }
           setPlaceRequest(request)
@@ -558,17 +539,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const [start, end] = words.range
     const quote = [...words.text].slice(start, end).join('').trim()
     return quote ? { layer, quote: quote.slice(0, 500) } : null
-  }
-  // A comment sent before its place was pressed: the middle of what the canvas shows of the image.
-  sentUnplaced.current = () => {
-    const image = stateNow.current
-    const shown = view.get()
-    if (!image) return null
-    const clamp = (value: number, size: number) => Math.round(Math.min(Math.max(value, 0), Math.max(size - 1, 0)))
-    const point = shown
-      ? { x: clamp(shown.x + shown.width / shown.zoom / 2, image.width), y: clamp(shown.y + shown.height / shown.zoom / 2, image.height) }
-      : { x: clamp(image.width / 2, image.width), y: clamp(image.height / 2, image.height) }
-    return { ids: ['image'], point, label: t('comment.point', { x: String(point.x), y: String(point.y) }) }
   }
   optionsNow.current = options
   const activeLayer = state?.layers.find((layer) => layer.id === state.activeLayer)
@@ -1646,12 +1616,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         cropping: cropNow.current != null && !cropNow.current.initial,
         sampleSize: optionsFor(optionsState, 'Eyedropper').sampleSize,
       }
-      // New Comment, last, for a person who may comment: at the point the menu opened at. Not in
-      // the menus that are a picker of their own: the layers under the pointer (Cmd held), the
-      // Eyedropper's sample sizes, and a selection tool's ways to get a selection back while there
-      // is none (`web/tests/context-menu.mjs` fixes those two menus row for row).
-      const picker = meta || tool === 'Eyedropper' || (SELECTION_TOOLS.has(tool) && !context.hasSelection)
-      const rows = canComment && !picker ? [...canvasMenuRows(context), { kind: 'separator' as const }, { kind: 'item' as const, label: t('comment.new'), action: { own: 'comment' as const } }] : canvasMenuRows(context)
+      // New Comment, last, for a person who may comment: at the point the menu opened at, in every
+      // tool's menu (plan 5.2 D10). Not in the list of the layers under the pointer (Cmd held),
+      // which is a picker of its own.
+      const rows = canComment && !meta ? [...canvasMenuRows(context), { kind: 'separator' as const }, { kind: 'item' as const, label: t('comment.new'), action: { own: 'comment' as const } }] : canvasMenuRows(context)
       if (serial !== menuSerial.current || !rows.length) return
       setCanvasMenu({ at, rows, point })
     })()

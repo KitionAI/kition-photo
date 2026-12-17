@@ -8,8 +8,11 @@ import { createContext, useContext } from 'react'
  */
 export type CommentTarget = { kind: 'point'; x: number; y: number } | { kind: 'layer'; layer: number } | { kind: 'words'; layer: number; quote: string }
 
-/** New Comment asking for a place: answered with the image point pressed, or null (Escape, or the field closed). */
-export type PlaceRequest = { hint: string; answer: (point: { x: number; y: number } | null) => void }
+/**
+ * New Comment asking for a place: answered with the image point pressed, or null (Escape, or the
+ * field closed). `hint` is shown over the image, `field` in the comment field, whose Send waits.
+ */
+export type PlaceRequest = { hint: string; field: string; answer: (point: { x: number; y: number } | null) => void }
 
 export type PhotoComments = {
   /** The person may comment: the menus have New Comment. */

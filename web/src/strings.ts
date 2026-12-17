@@ -745,6 +745,7 @@ const enUS: Catalog = {
   // New Comment in the canvas's and the Layers rows' menus, and the hint while it asks for a place.
   "comment.new": "New Comment",
   "comment.place": "Click the image where the comment goes · Esc to cancel",
+  "comment.placeField": "Click to place a comment",
   "swapColors": "Swap colors (X)",
   "defaultColors": "Default colors (D)",
   "close": "Close",
@@ -874,6 +875,7 @@ const zhCN: Catalog = {
   "comment.area": "选区 {width} × {height}",
   "comment.new": "新建批注",
   "comment.place": "在图像上点击放置批注 · Esc 取消",
+  "comment.placeField": "点一下放置批注",
   "swapColors": "互换颜色 (X)",
   "defaultColors": "默认颜色 (D)",
   "close": "关闭",

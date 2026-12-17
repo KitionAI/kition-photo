@@ -23,9 +23,12 @@ export function anchorArea(anchor: unknown): { x: number; y: number; width: numb
   return [x, y, width, height].every((n) => typeof n === 'number' && Number.isFinite(n)) ? { x: x as number, y: y as number, width: width as number, height: height as number } : null
 }
 
+/** The new thread's field and its Send in the comments panel. */
+const INPUT = '[data-testid$="-comments-panel-new-thread"] [data-testid$="-comments-panel-composer-input"]'
+const SEND = '[data-testid$="-comments-panel-new-thread"] [data-testid$="-comments-panel-composer-send"]'
+
 /** The field of the panel's new thread, which takes the keyboard once its place is chosen. */
-const focusComposer = () =>
-  window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-testid$="-comments-panel-composer-input"]')?.focus({ preventScroll: true }), 0)
+const focusComposer = () => window.setTimeout(() => document.querySelector<HTMLTextAreaElement>(INPUT)?.focus({ preventScroll: true }), 0)
 
 type Props = {
   views: Live<KitCanvasView | null>
@@ -52,8 +55,9 @@ type Props = {
  *   over what it is about, and selects it in the panel; closing it lets go of the selection.
  * - While a new comment is written its place stays marked: its layers or its area outlined, or a
  *   pending mark at its point.
- * - New Comment with nothing selected asks for a place: a press on the image answers it, Escape
- *   cancels it (and the new comment with it); the pointer is a crosshair and a hint says so.
+ * - New Comment with nothing selected opens its field and asks for a place: the field says "Click
+ *   to place a comment" and its Send waits until a press on the image answers it; Escape cancels
+ *   it (and the new comment with it); the pointer is a crosshair and a hint says so.
  * - When the comment field closes, the keyboard goes back to the image.
  */
 export function CommentPins({ views, start, place, areas, onFieldClosed }: Props) {
@@ -96,6 +100,41 @@ export function CommentPins({ views, start, place, areas, onFieldClosed }: Props
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
   }, [place, cancelNew])
+  // While a place is asked for, the new comment's field says so and its Send waits (and Mod+Enter
+  // sends nothing): a thread never goes to a place the person did not point at (plan 5.2 D5, D10).
+  // The installed panel takes no `disabled` for Send, so the field is held here, in the page.
+  const placeField = place?.field ?? null
+  useEffect(() => {
+    if (placeField === null) return undefined
+    let held: { send: HTMLButtonElement; input: HTMLTextAreaElement; placeholder: string } | null = null
+    const hold = () => {
+      const send = document.querySelector<HTMLButtonElement>(SEND)
+      const input = document.querySelector<HTMLTextAreaElement>(INPUT)
+      if (!send || !input) return
+      if (!held || held.send !== send || held.input !== input) held = { send, input, placeholder: input.placeholder }
+      if (!send.disabled) send.disabled = true
+      if (input.placeholder !== placeField) input.placeholder = placeField
+    }
+    hold()
+    const observer = new MutationObserver(hold)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'placeholder'] })
+    const keys = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return
+      if (!(event.target instanceof Element) || !event.target.matches(INPUT)) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    window.addEventListener('keydown', keys, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('keydown', keys, true)
+      // The field as the panel draws it again: its own placeholder, Send as its text allows.
+      if (held?.input.isConnected) {
+        held.input.placeholder = held.placeholder
+        held.send.disabled = !held.input.value.trim()
+      }
+    }
+  }, [placeField])
   // The resolved thread the person selected (in the panel or by a pin), whose pin shows while it
   // stays selected and resolved.
   const selected = comments?.selected ?? null

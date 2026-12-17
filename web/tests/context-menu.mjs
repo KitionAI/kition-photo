@@ -62,7 +62,8 @@ try {
   await choose('RectMarquee')
   await menuAt(100, 100)
   const without = await menuLabels()
-  step('a marquee without a selection offers Select All, Reselect, Color Range…, Load Selection…', JSON.stringify(without) === JSON.stringify(['Select All', 'Reselect', 'Color Range…', 'Load Selection…']), without.join(' | '))
+  // New Comment, last, comments on the point pressed (plan 5.2 D10).
+  step('a marquee without a selection offers Select All, Reselect, Color Range…, Load Selection…, New Comment', JSON.stringify(without) === JSON.stringify(['Select All', 'Reselect', 'Color Range…', 'Load Selection…', 'New Comment']), without.join(' | '))
   await kit.getByTestId('photo-canvas-menu-edit-selectAll').click()
   await until(async () => (await details()).hasSelection, 30)
   const doc = await details()
@@ -114,7 +115,8 @@ try {
   await choose('Eyedropper')
   await menuAt(...centre)
   const sizes = await menuLabels()
-  step('the Eyedropper offers its seven sample sizes', sizes.length === 7 && sizes[0] === 'Point Sample', sizes.join(' | '))
+  // Then New Comment, which comments on the point pressed (plan 5.2 D10).
+  step('the Eyedropper offers its seven sample sizes, then New Comment', sizes.length === 8 && sizes[0] === 'Point Sample' && sizes[7] === 'New Comment', sizes.join(' | '))
   await kit.getByTestId('photo-canvas-menu-sampleSize-11').click()
   await until(async () => (await kit.getByTestId('photo-option-sampleSize').inputValue()) === '11', 30)
   step('choosing 11 by 11 Average sets the options bar’s Sample Size', (await kit.getByTestId('photo-option-sampleSize').inputValue()) === '11')
