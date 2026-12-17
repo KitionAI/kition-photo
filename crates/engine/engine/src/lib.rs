@@ -89,6 +89,7 @@ pub mod retouch_cmds;
 pub mod sample_cmds;
 pub mod select_extra_cmds;
 pub mod selection_cmds;
+mod settings;
 pub mod slice_cmds;
 pub mod smartselect_cmds;
 pub mod snap;

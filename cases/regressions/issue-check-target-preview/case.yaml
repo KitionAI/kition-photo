@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-check-target-preview
+feature: photo.agent.preview
+intent: >-
+  A diagnostic's target, given to file.render as photo_check answers it ({path: "layer:<n>"}),
+  draws the layer it names, the same picture as that layer's id; a path that names no layer of the
+  image is refused, naming target.path. Before, file.render did not declare path, so a preview of a
+  check's target was refused.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: check-target preview survey (vocab-clear-1215, design-preview report)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: render, filter: a_checks_target_draws_what_it_names }
+  - cargo-test: { package: kition-photo-kit, test: render, filter: the_render_command_declares_a_checks_target }
+  - cargo-test: { package: kition-photo-kit, test: render, filter: a_path_that_names_no_layer_is_refused_by_name }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

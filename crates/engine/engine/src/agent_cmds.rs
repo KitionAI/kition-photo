@@ -1520,7 +1520,16 @@ fn filter_apply(s: &mut Session, p: &Value) -> Result<Value> {
     let editor = filter_command(kind).ok_or_else(|| {
         bad(CMD, format!("`filter.kind` is {:?}: one of the kinds `filter.apply` lists", value.get("kind").unwrap_or(&Value::Null)))
     })?;
+    // The settings are the filter command's: a member it does not take (`radus`) or a value in
+    // another form (`"radius": "40"`) is refused here, by its path in the call, before anything
+    // runs, not left to the filter's default.
     let mut settings = value.as_object().cloned().unwrap_or_default();
+    let notation = crate::commands::find(editor).map_or("{}", |spec| spec.params);
+    crate::settings::refuse_nested(CMD, "filter", editor, notation, &settings, &["kind"], true)?;
+    crate::filters_ext::check_lists(editor, &Value::Object(settings.clone())).map_err(|error| match error {
+        EngineError::BadParams { msg, .. } => bad(CMD, msg.replacen('`', "`filter.", 1)),
+        other => other,
+    })?;
     settings.remove("kind");
     step(s, CMD, |s, step| {
         aim(s, &[id], selection)?;
@@ -1741,5 +1750,28 @@ mod tests {
             .unwrap();
         assert!(s.execute("filter.apply", json!({"id": id, "filter": {"kind": "gaussianBlur", "radius": 2}})).is_ok());
         assert!(s.execute("filter.apply", json!({"id": id, "filter": {"kind": "nope"}})).is_err());
+    }
+
+    /// A filter's setting misspelt or in another form is refused by its path in the call, before
+    /// anything changes, not run with the filter's default (a blur of radius 1).
+    #[test]
+    fn a_filter_setting_it_cannot_read_is_refused_by_its_path() {
+        let mut s = session();
+        let px = s.execute("layer.add", json!({"kind": "raster"})).unwrap();
+        let id = px["id"].as_str().unwrap().to_owned();
+        s.execute("edit.fill", json!({"layer": parse(&json!(id)).unwrap().0, "contents": "black"})).unwrap();
+        let revision = s.active().unwrap().revision;
+        for (filter, named) in [
+            (json!({"kind": "gaussianBlur", "radius": "40"}), "`filter.radius`"),
+            (json!({"kind": "gaussianBlur", "radus": 40}), "`filter.radus`"),
+            (json!({"kind": "gaussianBlur", "layer": 1}), "`filter.layer`"),
+            (json!({"kind": "fieldBlur", "pins": [[0.5, 0.5, 60]]}), "`filter.pins.0`"),
+            (json!({"kind": "fieldBlur", "pins": [{"cx": 0.5}]}), "`filter.pins.0.cx`"),
+        ] {
+            let error = s.execute("filter.apply", json!({"id": id, "filter": filter})).expect_err(&filter.to_string()).to_string();
+            assert!(error.contains(named), "{filter}: {error}");
+            assert_eq!(s.active().unwrap().revision, revision, "{filter} changed nothing");
+        }
+        s.execute("filter.apply", json!({"id": id, "filter": {"kind": "fieldBlur", "pins": [{"x": 0.5, "y": 0.5, "blur": 4}]}})).unwrap();
     }
 }

@@ -234,9 +234,12 @@ mod tests {
         let (mut s, _) = disc(8);
         let before = s.active().unwrap().revision;
         assert!(s.execute(CMD, json!({"layer": 999_999})).is_err());
-        // Wrong types fall back to the defaults (the active layer, layer-only sampling, refined).
-        assert!(s.execute(CMD, json!({"layer": "x", "sampleAllLayers": 3, "refine": "no"})).is_ok());
-        assert!(s.active().unwrap().revision > before);
+        // Wrong types are refused by name, and nothing changes (they used to fall back to the defaults).
+        for (params, named) in [(json!({"sampleAllLayers": 3}), "`sampleAllLayers`"), (json!({"refine": "no"}), "`refine`")] {
+            let error = s.execute(CMD, params.clone()).expect_err(&params.to_string()).to_string();
+            assert!(error.contains(named), "{params}: {error}");
+        }
+        assert_eq!(s.active().unwrap().revision, before);
     }
 
     #[test]

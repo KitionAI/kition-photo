@@ -47,7 +47,42 @@ fn undefined(p: &Value, d: &str) -> UndefinedAreas {
         _ => UndefinedAreas::Wrap,
     }
 }
-/// A JSON array param deserialized into `T`s (invalid entries are skipped).
+/// Refuses a list setting of filter `id` (`pins`, `lights`, `paths`, `points`) that is not a list,
+/// or has an entry the filter cannot read: an entry in another form (a pin written `[x, y, blur]`
+/// where it is `{x, y, blur}`), or an object entry with a member the entry does not have
+/// (`{"cx": 0.5}`), named by its place in the call. Run before [`params_for`], which reads them.
+pub(crate) fn check_lists(id: &str, p: &Value) -> Result<()> {
+    match id {
+        "filter.distort.shear" => entries::<[f32; 2]>(id, p, "points"),
+        "filter.render.lightingEffects" => entries::<Light>(id, p, "lights"),
+        "filter.blurGallery.irisBlur" => entries::<IrisPin>(id, p, "pins"),
+        "filter.blurGallery.fieldBlur" => entries::<FieldPin>(id, p, "pins"),
+        "filter.blurGallery.spinBlur" => entries::<SpinPin>(id, p, "pins"),
+        "filter.blurGallery.pathBlur" => entries::<BlurPath>(id, p, "paths"),
+        _ => Ok(()),
+    }
+}
+
+/// [`check_lists`] of one list setting, whose entries are `T`s.
+fn entries<T: serde::Serialize + serde::de::DeserializeOwned>(cmd: &str, p: &Value, key: &str) -> Result<()> {
+    let Some(value) = p.get(key).filter(|v| !v.is_null()) else { return Ok(()) };
+    let bad = |msg: String| EngineError::BadParams { cmd: cmd.into(), msg };
+    let items = value.as_array().ok_or_else(|| bad(format!("`{key}` is {value}: a list of entries")))?;
+    for (index, item) in items.iter().enumerate() {
+        let read: T = serde_json::from_value(item.clone()).map_err(|e| bad(format!("`{key}.{index}` is {item}: {e}")))?;
+        let Ok(Value::Object(form)) = serde_json::to_value(&read) else { continue };
+        let members = form.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
+        let Value::Object(given) = item else {
+            return Err(bad(format!("`{key}.{index}` is {item}: an entry is an object {{{members}}}")));
+        };
+        if let Some(extra) = given.keys().find(|member| !form.contains_key(*member)) {
+            return Err(bad(format!("`{key}.{index}.{extra}` is not a member of an entry of `{key}`: its members are {members}")));
+        }
+    }
+    Ok(())
+}
+
+/// A JSON array param deserialized into `T`s ([`check_lists`] refused one with an entry it cannot read).
 fn list<T: serde::de::DeserializeOwned>(p: &Value, k: &str) -> Option<Vec<T>> {
     let a = p.get(k)?.as_array()?;
     let v: Vec<T> = a.iter().filter_map(|e| serde_json::from_value(e.clone()).ok()).collect();

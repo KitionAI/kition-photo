@@ -1,6 +1,6 @@
 format: 1
 kit: photo
-updated: "2026-12-14"
+updated: "2026-12-16"
 gate_budget_s: 600
 protected: []
 features:
@@ -87,7 +87,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [photo.agent.recover/off-canvas, regressions/issue-10, regressions/issue-enum-fields-as-strings, regressions/issue-refused-batch-kept, regressions/issue-unknown-params, regressions/issue-unreadable-param-notes]
+    cases: [photo.agent.recover/off-canvas, regressions/issue-10, regressions/issue-enum-fields-as-strings, regressions/issue-refused-batch-kept, regressions/issue-unknown-params, regressions/issue-unreadable-param-notes, regressions/issue-setting-in-another-form]
     since: "2026-11-17"
   - id: photo.agent.draft
     title: An agent works in a draft over a conversation
@@ -120,7 +120,7 @@ features:
     status: has
     commands: [file.render, image.measure]
     paths: [bindings/wasm/src/render.rs]
-    cases: [photo.agent.preview/explicit-view]
+    cases: [photo.agent.preview/explicit-view, regressions/issue-check-target-preview]
     since: "2026-11-17"
   - id: photo.agent.premises
     title: "Guard premises for properties, pixel/filter inputs, the layer a command acts on, selected layers, the canvas, mode and stored members, stored presets, channels, linked moves, names, stack indices and points"

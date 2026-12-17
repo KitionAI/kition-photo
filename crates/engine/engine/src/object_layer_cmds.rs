@@ -884,12 +884,18 @@ fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(CMD, "this editable filter isn't implemented in Kition Photo: it is kept as is (it can be hidden, moved or deleted)"));
         }
         let mut merged = f.params.clone();
+        // A setting in another form than the filter command takes it is refused, as the filter
+        // command refuses it, named by its path in the call (`params.radius`).
+        if let (Value::Object(given), Some(spec)) = (&new, crate::commands::find(&f.command)) {
+            crate::settings::refuse_nested(CMD, "params", &f.command, spec.params, given, &[], false)?;
+        }
         match (&mut merged, new) {
             (Value::Object(old), Value::Object(n)) => old.extend(n),
             (slot, n) => *slot = n,
         }
         // A word parameter outside the filter's words is refused, as the filter command refuses it.
         crate::filters::check_words(&f.command, &merged)?;
+        crate::filters_ext::check_lists(&f.command, &merged)?;
         f.params = merged;
         Ok(())
     })

@@ -82,16 +82,24 @@ fn holds_colour(key: &str) -> bool {
         || (!key.is_empty() && key.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Refuses a call whose parameters write a colour as a `"#rrggbb"` string where a colour goes, or
-/// as an `[r, g, b]` array under a colour's name, anywhere in them: every colour parameter takes only the
+/// Commands whose `color` member is no colour but a map to a colour's name (Edit › Menus: each
+/// command's row colour, `{"edit.fill": "red"}`).
+const NAMES_COLOURS: &[&str] = &["edit.menus"];
+
+/// Refuses a call whose parameters write a colour as a `"#rrggbb"` string where a colour goes, as
+/// an `[r, g, b]` array under a colour's name, or as an object under a colour's name that is no
+/// colour, anywhere in them: every colour parameter takes only the
 /// `kdm.Color` object. The error names the parameter's path, what it got and how to write it.
-/// Preferences (`prefs.*`) take their colours the same way.
+/// Preferences (`prefs.*`) take their colours the same way, except [`NAMES_COLOURS`].
 pub(crate) fn refuse_old_spellings(cmd: &str, params: &Value) -> Result<()> {
     fn walk(cmd: &str, path: &str, key: &str, v: &Value) -> Result<()> {
         match v {
             Value::String(s) if is_hex(s) && holds_colour(key) => Err(refuse(cmd, path, v)),
             Value::Array(a) if colour_key(key) && (3..=4).contains(&a.len()) && a.iter().all(Value::is_number) => Err(refuse(cmd, path, v)),
             Value::Array(a) => a.iter().enumerate().try_for_each(|(i, item)| walk(cmd, &format!("{path}.{i}"), key, item)),
+            // An object under a colour's name is a colour: one that is not (`{"red": 1}`) is
+            // refused, not read as the default colour.
+            Value::Object(_) if colour_key(key) && !NAMES_COLOURS.contains(&cmd) => parse(cmd, path, v).map(|_| ()),
             Value::Object(m) => {
                 m.iter().try_for_each(|(k, item)| walk(cmd, &if path.is_empty() { k.clone() } else { format!("{path}.{k}") }, k, item))
             }

@@ -138,3 +138,49 @@ fn measurements_say_bounds_counts_mean_and_overlap() {
     let composite = doc.execute("image.measure", json!({ "region": [0, 0, 10, 10] })).unwrap();
     assert_eq!((composite["pixels"].clone(), composite["mean"].clone()), (json!(100), json!([255.0, 255.0, 255.0, 255.0])));
 }
+
+/// Every `photo_check` fixture with a known problem: each target the check reports, given to
+/// `file.render` as the check gives it, draws the layer it names, as that layer's own id does.
+#[test]
+fn a_checks_target_draws_what_it_names() {
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let catalogue: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(root.join("agent/checks.json")).unwrap()).unwrap();
+    let mut drawn = 0;
+    for entry in &catalogue {
+        let fixture = entry["fixture"].as_str().unwrap();
+        let bytes = std::fs::read(root.join("conformance").join(fixture)).unwrap();
+        let mut doc = PhotoDocument::open(fixture, &bytes).unwrap();
+        for diagnostic in doc.check() {
+            let target = serde_json::to_value(&diagnostic.target).unwrap();
+            let answer =
+                doc.execute("file.render", json!({ "target": target, "maxSize": 64 })).unwrap_or_else(|error| panic!("{fixture} {target}: {error}"));
+            if let Some(path) = target.get("path").and_then(Value::as_str) {
+                let layer: u64 = path.strip_prefix("layer:").unwrap().parse().unwrap();
+                assert_eq!(answer["drawn"], json!({ "layers": [layer] }), "{fixture} {target}");
+                let by_id = doc.execute("file.render", json!({ "target": { "layer": layer }, "maxSize": 64 })).unwrap();
+                assert_eq!(answer["png"], by_id["png"], "{fixture} {target}: the same picture as the layer's id draws");
+                drawn += 1;
+            }
+        }
+    }
+    assert!(drawn > 0, "the fixtures report targets that name layers");
+}
+
+#[test]
+fn the_render_command_declares_a_checks_target() {
+    let (doc, ..) = image();
+    let commands = doc.commands();
+    let render = commands.iter().find(|command| command.id == "file.render").unwrap();
+    let schema = render.schema.as_ref().unwrap();
+    assert_eq!(schema["target"]["properties"]["path"]["type"], "string", "{schema}");
+}
+
+#[test]
+fn a_path_that_names_no_layer_is_refused_by_name() {
+    let (mut doc, ..) = image();
+    for bad in [json!("layer:999"), json!("style:1"), json!(3), json!("A")] {
+        let error = doc.execute("file.render", json!({ "target": { "path": bad } })).unwrap_err();
+        assert_eq!(parse_failure(&error).map(|(_, reason)| reason), Some(CommandFailure::InvalidParams), "{bad}: {error}");
+        assert!(error.contains("`target.path`"), "{bad}: {error}");
+    }
+}

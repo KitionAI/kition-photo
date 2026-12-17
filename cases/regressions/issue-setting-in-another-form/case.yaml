@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-setting-in-another-form
+feature: photo.agent.recover
+intent: >-
+  A setting written in another form than the command takes it is refused before anything changes,
+  naming its path, what was given and the form to write, for every caller: a filter.apply setting
+  misspelt or given as a string (before, the blur ran with radius 1), a filter setting of the wrong
+  type, a pin or light written as a list or with a member it does not have, a colour object that
+  is no colour (before, the foreground colour was used). A thread's anchor as comment.list reads it
+  goes back to comment.move as it is.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: silent-parameter audit (vocab-clear-1215, audit-silent-params report, photo findings)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: "agent_cmds::tests::a_filter_setting_it_cannot_read_is_refused_by_its_path" }
+  - cargo-test: { package: kition-photo-engine, filter: "filters::tests::a_setting_in_another_form_is_refused_not_defaulted" }
+  - cargo-test: { package: kition-photo-engine, filter: "settings::tests" }
+  - cargo-test: { package: kition-photo-kit, test: comments, filter: a_listed_anchor_goes_back_to_comment_move_as_it_is }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

@@ -2,10 +2,11 @@
 //! of the image, never the editor's, and `image.measure` answers what can be told exactly beside
 //! the pixels.
 //!
-//! **`file.render`** (kit.json `agent.render`): `{target?: {layer?, layers?, objectId?, region?},
-//! scale?, maxSize?, background?}`. Without a target it draws the composite of the whole canvas as
-//! the file shows it. With layers (`layer`, `layers`, or `objectId`, a layer's id in the one id
-//! space) it draws only those layers, with what they hold, as they look in the image (their
+//! **`file.render`** (kit.json `agent.render`): `{target?: {layer?, layers?, objectId?, path?,
+//! region?}, scale?, maxSize?, background?}`. Without a target it draws the composite of the whole
+//! canvas as the file shows it. With layers (`layer`, `layers`, `objectId`, a layer's id in the one
+//! id space, or `path`, a `photo_check` diagnostic's target as the check gives it, `"layer:<n>"`) it
+//! draws only those layers, with what they hold, as they look in the image (their
 //! opacity, blending, masks and effects, over the layers' own transparency), each shown even when
 //! hidden; framed to `region` (`[x, y, width, height]` in image pixels) when given, else to the
 //! layers' non-transparent bounds, else the canvas. `scale` (image pixels to output pixels, up to
@@ -50,7 +51,7 @@ pub fn commands(enabled: bool) -> Vec<KitCommand> {
         title: "Render View".to_owned(),
         description: "Draws an explicit view of the image as a PNG, without the editor's state: the composite, or only the given layers, framed to a region; answers how its pixels map to image coordinates and what it drew. Changes nothing.".to_owned(),
         menu: None,
-        params: Some(r##"{"target":{"layer":id|"#n"?,"layers":[id,…]?,"objectId":id?,"region":[x,y,w,h]?}?,"scale":0..2=1,"maxSize":1..4096=1024,"background":"transparent|white"|object="transparent" (a colour object such as {"rgb": "#RRGGBB"})} → {png, width, height, scale, region, mapping, drawn}"##.to_owned()),
+        params: Some(r##"{"target":{"layer":id|"#n"?,"layers":[id,…]?,"objectId":id?,"path":"layer:<n>"?,"region":[x,y,w,h]?}?,"scale":0..2=1,"maxSize":1..4096=1024,"background":"transparent|white"|object="transparent" (a colour object such as {"rgb": "#RRGGBB"})} → {png, width, height, scale, region, mapping, drawn}"##.to_owned()),
         mutates: false,
         enabled,
         ..Default::default()
@@ -62,11 +63,12 @@ pub fn commands(enabled: bool) -> Vec<KitCommand> {
             json!({
                 "type": "object",
                 "additionalProperties": false,
-                "description": "The view: `layer` (an id, or \"#n\", the n-th of the top level from the top), `layers` (ids), or `objectId` (a layer id) to draw only those layers; `region` [x, y, width, height] in image pixels to frame it.",
+                "description": "The view: `layer` (an id, or \"#n\", the n-th of the top level from the top), `layers` (ids), `objectId` (a layer id), or `path` (a photo_check diagnostic's `target` as it is) to draw only those layers; `region` [x, y, width, height] in image pixels to frame it.",
                 "properties": {
                     "layer": { "oneOf": [{ "type": "integer" }, { "type": "string" }], "description": "One layer, by id or \"#n\"." },
                     "layers": { "type": "array", "items": { "type": "integer" }, "description": "Layers, by id." },
                     "objectId": { "oneOf": [{ "type": "integer" }, { "type": "string" }], "description": "A layer's id." },
+                    "path": { "type": "string", "description": "A layer, `layer:<n>`, as a photo_check diagnostic's `target.path` gives it." },
                     "region": { "type": "array", "items": { "type": "number" }, "description": "[x, y, width, height] in image pixels." },
                 },
             }),
@@ -124,6 +126,16 @@ fn rect_of(value: &Value, what: &str) -> Result<Rect, String> {
 /// A layer a view or a measurement names: an id, or `"#n"`.
 fn layer_named(doc: &Document, value: &Value, what: &str) -> Result<LayerId, String> {
     crate::place::layer_value(doc, value).map_err(|error| format!("`{what}`: {error}"))
+}
+
+/// The layer a check's `target.path` names (`"layer:<n>"`, [`kition_photo_engine::check`]): one the
+/// image has, else an error naming `target.path`.
+fn path_layer(doc: &Document, value: &Value) -> Result<LayerId, String> {
+    let id = value
+        .as_str()
+        .and_then(|_| kition_photo_engine::agent_cmds::parse(value))
+        .ok_or_else(|| invalid(format!("`target.path` is {value}: a layer as a photo_check diagnostic's target names it, \"layer:<n>\"")))?;
+    doc.layer(id).map(|_| id).ok_or_else(|| invalid(format!("`target.path` is {value}: the image has no layer {}", id.0)))
 }
 
 /// `doc` drawing only `shown` (and what they hold), each shown even when hidden, and the groups
@@ -212,10 +224,11 @@ impl PhotoDocument {
         let doc = &st.doc;
         let target = params.get("target").filter(|target| !target.is_null());
         if let Some(target) = target {
-            let fields =
-                target.as_object().ok_or_else(|| invalid(format!("`target` is {target}: an object of `layer`, `layers`, `objectId`, `region`")))?;
-            if let Some(key) = fields.keys().find(|key| !matches!(key.as_str(), "layer" | "layers" | "objectId" | "region")) {
-                return Err(invalid(format!("`target` has `{key}`: a view takes `layer`, `layers`, `objectId` and `region`")));
+            let fields = target
+                .as_object()
+                .ok_or_else(|| invalid(format!("`target` is {target}: an object of `layer`, `layers`, `objectId`, `path`, `region`")))?;
+            if let Some(key) = fields.keys().find(|key| !matches!(key.as_str(), "layer" | "layers" | "objectId" | "path" | "region")) {
+                return Err(invalid(format!("`target` has `{key}`: a view takes `layer`, `layers`, `objectId`, `path` and `region`")));
             }
         }
         let field = |key: &str| target.and_then(|target| target.get(key)).filter(|value| !value.is_null());
@@ -224,6 +237,10 @@ impl PhotoDocument {
             if let Some(value) = field(key) {
                 shown.insert(layer_named(doc, value, key)?);
             }
+        }
+        // A check's target names a layer by its path, as the check gives it: the same layer as its id.
+        if let Some(path) = field("path") {
+            shown.insert(path_layer(doc, path)?);
         }
         if let Some(list) = field("layers") {
             for value in list.as_array().ok_or_else(|| invalid(format!("`layers` is {list}: a list of layer ids")))? {

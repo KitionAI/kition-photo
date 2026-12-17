@@ -1015,7 +1015,7 @@ mod tests {
     fn get_refuses_a_missing_layer_gracefully() {
         let mut s = session();
         assert!(s.execute("layer.layerStyle.get", json!({"layer": 999})).is_err());
-        assert!(s.execute("layer.layerStyle.get", json!({"layer": "nonsense"})).is_ok());
+        assert!(s.execute("layer.layerStyle.get", json!({"layer": "nonsense"})).unwrap_err().to_string().contains("`layer`"));
         let empty = s.execute("layer.layerStyle.get", json!({})).unwrap();
         assert_eq!(empty["items"], json!([]));
     }

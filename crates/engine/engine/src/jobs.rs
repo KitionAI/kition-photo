@@ -616,6 +616,8 @@ impl Session {
         if !params.is_object() {
             return Err(EngineError::BadParams { cmd: id.to_string(), msg: "params must be a JSON object".into() });
         }
+        crate::color_arg::refuse_old_spellings(id, params)?;
+        crate::settings::refuse_unreadable(id, spec.params, params)?;
         if let Some(gate) = self.authorize {
             gate(id, params)?;
         }
@@ -650,6 +652,9 @@ impl Session {
         }
         // A colour is a `kdm.Color` object in every parameter; the old spellings are refused.
         crate::color_arg::refuse_old_spellings(id, &params)?;
+        // A setting in another form than the command's notation gives it is refused, not replaced
+        // by its default (`settings`).
+        crate::settings::refuse_unreadable(id, spec.params, &params)?;
         // Untrusted sessions gate every command, including the ones a command runs on its own
         // behalf (`file.automate.conditionalModeChange` runs `image.mode.*`), before any side
         // effect.

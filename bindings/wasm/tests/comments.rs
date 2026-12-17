@@ -217,6 +217,26 @@ fn the_comment_commands_declare_their_parameters() {
     assert!(commands.iter().all(|command| !command.id.starts_with("note.")), "no note commands are left");
 }
 
+/// A thread's anchor as comment.list reads it goes back to comment.move as it is: the declared
+/// parameters take it (Kition's gate checks a call with them) and the command moves the thread.
+/// A point with a member a point does not have is refused by its path.
+#[test]
+fn a_listed_anchor_goes_back_to_comment_move_as_it_is() {
+    let mut doc = image();
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "point": [10, 12] }, "body": "here" }))["thread"].as_str().unwrap().to_owned();
+    let mut anchor = threads(&mut doc)[0]["anchor"].clone();
+    anchor["point"] = json!({ "x": 30.0, "y": 40.0 });
+    let call = json!({ "id": thread, "anchor": anchor });
+    let commands = doc.commands();
+    let schema = commands.iter().find(|command| command.id == "comment.move").unwrap().schema.clone().unwrap();
+    assert_eq!(kition_kit::schema::param_errors(&schema, call.as_object().unwrap()), Vec::new(), "{schema}");
+    run(&mut doc, "comment.move", call);
+    assert_eq!(threads(&mut doc)[0]["anchor"]["point"], json!({ "x": 30.0, "y": 40.0 }));
+    let error = doc.execute("comment.move", json!({ "id": thread, "anchor": { "point": { "x": 1, "y": 2, "z": 3 } } })).unwrap_err();
+    assert!(error.contains("`anchor.point.z`"), "{error}");
+    assert_eq!(threads(&mut doc)[0]["anchor"]["point"], json!({ "x": 30.0, "y": 40.0 }));
+}
+
 #[test]
 fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), String> {
     let mut doc = image();

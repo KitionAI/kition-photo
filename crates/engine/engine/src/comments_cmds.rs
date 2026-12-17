@@ -229,10 +229,16 @@ fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor>
     }
     let point = match fields.get("point") {
         Some(Value::Array(pair)) if pair.len() == 2 => [pair[0].as_f64(), pair[1].as_f64()],
-        Some(Value::Object(pair)) => [pair.get("x").and_then(Value::as_f64), pair.get("y").and_then(Value::as_f64)],
-        _ => return Err(bad(cmd, "`anchor.point` must be [x, y] in document pixels")),
+        // The form comment.list reads it in, so a thread's anchor read goes back as it is.
+        Some(Value::Object(pair)) => {
+            if let Some(member) = pair.keys().find(|key| !matches!(key.as_str(), "x" | "y")) {
+                return Err(bad(cmd, format!("`anchor.point.{member}` is not a member of a point: write [x, y] or {{x, y}} in document pixels")));
+            }
+            [pair.get("x").and_then(Value::as_f64), pair.get("y").and_then(Value::as_f64)]
+        }
+        _ => return Err(bad(cmd, "`anchor.point` must be [x, y] or {x, y} in document pixels")),
     };
-    let [Some(x), Some(y)] = point else { return Err(bad(cmd, "`anchor.point` must be [x, y] in document pixels")) };
+    let [Some(x), Some(y)] = point else { return Err(bad(cmd, "`anchor.point` must be [x, y] or {x, y} in document pixels")) };
     if !x.is_finite() || !y.is_finite() || x.abs() > 1e7 || y.abs() > 1e7 {
         return Err(bad(cmd, "`anchor.point` must be finite and within 10,000,000 pixels"));
     }
@@ -456,7 +462,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Comment",
             menu: &[],
             shortcut: None,
-            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y] px,"label":str?},"body":str,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
+            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"label":str?},"body":str,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
             enabled: has_doc,
             run: add,
             journal: true,
@@ -496,7 +502,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Move Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"anchor":{"ids":["image"|layer object id]?,"point":[x,y] px,"label":str?}}"#,
+            params: r#"{"id":thread id,"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"label":str?}}"#,
             enabled: has_threads,
             run: move_thread,
             journal: true,

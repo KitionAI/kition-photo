@@ -288,6 +288,7 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
     let prepared = crate::filters_ext::prepare(s, id, p);
     let p = &prepared;
     check_words(id, p)?;
+    crate::filters_ext::check_lists(id, p)?;
     let mut fp = params_for(id, p).ok_or_else(|| EngineError::Other(format!("unknown filter {id}")))?;
     crate::filters_ext::resolve(s, &mut fp, p)?;
     let layer = match p.get("layer").and_then(Value::as_u64) {
@@ -641,6 +642,30 @@ mod tests {
         s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
         s.execute("layer.newAdjustmentLayer.invert", json!({})).unwrap();
         assert!(matches!(s.execute("filter.blur.gaussianBlur", json!({})), Err(EngineError::Disabled(..))));
+    }
+
+    /// A setting in another form than the command's notation gives it is refused by name, before
+    /// anything changes, for every caller: not replaced by the setting's default.
+    #[test]
+    fn a_setting_in_another_form_is_refused_not_defaulted() {
+        let mut s = session();
+        paint_pattern(&mut s);
+        let revision = s.active().unwrap().revision;
+        for (id, params, named) in [
+            ("filter.blur.gaussianBlur", json!({"radius": "40"}), "`radius`"),
+            ("filter.blur.gaussianBlur", json!({"radius": [40]}), "`radius`"),
+            ("filter.distort.wave", json!({"undefinedAreas": "mirror"}), "`undefinedAreas`"),
+            ("filter.blurGallery.fieldBlur", json!({"pins": [[0.5, 0.5, 60]]}), "`pins.0`"),
+            ("filter.blurGallery.fieldBlur", json!({"pins": [{"cx": 0.5}]}), "`pins.0.cx`"),
+            ("filter.render.lightingEffects", json!({"lights": [["spot", 0.2, 0.2]]}), "`lights.0`"),
+            ("layer.newFillLayer.solidColor", json!({"color": {"red": 1, "green": 0, "blue": 0}}), "`color`"),
+            ("tool.setColors", json!({"foreground": {"r": 1, "g": 0, "b": 0}}), "`foreground`"),
+        ] {
+            let error = s.execute(id, params.clone()).expect_err(&format!("{id} {params}")).to_string();
+            assert!(error.contains(named), "{id} {params}: {error}");
+            assert_eq!(s.active().unwrap().revision, revision, "{id} {params} changed nothing");
+        }
+        s.execute("filter.blur.gaussianBlur", json!({"radius": 2.5})).unwrap();
     }
 
     #[test]

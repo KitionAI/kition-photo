@@ -26,7 +26,14 @@ fn anchor() -> Value {
         "description": "Where the thread is: { ids?, point, label? }",
         "properties": {
             "ids": { "type": "array", "items": { "type": "string" }, "description": "What the thread is about: \"image\" (the default) or layers by their object ids" },
-            "point": { "type": "array", "items": { "type": "number" }, "required": true, "description": "[x, y] in image pixels: where its pin is" },
+            "point": {
+                "oneOf": [
+                    { "type": "array", "items": { "type": "number" } },
+                    { "type": "object", "additionalProperties": false, "properties": { "x": { "type": "number" }, "y": { "type": "number" } } },
+                ],
+                "required": true,
+                "description": "Where its pin is, in image pixels: [x, y], or {x, y} as comment.list reads it",
+            },
             "label": text("A short name of the place, shown with the thread"),
         },
     })
