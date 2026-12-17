@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.4
+
+- Changes since 0.2.3.
+
 ## 0.2.3
 
 - Comment navigation resolves the current anchor and cycles through open threads with a surviving location.
