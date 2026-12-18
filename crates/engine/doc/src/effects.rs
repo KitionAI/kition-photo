@@ -24,7 +24,7 @@ pub enum GradientStyle {
 
 /// A gradient: colour stops plus transparency stops (both at `0..=1`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Gradient {
+pub struct LayerGradient {
     pub stops: Vec<(f32, Color)>,
     /// Opacity stops; empty means fully opaque.
     pub opacity_stops: Vec<(f32, f32)>,
@@ -38,9 +38,9 @@ pub struct Gradient {
     pub offset: (f32, f32),
 }
 
-impl Default for Gradient {
+impl Default for LayerGradient {
     fn default() -> Self {
-        Gradient {
+        LayerGradient {
             stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)],
             opacity_stops: Vec::new(),
             style: GradientStyle::Linear,
@@ -66,7 +66,7 @@ pub enum Contour {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum FxPaint {
     Color(Color),
-    Gradient(Gradient),
+    Gradient(LayerGradient),
     /// Pattern by name/id (rendered once pattern data is available).
     Pattern {
         name: String,
@@ -113,7 +113,7 @@ impl BevelLight {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Shadow {
+pub struct LayerStyleShadow {
     pub common: FxCommon,
     pub color: Color,
     pub angle: f32,
@@ -144,7 +144,7 @@ pub enum GlowSource {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Glow {
+pub struct LayerStyleGlow {
     pub common: FxCommon,
     pub paint: FxPaint,
     pub technique: GlowTechnique,
@@ -269,10 +269,10 @@ pub struct BevelTexture {
 /// (multiple strokes/shadows/overlays).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Effect {
-    DropShadow(Shadow),
-    InnerShadow(Shadow),
-    OuterGlow(Glow),
-    InnerGlow(Glow),
+    DropShadow(LayerStyleShadow),
+    InnerShadow(LayerStyleShadow),
+    OuterGlow(LayerStyleGlow),
+    InnerGlow(LayerStyleGlow),
     Stroke(StrokeFx),
     ColorOverlay {
         common: FxCommon,
@@ -280,7 +280,7 @@ pub enum Effect {
     },
     GradientOverlay {
         common: FxCommon,
-        gradient: Gradient,
+        gradient: LayerGradient,
         dither: bool,
     },
     PatternOverlay {
@@ -378,7 +378,7 @@ impl Effect {
 
     /// The defaults for a drop shadow.
     pub fn default_drop_shadow() -> Self {
-        Effect::DropShadow(Shadow {
+        Effect::DropShadow(LayerStyleShadow {
             common: FxCommon::new(BlendMode::Multiply, 0.75),
             color: Color::BLACK,
             angle: -120.0,

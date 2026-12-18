@@ -4,7 +4,7 @@
 //! structure from our own documents.
 
 use kition_photo_color::{Color, ColorMode, SampleType};
-use kition_photo_doc::{Document, Fill, Layer, LayerContent, LayerMask, Path, ShapeLayer, Size, Subpath, VectorMask};
+use kition_photo_doc::{Document, Layer, LayerContent, LayerFill, LayerMask, Path, ShapeLayer, Size, Subpath, VectorMask};
 use kition_photo_geom::Rect;
 use kition_photo_io::*;
 use kition_photo_psd::layer::CHANNEL_REAL_USER_MASK;
@@ -29,7 +29,7 @@ fn reimport(file: &PsdFile) -> ImportResult {
 fn shape_layer_without_stored_pixels_renders_from_its_path() {
     for depth in [SampleType::U8, SampleType::U16, SampleType::F32] {
         let mut d = doc(depth);
-        let sh = ShapeLayer { path: square(8.0, 8.0, 24.0, 24.0), fill: Some(Fill::Solid(Color::BLACK)), ..Default::default() };
+        let sh = ShapeLayer { path: square(8.0, 8.0, 24.0, 24.0), fill: Some(LayerFill::Solid(Color::BLACK)), ..Default::default() };
         let mut sh2 = sh.clone();
         sh2.cache = Some(kition_photo_vector::render_shape(&sh, d.pixel_format(), d.bounds()));
         d.layers.push(Layer::new("Shape 1", LayerContent::Shape(sh2)));
@@ -120,7 +120,7 @@ fn real_user_mask_with_parameters_is_decoded() {
 #[test]
 fn shape_with_vector_mask_density_imports_as_fill_with_soft_mask() {
     let mut d = doc(SampleType::U8);
-    let mut l = Layer::new("Ellipse", LayerContent::Fill(Fill::Solid(Color::BLACK)));
+    let mut l = Layer::new("Ellipse", LayerContent::Fill(LayerFill::Solid(Color::BLACK)));
     let mut vm = VectorMask::new(square(8.0, 8.0, 24.0, 24.0));
     vm.density = 0.8;
     l.vector_mask = Some(vm);
@@ -152,7 +152,7 @@ fn shape_without_pixels_and_full_initial_fill_covers_the_canvas() {
     let mut d = doc(SampleType::U8);
     let mut path = Path::new(Vec::new());
     path.inverted = true;
-    let sh = ShapeLayer { path, fill: Some(Fill::Solid(Color::BLACK)), ..Default::default() };
+    let sh = ShapeLayer { path, fill: Some(LayerFill::Solid(Color::BLACK)), ..Default::default() };
     let mut sh2 = sh.clone();
     sh2.cache = Some(kition_photo_vector::render_shape(&sh, d.pixel_format(), d.bounds()));
     d.layers.push(Layer::new("Color Fill 1", LayerContent::Shape(sh2)));

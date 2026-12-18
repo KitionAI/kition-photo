@@ -1,7 +1,7 @@
 //! The command registry. Ids follow the menu structure (see the parity checklist).
 
 use kition_photo_color::{BlendMode, Color, ColorMode, SampleType};
-use kition_photo_doc::{Adjustment, Document, Fill, Layer, LayerContent, LayerId, LayerMask, Size};
+use kition_photo_doc::{Adjustment, Document, Layer, LayerContent, LayerFill, LayerId, LayerMask, Size};
 use kition_photo_geom::Rect;
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
@@ -796,7 +796,7 @@ fn build() -> Vec<CommandSpec> {
             |s, p| {
                 let c = color_param(p, "color", s.tools.foreground);
                 let id = s.edit("New Color Fill Layer", |doc, active| {
-                    let fill = Fill::Solid(Color::rgba(c[0], c[1], c[2], c[3])).in_mode(doc.mode);
+                    let fill = LayerFill::Solid(Color::rgba(c[0], c[1], c[2], c[3])).in_mode(doc.mode);
                     let mut l = Layer::new(doc.next_layer_name("Color Fill"), LayerContent::Fill(fill));
                     mask_new_layer(doc, &mut l, p, "layer.newFillLayer.solidColor")?;
                     let id = doc.insert_new(*active, l);
@@ -820,7 +820,7 @@ fn build() -> Vec<CommandSpec> {
                 let style = crate::layer_style::gradient_style_param("layer.newFillLayer.gradient", p, "style")?;
                 let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
                 let id = s.edit("New Gradient Fill Layer", |doc, active| {
-                    let fill = Fill::gradient(
+                    let fill = LayerFill::gradient(
                         vec![(0.0, Color::rgba(a[0], a[1], a[2], a[3])), (1.0, Color::rgba(b[0], b[1], b[2], b[3]))],
                         angle,
                         1.0,

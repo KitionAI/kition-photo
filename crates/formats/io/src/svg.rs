@@ -16,7 +16,7 @@ use kition_photo_color::blend::BlendMode;
 use kition_photo_color::{Color, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::effects::GradientStyle;
 use kition_photo_doc::vector::{FillRule, Knot, LineCap, LineJoin, Path, PathOp, ShapeLayer, ShapeStroke, StrokeAlign, Subpath};
-use kition_photo_doc::{Document, Fill, Group, Layer, LayerContent, MAX_GROUP_DEPTH};
+use kition_photo_doc::{Document, Group, Layer, LayerContent, LayerFill, MAX_GROUP_DEPTH};
 use kition_photo_geom::{Point, Rect, Size};
 use kition_photo_raster::Surface;
 use resvg::tiny_skia;
@@ -450,11 +450,11 @@ impl Conv {
     }
 
     /// A paint as a layer fill. `ts` maps the paint's space onto the canvas.
-    fn paint(&mut self, paint: &usvg::Paint, opacity: f32, ts: tiny_skia::Transform) -> Fill {
+    fn paint(&mut self, paint: &usvg::Paint, opacity: f32, ts: tiny_skia::Transform) -> LayerFill {
         let stops = |g: &usvg::BaseGradient| -> Vec<(f32, Color)> {
             g.stops().iter().map(|s| (s.offset().get(), color(s.color(), s.opacity().get() * opacity))).collect()
         };
-        let gradient = |stops: Vec<(f32, Color)>, angle: f32, style: GradientStyle| Fill::Gradient {
+        let gradient = |stops: Vec<(f32, Color)>, angle: f32, style: GradientStyle| LayerFill::Gradient {
             stops,
             angle,
             scale: 1.0,
@@ -467,7 +467,7 @@ impl Conv {
             align: true,
         };
         match paint {
-            usvg::Paint::Color(c) => Fill::Solid(color(*c, opacity)),
+            usvg::Paint::Color(c) => LayerFill::Solid(color(*c, opacity)),
             usvg::Paint::LinearGradient(g) => {
                 self.note("gradient", "SVG: gradient paints keep their stops and direction, not their exact geometry".to_string());
                 let gt = g.transform().post_concat(ts);
@@ -484,7 +484,7 @@ impl Conv {
                 gradient(stops(g), 0.0, GradientStyle::Radial)
             }
             // Pattern paints are rasterised before we get here.
-            usvg::Paint::Pattern(_) => Fill::Solid(Color::rgba(0.5, 0.5, 0.5, opacity)),
+            usvg::Paint::Pattern(_) => LayerFill::Solid(Color::rgba(0.5, 0.5, 0.5, opacity)),
         }
     }
 

@@ -2,7 +2,7 @@
 //! show through, so a photograph that already has its own layer mask can keep it.
 use super::{Document, EngineError, Layer, LayerContent, LayerId, Rect, Result, Surface, set_tag, tag};
 use kition_photo_color::Color;
-use kition_photo_doc::{Fill, GradientStyle, LayerMask};
+use kition_photo_doc::{GradientStyle, LayerFill, LayerMask};
 
 pub(super) fn field(doc: &Document, photo: LayerId) -> Option<&Layer> {
     let path = doc.path_of(photo)?;
@@ -41,7 +41,7 @@ fn tint(rgb: [f32; 3], exposure: f32) -> Color {
     Color::rgb(r, g, b)
 }
 
-fn gradient(canvas: Rect, photo: Rect, side: bool, start: [f32; 3], end: [f32; 3]) -> Fill {
+fn gradient(canvas: Rect, photo: Rect, side: bool, start: [f32; 3], end: [f32; 3]) -> LayerFill {
     let (lo, hi, length) = if side { (photo.x0, photo.x1, canvas.x1) } else { (photo.y0, photo.y1, canvas.y1) };
     let mut stops = Vec::new();
     if lo > 0 {
@@ -52,7 +52,7 @@ fn gradient(canvas: Rect, photo: Rect, side: bool, start: [f32; 3], end: [f32; 3
     if hi < length {
         stops.push((1., tint(end, 0.28)));
     }
-    Fill::gradient(stops, if side { 0. } else { 90. }, 1., GradientStyle::Linear, false)
+    LayerFill::gradient(stops, if side { 0. } else { 90. }, 1., GradientStyle::Linear, false)
 }
 
 fn window(canvas: Rect, photo: Rect) -> LayerMask {

@@ -3,7 +3,7 @@
 use super::*;
 use kition_photo_color::{Color, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::vector::{Path, ShapeLayer, ShapeStroke, StrokeAlign, Subpath};
-use kition_photo_doc::{Effect, FxCommon, FxPaint, Gradient, GradientStyle, Layer, LayerContent, LayerMask, StrokeFx, StrokePosition};
+use kition_photo_doc::{Effect, FxCommon, FxPaint, GradientStyle, Layer, LayerContent, LayerGradient, LayerMask, StrokeFx, StrokePosition};
 use kition_photo_geom::Size;
 
 const E: f32 = 2.0 / 255.0;
@@ -29,7 +29,7 @@ fn blue() -> FxPaint {
 }
 
 /// A shape layer over the square `x0..x1` with its stored (cached) pixels.
-fn shape(x0: f64, x1: f64, fill: Fill, stroke: Option<ShapeStroke>) -> Layer {
+fn shape(x0: f64, x1: f64, fill: LayerFill, stroke: Option<ShapeStroke>) -> Layer {
     let path = Path::new(vec![Subpath::polygon(&[(x0, x0), (x1, x0), (x1, x1), (x0, x1)])]);
     let mut sh = ShapeLayer { path, fill: Some(fill), stroke, live: None, cache: None, psd_raw: None };
     sh.cache = Some(kition_photo_vector::render_shape(&sh, PixelFormat::RGBA8, Rect::new(0, 0, 40, 40)));
@@ -40,7 +40,7 @@ fn gradient_shape(width: u32, height: u32) -> ShapeLayer {
     let (w, h) = (f64::from(width), f64::from(height));
     ShapeLayer {
         path: Path::new(vec![Subpath::polygon(&[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)])]),
-        fill: Some(Fill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, GradientStyle::Linear, false)),
+        fill: Some(LayerFill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, GradientStyle::Linear, false)),
         stroke: Some(ShapeStroke { width: 4.0, ..ShapeStroke::default() }),
         live: None,
         cache: None,
@@ -107,7 +107,7 @@ fn filled_shape_stroke_follows_the_outline_where_the_fill_fades_out() {
     let mut d = doc(40, 40);
     let mut transparent = Color::rgb(1.0, 0.0, 0.0);
     transparent.alpha = 0.0;
-    let fade = Fill::gradient(vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (1.0, transparent)], 0.0, 1.0, GradientStyle::Linear, false);
+    let fade = LayerFill::gradient(vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (1.0, transparent)], 0.0, 1.0, GradientStyle::Linear, false);
     let mut l = shape(10.0, 30.0, fade, None);
     l.effects.items =
         vec![stroke(3.0, StrokePosition::Outside, blue()), stroke(2.0, StrokePosition::Inside, FxPaint::Color(Color::rgb(0.0, 1.0, 0.0)))];
@@ -126,7 +126,7 @@ fn outside_stroke_fills_the_rest_of_a_shapes_edge_pixel() {
     // The right edge at x = 30.5 covers half of column 30: an opaque fill and the stroke beneath
     // it end opaque there (no seam of backdrop between them).
     let mut d = Document::new("t", Size::new(40, 40), ColorMode::Rgb, SampleType::U8);
-    let mut l = shape(10.0, 30.5, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), None);
+    let mut l = shape(10.0, 30.5, LayerFill::Solid(Color::rgb(1.0, 0.0, 0.0)), None);
     l.effects.items = vec![stroke(3.0, StrokePosition::Outside, blue())];
     d.layers.clear();
     d.layers.push(l);
@@ -138,8 +138,8 @@ fn outside_stroke_fills_the_rest_of_a_shapes_edge_pixel() {
 #[test]
 fn vector_stroke_stays_above_interior_effects_and_below_the_stroke_effect() {
     let mut d = doc(40, 40);
-    let vs = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::rgb(0.0, 1.0, 0.0)), ..ShapeStroke::default() };
-    let mut l = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(vs));
+    let vs = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: LayerFill::Solid(Color::rgb(0.0, 1.0, 0.0)), ..ShapeStroke::default() };
+    let mut l = shape(10.0, 30.0, LayerFill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(vs));
     l.effects.items = vec![
         Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, 1.0), color: Color::rgb(0.0, 0.0, 1.0) },
         stroke(1.0, StrokePosition::Inside, FxPaint::Color(Color::rgb(1.0, 1.0, 0.0))),
@@ -154,8 +154,8 @@ fn vector_stroke_stays_above_interior_effects_and_below_the_stroke_effect() {
 fn a_stroked_shapes_mask_applies_to_fill_and_stroke_together() {
     let mut d = Document::new("t", Size::new(40, 40), ColorMode::Rgb, SampleType::U8);
     d.layers.clear();
-    let vs = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: Fill::Solid(Color::rgb(0.0, 1.0, 0.0)), ..ShapeStroke::default() };
-    let mut l = shape(10.0, 30.0, Fill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(vs));
+    let vs = ShapeStroke { width: 4.0, align: StrokeAlign::Inside, paint: LayerFill::Solid(Color::rgb(0.0, 1.0, 0.0)), ..ShapeStroke::default() };
+    let mut l = shape(10.0, 30.0, LayerFill::Solid(Color::rgb(1.0, 0.0, 0.0)), Some(vs));
     let mut m = LayerMask::reveal_all();
     m.surface = kition_photo_raster::Surface::with_default(PixelFormat::GRAY8, &[0.5]);
     l.mask = Some(m);
@@ -182,7 +182,7 @@ fn gradient_stroke_spans_the_strokes_extent() {
     let mut d = doc(40, 40);
     let mut l = Layer::raster("sq", PixelFormat::RGBA8);
     l.surface_mut().unwrap().fill_rect(Rect::new(10, 10, 30, 30), &[1.0, 0.0, 0.0, 1.0]);
-    let g = Gradient { stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], angle: -90.0, ..Gradient::default() };
+    let g = LayerGradient { stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], angle: -90.0, ..LayerGradient::default() };
     l.effects.items = vec![stroke(4.0, StrokePosition::Outside, FxPaint::Gradient(g))];
     d.layers.push(l);
     // The frame is the square grown by 3 px (7..33), laid out like every linear gradient
@@ -230,14 +230,14 @@ fn hairline_vector_stroke_keeps_the_files_edge_pixel_colour() {
         (SampleType::F32, PixelFormat::RGBA32F, 2.0, 2.0),
     ] {
         let mut d = Document::with_background("t", Size::new(40, 40), ColorMode::Rgb, sample, Color::WHITE);
-        let vs = ShapeStroke { width: 0.25, paint: Fill::Solid(Color::rgb(0.48, 0.48, 0.48)), ..ShapeStroke::default() };
+        let vs = ShapeStroke { width: 0.25, paint: LayerFill::Solid(Color::rgb(0.48, 0.48, 0.48)), ..ShapeStroke::default() };
         let path = Path::new(vec![Subpath::polygon(&[(10.3, 10.3), (29.7, 10.3), (29.7, 29.7), (10.3, 29.7)])]);
         let mut cache = kition_photo_raster::Surface::new(fmt);
         cache.fill_rect(Rect::new(10, 10, 30, 30), &[edge, edge, edge, 1.0]);
         cache.fill_rect(Rect::new(11, 11, 29, 29), &[fill, fill, fill, 1.0]);
         let sh = ShapeLayer {
             path,
-            fill: Some(Fill::Solid(Color::rgb(fill, fill, fill))),
+            fill: Some(LayerFill::Solid(Color::rgb(fill, fill, fill))),
             stroke: Some(vs),
             live: None,
             cache: Some(cache),

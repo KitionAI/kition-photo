@@ -2,7 +2,7 @@
 //! colour mode and depth: the pixels written for it are the pattern, not transparency.
 
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
-use kition_photo_doc::{Document, Fill, Layer, LayerContent, Pattern};
+use kition_photo_doc::{Document, Layer, LayerContent, LayerFill, Pattern};
 use kition_photo_geom::{Rect, Size};
 use kition_photo_io::*;
 use kition_photo_raster::Surface;
@@ -19,7 +19,7 @@ fn checker() -> Pattern {
 fn doc(mode: ColorMode, depth: SampleType) -> Document {
     let mut d = Document::new("p", Size::new(40, 24), mode, depth);
     d.patterns.push(checker());
-    let fill = Fill::Pattern { name: "Checker".into(), scale: 1.0, id: checker().id, angle: 0.0, link: true, phase: (0.0, 0.0) };
+    let fill = LayerFill::Pattern { name: "Checker".into(), scale: 1.0, id: checker().id, angle: 0.0, link: true, phase: (0.0, 0.0) };
     d.layers.push(Layer::new("Pattern Fill 1", LayerContent::Fill(fill)));
     d
 }
@@ -56,7 +56,7 @@ fn pattern_fill_survives_psd_and_layered_tiff_in_every_mode() {
                     .iter()
                     .find(|l| l.name == "Pattern Fill 1")
                     .unwrap_or_else(|| panic!("{mode:?}/{depth:?} {path}: layers {names:?}, warnings {:?}", r.warnings));
-                assert!(matches!(l.content, LayerContent::Fill(Fill::Pattern { .. })), "{mode:?}/{depth:?} {path}");
+                assert!(matches!(l.content, LayerContent::Fill(LayerFill::Pattern { .. })), "{mode:?}/{depth:?} {path}");
                 let diff = max_diff(&d, &back);
                 assert!(diff < 0.02, "{mode:?}/{depth:?} {path}: the reopened pattern fill differs by {diff}");
             }
@@ -80,7 +80,7 @@ fn vector_masked_pattern_fill_survives_psd() {
         let r = export(&d, "x.psd", &ExportOptions::default()).expect("export");
         let back = import("x.psd", &r.bytes).expect("import").document;
         let l = back.layers.iter().find(|l| l.name == "Pattern Fill 1").expect("layer");
-        assert!(matches!(l.content, LayerContent::Fill(Fill::Pattern { .. })), "{mode:?}: reopened as a pattern fill");
+        assert!(matches!(l.content, LayerContent::Fill(LayerFill::Pattern { .. })), "{mode:?}: reopened as a pattern fill");
         assert!(l.vector_mask.is_some(), "{mode:?}: keeps its vector mask");
         let diff = max_diff(&d, &back);
         assert!(diff < 0.02, "{mode:?}: the reopened layer differs by {diff}");

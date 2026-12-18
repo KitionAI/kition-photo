@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use kition_photo_cms::{Builtin, ColorSpace, GamutCheck, Intent, Lut3d, Profile, SampleKind, Transform};
 use kition_photo_color::{Color, ColorMode, PixelFormat, SampleType};
-use kition_photo_doc::{DocId, Document, Effect, Fill, FxPaint, Layer, LayerContent};
+use kition_photo_doc::{DocId, Document, Effect, FxPaint, Layer, LayerContent, LayerFill};
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
@@ -598,11 +598,11 @@ fn convert_color(c: &mut Color, from: ColorMode, to: ColorMode, t: &Transform) {
     c.c = nc;
 }
 
-fn convert_fill(f: &mut Fill, from: ColorMode, to: ColorMode, t: &Transform) {
+fn convert_fill(f: &mut LayerFill, from: ColorMode, to: ColorMode, t: &Transform) {
     match f {
-        Fill::Solid(c) => convert_color(c, from, to, t),
-        Fill::Gradient { stops, .. } => stops.iter_mut().for_each(|s| convert_color(&mut s.1, from, to, t)),
-        Fill::Pattern { .. } => {}
+        LayerFill::Solid(c) => convert_color(c, from, to, t),
+        LayerFill::Gradient { stops, .. } => stops.iter_mut().for_each(|s| convert_color(&mut s.1, from, to, t)),
+        LayerFill::Pattern { .. } => {}
     }
 }
 
@@ -1158,7 +1158,7 @@ mod tests {
     fn fill_and_effect_colours_follow_the_mode() {
         let mut s = session("rgb", 8);
         s.edit("fill layer", |doc, _| {
-            let mut l = Layer::new("Fill", LayerContent::Fill(Fill::Solid(Color::rgb(0.0, 0.0, 1.0))));
+            let mut l = Layer::new("Fill", LayerContent::Fill(LayerFill::Solid(Color::rgb(0.0, 0.0, 1.0))));
             l.effects.items.push(Effect::default_drop_shadow());
             doc.layers.push(l);
             Ok(())
@@ -1166,7 +1166,7 @@ mod tests {
         .unwrap();
         s.execute("image.mode.cmyk", json!({})).unwrap();
         let l = &doc(&s).layers[1];
-        let LayerContent::Fill(Fill::Solid(c)) = &l.content else { panic!() };
+        let LayerContent::Fill(LayerFill::Solid(c)) = &l.content else { panic!() };
         assert_eq!(c.mode, ColorMode::Cmyk);
         assert!(c.c[0] > 0.6, "{c:?}");
         let Effect::DropShadow(sh) = &l.effects.items[0] else { panic!() };

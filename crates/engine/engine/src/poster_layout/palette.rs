@@ -2,7 +2,7 @@
 //! each proposed line block. Store the scrim as a solid fill with a soft, editable mask.
 use super::{Document, Rect, typography::Row};
 use kition_photo_color::{Color, convert::srgb_to_linear};
-use kition_photo_doc::{Fill, LayerMask};
+use kition_photo_doc::{LayerFill, LayerMask};
 
 fn luminance(rgb: [f32; 3]) -> f32 {
     let [r, g, b] = rgb.map(srgb_to_linear);
@@ -57,7 +57,7 @@ impl Palette {
         if role == "date" { self.accent } else { self.main }
     }
 
-    pub(super) fn scrim(&self, doc: &Document, subject: Rect, rows: &[Row]) -> Option<(Fill, LayerMask)> {
+    pub(super) fn scrim(&self, doc: &Document, subject: Rect, rows: &[Row]) -> Option<(LayerFill, LayerMask)> {
         if self.opacity.iter().all(|&v| v == 0.0) {
             return None;
         }
@@ -93,7 +93,7 @@ impl Palette {
             mask.surface.write_region(Rect::new(canvas.x0, y, canvas.x1, y + 1), &line);
         }
         let c = if self.light { Color::BLACK } else { Color::WHITE };
-        Some((Fill::Solid(c.in_mode(doc.mode)), mask))
+        Some((LayerFill::Solid(c.in_mode(doc.mode)), mask))
     }
 }
 

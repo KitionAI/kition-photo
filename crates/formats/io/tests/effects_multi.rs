@@ -27,14 +27,15 @@ fn several_strokes_and_shadows_roundtrip() {
     let mut d = Document::with_background("t", Size::new(64, 48), ColorMode::Rgb, SampleType::U8, Color::WHITE);
     let mut l = Layer::raster("blob", PixelFormat::RGBA8);
     l.surface_mut().unwrap().fill_rect(Rect::new(20, 14, 44, 34), &[0.8, 0.2, 0.1, 1.0]);
-    let g = Gradient { stops: vec![(0.0, Color::rgb(0.0, 0.0, 1.0)), (1.0, Color::rgb(1.0, 1.0, 0.0))], angle: 30.0, ..Gradient::default() };
+    let g =
+        LayerGradient { stops: vec![(0.0, Color::rgb(0.0, 0.0, 1.0)), (1.0, Color::rgb(1.0, 1.0, 0.0))], angle: 30.0, ..LayerGradient::default() };
     l.effects.items = vec![
         stroke(2.0, StrokePosition::Outside, FxPaint::Color(Color::rgb(1.0, 1.0, 1.0)), 1.0),
         stroke(5.0, StrokePosition::Outside, FxPaint::Gradient(g), 0.8),
         stroke(3.0, StrokePosition::Inside, FxPaint::Color(Color::rgb(0.0, 0.5, 0.0)), 1.0),
         stroke(4.0, StrokePosition::Center, FxPaint::Color(Color::rgb(0.0, 0.0, 0.0)), 0.5),
         Effect::default_drop_shadow(),
-        Effect::DropShadow(Shadow { distance: 9.0, angle: 45.0, use_global_light: false, ..shadow_of(Effect::default_drop_shadow()) }),
+        Effect::DropShadow(LayerStyleShadow { distance: 9.0, angle: 45.0, use_global_light: false, ..shadow_of(Effect::default_drop_shadow()) }),
     ];
     d.layers.push(l);
     let back = roundtrip(&d);
@@ -52,7 +53,7 @@ fn several_strokes_and_shadows_roundtrip() {
     assert!(m <= 1.0 / 255.0 + 1e-5, "render changed by {m}");
 }
 
-fn shadow_of(e: Effect) -> Shadow {
+fn shadow_of(e: Effect) -> LayerStyleShadow {
     match e {
         Effect::DropShadow(s) => s,
         _ => unreachable!("a drop shadow"),
@@ -65,7 +66,7 @@ fn joined_shape_components_roundtrip() {
     let outer = Subpath::polygon(&[(5.0, 5.0), (35.0, 5.0), (35.0, 35.0), (5.0, 35.0)]);
     let hole = Subpath::polygon(&[(12.0, 12.0), (12.0, 28.0), (28.0, 28.0), (28.0, 12.0)]).with_op(PathOp::Join);
     let path = Path::new(vec![outer, hole]);
-    let mut sh = ShapeLayer { path, fill: Some(Fill::Solid(Color::rgb(0.2, 0.4, 0.9))), stroke: None, live: None, cache: None, psd_raw: None };
+    let mut sh = ShapeLayer { path, fill: Some(LayerFill::Solid(Color::rgb(0.2, 0.4, 0.9))), stroke: None, live: None, cache: None, psd_raw: None };
     sh.cache = Some(kition_photo_vector::render_shape(&sh, PixelFormat::RGBA8, d.bounds()));
     let mut l = Layer::new("ring", LayerContent::Shape(sh));
     l.effects.items = vec![stroke(2.0, StrokePosition::Outside, FxPaint::Color(Color::rgb(1.0, 0.0, 0.0)), 1.0)];

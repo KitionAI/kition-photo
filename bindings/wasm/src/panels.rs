@@ -4,7 +4,7 @@
 //! [`kition_kit::KitDocument::inspect`].
 
 use kition_photo_compose::Buffer;
-use kition_photo_engine::doc::{ColorMode, Document, Effects, Fill, Layer, LayerContent, LayerId};
+use kition_photo_engine::doc::{ColorMode, Document, Effects, Layer, LayerContent, LayerFill, LayerId};
 
 use crate::PhotoDocument;
 
@@ -33,7 +33,7 @@ impl PhotoDocument {
                 let k = proxy_factor(&alone, w, h);
                 // Patterns tile in document pixels: shrink them with the proxy.
                 if let Some(layer) = alone.layers.first_mut()
-                    && let LayerContent::Fill(Fill::Pattern { scale, phase, .. }) = &mut layer.content
+                    && let LayerContent::Fill(LayerFill::Pattern { scale, phase, .. }) = &mut layer.content
                     && k >= 2
                 {
                     *scale /= k as f32;

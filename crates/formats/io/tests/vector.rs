@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use kition_photo_color::{Color, ColorMode, SampleType};
 use kition_photo_doc::{
-    Document, Fill, Knot, Layer, LayerContent, LineCap, LineJoin, LiveShape, NamedPath, Path, PathOp, ShapeLayer, ShapeStroke, Size, StrokeAlign,
-    Subpath, VectorMask,
+    Document, Knot, Layer, LayerContent, LayerFill, LineCap, LineJoin, LiveShape, NamedPath, Path, PathOp, ShapeLayer, ShapeStroke, Size,
+    StrokeAlign, Subpath, VectorMask,
 };
 use kition_photo_geom::{Point, Rect};
 use kition_photo_io::*;
@@ -83,10 +83,10 @@ fn shape_layer_typed_roundtrip() {
     let mut d = doc();
     let sh = ShapeLayer {
         path: path(),
-        fill: Some(Fill::Solid(Color::rgb(1.0, 0.0, 0.0))),
+        fill: Some(LayerFill::Solid(Color::rgb(1.0, 0.0, 0.0))),
         stroke: Some(ShapeStroke {
             width: 4.0,
-            paint: Fill::Solid(Color::rgb(0.0, 0.0, 1.0)),
+            paint: LayerFill::Solid(Color::rgb(0.0, 0.0, 1.0)),
             opacity: 0.5,
             align: StrokeAlign::Inside,
             cap: LineCap::Round,
@@ -196,7 +196,7 @@ fn corpus_shape_coverage_matches_stored_pixels() {
         for (_, _, l) in d.walk() {
             let LayerContent::Shape(sh) = &l.content else { continue };
             let Some(cache) = &sh.cache else { continue };
-            if sh.stroke.is_some() || !matches!(sh.fill, Some(Fill::Solid(_))) || !l.effects.items.is_empty() || sh.path.is_empty() {
+            if sh.stroke.is_some() || !matches!(sh.fill, Some(LayerFill::Solid(_))) || !l.effects.items.is_empty() || sh.path.is_empty() {
                 continue;
             }
             let r = cache

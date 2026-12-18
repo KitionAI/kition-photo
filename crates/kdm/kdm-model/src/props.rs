@@ -24,8 +24,8 @@ use kition_kit::session::{BlobSink, BlobSource};
 use kition_photo_color::PixelFormat;
 use kition_photo_doc::text::{AntiAlias, Orientation, TextShape, TextWarp};
 use kition_photo_doc::{
-    Adjustment, AdvancedBlending, Affine, AlphaChannel, Artboard, BlendIf, Color, ColorIndicates, EditableFilter, Effect, Effects, Fill, Group,
-    LabelColor, Layer, LayerContent, LayerMask, LiveShape, ObjectLayer, Path, ShapeLayer, ShapeStroke, SmartSource, StackMode, TextLayer, VectorMask,
+    Adjustment, AdvancedBlending, Affine, AlphaChannel, Artboard, BlendIf, Color, ColorIndicates, EditableFilter, Effect, Effects, Group, LabelColor,
+    Layer, LayerContent, LayerFill, LayerMask, LiveShape, ObjectLayer, Path, ShapeLayer, ShapeStroke, SmartSource, StackMode, TextLayer, VectorMask,
     VideoSource,
 };
 use kition_photo_geom::warp::Warp;
@@ -248,7 +248,7 @@ struct TextData {
 struct ShapeData {
     path: Path,
     #[serde(default)]
-    fill: Option<Fill>,
+    fill: Option<LayerFill>,
     #[serde(default)]
     stroke: Option<ShapeStroke>,
     #[serde(default)]
@@ -421,7 +421,7 @@ pub(crate) fn content_from(kind: &str, data: Value, body: Option<Body>, blobs: &
             Ok(LayerContent::Adjustment(adjustment))
         }
         "fill" => {
-            let fill: Fill = stored::from_value(data).map_err(kdm_err)?;
+            let fill: LayerFill = stored::from_value(data).map_err(kdm_err)?;
             Ok(LayerContent::Fill(fill))
         }
         "text" => {

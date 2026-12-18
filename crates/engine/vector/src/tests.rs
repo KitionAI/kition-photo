@@ -1,5 +1,5 @@
 use kition_photo_color::{Color, PixelFormat, SampleType};
-use kition_photo_doc::{Fill, FillRule, LineCap, LineJoin, Path, PathOp, ShapeLayer, ShapeStroke, StrokeAlign, Subpath, VectorMask};
+use kition_photo_doc::{FillRule, LayerFill, LineCap, LineJoin, Path, PathOp, ShapeLayer, ShapeStroke, StrokeAlign, Subpath, VectorMask};
 use kition_photo_geom::Rect;
 
 use crate::*;
@@ -156,7 +156,7 @@ fn closed_rect_stroke_and_alignment() {
     let shape = |align| ShapeLayer {
         path: sq.clone(),
         fill: None,
-        stroke: Some(ShapeStroke { width: 10.0, paint: Fill::Solid(Color::BLACK), align, ..Default::default() }),
+        stroke: Some(ShapeStroke { width: 10.0, paint: LayerFill::Solid(Color::BLACK), align, ..Default::default() }),
         ..Default::default()
     };
     let alpha_area = |sh: &ShapeLayer| {
@@ -188,8 +188,8 @@ fn dashes_cover_expected_fraction() {
 fn render_shape_formats_and_paint() {
     let sh = ShapeLayer {
         path: shapes::rect(2.0, 2.0, 10.0, 10.0),
-        fill: Some(Fill::Solid(Color::rgb(1.0, 0.0, 0.0))),
-        stroke: Some(ShapeStroke { width: 2.0, paint: Fill::Solid(Color::rgb(0.0, 0.0, 1.0)), ..Default::default() }),
+        fill: Some(LayerFill::Solid(Color::rgb(1.0, 0.0, 0.0))),
+        stroke: Some(ShapeStroke { width: 2.0, paint: LayerFill::Solid(Color::rgb(0.0, 0.0, 1.0)), ..Default::default() }),
         ..Default::default()
     };
     for sample in SampleType::ALL {
@@ -216,7 +216,7 @@ fn render_shape_formats_and_paint() {
 fn gradient_fill_spans_bounds() {
     let sh = ShapeLayer {
         path: shapes::rect(0.0, 0.0, 100.0, 10.0),
-        fill: Some(Fill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, kition_photo_doc::GradientStyle::Linear, false)),
+        fill: Some(LayerFill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, kition_photo_doc::GradientStyle::Linear, false)),
         ..Default::default()
     };
     let rgba = CompiledShape::new(&sh, DEFAULT_TOLERANCE, Rect::new(0, 0, 100, 10)).render_rgba(Rect::new(0, 0, 100, 10));
@@ -226,7 +226,7 @@ fn gradient_fill_spans_bounds() {
 /// A gradient fill with every non-default field, rendered through `Paint`: the expectations
 /// below are hand-derived (the compositor's own rendering is checked against them by the
 /// parity tests in `kition-photo-compose`).
-fn grad(fill: Fill, canvas: Rect) -> Vec<[f32; 4]> {
+fn grad(fill: LayerFill, canvas: Rect) -> Vec<[f32; 4]> {
     let sh = ShapeLayer { path: shapes::rect(0.0, 0.0, 100.0, 10.0), fill: Some(fill), ..Default::default() };
     let c = Rect::new(0, 0, canvas.x1.min(100), canvas.y1.min(10));
     CompiledShape::new(&sh, DEFAULT_TOLERANCE, canvas).render_rgba(c)
@@ -236,7 +236,7 @@ fn grad(fill: Fill, canvas: Rect) -> Vec<[f32; 4]> {
 fn gradient_midpoints_opacity_stops_offset_and_sorted_stops() {
     // Linear 0° over the path's 100 × 10 bounds: t is the pixel's left corner / 100, so pixel
     // x sits at t = x / 100.
-    let g = |midpoints: Vec<f32>, opacity_stops: Vec<(f32, f32)>, offset: (f32, f32), stops: Vec<(f32, Color)>| Fill::Gradient {
+    let g = |midpoints: Vec<f32>, opacity_stops: Vec<(f32, f32)>, offset: (f32, f32), stops: Vec<(f32, Color)>| LayerFill::Gradient {
         stops,
         angle: 0.0,
         scale: 1.0,
@@ -265,7 +265,7 @@ fn gradient_midpoints_opacity_stops_offset_and_sorted_stops() {
 #[test]
 fn gradient_without_align_with_layer_uses_the_canvas_frame() {
     let canvas = Rect::new(0, 0, 200, 10);
-    let g = |align: bool| Fill::Gradient {
+    let g = |align: bool| LayerFill::Gradient {
         stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)],
         angle: 0.0,
         scale: 1.0,
@@ -287,7 +287,7 @@ fn gradient_without_align_with_layer_uses_the_canvas_frame() {
 
 #[test]
 fn gradient_dither_is_deterministic_and_one_level() {
-    let g = |dither: bool| Fill::Gradient {
+    let g = |dither: bool| LayerFill::Gradient {
         stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)],
         angle: 30.0,
         scale: 1.3,
@@ -423,7 +423,7 @@ fn perf_6016() {
     path.subpaths.push(shapes::ellipse(2000.0, 2000.0, 2016.0, 2016.0).subpaths.remove(0).with_op(PathOp::Exclude));
     let sh = ShapeLayer {
         path: path.clone(),
-        fill: Some(Fill::Solid(Color::rgb(0.2, 0.5, 0.9))),
+        fill: Some(LayerFill::Solid(Color::rgb(0.2, 0.5, 0.9))),
         stroke: Some(ShapeStroke { width: 12.0, join: LineJoin::Round, dashes: vec![3.0, 2.0], ..Default::default() }),
         ..Default::default()
     };

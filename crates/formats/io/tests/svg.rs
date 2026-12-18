@@ -3,7 +3,7 @@
 
 use kition_photo_color::blend::BlendMode;
 use kition_photo_doc::vector::{FillRule, LineCap, LineJoin};
-use kition_photo_doc::{Fill, LayerContent};
+use kition_photo_doc::{LayerContent, LayerFill};
 use kition_photo_io::*;
 
 const NS: &str = "xmlns=\"http://www.w3.org/2000/svg\"";
@@ -34,7 +34,7 @@ fn basic_shapes_become_shape_layers_with_their_fills_and_strokes() {
     assert_eq!(d.layers[0].name, "box");
     assert_eq!(d.layers[1].name, "Shape 1", "unnamed shapes are numbered");
     let LayerContent::Shape(sh) = &d.layers[0].content else { panic!("not a shape") };
-    assert_eq!(sh.fill, Some(Fill::Solid(kition_photo_color::Color::rgba(1.0, 0.0, 0.0, 1.0))));
+    assert_eq!(sh.fill, Some(LayerFill::Solid(kition_photo_color::Color::rgba(1.0, 0.0, 0.0, 1.0))));
     assert!(sh.stroke.is_none());
     assert_eq!(sh.path.subpaths.len(), 1);
     assert!(sh.path.subpaths[0].closed);
@@ -42,7 +42,7 @@ fn basic_shapes_become_shape_layers_with_their_fills_and_strokes() {
     let st = c.stroke.as_ref().expect("stroke");
     assert!((st.width - 4.0).abs() < 1e-3);
     assert_eq!((st.cap, st.join), (LineCap::Round, LineJoin::Bevel));
-    assert_eq!(st.paint, Fill::Solid(kition_photo_color::Color::rgba(0.0, 0.0, 0.0, 1.0)));
+    assert_eq!(st.paint, LayerFill::Solid(kition_photo_color::Color::rgba(0.0, 0.0, 0.0, 1.0)));
     // The composite: red inside the box, blue inside the circle, black on its edge, nothing else.
     assert!(close(px(d, 20, 20), [1.0, 0.0, 0.0, 1.0]), "{:?}", px(d, 20, 20));
     assert!(close(px(d, 70, 30), [0.0, 0.0, 1.0, 1.0]), "{:?}", px(d, 70, 30));
@@ -117,7 +117,7 @@ fn gradients_are_approximated_with_a_warning() {
          </svg>"
     ));
     let LayerContent::Shape(sh) = &r.document.layers[0].content else { panic!() };
-    let Some(Fill::Gradient { stops, angle, .. }) = &sh.fill else { panic!("{:?}", sh.fill) };
+    let Some(LayerFill::Gradient { stops, angle, .. }) = &sh.fill else { panic!("{:?}", sh.fill) };
     assert_eq!(stops.len(), 2);
     assert!((stops[1].1.alpha - 0.5).abs() < 1e-6);
     assert!(angle.abs() < 1e-3, "left to right is 0°, got {angle}");

@@ -2,7 +2,7 @@
 //! object layers, locks and label colors.
 
 use kition_photo_color::{Color, ColorMode};
-use kition_photo_doc::{AdvancedBlending, BlendIf, BlendRange, Fill, GradientStyle, Knockout, LabelColor, Locks, flip_angle};
+use kition_photo_doc::{AdvancedBlending, BlendIf, BlendRange, GradientStyle, Knockout, LabelColor, LayerFill, Locks, flip_angle};
 use kition_photo_geom::Affine;
 use kition_photo_psd::descriptor::{Descriptor, Id, UnicodeString, Value, VersionedDescriptor};
 use kition_photo_psd::layer::BlendingRanges;
@@ -394,7 +394,7 @@ fn smoothed_opacity_stops(grad: &Descriptor) -> Vec<(f32, f32)> {
 }
 
 /// Parses a fill block (`SoCo`, `GdFl`, `PtFl`).
-pub fn parse_fill(key: &[u8; 4], data: &[u8]) -> Option<Fill> {
+pub fn parse_fill(key: &[u8; 4], data: &[u8]) -> Option<LayerFill> {
     // Block data may carry trailing padding after the descriptor.
     let d = parse_prefix_versioned(data)?;
     fill_from_desc(key, &d)
@@ -402,9 +402,9 @@ pub fn parse_fill(key: &[u8; 4], data: &[u8]) -> Option<Fill> {
 
 /// A fill from its descriptor (`SoCo`/`GdFl`/`PtFl` layout; also the `solidColorLayer`,
 /// `gradientLayer` and `patternLayer` contents of shape strokes).
-pub fn fill_from_desc(key: &[u8; 4], d: &Descriptor) -> Option<Fill> {
+pub fn fill_from_desc(key: &[u8; 4], d: &Descriptor) -> Option<LayerFill> {
     match key {
-        b"SoCo" => Some(Fill::Solid(color_from_desc(get_desc(d, "Clr ")?)?)),
+        b"SoCo" => Some(LayerFill::Solid(color_from_desc(get_desc(d, "Clr ")?)?)),
         b"GdFl" => {
             let angle = flip_angle(num(d.get("Angl")).unwrap_or(90.0) as f32);
             let scale = num(d.get("Scl ")).map_or(1.0, |v| v as f32 / 100.0);
@@ -421,7 +421,7 @@ pub fn fill_from_desc(key: &[u8; 4], d: &Descriptor) -> Option<Fill> {
             }
             let pct = |o: &Descriptor, k: &str| num(o.get(k)).map_or(0.0, |v| v as f32 / 100.0);
             let offset = get_desc(d, "Ofst").map_or((0.0, 0.0), |o| (pct(o, "Hrzn"), pct(o, "Vrtc")));
-            Some(Fill::Gradient {
+            Some(LayerFill::Gradient {
                 stops,
                 angle,
                 scale,
@@ -438,23 +438,23 @@ pub fn fill_from_desc(key: &[u8; 4], d: &Descriptor) -> Option<Fill> {
             let (name, id) = pattern_ref(d);
             let scale = num(d.get("Scl ")).map_or(1.0, |v| v as f32 / 100.0);
             let (angle, link, phase) = pattern_placement(d);
-            Some(Fill::Pattern { name, scale, id, angle, link, phase })
+            Some(LayerFill::Pattern { name, scale, id, angle, link, phase })
         }
         _ => None,
     }
 }
 
 /// Serializes a fill to its block.
-pub fn write_fill(f: &Fill) -> ([u8; 4], Vec<u8>) {
+pub fn write_fill(f: &LayerFill) -> ([u8; 4], Vec<u8>) {
     let (k, d) = fill_to_desc(f);
     (k, VersionedDescriptor::new(d).to_bytes())
 }
 
 /// A fill as (block key, descriptor with class `null`).
-pub fn fill_to_desc(f: &Fill) -> ([u8; 4], Descriptor) {
+pub fn fill_to_desc(f: &LayerFill) -> ([u8; 4], Descriptor) {
     match f {
-        Fill::Solid(c) => (*b"SoCo", Descriptor::new("null").with("Clr ", Value::Descriptor(color_to_desc(c)))),
-        Fill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } => {
+        LayerFill::Solid(c) => (*b"SoCo", Descriptor::new("null").with("Clr ", Value::Descriptor(color_to_desc(c)))),
+        LayerFill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } => {
             let prc = |v: f32| Value::UnitFloat { unit: *b"#Prc", value: f64::from(v * 100.0) };
             let mut d = Descriptor::new("null")
                 .with("Angl", Value::UnitFloat { unit: *b"#Ang", value: f64::from(flip_angle(*angle)) })
@@ -475,7 +475,7 @@ pub fn fill_to_desc(f: &Fill) -> ([u8; 4], Descriptor) {
             }
             (*b"GdFl", d)
         }
-        Fill::Pattern { name, scale, id, angle, link, phase } => {
+        LayerFill::Pattern { name, scale, id, angle, link, phase } => {
             let d = Descriptor::new("null")
                 .with("Scl ", Value::UnitFloat { unit: *b"#Prc", value: f64::from(scale * 100.0) })
                 .with("Ptrn", Value::Descriptor(pattern_ref_desc(name, id)));
@@ -642,20 +642,20 @@ mod tests {
     #[test]
     fn gradient_fill_opacity_stops_become_alpha() {
         use kition_photo_color::Color;
-        use kition_photo_doc::{Fill, GradientStyle};
+        use kition_photo_doc::{GradientStyle, LayerFill};
         let red = Color::rgba(1.0, 0.0, 0.0, 1.0);
-        let f = Fill::gradient(vec![(0.0, red), (1.0, Color { alpha: 0.0, ..red })], 90.0, 1.0, GradientStyle::Linear, false);
+        let f = LayerFill::gradient(vec![(0.0, red), (1.0, Color { alpha: 0.0, ..red })], 90.0, 1.0, GradientStyle::Linear, false);
         let (k, data) = super::write_fill(&f);
         let back = super::parse_fill(&k, &data).unwrap();
-        let Fill::Gradient { stops, opacity_stops, .. } = &back else { panic!("gradient") };
+        let LayerFill::Gradient { stops, opacity_stops, .. } = &back else { panic!("gradient") };
         assert_eq!(opacity_stops, &vec![(0.0, 1.0), (1.0, 0.0)]);
         assert!(stops.iter().all(|s| s.1.c[0] == 1.0 && s.1.c[1] == 0.0));
         let ramp = kition_photo_compose::gradient_fill::Ramp::new(&back).unwrap();
         assert_eq!(ramp.sample(0.0)[3], 1.0);
         assert!(ramp.sample(1.0)[3] < 0.01);
         // Opaque gradients come back without opacity stops.
-        let (k, data) = super::write_fill(&Fill::gradient(vec![(0.0, red), (1.0, Color::WHITE)], 0.0, 1.0, GradientStyle::Linear, false));
-        let Some(Fill::Gradient { opacity_stops, .. }) = super::parse_fill(&k, &data) else { panic!("gradient") };
+        let (k, data) = super::write_fill(&LayerFill::gradient(vec![(0.0, red), (1.0, Color::WHITE)], 0.0, 1.0, GradientStyle::Linear, false));
+        let Some(LayerFill::Gradient { opacity_stops, .. }) = super::parse_fill(&k, &data) else { panic!("gradient") };
         assert!(opacity_stops.is_empty());
     }
 
@@ -808,12 +808,12 @@ mod tests {
     #[test]
     fn fills_roundtrip() {
         for f in [
-            Fill::Solid(Color::rgb(1.0, 0.5, 0.0)),
-            Fill::Solid(Color { mode: ColorMode::Cmyk, c: [0.1, 0.2, 0.3, 0.4], alpha: 1.0 }),
-            Fill::Solid(Color::gray(0.25)),
-            Fill::gradient(vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (1.0, Color::rgb(0.0, 0.0, 1.0))], 45.0, 1.0, GradientStyle::Reflected, true),
+            LayerFill::Solid(Color::rgb(1.0, 0.5, 0.0)),
+            LayerFill::Solid(Color { mode: ColorMode::Cmyk, c: [0.1, 0.2, 0.3, 0.4], alpha: 1.0 }),
+            LayerFill::Solid(Color::gray(0.25)),
+            LayerFill::gradient(vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (1.0, Color::rgb(0.0, 0.0, 1.0))], 45.0, 1.0, GradientStyle::Reflected, true),
             // A live gradient (Gradient tool): canvas-aligned, offset, midpoints, opacity, dither.
-            Fill::Gradient {
+            LayerFill::Gradient {
                 stops: vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (0.5, Color::rgb(0.0, 1.0, 0.0)), (1.0, Color::rgb(0.0, 0.0, 1.0))],
                 angle: -33.5,
                 scale: 2.25,
@@ -825,12 +825,12 @@ mod tests {
                 dither: true,
                 align: false,
             },
-            Fill::Pattern { name: "Bubbles".into(), scale: 0.5, id: "abc".into(), angle: 30.0, link: false, phase: (3.0, -2.0) },
+            LayerFill::Pattern { name: "Bubbles".into(), scale: 0.5, id: "abc".into(), angle: 30.0, link: false, phase: (3.0, -2.0) },
         ] {
             let (k, d) = write_fill(&f);
             let back = parse_fill(&k, &d).unwrap();
             match (&f, &back) {
-                (Fill::Solid(a), Fill::Solid(b)) => {
+                (LayerFill::Solid(a), LayerFill::Solid(b)) => {
                     assert_eq!(a.mode, b.mode);
                     for i in 0..4 {
                         assert!((a.c[i] - b.c[i]).abs() < 1e-5);

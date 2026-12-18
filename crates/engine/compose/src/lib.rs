@@ -30,7 +30,7 @@ pub mod psblend;
 pub mod shape_split;
 
 use kition_photo_color::blend::BlendMode;
-use kition_photo_doc::{Document, Fill, Layer, LayerContent, Pattern};
+use kition_photo_doc::{Document, Layer, LayerContent, LayerFill, Pattern};
 use kition_photo_geom::Rect;
 use kition_photo_raster::{Rgba8Image, Surface};
 use psblend as blend;
@@ -785,7 +785,7 @@ pub fn surface_to_buffer(s: &Surface, rect: Rect) -> Buffer {
 pub fn fill_frame(layer: &Layer, canvas: Rect) -> Rect {
     let mut frame = canvas;
     // "Align with layer" off: the canvas (the Gradient tool's live gradients).
-    if let LayerContent::Fill(Fill::Gradient { align: false, .. }) = &layer.content {
+    if let LayerContent::Fill(LayerFill::Gradient { align: false, .. }) = &layer.content {
         return frame;
     }
     if let Some(m) = &layer.mask
@@ -812,21 +812,21 @@ pub fn fill_frame(layer: &Layer, canvas: Rect) -> Rect {
 
 /// A fill layer's content over `canvas`, laid out in the frame its masks give it (as the
 /// compositor does) but without applying the masks: the pixels a PSD fill layer stores.
-pub fn render_fill_content(layer: &Layer, f: &Fill, canvas: Rect, patterns: &[Pattern]) -> Buffer {
+pub fn render_fill_content(layer: &Layer, f: &LayerFill, canvas: Rect, patterns: &[Pattern]) -> Buffer {
     let prepared = pattern::PreparedPatterns::new(patterns, pattern::PREPARED_PATTERN_BYTES);
     render_fill(f, canvas, fill_frame(layer, canvas), &prepared)
 }
 
-fn render_fill(f: &Fill, rect: Rect, canvas: Rect, patterns: &pattern::PreparedPatterns<'_>) -> Buffer {
+fn render_fill(f: &LayerFill, rect: Rect, canvas: Rect, patterns: &pattern::PreparedPatterns<'_>) -> Buffer {
     match f {
-        Fill::Solid(c) => {
+        LayerFill::Solid(c) => {
             let rgb = c.to_rgb();
             Buffer::filled(rect, [rgb[0], rgb[1], rgb[2], c.alpha])
         }
         // Gradient geometry relative to the layer's frame, independent of the render rect.
-        Fill::Gradient { .. } => Buffer { rect, px: gradient_fill::render(f, rect, canvas) },
+        LayerFill::Gradient { .. } => Buffer { rect, px: gradient_fill::render(f, rect, canvas) },
         // Laid out from the layer's frame when linked; transparent if the pattern is missing.
-        Fill::Pattern { name, scale, id, angle, link, phase } => match patterns.get(id, name) {
+        LayerFill::Pattern { name, scale, id, angle, link, phase } => match patterns.get(id, name) {
             Some(tile) => Buffer { rect, px: pattern::render(&tile, &pattern::Placement::new(canvas, *link, *phase, *scale, *angle), rect) },
             None => Buffer::transparent(rect),
         },
@@ -953,11 +953,11 @@ pub fn transparent_outside(layer: &Layer) -> bool {
 pub fn occludes_below(layer: &Layer, mode: kition_photo_color::ColorMode) -> bool {
     let LayerContent::Fill(f) = &layer.content else { return false };
     let opaque = match f {
-        Fill::Solid(c) => c.alpha >= 1.0,
-        Fill::Gradient { stops, opacity_stops, .. } => {
+        LayerFill::Solid(c) => c.alpha >= 1.0,
+        LayerFill::Gradient { stops, opacity_stops, .. } => {
             !stops.is_empty() && stops.iter().all(|(_, c)| c.alpha >= 1.0) && opacity_stops.iter().all(|(_, o)| *o >= 1.0)
         }
-        Fill::Pattern { .. } => false,
+        LayerFill::Pattern { .. } => false,
     };
     // A cached render in use (a PSD's stored fill pixels) may not be opaque.
     let cached = layer.fill_cache.as_ref().is_some_and(|c| c.fill == *f);

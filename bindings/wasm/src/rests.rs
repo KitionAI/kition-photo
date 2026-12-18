@@ -16,7 +16,7 @@
 //! - **Other layers** a command reads: the layer below for a merge or stamp down.
 
 use kition_kit::Premise;
-use kition_photo_engine::doc::{Document, Effect, Fill, LayerContent, LayerId, effects::FxPaint};
+use kition_photo_engine::doc::{Document, Effect, LayerContent, LayerFill, LayerId, effects::FxPaint};
 use serde_json::Value;
 
 /// A premise's field list, or `None` for every field.
@@ -331,7 +331,7 @@ pub fn baked_resources(doc: &Document, layers: &[LayerId]) -> Option<Premise> {
         if !paths.iter().any(|root| path.starts_with(root)) {
             continue;
         }
-        patterns |= matches!(layer.content, LayerContent::Fill(Fill::Pattern { .. }));
+        patterns |= matches!(layer.content, LayerContent::Fill(LayerFill::Pattern { .. }));
         if !layer.effects.enabled {
             continue;
         }

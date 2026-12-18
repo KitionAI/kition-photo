@@ -19,7 +19,7 @@ use kition_photo_color::Color;
 use kition_photo_geom::{Affine, Point};
 use serde::{Deserialize, Serialize};
 
-use crate::{Fill, Surface};
+use crate::{LayerFill, Surface};
 
 /// A Bézier knot (anchor + two control points).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -243,7 +243,7 @@ pub enum LineJoin {
 pub struct ShapeStroke {
     /// Width in px.
     pub width: f32,
-    pub paint: Fill,
+    pub paint: LayerFill,
     pub opacity: f32,
     pub align: StrokeAlign,
     pub cap: LineCap,
@@ -261,7 +261,7 @@ impl Default for ShapeStroke {
     fn default() -> Self {
         ShapeStroke {
             width: 3.0,
-            paint: Fill::Solid(Color::BLACK),
+            paint: LayerFill::Solid(Color::BLACK),
             opacity: 1.0,
             align: StrokeAlign::Center,
             cap: LineCap::Butt,
@@ -342,7 +342,7 @@ pub mod frame {
 pub struct ShapeLayer {
     pub path: Path,
     /// `None` = no fill (fill "none").
-    pub fill: Option<Fill>,
+    pub fill: Option<LayerFill>,
     pub stroke: Option<ShapeStroke>,
     pub live: Option<LiveShape>,
     /// Rasterized appearance (from PSD or `kition-photo-vector`).

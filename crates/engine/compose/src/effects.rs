@@ -22,8 +22,8 @@
 use kition_photo_color::blend::BlendMode;
 use kition_photo_doc::Pattern;
 use kition_photo_doc::{
-    Bevel, BevelStyle, BevelTechnique, Contour, Effect, FxPaint, GlobalLight, Glow, GlowSource, GlowTechnique, Gradient, GradientStyle, Layer,
-    Shadow, StrokePosition,
+    Bevel, BevelStyle, BevelTechnique, Contour, Effect, FxPaint, GlobalLight, GlowSource, GlowTechnique, GradientStyle, Layer, LayerGradient,
+    LayerStyleGlow, LayerStyleShadow, StrokePosition,
 };
 use kition_photo_geom::Rect;
 
@@ -731,7 +731,7 @@ fn lut_at(l: &[f32], v: f32) -> f32 {
 /// A glow's coverage transfer: its contour applied over the Range (the glow's
 /// coverage `v` through `contour(min(v / range, 1))`, so the default 50 % doubles a blurred
 /// edge's 0.5 to full strength). `None` = identity.
-pub fn glow_lut(g: &Glow) -> Option<Vec<f32>> {
+pub fn glow_lut(g: &LayerStyleGlow) -> Option<Vec<f32>> {
     ranged_lut(&g.contour, g.range)
 }
 
@@ -859,7 +859,7 @@ pub fn gradient_t(style: GradientStyle, angle: f32, scale: f32, reverse: bool, o
 }
 
 /// Samples colour and opacity stops at `t`.
-pub fn sample_gradient(g: &Gradient, t: f32) -> [f32; 4] {
+pub fn sample_gradient(g: &LayerGradient, t: f32) -> [f32; 4] {
     PreparedGradient::new(g).sample(t)
 }
 
@@ -870,7 +870,7 @@ struct PreparedGradient {
 }
 
 impl PreparedGradient {
-    fn new(g: &Gradient) -> Self {
+    fn new(g: &LayerGradient) -> Self {
         Self { color: g.stops.iter().map(|(p, c)| (*p, rgb(c))).collect(), opacity: g.opacity_stops.iter().map(|(p, a)| (*p, [*a; 3])).collect() }
     }
 
@@ -923,7 +923,7 @@ pub fn spread_split(size: f32, spread: f32) -> (f32, f32) {
     ((size * spread).round(), size * (1.0 - spread))
 }
 
-fn shadow_map(shape: &Map, s: &Shadow, light: &GlobalLight, inner: bool, origin: (i32, i32)) -> Map {
+fn shadow_map(shape: &Map, s: &LayerStyleShadow, light: &GlobalLight, inner: bool, origin: (i32, i32)) -> Map {
     let angle = if s.use_global_light { light.angle } else { s.angle };
     let (dx, dy) = offset(angle, s.distance);
     let src = if inner { shape.clone().map(|a| 1.0 - a) } else { shape.clone() };
@@ -941,7 +941,7 @@ fn shadow_map(shape: &Map, s: &Shadow, light: &GlobalLight, inner: bool, origin:
     m
 }
 
-fn glow_map(shape: &Map, g: &Glow, inner: bool, origin: (i32, i32)) -> Map {
+fn glow_map(shape: &Map, g: &LayerStyleGlow, inner: bool, origin: (i32, i32)) -> Map {
     let src = if inner {
         match g.source {
             GlowSource::Edge => shape.clone().map(|a| 1.0 - a),
@@ -1064,7 +1064,7 @@ pub fn glow_gradient_gain(range: f32) -> f32 {
 /// on (authored corpus outer-glow-gradient.psd: 1.4/255 mean, against bands across the canvas;
 /// psd-tools layer_params.psd). Glows have no gradient angle, style or Reverse.
 #[allow(clippy::too_many_arguments)]
-fn paint_glow(dst: &mut Buffer, m: &Map, g: &Glow, shape_bounds: Rect, anchor: (f64, f64), big: Rect, patterns: &PreparedPatterns<'_>) {
+fn paint_glow(dst: &mut Buffer, m: &Map, g: &LayerStyleGlow, shape_bounds: Rect, anchor: (f64, f64), big: Rect, patterns: &PreparedPatterns<'_>) {
     let FxPaint::Gradient(gradient) = &g.paint else {
         return paint_fx(dst, m, &g.paint, shape_bounds, anchor, big, g.common.blend, g.common.opacity, patterns);
     };
@@ -2574,7 +2574,7 @@ mod tests {
 
     #[test]
     fn glow_range_stretches_the_contour() {
-        let mut g = Glow {
+        let mut g = LayerStyleGlow {
             common: kition_photo_doc::FxCommon::new(BlendMode::Screen, 1.0),
             paint: FxPaint::Color(kition_photo_color::Color::WHITE),
             technique: GlowTechnique::Softer,
@@ -2610,7 +2610,7 @@ mod tests {
     }
 
     fn shadow(noise: f32, origin: (i32, i32)) -> Map {
-        let s = Shadow {
+        let s = LayerStyleShadow {
             common: kition_photo_doc::FxCommon::new(BlendMode::Multiply, 1.0),
             color: kition_photo_color::Color::BLACK,
             angle: 0.0,
@@ -2652,7 +2652,7 @@ mod tests {
 
     #[test]
     fn glow_noise_follows_the_contour_and_range() {
-        let g = |noise: f32| Glow {
+        let g = |noise: f32| LayerStyleGlow {
             common: kition_photo_doc::FxCommon::new(BlendMode::Screen, 1.0),
             paint: FxPaint::Color(kition_photo_color::Color::WHITE),
             technique: GlowTechnique::Softer,

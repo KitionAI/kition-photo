@@ -1,7 +1,7 @@
 use super::*;
 use kition_photo_color::{Color, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::adjust::{CurvePoint, LevelsChannel};
-use kition_photo_doc::{Adjustment, Document, Fill, Layer, LayerContent, LayerMask};
+use kition_photo_doc::{Adjustment, Document, Layer, LayerContent, LayerFill, LayerMask};
 use kition_photo_geom::Size;
 
 const E: f32 = 2.0 / 255.0;
@@ -323,10 +323,10 @@ fn hue_saturation_roundtrips_and_desaturates() {
 #[test]
 fn solid_and_gradient_fill_layers() {
     let mut d = doc_white(10, 1);
-    d.layers.push(Layer::new("fill", LayerContent::Fill(Fill::Solid(Color::rgb(0.0, 0.0, 1.0)))));
+    d.layers.push(Layer::new("fill", LayerContent::Fill(LayerFill::Solid(Color::rgb(0.0, 0.0, 1.0)))));
     assert!(close4(px(&d, 5, 0), [0.0, 0.0, 1.0, 1.0]));
 
-    let g = Fill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, kition_photo_doc::GradientStyle::Linear, false);
+    let g = LayerFill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, kition_photo_doc::GradientStyle::Linear, false);
     let patterns = pattern::PreparedPatterns::new(&[], pattern::PREPARED_PATTERN_BYTES);
     let buf = render_fill(&g, Rect::new(0, 0, 10, 1), Rect::new(0, 0, 10, 1), &patterns);
     // tile independence: a 1px render of the right edge equals the full render
@@ -456,7 +456,8 @@ fn buffer_over_background() {
 // ---------- layer effects ----------
 
 use kition_photo_doc::{
-    Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique, Gradient, GradientStyle, Satin, Shadow, StrokeFx, StrokePosition,
+    Effect, FxCommon, FxPaint, GlowSource, GlowTechnique, GradientStyle, LayerGradient, LayerStyleGlow, LayerStyleShadow, Satin, StrokeFx,
+    StrokePosition,
 };
 
 fn fx_doc(effects: Vec<Effect>) -> Document {
@@ -543,8 +544,8 @@ fn color_overlay_ignores_fill_opacity_but_not_opacity() {
     assert!(close4(px(&d, 20, 20), [0.5, 1.0, 0.5, 1.0]), "{:?}", px(&d, 20, 20));
 }
 
-fn shadow(distance: f32, angle: f32) -> Shadow {
-    Shadow {
+fn shadow(distance: f32, angle: f32) -> LayerStyleShadow {
+    LayerStyleShadow {
         common: FxCommon::new(kition_photo_color::BlendMode::Normal, 1.0),
         color: Color::BLACK,
         angle,
@@ -573,7 +574,7 @@ fn drop_shadow_falls_away_from_light() {
 
 #[test]
 fn drop_shadow_uses_global_light_and_knockout() {
-    let mut d = fx_doc(vec![Effect::DropShadow(Shadow { use_global_light: true, ..shadow(5.0, 0.0) })]);
+    let mut d = fx_doc(vec![Effect::DropShadow(LayerStyleShadow { use_global_light: true, ..shadow(5.0, 0.0) })]);
     d.global_light.angle = -90.0;
     assert!(close4(px(&d, 20, 32), [0.0, 0.0, 0.0, 1.0]));
     // Knock-out: with fill 0 the shadow does not show through the layer.
@@ -587,7 +588,7 @@ fn drop_shadow_uses_global_light_and_knockout() {
 
 #[test]
 fn soft_shadow_is_blurred_and_bounded() {
-    let d = fx_doc(vec![Effect::DropShadow(Shadow { spread: 0.0, size: 6.0, ..shadow(0.0, -90.0) })]);
+    let d = fx_doc(vec![Effect::DropShadow(LayerStyleShadow { spread: 0.0, size: 6.0, ..shadow(0.0, -90.0) })]);
     let edge = px(&d, 30, 20); // just outside the right edge
     let far = px(&d, 39, 20);
     assert!(edge[0] < 0.8 && edge[0] > 0.2, "{edge:?}");
@@ -596,7 +597,7 @@ fn soft_shadow_is_blurred_and_bounded() {
 
 #[test]
 fn inner_shadow_only_inside() {
-    let d = fx_doc(vec![Effect::InnerShadow(Shadow { knocks_out: false, ..shadow(4.0, -90.0) })]);
+    let d = fx_doc(vec![Effect::InnerShadow(LayerStyleShadow { knocks_out: false, ..shadow(4.0, -90.0) })]);
     // Top rows of the square are shadowed (light from the top pushes the
     // outside's shadow down into the shape).
     assert!(close4(px(&d, 20, 11), [0.0, 0.0, 0.0, 1.0]), "{:?}", px(&d, 20, 11));
@@ -604,8 +605,8 @@ fn inner_shadow_only_inside() {
     assert!(close4(px(&d, 20, 5), [1.0; 4]));
 }
 
-fn glow(technique: GlowTechnique, source: GlowSource) -> Glow {
-    Glow {
+fn glow(technique: GlowTechnique, source: GlowSource) -> LayerStyleGlow {
+    LayerStyleGlow {
         common: FxCommon::new(kition_photo_color::BlendMode::Normal, 1.0),
         paint: FxPaint::Color(Color::rgb(0.0, 1.0, 0.0)),
         technique,
@@ -649,9 +650,13 @@ fn precise_inner_glow_from_center_paints_the_middle() {
 // every side and later stops lie further out, opaque until the glow fades.
 #[test]
 fn glow_gradient_follows_the_shape() {
-    let red_to_blue = Gradient { stops: vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (1.0, Color::rgb(0.0, 0.0, 1.0))], ..Gradient::default() };
-    let g =
-        Glow { paint: FxPaint::Gradient(red_to_blue), technique: GlowTechnique::Softer, size: 8.0, ..glow(GlowTechnique::Softer, GlowSource::Edge) };
+    let red_to_blue = LayerGradient { stops: vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (1.0, Color::rgb(0.0, 0.0, 1.0))], ..LayerGradient::default() };
+    let g = LayerStyleGlow {
+        paint: FxPaint::Gradient(red_to_blue),
+        technique: GlowTechnique::Softer,
+        size: 8.0,
+        ..glow(GlowTechnique::Softer, GlowSource::Edge)
+    };
     let d = fx_doc(vec![Effect::OuterGlow(g.clone())]);
     let near = px(&d, 9, 20);
     for p in [px(&d, 30, 20), px(&d, 20, 9), px(&d, 20, 30)] {
@@ -669,7 +674,7 @@ fn glow_gradient_follows_the_shape() {
 
 #[test]
 fn gradient_overlay_follows_angle_and_reverse() {
-    let g = Gradient { stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], angle: 0.0, ..Gradient::default() };
+    let g = LayerGradient { stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], angle: 0.0, ..LayerGradient::default() };
     let d = fx_doc(vec![Effect::GradientOverlay {
         common: FxCommon::new(kition_photo_color::BlendMode::Normal, 1.0),
         gradient: g.clone(),
@@ -679,7 +684,7 @@ fn gradient_overlay_follows_angle_and_reverse() {
     assert!(l[0] < 0.1 && r[0] > 0.9, "{l:?} {r:?}");
     let d = fx_doc(vec![Effect::GradientOverlay {
         common: FxCommon::new(kition_photo_color::BlendMode::Normal, 1.0),
-        gradient: Gradient { reverse: true, style: GradientStyle::Linear, ..g },
+        gradient: LayerGradient { reverse: true, style: GradientStyle::Linear, ..g },
         dither: false,
     }]);
     assert!(px(&d, 10, 20)[0] > 0.9);
@@ -755,7 +760,10 @@ fn group_effects_apply_to_group_shape() {
 #[test]
 fn effects_render_identically_in_tiles() {
     for depth in [SampleType::U8, SampleType::U16, SampleType::F32] {
-        let mut d = fx_doc(vec![Effect::DropShadow(Shadow { spread: 0.0, size: 5.0, ..shadow(4.0, -120.0) }), stroke(2.0, StrokePosition::Outside)]);
+        let mut d = fx_doc(vec![
+            Effect::DropShadow(LayerStyleShadow { spread: 0.0, size: 5.0, ..shadow(4.0, -120.0) }),
+            stroke(2.0, StrokePosition::Outside),
+        ]);
         d.depth = depth;
         for layer in &mut d.layers {
             if let Some(surface) = layer.surface_mut() {
@@ -789,7 +797,7 @@ fn parallel_tiles_match_single_pass() {
     g.opacity = 0.6;
     d.layers.push(g);
     d.layers.push(Layer::new("inv", LayerContent::Adjustment(Adjustment::Invert)));
-    let mut f = Layer::new("fill", LayerContent::Fill(Fill::Solid(Color::rgb(0.5, 0.5, 0.0))));
+    let mut f = Layer::new("fill", LayerContent::Fill(LayerFill::Solid(Color::rgb(0.5, 0.5, 0.0))));
     f.opacity = 0.3;
     d.layers.push(f);
     let r = d.bounds();
@@ -913,10 +921,10 @@ fn shapeless_fx_doc(depth: SampleType) -> Document {
     });
     let stacks = vec![
         vec![stroke(3.0, StrokePosition::Outside)],
-        vec![stroke(2.0, StrokePosition::Inside), Effect::DropShadow(Shadow { size: 6.0, spread: 0.3, noise: 0.2, ..shadow(5.0, -120.0) })],
+        vec![stroke(2.0, StrokePosition::Inside), Effect::DropShadow(LayerStyleShadow { size: 6.0, spread: 0.3, noise: 0.2, ..shadow(5.0, -120.0) })],
         vec![stroke(4.0, StrokePosition::Center)],
-        vec![Effect::InnerShadow(Shadow { size: 4.0, spread: 0.0, ..shadow(3.0, -30.0) })],
-        vec![Effect::OuterGlow(Glow { size: 6.0, spread: 0.2, noise: 0.1, ..glow(GlowTechnique::Softer, GlowSource::Edge) })],
+        vec![Effect::InnerShadow(LayerStyleShadow { size: 4.0, spread: 0.0, ..shadow(3.0, -30.0) })],
+        vec![Effect::OuterGlow(LayerStyleGlow { size: 6.0, spread: 0.2, noise: 0.1, ..glow(GlowTechnique::Softer, GlowSource::Edge) })],
         vec![Effect::InnerGlow(glow(GlowTechnique::Softer, GlowSource::Center)), satin],
         vec![bevel_fx(BevelStyle::Emboss, 2.0)],
         vec![bevel_fx(BevelStyle::PillowEmboss, 0.0), bevel_fx(BevelStyle::OuterBevel, 1.0)],
@@ -950,16 +958,18 @@ fn shapeless_fx_doc(depth: SampleType) -> Document {
     m.fill_rect(Rect::new(8, 240, 36, 380), &[1.0]);
     inner.mask = Some(LayerMask { surface: m, enabled: true, linked: true, density: 1.0, feather: 0.0 });
     let mut g = Layer::group("g", vec![inner]);
-    g.effects.items = vec![Effect::DropShadow(Shadow { size: 40.0, spread: 0.1, ..shadow(90.0, -70.0) }), stroke(120.0, StrokePosition::Outside)];
+    g.effects.items =
+        vec![Effect::DropShadow(LayerStyleShadow { size: 40.0, spread: 0.1, ..shadow(90.0, -70.0) }), stroke(120.0, StrokePosition::Outside)];
     g.opacity = 0.6;
     d.layers.push(g);
     // A clipping mask: a tsly-off stroked layer clipped to a base with large effects of its own.
     let mut base = Layer::raster("base", d.pixel_format());
     base.surface_mut().unwrap().fill_rect(Rect::new(6, 420, 42, 470), &kition_photo_raster::from_rgba(&d.pixel_format(), [0.9, 0.9, 0.2, 1.0]));
-    base.effects.items = vec![Effect::OuterGlow(Glow { size: 150.0, ..glow(GlowTechnique::Softer, GlowSource::Edge) })];
+    base.effects.items = vec![Effect::OuterGlow(LayerStyleGlow { size: 150.0, ..glow(GlowTechnique::Softer, GlowSource::Edge) })];
     let mut clip = Layer::raster("clip", d.pixel_format());
     clip.surface_mut().unwrap().fill_rect(Rect::new(14, 430, 34, 450), &kition_photo_raster::from_rgba(&d.pixel_format(), [0.6, 0.1, 0.6, 1.0]));
-    clip.effects.items = vec![stroke(2.0, StrokePosition::Center), Effect::InnerShadow(Shadow { size: 3.0, spread: 0.0, ..shadow(2.0, -45.0) })];
+    clip.effects.items =
+        vec![stroke(2.0, StrokePosition::Center), Effect::InnerShadow(LayerStyleShadow { size: 3.0, spread: 0.0, ..shadow(2.0, -45.0) })];
     clip.advanced.transparency_shapes = false;
     clip.clipped = true;
     d.layers.push(base);
@@ -1151,7 +1161,7 @@ fn shadow_knockout_needs_see_through_fill() {
     base.layers.push(solid_layer("bg", Rect::new(0, 0, 40, 40), [1.0; 4]));
     let mut l = solid_layer("sq", Rect::new(10, 10, 30, 30), [1.0, 0.0, 0.0, 1.0]);
     l.surface_mut().unwrap().fill_rect(Rect::new(10, 10, 11, 30), &[1.0, 0.0, 0.0, 0.5]);
-    l.effects.items = vec![Effect::DropShadow(Shadow { distance: 0.0, spread: 1.0, size: 4.0, ..shadow(0.0, 0.0) })];
+    l.effects.items = vec![Effect::DropShadow(LayerStyleShadow { distance: 0.0, spread: 1.0, size: 4.0, ..shadow(0.0, 0.0) })];
     base.layers.push(l);
     let on = px(&base, 10, 20);
     if let Effect::DropShadow(s) = &mut base.layers[1].effects.items[0] {
@@ -1500,7 +1510,7 @@ fn small_gradient_fill_matches_expected_values_at_all_depths() {
     let stops = vec![(0.0, Color::rgb(0.0, 0.0, 0.0)), (1.0, Color::rgb(1.0, 1.0, 1.0))];
     for depth in [SampleType::U8, SampleType::U16, SampleType::F32] {
         let mut d = Document::new("g", Size::new(4, 4), ColorMode::Rgb, depth);
-        let fill = Fill::gradient(stops.clone(), -30.0, 1.0, kition_photo_doc::GradientStyle::Reflected, false);
+        let fill = LayerFill::gradient(stops.clone(), -30.0, 1.0, kition_photo_doc::GradientStyle::Reflected, false);
         d.layers.push(Layer::new("g", LayerContent::Fill(fill)));
         let out = flatten(&d);
         for y in 0..4usize {
@@ -1533,7 +1543,7 @@ fn shape_layer_gradients_match_fill_layers() {
             if unsorted {
                 stops.reverse();
             }
-            Fill::Gradient { stops, angle: -30.0, scale: 1.7, style, reverse: false, opacity_stops, midpoints, offset, dither, align }
+            LayerFill::Gradient { stops, angle: -30.0, scale: 1.7, style, reverse: false, opacity_stops, midpoints, offset, dither, align }
         };
     let styles = [GradientStyle::Linear, GradientStyle::Radial, GradientStyle::Angle, GradientStyle::Reflected, GradientStyle::Diamond];
     // (name, midpoints, opacity stops, centre offset, dither, unsorted stops) per case.
@@ -1750,10 +1760,11 @@ fn large_documents_thumbnail_from_a_proxy() {
 /// parallel), each carrying a different effect.
 #[cfg(not(target_arch = "wasm32"))]
 fn nested_parallel_fx_doc() -> Document {
-    use kition_photo_doc::{Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique, StrokeFx, StrokePosition};
+    use kition_photo_doc::{Contour, Effect, FxCommon, FxPaint, GlowSource, GlowTechnique, LayerStyleGlow, StrokeFx, StrokePosition};
     let mut d = doc_white(512, 512);
-    let g =
-        |a: f32| Fill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::rgb(0.2, 0.5, 0.9))], a, 1.0, kition_photo_doc::GradientStyle::Linear, false);
+    let g = |a: f32| {
+        LayerFill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::rgb(0.2, 0.5, 0.9))], a, 1.0, kition_photo_doc::GradientStyle::Linear, false)
+    };
     let mut shadow = Layer::new("shadow", LayerContent::Fill(g(0.0)));
     shadow.effects.items = vec![Effect::default_drop_shadow()];
     let mut stroke = Layer::new("stroke", LayerContent::Fill(g(45.0)));
@@ -1766,7 +1777,7 @@ fn nested_parallel_fx_doc() -> Document {
     })];
     let mut glow = Layer::new("glow", LayerContent::Fill(g(90.0)));
     glow.opacity = 0.5;
-    glow.effects.items = vec![Effect::InnerGlow(Glow {
+    glow.effects.items = vec![Effect::InnerGlow(LayerStyleGlow {
         common: FxCommon::new(BlendMode::Screen, 0.75),
         paint: FxPaint::Color(Color::rgb(1.0, 1.0, 0.7)),
         technique: GlowTechnique::Softer,
@@ -1959,7 +1970,7 @@ fn clipped_brightness_and_desaturation_whiten_a_lighter_color_logo() {
 
 #[test]
 fn outer_glow_does_not_paint_through_a_zero_fill_layer() {
-    use kition_photo_doc::{Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique};
+    use kition_photo_doc::{Contour, Effect, FxCommon, FxPaint, GlowSource, GlowTechnique, LayerStyleGlow};
 
     let background = [0.18, 0.42, 0.85, 1.0];
     let rect = Rect::new(24, 24, 72, 72);
@@ -1969,7 +1980,7 @@ fn outer_glow_does_not_paint_through_a_zero_fill_layer() {
         d.layers[0].surface_mut().unwrap().fill_rect(bounds, &background);
         let mut layer = solid_layer("glow", rect, [1.0, 0.92, 0.25, 1.0]);
         layer.fill_opacity = 0.0;
-        layer.effects.items.push(Effect::OuterGlow(Glow {
+        layer.effects.items.push(Effect::OuterGlow(LayerStyleGlow {
             common: FxCommon::new(BlendMode::Normal, 1.0),
             paint: FxPaint::Color(Color::rgb(1.0, 0.94, 0.28)),
             technique,

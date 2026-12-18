@@ -6,8 +6,8 @@
 use kition_photo_color::{BlendMode, Color};
 use kition_photo_doc::adjust::CurvePoint;
 use kition_photo_doc::{
-    Bevel, BevelContour, BevelLight, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique,
-    Gradient, Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
+    Bevel, BevelContour, BevelLight, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, GlowSource, GlowTechnique,
+    LayerGradient, LayerStyleGlow, LayerStyleShadow, Satin, StrokeFx, StrokePosition, flip_angle,
 };
 use kition_photo_psd::descriptor::{Descriptor, Id, UnicodeString, Value, VersionedDescriptor};
 
@@ -162,11 +162,11 @@ fn common(d: &Descriptor, blend: BlendMode, opacity: f32) -> FxCommon {
     FxCommon { hidden: matches!(d.get("enab"), Some(Value::Boolean(false))), blend: blend_of(d, "Md  ", blend), opacity: pct(d, "Opct", opacity) }
 }
 
-fn gradient_from(d: &Descriptor) -> Gradient {
+fn gradient_from(d: &Descriptor) -> LayerGradient {
     let (stops, opacity_stops) = get_desc(d, "Grad").map(|g| crate::blocks::gradient_stops_with(g, enum_of(d, "gs99"))).unwrap_or_default();
     let off = get_desc(d, "Ofst");
-    Gradient {
-        stops: if stops.is_empty() { Gradient::default().stops } else { stops },
+    LayerGradient {
+        stops: if stops.is_empty() { LayerGradient::default().stops } else { stops },
         opacity_stops,
         style: gradient_style(d),
         angle: flip_angle(f(d, "Angl", 90.0)),
@@ -177,8 +177,8 @@ fn gradient_from(d: &Descriptor) -> Gradient {
     }
 }
 
-fn parse_shadow(d: &Descriptor, inner: bool) -> Shadow {
-    Shadow {
+fn parse_shadow(d: &Descriptor, inner: bool) -> LayerStyleShadow {
+    LayerStyleShadow {
         common: common(d, BlendMode::Multiply, 0.75),
         color: color(d, "Clr "),
         angle: flip_angle(f(d, "lagl", 120.0)),
@@ -193,9 +193,9 @@ fn parse_shadow(d: &Descriptor, inner: bool) -> Shadow {
     }
 }
 
-fn parse_glow(d: &Descriptor, inner: bool) -> Glow {
+fn parse_glow(d: &Descriptor, inner: bool) -> LayerStyleGlow {
     let paint = if d.get("Grad").is_some() { FxPaint::Gradient(gradient_from(d)) } else { FxPaint::Color(color(d, "Clr ")) };
-    Glow {
+    LayerStyleGlow {
         common: common(d, BlendMode::Screen, 0.75),
         paint,
         technique: if enum_of(d, "GlwT") == Some(b"PrBL") { GlowTechnique::Precise } else { GlowTechnique::Softer },
@@ -363,7 +363,7 @@ fn with_common(d: Descriptor, c: &FxCommon) -> Descriptor {
         .with("Opct", unit(b"#Prc", c.opacity * 100.0))
 }
 
-fn gradient_keys(mut d: Descriptor, g: &Gradient) -> Descriptor {
+fn gradient_keys(mut d: Descriptor, g: &LayerGradient) -> Descriptor {
     d = d
         .with("Grad", Value::Descriptor(gradient_desc(&g.stops, &g.opacity_stops)))
         .with("Angl", unit(b"#Ang", flip_angle(g.angle)))
@@ -599,7 +599,7 @@ pub fn parse_lrfx(data: &[u8]) -> Option<(bool, Vec<Effect>)> {
                 let enabled = *data.get(b + 38)? != 0;
                 let use_global = *data.get(b + 39)? != 0;
                 let opacity = f32::from(*data.get(b + 40)?) / 255.0;
-                let s = Shadow {
+                let s = LayerStyleShadow {
                     common: FxCommon { hidden: !enabled, blend, opacity },
                     color,
                     angle,
@@ -620,7 +620,7 @@ pub fn parse_lrfx(data: &[u8]) -> Option<(bool, Vec<Effect>)> {
                 let blend = blend_at(b + 22);
                 let enabled = *data.get(b + 30)? != 0;
                 let opacity = f32::from(*data.get(b + 31)?) / 255.0;
-                let g = Glow {
+                let g = LayerStyleGlow {
                     common: FxCommon { hidden: !enabled, blend, opacity },
                     paint: FxPaint::Color(color),
                     technique: GlowTechnique::Softer,
@@ -655,14 +655,14 @@ mod tests {
     use super::*;
 
     fn sample_effects() -> Vec<Effect> {
-        let g = Gradient {
+        let g = LayerGradient {
             stops: vec![(0.0, Color::rgb(1.0, 0.0, 0.0)), (1.0, Color::rgb(0.0, 0.0, 1.0))],
             opacity_stops: vec![(0.0, 1.0), (1.0, 0.5)],
-            ..Gradient::default()
+            ..LayerGradient::default()
         };
         vec![
             Effect::default_drop_shadow(),
-            Effect::DropShadow(Shadow {
+            Effect::DropShadow(LayerStyleShadow {
                 distance: 9.0,
                 spread: 0.25,
                 contour: Contour::Custom {
@@ -678,14 +678,14 @@ mod tests {
                     _ => unreachable!(),
                 }
             }),
-            Effect::InnerShadow(Shadow {
+            Effect::InnerShadow(LayerStyleShadow {
                 knocks_out: false,
                 ..match Effect::default_drop_shadow() {
                     Effect::DropShadow(s) => s,
                     _ => unreachable!(),
                 }
             }),
-            Effect::OuterGlow(Glow {
+            Effect::OuterGlow(LayerStyleGlow {
                 common: FxCommon::new(BlendMode::Screen, 0.5),
                 paint: FxPaint::Color(Color::rgb(1.0, 1.0, 0.0)),
                 technique: GlowTechnique::Precise,
@@ -698,7 +698,7 @@ mod tests {
                 noise: 0.0,
                 source: GlowSource::Edge,
             }),
-            Effect::InnerGlow(Glow {
+            Effect::InnerGlow(LayerStyleGlow {
                 common: FxCommon::new(BlendMode::Screen, 0.75),
                 paint: FxPaint::Gradient(g.clone()),
                 technique: GlowTechnique::Softer,

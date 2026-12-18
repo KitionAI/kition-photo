@@ -361,13 +361,13 @@ fn adjustment_and_fill_layers_from_psd() {
     f.layers_mut().push(mk("red", b"SoCo", soco));
     let (d, _) = psd_to_document(&f);
     let n = d.layers.len();
-    use kition_photo_doc::{Adjustment, Fill};
+    use kition_photo_doc::{Adjustment, LayerFill};
     assert!(matches!(d.layers[n - 4].content, LayerContent::Adjustment(Adjustment::Invert)));
     assert!(matches!(d.layers[n - 3].content, LayerContent::Adjustment(Adjustment::Posterize { levels: 4 })));
     assert!(
         matches!(&d.layers[n - 2].content, LayerContent::Adjustment(Adjustment::Unsupported { psd_key, raw }) if psd_key == "selc" && raw == &vec![1, 2, 3])
     );
-    assert!(matches!(&d.layers[n - 1].content, LayerContent::Fill(Fill::Solid(c)) if c.c[0] == 1.0));
+    assert!(matches!(&d.layers[n - 1].content, LayerContent::Fill(LayerFill::Solid(c)) if c.c[0] == 1.0));
 }
 
 #[test]
@@ -415,7 +415,7 @@ fn fill_layer_keeps_stored_pixels() {
     // Editing the fill invalidates the cache.
     let mut d2 = d.clone();
     let n = d2.layers.len();
-    d2.layers[n - 1].content = LayerContent::Fill(kition_photo_doc::Fill::Solid(kition_photo_color::Color::rgb(0.0, 0.0, 1.0)));
+    d2.layers[n - 1].content = LayerContent::Fill(kition_photo_doc::LayerFill::Solid(kition_photo_color::Color::rgb(0.0, 0.0, 1.0)));
     let p = kition_photo_compose::flatten(&d2).get(1, 1);
     assert!(p[2] > 0.99 && p[0] < 0.01, "{p:?}");
 }

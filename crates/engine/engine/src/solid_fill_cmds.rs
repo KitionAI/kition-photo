@@ -3,7 +3,7 @@
 use kition_photo_color::Color;
 #[cfg(test)]
 use kition_photo_color::ColorMode;
-use kition_photo_doc::{Fill, LayerContent};
+use kition_photo_doc::{LayerContent, LayerFill};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, check_pixels_unlocked, layer_param};
@@ -38,7 +38,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let id = layer_param(s, p)?;
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    let LayerContent::Fill(Fill::Solid(original)) = layer.content else { return Err(bad("the target must be a Solid Color Fill layer")) };
+    let LayerContent::Fill(LayerFill::Solid(original)) = layer.content else { return Err(bad("the target must be a Solid Color Fill layer")) };
     let given = p.get("color").ok_or_else(|| bad("color is required"))?;
     let mut color = color_param(given)?;
     if given.get("alpha").is_none() {
@@ -52,7 +52,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         }
         s.edit("Solid Color", |doc, _| {
             let layer = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-            layer.content = LayerContent::Fill(Fill::Solid(color));
+            layer.content = LayerContent::Fill(LayerFill::Solid(color));
             Ok(())
         })?;
     }
@@ -91,18 +91,18 @@ mod tests {
             let color = Color { mode: ColorMode::Lab, c: [0.512345, 0.48, 0.6, 0.0], alpha: 0.345678 };
             s.execute(SET, json!({"layer": id, "color": color})).unwrap();
             let mut expected = (*before).clone();
-            expected.layer_mut(kition_photo_doc::LayerId(id)).unwrap().content = LayerContent::Fill(Fill::Solid(color));
+            expected.layer_mut(kition_photo_doc::LayerId(id)).unwrap().content = LayerContent::Fill(LayerFill::Solid(color));
             assert_eq!(*s.active().unwrap().doc, expected);
             assert_eq!(s.active().unwrap().history.entries().len(), count + 1);
             s.execute("edit.undo", json!({})).unwrap();
             assert_eq!(*s.active().unwrap().doc, *before);
             s.execute("edit.redo", json!({})).unwrap();
-            assert_eq!(s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content, LayerContent::Fill(Fill::Solid(color)));
+            assert_eq!(s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content, LayerContent::Fill(LayerFill::Solid(color)));
             let count = s.active().unwrap().history.entries().len();
             s.execute(SET, json!({"color": color})).unwrap();
             assert_eq!(s.active().unwrap().history.entries().len(), count, "unchanged colour is not a history step");
             s.execute(SET, json!({"color": {"rgb": "#abcdef"}})).unwrap();
-            let LayerContent::Fill(Fill::Solid(changed)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
+            let LayerContent::Fill(LayerFill::Solid(changed)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
                 panic!()
             };
             assert_eq!(changed.alpha, color.alpha);
@@ -162,7 +162,7 @@ mod tests {
                 .as_u64()
                 .unwrap();
             let original = match s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content {
-                LayerContent::Fill(Fill::Solid(c)) => c,
+                LayerContent::Fill(LayerFill::Solid(c)) => c,
                 _ => panic!(),
             };
             assert_eq!(s.active().unwrap().doc.mode, mode);
@@ -174,7 +174,8 @@ mod tests {
                 let expected = rgb.in_mode(mode);
                 let result = s.execute(SET, json!({"layer": id, "color": value})).unwrap();
                 assert_eq!(serde_json::from_value::<Color>(result["color"].clone()).unwrap(), expected);
-                let LayerContent::Fill(Fill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
+                let LayerContent::Fill(LayerFill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content
+                else {
                     panic!()
                 };
                 assert_eq!(stored, expected);
@@ -188,17 +189,17 @@ mod tests {
             assert_eq!(s.active().unwrap().history.entries().len(), count + 2);
             let expected = Color::rgba(0.25, 0.5, 0.75, 0.25).in_mode(mode);
             s.execute(SET, json!({"layer": id, "color": {"rgbFloat": [0.25, 0.5, 0.75], "alpha": 0.25}})).unwrap();
-            let LayerContent::Fill(Fill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
+            let LayerContent::Fill(LayerFill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
                 panic!()
             };
             assert_eq!(stored, expected);
             s.execute("edit.undo", json!({})).unwrap();
-            let LayerContent::Fill(Fill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
+            let LayerContent::Fill(LayerFill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
                 panic!()
             };
             assert_eq!(stored, Color::rgba(0.25, 0.5, 0.75, original.alpha).in_mode(mode));
             s.execute("edit.redo", json!({})).unwrap();
-            let LayerContent::Fill(Fill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
+            let LayerContent::Fill(LayerFill::Solid(stored)) = s.active().unwrap().doc.layer(kition_photo_doc::LayerId(id)).unwrap().content else {
                 panic!()
             };
             assert_eq!(stored, expected);
@@ -251,7 +252,7 @@ mod tests {
         let wide = Color { mode: ColorMode::Lab, c: [1.0, 0.0, 0.6, 0.0], alpha: 0.75 };
         s.execute(SET, json!({"color": wide})).unwrap();
         let active = s.active().unwrap().active_layer.unwrap();
-        let LayerContent::Fill(Fill::Solid(stored)) = s.active().unwrap().doc.layer(active).unwrap().content else { panic!() };
+        let LayerContent::Fill(LayerFill::Solid(stored)) = s.active().unwrap().doc.layer(active).unwrap().content else { panic!() };
         assert_eq!(stored, wide);
     }
 }

@@ -2,7 +2,7 @@
 //! mode, so they composite as the same colour painted on a pixel layer does.
 
 use crate::Session;
-use kition_photo_doc::{ColorMode, Fill, LayerContent};
+use kition_photo_doc::{ColorMode, LayerContent, LayerFill};
 use serde_json::{Value, json};
 
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
@@ -35,7 +35,7 @@ fn close(a: [f32; 4], b: [f32; 4], tol: f32) -> bool {
     a.iter().zip(&b).all(|(x, y)| (x - y).abs() <= tol)
 }
 
-fn active_fill(s: &Session) -> Fill {
+fn active_fill(s: &Session) -> LayerFill {
     let st = s.active().unwrap();
     match &st.doc.layer(st.active_layer.unwrap()).unwrap().content {
         LayerContent::Fill(f) => f.clone(),
@@ -43,11 +43,11 @@ fn active_fill(s: &Session) -> Fill {
     }
 }
 
-fn fill_colors(f: &Fill) -> Vec<kition_photo_doc::Color> {
+fn fill_colors(f: &LayerFill) -> Vec<kition_photo_doc::Color> {
     match f {
-        Fill::Solid(c) => vec![*c],
-        Fill::Gradient { stops, .. } => stops.iter().map(|s| s.1).collect(),
-        Fill::Pattern { .. } => Vec::new(),
+        LayerFill::Solid(c) => vec![*c],
+        LayerFill::Gradient { stops, .. } => stops.iter().map(|s| s.1).collect(),
+        LayerFill::Pattern { .. } => Vec::new(),
     }
 }
 
@@ -113,7 +113,7 @@ fn gradient_edits_keep_colours_in_the_document_mode() {
 fn rgb_documents_keep_rgb_fill_colours() {
     let mut s = session("rgb", 8);
     s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#0000ff"}})).unwrap();
-    assert_eq!(active_fill(&s), Fill::Solid(kition_photo_doc::Color::rgb(0.0, 0.0, 1.0)));
+    assert_eq!(active_fill(&s), LayerFill::Solid(kition_photo_doc::Color::rgb(0.0, 0.0, 1.0)));
     assert!(close(pixel(&mut s, 10, 10), BLUE, 1e-6));
 }
 

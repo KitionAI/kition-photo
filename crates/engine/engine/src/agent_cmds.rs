@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use kition_photo_color::ColorMode;
-use kition_photo_doc::{Adjustment, Fill, LayerContent, LayerId, LayerMask, stored};
+use kition_photo_doc::{Adjustment, LayerContent, LayerFill, LayerId, LayerMask, stored};
 use kition_photo_raster::Surface;
 use serde_json::{Map, Value, json};
 
@@ -677,7 +677,7 @@ pub fn fill_from_stored(value: &Value) -> Value {
 const FILL_HOW: &str = "a fill is exactly one of {\"color\": colour} or {\"gradient\": {\"stops\": [{\"position\": 0..1, \"color\": colour}, …] (2 or more), \"kind\"?, \"angle\"?, …}} as photo_inspect reads it";
 
 /// A fill as an agent writes it, refused when a member is unknown or out of range.
-pub fn fill(cmd: &str, value: &Value) -> Result<Fill> {
+pub fn fill(cmd: &str, value: &Value) -> Result<LayerFill> {
     let how = FILL_HOW;
     let o = value.as_object().filter(|o| o.len() == 1).ok_or_else(|| bad(cmd, format!("`fill` is {value}: {how}")))?;
     let gradient = match (o.get("color"), o.get("gradient")) {
@@ -700,12 +700,12 @@ pub fn fill(cmd: &str, value: &Value) -> Result<Fill> {
     if gradient.is_some() {
         // The members left out take a plain linear gradient's.
         let black = kition_photo_color::Color::rgba(0.0, 0.0, 0.0, 1.0);
-        let plain = Fill::gradient(vec![(0.0, black), (1.0, black)], 0.0, 1.0, kition_photo_doc::GradientStyle::Linear, false);
+        let plain = LayerFill::gradient(vec![(0.0, black), (1.0, black)], 0.0, 1.0, kition_photo_doc::GradientStyle::Linear, false);
         let mut base = stored::to_value(&plain).map_err(|e| EngineError::Other(e.to_string()))?;
         merge(&mut base, &stored_value);
         stored_value = base;
     }
-    let parsed: Fill = stored::from_value(stored_value).map_err(|e| bad(cmd, format!("`fill` is {value}: {e}; {how}")))?;
+    let parsed: LayerFill = stored::from_value(stored_value).map_err(|e| bad(cmd, format!("`fill` is {value}: {e}; {how}")))?;
     let back = fill_from_stored(&stored::to_value(&parsed).map_err(|e| EngineError::Other(e.to_string()))?);
     let mut extra = Vec::new();
     unknown(value, &back, "", &mut extra);
@@ -1070,10 +1070,10 @@ fn shape_params(p: &Value) -> Result<Value> {
 }
 
 /// A fill as `shape.add`'s `fill` takes it.
-fn paint_param(parsed: &Fill, value: &Value) -> Value {
+fn paint_param(parsed: &LayerFill, value: &Value) -> Value {
     match parsed {
-        Fill::Solid(_) => value.get("color").cloned().unwrap_or(Value::Null),
-        Fill::Gradient { .. } => {
+        LayerFill::Solid(_) => value.get("color").cloned().unwrap_or(Value::Null),
+        LayerFill::Gradient { .. } => {
             let gradient = value.get("gradient").cloned().unwrap_or(Value::Null);
             let stops: Vec<Value> = gradient
                 .get("stops")

@@ -7,7 +7,7 @@ fn session(depth: u32, background: &str) -> Session {
     s
 }
 
-fn active_fill(s: &Session) -> Fill {
+fn active_fill(s: &Session) -> LayerFill {
     let d = s.active().unwrap();
     match &d.doc.layer(d.active_layer.unwrap()).unwrap().content {
         LayerContent::Fill(f) => f.clone(),
@@ -37,7 +37,7 @@ fn create_makes_a_canvas_aligned_fill_layer_with_the_drag_as_handles() {
     assert!(l.mask.is_none(), "no selection, no mask");
     assert_eq!(l.opacity, 0.5);
     assert_eq!(l.blend, kition_photo_color::BlendMode::Multiply);
-    let Fill::Gradient { style, align, dither, .. } = active_fill(&s) else { panic!() };
+    let LayerFill::Gradient { style, align, dither, .. } = active_fill(&s) else { panic!() };
     assert_eq!(style, GradientStyle::Radial);
     assert!(!align && dither);
     let g = s.execute(GET, json!({})).unwrap();
@@ -126,7 +126,7 @@ fn create_honours_explicit_opacity_stops() {
             p[k] = v.clone();
         }
         s.execute(CREATE, p).unwrap();
-        let Fill::Gradient { opacity_stops, .. } = active_fill(&s) else { panic!("not a gradient fill") };
+        let LayerFill::Gradient { opacity_stops, .. } = active_fill(&s) else { panic!("not a gradient fill") };
         assert_eq!(opacity_stops, vec![(0.0, 0.65), (1.0, 0.0)], "{extra}");
     }
 }
@@ -164,7 +164,7 @@ fn stops_add_move_recolour_delete_and_midpoints() {
     let mut s = session(8, "white");
     s.execute(CREATE, json!({"from": [0, 0], "to": [48, 0], "stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "dither": false})).unwrap();
     let stops = |s: &Session| match active_fill(s) {
-        Fill::Gradient { stops, midpoints, opacity_stops, .. } => (stops, midpoints, opacity_stops),
+        LayerFill::Gradient { stops, midpoints, opacity_stops, .. } => (stops, midpoints, opacity_stops),
         _ => panic!("not a gradient fill"),
     };
     // Add: the new stop takes the colour the gradient has there.
@@ -355,7 +355,7 @@ fn stop_rejects_huge_indices_without_panicking() {
     assert!(matches!(&r, Err(EngineError::BadParams { msg, .. }) if msg.contains("no segment 1 (there are 1)")), "{r:?}");
     // Control: a valid midpoint edit still applies as one undo step.
     s.execute(STOP, json!({"action": "midpoint", "index": 0, "location": 0.25})).unwrap();
-    let Fill::Gradient { midpoints, .. } = active_fill(&s) else { panic!("not a gradient fill") };
+    let LayerFill::Gradient { midpoints, .. } = active_fill(&s) else { panic!("not a gradient fill") };
     assert_eq!(midpoints, vec![0.25]);
     assert_eq!(s.active().unwrap().history.past_len(), h + 1);
 }

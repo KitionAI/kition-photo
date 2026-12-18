@@ -4,7 +4,7 @@
 //! Groups hold pattern **ids**. Library patterns that are in no group (newly defined or imported)
 //! are shown in a trailing "Patterns" group; ids whose pattern was deleted are dropped.
 
-use kition_photo_doc::{Fill, LayerContent};
+use kition_photo_doc::{LayerContent, LayerFill};
 use serde_json::{Value, json};
 
 use super::{Group, always, bad, edit_groups, group_index, req_str, str_param};
@@ -70,7 +70,7 @@ fn pattern_key(s: &Session, p: &Value, cmd: &str) -> Result<kition_photo_doc::Pa
 fn active_pattern_fill(s: &Session) -> Option<kition_photo_doc::LayerId> {
     let d = s.active()?;
     let id = d.active_layer?;
-    matches!(d.doc.layer(id)?.content, LayerContent::Fill(Fill::Pattern { .. })).then_some(id)
+    matches!(d.doc.layer(id)?.content, LayerContent::Fill(LayerFill::Pattern { .. })).then_some(id)
 }
 
 fn select(s: &mut Session, p: &Value) -> Result<Value> {
@@ -85,7 +85,7 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
         s.edit("Change Pattern Fill", |doc, _| {
             crate::pattern_cmds::ensure_in_doc(doc, &pat);
             if let Some(l) = doc.layer_mut(id)
-                && let LayerContent::Fill(Fill::Pattern { name, id: pid, .. }) = &mut l.content
+                && let LayerContent::Fill(LayerFill::Pattern { name, id: pid, .. }) = &mut l.content
             {
                 *name = pat.name.clone();
                 *pid = pat.id.clone();

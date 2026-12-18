@@ -5,7 +5,7 @@
 //! "Foreground to Background") and transparency stops, both at `0..=1`. Midpoints are
 //! always 50 %. Built-in colours are our own.
 
-use kition_photo_doc::{Color, Fill, Layer, LayerContent};
+use kition_photo_doc::{Color, Layer, LayerContent, LayerFill};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -414,7 +414,7 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
 fn active_gradient_fill(s: &Session) -> Option<kition_photo_doc::LayerId> {
     let d = s.active()?;
     let id = d.active_layer?;
-    matches!(d.doc.layer(id)?.content, LayerContent::Fill(Fill::Gradient { .. })).then_some(id)
+    matches!(d.doc.layer(id)?.content, LayerContent::Fill(LayerFill::Gradient { .. })).then_some(id)
 }
 
 fn select(s: &mut Session, p: &Value) -> Result<Value> {
@@ -430,7 +430,7 @@ fn select(s: &mut Session, p: &Value) -> Result<Value> {
         s.edit("Change Gradient Fill", |doc, _| {
             let mode = doc.mode;
             if let Some(l) = doc.layer_mut(id)
-                && let LayerContent::Fill(Fill::Gradient { stops, opacity_stops, midpoints, .. }) = &mut l.content
+                && let LayerContent::Fill(LayerFill::Gradient { stops, opacity_stops, midpoints, .. }) = &mut l.content
             {
                 *stops = stops_new.into_iter().map(|(t, c)| (t, c.in_mode(mode))).collect();
                 *opacity_stops = opacity_new;
@@ -586,7 +586,7 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     let style = crate::layer_style::gradient_style_param(CMD, p, "style")?;
     let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
     let id = s.edit("New Gradient Fill Layer", |doc, active| {
-        let fill = Fill::gradient(stops, angle, scale, style, reverse).in_mode(doc.mode);
+        let fill = LayerFill::gradient(stops, angle, scale, style, reverse).in_mode(doc.mode);
         let id = doc.insert_new(*active, Layer::new(doc.next_layer_name("Gradient Fill"), LayerContent::Fill(fill)));
         *active = Some(id);
         Ok(id)

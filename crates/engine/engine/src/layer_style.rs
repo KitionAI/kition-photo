@@ -3,8 +3,8 @@
 use kition_photo_color::{BlendMode, Color};
 use kition_photo_doc::adjust::CurvePoint;
 use kition_photo_doc::{
-    Bevel, BevelLight, BevelStyle, BevelTechnique, Contour, Effect, FxCommon, FxPaint, Glow, GlowSource, GlowTechnique, Gradient, GradientStyle,
-    Satin, Shadow, StrokeFx, StrokePosition,
+    Bevel, BevelLight, BevelStyle, BevelTechnique, Contour, Effect, FxCommon, FxPaint, GlowSource, GlowTechnique, GradientStyle, LayerGradient,
+    LayerStyleGlow, LayerStyleShadow, Satin, StrokeFx, StrokePosition,
 };
 use serde_json::{Value, json};
 
@@ -60,14 +60,14 @@ fn color(p: &Value, k: &str, d: [f32; 3]) -> Color {
     let c = color_of(p, k).map_or(d, |c| c.to_rgb());
     Color::rgb(c[0], c[1], c[2])
 }
-fn gradient(p: &Value) -> std::result::Result<Gradient, String> {
-    Ok(Gradient {
+fn gradient(p: &Value) -> std::result::Result<LayerGradient, String> {
+    Ok(LayerGradient {
         stops: vec![(0.0, color(p, "from", [0.0; 3])), (1.0, color(p, "to", [1.0; 3]))],
         style: word(p, "style", GRADIENT_STYLES)?.unwrap_or(GradientStyle::Linear),
         angle: f(p, "angle", -90.0),
         scale: f(p, "scale", 1.0),
         reverse: b(p, "reverse", false),
-        ..Gradient::default()
+        ..LayerGradient::default()
     })
 }
 
@@ -136,7 +136,7 @@ pub fn contour_param(c: &Contour) -> Value {
 
 /// An effect of `kind` with its factory settings (before params are applied).
 fn fresh_effect(kind: &str) -> Option<Effect> {
-    let shadow = |inner: bool| Shadow {
+    let shadow = |inner: bool| LayerStyleShadow {
         common: FxCommon::new(BlendMode::Multiply, 0.75),
         color: Color::BLACK,
         angle: -120.0,
@@ -149,7 +149,7 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
         noise: 0.0,
         knocks_out: !inner,
     };
-    let glow = || Glow {
+    let glow = || LayerStyleGlow {
         common: FxCommon::new(BlendMode::Screen, 0.75),
         paint: FxPaint::Color(Color::rgb(1.0, 1.0, 190.0 / 255.0)),
         technique: GlowTechnique::Softer,
@@ -174,7 +174,9 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
             paint: FxPaint::Color(Color::rgb(1.0, 0.0, 0.0)),
         }),
         "colorOverlay" => Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, 1.0), color: Color::rgb(1.0, 0.0, 0.0) },
-        "gradientOverlay" => Effect::GradientOverlay { common: FxCommon::new(BlendMode::Normal, 1.0), gradient: Gradient::default(), dither: false },
+        "gradientOverlay" => {
+            Effect::GradientOverlay { common: FxCommon::new(BlendMode::Normal, 1.0), gradient: LayerGradient::default(), dither: false }
+        }
         "patternOverlay" => Effect::PatternOverlay {
             common: FxCommon::new(BlendMode::Normal, 1.0),
             name: String::new(),
@@ -219,7 +221,7 @@ fn fresh_effect(kind: &str) -> Option<Effect> {
 
 /// Edits an existing gradient in place: only the end colours and geometry.
 /// Intermediate stops, opacity stops, alignment and offset survive a round trip.
-fn overlay_gradient(g: &mut Gradient, p: &Value) -> std::result::Result<(), String> {
+fn overlay_gradient(g: &mut LayerGradient, p: &Value) -> std::result::Result<(), String> {
     if let Some(c) = color_of(p, "from")
         && let Some(first) = g.stops.first_mut()
     {
@@ -1143,7 +1145,10 @@ mod tests {
             common: kition_photo_doc::FxCommon::new(BlendMode::Normal, 1.0),
             size: 7.0,
             position: StrokePosition::Outside,
-            paint: FxPaint::Gradient(Gradient { stops: vec![(0.0, Color::rgb(0.0, 0.0, 1.0)), (1.0, Color::WHITE)], ..Gradient::default() }),
+            paint: FxPaint::Gradient(LayerGradient {
+                stops: vec![(0.0, Color::rgb(0.0, 0.0, 1.0)), (1.0, Color::WHITE)],
+                ..LayerGradient::default()
+            }),
         });
         let r = s
             .execute(

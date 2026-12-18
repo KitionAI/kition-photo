@@ -517,7 +517,14 @@ fn every_feature() -> Document {
     }
     doc.layers.push(Layer::new(
         "Pattern fill",
-        LayerContent::Fill(Fill::Pattern { name: "Scribble".into(), scale: 0.5, id: pattern.clone(), angle: 15.0, link: false, phase: (2.0, 3.0) }),
+        LayerContent::Fill(LayerFill::Pattern {
+            name: "Scribble".into(),
+            scale: 0.5,
+            id: pattern.clone(),
+            angle: 15.0,
+            link: false,
+            phase: (2.0, 3.0),
+        }),
     ));
     let mut solid = Layer::raster("Solid", pf);
     solid.content = LayerContent::Raster(Surface::with_default(pf, &vec![0.5; pf.channels()]));
@@ -526,8 +533,8 @@ fn every_feature() -> Document {
     // Every layer effect, effect paint and contour.
     let common = || FxCommon::new(BlendMode::Screen, 0.75);
     let cone = Contour::Custom { name: "Cone".into(), points: vec![CurvePoint { input: 0.0, output: 1.0 }, CurvePoint { input: 1.0, output: 0.0 }] };
-    let gradient = Gradient { opacity_stops: vec![(0.0, 1.0), (1.0, 0.5)], ..Gradient::default() };
-    let glow = Glow {
+    let gradient = LayerGradient { opacity_stops: vec![(0.0, 1.0), (1.0, 0.5)], ..LayerGradient::default() };
+    let glow = LayerStyleGlow {
         common: common(),
         paint: FxPaint::Color(Color::rgb(1.0, 1.0, 0.0)),
         technique: GlowTechnique::Softer,
@@ -544,9 +551,14 @@ fn every_feature() -> Document {
     let mut styled = Layer::raster("Styled", pf);
     styled.effects.items = vec![
         Effect::DropShadow(shadow.clone()),
-        Effect::InnerShadow(Shadow { contour: cone.clone(), knocks_out: false, ..shadow }),
+        Effect::InnerShadow(LayerStyleShadow { contour: cone.clone(), knocks_out: false, ..shadow }),
         Effect::OuterGlow(glow.clone()),
-        Effect::InnerGlow(Glow { paint: FxPaint::Gradient(gradient.clone()), technique: GlowTechnique::Precise, source: GlowSource::Center, ..glow }),
+        Effect::InnerGlow(LayerStyleGlow {
+            paint: FxPaint::Gradient(gradient.clone()),
+            technique: GlowTechnique::Precise,
+            source: GlowSource::Center,
+            ..glow
+        }),
         Effect::Stroke(StrokeFx {
             common: common(),
             size: 3.0,
@@ -617,7 +629,7 @@ fn every_feature() -> Document {
         )
     };
     let stroke = ShapeStroke {
-        paint: Fill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, GradientStyle::Radial, false),
+        paint: LayerFill::gradient(vec![(0.0, Color::BLACK), (1.0, Color::WHITE)], 0.0, 1.0, GradientStyle::Radial, false),
         ..ShapeStroke::default()
     };
     doc.layers.extend([
@@ -799,7 +811,7 @@ fn an_image_using_every_feature_conforms_to_the_schema() {
     let content = String::from_utf8(replica.content_snapshot().unwrap()).unwrap();
     let schema: Value = serde_json::from_str(include_str!("../model/schema.json")).unwrap();
     let mut missing = Vec::new();
-    for name in ["Adjustment", "Fill", "Effect", "FxPaint", "Contour", "LiveShape", "TextShape", "VariableDef"] {
+    for name in ["Adjustment", "LayerFill", "Effect", "FxPaint", "Contour", "LiveShape", "TextShape", "VariableDef"] {
         for variant in schema["definitions"][name]["variants"].as_object().unwrap().keys() {
             if !content.contains(&format!("\"kind\":\"{variant}\"")) {
                 missing.push(format!("{name}.{variant}"));

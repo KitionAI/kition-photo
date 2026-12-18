@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::Session;
-use kition_photo_doc::{Fill, LayerContent, LayerId};
+use kition_photo_doc::{LayerContent, LayerFill, LayerId};
 
 fn session(depth: u32) -> Session {
     let mut s = Session::new();
@@ -251,7 +251,7 @@ fn gradient_apply_creates_fill_layer_and_select_recolours_it() {
     let r = s.execute("gradient.presets.apply", json!({"preset": "Blue 01", "angle": 0})).unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     let stops = |s: &Session| match &s.active().unwrap().doc.layer(id).unwrap().content {
-        LayerContent::Fill(Fill::Gradient { stops, angle, .. }) => (stops.clone(), *angle),
+        LayerContent::Fill(LayerFill::Gradient { stops, angle, .. }) => (stops.clone(), *angle),
         _ => panic!("not a gradient fill"),
     };
     let (st, angle) = stops(&s);
@@ -347,7 +347,7 @@ fn pattern_groups_select_apply_and_sync() {
     let r = s.execute("pattern.presets.apply", json!({})).unwrap();
     let id = LayerId(r["layer"].as_u64().unwrap());
     let name_of = |s: &Session| match &s.active().unwrap().doc.layer(id).unwrap().content {
-        LayerContent::Fill(Fill::Pattern { name, .. }) => name.clone(),
+        LayerContent::Fill(LayerFill::Pattern { name, .. }) => name.clone(),
         _ => panic!(),
     };
     assert_eq!(name_of(&s), "Bricks");

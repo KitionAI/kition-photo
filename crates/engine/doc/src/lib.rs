@@ -35,8 +35,8 @@ pub use blend_if::{BlendIf, BlendRange};
 pub use comments::{Comment, CommentThread, ThreadAnchor};
 pub use comps::{Artboard, ArtboardBackground, CompAppearance, CompLayerState, LayerComp};
 pub use effects::{
-    Bevel, BevelContour, BevelLight, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, GlobalLight, Glow, GlowSource,
-    GlowTechnique, Gradient, GradientStyle, Satin, Shadow, StrokeFx, StrokePosition, flip_angle,
+    Bevel, BevelContour, BevelLight, BevelStyle, BevelTechnique, BevelTexture, Contour, Effect, FxCommon, FxPaint, GlobalLight, GlowSource,
+    GlowTechnique, GradientStyle, LayerGradient, LayerStyleGlow, LayerStyleShadow, Satin, StrokeFx, StrokePosition, flip_angle,
 };
 pub use kition_photo_color::{BlendMode, Color, ColorMode, PixelFormat, SampleType};
 pub use kition_photo_geom::{Affine, Rect, Size};
@@ -381,7 +381,7 @@ pub struct Group {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub enum Fill {
+pub enum LayerFill {
     Solid(Color),
     /// Gradient between stops at `angle` degrees (clockwise on screen; `style` geometry, optionally reversed), laid
     /// out in the layer's frame (or the canvas when `align` is off), its centre moved by `offset`.
@@ -427,11 +427,11 @@ pub enum Fill {
     },
 }
 
-impl Fill {
+impl LayerFill {
     /// A gradient fill with the classic settings: opaque stops at their alpha, 50 % midpoints,
     /// centred, no dither, aligned with the layer.
-    pub fn gradient(stops: Vec<(f32, Color)>, angle: f32, scale: f32, style: GradientStyle, reverse: bool) -> Fill {
-        Fill::Gradient {
+    pub fn gradient(stops: Vec<(f32, Color)>, angle: f32, scale: f32, style: GradientStyle, reverse: bool) -> LayerFill {
+        LayerFill::Gradient {
             stops,
             angle,
             scale,
@@ -447,11 +447,11 @@ impl Fill {
 
     /// This fill with its colours in `mode`'s model (see [`Color::in_mode`]): a fill layer's
     /// colours are in its document's mode, which the compositors read them as.
-    pub fn in_mode(mut self, mode: ColorMode) -> Fill {
+    pub fn in_mode(mut self, mode: ColorMode) -> LayerFill {
         match &mut self {
-            Fill::Solid(c) => *c = c.in_mode(mode),
-            Fill::Gradient { stops, .. } => stops.iter_mut().for_each(|(_, c)| *c = c.in_mode(mode)),
-            Fill::Pattern { .. } => {}
+            LayerFill::Solid(c) => *c = c.in_mode(mode),
+            LayerFill::Gradient { stops, .. } => stops.iter_mut().for_each(|(_, c)| *c = c.in_mode(mode)),
+            LayerFill::Pattern { .. } => {}
         }
         self
     }
@@ -629,13 +629,13 @@ pub struct EditableFilter {
 
 /// Pixels rendered by the application that wrote the file, for a fill layer.
 ///
-/// Used by the compositor instead of rendering [`Fill`] itself, but only while
+/// Used by the compositor instead of rendering [`LayerFill`] itself, but only while
 /// `fill` still equals the layer's current fill (editing the fill invalidates
 /// the cache automatically).
 #[derive(Clone, Debug, PartialEq)]
 pub struct FillCache {
     /// The fill these pixels were rendered for.
-    pub fill: Fill,
+    pub fill: LayerFill,
     /// Rendered pixels in document coordinates.
     pub surface: Surface,
 }
@@ -645,7 +645,7 @@ pub enum LayerContent {
     Raster(Surface),
     Group(Group),
     Adjustment(Adjustment),
-    Fill(Fill),
+    Fill(LayerFill),
     Text(TextLayer),
     Shape(ShapeLayer),
     Smart(ObjectLayer),

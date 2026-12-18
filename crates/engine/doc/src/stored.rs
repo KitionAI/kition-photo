@@ -1061,17 +1061,17 @@ mod tests {
     #[test]
     fn pairs_of_two_meanings_are_objects() {
         #[derive(Debug, PartialEq, Serialize, Deserialize)]
-        struct Gradient {
+        struct LayerGradient {
             stops: Vec<(f32, [f32; 3])>,
             opacity_stops: Vec<(f32, f32)>,
         }
-        let value = Gradient { stops: vec![(0.0, [1.0, 0.0, 0.0]), (1.0, [0.0, 0.0, 1.0])], opacity_stops: vec![(0.5, 1.0)] };
+        let value = LayerGradient { stops: vec![(0.0, [1.0, 0.0, 0.0]), (1.0, [0.0, 0.0, 1.0])], opacity_stops: vec![(0.5, 1.0)] };
         let stored = to_value(&value).unwrap();
         assert_eq!(
             stored,
             json!({"stops": [{"offset": 0.0, "color": [1.0, 0.0, 0.0]}, {"offset": 1.0, "color": [0.0, 0.0, 1.0]}], "opacityStops": [{"offset": 0.5, "opacity": 1.0}]})
         );
-        assert_eq!(from_value::<Gradient>(stored).unwrap(), value);
+        assert_eq!(from_value::<LayerGradient>(stored).unwrap(), value);
     }
 
     /// Blend If's ranges: each channel's pair of the layer's own range and the underlying layers'

@@ -8,7 +8,7 @@
 //! point's distance. A fill made from a drag therefore renders the same pixels as painting that
 //! drag (see the tests).
 
-use kition_photo_doc::{Fill, GradientStyle};
+use kition_photo_doc::{GradientStyle, LayerFill};
 use kition_photo_geom::Rect;
 
 use crate::effects::gradient_units;
@@ -27,8 +27,8 @@ pub struct Ramp {
 
 impl Ramp {
     /// The ramp of a gradient fill (`None` for other fills).
-    pub fn new(f: &Fill) -> Option<Ramp> {
-        let Fill::Gradient { stops, opacity_stops, midpoints, .. } = f else { return None };
+    pub fn new(f: &LayerFill) -> Option<Ramp> {
+        let LayerFill::Gradient { stops, opacity_stops, midpoints, .. } = f else { return None };
         let mut color: Vec<(f32, [f32; 4])> = stops
             .iter()
             .map(|(p, c)| {
@@ -104,9 +104,9 @@ pub fn dither(c: &mut [f32; 4], x: i32, y: i32) {
 }
 
 /// Renders a gradient fill over `rect`, laid out in `frame` (row-major RGBA).
-pub fn render(f: &Fill, rect: Rect, frame: Rect) -> Vec<[f32; 4]> {
+pub fn render(f: &LayerFill, rect: Rect, frame: Rect) -> Vec<[f32; 4]> {
     let mut px = vec![[0.0f32; 4]; rect.width() as usize * rect.height() as usize];
-    let (Some(ramp), Fill::Gradient { angle, scale, style, reverse, offset, dither: dith, .. }) = (Ramp::new(f), f) else { return px };
+    let (Some(ramp), LayerFill::Gradient { angle, scale, style, reverse, offset, dither: dith, .. }) = (Ramp::new(f), f) else { return px };
     let w = rect.width() as usize;
     if w == 0 {
         return px;
@@ -173,9 +173,9 @@ pub fn handles(style: GradientStyle, angle: f32, scale: f32, offset: (f32, f32),
 }
 
 /// The handles of a gradient fill in `frame` (`None` for other fills).
-pub fn fill_handles(f: &Fill, frame: Rect) -> Option<([f32; 2], [f32; 2])> {
+pub fn fill_handles(f: &LayerFill, frame: Rect) -> Option<([f32; 2], [f32; 2])> {
     match f {
-        Fill::Gradient { style, angle, scale, offset, .. } => Some(handles(*style, *angle, *scale, *offset, frame)),
+        LayerFill::Gradient { style, angle, scale, offset, .. } => Some(handles(*style, *angle, *scale, *offset, frame)),
         _ => None,
     }
 }
@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn ramp_midpoints_and_opacity() {
-        let f = Fill::Gradient {
+        let f = LayerFill::Gradient {
             stops: vec![(1.0, Color::WHITE), (0.0, Color::BLACK)],
             angle: 0.0,
             scale: 1.0,
@@ -253,12 +253,12 @@ mod tests {
         assert!((r.sample(0.25)[3] - 0.75).abs() < 1e-5);
         assert_eq!(r.sample(1.0), [1.0, 1.0, 1.0, 0.0]);
         assert_eq!(midpoint_remap(0.3, 0.5), 0.3);
-        assert!(Ramp::new(&Fill::Solid(Color::BLACK)).is_none());
+        assert!(Ramp::new(&LayerFill::Solid(Color::BLACK)).is_none());
     }
 
     #[test]
     fn render_handles_empty_and_degenerate_rects() {
-        let f = Fill::gradient(vec![], 0.0, 0.0, GradientStyle::Angle, true);
+        let f = LayerFill::gradient(vec![], 0.0, 0.0, GradientStyle::Angle, true);
         assert!(render(&f, Rect::new(0, 0, 0, 5), Rect::new(0, 0, 0, 0)).is_empty());
         let px = render(&f, Rect::new(0, 0, 3, 2), Rect::new(0, 0, 0, 0));
         assert_eq!(px.len(), 6);

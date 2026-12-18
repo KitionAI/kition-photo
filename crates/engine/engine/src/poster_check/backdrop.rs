@@ -2,11 +2,11 @@
 //! painted panels and masked fills. A contiguous full-width field at an edge is
 //! part of a band composition.
 use super::{Diagnostic, Document, Layer, LayerContent, Rect, Severity, json, on, poster_layout, reflow};
-use kition_photo_doc::Fill;
+use kition_photo_doc::LayerFill;
 
 pub(super) fn bounds(layer: &Layer, canvas: Rect) -> Option<Rect> {
     let mut r = match &layer.content {
-        LayerContent::Fill(Fill::Solid(_)) => canvas,
+        LayerContent::Fill(LayerFill::Solid(_)) => canvas,
         LayerContent::Raster(_) | LayerContent::Shape(_) => layer.surface()?.content_bounds().intersect(&canvas),
         _ => return None,
     };
@@ -65,11 +65,11 @@ fn straight_edges(layer: &Layer, rect: Rect, horizontal: bool) -> bool {
 }
 
 fn solid(layer: &Layer, rect: Rect) -> bool {
-    if matches!(layer.content, LayerContent::Fill(Fill::Solid(_))) {
+    if matches!(layer.content, LayerContent::Fill(LayerFill::Solid(_))) {
         return true;
     }
     if let LayerContent::Shape(shape) = &layer.content {
-        return matches!(shape.fill, Some(Fill::Solid(_)));
+        return matches!(shape.fill, Some(LayerFill::Solid(_)));
     }
     let Some(surface) = layer.surface() else { return false };
     let center = surface.rgba(rect.x0 + (rect.width() / 2) as i32, rect.y0 + (rect.height() / 2) as i32);

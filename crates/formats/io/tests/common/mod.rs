@@ -212,7 +212,7 @@ pub fn gen_doc(mode: ColorMode, depth: SampleType, f: Features) -> Document {
     }
 
     if f.fills {
-        let mut solid = Layer::new("Solid fill", LayerContent::Fill(Fill::Solid(fill_color(mode))));
+        let mut solid = Layer::new("Solid fill", LayerContent::Fill(LayerFill::Solid(fill_color(mode))));
         solid.opacity = g(64);
         d.layers.push(solid);
     }
@@ -301,7 +301,7 @@ pub fn assert_layers_eq(a: &Layer, b: &Layer, path: &str) {
             }
         }
         (LayerContent::Adjustment(x), LayerContent::Adjustment(y)) => assert_eq!(x, y, "{ctx}: adjustment"),
-        (LayerContent::Fill(Fill::Solid(x)), LayerContent::Fill(Fill::Solid(y))) => color_close(x, y, &ctx),
+        (LayerContent::Fill(LayerFill::Solid(x)), LayerContent::Fill(LayerFill::Solid(y))) => color_close(x, y, &ctx),
         (LayerContent::Fill(x), LayerContent::Fill(y)) => assert_eq!(x, y, "{ctx}: fill"),
         (LayerContent::Text(x), LayerContent::Text(y)) => {
             assert_eq!(x.text, y.text, "{ctx}: text");

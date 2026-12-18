@@ -458,7 +458,7 @@ pub struct Session {
     /// Blending switches.
     pub style_clipboard: Option<(kition_photo_doc::Effects, kition_photo_color::BlendMode, f32, kition_photo_doc::AdvancedBlending)>,
     /// Shape path context menu: copied vector fill and stroke styles.
-    pub path_fill_clipboard: Option<kition_photo_doc::Fill>,
+    pub path_fill_clipboard: Option<kition_photo_doc::LayerFill>,
     pub path_stroke_clipboard: Option<kition_photo_doc::ShapeStroke>,
     /// Colour management: proofing state, monitor profile, display transforms.
     pub color: color_cmds::ColorState,

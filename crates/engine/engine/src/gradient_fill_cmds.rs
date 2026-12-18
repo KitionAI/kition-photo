@@ -13,7 +13,7 @@
 
 use kition_photo_color::Color;
 use kition_photo_compose::gradient_fill as gf;
-use kition_photo_doc::{Document, Fill, GradientStyle, Layer, LayerContent, LayerId};
+use kition_photo_doc::{Document, GradientStyle, Layer, LayerContent, LayerFill, LayerId};
 use kition_photo_geom::Rect;
 use serde_json::{Value, json};
 
@@ -111,11 +111,11 @@ fn preset_param(s: &Session, p: &Value, cmd: &str) -> Result<GradientPreset> {
 }
 
 /// The fill and frame of gradient fill layer `id`.
-fn gradient_of(s: &Session, id: LayerId, cmd: &str) -> Result<(Fill, Rect)> {
+fn gradient_of(s: &Session, id: LayerId, cmd: &str) -> Result<(LayerFill, Rect)> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     match &l.content {
-        LayerContent::Fill(f @ Fill::Gradient { .. }) => Ok((f.clone(), kition_photo_compose::fill_frame(l, d.doc.bounds()))),
+        LayerContent::Fill(f @ LayerFill::Gradient { .. }) => Ok((f.clone(), kition_photo_compose::fill_frame(l, d.doc.bounds()))),
         _ => Err(bad(cmd, format!("layer \"{}\" is not a gradient fill layer", l.name))),
     }
 }
@@ -123,7 +123,11 @@ fn gradient_of(s: &Session, id: LayerId, cmd: &str) -> Result<(Fill, Rect)> {
 /// Whether the active layer is a gradient fill layer (the commands' `enabled`).
 pub fn has_gradient_fill(s: &Session) -> std::result::Result<(), String> {
     let l = crate::active_layer_of(s)?;
-    if matches!(l.content, LayerContent::Fill(Fill::Gradient { .. })) { Ok(()) } else { Err("the active layer is not a gradient fill layer".into()) }
+    if matches!(l.content, LayerContent::Fill(LayerFill::Gradient { .. })) {
+        Ok(())
+    } else {
+        Err("the active layer is not a gradient fill layer".into())
+    }
 }
 
 fn has_doc(s: &Session) -> std::result::Result<(), String> {
@@ -135,7 +139,7 @@ fn clamp_scale(v: f32) -> f32 {
 }
 
 /// The frame a gradient fill of `layer` (with `align`) is laid out in.
-fn frame_with_align(layer: &Layer, f: &Fill, canvas: Rect) -> Rect {
+fn frame_with_align(layer: &Layer, f: &LayerFill, canvas: Rect) -> Rect {
     let mut l = layer.clone();
     l.content = LayerContent::Fill(f.clone());
     kition_photo_compose::fill_frame(&l, canvas)
@@ -144,10 +148,10 @@ fn frame_with_align(layer: &Layer, f: &Fill, canvas: Rect) -> Rect {
 /// Applies `gradient.fill.set` params to a gradient fill (`layer` gives its frame; `fg`/`bg`
 /// resolve stop colours). Pure, so the canvas previews a handle drag with exactly what the
 /// command will commit.
-pub fn apply_set(layer: &Layer, f: &Fill, canvas: Rect, p: &Value, fg: [f32; 4], bg: [f32; 4]) -> Result<Fill> {
+pub fn apply_set(layer: &Layer, f: &LayerFill, canvas: Rect, p: &Value, fg: [f32; 4], bg: [f32; 4]) -> Result<LayerFill> {
     const CMD: &str = SET;
     let mut out = f.clone();
-    let Fill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } = &mut out else {
+    let LayerFill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } = &mut out else {
         return Err(bad(CMD, "not a gradient fill"));
     };
     let old_frame = frame_with_align(layer, f, canvas);
@@ -185,7 +189,7 @@ pub fn apply_set(layer: &Layer, f: &Fill, canvas: Rect, p: &Value, fg: [f32; 4],
     let from = point(CMD, p, "from")?;
     let to = point(CMD, p, "to")?;
     let frame = {
-        let tmp = Fill::Gradient {
+        let tmp = LayerFill::Gradient {
             stops: Vec::new(),
             angle: *angle,
             scale: *scale,
@@ -301,7 +305,7 @@ pub fn new_layer(s: &Session, doc: &Document, p: &Value) -> Result<Layer> {
         return Err(bad(CMD, "the document is empty"));
     }
     let (angle, scale, offset) = gf::from_handles(style, from, to, canvas, 0.0);
-    let fill = Fill::Gradient {
+    let fill = LayerFill::Gradient {
         stops,
         angle,
         scale: clamp_scale(scale),
@@ -351,7 +355,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     describe(s, id)
 }
 
-fn replace_fill(s: &mut Session, id: LayerId, label: &str, new: Fill) -> Result<()> {
+fn replace_fill(s: &mut Session, id: LayerId, label: &str, new: LayerFill) -> Result<()> {
     s.edit(label, |doc, _| {
         let mode = doc.mode;
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
@@ -377,10 +381,10 @@ fn unpair(v: Vec<(f32, Color, f32)>) -> (Vec<(f32, Color)>, Vec<f32>) {
 }
 
 /// Applies a `gradient.fill.stop` edit to a gradient fill. Pure (see [`apply_set`]).
-pub fn apply_stop(f: &Fill, p: &Value, fg: [f32; 4], bg: [f32; 4]) -> Result<Fill> {
+pub fn apply_stop(f: &LayerFill, p: &Value, fg: [f32; 4], bg: [f32; 4]) -> Result<LayerFill> {
     const CMD: &str = STOP;
     let mut out = f.clone();
-    let Fill::Gradient { stops, opacity_stops, midpoints, .. } = &mut out else { return Err(bad(CMD, "not a gradient fill")) };
+    let LayerFill::Gradient { stops, opacity_stops, midpoints, .. } = &mut out else { return Err(bad(CMD, "not a gradient fill")) };
     let action = p.get("action").and_then(Value::as_str).ok_or_else(|| bad(CMD, "missing `action` (add|move|delete|color|opacity|midpoint)"))?;
     let opacity_kind = match p.get("kind").and_then(Value::as_str).unwrap_or("color") {
         "color" => false,
@@ -496,9 +500,9 @@ pub fn apply_stop(f: &Fill, p: &Value, fg: [f32; 4], bg: [f32; 4]) -> Result<Fil
 }
 
 /// The colour stops' own alpha at `t` (without the opacity stops).
-fn ramp_color_alpha(f: &Fill, t: f32) -> f32 {
-    let Fill::Gradient { stops, midpoints, .. } = f else { return 1.0 };
-    let bare = Fill::Gradient {
+fn ramp_color_alpha(f: &LayerFill, t: f32) -> f32 {
+    let LayerFill::Gradient { stops, midpoints, .. } = f else { return 1.0 };
+    let bare = LayerFill::Gradient {
         stops: stops.clone(),
         angle: 0.0,
         scale: 1.0,
@@ -524,8 +528,8 @@ fn stop(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A gradient fill layer's settings as JSON (`gradient.fill.get`).
-pub fn describe_fill(f: &Fill, frame: Rect) -> Value {
-    let Fill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } = f else { return Value::Null };
+pub fn describe_fill(f: &LayerFill, frame: Rect) -> Value {
+    let LayerFill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } = f else { return Value::Null };
     let (from, to) = gf::handles(*style, *angle, *scale, *offset, frame);
     json!({
         "style": style_name(*style),

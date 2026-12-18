@@ -12,7 +12,8 @@ use kition_photo_color::{BlendMode, Color, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::text::{CharStyle, ParagraphRun, ParagraphStyle, TextAlign, TextRun, TextShape};
 use kition_photo_doc::vector::{Knot, LineCap, LineJoin, Path, ShapeLayer, ShapeStroke, StrokeAlign, Subpath, VectorMask};
 use kition_photo_doc::{
-    Artboard, ArtboardBackground, Document, Fill, GradientStyle, Group, Layer, LayerContent, LayerMask, Locks, ObjectLayer, SmartSource, TextLayer,
+    Artboard, ArtboardBackground, Document, GradientStyle, Group, Layer, LayerContent, LayerFill, LayerMask, Locks, ObjectLayer, SmartSource,
+    TextLayer,
 };
 use kition_photo_geom::{Affine, Point, Rect, Size};
 use kition_photo_raster::Surface;
@@ -359,10 +360,10 @@ impl Builder {
         path
     }
 
-    fn fill(&mut self, p: &ap::Paint, frame: Rect, to_doc: Affine) -> Option<Fill> {
+    fn fill(&mut self, p: &ap::Paint, frame: Rect, to_doc: Affine) -> Option<LayerFill> {
         match p {
             ap::Paint::None => None,
-            ap::Paint::Solid(c) => Some(Fill::Solid(color(*c))),
+            ap::Paint::Solid(c) => Some(LayerFill::Solid(color(*c))),
             ap::Paint::Gradient(g) => {
                 let style = match g.kind {
                     GradientKind::Linear => GradientStyle::Linear,
@@ -380,7 +381,7 @@ impl Builder {
                 let stops = g.stops.iter().map(|s| (s.offset as f32, Color { alpha: 1.0, ..color(s.color) })).collect();
                 let opacity_stops = g.stops.iter().map(|s| (s.offset as f32, s.color.alpha() as f32)).collect();
                 let midpoints = g.stops.iter().take(g.stops.len().saturating_sub(1)).map(|s| s.half_point() as f32).collect();
-                Some(Fill::Gradient { stops, angle, scale, style, reverse: false, opacity_stops, midpoints, offset, dither: false, align: true })
+                Some(LayerFill::Gradient { stops, angle, scale, style, reverse: false, opacity_stops, midpoints, offset, dither: false, align: true })
             }
         }
     }

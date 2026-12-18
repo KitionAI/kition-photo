@@ -11,7 +11,7 @@
 //! Patterns are referenced by `"pattern": id | name` (document first, then library).
 
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
-use kition_photo_doc::{Color, Document, Fill, Layer, LayerContent, Pattern, Rect};
+use kition_photo_doc::{Color, Document, Layer, LayerContent, LayerFill, Pattern, Rect};
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
@@ -314,7 +314,7 @@ fn new_fill_layer(s: &mut Session, p: &Value) -> Result<Value> {
     let (scale, angle, link, phase) = placement(p);
     let id = s.edit("New Pattern Fill Layer", |doc, active| {
         ensure_in_doc(doc, &pat);
-        let fill = Fill::Pattern { name: pat.name.clone(), scale, id: pat.id.clone(), angle, link, phase };
+        let fill = LayerFill::Pattern { name: pat.name.clone(), scale, id: pat.id.clone(), angle, link, phase };
         let mut l = Layer::new(doc.next_layer_name("Pattern Fill"), LayerContent::Fill(fill));
         crate::commands::mask_new_layer(doc, &mut l, p, "layer.newFillLayer.pattern")?;
         let id = doc.insert_new(*active, l);
@@ -505,7 +505,7 @@ mod tests {
             let id = LayerId(r["layer"].as_u64().unwrap());
             let st = s.active().unwrap();
             assert_eq!(st.doc.patterns.len(), 1, "copied into the document");
-            assert!(matches!(&st.doc.layer(id).unwrap().content, LayerContent::Fill(Fill::Pattern { .. })));
+            assert!(matches!(&st.doc.layer(id).unwrap().content, LayerContent::Fill(LayerFill::Pattern { .. })));
             // Checkerboard: 8 px squares of 0.8 and 1.0 grey from the canvas origin.
             let (a, b) = (pixel(&s, 1, 1), pixel(&s, 9, 1));
             assert!((a[0] - 0.8).abs() < 0.01 && (b[0] - 1.0).abs() < 0.01, "{depth}: {a:?} {b:?}");

@@ -19,8 +19,8 @@
 use kition_photo_algo::selection::{self as sel, SelectionMode};
 use kition_photo_color::{BlendMode, Color};
 use kition_photo_doc::{
-    ClippingPath, Document, Fill, FillRule, GradientStyle, Knot, Layer, LayerContent, LayerId, LineCap, LineJoin, LiveShape, NamedPath, Path, PathOp,
-    ShapeLayer, ShapeStroke, StrokeAlign, Subpath, VectorMask,
+    ClippingPath, Document, FillRule, GradientStyle, Knot, Layer, LayerContent, LayerFill, LayerId, LineCap, LineJoin, LiveShape, NamedPath, Path,
+    PathOp, ShapeLayer, ShapeStroke, StrokeAlign, Subpath, VectorMask,
 };
 use kition_photo_geom::{Affine, Point, Rect};
 use kition_photo_vector as vector;
@@ -260,24 +260,24 @@ pub fn path_json(p: &Path) -> Value {
     })
 }
 
-pub(crate) fn fill_json(f: &Fill) -> Value {
+pub(crate) fn fill_json(f: &LayerFill) -> Value {
     match f {
-        Fill::Solid(c) => json!(hex(c)),
-        Fill::Gradient { stops, angle, scale, style, reverse, .. } => json!({ "gradient": {
+        LayerFill::Solid(c) => json!(hex(c)),
+        LayerFill::Gradient { stops, angle, scale, style, reverse, .. } => json!({ "gradient": {
             "stops": stops.iter().map(|(t, c)| json!([t, hex(c)])).collect::<Vec<_>>(),
             "angle": angle, "scale": kition_photo_color::short(*scale), "style": format!("{style:?}").to_ascii_lowercase(), "reverse": reverse } }),
-        Fill::Pattern { name, scale, .. } => json!({ "pattern": name, "scale": kition_photo_color::short(*scale) }),
+        LayerFill::Pattern { name, scale, .. } => json!({ "pattern": name, "scale": kition_photo_color::short(*scale) }),
     }
 }
 
 /// a colour (`kdm.Color`) / `{"gradient":{"stops":[[t, colour],…],"angle","scale","style","reverse"}}` /
 /// `{"pattern":name,"scale"}`. `null` → `Ok(None)` (no fill).
-fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
+fn parse_fill(v: &Value) -> std::result::Result<Option<LayerFill>, String> {
     if v.is_null() {
         return Ok(None);
     }
     if let Some(c) = color(v) {
-        return Ok(Some(Fill::Solid(c)));
+        return Ok(Some(LayerFill::Solid(c)));
     }
     if let Some(g) = v.get("gradient") {
         let stops: Vec<(f32, Color)> = g
@@ -288,7 +288,7 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
         let style = crate::layer_style::word(g, "style", crate::layer_style::GRADIENT_STYLES)
             .map_err(|e| format!("gradient {e}"))?
             .unwrap_or(GradientStyle::Linear);
-        return Ok(Some(Fill::gradient(
+        return Ok(Some(LayerFill::gradient(
             stops,
             f64p(g, "angle").unwrap_or(-90.0) as f32,
             f64p(g, "scale").unwrap_or(1.0) as f32,
@@ -297,7 +297,7 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<Fill>, String> {
         )));
     }
     if let Some(name) = v.get("pattern").and_then(Value::as_str) {
-        return Ok(Some(Fill::Pattern {
+        return Ok(Some(LayerFill::Pattern {
             name: name.into(),
             scale: f64p(v, "scale").unwrap_or(1.0) as f32,
             id: String::new(),
@@ -322,7 +322,7 @@ fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::result:
     if v.is_null() || v.as_bool() == Some(false) {
         return Ok(None);
     }
-    let mut s = base.unwrap_or(ShapeStroke { paint: Fill::Solid(fg), ..Default::default() });
+    let mut s = base.unwrap_or(ShapeStroke { paint: LayerFill::Solid(fg), ..Default::default() });
     if let Some(w) = f64p(v, "width") {
         s.width = w.max(0.0) as f32;
     }
@@ -548,7 +548,7 @@ pub(crate) fn with_shape<R>(s: &mut Session, id: LayerId, label: &str, f: impl F
         if !matches!(l.content, LayerContent::Shape(_)) {
             return Err(EngineError::Other(format!("layer {} is {} {} layer, not a shape layer", id.0, l.content.article(), l.content.kind_name())));
         }
-        let LayerContent::Shape(mut sh) = std::mem::replace(&mut l.content, LayerContent::Fill(Fill::Solid(Color::BLACK))) else {
+        let LayerContent::Shape(mut sh) = std::mem::replace(&mut l.content, LayerContent::Fill(LayerFill::Solid(Color::BLACK))) else {
             return Err(EngineError::Other(format!("layer {} is not a shape layer", id.0)));
         };
         let r = f(&mut sh, l);
@@ -584,7 +584,7 @@ fn shape_create(s: &mut Session, p: &Value) -> Result<Value> {
     let fgc = Color::rgba(fg[0], fg[1], fg[2], fg[3]);
     let fill = match p.get("fill") {
         Some(v) => parse_fill(v).map_err(|e| bad(CMD, e))?,
-        None => Some(Fill::Solid(fgc)),
+        None => Some(LayerFill::Solid(fgc)),
     };
     let stroke = match p.get("stroke") {
         Some(v) => parse_stroke(v, None, fgc).map_err(|e| bad(CMD, e))?,

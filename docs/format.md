@@ -440,9 +440,9 @@ Told apart by `kind`:
 - `gradientMap`: [`Adjustment`](#adjustment)
 - `selectiveColor`: [`Adjustment`](#adjustment)
 - `unsupported`: [`Adjustment`](#adjustment)
-- `solid`: [`Fill`](#fill)
-- `gradient`: [`Fill`](#fill)
-- `pattern`: [`Fill`](#fill)
+- `solid`: [`LayerFill`](#layerfill)
+- `gradient`: [`LayerFill`](#layerfill)
+- `pattern`: [`LayerFill`](#layerfill)
 - none of them: object that is one of `defaultPixel`, `artboard`, `fontFamily`, `path`, `source`
 
 `Layer.extra` members:
@@ -984,13 +984,13 @@ Value: object tagged by `kind`: `dropShadow`, `innerShadow`, `outerGlow`, `inner
 
 Told apart by `kind`:
 
-- `dropShadow`: [`Shadow`](#shadow)
-- `innerShadow`: [`Shadow`](#shadow)
-- `outerGlow`: [`Glow`](#glow)
-- `innerGlow`: [`Glow`](#glow)
+- `dropShadow`: [`LayerStyleShadow`](#layerstyleshadow)
+- `innerShadow`: [`LayerStyleShadow`](#layerstyleshadow)
+- `outerGlow`: [`LayerStyleGlow`](#layerstyleglow)
+- `innerGlow`: [`LayerStyleGlow`](#layerstyleglow)
 - `stroke`: `common`: [`FxCommon`](#fxcommon); `width`: number; `position`: one of `outside`, `inside`, `center`; `paint`: [`FxPaint`](#fxpaint)
 - `colorOverlay`: `common`: [`FxCommon`](#fxcommon); `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
-- `gradientOverlay`: `common`: [`FxCommon`](#fxcommon); `gradient`: [`Gradient`](#gradient); `dither`: boolean
+- `gradientOverlay`: `common`: [`FxCommon`](#fxcommon); `gradient`: [`LayerGradient`](#layergradient); `dither`: boolean
 - `patternOverlay`: `common`: [`FxCommon`](#fxcommon); `name`: string; `id`: string; `scale`: number; `angle`: number; `link`: boolean; `phase`: [number, number]
 - `satin`: `common`: [`FxCommon`](#fxcommon); `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `angle`: number; `distance`: number; `size`: number; `contour`: [`Contour`](#contour); `antiAlias`: boolean; `invert`: boolean
 - `bevelEmboss`: [`Bevel`](#bevel)
@@ -1022,18 +1022,6 @@ Pixels kept whole in a value: their format and their tiles.
 | --- | --- | --- | --- | --- |
 | `*` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  | required |  |
 
-### `Fill`
-
-A fill: a solid colour (the colour's members beside `kind`), a gradient or a pattern.
-
-Value: object tagged by `kind`: `solid`, `gradient`, `pattern`.
-
-Told apart by `kind`:
-
-- `solid`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
-- `gradient`: `stops`: array of [`GradientStop`](#gradientstop); `angle`: number; `scale`: number; `style`: [`GradientStyle`](#gradientstyle); `reverse`: boolean; `opacityStops`: array of [`OpacityStop`](#opacitystop); `midpoints`: array of number; `offset`: [number, number]; `dither`: boolean; `align`: boolean
-- `pattern`: `name`: string; `scale`: number; `id`: string; `angle`: number; `link`: boolean; `phase`: [number, number]
-
 ### `Frame`
 
 A box in pixels of the image: its top-left corner and its size.
@@ -1064,41 +1052,8 @@ Value: object tagged by `kind`: `color`, `gradient`, `pattern`.
 Told apart by `kind`:
 
 - `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
-- `gradient`: [`Gradient`](#gradient)
+- `gradient`: [`LayerGradient`](#layergradient)
 - `pattern`: `name`: string; `id`: string; `scale`: number
-
-### `Glow`
-
-An outer or an inner glow.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `common` | [`FxCommon`](#fxcommon) |  | required |  |
-| `paint` | [`FxPaint`](#fxpaint) |  | required |  |
-| `technique` | one of `softer`, `precise` |  | required |  |
-| `spread` | number | fraction | required | The spread (an outer glow) or the choke (an inner glow). |
-| `size` | number | pixels | required |  |
-| `contour` | [`Contour`](#contour) |  | required |  |
-| `antiAlias` | boolean |  | required |  |
-| `range` | number | fraction | required |  |
-| `jitter` | number | fraction | required |  |
-| `noise` | number | fraction | required |  |
-| `source` | one of `center`, `edge` |  | required | An inner glow only: where it starts. |
-
-### `Gradient`
-
-A gradient of a layer effect or an effect's paint.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `stops` | array of [`GradientStop`](#gradientstop) |  | required |  |
-| `opacityStops` | array of [`OpacityStop`](#opacitystop) |  | required | Empty when the colour stops' alpha is the opacity. |
-| `style` | [`GradientStyle`](#gradientstyle) |  | required |  |
-| `angle` | number | degrees | required | degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
-| `scale` | number | fraction | required |  |
-| `reverse` | boolean |  | required |  |
-| `align` | boolean |  | required | Whether the gradient is laid out in the layer's bounds (else the canvas). |
-| `offset` | [number, number] |  | required | The centre's offset `[x, y]` as fractions of the bounds. |
 
 ### `GradientStop`
 
@@ -1155,6 +1110,69 @@ One knot of a path.
 | `inCtrl` | [`Point`](#point) |  | required | The control point of the segment that ends here. |
 | `outCtrl` | [`Point`](#point) |  | required | The control point of the segment that starts here. |
 | `smooth` | boolean |  | required | Whether the two control points move together. |
+
+### `LayerFill`
+
+A fill: a solid colour (the colour's members beside `kind`), a gradient or a pattern.
+
+Value: object tagged by `kind`: `solid`, `gradient`, `pattern`.
+
+Told apart by `kind`:
+
+- `solid`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
+- `gradient`: `stops`: array of [`GradientStop`](#gradientstop); `angle`: number; `scale`: number; `style`: [`GradientStyle`](#gradientstyle); `reverse`: boolean; `opacityStops`: array of [`OpacityStop`](#opacitystop); `midpoints`: array of number; `offset`: [number, number]; `dither`: boolean; `align`: boolean
+- `pattern`: `name`: string; `scale`: number; `id`: string; `angle`: number; `link`: boolean; `phase`: [number, number]
+
+### `LayerGradient`
+
+A gradient of a layer effect or an effect's paint.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `stops` | array of [`GradientStop`](#gradientstop) |  | required |  |
+| `opacityStops` | array of [`OpacityStop`](#opacitystop) |  | required | Empty when the colour stops' alpha is the opacity. |
+| `style` | [`GradientStyle`](#gradientstyle) |  | required |  |
+| `angle` | number | degrees | required | degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
+| `scale` | number | fraction | required |  |
+| `reverse` | boolean |  | required |  |
+| `align` | boolean |  | required | Whether the gradient is laid out in the layer's bounds (else the canvas). |
+| `offset` | [number, number] |  | required | The centre's offset `[x, y]` as fractions of the bounds. |
+
+### `LayerStyleGlow`
+
+An outer or an inner glow.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `common` | [`FxCommon`](#fxcommon) |  | required |  |
+| `paint` | [`FxPaint`](#fxpaint) |  | required |  |
+| `technique` | one of `softer`, `precise` |  | required |  |
+| `spread` | number | fraction | required | The spread (an outer glow) or the choke (an inner glow). |
+| `size` | number | pixels | required |  |
+| `contour` | [`Contour`](#contour) |  | required |  |
+| `antiAlias` | boolean |  | required |  |
+| `range` | number | fraction | required |  |
+| `jitter` | number | fraction | required |  |
+| `noise` | number | fraction | required |  |
+| `source` | one of `center`, `edge` |  | required | An inner glow only: where it starts. |
+
+### `LayerStyleShadow`
+
+A drop or an inner shadow.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `common` | [`FxCommon`](#fxcommon) |  | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
+| `angle` | number | degrees | required | The direction the light comes from, degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
+| `useGlobalLight` | boolean |  | required |  |
+| `distance` | number | pixels | required |  |
+| `spread` | number | fraction | required | The spread (a drop shadow) or the choke (an inner shadow). |
+| `size` | number | pixels | required |  |
+| `contour` | [`Contour`](#contour) |  | required |  |
+| `antiAlias` | boolean |  | required |  |
+| `noise` | number | fraction | required |  |
+| `knocksOut` | boolean |  | required | A drop shadow only: the layer knocks out the shadow beneath it. |
 
 ### `LevelsChannel`
 
@@ -1285,24 +1303,6 @@ Selective Color's cyan, magenta, yellow and black change for one colour range, e
 | `yellow` | number | fraction | required |  |
 | `black` | number | fraction | required |  |
 
-### `Shadow`
-
-A drop or an inner shadow.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `common` | [`FxCommon`](#fxcommon) |  | required |  |
-| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
-| `angle` | number | degrees | required | The direction the light comes from, degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen). |
-| `useGlobalLight` | boolean |  | required |  |
-| `distance` | number | pixels | required |  |
-| `spread` | number | fraction | required | The spread (a drop shadow) or the choke (an inner shadow). |
-| `size` | number | pixels | required |  |
-| `contour` | [`Contour`](#contour) |  | required |  |
-| `antiAlias` | boolean |  | required |  |
-| `noise` | number | fraction | required |  |
-| `knocksOut` | boolean |  | required | A drop shadow only: the layer knocks out the shadow beneath it. |
-
 ### `ShapeData`
 
 A shape layer's `data`.
@@ -1310,7 +1310,7 @@ A shape layer's `data`.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `path` | [`VectorPath`](#vectorpath) |  | required |  |
-| `fill` | [`Fill`](#fill) |  |  | Left out for no fill. |
+| `fill` | [`LayerFill`](#layerfill) |  |  | Left out for no fill. |
 | `stroke` | [`ShapeStroke`](#shapestroke) |  |  |  |
 | `live` | [`LiveShape`](#liveshape) |  |  |  |
 | `psdKept` | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) |  |  | The shape layer's descriptor in the `.psd`, kept to write it back. |
@@ -1322,7 +1322,7 @@ A shape layer's stroke.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `width` | number | pixels | required |  |
-| `paint` | [`Fill`](#fill) |  | required |  |
+| `paint` | [`LayerFill`](#layerfill) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `align` | one of `inside`, `center`, `outside` |  | required |  |
 | `cap` | one of `butt`, `round`, `square` |  | required |  |

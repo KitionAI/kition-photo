@@ -1,6 +1,6 @@
 use super::*;
 use kition_photo_color::{Color, ColorMode, SampleType};
-use kition_photo_doc::{Fill, LayerMask};
+use kition_photo_doc::{LayerFill, LayerMask};
 
 fn document(size: Size) -> Document {
     Document::new("Field study", size, ColorMode::Rgb, SampleType::U8)
@@ -60,7 +60,7 @@ fn band_keeps_the_source_and_editable_field_through_native_and_psd_reflow() {
         assert_eq!(*embedded, bytes);
         assert_eq!(smart(&back).transform, transform);
         let overlay = band::field(&back, photo_layer(&back).unwrap().id).unwrap();
-        assert!(matches!(overlay.content, LayerContent::Fill(Fill::Gradient { .. })));
+        assert!(matches!(overlay.content, LayerContent::Fill(LayerFill::Gradient { .. })));
         let mask = overlay.mask.as_ref().unwrap();
         let x = photo.x1 / 2;
         for (edge, direction) in [(photo.y0, 1), (photo.y1 - 1, -1)] {
@@ -148,7 +148,7 @@ fn legacy_band_migrates_in_place_and_keeps_the_photographs_mask() {
     let mut source_mask = LayerMask::reveal_all();
     source_mask.surface.fill_rect(Rect::new(11, 15, 14, 20), &[0.25]);
     doc.layer_mut(id).unwrap().mask = Some(source_mask.clone());
-    let mut legacy = Layer::new("Custom paper", LayerContent::Fill(Fill::Solid(Color::BLACK)));
+    let mut legacy = Layer::new("Custom paper", LayerContent::Fill(LayerFill::Solid(Color::BLACK)));
     set_tag(&mut legacy, *b"kFld", "horizontal");
     doc.layers.insert(0, legacy);
     let bytes = kition_photo_io::export(&doc, "legacy.psd", &Default::default()).unwrap().bytes;
@@ -161,7 +161,7 @@ fn legacy_band_migrates_in_place_and_keeps_the_photographs_mask() {
     assert_eq!(photo.mask.as_ref().unwrap().value(12, 16), source_mask.value(12, 16));
     let field = band::field(&back, photo.id).unwrap();
     assert_eq!((field.id, field.name.as_str()), (field_id, "Custom paper"));
-    assert!(matches!(field.content, LayerContent::Fill(Fill::Gradient { .. })));
+    assert!(matches!(field.content, LayerContent::Fill(LayerFill::Gradient { .. })));
     assert!(field.mask.is_some());
 }
 

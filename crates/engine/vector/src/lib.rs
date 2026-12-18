@@ -28,7 +28,7 @@ pub mod svg_path;
 pub mod trace;
 
 use kition_photo_color::{ColorMode, PixelFormat};
-use kition_photo_doc::{Fill, FillRule, GradientStyle, Path, PathOp, ShapeLayer, ShapeStroke, StrokeAlign, VectorMask};
+use kition_photo_doc::{FillRule, GradientStyle, LayerFill, Path, PathOp, ShapeLayer, ShapeStroke, StrokeAlign, VectorMask};
 use kition_photo_geom::{Rect, TILE_SIZE};
 use kition_photo_raster::Surface;
 
@@ -258,16 +258,16 @@ impl Paint {
     /// `kition-photo-compose` (which this crate cannot depend on) keep the two in step. Pattern
     /// fills are not rendered (transparent): they need the document's pattern table, which
     /// lives above this crate.
-    pub fn from_fill(f: &Fill, bounds: (f64, f64, f64, f64), canvas: (f64, f64, f64, f64)) -> Paint {
+    pub fn from_fill(f: &LayerFill, bounds: (f64, f64, f64, f64), canvas: (f64, f64, f64, f64)) -> Paint {
         let rgba = |c: &kition_photo_color::Color| {
             let v = c.to_rgb();
             [v[0], v[1], v[2], c.alpha]
         };
         match f {
-            Fill::Solid(c) => Paint::Solid(rgba(c)),
+            LayerFill::Solid(c) => Paint::Solid(rgba(c)),
             // No `..` here on purpose: a new gradient field must fail to compile until the
             // shape renderer honours it (the same sentinel the document/compositor pair uses).
-            Fill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } => {
+            LayerFill::Gradient { stops, angle, scale, style, reverse, opacity_stops, midpoints, offset, dither, align } => {
                 let frame = if *align { bounds } else { canvas };
                 let mut stops: Vec<(f32, [f32; 4])> = stops.iter().map(|(p, c)| (*p, rgba(c))).collect();
                 stops.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -284,7 +284,7 @@ impl Paint {
                     frame,
                 }
             }
-            Fill::Pattern { .. } => Paint::None,
+            LayerFill::Pattern { .. } => Paint::None,
         }
     }
 

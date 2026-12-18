@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use kition_photo_doc::{Document, Fill, Layer, LayerContent, TextLayer};
+use kition_photo_doc::{Document, Layer, LayerContent, LayerFill, TextLayer};
 use kition_photo_geom::{Affine, Point, Rect};
 use kition_photo_raster::Surface;
 
@@ -51,8 +51,8 @@ fn map_angle(a: &Affine, deg: f32) -> f32 {
     (if out <= -180.0 { out + 360.0 } else { out }) as f32
 }
 
-fn map_fill(a: &Affine, f: &mut Fill) {
-    if let Fill::Gradient { angle, offset, .. } = f {
+fn map_fill(a: &Affine, f: &mut LayerFill) {
+    if let LayerFill::Gradient { angle, offset, .. } = f {
         *angle = map_angle(a, *angle);
         // The centre offset (a fraction of the frame) turns with the canvas: exact for 90° turns
         // and flips, where the frame's sides swap with the axes.

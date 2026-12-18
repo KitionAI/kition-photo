@@ -66,7 +66,11 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
     mask.linked = false;
     paint.mask = Some(mask);
     paint.effects.items.push(Effect::ColorOverlay { common: FxCommon::new(BlendMode::Normal, 0.8), color: Color::rgb(1.0, 0.2, 0.1) });
-    paint.effects.items.push(Effect::GradientOverlay { common: FxCommon::new(BlendMode::Normal, 0.8), gradient: Gradient::default(), dither: true });
+    paint.effects.items.push(Effect::GradientOverlay {
+        common: FxCommon::new(BlendMode::Normal, 0.8),
+        gradient: LayerGradient::default(),
+        dither: true,
+    });
     paint.effects.psd_raw = Some(blob(3, 64));
     paint.psd_blocks.push((*b"vmsk", blob(4, 40)));
     paint.psd_blocks.push((*b"lnsr", blob(5, 4)));
@@ -90,13 +94,13 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
         g.expanded = false;
     }
 
-    let mut fill = Layer::new("Fill", LayerContent::Fill(Fill::Solid(Color::rgba(0.1, 0.2, 0.3, 0.9))));
+    let mut fill = Layer::new("Fill", LayerContent::Fill(LayerFill::Solid(Color::rgba(0.1, 0.2, 0.3, 0.9))));
     let mut fc = Surface::new(pf);
     scribble(&mut fc, 7, false);
-    fill.fill_cache = Some(FillCache { fill: Fill::Solid(Color::rgba(0.1, 0.2, 0.3, 0.9)), surface: fc });
+    fill.fill_cache = Some(FillCache { fill: LayerFill::Solid(Color::rgba(0.1, 0.2, 0.3, 0.9)), surface: fc });
     let grad = Layer::new(
         "Gradient",
-        LayerContent::Fill(Fill::Gradient {
+        LayerContent::Fill(LayerFill::Gradient {
             stops: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)],
             angle: 45.0,
             scale: 1.5,
@@ -138,10 +142,10 @@ pub fn rich_doc(mode: ColorMode, depth: SampleType) -> Document {
         "Shape",
         LayerContent::Shape(ShapeLayer {
             path: vector_path(),
-            fill: Some(Fill::Solid(Color::BLACK)),
+            fill: Some(LayerFill::Solid(Color::BLACK)),
             stroke: Some(ShapeStroke {
                 width: 2.5,
-                paint: Fill::Solid(Color::rgb(0.0, 0.5, 1.0)),
+                paint: LayerFill::Solid(Color::rgb(0.0, 0.5, 1.0)),
                 opacity: 0.75,
                 align: StrokeAlign::Outside,
                 cap: LineCap::Round,

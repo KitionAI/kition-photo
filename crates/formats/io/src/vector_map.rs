@@ -6,7 +6,9 @@
 //! a preserved block is written back byte-identical while it still decodes to the layer's
 //! current model; otherwise it is regenerated from the model.
 
-use kition_photo_doc::{Fill, FillRule, Knot, LineCap, LineJoin, LiveShape, Path, PathOp, ShapeLayer, ShapeStroke, StrokeAlign, Subpath, VectorMask};
+use kition_photo_doc::{
+    FillRule, Knot, LayerFill, LineCap, LineJoin, LiveShape, Path, PathOp, ShapeLayer, ShapeStroke, StrokeAlign, Subpath, VectorMask,
+};
 use kition_photo_geom::Point;
 use kition_photo_psd::descriptor::{Descriptor, Id, Value, VersionedDescriptor};
 use kition_photo_psd::path::{PathData, PsdKnot, PsdSubpath, VectorMaskBlock};
@@ -187,13 +189,13 @@ pub fn vector_mask_block_matches(data: &[u8], m: &VectorMask, w: u32, h: u32) ->
 // ---------------------------------------------------------------------------
 
 /// `vscg`: content key (`SoCo`/`GdFl`/`PtFl`) + version-16 descriptor.
-pub fn fill_from_vscg(data: &[u8]) -> Option<Fill> {
+pub fn fill_from_vscg(data: &[u8]) -> Option<LayerFill> {
     let key: [u8; 4] = data.get(..4)?.try_into().ok()?;
     let d = parse_prefix_versioned(data.get(4..)?)?;
     fill_from_desc(&key, &d)
 }
 
-pub fn vscg_bytes(f: &Fill) -> Vec<u8> {
+pub fn vscg_bytes(f: &LayerFill) -> Vec<u8> {
     let (k, d) = fill_to_desc(f);
     let mut out = k.to_vec();
     out.extend(VersionedDescriptor::new(d).to_bytes());
@@ -211,7 +213,7 @@ pub struct VstkInfo {
     pub fill_enabled: bool,
 }
 
-fn content_fill(d: &Descriptor) -> Option<Fill> {
+fn content_fill(d: &Descriptor) -> Option<LayerFill> {
     let key = match d.class_id.as_bytes() {
         b"solidColorLayer" => b"SoCo",
         b"gradientLayer" => b"GdFl",
@@ -257,7 +259,7 @@ pub fn parse_vstk(data: &[u8], dpi: f32) -> Option<VstkInfo> {
         Some(Value::List(l)) => l.iter().filter_map(|v| num(Some(v))).map(|v| v as f32).collect(),
         _ => Vec::new(),
     };
-    let paint = get_desc(&d, "strokeStyleContent").and_then(content_fill).unwrap_or(Fill::Solid(kition_photo_color::Color::BLACK));
+    let paint = get_desc(&d, "strokeStyleContent").and_then(content_fill).unwrap_or(LayerFill::Solid(kition_photo_color::Color::BLACK));
     let stroke = ShapeStroke {
         width: unit_px(d.get("strokeStyleLineWidth"), dpi).unwrap_or(1.0) as f32,
         paint,
@@ -281,9 +283,9 @@ pub fn vstk_bytes(stroke: Option<&ShapeStroke>, fill_enabled: bool, dpi: f32) ->
     let s = stroke.unwrap_or(&default);
     let (_, content) = fill_to_desc(&s.paint);
     let class = match s.paint {
-        Fill::Solid(_) => "solidColorLayer",
-        Fill::Gradient { .. } => "gradientLayer",
-        Fill::Pattern { .. } => "patternLayer",
+        LayerFill::Solid(_) => "solidColorLayer",
+        LayerFill::Gradient { .. } => "gradientLayer",
+        LayerFill::Pattern { .. } => "patternLayer",
     };
     let content = Descriptor { class_id: Id::new(class), ..content };
     let d = Descriptor::new("strokeStyle")
@@ -508,7 +510,7 @@ pub fn shape_blocks(sh: &ShapeLayer, raw: &mut Vec<([u8; 4], Vec<u8>)>, w: u32, 
     // PSD shapes always carry fill content, even with the fill turned off.
     let present = raw.iter().any(|(k, _)| matches!(k, b"vscg" | b"SoCo" | b"GdFl" | b"PtFl"));
     if sh.fill.is_none() && !present {
-        raw.push((*b"vscg", vscg_bytes(&Fill::Solid(kition_photo_color::Color::BLACK))));
+        raw.push((*b"vscg", vscg_bytes(&LayerFill::Solid(kition_photo_color::Color::BLACK))));
     }
     // Stroke (+ fill enabled flag). A fill we could not decode counts as unchanged.
     let undecodable_fill = sh.fill.is_none() && present && !has_fill_block(raw);
@@ -639,7 +641,7 @@ mod tests {
     fn vstk_roundtrip() {
         let s = ShapeStroke {
             width: 4.5,
-            paint: Fill::Solid(Color::rgb(1.0, 0.0, 0.0)),
+            paint: LayerFill::Solid(Color::rgb(1.0, 0.0, 0.0)),
             opacity: 0.5,
             align: StrokeAlign::Outside,
             cap: LineCap::Round,
@@ -656,7 +658,7 @@ mod tests {
         assert_eq!((got.cap, got.join, got.align), (s.cap, s.join, s.align));
         assert_eq!(got.dashes, s.dashes);
         match got.paint {
-            Fill::Solid(c) => assert!((c.to_rgb()[0] - 1.0).abs() < 1e-3),
+            LayerFill::Solid(c) => assert!((c.to_rgb()[0] - 1.0).abs() < 1e-3),
             other => panic!("{other:?}"),
         }
         let off = parse_vstk(&vstk_bytes(None, true, 72.0), 72.0).unwrap();
@@ -681,7 +683,7 @@ mod tests {
     fn shape_blocks_keep_unchanged_and_regenerate_changed() {
         let sh = ShapeLayer {
             path: sample_path(),
-            fill: Some(Fill::Solid(Color::rgb(0.0, 1.0, 0.0))),
+            fill: Some(LayerFill::Solid(Color::rgb(0.0, 1.0, 0.0))),
             stroke: Some(ShapeStroke::default()),
             live: Some(LiveShape::Ellipse { rect: [0.0, 0.0, 10.0, 10.0] }),
             ..Default::default()

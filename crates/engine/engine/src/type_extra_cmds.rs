@@ -8,7 +8,7 @@
 
 use kition_photo_doc::text::{AntiAlias, FontFeature, Orientation, TextAlign, TextShape, TextWarp};
 use kition_photo_doc::vector::{Knot, Path, PathOp, Subpath};
-use kition_photo_doc::{Affine, Document, Fill, Layer, LayerContent, LayerId, ShapeLayer, TextLayer};
+use kition_photo_doc::{Affine, Document, Layer, LayerContent, LayerFill, LayerId, ShapeLayer, TextLayer};
 use kition_photo_geom::Point;
 use kition_photo_geom::warp::{WarpOrientation, WarpStyle};
 use kition_photo_text::render::PathEl;
@@ -313,7 +313,7 @@ fn convert_to_shape(s: &mut Session, p: &Value) -> Result<Value> {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         let LayerContent::Text(t) = &l.content else { return Err(EngineError::Other("not a type layer".into())) };
         let color = t.char_runs().first().map_or(t.color, |r| r.style.color);
-        let mut sh = ShapeLayer { path: text_path(&snapshot, t), fill: Some(Fill::Solid(color)), ..Default::default() };
+        let mut sh = ShapeLayer { path: text_path(&snapshot, t), fill: Some(LayerFill::Solid(color)), ..Default::default() };
         crate::vector_cmds::refresh_shape(&snapshot, &mut sh);
         let n = sh.path.subpaths.len();
         l.content = LayerContent::Shape(sh);

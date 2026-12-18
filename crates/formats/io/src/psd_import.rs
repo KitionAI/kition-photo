@@ -87,7 +87,7 @@ fn selected_real_mask(rec: &LayerRecord) -> Option<kition_photo_psd::RealMask> {
 /// The fill of a plain shape layer (fill block + vector path, no stroke) to import as a fill layer
 /// with a vector mask: when its mask parameters give the vector mask a density below 100 % or a
 /// feather (`.1` true), or when it fills with a pattern.
-fn soft_shape_fill(rec: &LayerRecord, has_vector: bool, fill_key: Option<&[u8; 4]>) -> Option<(kition_photo_doc::Fill, bool)> {
+fn soft_shape_fill(rec: &LayerRecord, has_vector: bool, fill_key: Option<&[u8; 4]>) -> Option<(kition_photo_doc::LayerFill, bool)> {
     if !has_vector || rec.block(b"vstk").is_some() || rec.block(b"vscg").is_some() {
         return None;
     }
@@ -99,7 +99,7 @@ fn soft_shape_fill(rec: &LayerRecord, has_vector: bool, fill_key: Option<&[u8; 4
     // document's patterns for fill layers), and its stored pixels may be the unclipped fill
     // (our own export writes fill layers so): it is a pattern fill layer seen through
     // its vector mask.
-    let pattern = matches!(fill, kition_photo_doc::Fill::Pattern { .. });
+    let pattern = matches!(fill, kition_photo_doc::LayerFill::Pattern { .. });
     (soft || pattern).then_some((fill, soft))
 }
 
@@ -348,7 +348,7 @@ impl Ctx<'_> {
             // soft vector mask: the fill shows beyond the path, which the stored pixels (the
             // shape alone) lack. Import it as exactly that. A pattern fill keeps the stored
             // pixels as its rendering (a soft mask's pixels lack the fill beyond the path).
-            if !soft && matches!(f, kition_photo_doc::Fill::Pattern { .. }) && !rec.rect.is_empty() {
+            if !soft && matches!(f, kition_photo_doc::LayerFill::Pattern { .. }) && !rec.rect.is_empty() {
                 fill_cache = Some(FillCache { fill: f.clone(), surface: self.record_surface(rec, &name) });
             }
             LayerContent::Fill(f)

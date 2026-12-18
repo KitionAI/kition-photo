@@ -265,7 +265,7 @@ fn rectangular_backdrop_must_be_visible_and_behind_type() {
 #[test]
 fn detects_a_local_mask_with_baked_short_fades_and_a_flat_core() {
     use kition_photo_color::Color;
-    use kition_photo_doc::{Fill, LayerMask};
+    use kition_photo_doc::{LayerFill, LayerMask};
     let mut s = image();
     let mut mask = LayerMask::hide_all();
     for i in 0..8 {
@@ -273,7 +273,7 @@ fn detects_a_local_mask_with_baked_short_fades_and_a_flat_core() {
     }
     let id = s
         .edit("Add backing", |doc, active| {
-            let mut backing = Layer::new("Contrast", LayerContent::Fill(Fill::Solid(Color::BLACK)));
+            let mut backing = Layer::new("Contrast", LayerContent::Fill(LayerFill::Solid(Color::BLACK)));
             backing.mask = Some(mask);
             let id = doc.insert_new(*active, backing);
             *active = Some(id);

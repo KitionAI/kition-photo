@@ -274,9 +274,9 @@
             "gradientMap": { "type": "Adjustment" },
             "selectiveColor": { "type": "Adjustment" },
             "unsupported": { "type": "Adjustment" },
-            "solid": { "type": "Fill" },
-            "gradient": { "type": "Fill" },
-            "pattern": { "type": "Fill" },
+            "solid": { "type": "LayerFill" },
+            "gradient": { "type": "LayerFill" },
+            "pattern": { "type": "LayerFill" },
             "*": {
               "variants": {
                 "defaultPixel": {
@@ -674,7 +674,7 @@
       "description": "An opacity stop of a gradient."
     },
     "GradientStyle": { "values": ["linear", "radial", "angle", "reflected", "diamond"], "description": "The geometry of a gradient." },
-    "Gradient": {
+    "LayerGradient": {
       "members": {
         "stops": { "items": {"type": "GradientStop"} },
         "opacityStops": { "items": {"type": "OpacityStop"}, "description": "Empty when the colour stops' alpha is the opacity." },
@@ -710,12 +710,12 @@
       "tag": "kind",
       "variants": {
         "color": { "type": "kdm.Color" },
-        "gradient": { "type": "Gradient" },
+        "gradient": { "type": "LayerGradient" },
         "pattern": { "members": {"name": {"kind": "string"}, "id": {"kind": "string"}, "scale": {"kind": "number", "unit": "ratio"}} }
       },
       "description": "The paint of a stroke or a glow effect: a colour, a gradient or a pattern of the image (`Image.patterns`, by `id` and then `name`)."
     },
-    "Shadow": {
+    "LayerStyleShadow": {
       "members": {
         "common": { "type": "FxCommon" },
         "color": { "type": "kdm.Color" },
@@ -731,7 +731,7 @@
       },
       "description": "A drop or an inner shadow."
     },
-    "Glow": {
+    "LayerStyleGlow": {
       "members": {
         "common": { "type": "FxCommon" },
         "paint": { "type": "FxPaint" },
@@ -791,10 +791,10 @@
     "Effect": {
       "tag": "kind",
       "variants": {
-        "dropShadow": { "type": "Shadow" },
-        "innerShadow": { "type": "Shadow" },
-        "outerGlow": { "type": "Glow" },
-        "innerGlow": { "type": "Glow" },
+        "dropShadow": { "type": "LayerStyleShadow" },
+        "innerShadow": { "type": "LayerStyleShadow" },
+        "outerGlow": { "type": "LayerStyleGlow" },
+        "innerGlow": { "type": "LayerStyleGlow" },
         "stroke": {
           "members": {
             "common": { "type": "FxCommon" },
@@ -804,7 +804,7 @@
           }
         },
         "colorOverlay": { "members": {"common": {"type": "FxCommon"}, "color": {"type": "kdm.Color"}} },
-        "gradientOverlay": { "members": {"common": {"type": "FxCommon"}, "gradient": {"type": "Gradient"}, "dither": {"kind": "boolean"}} },
+        "gradientOverlay": { "members": {"common": {"type": "FxCommon"}, "gradient": {"type": "LayerGradient"}, "dither": {"kind": "boolean"}} },
         "patternOverlay": {
           "members": {
             "common": { "type": "FxCommon" },
@@ -835,7 +835,7 @@
       },
       "description": "One layer effect, named by `kind`."
     },
-    "Fill": {
+    "LayerFill": {
       "tag": "kind",
       "variants": {
         "solid": { "type": "kdm.Color" },
@@ -1394,7 +1394,7 @@
     "ShapeStroke": {
       "members": {
         "width": { "kind": "number", "unit": "px" },
-        "paint": { "type": "Fill" },
+        "paint": { "type": "LayerFill" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "align": { "values": ["inside", "center", "outside"] },
         "cap": { "values": ["butt", "round", "square"] },
@@ -1456,7 +1456,7 @@
     "ShapeData": {
       "members": {
         "path": { "type": "VectorPath" },
-        "fill": { "type": "Fill", "description": "Left out for no fill.", "optional": true },
+        "fill": { "type": "LayerFill", "description": "Left out for no fill.", "optional": true },
         "stroke": { "type": "ShapeStroke", "optional": true },
         "live": { "type": "LiveShape", "optional": true },
         "psdKept": { "type": "kdm.AssetRef", "description": "The shape layer's descriptor in the `.psd`, kept to write it back.", "optional": true }
