@@ -117,6 +117,8 @@ const PARAM_WORDS: ReadonlyArray<readonly [string, string, string]> = [
   ['basedOn', 'Based On', '基于'],
   ['mergedOnly', 'Duplicate Merged Layers Only', '仅复制合并的图层'],
   ['fuzziness', 'Fuzziness', '颜色容差'],
+  // Layer › Lock Layers….
+  ['transparentPixels', 'Transparent Pixels', '透明像素'],
   ['localized', 'Localized Color Clusters', '本地化颜色簇'],
   ['author', 'Author', '作者'],
   ['authorTitle', "Author's Title", '作者职务'],
