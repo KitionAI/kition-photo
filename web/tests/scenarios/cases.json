@@ -1209,13 +1209,13 @@
         "params": {
           "width": 32,
           "height": 24,
-          "depth": 8,
+          "bitDepth": 8,
           "background": "white",
           "name": "Depth 8"
         },
         "expect": {
           "document": {
-            "depth": 8,
+            "bitDepth": 8,
             "width": 32,
             "height": 24
           }
@@ -1277,7 +1277,7 @@
         "equals": "depth",
         "expect": {
           "document": {
-            "depth": 8
+            "bitDepth": 8
           }
         }
       }
@@ -1295,13 +1295,13 @@
         "params": {
           "width": 32,
           "height": 24,
-          "depth": 16,
+          "bitDepth": 16,
           "background": "white",
           "name": "Depth 16"
         },
         "expect": {
           "document": {
-            "depth": 16,
+            "bitDepth": 16,
             "width": 32,
             "height": 24
           }
@@ -1363,7 +1363,7 @@
         "equals": "depth",
         "expect": {
           "document": {
-            "depth": 16
+            "bitDepth": 16
           }
         }
       }
@@ -1381,13 +1381,13 @@
         "params": {
           "width": 32,
           "height": 24,
-          "depth": 32,
+          "bitDepth": 32,
           "background": "white",
           "name": "Depth 32"
         },
         "expect": {
           "document": {
-            "depth": 32,
+            "bitDepth": 32,
             "width": 32,
             "height": 24
           }
@@ -1449,7 +1449,7 @@
         "equals": "depth",
         "expect": {
           "document": {
-            "depth": 32
+            "bitDepth": 32
           }
         }
       }

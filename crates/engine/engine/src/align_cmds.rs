@@ -271,7 +271,7 @@ mod tests {
     fn auto_align_repositions_at_all_depths() {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 300, "height": 240, "depth": depth, "background": "transparent"})).unwrap();
+            s.execute("file.new", json!({"width": 300, "height": 240, "bitDepth": depth, "background": "transparent"})).unwrap();
             let a = texture_layer(&mut s, "A", 20, 20);
             let b = texture_layer(&mut s, "B", 31, 13);
             assert!(!s.is_enabled("edit.autoAlignLayers"), "one layer selected");
@@ -305,7 +305,7 @@ mod tests {
     fn auto_blend_panorama_masks_and_seamless_layer() {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 200, "height": 60, "depth": depth, "background": "transparent"})).unwrap();
+            s.execute("file.new", json!({"width": 200, "height": 60, "bitDepth": depth, "background": "transparent"})).unwrap();
             s.execute("layer.new.layer", json!({"name": "left"})).unwrap();
             s.edit("l", |doc, active| {
                 doc.layer_mut(active.unwrap()).unwrap().surface_mut().unwrap().fill_rect(Rect::new(0, 0, 130, 60), &[0.2, 0.3, 0.8, 1.0]);

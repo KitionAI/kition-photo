@@ -3,7 +3,7 @@ use crate::Session;
 
 fn session(depth: u32, background: &str) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 48, "height": 32, "depth": depth, "background": background})).unwrap();
+    s.execute("file.new", json!({"width": 48, "height": 32, "bitDepth": depth, "background": background})).unwrap();
     s
 }
 

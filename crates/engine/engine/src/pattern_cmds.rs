@@ -156,7 +156,7 @@ fn info(p: &Pattern, in_doc: bool, in_library: bool) -> Value {
     let f = p.surface.format();
     json!({
         "id": p.id, "name": p.display_name(), "storedName": p.name, "width": p.width, "height": p.height,
-        "mode": format!("{:?}", f.mode), "depth": format!("{:?}", f.sample), "alpha": f.alpha,
+        "mode": format!("{:?}", f.mode), "bitDepth": f.sample.bits(), "alphaChannel": f.alpha,
         "inDocument": in_doc, "inLibrary": in_library,
     })
 }
@@ -447,7 +447,7 @@ mod tests {
 
     fn session(depth: u64) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 40, "height": 30, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 40, "height": 30, "bitDepth": depth})).unwrap();
         s
     }
 

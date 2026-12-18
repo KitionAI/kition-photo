@@ -14,7 +14,7 @@ use serde_json::json;
 
 fn main() {
     let mut s = Session::new();
-    if let Err(e) = s.execute("file.new", json!({"width": 6016, "height": 4000, "depth": 8, "mode": "rgb"})) {
+    if let Err(e) = s.execute("file.new", json!({"width": 6016, "height": 4000, "bitDepth": 8, "mode": "rgb"})) {
         eprintln!("file.new: {e}");
         std::process::exit(1);
     }

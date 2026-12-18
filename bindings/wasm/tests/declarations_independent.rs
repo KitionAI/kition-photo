@@ -250,750 +250,750 @@ const ROWS: &[Row] = &[
         "filter.blur.gaussianBlur",
         r##"{"radius": 2, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.gaussianBlur",
         r##"{"radius": 2, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.gaussianBlur",
         r##"{"radius": 2, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.blur.gaussianBlur",
         r##"{"radius": 2, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.blur.blur: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.blur.blur",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.blur",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.blur",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.blur.blur",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.blur.blurMore: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.blur.blurMore",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.blurMore",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.blurMore",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.blur.blurMore",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.sharpen.sharpen: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.sharpen.sharpen",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.sharpen",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.sharpen",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.sharpen.sharpen",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.sharpen.sharpenMore: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.sharpen.sharpenMore",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.sharpenMore",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.sharpenMore",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.sharpen.sharpenMore",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.sharpen.sharpenEdges: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.sharpen.sharpenEdges",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.sharpenEdges",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.sharpenEdges",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.sharpen.sharpenEdges",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.noise.despeckle: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.noise.despeckle",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.despeckle",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.despeckle",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.noise.despeckle",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.blur.boxBlur: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.blur.boxBlur",
         r##"{"radius": 3, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.boxBlur",
         r##"{"radius": 3, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.boxBlur",
         r##"{"radius": 3, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.blur.boxBlur",
         r##"{"radius": 3, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.blur.motionBlur: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.blur.motionBlur",
         r##"{"angle": 30, "distance": 10, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.motionBlur",
         r##"{"angle": 30, "distance": 10, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.motionBlur",
         r##"{"angle": 30, "distance": 10, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.blur.motionBlur",
         r##"{"angle": 30, "distance": 10, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.blur.radialBlur: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.blur.radialBlur",
         r##"{"amount": 10, "method": "zoom", "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.radialBlur",
         r##"{"amount": 10, "method": "zoom", "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.radialBlur",
         r##"{"amount": 10, "method": "zoom", "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.blur.radialBlur",
         r##"{"amount": 10, "method": "zoom", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.blur.surfaceBlur: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.blur.surfaceBlur",
         r##"{"radius": 5, "threshold": 15, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.surfaceBlur",
         r##"{"radius": 5, "threshold": 15, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.blur.surfaceBlur",
         r##"{"radius": 5, "threshold": 15, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.blur.surfaceBlur",
         r##"{"radius": 5, "threshold": 15, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.sharpen.unsharpMask: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.sharpen.unsharpMask",
         r##"{"amount": 0.5, "radius": 1, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.unsharpMask",
         r##"{"amount": 0.5, "radius": 1, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.unsharpMask",
         r##"{"amount": 0.5, "radius": 1, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.sharpen.unsharpMask",
         r##"{"amount": 0.5, "radius": 1, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.sharpen.smartSharpen: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.sharpen.smartSharpen",
         r##"{"amount": 1, "radius": 1, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.smartSharpen",
         r##"{"amount": 1, "radius": 1, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.sharpen.smartSharpen",
         r##"{"amount": 1, "radius": 1, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.sharpen.smartSharpen",
         r##"{"amount": 1, "radius": 1, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.noise.addNoise: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.noise.addNoise",
         r##"{"amount": 0.125, "seed": 3, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.addNoise",
         r##"{"amount": 0.125, "seed": 3, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.addNoise",
         r##"{"amount": 0.125, "seed": 3, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.noise.addNoise",
         r##"{"amount": 0.125, "seed": 3, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.noise.median: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.noise.median",
         r##"{"radius": 2, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.median",
         r##"{"radius": 2, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.median",
         r##"{"radius": 2, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.noise.median",
         r##"{"radius": 2, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.noise.dustAndScratches: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.noise.dustAndScratches",
         r##"{"radius": 2, "threshold": 0, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.dustAndScratches",
         r##"{"radius": 2, "threshold": 0, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.noise.dustAndScratches",
         r##"{"radius": 2, "threshold": 0, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.noise.dustAndScratches",
         r##"{"radius": 2, "threshold": 0, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.pixelate.mosaic: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.pixelate.mosaic",
         r##"{"cellSize": 10, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.pixelate.mosaic",
         r##"{"cellSize": 10, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.pixelate.mosaic",
         r##"{"cellSize": 10, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.pixelate.mosaic",
         r##"{"cellSize": 10, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.stylize.emboss: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.stylize.emboss",
         r##"{"angle": 135, "height": 3, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.stylize.emboss",
         r##"{"angle": 135, "height": 3, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.stylize.emboss",
         r##"{"angle": 135, "height": 3, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.stylize.emboss",
         r##"{"angle": 135, "height": 3, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.stylize.findEdges: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.stylize.findEdges",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.stylize.findEdges",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.stylize.findEdges",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.stylize.findEdges",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.stylize.solarize: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.stylize.solarize",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.stylize.solarize",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.stylize.solarize",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.stylize.solarize",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.distort.twirl: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.twirl",
         r##"{"angle": 50, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.twirl",
         r##"{"angle": 50, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.twirl",
         r##"{"angle": 50, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.distort.twirl",
         r##"{"angle": 50, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.distort.pinch: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.pinch",
         r##"{"amount": 0.5, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.pinch",
         r##"{"amount": 0.5, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.pinch",
         r##"{"amount": 0.5, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.distort.pinch",
         r##"{"amount": 0.5, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.distort.spherize: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.spherize",
         r##"{"amount": 1, "mode": "normal", "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.spherize",
         r##"{"amount": 1, "mode": "normal", "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.spherize",
         r##"{"amount": 1, "mode": "normal", "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.distort.spherize",
         r##"{"amount": 1, "mode": "normal", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.distort.wave: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.wave",
         r##"{"generators": 5, "seed": 1, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.wave",
         r##"{"generators": 5, "seed": 1, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.wave",
         r##"{"generators": 5, "seed": 1, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.distort.wave",
         r##"{"generators": 5, "seed": 1, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.distort.ripple: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.ripple",
         r##"{"amount": 100, "size": "medium", "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.ripple",
         r##"{"amount": 100, "size": "medium", "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.ripple",
         r##"{"amount": 100, "size": "medium", "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.distort.ripple",
         r##"{"amount": 100, "size": "medium", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.distort.polarCoordinates: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.distort.polarCoordinates",
         r##"{"mode": "rectangularToPolar", "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.polarCoordinates",
         r##"{"mode": "rectangularToPolar", "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.distort.polarCoordinates",
         r##"{"mode": "rectangularToPolar", "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.distort.polarCoordinates",
         r##"{"mode": "rectangularToPolar", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.other.highPass: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.other.highPass",
         r##"{"radius": 10, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.highPass",
         r##"{"radius": 10, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.highPass",
         r##"{"radius": 10, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.other.highPass",
         r##"{"radius": 10, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.other.minimum: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.other.minimum",
         r##"{"radius": 1, "preserve": "roundness", "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.minimum",
         r##"{"radius": 1, "preserve": "roundness", "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.minimum",
         r##"{"radius": 1, "preserve": "roundness", "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.other.minimum",
         r##"{"radius": 1, "preserve": "roundness", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.other.maximum: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.other.maximum",
         r##"{"radius": 1, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.maximum",
         r##"{"radius": 1, "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.maximum",
         r##"{"radius": 1, "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.other.maximum",
         r##"{"radius": 1, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.other.offset: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.other.offset",
         r##"{"horizontal": 5, "vertical": 2, "undefinedAreas": "wrap", "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.offset",
         r##"{"horizontal": 5, "vertical": 2, "undefinedAreas": "wrap", "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.other.offset",
         r##"{"horizontal": 5, "vertical": 2, "undefinedAreas": "wrap", "layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.other.offset",
         r##"{"horizontal": 5, "vertical": 2, "undefinedAreas": "wrap", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.lastFilter: layer active-only; editor active,area,channeltarget,colors; reads -
     // was held less: editor:colors; editor:area
@@ -1001,1413 +1001,1413 @@ const ROWS: &[Row] = &[
         "filter.lastFilter",
         r##"{}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.gallery.coloredPencil: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.coloredPencil",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.coloredPencil",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.coloredPencil",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.coloredPencil",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.cutout: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.cutout",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.cutout",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.cutout",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.cutout",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.dryBrush: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.dryBrush",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.dryBrush",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.dryBrush",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.dryBrush",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.filmGrain: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.filmGrain",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.filmGrain",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.filmGrain",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.filmGrain",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.fresco: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.fresco",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.fresco",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.fresco",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.fresco",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.neonGlow: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.neonGlow",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.neonGlow",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.neonGlow",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.neonGlow",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.paintDaubs: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.paintDaubs",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.paintDaubs",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.paintDaubs",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.paintDaubs",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.paletteKnife: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.paletteKnife",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.paletteKnife",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.paletteKnife",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.paletteKnife",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.plasticWrap: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.plasticWrap",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.plasticWrap",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.plasticWrap",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.plasticWrap",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.posterEdges: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.posterEdges",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.posterEdges",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.posterEdges",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.posterEdges",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.roughPastels: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.roughPastels",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.roughPastels",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.roughPastels",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.roughPastels",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.smudgeStick: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.smudgeStick",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.smudgeStick",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.smudgeStick",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.smudgeStick",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.sponge: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.sponge",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.sponge",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.sponge",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.sponge",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.underpainting: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.underpainting",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.underpainting",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.underpainting",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.underpainting",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.watercolor: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.watercolor",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.watercolor",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.watercolor",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.watercolor",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.accentedEdges: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.accentedEdges",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.accentedEdges",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.accentedEdges",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.accentedEdges",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.angledStrokes: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.angledStrokes",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.angledStrokes",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.angledStrokes",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.angledStrokes",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.crosshatch: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.crosshatch",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.crosshatch",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.crosshatch",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.crosshatch",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.darkStrokes: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.darkStrokes",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.darkStrokes",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.darkStrokes",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.darkStrokes",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.inkOutlines: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.inkOutlines",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.inkOutlines",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.inkOutlines",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.inkOutlines",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.spatter: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.spatter",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.spatter",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.spatter",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.spatter",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.sprayedStrokes: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.sprayedStrokes",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.sprayedStrokes",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.sprayedStrokes",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.sprayedStrokes",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.sumiE: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.sumiE",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.sumiE",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.sumiE",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.sumiE",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.diffuseGlow: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.diffuseGlow",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.diffuseGlow",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.diffuseGlow",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.diffuseGlow",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.glass: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.glass",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.glass",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.glass",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.glass",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.oceanRipple: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.oceanRipple",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.oceanRipple",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.oceanRipple",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.oceanRipple",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.basRelief: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.basRelief",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.basRelief",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.basRelief",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.basRelief",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.chalkCharcoal: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.chalkCharcoal",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.chalkCharcoal",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.chalkCharcoal",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.chalkCharcoal",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.charcoal: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.charcoal",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.charcoal",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.charcoal",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.charcoal",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.chrome: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.chrome",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.chrome",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.chrome",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.chrome",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.conteCrayon: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.conteCrayon",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.conteCrayon",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.conteCrayon",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.conteCrayon",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.graphicPen: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.graphicPen",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.graphicPen",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.graphicPen",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.graphicPen",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.halftonePattern: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.halftonePattern",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.halftonePattern",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.halftonePattern",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.halftonePattern",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.notePaper: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.notePaper",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.notePaper",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.notePaper",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.notePaper",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.photocopy: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.photocopy",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.photocopy",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.photocopy",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.photocopy",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.plaster: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.plaster",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.plaster",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.plaster",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.plaster",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.reticulation: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.reticulation",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.reticulation",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.reticulation",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.reticulation",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.stamp: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.stamp",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.stamp",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.stamp",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.stamp",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.tornEdges: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.tornEdges",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.tornEdges",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.tornEdges",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.tornEdges",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.waterPaper: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.waterPaper",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.waterPaper",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.waterPaper",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.waterPaper",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.glowingEdges: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.glowingEdges",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.glowingEdges",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.glowingEdges",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.glowingEdges",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.craquelure: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.craquelure",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.craquelure",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.craquelure",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.craquelure",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.grain: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.grain",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.grain",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.grain",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.grain",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.mosaicTiles: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.mosaicTiles",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.mosaicTiles",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.mosaicTiles",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.mosaicTiles",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.patchwork: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.patchwork",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.patchwork",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.patchwork",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.patchwork",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.stainedGlass: layer id-else-active,ignored; editor active,area,channeltarget,colors,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.stainedGlass",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.stainedGlass",
         r##"{"layer": "$SO"}"##,
         "active,area,colors",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.stainedGlass",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.stainedGlass",
         r##"{"target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.gallery.texturizer: layer id-else-active,ignored; editor active,area,channeltarget,quickmask; reads T.content,T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "filter.gallery.texturizer",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.texturizer",
         r##"{"layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.gallery.texturizer",
         r##"{"layer": "$C", "target": "mask"}"##,
         "active,area",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "filter.gallery.texturizer",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // filter.pixelate.colorHalftone: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.pixelate.colorHalftone",
         r##"{"layer": "$P", "maxRadius": 8}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.pixelate.crystallize: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.pixelate.crystallize",
         r##"{"layer": "$P", "cellSize": 10}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.pixelate.facet: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.pixelate.facet",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.pixelate.fragment: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.pixelate.fragment",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.pixelate.mezzotint: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.pixelate.mezzotint",
         r##"{"layer": "$P", "kind": "fineDots"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.pixelate.pointillize: layer ignored; editor area,channeltarget,colors,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.pixelate.pointillize",
         r##"{"layer": "$P", "cellSize": 5}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.stylize.diffuse: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.stylize.diffuse",
         r##"{"layer": "$P", "mode": "normal"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.stylize.extrude: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.stylize.extrude",
         r##"{"layer": "$P", "size": 30, "depth": 30}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.stylize.oilPaint: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.stylize.oilPaint",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.stylize.tiles: layer ignored; editor area,channeltarget,colors,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.stylize.tiles",
         r##"{"layer": "$P", "count": 10}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.stylize.traceContour: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.stylize.traceContour",
         r##"{"layer": "$P", "level": 128}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.stylize.wind: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.stylize.wind",
         r##"{"layer": "$P", "method": "wind"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.distort.displace: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.distort.displace",
         r##"{"layer": "$P", "mapDocument": 0, "mapLayer": "$C"}"##,
         "active,area",
-        &[("$C", "*", true), ("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$C", "*", true), ("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.distort.shear: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.distort.shear",
         r##"{"layer": "$P", "amount": 0.2}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.distort.zigZag: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.distort.zigZag",
         r##"{"layer": "$P", "amount": 10}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.fibers: layer ignored; editor area,channeltarget,colors,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.render.fibers",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.lensFlare: layer ignored; editor area,channeltarget,quickmask; reads T.content,T.locks,T.pixels,image.mode,image.size
     r(
         "filter.render.lensFlare",
         r##"{"layer": "$P", "centerX": 0.5}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.lightingEffects: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.render.lightingEffects",
         r##"{"layer": "$P", "texture": "none"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.relight: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.render.relight",
         r##"{"layer": "$P", "angle": 45}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.noise.reduceNoise: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.noise.reduceNoise",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blur.smartBlur: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.blur.smartBlur",
         r##"{"layer": "$P", "radius": 3}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blur.lensBlur: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.mode,image.size
     r(
         "filter.blur.lensBlur",
         r##"{"layer": "$P", "radius": 15}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blur.shapeBlur: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.blur.shapeBlur",
         r##"{"layer": "$P", "radius": 10}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blurGallery.tiltShift: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.blurGallery.tiltShift",
         r##"{"layer": "$P", "blur": 15}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blurGallery.irisBlur: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.blurGallery.irisBlur",
         r##"{"layer": "$P", "blur": 15}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blurGallery.fieldBlur: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.blurGallery.fieldBlur",
         r##"{"layer": "$P", "blur": 15}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blurGallery.spinBlur: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.blurGallery.spinBlur",
         r##"{"layer": "$P", "blurAngle": 15}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blurGallery.pathBlur: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.blurGallery.pathBlur",
         r##"{"layer": "$P", "speed": 50}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.other.custom: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.other.custom",
         r##"{"layer": "$P", "kernel": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.other.hsbHsl: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.other.hsbHsl",
         r##"{"layer": "$P", "inputMode": "rgb", "rowOrder": "hsb"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.video.deInterlace: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.video.deInterlace",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.video.ntscColors: layer ignored; editor area,channeltarget,quickmask; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.video.ntscColors",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.other.colorToAlpha: layer ignored; editor area,channeltarget,quickmask; reads T.attr,T.locks,T.pixels,T.position,image.mode,image.size
     r(
         "filter.other.colorToAlpha",
         r##"{"layer": "$P", "color": {"rgb": "#ffffff"}}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.filterGallery: layer ignored,none; editor area,channeltarget,colors,quickmask; reads T.locks,T.pixels,image.mode,image.size
     // was held less: editor:colors
@@ -2415,35 +2415,35 @@ const ROWS: &[Row] = &[
         "filter.filterGallery",
         r##"{"layer": "$P", "effects": [{"filter": "cutout", "params": {}}]}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: editor:colors
     r(
         "filter.filterGallery",
         r##"{"list": true}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.blur.average: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.pixels,image.size
     r(
         "filter.blur.average",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.clouds: layer ignored; editor active,area,channeltarget,colors,quickmask; reads T.locks,T.pixels,image.size
     r(
         "filter.render.clouds",
         r##"{"seed": 0}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.differenceClouds: layer ignored; editor active,area,channeltarget,colors,quickmask; reads T.locks,T.pixels,image.size
     r(
         "filter.render.differenceClouds",
         r##"{"seed": 0}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.convertForEditableFilters: layer id-else-selected; editor selected; reads T.attr,T.content,T.effects,T.locks,T.mask,T.pixels,T.position,T.vmask,docState.globalLight,docState.metadata,docState.patterns,image.dpi,image.mode,image.size,others
     r("filter.convertForEditableFilters", r##"{"layer": "$P"}"##, "selection", &[("$P", "*", true)]),
@@ -2454,40 +2454,40 @@ const ROWS: &[Row] = &[
         "filter.lensCorrection",
         r##"{"layer": "$P", "distortion": -20}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,docState.exif,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,docState.exif,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.adaptiveWideAngle: layer id-else-active; editor area,channeltarget; reads T.attr,T.locks,T.pixels,T.position,docState.metadata,image.mode,image.size
     r(
         "filter.adaptiveWideAngle",
         r##"{"layer": "$P", "model": "perspective"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.rawDevelop: layer id-else-active; editor area,channeltarget; reads T.content,T.locks,T.pixels,image.mode,image.size
     r(
         "filter.rawDevelop",
         r##"{"layer": "$P", "exposure": 0.5}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.vanishingPoint: layer ignored; editor clipboard; reads T.locks,T.pixels,composite,image.mode,image.size,others
     r(
         "filter.vanishingPoint",
         r##"{"planes": [{"corners": [[120, 120], [280, 120], [360, 280], [40, 280]]}], "paste": [{"plane": 0, "layer": "$C"}]}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.vanishingPoint",
         r##"{"planes": [{"corners": [[120, 120], [280, 120], [360, 280], [40, 280]]}], "paste": [{"plane": 0}]}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.vanishingPoint",
         r##"{"planes": [{"corners": [[120, 120], [280, 120], [360, 280], [40, 280]]}], "clone": [{"source": [200, 257], "points": [[200, 160]]}]}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: image: docState.globalLight,docState.patterns,icc,layers not held
     r(
@@ -2496,7 +2496,7 @@ const ROWS: &[Row] = &[
         "active",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // filter.liquify: layer id-else-active; editor area,channeltarget; reads T.locks,T.pixels,image.mode,image.size
@@ -2505,7 +2505,7 @@ const ROWS: &[Row] = &[
         "filter.liquify",
         r##"{"layer": "$P", "strokes": [{"tool": "forwardWarp", "size": 50, "points": [[100, 100], [120, 100]]}]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.flame: layer id-else-active; editor active,area; reads T.locks,T.pixels,image.mode,image.paths,image.size
     // was held less: image: docState.paths,docState.workPath not held
@@ -2513,27 +2513,27 @@ const ROWS: &[Row] = &[
         "filter.render.flame",
         r##"{"layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,paths,docState.workPath,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,paths,docState.workPath,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.render.flame",
         r##"{"layer": "$P", "path": "Path 1"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,paths,docState.workPath,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,paths,docState.workPath,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.pictureFrame: layer id-else-active; editor active,area; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.render.pictureFrame",
         r##"{"layer": "$P", "frameStyle": "roses"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // filter.render.tree: layer id-else-active; editor active,area; reads T.locks,T.pixels,image.mode,image.size
     r(
         "filter.render.tree",
         r##"{"layer": "$P", "baseTreeType": 1}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.imageRotation.flipCanvasHorizontal: layer none; editor quickmask; reads docState.measurement,docState.notes,docState.slices,image.channels,image.dpi,image.guides,image.paths,image.size,others
     // was held less: image not held
@@ -2555,292 +2555,292 @@ const ROWS: &[Row] = &[
         "image.adjustments.desaturate",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.adjustments.brightnessContrast: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.brightnessContrast",
         r##"{"brightness": 20, "contrast": 10}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.brightnessContrast",
         r##"{"brightness": 20, "contrast": 10, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.brightnessContrast",
         r##"{"brightness": 20, "contrast": 10, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.levels: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.levels",
         r##"{"inBlack": 10, "gamma": 1.2}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.levels",
         r##"{"inBlack": 10, "gamma": 1.2, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.levels",
         r##"{"inBlack": 10, "gamma": 1.2, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.curves: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,composite,image.channels,image.mode,image.size
     r(
         "image.adjustments.curves",
         r##"{"points": [[0, 0], [128, 150], [255, 255]]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.curves",
         r##"{"points": [[0, 0], [128, 150], [255, 255]], "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.curves",
         r##"{"points": [[0, 0], [128, 150], [255, 255]], "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.exposure: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.exposure",
         r##"{"exposure": 0.5}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.exposure",
         r##"{"exposure": 0.5, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.exposure",
         r##"{"exposure": 0.5, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.vibrance: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.vibrance",
         r##"{"vibrance": 0.3}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.vibrance",
         r##"{"vibrance": 0.3, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.vibrance",
         r##"{"vibrance": 0.3, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.hueSaturation: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.hueSaturation",
         r##"{"hue": 20, "saturation": 0.1}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.hueSaturation",
         r##"{"hue": 20, "saturation": 0.1, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.hueSaturation",
         r##"{"hue": 20, "saturation": 0.1, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.colorBalance: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.colorBalance",
         r##"{"midtones": [10, 0, -10]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.colorBalance",
         r##"{"midtones": [10, 0, -10], "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.colorBalance",
         r##"{"midtones": [10, 0, -10], "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.blackWhite: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.blackWhite",
         r##"{"reds": 0.4, "tint": true}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.blackWhite",
         r##"{"reds": 0.4, "tint": true, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.blackWhite",
         r##"{"reds": 0.4, "tint": true, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.photoFilter: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.photoFilter",
         r##"{"filter": "warming85", "density": 0.25}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.photoFilter",
         r##"{"filter": "warming85", "density": 0.25, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.photoFilter",
         r##"{"filter": "warming85", "density": 0.25, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.channelMixer: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.channelMixer",
         r##"{"red": [1, 0, 0, 0]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.channelMixer",
         r##"{"red": [100, 0, 0, 0], "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.channelMixer",
         r##"{"red": [100, 0, 0, 0], "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.invert: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.invert",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.invert",
         r##"{"target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.invert",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.posterize: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.posterize",
         r##"{"levels": 4}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.posterize",
         r##"{"levels": 4, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.posterize",
         r##"{"levels": 4, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.threshold: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.threshold",
         r##"{"level": 128}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.threshold",
         r##"{"level": 128, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.threshold",
         r##"{"level": 128, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.gradientMap: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.gradientMap",
         r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.gradientMap",
         r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.gradientMap",
         r##"{"stops": [[0, {"rgb": "#000000"}], [1, {"rgb": "#ffffff"}]], "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.selectiveColor: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     r(
         "image.adjustments.selectiveColor",
         r##"{"colors": "reds", "cyan": 0.1}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.selectiveColor",
         r##"{"colors": "reds", "cyan": 0.1, "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "image.adjustments.selectiveColor",
         r##"{"colors": "reds", "cyan": 0.1, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.adjustments.colorLookup: layer ignored; editor active,area,channeltarget,quickmask; reads T.locks,T.mask,T.pixels,image.channels,image.mode,image.size
     // was held less: editor:area
@@ -2848,21 +2848,21 @@ const ROWS: &[Row] = &[
         "image.adjustments.colorLookup",
         r##"{"lut": "warm"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: editor:area
     r(
         "image.adjustments.colorLookup",
         r##"{"lut": "warm", "target": "mask"}"##,
         "active,area",
-        &[("$P", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$P", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     // was held less: editor:area
     r(
         "image.adjustments.colorLookup",
         r##"{"lut": "warm", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.autoTone: layer ignored; editor active,area; reads T.locks,T.pixels,image.mode,image.size
     // was held less: $P not held; image not held
@@ -2870,7 +2870,7 @@ const ROWS: &[Row] = &[
         "image.autoTone",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.autoContrast: layer ignored; editor active,area; reads T.locks,T.pixels,image.mode,image.size
     // was held less: $P not held; image not held
@@ -2878,7 +2878,7 @@ const ROWS: &[Row] = &[
         "image.autoContrast",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.autoColor: layer ignored; editor active,area; reads T.locks,T.pixels,image.mode,image.size
     // was held less: $P not held; image not held
@@ -2886,7 +2886,7 @@ const ROWS: &[Row] = &[
         "image.autoColor",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.imageSize: layer none; editor area,quickmask; reads docState.notes,image.channels,image.dpi,image.guides,image.mode,image.paths,image.size,others
     // was held less: image not held
@@ -2905,31 +2905,36 @@ const ROWS: &[Row] = &[
     r("image.crop", r##"{"x": 10, "y": 10, "width": 200, "height": 150, "angle": 5}"##, "area,colors", &[("image", "height,width", false)]),
     // image.trim: layer none; editor quickmask; reads composite,docState.notes,image.channels,image.paths,image.size,others
     // was held less: image not held
-    r("image.reframe", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
-    r("image.applyLook", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
-    r("text.posterLayout", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
-    r("image.trim", r##"{"basedOn": "transparent"}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("image.reframe", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("image.applyLook", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("text.posterLayout", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r(
+        "image.trim",
+        r##"{"basedOn": "transparent"}"##,
+        "",
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+    ),
     // image.mode.rgb: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.rgb", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("image.mode.rgb", r##"{}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.grayscale: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.grayscale", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("image.mode.grayscale", r##"{}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.cmyk: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.cmyk", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("image.mode.cmyk", r##"{}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.lab: layer none; editor prefs; reads composite,image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.lab", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("image.mode.lab", r##"{}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.bits8: layer none; editor quickmask; reads image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.bits8", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("image.mode.bits8", r##"{}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.bits16: layer none; editor quickmask; reads image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.bits16", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("image.mode.bits16", r##"{}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.mode.bits32: layer none; editor quickmask; reads image.channels,image.mode,others
     // was held less: image not held
-    r("image.mode.bits32", r##"{}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("image.mode.bits32", r##"{}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // image.duplicate: layer none; editor area; reads composite,docState.name
     r("image.duplicate", r##"{"name": "Copy"}"##, "", &[]),
     // image.adjustments.equalize: layer ignored,none; editor active,area,channeltarget; reads T.locks,T.pixels,image.channels
@@ -2937,17 +2942,17 @@ const ROWS: &[Row] = &[
         "image.adjustments.equalize",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "image.adjustments.equalize",
         r##"{"target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // image.revealAll: layer none; editor quickmask; reads docState.notes,image.channels,image.paths,image.size,others
     // was held less: image not held
-    r("image.revealAll", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("image.revealAll", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // image.applyImage: layer active-only,none; editor active,area,channeltarget,quickmask; reads T.locks,T.pixels,image.channels,image.mode,image.size
     // was held less: $P not held; image: ~inheritedLocks not held
     r(
@@ -2957,40 +2962,40 @@ const ROWS: &[Row] = &[
         &[
             ("$P", "kind,locks,data,text,tiles", false),
             ("$P2", "*", true),
-            ("image", "channels,depth,height,mode,width,~channelContents,~inheritedLocks", false),
+            ("image", "channels,bitDepth,height,mode,width,~channelContents,~inheritedLocks", false),
         ],
     ),
     r(
         "image.applyImage",
         r##"{"source": {"channel": "composite"}, "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     // image.calculations: layer none; editor active,area,quickmask; reads image.channels,image.dpi,image.mode,image.size
     r(
         "image.calculations",
         r##"{"source1": {"channel": "red"}, "source2": {"channel": "Alpha 1"}, "blending": "multiply"}"##,
         "",
-        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     r(
         "image.calculations",
         r##"{"source1": {"channel": "red"}, "result": "selection"}"##,
         "",
-        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     r(
         "image.calculations",
         r##"{"source1": {"channel": "red"}, "result": "newDocument"}"##,
         "",
-        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     // image.adjustments.shadowsHighlights: layer ignored; editor active,area,channeltarget; reads T.content,T.locks,T.pixels
     r(
         "image.adjustments.shadowsHighlights",
         r##"{"shadowAmount": 35}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.adjustments.replaceColor: layer ignored; editor active,area,channeltarget,colors; reads T.locks,T.pixels
     // was held less: editor:colors; editor:area; editor:active; $P not held; image not held
@@ -2998,7 +3003,7 @@ const ROWS: &[Row] = &[
         "image.adjustments.replaceColor",
         r##"{"color": {"rgb": "#ff0000"}, "fuzziness": 40, "hue": 30}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.adjustments.matchColor: layer ignored; editor active,area,channeltarget; reads T.content,T.locks,T.pixels
     // was held less: editor:area
@@ -3008,7 +3013,7 @@ const ROWS: &[Row] = &[
         "active,area",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // image.adjustments.hdrToning: layer ignored; editor -; reads composite,image.mode,image.size
@@ -3016,7 +3021,7 @@ const ROWS: &[Row] = &[
         "image.adjustments.hdrToning",
         r##"{"radius": 30, "strength": 0.5}"##,
         "",
-        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // image.rotation.arbitrary: layer none; editor area,colors,quickmask; reads docState.notes,image.channels,image.dpi,image.paths,image.size,others
     // was held less: editor:colors; image not held
@@ -3027,7 +3032,7 @@ const ROWS: &[Row] = &[
         "image.mode.indexedColor",
         r##"{"palette": "selective", "colors": 256}"##,
         "",
-        &[("image", "depth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // image.mode.colorTable: layer none; editor -; reads docState.colorTable
     // was held less: image not held
@@ -3038,7 +3043,7 @@ const ROWS: &[Row] = &[
         "image.mode.bitmap",
         r##"{"method": "diffusion"}"##,
         "",
-        &[("image", "depth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // image.mode.duotone: layer none; editor -; reads image.mode
     // was held less: image not held
@@ -3049,7 +3054,7 @@ const ROWS: &[Row] = &[
         "image.mode.multichannel",
         r##"{}"##,
         "",
-        &[("image", "depth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.colorTable,docState.duotone,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // image.analysis.setMeasurementScale: layer none; editor -; reads docState.measurement
     // was held less: image not held
@@ -3096,7 +3101,7 @@ const ROWS: &[Row] = &[
         "image.trap",
         r##"{"width": 1}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.variables.define: layer none; editor -; reads others
     // was held less: image not held
@@ -3120,7 +3125,7 @@ const ROWS: &[Row] = &[
         "image.applyDataSet",
         r##"{"name": "A"}"##,
         "",
-        &[("image", "depth,docState.globalLight,patterns,docState.variables,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.globalLight,patterns,docState.variables,height,icc,layers,mode,width", false)],
     ),
     // layer.rasterize.vectorMask: layer id-else-active; editor active; reads T.mask,T.vmask,image.mode,image.size
     // was held more: $SH: every field held, reads kind,mask,props.extra; $SH: position held
@@ -3133,7 +3138,7 @@ const ROWS: &[Row] = &[
     r("layer.rasterize.layer", r##"{"layer": "$FILL"}"##, "active", &[("$FILL", "*", true)]),
     // layer.rasterize.allLayers: layer none; editor active; reads image.mode,image.size,others
     // was held less: image not held
-    r("layer.rasterize.allLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.rasterize.allLayers", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.rasterize.type: layer id-else-active; editor active; reads T.content,image.mode
     r("layer.rasterize.type", r##"{"layer": "$T"}"##, "active", &[("$T", "*", true)]),
     // layer.rasterize.fillContent: layer id-else-active; editor active; reads T.content,image.mode,image.size
@@ -3375,7 +3380,7 @@ const ROWS: &[Row] = &[
         "layer.newAdjustmentLayer.curves",
         r##"{"eyedropper": {"point": "white", "at": [60, 60]}}"##,
         "active,area",
-        &[("$P", "clipped,kind", true), ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("$P", "clipped,kind", true), ("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // was held less: editor:area; $P not held
     r(
@@ -3646,10 +3651,10 @@ const ROWS: &[Row] = &[
     r("layer.layerStyle.pasteLayerStyle", r##"{"layer": "$C"}"##, "active", &[("$C", "blend,styleSettings,styles,fillOpacity,extra", false)]),
     // layer.layerStyle.hideAllEffects: layer ignored; editor -; reads others
     // was held less: image not held
-    r("layer.layerStyle.hideAllEffects", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.layerStyle.hideAllEffects", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.layerStyle.showAllEffects: layer ignored; editor -; reads others
     // was held less: image not held
-    r("layer.layerStyle.showAllEffects", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.layerStyle.showAllEffects", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.layerMask.enabled: layer id-else-active; editor active; reads T.mask
     // was held more: $C: every field held, reads kind,locks,mask,name; $C: position held
     r("layer.layerMask.enabled", r##"{"layer": "$C", "enabled": false}"##, "active", &[("$C", "kind,locks,mask,name", false)]),
@@ -3671,7 +3676,7 @@ const ROWS: &[Row] = &[
         "layer.matting.defringe",
         r##"{"width": 2}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // layer.matting.removeBlackMatte: layer ignored; editor active; reads T.locks,T.pixels,T.position
     // was held less: editor:active; $P not held; image not held
@@ -3679,7 +3684,7 @@ const ROWS: &[Row] = &[
         "layer.matting.removeBlackMatte",
         r##"{}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // layer.matting.removeWhiteMatte: layer ignored; editor active; reads T.locks,T.pixels,T.position
     // was held less: editor:active; $P not held; image not held
@@ -3687,7 +3692,7 @@ const ROWS: &[Row] = &[
         "layer.matting.removeWhiteMatte",
         r##"{}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // layer.matting.colorDecontaminate: layer ignored; editor active; reads T.content,T.locks,T.pixels
     // was held less: editor:active; $P not held; image not held
@@ -3695,7 +3700,7 @@ const ROWS: &[Row] = &[
         "layer.matting.colorDecontaminate",
         r##"{"amount": 1, "radius": 4}"##,
         "active",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // layer.layerStyle.blendingOptions: layer id-else-active; editor active; reads T.attr,image.mode
     // was held more: $P: every field held, reads blend,fillOpacity,opacity,props.extra
@@ -3784,7 +3789,7 @@ const ROWS: &[Row] = &[
     r("layer.mergeDown", r##"{"layer": "$P2"}"##, "active", &[("$P", "*", true), ("$P2", "*", true)]),
     // layer.flattenImage: layer none; editor -; reads composite,docState.globalLight,image.mode
     // was held less: image not held
-    r("layer.flattenImage", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.flattenImage", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.setAdjustment: layer id-else-active; editor active; reads T.content,image.mode
     // was held more: $ADJ: every field held, reads kind,props.data; $ADJ: position held
     r("layer.setAdjustment", r##"{"layer": "$ADJ", "midtones": [10, 10, 10]}"##, "active", &[("$ADJ", "kind,data,text", false)]),
@@ -3821,12 +3826,12 @@ const ROWS: &[Row] = &[
     r("layer.new.layerViaCut", r##"{"region": [50, 50, 100, 80]}"##, "active,area,colors", &[("$P", "*", true)]),
     // layer.mergeVisible: layer none; editor -; reads composite,image.mode
     // was held less: image not held
-    r("layer.mergeVisible", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.mergeVisible", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.new.layerFromBackground: layer none; editor -; reads -
     r("layer.new.layerFromBackground", r##"{}"##, "", &[]),
     // layer.delete.hiddenLayers: layer none; editor active; reads others
     // was held less: image not held
-    r("layer.delete.hiddenLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("layer.delete.hiddenLayers", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // layer.ungroupLayers: layer id-else-active; editor -; reads T.position,others
     r("layer.ungroupLayers", r##"{"layer": "$G"}"##, "active", &[("$G", "*", true)]),
     // layer.hideLayers: layer id-else-active,id-else-selected; editor active,selected; reads others
@@ -3910,7 +3915,7 @@ const ROWS: &[Row] = &[
         "layer.stampVisible",
         r##"{}"##,
         "active",
-        &[("$P", "clipped,kind", true), ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("$P", "clipped,kind", true), ("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // layer.stampDown: layer ignored; editor active,selected; reads T.attr,others
     // was held less: editor:active; $P not held; $FILL not held
@@ -4170,20 +4175,20 @@ const ROWS: &[Row] = &[
     r("text.warpText", r##"{"layer": "$T", "style": "arc", "bend": 0.3}"##, "active", &[("$T", "kind,name,data,text", false)]),
     // text.updateAllTextLayers: layer ignored; editor -; reads image.dpi,image.mode,others
     // was held less: image not held
-    r("text.updateAllTextLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("text.updateAllTextLayers", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // text.replaceAllMissingFonts: layer none; editor -; reads image.dpi,image.mode,others
     // was held less: image not held
-    r("text.replaceAllMissingFonts", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("text.replaceAllMissingFonts", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // text.resolveMissingFonts: layer none; editor -; reads image.dpi,others
     // was held less: image not held
     r(
         "text.resolveMissingFonts",
         r##"{"map": {"Old Font": "Inter"}}"##,
         "",
-        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // was held less: image not held
-    r("text.resolveMissingFonts", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("text.resolveMissingFonts", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // text.pasteLoremIpsum: layer id-else-active,ignored; editor active,colors,library; reads T.attr,T.content,image.dpi,image.mode,image.size,others
     // was held more: $T: every field held, reads kind,name,props.data; $T: position held
     r("text.pasteLoremIpsum", r##"{"layer": "$T", "at": 3}"##, "active,colors", &[("$T", "kind,name,data,text", false)]),
@@ -4280,25 +4285,25 @@ const ROWS: &[Row] = &[
         "edit.fill",
         r##"{"layer": "$P", "contents": "color", "color": {"rgb": "#ff0000"}, "mode": "multiply", "opacity": 0.5}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "edit.fill",
         r##"{"contents": "pattern", "pattern": "pat1", "scale": 1, "angle": 0}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,patterns,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,patterns,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "edit.fill",
         r##"{"contents": "history", "state": 0}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "edit.fill",
         r##"{"layer": "$P", "contents": "smart", "colorAdaptation": true, "seed": 1}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.delete: layer id-else-active; editor area,colors; reads T.attr,T.locks,T.pixels,T.position,image.size
     // was held less: editor:colors
@@ -4306,7 +4311,7 @@ const ROWS: &[Row] = &[
         "edit.delete",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.transform: layer id-else-active; editor area,quickmask; reads T.attr,T.content,T.locks,T.mask,T.pixels,T.position,T.vmask,image.dpi,others
     // was held less: editor:area
@@ -4331,7 +4336,7 @@ const ROWS: &[Row] = &[
         "edit.cut",
         r##"{}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.paste: layer active-only,ignored; editor active,channeltarget,clipboard; reads image.mode,image.size
     // was held less: editor:active; $P not held
@@ -4346,7 +4351,7 @@ const ROWS: &[Row] = &[
         "edit.pasteSpecial.pasteInPlace",
         r##"{"target": {"channel": 0}}"##,
         "active",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // edit.toggleLastState: layer none; editor -; reads -
     r("edit.toggleLastState", r##"{}"##, "", &[]),
@@ -4358,14 +4363,14 @@ const ROWS: &[Row] = &[
     r("edit.transform.againCopy", r##"{}"##, "active,area", &[("$P", "*", true)]),
     // edit.assignProfile: layer none; editor prefs; reads image.mode
     // was held less: image not held
-    r("edit.assignProfile", r##"{"profile": "displayP3"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("edit.assignProfile", r##"{"profile": "displayP3"}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // edit.convertToProfile: layer none; editor prefs; reads image.mode,others
     // was held less: image not held
     r(
         "edit.convertToProfile",
         r##"{"profile": "srgb", "intent": "relative", "bpc": true}"##,
         "",
-        &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)],
+        &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)],
     ),
     // edit.stroke: layer id-else-active; editor area,colors; reads T.locks,T.pixels,image.size
     // was held less: $P not held; image not held
@@ -4373,7 +4378,7 @@ const ROWS: &[Row] = &[
         "edit.stroke",
         r##"{"width": 3, "color": {"rgb": "#000000"}, "location": "outside"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.transform.rotate180: layer selected; editor active,area; reads T.attr,T.content,T.locks,T.mask,T.pixels,T.position,T.vmask
     // was held less: $P not held
@@ -4421,14 +4426,14 @@ const ROWS: &[Row] = &[
         "edit.smartFill",
         r##"{"sampling": "auto"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: $P not held; image not held
     r(
         "edit.smartFill",
         r##"{"output": "new"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.deleteAndFillSelection: layer active-only; editor active,area; reads T.locks,T.pixels
     // was held less: $P not held; image not held
@@ -4436,7 +4441,7 @@ const ROWS: &[Row] = &[
         "edit.deleteAndFillSelection",
         r##"{}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.smartScale: layer ignored; editor active,area; reads T.content,T.locks,T.pixels,image.channels
     // was held less: editor:active; $P not held; image not held
@@ -4444,7 +4449,7 @@ const ROWS: &[Row] = &[
         "edit.smartScale",
         r##"{"scaleX": 0.8}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.defineBrushPreset: layer none; editor active,area,library; reads T.pixels
     // was held less: $P not held
@@ -4457,14 +4462,14 @@ const ROWS: &[Row] = &[
         "edit.findAndReplaceText",
         r##"{"find": "Title", "replace": "Heading"}"##,
         "",
-        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // was held less: image not held
     r(
         "edit.findAndReplaceText",
         r##"{"find": "Title", "replace": "Heading", "action": "changeFind"}"##,
         "",
-        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // edit.presets.presetManager: layer none; editor library; reads -
     r("edit.presets.presetManager", r##"{"action": "list"}"##, "", &[]),
@@ -4479,7 +4484,7 @@ const ROWS: &[Row] = &[
         "edit.fillForeground",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.fillBackground: layer id-else-active; editor area,channeltarget,colors; reads T.locks,T.pixels
     // was held less: image not held
@@ -4488,7 +4493,7 @@ const ROWS: &[Row] = &[
         "edit.fillBackground",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.fillForegroundPreserve: layer id-else-active; editor area,channeltarget,colors; reads T.locks,T.pixels
     // was held less: image not held
@@ -4497,7 +4502,7 @@ const ROWS: &[Row] = &[
         "edit.fillForegroundPreserve",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.fillBackgroundPreserve: layer id-else-active; editor area,channeltarget,colors; reads T.locks,T.pixels
     // was held less: image not held
@@ -4506,7 +4511,7 @@ const ROWS: &[Row] = &[
         "edit.fillBackgroundPreserve",
         r##"{"layer": "$P"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.autoAlignLayers: layer selected; editor active,selected; reads image.size,others
     // was held less: $P not held
@@ -4555,11 +4560,16 @@ const ROWS: &[Row] = &[
         "channel.mergeSpot",
         r##"{"channel": "Spot Color 1"}"##,
         "",
-        &[("image", "channels,depth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
+        &[("image", "channels,bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~channelContents", false)],
     ),
     // channel.split: layer none; editor -; reads composite,image.channels,image.mode,image.size
     // was held less: image not held
-    r("channel.split", r##"{"closeOriginal": true}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r(
+        "channel.split",
+        r##"{"closeOriginal": true}"##,
+        "",
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+    ),
     // channel.merge: layer none; editor -; reads -
     r("channel.merge", r##"{"mode": "rgb"}"##, "", &[]),
     // edit.definePattern: layer none; editor area,library; reads composite,image.mode
@@ -4644,19 +4654,19 @@ const ROWS: &[Row] = &[
         "paint.stroke",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "color": {"rgb": "#ff0000"}, "size": 10}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "paint.stroke",
         r##"{"points": [[10, 10], [40, 40]], "layer": "$C", "target": "mask"}"##,
         "active,area,colors",
-        &[("$C", "kind,mask", false), ("image", "depth,height,mode,width", false)],
+        &[("$C", "kind,mask", false), ("image", "bitDepth,height,mode,width", false)],
     ),
     r(
         "paint.stroke",
         r##"{"points": [[10, 10], [40, 40]], "target": {"channel": 0}}"##,
         "active,area,colors",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // gradient.fill.add: layer active-only; editor active,area,colors,library; reads image.mode,image.size,others
     // was held less: editor:colors; editor:area; editor:active; $P not held
@@ -4678,11 +4688,11 @@ const ROWS: &[Row] = &[
     r("paint.symmetryDisable", r##"{}"##, "", &[]),
     // color.profileMismatch: layer none; editor prefs; reads image.mode,others
     // was held less: image not held
-    r("color.profileMismatch", r##"{"action": "preserve"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("color.profileMismatch", r##"{"action": "preserve"}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // was held less: image not held
-    r("color.profileMismatch", r##"{"action": "convert"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("color.profileMismatch", r##"{"action": "convert"}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // was held less: image not held
-    r("color.profileMismatch", r##"{"action": "assignWorking"}"##, "", &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)]),
+    r("color.profileMismatch", r##"{"action": "assignWorking"}"##, "", &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)]),
     // paint.pencil: layer id-else-active; editor active,area,channeltarget,colors,library,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:colors; editor:area; image not held
     // was held more: $P: every field held, reads kind,locks,props.data,tiles; $P: position held
@@ -4690,7 +4700,7 @@ const ROWS: &[Row] = &[
         "paint.pencil",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "autoErase": true}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.mixerBrush: layer id-else-active; editor active,area,channeltarget,colors,library,tool; reads T.attr,T.locks,T.pixels,T.position,composite
     // was held less: editor:colors; editor:area; image: ~inheritedLocks not held
@@ -4701,7 +4711,7 @@ const ROWS: &[Row] = &[
         "active,area,colors",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // paint.colorReplacement: layer id-else-active; editor active,area,colors,tool; reads T.attr,T.locks,T.pixels,T.position
@@ -4711,7 +4721,7 @@ const ROWS: &[Row] = &[
         "paint.colorReplacement",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "sampling": "backgroundSwatch"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // brush.presets.save: layer none; editor library,tool; reads -
     r("brush.presets.save", r##"{"name": "My Brush"}"##, "", &[]),
@@ -4739,7 +4749,7 @@ const ROWS: &[Row] = &[
         "paint.magicEraser",
         r##"{"x": 100, "y": 100, "tolerance": 32}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.backgroundEraser: layer ignored; editor active,area,colors,library,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:colors; editor:area; $P not held; image not held
@@ -4747,7 +4757,7 @@ const ROWS: &[Row] = &[
         "paint.backgroundEraser",
         r##"{"points": [[60, 60], [120, 100]], "tolerance": 0.5}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // brush.presets.importAbr: layer none; editor library,tool; reads -
     r("brush.presets.importAbr", r##"{"path": "/tmp/x.abr", "select": true}"##, "", &[]),
@@ -4782,7 +4792,7 @@ const ROWS: &[Row] = &[
         "paint.cloneStamp",
         r##"{"points": [[120, 100], [140, 110]], "layer": "$P", "offset": [-40, 0]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: editor:area; image: ~inheritedLocks not held
     // was held more: $P2: every field held, reads kind,locks,props.data,tiles; $P2: position held
@@ -4792,7 +4802,7 @@ const ROWS: &[Row] = &[
         "active,area",
         &[
             ("$P2", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // paint.patternStamp: layer id-else-active; editor active,area,library,tool; reads T.locks,T.pixels,docState.patterns
@@ -4802,7 +4812,7 @@ const ROWS: &[Row] = &[
         "paint.patternStamp",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "pattern": "Dots"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,patterns,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,patterns,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.healingBrush: layer id-else-active; editor active,area,channeltarget,library,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:area; image not held
@@ -4811,7 +4821,7 @@ const ROWS: &[Row] = &[
         "paint.healingBrush",
         r##"{"points": [[120, 100], [140, 110]], "layer": "$P", "offset": [-40, 0]}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.spotHealing: layer id-else-active; editor active,area,channeltarget,tool; reads T.locks,T.pixels,composite,image.size
     // was held less: editor:area; image not held
@@ -4820,7 +4830,7 @@ const ROWS: &[Row] = &[
         "paint.spotHealing",
         r##"{"points": [[100, 100]], "layer": "$P", "type": "smart"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.patch: layer id-else-active; editor active,area; reads T.attr,T.locks,T.pixels,T.position,image.size
     // was held less: editor:area; image not held
@@ -4829,7 +4839,7 @@ const ROWS: &[Row] = &[
         "paint.patch",
         r##"{"offset": [100, 0], "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.smartMove: layer id-else-active; editor active,area; reads T.locks,T.pixels,image.size
     // was held less: editor:area; image not held
@@ -4838,7 +4848,7 @@ const ROWS: &[Row] = &[
         "paint.smartMove",
         r##"{"offset": [100, 0], "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.dodge: layer id-else-active; editor active,area,channeltarget,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:area; image not held
@@ -4847,7 +4857,7 @@ const ROWS: &[Row] = &[
         "paint.dodge",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "range": "midtones"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.burn: layer id-else-active; editor active,area,channeltarget,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:area; image not held
@@ -4856,7 +4866,7 @@ const ROWS: &[Row] = &[
         "paint.burn",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "range": "shadows"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.sponge: layer id-else-active; editor active,area,channeltarget,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:area; image not held
@@ -4865,7 +4875,7 @@ const ROWS: &[Row] = &[
         "paint.sponge",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "mode": "saturate"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.blur: layer id-else-active; editor active,area,channeltarget,tool; reads T.attr,T.locks,T.pixels,T.position,composite
     // was held less: editor:area; image not held
@@ -4874,7 +4884,7 @@ const ROWS: &[Row] = &[
         "paint.blur",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "strength": 0.5}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.sharpen: layer id-else-active; editor active,area,channeltarget,tool; reads T.attr,T.locks,T.pixels,T.position,composite
     // was held less: editor:area; image not held
@@ -4883,7 +4893,7 @@ const ROWS: &[Row] = &[
         "paint.sharpen",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.smudge: layer id-else-active; editor active,area,channeltarget,colors,tool; reads T.attr,T.locks,T.pixels,T.position,composite
     // was held less: editor:colors; editor:area; image not held
@@ -4892,7 +4902,7 @@ const ROWS: &[Row] = &[
         "paint.smudge",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "fingerPainting": true}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.historyBrush: layer id-else-active; editor active,area,channeltarget,tool; reads T.attr,T.locks,T.pixels,T.position
     // was held less: editor:area; image not held
@@ -4901,7 +4911,7 @@ const ROWS: &[Row] = &[
         "paint.historyBrush",
         r##"{"points": [[60, 60], [120, 100]], "layer": "$P", "state": 0}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.redEye: layer id-else-active; editor area,channeltarget; reads T.locks,T.pixels
     // was held less: editor:area; image not held
@@ -4910,7 +4920,7 @@ const ROWS: &[Row] = &[
         "paint.redEye",
         r##"{"x": 100, "y": 100, "layer": "$P"}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.bucket: layer active-only,ignored; editor active,area,channeltarget,colors,library; reads T.locks,T.pixels,composite,docState.patterns,image.size
     // was held less: $P not held; image not held
@@ -4918,7 +4928,7 @@ const ROWS: &[Row] = &[
         "paint.bucket",
         r##"{"x": 100, "y": 100, "tolerance": 32}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: $P not held; image: ~inheritedLocks not held
     r(
@@ -4927,7 +4937,7 @@ const ROWS: &[Row] = &[
         "active,area,colors",
         &[
             ("$P", "kind,locks,data,text,tiles", false),
-            ("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
+            ("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width,~inheritedLocks", false),
         ],
     ),
     // was held less: $P not held; image: depth,height,mode,width,~inheritedLocks not held
@@ -4935,7 +4945,7 @@ const ROWS: &[Row] = &[
         "paint.bucket",
         r##"{"x": 100, "y": 100, "contents": "pattern", "pattern": "Dots"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,patterns,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,patterns,height,mode,width,~inheritedLocks", false)],
     ),
     // paint.gradient: layer ignored; editor active,area,channeltarget,colors,library; reads T.locks,T.pixels,image.size
     // was held less: editor:colors; editor:area; $P not held; image not held
@@ -4943,7 +4953,7 @@ const ROWS: &[Row] = &[
         "paint.gradient",
         r##"{"from": [0, 0], "to": [400, 0], "gradient": "Black, White"}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // pattern.rename: layer none; editor library; reads docState.patterns
     r("pattern.rename", r##"{"pattern": "Dots", "name": "Spots"}"##, "", &[("image", "patterns", false)]),
@@ -5024,7 +5034,7 @@ const ROWS: &[Row] = &[
     r("view.clearGuides", r##"{}"##, "", &[("image", "guides", false)]),
     // file.scripts.deleteAllEmptyLayers: layer none; editor active; reads others
     // was held less: image not held
-    r("file.scripts.deleteAllEmptyLayers", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("file.scripts.deleteAllEmptyLayers", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // file.revert: layer none; editor active; reads -
     r("file.revert", r##"{}"##, "", &[]),
     // file.openAs: layer none; editor prefs; reads -
@@ -5049,7 +5059,7 @@ const ROWS: &[Row] = &[
         "file.automate.conditionalModeChange",
         r##"{"from": ["rgb"], "to": "grayscale"}"##,
         "",
-        &[("image", "depth,docState.colorTable,docState.duotone,icc,mode", false)],
+        &[("image", "bitDepth,docState.colorTable,docState.duotone,icc,mode", false)],
     ),
     // file.automate.batch: layer none; editor -; reads -
     r("file.automate.batch", r##"{"steps": [["image.invert", {}]], "input": ["/tmp/in/a.png"], "output": "/tmp/out"}"##, "", &[]),
@@ -5060,10 +5070,15 @@ const ROWS: &[Row] = &[
     r("file.scripts.loadFilesIntoStack", r##"{"paths": ["/tmp/a.png", "/tmp/b.png"], "createObjectLayer": true}"##, "", &[]),
     // file.scripts.flattenAllLayerEffects: layer none; editor -; reads image.mode,image.size,others
     // was held less: image not held
-    r("file.scripts.flattenAllLayerEffects", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r(
+        "file.scripts.flattenAllLayerEffects",
+        r##"{}"##,
+        "",
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+    ),
     // file.scripts.flattenAllMasks: layer none; editor -; reads image.mode,image.size,others
     // was held less: image not held
-    r("file.scripts.flattenAllMasks", r##"{}"##, "", &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
+    r("file.scripts.flattenAllMasks", r##"{}"##, "", &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)]),
     // view.newGuideLayout: layer none; editor -; reads image.guides,image.size
     // was held less: image not held
     r("view.newGuideLayout", r##"{"columns": 4, "gutter": 10, "margin": 20}"##, "", &[("image", "height,width", false)]),
@@ -5075,14 +5090,14 @@ const ROWS: &[Row] = &[
     // file.automate.photomerge: layer none; editor -; reads -
     r("file.automate.photomerge", r##"{"useOpenDocuments": true, "layout": "reposition"}"##, "", &[]),
     // file.automate.mergeToHdrPro: layer none; editor -; reads composite
-    r("file.automate.mergeToHdrPro", r##"{"useOpenDocuments": true, "exposures": [0, 2, 4], "mode": "8"}"##, "", &[]),
+    r("file.automate.mergeToHdrPro", r##"{"useOpenDocuments": true, "exposures": [0, 2, 4], "bitDepth": 8}"##, "", &[]),
     // file.automate.cropAndStraightenPhotos: layer none; editor active; reads composite,image.dpi,image.mode,image.size
     // was held less: image not held
     r(
         "file.automate.cropAndStraightenPhotos",
         r##"{}"##,
         "",
-        &[("image", "depth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
+        &[("image", "bitDepth,docState.globalLight,patterns,height,icc,layers,mode,width", false)],
     ),
     // file.automate.lensCorrection: layer none; editor -; reads -
     r("file.automate.lensCorrection", r##"{"input": ["/tmp/a.jpg"], "output": "/tmp/out", "profile": "auto"}"##, "", &[]),
@@ -5268,21 +5283,21 @@ const ROWS: &[Row] = &[
         "plugin.run",
         r##"{"id": "org.example.tone", "layer": "$P", "params": {"amount": 50}}"##,
         "active,area",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: editor:area; editor:active; $SO not held; image not held
     r(
         "plugin.run",
         r##"{"id": "org.example.tone", "layer": "$SO"}"##,
         "active,area",
-        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$SO", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // was held less: editor:area; editor:active; $P not held
     r(
         "plugin.run",
         r##"{"id": "org.example.tone", "target": {"channel": 0}}"##,
         "active,area",
-        &[("$P", "-", false), ("image", "channels,depth,height,mode,width,~channelContents", false)],
+        &[("$P", "-", false), ("image", "channels,bitDepth,height,mode,width,~channelContents", false)],
     ),
     // action.play: layer none; editor library; reads -
     r("action.play", r##"{"action": "Action 1", "from": 0}"##, "", &[]),
@@ -5330,20 +5345,20 @@ const ROWS: &[Row] = &[
         "layer.merge",
         r##"{"ids": ["layer:$P", "layer:$P2"]}"##,
         "",
-        &[("$P", "*", true), ("$P2", "*", true), ("image", "depth,height,mode,width", false)],
+        &[("$P", "*", true), ("$P2", "*", true), ("image", "bitDepth,height,mode,width", false)],
     ),
     // layer.clear: edit.delete on the id inside the region, or every pixel of it.
     r(
         "layer.clear",
         r##"{"id": "layer:$P", "region": {"frame": {"x": 60, "y": 60, "width": 20, "height": 20}}}"##,
         "",
-        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "layer.clear",
         r##"{"id": "layer:$P"}"##,
         "",
-        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // edit.duplicate: layer.duplicate on each id.
     r("edit.duplicate", r##"{"ids": ["layer:$P"]}"##, "", &[("$P", "*", true)]),
@@ -5354,7 +5369,7 @@ const ROWS: &[Row] = &[
     // arrange.align, arrange.distribute: the layers moved (with their linked layers) and their bounds.
     r(
         "arrange.align",
-        r##"{"ids": ["layer:$P", "layer:$SH"], "edge": "left"}"##,
+        r##"{"ids": ["layer:$P", "layer:$SH"], "horizontal": "left"}"##,
         "",
         &[("$P", "*", true), ("$SH", "*", true), ("image", "~linkGroups", false)],
     ),
@@ -5369,13 +5384,13 @@ const ROWS: &[Row] = &[
         "filter.apply",
         r##"{"id": "layer:$P", "filter": {"kind": "gaussianBlur", "radius": 2}}"##,
         "",
-        &[("$P", "kind,locks,data,text,tiles", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     r(
         "filter.apply",
         r##"{"id": "layer:$P", "region": {"frame": {"x": 60, "y": 60, "width": 20, "height": 20}}, "filter": {"kind": "invert"}}"##,
         "",
-        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
     // image.rotate: the editor's rotation of the whole image.
     r("image.rotate", r##"{"angle": 90}"##, "", &[("image", "height,width", false)]),
@@ -5384,6 +5399,6 @@ const ROWS: &[Row] = &[
         "edit.fill",
         r##"{"id": "layer:$P", "region": {"frame": {"x": 60, "y": 60, "width": 20, "height": 20}}, "fill": {"color": {"rgb": "#ff0000"}}}"##,
         "active,area,colors",
-        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "depth,height,mode,width,~inheritedLocks", false)],
+        &[("$P", "kind,locks,data,text,tiles@", false), ("image", "bitDepth,height,mode,width,~inheritedLocks", false)],
     ),
 ];

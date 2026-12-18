@@ -443,7 +443,7 @@
       "layer.addAboveToSelection": "nothing for an agent: the person's (video, object layers, artboards, comps, slices, analysis); photo_commands lists what an agent runs",
       "layer.addBelowToSelection": "nothing for an agent: the person's (video, object layers, artboards, comps, slices, analysis); photo_commands lists what an agent runs",
       "layer.addClippingMask": "layer.set {ids, clipped: true|false}",
-      "layer.align.*": "arrange.align {ids, edge: \"left|center|right|top|middle|bottom\"}",
+      "layer.align.*": "arrange.align {ids, horizontal: \"left|center|right\", vertical: \"top|center|bottom\"}",
       "layer.artboard.set": "nothing for an agent: the person's (video, object layers, artboards, comps, slices, analysis); photo_commands lists what an agent runs",
       "layer.combineShapes.*": "nothing for an agent: paths and shape editing are the person's; layer.add {kind: \"shape\", shape, frame, fill?, stroke?} draws a shape",
       "layer.copyToDocument": "edit.duplicate {ids}",

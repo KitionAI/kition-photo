@@ -52,7 +52,7 @@ fn a_fill_in_a_region_holds_destination_content_and_effective_canvas_clipping() 
         .unwrap();
     let premise = premise_of(&under, a);
     assert_eq!(premise.fields, Some(["kind", "locks", "data", "text"].map(str::to_owned).to_vec()));
-    assert_eq!(premise_of(&under, "image").fields, Some(["mode", "depth", "~inheritedLocks"].map(str::to_owned).to_vec()));
+    assert_eq!(premise_of(&under, "image").fields, Some(["mode", "bitDepth", "~inheritedLocks"].map(str::to_owned).to_vec()));
     assert_eq!(
         under.content,
         vec![
@@ -184,7 +184,7 @@ fn review_editable_filters_hold_the_source_and_filter_stack() {
 fn review_inherited_lock_inputs_belong_to_the_image_that_owns_the_ancestors() {
     let (mut doc, _, a, _) = image();
     let group = doc.execute("layer.new.group", json!({ "name": "Locked" })).unwrap()["layer"].clone();
-    doc.execute("layer.setProps", json!({ "layer": group, "locks": { "opacity": true } })).unwrap();
+    doc.execute("layer.setProps", json!({ "layer": group, "locks": { "transparentPixels": true } })).unwrap();
     doc.execute("layer.moveTo", json!({ "layer": a, "referenceLayer": group, "position": "into" })).unwrap();
     let values = doc.derived(&[json!("image")], &["inheritedLocks".to_owned()]).unwrap();
     assert!(values.iter().any(|v| v.id == "image" && !v.values["inheritedLocks"].as_array().unwrap().is_empty()));

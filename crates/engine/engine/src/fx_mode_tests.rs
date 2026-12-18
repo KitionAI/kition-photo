@@ -9,7 +9,7 @@ const KINDS: [&str; 9] = ["dropShadow", "innerShadow", "outerGlow", "innerGlow",
 
 fn session(mode: &str, depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 48, "height": 32, "mode": mode, "depth": depth, "background": "white"})).unwrap();
+    s.execute("file.new", json!({"width": 48, "height": 32, "mode": mode, "bitDepth": depth, "background": "white"})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 12, "y": 8, "width": 24, "height": 16})).unwrap();
     s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#808080"}})).unwrap();
@@ -102,7 +102,7 @@ fn a_style_pasted_or_applied_into_a_grayscale_document_converts() {
     let mut s = session("rgb", 8);
     s.execute("layer.layerStyle.colorOverlay", json!({"color": {"rgb": "#ff0000"}})).unwrap();
     s.execute("layer.layerStyle.copyLayerStyle", json!({})).unwrap();
-    s.execute("file.new", json!({"width": 48, "height": 32, "mode": "gray", "depth": 8, "background": "white"})).unwrap();
+    s.execute("file.new", json!({"width": 48, "height": 32, "mode": "gray", "bitDepth": 8, "background": "white"})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("select.rect", json!({"x": 12, "y": 8, "width": 24, "height": 16})).unwrap();
     s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#808080"}})).unwrap();

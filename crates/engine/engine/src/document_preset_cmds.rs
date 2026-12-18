@@ -61,7 +61,7 @@ pub(crate) fn validate_new_params(s: &Session, p: &Value) -> Result<()> {
                 (value.as_f64().is_some_and(|n| n.is_finite() && (1.0..=max).contains(&n)), format!("a number within 1..={max}"))
             }
             "mode" => (value.as_str().and_then(color_mode).is_some(), "rgb, gray, grayscale, cmyk or lab".into()),
-            "depth" => (value.as_u64().and_then(sample_type).is_some(), "8, 16 or 32".into()),
+            "bitDepth" => (value.as_u64().and_then(sample_type).is_some(), "8, 16 or 32".into()),
             "background" => (
                 value.as_str().is_some_and(|v| matches!(v, "white" | "black" | "transparent" | "backgroundColor"))
                     || (value.is_object() && crate::color_arg::parse(cmd, "background", value).is_ok()),
@@ -91,7 +91,7 @@ pub struct DocumentSettings {
     pub height: u32,
     pub resolution: f32,
     pub mode: String,
-    pub depth: u8,
+    pub bit_depth: u8,
     /// `white`, `black`, `transparent`, `backgroundColor` (the colour in `backgroundColor`), or a
     /// `kdm.Color` object.
     pub background: Value,
@@ -111,7 +111,7 @@ impl DocumentSettings {
         if !self.resolution.is_finite() || !(1.0..=MAX_RESOLUTION as f32).contains(&self.resolution) {
             return Err(format!("Resolution must be within 1..={MAX_RESOLUTION} ppi"));
         }
-        if color_mode(&self.mode).is_none() || sample_type(self.depth.into()).is_none() {
+        if color_mode(&self.mode).is_none() || sample_type(self.bit_depth.into()).is_none() {
             return Err("Use RGB, Grayscale, CMYK or Lab at 8, 16 or 32 bits".into());
         }
         let word = self.background.as_str().is_some_and(|v| matches!(v, "white" | "black" | "transparent" | "backgroundColor"));
@@ -132,7 +132,7 @@ impl DocumentSettings {
 
     fn from_params(s: &Session, p: &Value, cmd: &str) -> Result<Self> {
         let mut fields = p.as_object().cloned().ok_or_else(|| bad(cmd, "`settings` must be an object"))?;
-        let defaults = json!({"resolution":72.0,"mode":"rgb","depth":8,"background":"white","unit":"px","resolutionUnit":"in"});
+        let defaults = json!({"resolution":72.0,"mode":"rgb","bitDepth":8,"background":"white","unit":"px","resolutionUnit":"in"});
         if let Some(defaults) = defaults.as_object() {
             for (k, v) in defaults {
                 fields.entry(k.clone()).or_insert_with(|| v.clone());
@@ -163,7 +163,7 @@ impl DocumentSettings {
     /// Creation params deliberately exclude both the preset name and display-only units.
     pub fn command_params(&self) -> Value {
         let mut p = json!({"width":self.width,"height":self.height,"resolution":self.resolution,
-            "mode":self.mode,"depth":self.depth,"background":self.background});
+            "mode":self.mode,"bitDepth":self.bit_depth,"background":self.background});
         if let Some(c) = self.background_color {
             p["backgroundColor"] = crate::color_arg::json_rgba([c[0], c[1], c[2], 1.0]);
         }
@@ -264,7 +264,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Save Document Preset",
             menu: &[],
             shortcut: None,
-            params: r##"{"name":str (trimmed, ASCII case-insensitive unique, 1..255 characters),"settings":{"width":px,"height":px,"resolution":ppi=72,"mode":"rgb|gray|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|transparent|backgroundColor"|object="white","backgroundColor":object?,"unit":"px|in|cm|mm|pt|pica"="px","resolutionUnit":"in|cm"="in"}}"##,
+            params: r##"{"name":str (trimmed, ASCII case-insensitive unique, 1..255 characters),"settings":{"width":px,"height":px,"resolution":ppi=72,"mode":"rgb|gray|cmyk|lab"="rgb","bitDepth":8|16|32=8,"background":"white|black|transparent|backgroundColor"|object="white","backgroundColor":object?,"unit":"px|in|cm|mm|pt|pica"="px","resolutionUnit":"in|cm"="in"}}"##,
             enabled: always,
             run: save,
             journal: true,
@@ -287,7 +287,7 @@ mod tests {
     use super::*;
 
     fn settings() -> Value {
-        json!({"width":16,"height":24,"resolution":254.5,"mode":"lab","depth":16,
+        json!({"width":16,"height":24,"resolution":254.5,"mode":"lab","bitDepth":16,
             "background":"backgroundColor","backgroundColor":{"rgbFloat": [0.125, 0.375, 0.625]},"unit":"mm","resolutionUnit":"cm"})
     }
 
@@ -308,7 +308,7 @@ mod tests {
                 let mut s = Session::new();
                 let mut config = settings();
                 config["mode"] = json!(mode);
-                config["depth"] = json!(depth);
+                config["bitDepth"] = json!(depth);
                 let preset = saved(&mut s, "  Product square  ", config.clone());
                 assert_eq!(preset["name"], "Product square");
                 assert_eq!(preset["settings"], config);
@@ -343,7 +343,7 @@ mod tests {
         ] {
             let mut s = Session::new();
             s.tools.background = [0.125, 0.375, 0.625, 1.0];
-            saved(&mut s, "Background", json!({"width":4,"height":4,"background":background,"depth":32}));
+            saved(&mut s, "Background", json!({"width":4,"height":4,"background":background,"bitDepth":32}));
             let mut s = reload(&s);
             s.tools.background = [1.0, 0.0, 1.0, 1.0];
             let p = s.execute("file.presets.get", json!({"name":"Background"})).unwrap();
@@ -431,8 +431,8 @@ mod tests {
             ("resolution", json!(30_001)),
             ("resolution", Value::Null),
             ("mode", json!("indexed")),
-            ("depth", json!(64)),
-            ("depth", json!("16")),
+            ("bitDepth", json!(64)),
+            ("bitDepth", json!("16")),
             ("background", json!("invalid")),
             ("backgroundColor", json!([1, 0])),
             ("backgroundColor", json!([2, 0, 0])),

@@ -538,7 +538,7 @@ pub fn inspect(st: &DocState) -> Value {
         "width": doc.size.width,
         "height": doc.size.height,
         "mode": stored::to_value(&doc.mode).unwrap_or(Value::Null),
-        "depth": doc.depth.bits(),
+        "bitDepth": doc.depth.bits(),
         "resolution": stored_resolution(f64::from(doc.resolution_dpi), psd),
         "layers": doc.layers.iter().rev().map(|l| layer(doc, l, psd)).collect::<Vec<_>>(),
         "canUndo": st.history.can_undo(),
@@ -840,10 +840,14 @@ fn agent_command(id: &str) -> (String, Map<String, Value>) {
         "arrange.align" => {
             s.insert("ids".into(), ids_prop("Two layers or more."));
             s.insert(
-                "edge".into(),
-                required(words(&["left", "center", "right", "top", "middle", "bottom"], "The edge or centre line the layers line up on.")),
+                "horizontal".into(),
+                words(&["left", "center", "right"], "Where the layers line up across: their left edges, vertical centre lines or right edges."),
             );
-            "Lines the layers `ids` up on their common `edge`: left, center (vertical centre line), right, top, middle (horizontal centre line) or bottom.".to_owned()
+            s.insert(
+                "vertical".into(),
+                words(&["top", "center", "bottom"], "Where the layers line up down: their top edges, horizontal centre lines or bottom edges."),
+            );
+            "Lines the layers `ids` up: `horizontal` (left, center, right), `vertical` (top, center, bottom), or both.".to_owned()
         }
         "arrange.distribute" => {
             s.insert("ids".into(), ids_prop("Three layers or more."));

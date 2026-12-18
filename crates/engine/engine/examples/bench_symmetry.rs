@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut samples = Vec::new();
         for _ in 0..5 {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width":6000,"height":4000,"depth":8,"mode":"rgb"}))?;
+            s.execute("file.new", json!({"width":6000,"height":4000,"bitDepth":8,"mode":"rgb"}))?;
             if mode != "off" {
                 s.execute("paint.setSymmetry", json!({"mode":mode}))?;
             }

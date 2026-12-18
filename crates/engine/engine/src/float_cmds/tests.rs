@@ -99,7 +99,7 @@ fn on_the_background_the_hole_takes_the_background_colour() {
 fn a_copy_leaves_the_original_at_every_depth_in_one_undo_step() {
     for depth in [8, 16, 32] {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 80, "height": 60, "background": "transparent", "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 80, "height": 60, "background": "transparent", "bitDepth": depth})).unwrap();
         let id = s.active().unwrap().active_layer.unwrap();
         s.execute("select.rect", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
         s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();

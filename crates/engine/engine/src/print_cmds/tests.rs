@@ -10,7 +10,7 @@ fn tmp(name: &str) -> String {
 
 fn session(mode: &str, depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 300, "height": 150, "mode": mode, "depth": depth, "name": "Print Me.psd", "background": "backgroundColor", "backgroundColor": {"rgb": "#3366cc"}}))
+    s.execute("file.new", json!({"width": 300, "height": 150, "mode": mode, "bitDepth": depth, "name": "Print Me.psd", "background": "backgroundColor", "backgroundColor": {"rgb": "#3366cc"}}))
         .unwrap();
     s
 }
@@ -101,7 +101,7 @@ fn print_one_copy_repeats_the_last_settings() {
     s.execute("file.print", json!({"dryRun": true, "copies": 3, "paper": "a5", "scale": 0.5})).unwrap();
     let r = s.execute("file.printOneCopy", json!({"dryRun": true})).unwrap();
     assert_eq!(r["copies"], 1);
-    assert_eq!(r["paper"], json!([419.53, 595.28]));
+    assert_eq!(r["paper"], json!({"width": 148.0, "height": 210.0}), "A5, in millimetres");
     assert_eq!(r["scale"], 0.5);
     let cmd: Vec<String> = serde_json::from_value(r["command"].clone()).unwrap();
     assert!(!cmd.contains(&"-n".to_string()));
@@ -170,4 +170,21 @@ fn paths_export_as_illustrator_postscript() {
     let r = s.execute("path.export", json!({"path": format!("{dir}/p.ai"), "paths": "Shapes"})).unwrap();
     assert_eq!(r["paths"], 1);
     assert!(s.execute("path.export", json!({"paths": "Nope"})).is_err());
+}
+
+/// A paper size is millimetres: `{width, height}`, read back the same; it is laid out in points
+/// (100 × 150 mm is 283.46 × 425.2 pt). A size in points as `[w, h]` is refused.
+#[test]
+fn a_paper_size_is_given_and_read_in_millimetres() {
+    let mut s = session("rgb", 8);
+    let r = s.execute("file.print", json!({"dryRun": true, "paper": {"width": 100, "height": 150}})).unwrap();
+    assert_eq!(r["paper"], json!({"width": 100.0, "height": 150.0}));
+    let pdf = std::fs::read(r["pdf"].as_str().unwrap()).unwrap();
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 283.46 425.20]"));
+    let _ = std::fs::remove_file(r["pdf"].as_str().unwrap());
+    for refused in
+        [json!([283.46, 425.2]), json!({"width": 100}), json!({"width": 100, "height": 150, "unit": "pt"}), json!({"width": "100", "height": 150})]
+    {
+        assert!(s.execute("file.print", json!({"dryRun": true, "paper": refused})).is_err(), "{refused}");
+    }
 }

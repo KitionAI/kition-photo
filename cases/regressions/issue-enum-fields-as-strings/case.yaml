@@ -3,7 +3,8 @@ id: regressions/issue-enum-fields-as-strings
 feature: photo.agent.recover
 intent: >-
   A field that takes fixed values says which (KHP A48): `model.describe` lists the values of the
-  image's mode and depth and of a layer's blend mode, and a batch that sets another value is
+  image's mode and of a layer's blend mode and the limits of the image's `bitDepth` (8 to 32, a
+  multiple of 8), and a batch that sets another value is
   refused at that operation (`invalid-value`, naming the field) before the image sees it, while a
   listed value is taken. Before, the three were declared as plain strings, so agents and tools
   could not know the legal values and an illegal one reached the image.

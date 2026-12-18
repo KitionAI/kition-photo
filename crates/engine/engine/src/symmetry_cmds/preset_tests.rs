@@ -4,7 +4,7 @@ use kition_photo_doc::{Layer, LayerMask};
 
 fn session(depth: u8, mode: &str) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width":81,"height":61,"depth":depth,"mode":mode,"background":"white"})).unwrap();
+    s.execute("file.new", json!({"width":81,"height":61,"bitDepth":depth,"mode":mode,"background":"white"})).unwrap();
     s
 }
 #[test]

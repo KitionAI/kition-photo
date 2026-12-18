@@ -4,7 +4,7 @@ use kition_photo_doc::effects::Effect;
 
 fn session(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 120, "height": 90, "depth": depth, "name": "site"})).unwrap();
+    s.execute("file.new", json!({"width": 120, "height": 90, "bitDepth": depth, "name": "site"})).unwrap();
     s
 }
 

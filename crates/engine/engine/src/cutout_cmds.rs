@@ -94,7 +94,7 @@ mod tests {
 
     fn session_with(w: u32, h: u32, depth: u32, px: impl Fn(u32, u32) -> [f32; 3]) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": w, "height": h, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth})).unwrap();
         s.edit("paint", |doc, _| {
             let bg = doc.layers[0].surface_mut().unwrap();
             let n = bg.channels();

@@ -1194,7 +1194,7 @@ mod tests {
         assert_eq!(kerning_of(&s, id)[1], (Kerning::Off, -50.0));
         assert_eq!(kerning_of(&s, id)[3], (Kerning::Off, 0.0));
         let info = s.execute("text.info", json!({"layer": id})).unwrap();
-        assert_eq!(info["runs"][1]["style"]["kern"], json!(-50.0));
+        assert_eq!(info["runs"][1]["style"]["manualKerning"], json!(-50.0));
     }
 
     /// Bad kerning params are errors, never panics, and leave the layer alone.

@@ -783,9 +783,9 @@ fn look(cmd: &str, p: &Value) -> Result<Map<String, Value>> {
     Ok(out)
 }
 
-/// `locks` merged over the layer's own: `{opacity, pixels, position, artboard, all}` booleans.
+/// `locks` merged over the layer's own: `{transparentPixels, pixels, position, artboard, all}` booleans.
 fn locks(cmd: &str, s: &Session, id: LayerId, value: &Value) -> Result<Value> {
-    const LOCKS: &[&str] = &["opacity", "pixels", "position", "artboard", "all"];
+    const LOCKS: &[&str] = &["transparentPixels", "pixels", "position", "artboard", "all"];
     let o = value.as_object().ok_or_else(|| bad(cmd, format!("`locks` is {value}: {{{}}} each true or false", LOCKS.join(", "))))?;
     only(cmd, "`locks`", o, LOCKS)?;
     for (k, v) in o {
@@ -1379,24 +1379,35 @@ fn ungroup(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
-/// `arrange.align`'s edges and the editor's commands for them.
-pub const EDGES: &[(&str, &str)] = &[
-    ("left", "layer.align.leftEdges"),
-    ("center", "layer.align.horizontalCenters"),
-    ("right", "layer.align.rightEdges"),
-    ("top", "layer.align.topEdges"),
-    ("middle", "layer.align.verticalCenters"),
-    ("bottom", "layer.align.bottomEdges"),
-];
+/// `arrange.align`'s `horizontal` words and the editor's commands for them.
+pub const HORIZONTAL: &[(&str, &str)] =
+    &[("left", "layer.align.leftEdges"), ("center", "layer.align.horizontalCenters"), ("right", "layer.align.rightEdges")];
+
+/// `arrange.align`'s `vertical` words and the editor's commands for them.
+pub const VERTICAL: &[(&str, &str)] =
+    &[("top", "layer.align.topEdges"), ("center", "layer.align.verticalCenters"), ("bottom", "layer.align.bottomEdges")];
 
 fn align(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "arrange.align";
-    only(CMD, "`arrange.align`", p.as_object().ok_or_else(|| bad(CMD, "takes an object"))?, &["ids", "edge"])?;
-    let words: Vec<&str> = EDGES.iter().map(|(w, _)| *w).collect();
-    let edge = word(CMD, "edge", p.get("edge").unwrap_or(&Value::Null), &words)?;
+    only(CMD, "`arrange.align`", p.as_object().ok_or_else(|| bad(CMD, "takes an object"))?, &["ids", "horizontal", "vertical"])?;
+    let pick = |key: &str, table: &[(&'static str, &'static str)]| -> Result<Option<&'static str>> {
+        let Some(value) = p.get(key) else { return Ok(None) };
+        let words: Vec<&str> = table.iter().map(|(w, _)| *w).collect();
+        let w = word(CMD, key, value, &words)?;
+        Ok(table.iter().find(|(word, _)| *word == w).map(|(_, editor)| *editor))
+    };
+    let editors: Vec<&str> = [pick("horizontal", HORIZONTAL)?, pick("vertical", VERTICAL)?].into_iter().flatten().collect();
+    if editors.is_empty() {
+        return Err(bad(CMD, "give `horizontal` (left, center, right), `vertical` (top, center, bottom) or both"));
+    }
     let ids = the_layers(s, CMD, p, 2)?;
-    let editor = EDGES.iter().find(|(w, _)| *w == edge).map_or("layer.align.leftEdges", |(_, c)| c);
-    on_selected(s, CMD, editor, &ids, json!({})).map(|_| json!({}))
+    step(s, CMD, |s, step| {
+        aim(s, &ids, None)?;
+        for editor in &editors {
+            step.run(s, editor, json!({}))?;
+        }
+        Ok(json!({}))
+    })
 }
 
 fn distribute(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1585,7 +1596,12 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
         agent!("edit.duplicate", "Duplicate Layers", r##"{"ids":[id]} → {ids}"##, duplicate),
         agent!("arrange.group", "Group Layers", r##"{"ids":[id]} → {id}"##, group),
         agent!("arrange.ungroup", "Ungroup Layers", r##"{"ids":[id]}"##, ungroup),
-        agent!("arrange.align", "Align Layers", r##"{"ids":[id],"edge":"left|center|right|top|middle|bottom"}"##, align),
+        agent!(
+            "arrange.align",
+            "Align Layers",
+            r##"{"ids":[id],"horizontal":"left|center|right"?,"vertical":"top|center|bottom"? (one or both)}"##,
+            align
+        ),
         agent!("arrange.distribute", "Distribute Layers", r##"{"ids":[id],"axis":"horizontal|vertical"}"##, distribute),
         agent!("filter.apply", "Apply Filter", r##"{"id":id,"region":json?,"filter":json}"##, filter_apply),
         agent!("image.rotate", "Rotate Image", r##"{"angle":deg?,"flip":"horizontal|vertical"?}"##, rotate_image),
@@ -1621,6 +1637,41 @@ mod tests {
         // One step each: undo takes the group back whole.
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!(top(&s), [a, bottom]);
+    }
+
+    /// `arrange.align` takes `horizontal` (left, center, right) and `vertical` (top, center,
+    /// bottom), one or both, in one step; the single `edge` of six words is refused.
+    #[test]
+    fn layers_are_aligned_across_and_down_in_one_step() {
+        let mut s = session();
+        let mut block = |x: i32, y: i32, size: u32| {
+            let made = s.execute("layer.add", json!({"kind": "raster"})).unwrap();
+            let id = parse(&made["id"]).unwrap();
+            let doc = std::sync::Arc::make_mut(&mut s.active_mut().unwrap().doc);
+            let surface = doc.layer_mut(id).unwrap().surface_mut().unwrap();
+            surface.fill_rect(kition_photo_geom::Rect::new(x, y, x + size as i32, y + size as i32), &[1.0, 0.0, 0.0, 1.0]);
+            id
+        };
+        let (a, b) = (block(4, 6, 10), block(30, 20, 6));
+        let bounds = |s: &Session, id: LayerId| s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().content_bounds();
+        let ids = json!([typed(a), typed(b)]);
+        for bad in [
+            json!({"ids": ids, "edge": "left"}),
+            json!({"ids": ids, "horizontal": "top"}),
+            json!({"ids": ids, "vertical": "middle"}),
+            json!({"ids": ids}),
+        ] {
+            assert!(s.execute("arrange.align", bad.clone()).is_err(), "{bad}");
+        }
+        let steps = s.active().unwrap().history.entries().len();
+        s.execute("arrange.align", json!({"ids": ids, "horizontal": "right", "vertical": "bottom"})).unwrap();
+        assert_eq!(s.active().unwrap().history.entries().len(), steps + 1, "one step");
+        let (ba, bb) = (bounds(&s, a), bounds(&s, b));
+        assert_eq!((ba.x1, ba.y1), (bb.x1, bb.y1), "{ba:?} {bb:?}");
+        s.execute("arrange.align", json!({"ids": ids, "vertical": "center"})).unwrap();
+        let (ba, bb) = (bounds(&s, a), bounds(&s, b));
+        assert_eq!(ba.y0 + ba.y1, bb.y0 + bb.y1, "{ba:?} {bb:?}");
+        assert_eq!(ba.x1, bb.x1, "the horizontal line-up is kept");
     }
 
     #[test]

@@ -4,7 +4,7 @@ const DEPTHS: [u64; 3] = [8, 16, 32];
 
 fn session(depth: u64, mode: &str) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 40, "height": 30, "depth": depth, "mode": mode, "background": "transparent"})).unwrap();
+    s.execute("file.new", json!({"width": 40, "height": 30, "bitDepth": depth, "mode": mode, "background": "transparent"})).unwrap();
     s
 }
 

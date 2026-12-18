@@ -12,7 +12,7 @@ fn tmp(name: &str) -> String {
 /// transparent layer, and a gradient band.
 fn session(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth, "name": "web.psd", "background": "transparent"})).unwrap();
+    s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth, "name": "web.psd", "background": "transparent"})).unwrap();
     s.edit("paint", |doc, active| {
         let fmt = doc.pixel_format();
         let mut l = Layer::raster("Logo", fmt);

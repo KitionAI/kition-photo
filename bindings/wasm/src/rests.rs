@@ -183,7 +183,7 @@ pub fn selected_premises(doc: &Document, command: &str, params: &Value, selected
 /// The image's fields and stored members a command reads, beyond [`crate::place`]'s inputs.
 pub fn image_fields(command: &str, params: &Value) -> Vec<&'static str> {
     const CANVAS: [&str; 2] = ["width", "height"];
-    const MODE: [&str; 5] = ["mode", "depth", "icc", "docState.colorTable", "docState.duotone"];
+    const MODE: [&str; 5] = ["mode", "bitDepth", "icc", "docState.colorTable", "docState.duotone"];
     let mut out: Vec<&'static str> = Vec::new();
     let family = |prefix: &str| command.starts_with(prefix);
     if family("image.imageRotation.")
@@ -256,7 +256,7 @@ pub fn image_fields(command: &str, params: &Value) -> Vec<&'static str> {
         out.extend(["channels", "~channelContents"]);
     }
     if samples_composite(command, params) {
-        out.extend(["layers", "width", "height", "mode", "depth", "icc", "patterns", "docState.globalLight"]);
+        out.extend(["layers", "width", "height", "mode", "bitDepth", "icc", "patterns", "docState.globalLight"]);
     }
     out.sort_unstable();
     out.dedup();

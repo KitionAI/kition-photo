@@ -499,7 +499,7 @@ mod tests {
 
     fn session(depth: u64) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 80, "height": 60, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 80, "height": 60, "bitDepth": depth})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.edit("paint", |doc, active| {
             let l = doc.layer_mut(active.unwrap()).unwrap();

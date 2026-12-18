@@ -31,7 +31,7 @@ pub fn document(d: &DocState) -> Value {
         "width": doc.size.width,
         "height": doc.size.height,
         "mode": kition_photo_doc::stored::to_value(&doc.mode).unwrap_or(Value::Null),
-        "depth": doc.depth.bits(),
+        "bitDepth": doc.depth.bits(),
         "resolution": doc.resolution_dpi,
         "activeLayer": d.active_layer.map(|l| l.0),
         "selectedLayers": selected.iter().map(|l| l.0).collect::<Vec<_>>(),

@@ -125,7 +125,7 @@ mod tests {
     /// with a black-to-white ramp (column 0 black, last column white).
     fn session(depth: u32, mode: &str, layer: bool) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": W, "height": H, "depth": depth, "mode": mode})).unwrap();
+        s.execute("file.new", json!({"width": W, "height": H, "bitDepth": depth, "mode": mode})).unwrap();
         if layer {
             s.execute("layer.new.layer", json!({})).unwrap();
         }
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn locked_layers_and_unsupported_documents_are_refused() {
         let mut s = session(8, "rgb", true);
-        s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
+        s.execute("layer.lockLayers", json!({"transparentPixels": true})).unwrap();
         assert!(!s.is_enabled(ID));
         let before = pixels(&s);
         assert!(s.execute(ID, json!({})).is_err());

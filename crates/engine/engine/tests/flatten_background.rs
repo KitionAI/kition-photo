@@ -6,7 +6,7 @@ use serde_json::json;
 
 fn layered(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 16, "height": 12, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 16, "height": 12, "bitDepth": depth})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#ff0000"}})).unwrap();
     s

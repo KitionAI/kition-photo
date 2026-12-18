@@ -1024,7 +1024,7 @@ fn link_layers(s: &mut Session) -> Result<Value> {
 
 fn lock_layers(s: &mut Session, p: &Value) -> Result<Value> {
     let sel = selected(s);
-    let keys = ["opacity", "pixels", "position", "artboard", "all"];
+    let keys = ["transparentPixels", "pixels", "position", "artboard", "all"];
     let given: Vec<(&str, bool)> = keys.iter().filter_map(|k| Some((*k, p.get(*k)?.as_bool()?))).collect();
     s.edit("Lock Layers", |doc, _| {
         // No explicit locks: toggle "lock all" (on unless every selected layer is already locked).
@@ -1034,7 +1034,7 @@ fn lock_layers(s: &mut Session, p: &Value) -> Result<Value> {
             let l = doc.layer_mut(*id).ok_or(EngineError::NoLayer(*id))?;
             for (k, v) in &given {
                 match *k {
-                    "opacity" => l.locks.transparency = *v,
+                    "transparentPixels" => l.locks.transparency = *v,
                     "pixels" => l.locks.pixels = *v,
                     "position" => l.locks.position = *v,
                     "artboard" => l.locks.artboard = *v,
@@ -1311,7 +1311,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Lock Layers…",
             &["Layer"],
             None,
-            r##"{"opacity":bool?,"pixels":bool?,"position":bool?,"artboard":bool?,"all":bool?} (none given: toggle lock all)"##,
+            r##"{"transparentPixels":bool?,"pixels":bool?,"position":bool?,"artboard":bool?,"all":bool?} (none given: toggle lock all)"##,
             has_layer,
             lock_layers
         ),
@@ -1348,7 +1348,7 @@ mod tests {
 
     fn session(depth: u32) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 100, "height": 80, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 100, "height": 80, "bitDepth": depth})).unwrap();
         s
     }
 

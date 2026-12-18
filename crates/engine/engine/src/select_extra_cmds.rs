@@ -265,7 +265,7 @@ mod tests {
 
     fn landscape(depth: u64) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 160, "height": 100, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 160, "height": 100, "bitDepth": depth})).unwrap();
         s.edit("paint", |doc, active| {
             let l = doc.layer_mut(active.unwrap()).unwrap();
             let surf = l.surface_mut().unwrap();

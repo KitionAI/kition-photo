@@ -11,7 +11,7 @@ fn session_with_doc() -> Session {
 fn successful_save_identity_is_not_undone_or_redone() {
     for depth in [8, 16, 32] {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 4, "height": 4, "depth": depth, "name": "Untitled-1"})).unwrap();
+        s.execute("file.new", json!({"width": 4, "height": 4, "bitDepth": depth, "name": "Untitled-1"})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         let original = s.active().unwrap().doc.clone();
         let revision = s.active().unwrap().revision;
@@ -105,11 +105,13 @@ fn file_new_rejects_invalid_fields_without_changing_the_session() {
         ("height", vec![json!(0), json!(-1), json!(1e30), json!(true)]),
         ("resolution", vec![json!(0), json!(30000.001), json!("72"), json!([])]),
         ("mode", vec![json!("hsv"), json!(false), json!(null)]),
-        ("depth", vec![json!(12), json!("16"), json!(-1), json!(256)]),
+        ("bitDepth", vec![json!(12), json!("16"), json!(-1), json!(256)]),
         ("background", vec![json!("#zzzzzz"), json!("#+0+0+0"), json!("##112233"), json!("pink"), json!(42)]),
         ("backgroundColor", vec![json!([1, 0]), json!([2, 0, 0]), json!("red")]),
         ("name", vec![json!(false), json!(null)]),
         ("widht", vec![json!(32)]),
+        // The bit depth is `bitDepth`, as the image stores it and `file.inspect` reads it.
+        ("depth", vec![json!(8)]),
     ] {
         for value in values {
             let mut p = json!({});
@@ -131,7 +133,7 @@ fn invalid_file_new_leaves_a_floating_selection_uncommitted() {
     s.execute("select.float", json!({"dx": 8})).unwrap();
     let original = s.active().unwrap().doc.clone();
     let history = s.active().unwrap().history.entries();
-    assert!(s.execute("file.new", json!({"depth": 12})).is_err());
+    assert!(s.execute("file.new", json!({"bitDepth": 12})).is_err());
     assert!(crate::float_cmds::floating(s.active().unwrap()).is_some());
     assert!(std::sync::Arc::ptr_eq(&s.active().unwrap().doc, &original));
     assert_eq!(s.active().unwrap().history.entries(), history);
@@ -149,7 +151,7 @@ fn file_new_keeps_defaults_and_supported_modes_and_depths() {
     for mode in ["rgb", "gray", "grayscale", "cmyk", "lab"] {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 4.0, "height": 3, "mode": mode, "depth": depth, "resolution": 300})).unwrap();
+            s.execute("file.new", json!({"width": 4.0, "height": 3, "mode": mode, "bitDepth": depth, "resolution": 300})).unwrap();
             let d = &s.active().unwrap().doc;
             assert_eq!(Some(d.mode), crate::document_preset_cmds::color_mode(mode));
             assert_eq!(Some(d.depth), crate::document_preset_cmds::sample_type(depth));
@@ -163,7 +165,7 @@ fn file_new_variants() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 10, "height": 5, "background": "transparent"})).unwrap();
     assert_eq!(s.active().unwrap().doc.layers[0].name, "Layer 1");
-    s.execute("file.new", json!({"width": 10, "height": 5, "mode": "cmyk", "depth": 16})).unwrap();
+    s.execute("file.new", json!({"width": 10, "height": 5, "mode": "cmyk", "bitDepth": 16})).unwrap();
     let d = &s.active().unwrap().doc;
     assert_eq!(d.mode, kition_photo_color::ColorMode::Cmyk);
     assert_eq!(d.depth, kition_photo_color::SampleType::U16);
@@ -230,7 +232,7 @@ fn new_adjustment_and_fill_layers_are_masked_by_the_selection() {
             ("layer.newFillLayer.pattern", json!({"pattern": "Checkerboard"}), false),
         ] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth})).unwrap();
             s.execute("select.rect", json!({"x": 8, "y": 8, "width": 16, "height": 16})).unwrap();
             let layer = LayerId(s.execute(id, params).unwrap()["layer"].as_u64().unwrap());
             let d = s.active().unwrap();
@@ -261,7 +263,7 @@ fn new_adjustment_and_fill_layers_have_white_masks_without_a_selection() {
             ("layer.newFillLayer.pattern", json!({"pattern": "Checkerboard"})),
         ] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth})).unwrap();
             let history = s.active().unwrap().history.entries().len();
             let layer = LayerId(s.execute(id, params).unwrap()["layer"].as_u64().unwrap());
             let d = s.active().unwrap();
@@ -284,7 +286,7 @@ fn new_adjustment_and_fill_layers_have_white_masks_without_a_selection() {
 fn a_new_adjustment_mask_can_be_painted_immediately() {
     for depth in [8, 16, 32] {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth})).unwrap();
         s.execute("layer.newAdjustmentLayer.invert", json!({})).unwrap();
         assert_eq!(px(&mut s, 20, 20), vec![0.0, 0.0, 0.0, 1.0]);
         s.execute("paint.stroke", json!({"points": [[20, 20]], "size": 10, "hardness": 1.0, "color": {"rgb": "#000000"}, "target": "mask"})).unwrap();
@@ -311,7 +313,7 @@ fn new_fill_and_adjustment_layers_take_the_active_path_as_their_vector_mask() {
         ] {
             for (path_name, setup) in [("work", "work"), ("Saved", "Saved")] {
                 let mut s = Session::new();
-                s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth})).unwrap();
+                s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth})).unwrap();
                 s.execute("path.set", json!({"name": setup, "path": square})).unwrap();
                 // A selection elsewhere: the path wins.
                 s.execute("select.rect", json!({"x": 40, "y": 30, "width": 8, "height": 8})).unwrap();

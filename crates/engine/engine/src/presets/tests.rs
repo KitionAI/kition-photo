@@ -5,7 +5,7 @@ use kition_photo_doc::{LayerContent, LayerFill, LayerId};
 
 fn session(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth})).unwrap();
     s
 }
 
@@ -219,7 +219,7 @@ fn paint_gradient_honours_explicit_opacity_stops() {
             json!({}),
         ] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 16, "height": 16, "depth": depth, "background": "transparent"})).unwrap();
+            s.execute("file.new", json!({"width": 16, "height": 16, "bitDepth": depth, "background": "transparent"})).unwrap();
             let mut p = json!({"from": [0, 0], "to": [0, 15], "opacityStops": opacity_stops});
             for (k, v) in extra.as_object().unwrap() {
                 p[k] = v.clone();

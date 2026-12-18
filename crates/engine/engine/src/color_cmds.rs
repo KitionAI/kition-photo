@@ -1060,7 +1060,7 @@ mod tests {
 
     fn session(mode: &str, depth: u32) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 64, "height": 32, "mode": mode, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 64, "height": 32, "mode": mode, "bitDepth": depth})).unwrap();
         s
     }
 
@@ -1224,7 +1224,7 @@ mod tests {
     #[ignore]
     fn bench_cmyk_conversion_6016() {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 6016, "height": 6016, "mode": "rgb", "depth": 8})).unwrap();
+        s.execute("file.new", json!({"width": 6016, "height": 6016, "mode": "rgb", "bitDepth": 8})).unwrap();
         s.edit("noise", |doc, _| {
             let r = doc.bounds();
             let surf = doc.layers[0].surface_mut().unwrap();
@@ -1350,7 +1350,7 @@ mod settings_tests {
         let mut s = Session::new();
         s.execute("edit.colorSettings", json!({"workingRgb": "rec2020"})).unwrap();
         for depth in [8, 16, 32] {
-            s.execute("file.new", json!({"width": 8, "height": 8, "mode": "gray", "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 8, "height": 8, "mode": "gray", "bitDepth": depth})).unwrap();
             s.execute("image.mode.rgb", json!({})).unwrap();
             let d = &s.active().unwrap().doc;
             assert_eq!(d.mode, ColorMode::Rgb);

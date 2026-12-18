@@ -3,7 +3,7 @@ use kition_photo_geom::Rect;
 
 fn session(w: u32, h: u32, depth: u64, mode: &str) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": w, "height": h, "depth": depth, "mode": mode})).unwrap();
+    s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth, "mode": mode})).unwrap();
     paint(&mut s, |x, y| [x as f32 / w as f32, y as f32 / h as f32, 0.5, 1.0]);
     s
 }

@@ -4,7 +4,7 @@ use super::*;
 
 fn session(w: u32, h: u32, depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": w, "height": h, "background": "white", "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": w, "height": h, "background": "white", "bitDepth": depth})).unwrap();
     s
 }
 

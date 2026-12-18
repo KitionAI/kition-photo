@@ -8,7 +8,7 @@ const H: i32 = 32;
 
 fn session(depth: u32, mode: &str) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": W, "height": H, "depth": depth, "mode": mode})).unwrap();
+    s.execute("file.new", json!({"width": W, "height": H, "bitDepth": depth, "mode": mode})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.edit("pattern", |doc, active| {
         let l = doc.layer_mut(active.unwrap()).unwrap();

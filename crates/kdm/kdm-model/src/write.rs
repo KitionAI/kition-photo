@@ -28,12 +28,6 @@ fn mode_str(mode: kition_photo_doc::ColorMode) -> KdmResult<String> {
         .and_then(|v| v.as_str().map(str::to_owned).ok_or_else(|| KdmError::Engine("mode did not serialize to a string".into())))
 }
 
-fn depth_str(depth: kition_photo_doc::SampleType) -> KdmResult<String> {
-    stored::to_value(&depth)
-        .map_err(kdm_err)
-        .and_then(|v| v.as_str().map(str::to_owned).ok_or_else(|| KdmError::Engine("depth did not serialize to a string".into())))
-}
-
 /// Writes a whole document into a fresh replica's creating transaction (import, or any other
 /// bulk build). Returns the `Image` object's id (always [`image_id`], but handed back so callers
 /// do not need to know that).
@@ -73,7 +67,7 @@ pub fn write_document_with(
         "height": document.size.height,
         "dpi": document.resolution_dpi,
         "mode": mode_str(document.mode)?,
-        "depth": depth_str(document.depth)?,
+        "bitDepth": document.depth.bits(),
         "icc": icc,
     }));
     let image = tx.create_with_id("Image", &image_id(), image_fields)?;
@@ -294,7 +288,7 @@ pub fn write_changes_with(
     finite_dpi(after)?;
     wrote |= set_if_changed(tx, &image, "dpi", json!(before.resolution_dpi), json!(after.resolution_dpi))?;
     wrote |= set_if_changed(tx, &image, "mode", json!(mode_str(before.mode)?), json!(mode_str(after.mode)?))?;
-    wrote |= set_if_changed(tx, &image, "depth", json!(depth_str(before.depth)?), json!(depth_str(after.depth)?))?;
+    wrote |= set_if_changed(tx, &image, "bitDepth", json!(before.depth.bits()), json!(after.depth.bits()))?;
     if before.guides != after.guides {
         wrote |= guides::write_diff(tx, &image, &after.guides)?;
     }

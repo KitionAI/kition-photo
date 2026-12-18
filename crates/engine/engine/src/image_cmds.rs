@@ -689,7 +689,7 @@ mod tests {
                 let mut s = Session::new();
                 s.execute(
                     "file.new",
-                    json!({"width": 30, "height": 20, "depth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#336699"}}),
+                    json!({"width": 30, "height": 20, "bitDepth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#336699"}}),
                 )
                 .unwrap();
                 s.execute("edit.selectAll", json!({})).unwrap();
@@ -727,7 +727,7 @@ mod tests {
         // Every path reports the document's size afterwards, at every depth.
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth})).unwrap();
             let size = |s: &Session| json!({"width": doc(s).size.width, "height": doc(s).size.height});
             for p in [
                 json!({"width": 999, "height": 777, "resample": "none", "resolution": 150}),
@@ -821,7 +821,7 @@ mod tests {
     /// (12, 8) and a blue one at (30, 3).
     fn marked(mode: &str, depth: u32) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 40, "height": 20, "mode": mode, "depth": depth, "background": "white"})).unwrap();
+        s.execute("file.new", json!({"width": 40, "height": 20, "mode": mode, "bitDepth": depth, "background": "white"})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         for (x, y, c) in [(12, 8, "#ff0000"), (30, 3, "#0000ff")] {
             s.execute("select.rect", json!({"x": x, "y": y, "width": 1, "height": 1})).unwrap();

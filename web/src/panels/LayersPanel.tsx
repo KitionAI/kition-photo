@@ -50,7 +50,7 @@ const KIND_FILTERS = [
 
 /** Upstream's lock buttons, in their order. */
 const LOCKS = [
-  ['opacity', Grid3x3, 'Lock transparent pixels'],
+  ['transparentPixels', Grid3x3, 'Lock transparent pixels'],
   ['pixels', Brush, 'Lock image pixels'],
   ['position', Move, 'Lock position'],
   ['artboard', Scan, 'Prevent auto-nesting in and out of Artboards and Frames'],

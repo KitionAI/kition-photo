@@ -95,9 +95,9 @@ pub struct ParagraphStyleDef {
     pub id: u32,
     pub name: String,
     /// Paragraph attributes this style sets.
-    pub para_attrs: StyleAttrs,
+    pub paragraph: StyleAttrs,
     /// Character attributes this style sets (the basis of every run in its paragraphs).
-    pub char_attrs: StyleAttrs,
+    pub character: StyleAttrs,
 }
 
 /// The document's named type styles.
@@ -199,7 +199,7 @@ pub fn validate<T: Serialize + serde::de::DeserializeOwned + Default>(attrs: &St
 
 impl TextStyles {
     pub fn is_empty(&self) -> bool {
-        self.character.is_empty() && self.paragraph.is_empty() && self.basic.char_attrs.is_empty() && self.basic.para_attrs.is_empty()
+        self.character.is_empty() && self.paragraph.is_empty() && self.basic.character.is_empty() && self.basic.paragraph.is_empty()
     }
 
     pub fn char_style(&self, id: u32) -> Option<&CharacterStyleDef> {
@@ -244,9 +244,9 @@ impl TextStyles {
     /// Paragraph attributes from Basic Paragraph and `para` (a missing id falls back to Basic
     /// Paragraph). The result references `para`.
     pub fn resolve_para(&self, para: Option<u32>) -> ParagraphStyle {
-        let mut s = apply_attrs(&ParagraphStyle::default(), &self.basic.para_attrs).unwrap_or_default();
+        let mut s = apply_attrs(&ParagraphStyle::default(), &self.basic.paragraph).unwrap_or_default();
         if let Some(def) = para.and_then(|id| self.para_style(id)) {
-            s = apply_attrs(&s, &def.para_attrs).unwrap_or(s);
+            s = apply_attrs(&s, &def.paragraph).unwrap_or(s);
         }
         s.style_sheet = para.filter(|id| *id != 0 && self.para_style(*id).is_some());
         s
@@ -257,9 +257,9 @@ impl TextStyles {
     /// references `chr`.
     pub fn resolve_char(&self, para: Option<u32>, chr: Option<u32>, default_family: &str) -> CharStyle {
         let base = CharStyle { font_family: default_family.to_string(), ..Default::default() };
-        let mut s = apply_attrs(&base, &self.basic.char_attrs).unwrap_or(base);
+        let mut s = apply_attrs(&base, &self.basic.character).unwrap_or(base);
         if let Some(def) = para.and_then(|id| self.para_style(id)).filter(|d| d.id != 0) {
-            s = apply_attrs(&s, &def.char_attrs).unwrap_or(s);
+            s = apply_attrs(&s, &def.character).unwrap_or(s);
         }
         let chr = chr.filter(|id| self.char_style(*id).is_some());
         if let Some(def) = chr.and_then(|id| self.char_style(id)) {
@@ -322,8 +322,8 @@ mod tests {
         s.paragraph.push(ParagraphStyleDef {
             id: 1,
             name: "Head".into(),
-            para_attrs: attrs(json!({"align": "center"})),
-            char_attrs: attrs(json!({"fontSize": 20.0, "weight": 700})),
+            paragraph: attrs(json!({"align": "center"})),
+            character: attrs(json!({"fontSize": 20.0, "weight": 700})),
         });
         s
     }

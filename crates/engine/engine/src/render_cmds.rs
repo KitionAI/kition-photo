@@ -283,7 +283,7 @@ mod tests {
 
     fn session(depth: u64) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 160, "height": 120, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 160, "height": 120, "bitDepth": depth})).unwrap();
         assert_eq!(Some(s.active().unwrap().doc.depth), crate::document_preset_cmds::sample_type(depth));
         s.execute("layer.new.layer", json!({})).unwrap();
         s

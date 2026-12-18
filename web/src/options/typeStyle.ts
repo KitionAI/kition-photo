@@ -35,7 +35,7 @@ export type RunStyle = {
   fauxBold?: boolean
   fauxItalic?: boolean
   kerning?: string
-  kern?: number
+  manualKerning?: number
   caps?: string
 }
 
@@ -188,7 +188,7 @@ export function typeLayerOf(layer: number, info: TypeInfo | null, hex: (rgb: rea
     size: run.fontSize,
     leading: tenth((run.leading ?? run.fontSize * (paragraph.autoLeading ?? AUTO_LEADING)) * scale),
     autoLeading,
-    kerning: kerningLabel(run.kerning, run.kern),
+    kerning: kerningLabel(run.kerning, run.manualKerning),
     tracking: run.tracking ?? 0,
     verticalScale: tenth((run.verticalScale ?? 1) * 100),
     horizontalScale: tenth((run.horizontalScale ?? 1) * 100),

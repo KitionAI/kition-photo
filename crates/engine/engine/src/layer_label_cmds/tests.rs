@@ -4,7 +4,7 @@ use kition_photo_doc::{Layer, LayerContent};
 
 fn fixture(depth: u8) -> (Session, [LayerId; 4]) {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 4, "height": 4, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 4, "height": 4, "bitDepth": depth})).unwrap();
     let ids = s
         .edit("Fixture", |doc, _| {
             let mut leaf = Layer::raster("Hidden, locked", doc.pixel_format());

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 fn doc(mode: &str, depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 40, "height": 30, "mode": mode, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 40, "height": 30, "mode": mode, "bitDepth": depth})).unwrap();
     s.execute("tool.setColors", json!({"foreground": {"rgb": "#000000"}, "background": {"rgb": "#ff0000"}})).unwrap();
     s
 }
@@ -86,7 +86,7 @@ fn eraser_on_transparency_locked_layer_paints_background_colour() {
     let mut s = doc("rgb", 16);
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
-    s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
+    s.execute("layer.lockLayers", json!({"transparentPixels": true})).unwrap();
     erase(&mut s, json!({})).unwrap();
     assert!(close(layer_px(&s, 20, 10), [1.0, 0.0, 0.0, 1.0]), "{:?}", layer_px(&s, 20, 10));
     assert_eq!(layer_px(&s, 20, 25)[3], 0.0, "transparent pixels stay transparent");
@@ -104,13 +104,13 @@ fn stroke_path_with_the_eraser_paints_background_colour_on_locked_layers() {
     let mut s = doc("rgb", 16);
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
-    s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
+    s.execute("layer.lockLayers", json!({"transparentPixels": true})).unwrap();
     s.execute("path.set", path.clone()).unwrap();
     s.execute("path.stroke", json!({"tool": "eraser", "size": 6, "hardness": 1.0, "opacity": 1})).unwrap();
     assert!(close(layer_px(&s, 20, 10), [1.0, 0.0, 0.0, 1.0]), "{:?}", layer_px(&s, 20, 10));
     assert_eq!(layer_px(&s, 20, 25)[3], 0.0);
     // Unlocked: erased to transparency.
-    s.execute("layer.lockLayers", json!({"opacity": false})).unwrap();
+    s.execute("layer.lockLayers", json!({"transparentPixels": false})).unwrap();
     s.execute("paint.stroke", json!({"points": [[2, 10], [38, 10]], "size": 12, "hardness": 1.0, "color": {"rgb": "#00ff00"}})).unwrap();
     s.execute("path.stroke", json!({"tool": "eraser", "size": 6, "hardness": 1.0, "opacity": 1})).unwrap();
     assert_eq!(layer_px(&s, 20, 10)[3], 0.0);

@@ -80,7 +80,7 @@ mod tests {
     fn edit_preserves_layer_and_masks_at_all_depths_and_undo_redo() {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 32, "height": 24, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 32, "height": 24, "bitDepth": depth})).unwrap();
             let id = s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#123456", "alpha": 0.5019608}})).unwrap()["layer"]
                 .as_u64()
                 .unwrap();
@@ -141,7 +141,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", json!({"width": 2, "height": 2})).unwrap();
         s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": "#123456", "alpha": 0.5019608}})).unwrap();
-        for locks in [json!({"all": true}), json!({"all": false, "pixels": true}), json!({"pixels": false, "opacity": true})] {
+        for locks in [json!({"all": true}), json!({"all": false, "pixels": true}), json!({"pixels": false, "transparentPixels": true})] {
             s.execute("layer.setProps", json!({"locks": locks})).unwrap();
             let before = s.active().unwrap().doc.clone();
             assert!(s.execute(SET, json!({"color": {"rgb": "#abcdef", "alpha": 0}})).is_err());
@@ -154,7 +154,7 @@ mod tests {
     fn rgb_picker_inputs_follow_document_mode_and_preserve_alpha() {
         for (mode_command, mode) in [(None, ColorMode::Rgb), (Some("image.mode.cmyk"), ColorMode::Cmyk), (Some("image.mode.lab"), ColorMode::Lab)] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 8, "height": 8, "depth": 16})).unwrap();
+            s.execute("file.new", json!({"width": 8, "height": 8, "bitDepth": 16})).unwrap();
             if let Some(cmd) = mode_command {
                 s.execute(cmd, json!({})).unwrap();
             }

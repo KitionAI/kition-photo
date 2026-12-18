@@ -5,7 +5,7 @@ use serde_json::json;
 
 fn image(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width":64,"height":48,"depth":depth})).unwrap();
+    s.execute("file.new", json!({"width":64,"height":48,"bitDepth":depth})).unwrap();
     s.execute("layer.new.layer", json!({"name":"Lower"})).unwrap();
     s.execute("edit.fill", json!({"color":{"rgb": "#ffffff"}})).unwrap();
     s.execute("layer.new.layer", json!({"name":"Upper"})).unwrap();
@@ -64,7 +64,7 @@ fn clear_and_cut_keep_transparency_locked_alpha() {
         for depth in [8, 16, 32] {
             let mut s = image(depth);
             let id = s.active().unwrap().active_layer.unwrap();
-            s.execute("layer.lockLayers", json!({"opacity": true})).unwrap();
+            s.execute("layer.lockLayers", json!({"transparentPixels": true})).unwrap();
             let before = pixels(&s, id);
             s.execute(command, json!({"layer":id.0})).unwrap();
             let after = pixels(&s, id);

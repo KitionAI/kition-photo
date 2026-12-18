@@ -12,7 +12,7 @@
         "height": { "kind": "integer", "minimum": 1, "maximum": 25600, "multipleOf": 1 },
         "dpi": { "kind": "number", "minimum": 1, "maximum": 30000 },
         "mode": { "kind": "enum", "values": ["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"] },
-        "depth": { "kind": "enum", "values": ["u8", "u16", "f32"] },
+        "bitDepth": { "kind": "integer", "minimum": 8, "maximum": 32, "multipleOf": 8, "description": "Bits per channel: 8, 16 or 32 (32 is floating point)." },
         "icc": { "kind": "json", "optional": true, "type": "kdm.AssetRef", "description": "The ICC profile." },
         "docState": {
           "kind": "map",
@@ -207,7 +207,7 @@
           "kind": "json",
           "optional": true,
           "members": {
-            "opacity": { "kind": "boolean", "description": "Lock Transparent Pixels: painting keeps each pixel's opacity." },
+            "transparentPixels": { "kind": "boolean", "description": "Lock Transparent Pixels: painting keeps each pixel's opacity." },
             "pixels": { "kind": "boolean" },
             "position": { "kind": "boolean" },
             "artboard": { "kind": "boolean" },
@@ -579,8 +579,8 @@
     "PixelFormat": {
       "members": {
         "mode": { "type": "ColorMode" },
-        "sample": { "values": ["u8", "u16", "f32"], "description": "The sample type: 8 or 16 bits, or 32-bit floating point." },
-        "alpha": { "kind": "boolean", "description": "Whether an alpha channel follows the colour channels." }
+        "bitDepth": { "kind": "integer", "minimum": 8, "maximum": 32, "multipleOf": 8, "description": "Bits per channel: 8, 16 or 32 (32 is floating point)." },
+        "alphaChannel": { "kind": "boolean", "description": "Whether an alpha channel follows the colour channels." }
       },
       "description": "The layout of a pixel."
     },
@@ -1243,7 +1243,7 @@
         "fauxBold": { "kind": "boolean" },
         "fauxItalic": { "kind": "boolean" },
         "kerning": { "values": ["metrics", "optical", "off"] },
-        "kern": { "kind": "number", "description": "Manual kerning, in 1/1000 em." },
+        "manualKerning": { "kind": "number", "description": "Manual kerning, in 1/1000 em." },
         "caps": { "values": ["normal", "smallCaps", "allCaps"] },
         "ligatures": { "kind": "boolean" },
         "discretionaryLigatures": { "kind": "boolean" },
@@ -1280,7 +1280,7 @@
         "fauxBold": { "kind": "boolean", "optional": true },
         "fauxItalic": { "kind": "boolean", "optional": true },
         "kerning": { "values": ["metrics", "optical", "off"], "optional": true },
-        "kern": { "kind": "number", "description": "Manual kerning, in 1/1000 em.", "optional": true },
+        "manualKerning": { "kind": "number", "description": "Manual kerning, in 1/1000 em.", "optional": true },
         "caps": { "values": ["normal", "smallCaps", "allCaps"], "optional": true },
         "ligatures": { "kind": "boolean", "optional": true },
         "discretionaryLigatures": { "kind": "boolean", "optional": true },
@@ -1341,7 +1341,7 @@
       "description": "Some of a paragraph style's members, as a style sets them over its basis."
     },
     "ParagraphStyleDef": {
-      "members": { "id": {"kind": "integer"}, "name": {"kind": "string"}, "paraAttrs": {"type": "ParaAttrs"}, "charAttrs": {"type": "CharAttrs"} },
+      "members": { "id": {"kind": "integer"}, "name": {"kind": "string"}, "paragraph": {"type": "ParaAttrs"}, "character": {"type": "CharAttrs"} },
       "description": "A paragraph style: its paragraph members and its character members."
     },
     "TextData": {

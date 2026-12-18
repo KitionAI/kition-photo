@@ -8,7 +8,7 @@ const H: i32 = 48;
 
 fn session(depth: u64) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": W, "height": H, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": W, "height": H, "bitDepth": depth})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s
 }

@@ -2,7 +2,7 @@ import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
 import { EFFECT_LABELS, isEffectKind } from './dialogs/layerStyle.ts'
 
 /** A layer's locks (Layers panel Lock buttons). */
-export type PhotoLocks = { opacity: boolean; pixels: boolean; position: boolean; artboard: boolean; all: boolean }
+export type PhotoLocks = { transparentPixels: boolean; pixels: boolean; position: boolean; artboard: boolean; all: boolean }
 
 /** One of a layer's effects (layer styles), as the Layers panel lists them under it. */
 export type PhotoEffect = { kind: string; key: string; enabled: boolean }
@@ -116,7 +116,7 @@ type InspectedLayer = {
   children?: InspectedLayer[]
 }
 
-const NO_LOCKS: PhotoLocks = { opacity: false, pixels: false, position: false, artboard: false, all: false }
+const NO_LOCKS: PhotoLocks = { transparentPixels: false, pixels: false, position: false, artboard: false, all: false }
 
 function find(layers: readonly InspectedLayer[] | undefined, id: number | null | undefined): InspectedLayer | null {
   for (const layer of layers ?? []) {
@@ -152,7 +152,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
   for (const [index, layer] of (layers ?? []).entries()) {
     const locks = { ...NO_LOCKS, ...layer.locks }
     // The engine's and upstream's rule (`is_background`): the bottom pixel layer named Background, its position and transparency locked.
-    const background = depth === 0 && index === (layers?.length ?? 0) - 1 && layer.kind === 'raster' && layer.name === 'Background' && locks.position && locks.opacity
+    const background = depth === 0 && index === (layers?.length ?? 0) - 1 && layer.kind === 'raster' && layer.name === 'Background' && locks.position && locks.transparentPixels
     const items = (layer.effects?.items ?? []).map((item) => ({ kind: isEffectKind(item.kind) ? EFFECT_LABELS[item.kind] : (item.kind ?? ''), key: item.kind ?? '', enabled: !(item.hidden ?? false) }))
     out.push({
       id: layer.id,
@@ -197,7 +197,7 @@ export function describe(info: KitEngineInfo): PhotoInfo {
   const inspected = info.inspected as {
     name?: string
     mode?: string
-    depth?: number
+    bitDepth?: number
     resolution?: number
     activeLayer?: number | null
     layers?: InspectedLayer[]
@@ -216,7 +216,7 @@ export function describe(info: KitEngineInfo): PhotoInfo {
     width: info.width,
     height: info.height,
     mode: inspected.mode ?? '',
-    depth: inspected.depth ?? 8,
+    depth: inspected.bitDepth ?? 8,
     layers,
     activeLayer: inspected.activeLayer ?? null,
     activeBounds: bounds && bounds[2] > 0 && bounds[3] > 0 ? { x0: bounds[0], y0: bounds[1], x1: bounds[0] + bounds[2], y1: bounds[1] + bounds[3] } : null,

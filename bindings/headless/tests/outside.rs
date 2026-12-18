@@ -461,7 +461,7 @@ async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_n
         // Layers in two rows of blocks, so the line-up moves one of them.
         (
             "arrange.align",
-            |n| json!({ "command": "arrange.align", "params": { "ids": [typed(n["L2"]), typed(n["L7"])], "edge": "top" } }),
+            |n| json!({ "command": "arrange.align", "params": { "ids": [typed(n["L2"]), typed(n["L7"])], "vertical": "top" } }),
             Change::Paint(7),
             Change::Opacity(5),
         ),

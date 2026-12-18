@@ -34,8 +34,8 @@ fn mode_of(text: &str) -> KdmResult<ColorMode> {
     stored::from_value(Value::String(text.to_owned())).map_err(kdm_err)
 }
 
-fn depth_of(text: &str) -> KdmResult<SampleType> {
-    stored::from_value(Value::String(text.to_owned())).map_err(kdm_err)
+fn bit_depth_of(value: &Value) -> KdmResult<SampleType> {
+    value.as_u64().and_then(SampleType::from_bits).ok_or_else(|| KdmError::Engine(format!("`bitDepth` is {value}, not 8, 16 or 32")))
 }
 
 /// The pixel format a raster layer's own tiles decode as: the document's mode and depth, with
@@ -92,7 +92,7 @@ pub fn read_document_reusing(replica: &Replica, blobs: &dyn BlobSource, reuse: O
     let height = replica.get(&image, "height")?.as_u64().ok_or_else(|| KdmError::Engine("`height` is not an integer".into()))? as u32;
     let dpi = replica.get(&image, "dpi")?.as_f64().ok_or_else(|| KdmError::Engine("`dpi` is not a number".into()))? as f32;
     let mode = mode_of(&as_str(&replica.get(&image, "mode")?, "mode")?)?;
-    let depth = depth_of(&as_str(&replica.get(&image, "depth")?, "depth")?)?;
+    let depth = bit_depth_of(&replica.get(&image, "bitDepth")?)?;
 
     let mut document = Document::new("", Size { width, height }, mode, depth);
     document.resolution_dpi = dpi;

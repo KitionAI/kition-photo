@@ -600,6 +600,10 @@ fn shift_rgba(px: &[[f32; 4]], w: usize, h: usize, dx: i32, dy: i32) -> Vec<[f32
 fn merge_to_hdr(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "file.automate.mergeToHdrPro";
     let t0 = Stopwatch::start();
+    let bit_depth = match p.get("bitDepth") {
+        None => 32,
+        Some(v) => v.as_u64().filter(|n| matches!(n, 8 | 16 | 32)).ok_or_else(|| bad(cmd, format!("`bitDepth` must be 32, 16 or 8, not {v}")))?,
+    };
     let (srcs, _fmt, icc) = load_sources(s, p, cmd)?;
     if srcs.len() < 2 {
         return Err(bad(cmd, "Merge to HDR Pro needs two or more exposures"));
@@ -679,11 +683,9 @@ fn merge_to_hdr(s: &mut Session, p: &Value) -> Result<Value> {
             response: None,
         },
     );
-    let mode =
-        p.get("mode").and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string()))).unwrap_or_else(|| "32".into());
-    let (depth, mut px) = match mode.as_str() {
-        "32" => (SampleType::F32, merged.px.clone()),
-        "16" | "8" => {
+    let (depth, mut px) = match bit_depth {
+        32 => (SampleType::F32, merged.px.clone()),
+        _ => {
             let method = p.get("method").and_then(Value::as_str).unwrap_or("localAdaptation");
             let f = |k: &str, d: f64| p.get(k).and_then(Value::as_f64).unwrap_or(d) as f32;
             let tm = match method {
@@ -708,9 +710,8 @@ fn merge_to_hdr(s: &mut Session, p: &Value) -> Result<Value> {
             };
             let mut v = merged.px.clone();
             hdr::tone_map(&mut v, w, h, &tm);
-            (if mode == "16" { SampleType::U16 } else { SampleType::U8 }, v)
+            (if bit_depth == 16 { SampleType::U16 } else { SampleType::U8 }, v)
         }
-        other => return Err(bad(cmd, format!("`mode` must be 32|16|8, not {other}"))),
     };
     for q in px.iter_mut() {
         q[3] = 1.0;
@@ -730,7 +731,7 @@ fn merge_to_hdr(s: &mut Session, p: &Value) -> Result<Value> {
     let ev0 = exposures[order[0]];
     Ok(json!({
         "document": idx,
-        "mode": mode,
+        "bitDepth": bit_depth,
         "exposureSource": source,
         "ev": exposures.iter().map(|e| (e / ev0).log2()).collect::<Vec<_>>(),
         "offsets": offsets,
@@ -822,7 +823,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Merge to HDR Pro…",
             menu: &["File", "Automate"],
             shortcut: None,
-            params: r##"{"paths":[str]|folder,"useOpenDocuments":bool=false,"exposures":[ev]? (default EXIF, else estimated),"align":bool=true,"removeGhosts":bool=false,"ghostBase":int?,"mode":"32|16|8","method":"localAdaptation|exposureGamma|highlightCompression|equalizeHistogram","radius":1..500=7,"strength":0.1..4=0.52,"gamma":0.1..2=1,"exposure":-5..5=0,"detail":-100..300=30,"shadow":-100..100=0,"highlight":-100..100=0,"vibrance":-1..1=0,"saturation":-1..1=0.2} → new document (32-bit linear, or tone-mapped 16/8-bit)"##,
+            params: r##"{"paths":[str]|folder,"useOpenDocuments":bool=false,"exposures":[ev]? (default EXIF, else estimated),"align":bool=true,"removeGhosts":bool=false,"ghostBase":int?,"bitDepth":32|16|8=32,"method":"localAdaptation|exposureGamma|highlightCompression|equalizeHistogram","radius":1..500=7,"strength":0.1..4=0.52,"gamma":0.1..2=1,"exposure":-5..5=0,"detail":-100..300=30,"shadow":-100..100=0,"highlight":-100..100=0,"vibrance":-1..1=0,"saturation":-1..1=0.2} → new document (32-bit linear, or tone-mapped 16/8-bit)"##,
             enabled: always,
             run: merge_to_hdr,
             journal: true,
@@ -1019,7 +1020,7 @@ mod tests {
             let r = s
                 .execute(
                     "file.automate.mergeToHdrPro",
-                    json!({"paths": [], "useOpenDocuments": true, "exposures": [0, 2, 4], "mode": "8", "method": method}),
+                    json!({"paths": [], "useOpenDocuments": true, "exposures": [0, 2, 4], "bitDepth": 8, "method": method}),
                 )
                 .unwrap();
             assert_eq!(r["exposureSource"], "params");
@@ -1029,6 +1030,10 @@ mod tests {
             s.close(out);
         }
         assert!(s.execute("file.automate.mergeToHdrPro", json!({"useOpenDocuments": true, "exposures": [0, 1]})).is_err());
+        // The bit depth is the integer 8, 16 or 32; a string or another number is refused.
+        for refused in [json!("8"), json!(12), json!("u16")] {
+            assert!(s.execute("file.automate.mergeToHdrPro", json!({"useOpenDocuments": true, "bitDepth": refused})).is_err(), "{refused}");
+        }
     }
 
     fn kition_photo_algo_srgb(v: f32) -> f32 {

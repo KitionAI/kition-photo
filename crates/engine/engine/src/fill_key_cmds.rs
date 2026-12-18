@@ -94,7 +94,7 @@ mod tests {
 
     fn session_at(depth: u32) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 8, "height": 6, "background": "transparent", "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 8, "height": 6, "background": "transparent", "bitDepth": depth})).unwrap();
         s.execute("tool.setColors", json!({"foreground": {"rgb": "#ff0000"}, "background": {"rgb": "#0000ff"}})).unwrap();
         s
     }

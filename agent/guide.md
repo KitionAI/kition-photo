@@ -147,7 +147,7 @@ Make a `.kphoto` only when the person asks for Kition's own format.
 - [`layer.transform`](/kits/photo/commands/layer.transform/) `{ids, dx?, dy?, rotation?, scale?,
   flip?}` moves, turns, scales or mirrors each layer about its frame's centre; for one layer,
   `{ids: [id], frame}` puts its content in that box and `{ids: [id], quad}` moves its corners.
-  `arrange.align {ids, edge}` and `arrange.distribute {ids, axis}` line layers up.
+  `arrange.align {ids, horizontal, vertical}` and `arrange.distribute {ids, axis}` line layers up.
 
 ## Pixels, adjustments and styles
 

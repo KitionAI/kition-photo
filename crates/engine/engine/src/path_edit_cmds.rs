@@ -218,7 +218,7 @@ mod tests {
     fn shape_paths_and_vector_masks_are_edited_and_rerendered() {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 120, "height": 100, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 120, "height": 100, "bitDepth": depth})).unwrap();
             let id = s
                 .execute(
                     "shape.add",

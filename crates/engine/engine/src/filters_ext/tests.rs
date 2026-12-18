@@ -109,7 +109,7 @@ fn every_new_filter_runs_changes_pixels_and_undoes_in_one_step() {
 fn new_filters_work_at_16_and_32_bit() {
     for (depth, mode) in [(16, "rgb"), (32, "rgb"), (8, "cmyk"), (16, "lab"), (8, "gray")] {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 24, "height": 16, "depth": depth, "mode": mode})).unwrap();
+        s.execute("file.new", json!({"width": 24, "height": 16, "bitDepth": depth, "mode": mode})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("edit.fill", json!({"color": {"rgb": "#3366cc"}})).ok();
         for id in IDS {
@@ -168,7 +168,7 @@ fn colour_filters_use_and_record_tool_colours() {
 fn displace_reads_another_document() {
     let mut s = session();
     // Map document: a flat colour that shifts 3 px right at 25 % (see the algo test).
-    s.execute("file.new", json!({"width": 8, "height": 8, "depth": 32})).unwrap();
+    s.execute("file.new", json!({"width": 8, "height": 8, "bitDepth": 32})).unwrap();
     let v = 0.5 + 3.0 / 64.0;
     s.edit("map", |doc, _| {
         let bg = doc.layers[0].id;

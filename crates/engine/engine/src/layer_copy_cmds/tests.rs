@@ -10,7 +10,7 @@ use crate::Session;
 /// Background, and document 1 (60×50, 8-bit RGB). Document 0 is active.
 fn two_docs(w: u32, h: u32, depth: u32) -> (Session, LayerId) {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": w, "height": h, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth})).unwrap();
     let paint = LayerId(s.execute("layer.new.layer", json!({"name": "paint"})).unwrap()["layer"].as_u64().unwrap());
     s.execute("select.rect", json!({"x": 4, "y": 6, "width": 10, "height": 10})).unwrap();
     s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();

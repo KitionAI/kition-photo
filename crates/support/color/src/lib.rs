@@ -23,8 +23,9 @@ pub fn dither_noise(x: i32, y: i32) -> f32 {
 
 use serde::{Deserialize, Serialize};
 
-/// Storage type of one channel sample.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// Storage type of one channel sample. Stored, read and written as its bit depth, the integer
+/// 8, 16 or 32 (32 is floating point).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SampleType {
     U8,
     U16,
@@ -43,6 +44,28 @@ impl SampleType {
     }
     pub const fn bits(self) -> u32 {
         self.bytes() as u32 * 8
+    }
+    /// The sample type of a bit depth: 8, 16 or 32; `None` for any other number.
+    pub const fn from_bits(bits: u64) -> Option<Self> {
+        match bits {
+            8 => Some(SampleType::U8),
+            16 => Some(SampleType::U16),
+            32 => Some(SampleType::F32),
+            _ => None,
+        }
+    }
+}
+
+impl Serialize for SampleType {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u32(self.bits())
+    }
+}
+
+impl<'de> Deserialize<'de> for SampleType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let bits = u64::deserialize(deserializer)?;
+        SampleType::from_bits(bits).ok_or_else(|| serde::de::Error::custom(format!("bit depth {bits}: write 8, 16 or 32")))
     }
 }
 
@@ -74,10 +97,13 @@ impl ColorMode {
 }
 
 /// Layout of a pixel: colour model, sample type, and whether an alpha channel follows the colour channels.
+/// Stored and read as `{mode, bitDepth, alphaChannel}`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PixelFormat {
     pub mode: ColorMode,
+    #[serde(rename = "bitDepth")]
     pub sample: SampleType,
+    #[serde(rename = "alphaChannel")]
     pub alpha: bool,
 }
 

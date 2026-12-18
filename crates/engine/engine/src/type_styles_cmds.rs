@@ -408,8 +408,8 @@ fn char_json(d: &CharacterStyleDef, styles: &TextStyles) -> Value {
 /// A paragraph style as `text.paragraphStyle.set` takes it back: its character and paragraph
 /// attributes in one `attrs`, as `text.paragraphStyle.new` and `.set` take them.
 fn para_json(d: &ParagraphStyleDef, styles: &TextStyles) -> Value {
-    let mut attrs = d.char_attrs.clone();
-    attrs.extend(d.para_attrs.clone());
+    let mut attrs = d.character.clone();
+    attrs.extend(d.paragraph.clone());
     json!({ "id": d.id, "name": d.name, "attrs": attrs, "resolved": { "paragraph": styles.resolve_para(Some(d.id)), "character": styles.resolve_char(Some(d.id), None, FAMILY) } })
 }
 
@@ -456,7 +456,7 @@ fn new_style(s: &mut Session, p: &Value, paragraph: bool) -> Result<Value> {
         .unwrap_or_else(|| st.unique_name(paragraph, if paragraph { "Paragraph Style" } else { "Character Style" }));
     let id = if paragraph {
         let id = st.next_para_id().ok_or_else(|| exhausted_id(true))?;
-        st.paragraph.push(ParagraphStyleDef { id, name: name.clone(), para_attrs: pa, char_attrs: ca });
+        st.paragraph.push(ParagraphStyleDef { id, name: name.clone(), paragraph: pa, character: ca });
         id
     } else {
         let id = st.next_char_id().ok_or_else(|| exhausted_id(false))?;
@@ -587,13 +587,13 @@ fn set_options(s: &mut Session, p: &Value, paragraph: bool) -> Result<Value> {
     };
     if paragraph {
         let d = st.para_style_mut(id).ok_or_else(|| bad(cmd, "no such style"))?;
-        merge(&mut d.char_attrs, ca);
+        merge(&mut d.character, ca);
         if replace {
-            d.para_attrs.clear();
+            d.paragraph.clear();
         }
-        d.para_attrs.extend(pa);
+        d.paragraph.extend(pa);
         for k in &clear {
-            d.para_attrs.remove(k);
+            d.paragraph.remove(k);
         }
         if let Some(n) = name.filter(|_| id != 0) {
             d.name = n;
@@ -659,8 +659,8 @@ fn redefine(s: &mut Session, p: &Value, paragraph: bool) -> Result<Value> {
         let base_para = st.resolve_para(Some(id));
         let p_over = ts::diff_attrs(&para, &base_para);
         let d = st.para_style_mut(id).ok_or_else(|| bad(cmd, "no such style"))?;
-        d.char_attrs.extend(c_over);
-        d.para_attrs.extend(p_over);
+        d.character.extend(c_over);
+        d.paragraph.extend(p_over);
     } else {
         let over = st.char_overrides(&CharStyle { style_sheet: Some(id), ..run }, para.style_sheet, FAMILY);
         let d = st.char_style_mut(id).ok_or_else(|| bad(cmd, "no such style"))?;

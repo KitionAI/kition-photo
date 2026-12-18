@@ -27,7 +27,7 @@ export function structure(state) {
     ...['name', 'kind', 'opacity', 'blend', 'hidden', 'clipped', 'fillOpacity', 'hasMask'].map((key) => [key, item[key]]),
     ...(item.children ? [['children', item.children.map(layer)]] : []),
   ])
-  return { width: state.width, height: state.height, mode: state.mode, depth: state.depth, layers: state.layers.map(layer) }
+  return { width: state.width, height: state.height, mode: state.mode, bitDepth: state.bitDepth, layers: state.layers.map(layer) }
 }
 
 // `tolerance.opacity` (as in `same`) bounds numeric `opacity` fields: a document named .psd keeps

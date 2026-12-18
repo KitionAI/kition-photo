@@ -862,7 +862,7 @@ mod tests {
 
     fn session(depth: u32) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 40, "height": 30, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 40, "height": 30, "bitDepth": depth})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s
     }
@@ -1021,7 +1021,7 @@ mod tests {
             for loc in ["center", "inside", "outside"] {
                 for (param, w) in [(json!(1), 1), (json!(2), 2), (json!(3), 3), (json!(4), 4), (json!(5), 5), (json!(0.5), 1), (json!(2.5), 3)] {
                     let mut s = Session::new();
-                    s.execute("file.new", json!({"width": 50, "height": 50, "depth": depth})).unwrap();
+                    s.execute("file.new", json!({"width": 50, "height": 50, "bitDepth": depth})).unwrap();
                     s.execute("layer.new.layer", json!({})).unwrap();
                     s.execute("select.rect", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
                     s.execute("edit.stroke", json!({"width": param, "color": {"rgb": "#ff0000"}, "location": loc})).unwrap();
@@ -1136,7 +1136,7 @@ mod tests {
     /// Strokes `mask` as the selection of a `w` × `h` layer and returns its alpha per pixel.
     fn stroke_alpha(mask: &[f32], w: usize, h: usize, depth: u32, params: Value) -> Vec<f32> {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": w, "height": h, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.edit("select", |doc, _| {
             doc.selection = Some(sel::mask_to_surface(mask, doc.bounds()));
@@ -1188,7 +1188,7 @@ mod tests {
         let mask = grid_selection(&rows, true);
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": w, "height": h, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth})).unwrap();
             s.execute("layer.new.layer", json!({})).unwrap();
             s.edit("select", |doc, _| {
                 doc.selection = Some(sel::mask_to_surface(&mask, doc.bounds()));

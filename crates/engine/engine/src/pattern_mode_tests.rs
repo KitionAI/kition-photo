@@ -10,7 +10,7 @@ use serde_json::json;
 
 /// Defines a blue-and-yellow RGB pattern from a scratch document and returns its id.
 fn colour_pattern(s: &mut Session) -> String {
-    s.execute("file.new", json!({"width": 8, "height": 8, "mode": "rgb", "depth": 8, "background": "white"})).unwrap();
+    s.execute("file.new", json!({"width": 8, "height": 8, "mode": "rgb", "bitDepth": 8, "background": "white"})).unwrap();
     s.execute("select.rect", json!({"x": 0, "y": 0, "width": 4, "height": 8})).unwrap();
     s.execute("edit.fill", json!({"contents": "color", "color": {"rgb": "#2040e0"}})).unwrap();
     s.execute("select.inverse", json!({})).unwrap();
@@ -38,7 +38,7 @@ const XS: [i32; 4] = [1, 5, 9, 14];
 
 /// The composite where `pat` is painted with Edit › Fill on a pixel layer of a new document.
 fn painted(s: &mut Session, mode: &str, depth: u32, pat: &str) -> Vec<[f32; 4]> {
-    s.execute("file.new", json!({"width": 32, "height": 16, "mode": mode, "depth": depth, "background": "white"})).unwrap();
+    s.execute("file.new", json!({"width": 32, "height": 16, "mode": mode, "bitDepth": depth, "background": "white"})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.execute("edit.fill", json!({"contents": "pattern", "pattern": pat})).unwrap();
     XS.iter().map(|x| pixel(s, *x, 3)).collect()
@@ -55,7 +55,7 @@ fn pattern_fills_paint_like_edit_fill_in_every_mode() {
             let mut s = Session::new();
             let pat = colour_pattern(&mut s);
             let want = painted(&mut s, mode, depth, &pat);
-            s.execute("file.new", json!({"width": 32, "height": 16, "mode": mode, "depth": depth, "background": "white"})).unwrap();
+            s.execute("file.new", json!({"width": 32, "height": 16, "mode": mode, "bitDepth": depth, "background": "white"})).unwrap();
             s.execute("layer.newFillLayer.pattern", json!({"pattern": pat})).unwrap();
             assert_eq!(pattern_mode(&s), ColorMode::Rgb, "{mode}/{depth}: the pattern keeps its own colours");
             for (x, w) in XS.iter().zip(&want) {
@@ -76,7 +76,7 @@ fn a_grayscale_round_trip_keeps_the_pattern_colours() {
     for depth in [8, 16] {
         let mut s = Session::new();
         let pat = colour_pattern(&mut s);
-        s.execute("file.new", json!({"width": 32, "height": 16, "mode": "rgb", "depth": depth, "background": "white"})).unwrap();
+        s.execute("file.new", json!({"width": 32, "height": 16, "mode": "rgb", "bitDepth": depth, "background": "white"})).unwrap();
         s.execute("layer.newFillLayer.pattern", json!({"pattern": pat})).unwrap();
         let rgb: Vec<[f32; 4]> = XS.iter().map(|x| pixel(&mut s, *x, 3)).collect();
         assert!(rgb[0][2] > 0.8 && rgb[0][0] < 0.2, "blue in RGB: {:?}", rgb[0]);

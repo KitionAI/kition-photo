@@ -14,7 +14,7 @@ fn main() {
     let side: u32 = std::env::args().nth(1).and_then(|v| v.parse().ok()).unwrap_or(6016);
     let depth: u64 = std::env::args().nth(2).and_then(|v| v.parse().ok()).unwrap_or(8);
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": side, "height": side, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": side, "height": side, "bitDepth": depth})).unwrap();
     // Texture a 2048² area in the middle (the rest stays white) with a gradient, noise and blemishes.
     let area = Rect::new(2000, 2000, 4048, 4048).intersect(&Rect::new(0, 0, side as i32, side as i32));
     s.edit("texture", |doc, active| {

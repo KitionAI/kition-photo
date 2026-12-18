@@ -10,7 +10,7 @@ const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 
 fn session(mode: &str, depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 64, "height": 32, "mode": mode, "depth": depth, "background": "white"})).unwrap();
+    s.execute("file.new", json!({"width": 64, "height": 32, "mode": mode, "bitDepth": depth, "background": "white"})).unwrap();
     s.tools.foreground = BLUE;
     s.tools.background = GREEN;
     s

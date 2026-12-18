@@ -13,7 +13,7 @@ fn main() {
     let h = args.next().filter(|v| *v > 0).unwrap_or(4000);
     let depth = args.next().filter(|v| *v > 0).unwrap_or(8);
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": w, "height": h, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.edit("texture", |doc, active| {
         let surf = doc.layer_mut(active.unwrap()).unwrap().surface_mut().unwrap();

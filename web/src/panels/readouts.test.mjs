@@ -104,7 +104,7 @@ const info = {
         fauxBold: true,
         fauxItalic: false,
         kerning: 'optical',
-        kern: 0,
+        manualKerning: 0,
         caps: 'smallCaps',
       },
     },

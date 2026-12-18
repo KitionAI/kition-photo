@@ -33,7 +33,7 @@ fn paint(s: &mut Session, f: impl Fn(i32, i32) -> [f32; 4]) {
 /// with a vector mask and an object layer, plus a guide, a saved path and a slice.
 fn mixed(depth: u64, mode: &str) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": W, "height": H, "depth": depth, "mode": mode})).unwrap();
+    s.execute("file.new", json!({"width": W, "height": H, "bitDepth": depth, "mode": mode})).unwrap();
     paint(&mut s, |x, y| [x as f32 / W as f32, y as f32 / H as f32, 0.3, 1.0]);
     s.execute("text.add", json!({"x": 4, "y": 16, "text": "Fj", "fontSize": 14, "color": {"rgb": "#102080"}})).unwrap();
     s.execute("shape.add", json!({"kind": "rectangle", "frame": {"x": 40, "y": 4, "width": 18, "height": 9}, "fill": {"rgb": "#ff8800"}})).unwrap();

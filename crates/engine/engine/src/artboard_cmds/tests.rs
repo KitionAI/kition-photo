@@ -3,7 +3,7 @@ use kition_photo_geom::Rect;
 
 fn session(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 100, "height": 80, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 100, "height": 80, "bitDepth": depth})).unwrap();
     s
 }
 

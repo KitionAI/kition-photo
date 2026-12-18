@@ -2,7 +2,7 @@ use super::*;
 
 fn session(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 300, "height": 120, "depth": depth, "background": "white"})).unwrap();
+    s.execute("file.new", json!({"width": 300, "height": 120, "bitDepth": depth, "background": "white"})).unwrap();
     s
 }
 

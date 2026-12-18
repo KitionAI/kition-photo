@@ -176,7 +176,7 @@ mod tests {
     /// A visible wall on the Background with an empty, active layer above it.
     fn bucket_layers(depth: u32) -> (Session, kition_photo_doc::LayerId) {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 20, "height": 10, "depth": depth, "background": "white"})).unwrap();
+        s.execute("file.new", json!({"width": 20, "height": 10, "bitDepth": depth, "background": "white"})).unwrap();
         let bottom = s.active().unwrap().active_layer.unwrap();
         s.edit("wall", |doc, _| {
             doc.layer_mut(bottom).unwrap().surface_mut().unwrap().fill_rect(Rect::new(10, 0, 11, 10), &[0.0, 0.0, 0.0, 1.0]);

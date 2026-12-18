@@ -488,7 +488,7 @@ mod tests {
 
     fn session(depth: u32) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 120, "height": 80, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 120, "height": 80, "bitDepth": depth})).unwrap();
         s.execute("layer.new.layer", json!({"name": "grid"})).unwrap();
         s.edit("grid", |doc, active| {
             let surf = doc.layer_mut(active.unwrap()).unwrap().surface_mut().unwrap();

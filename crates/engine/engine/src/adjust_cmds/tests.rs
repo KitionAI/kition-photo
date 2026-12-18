@@ -5,7 +5,7 @@ const MODES: [&str; 4] = ["rgb", "gray", "cmyk", "lab"];
 
 fn session(depth: u64, mode: &str) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 48, "height": 32, "depth": depth, "mode": mode})).unwrap();
+    s.execute("file.new", json!({"width": 48, "height": 32, "bitDepth": depth, "mode": mode})).unwrap();
     paint(&mut s, |x, y| [0.1 + x as f32 / 60.0, 0.2 + y as f32 / 50.0, 0.6 - x as f32 / 120.0, 1.0]);
     s
 }

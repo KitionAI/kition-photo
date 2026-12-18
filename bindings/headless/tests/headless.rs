@@ -254,13 +254,13 @@ fn a_refused_batch_leaves_the_image_as_it_was() {
         let loaded = b.model("model.batch", json!({ "documentId": id, "ops": [], "load": [{ "target": "root", "fields": [name] }] })).unwrap();
         loaded["loaded"][0]["fields"][name].clone()
     };
-    let (depth, state_field) = (field(&mut b, &created.id, "depth"), field(&mut b, &created.id, "docState"));
+    let (depth, state_field) = (field(&mut b, &created.id, "bitDepth"), field(&mut b, &created.id, "docState"));
     let state = b.describe(&created.id).unwrap().state;
 
-    for (name, value) in [("depth", json!("khp check")), ("docState", json!("khp check"))] {
+    for (name, value) in [("bitDepth", json!("khp check")), ("docState", json!("khp check"))] {
         let refused = batch(&mut b, &created.id, json!([{ "op": "set", "target": "root", "field": name, "value": value }])).unwrap_err();
         assert!(!refused.message.is_empty(), "{name}: {refused:?}");
-        assert_eq!(field(&mut b, &created.id, "depth"), depth, "after the refused {name}");
+        assert_eq!(field(&mut b, &created.id, "bitDepth"), depth, "after the refused {name}");
         assert_eq!(field(&mut b, &created.id, "docState"), state_field, "after the refused {name}");
         assert_eq!(b.describe(&created.id).unwrap().state, state, "after the refused {name}");
     }
@@ -271,7 +271,7 @@ fn a_refused_batch_leaves_the_image_as_it_was() {
     b.save(&created.id, None, None).unwrap();
     b.close(&created.id, false).unwrap();
     let reopened = b.open(OpenRequest { file: &folder.file("art.kphoto").unwrap(), read_only: false, create: None }).unwrap();
-    assert_eq!((field(&mut b, &reopened.id, "depth"), field(&mut b, &reopened.id, "dpi").as_f64()), (depth, Some(144.0)));
+    assert_eq!((field(&mut b, &reopened.id, "bitDepth"), field(&mut b, &reopened.id, "dpi").as_f64()), (depth, Some(144.0)));
     assert_eq!(field(&mut b, &reopened.id, "docState"), state_field);
     let _ = std::fs::remove_dir_all(root);
 }
@@ -286,18 +286,21 @@ fn the_object_model_lists_the_values_a_field_takes() {
     let created = create(&mut b, &folder, "art.psd");
     let described = b.model("model.describe", json!({ "documentId": created.id })).unwrap();
     let field = |ty: &str, name: &str| described["types"][ty]["fields"][name].clone();
-    assert_eq!(field("Image", "depth"), json!({ "kind": "enum", "values": ["u8", "u16", "f32"] }));
+    assert_eq!(field("Image", "bitDepth"), json!({ "kind": "integer", "minimum": 8, "maximum": 32, "multipleOf": 8 }));
     assert_eq!(field("Image", "mode")["values"], json!(["bitmap", "grayscale", "indexed", "rgb", "cmyk", "lab", "multichannel", "duotone"]));
     let blends = field("Layer", "blend")["values"].clone();
     assert!(["passThrough", "normal", "multiply", "luminosity"].iter().all(|mode| blends.as_array().unwrap().contains(&json!(mode))), "{blends}");
 
     let refused = b
-        .model("model.batch", json!({ "documentId": created.id, "ops": [{ "op": "set", "target": "root", "field": "depth", "value": "khp check" }] }))
+        .model(
+            "model.batch",
+            json!({ "documentId": created.id, "ops": [{ "op": "set", "target": "root", "field": "bitDepth", "value": "khp check" }] }),
+        )
         .unwrap_err();
     assert_eq!(refused.code, ErrorReason::InvalidParams.code(), "{refused:?}");
     let refusal = refused.data.clone().unwrap_or_default()["model"].clone();
     assert_eq!((refusal["code"].as_str(), refusal["index"].as_u64()), (Some("invalid-value"), Some(0)), "{refused:?}");
-    assert!(refusal["message"].as_str().unwrap_or_default().contains("`depth` of `Image`"), "{refused:?}");
+    assert!(refusal["message"].as_str().unwrap_or_default().contains("`bitDepth` of `Image`"), "{refused:?}");
     // A value the field lists is taken.
     let loaded =
         b.model("model.batch", json!({ "documentId": created.id, "ops": [], "load": [{ "target": "root", "fields": ["layers"] }] })).unwrap();

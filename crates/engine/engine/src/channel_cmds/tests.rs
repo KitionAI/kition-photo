@@ -3,7 +3,7 @@ use kition_photo_color::SampleType;
 
 fn session_depth(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 40, "height": 20, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 40, "height": 20, "bitDepth": depth})).unwrap();
     s
 }
 
@@ -484,7 +484,7 @@ fn duplicate_to_other_document() {
     let mut s = session();
     rect(&mut s, 0, 0, 5, 5, "replace");
     s.execute("select.saveSelection", json!({"name": "S"})).unwrap();
-    s.execute("file.new", json!({"width": 40, "height": 20, "depth": 16})).unwrap();
+    s.execute("file.new", json!({"width": 40, "height": 20, "bitDepth": 16})).unwrap();
     s.set_active(0);
     s.execute("channel.duplicate", json!({"channel": "S", "document": 1, "name": "S2"})).unwrap();
     let d1 = &s.documents()[1].doc;

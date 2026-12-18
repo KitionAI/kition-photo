@@ -9,7 +9,7 @@ fn tmp(name: &str) -> String {
 
 fn session(w: u32, h: u32, depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": w, "height": h, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth})).unwrap();
     s
 }
 

@@ -327,7 +327,7 @@ fn define_brush_from_selection() {
 fn works_on_cmyk_and_16_bit() {
     for (mode, depth) in [("cmyk", 8), ("rgb", 16), ("grayscale", 32)] {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 60, "height": 30, "mode": mode, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 60, "height": 30, "mode": mode, "bitDepth": depth})).unwrap();
         s.execute("paint.stroke", json!({"points": [[5, 15], [55, 15]], "preset": "Chalk", "color": {"rgb": "#000000"}})).unwrap();
         s.execute("paint.pencil", json!({"points": [[5, 5], [55, 5]], "size": 2, "color": {"rgb": "#000000"}})).unwrap();
         assert!(rgba(&s, 30, 5)[0] < 0.2, "{mode}/{depth}: {:?}", rgba(&s, 30, 5));
@@ -419,7 +419,7 @@ fn stroke_coordinate_validation_keeps_the_existing_bounds() {
 fn live_brush_and_pencil_reject_invalid_batches_without_changing_the_preview() {
     for depth in [8, 16, 32] {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 32, "height": 32, "depth": depth, "background": "transparent"})).unwrap();
+        s.execute("file.new", json!({"width": 32, "height": 32, "bitDepth": depth, "background": "transparent"})).unwrap();
         let st = s.active().unwrap();
         let (doc, revision, history) = (st.doc.clone(), st.revision, st.history.past_len());
         let id = st.active_layer.unwrap();
@@ -541,7 +541,7 @@ fn live_stroke_equals_the_commit_at_every_zoom_with_smoothing() {
         for zoom in [0.25, 1.0, 4.0, 16.0] {
             for (amount, pulled) in [(0.1, false), (0.5, false), (0.3, true)] {
                 let mut s = Session::new();
-                s.execute("file.new", json!({"width": 200, "height": 120, "depth": depth, "background": "white"})).unwrap();
+                s.execute("file.new", json!({"width": 200, "height": 120, "bitDepth": depth, "background": "white"})).unwrap();
                 s.execute("edit.fill", json!({"color": {"rgb": "#1a2550"}})).unwrap();
                 s.execute("paint.stroke", json!({"points": [[20, 20], [180, 100]], "size": 8, "hardness": 1.0, "color": {"rgb": "#ffffff"}}))
                     .unwrap();

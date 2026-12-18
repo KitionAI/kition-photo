@@ -3,7 +3,7 @@ use super::*;
 /// 80×60 document, a new layer with a patterned 50×30 block at (10, 10).
 fn session(depth: u64) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 80, "height": 60, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 80, "height": 60, "bitDepth": depth})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.edit("paint", |doc, active| {
         let l = doc.layer_mut(active.unwrap()).unwrap();
@@ -264,7 +264,7 @@ fn enabled_states() {
 #[test]
 fn background_layer_is_floated_by_geometric_warps() {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 40, "height": 30, "depth": 8})).unwrap();
+    s.execute("file.new", json!({"width": 40, "height": 30, "bitDepth": 8})).unwrap();
     s.execute(PIN_WARP, json!({"pins": [{"src": [20, 15], "dst": [25, 15]}], "mode": "rigid"})).unwrap();
     let st = s.active().unwrap();
     let l = st.doc.layer(st.active_layer.unwrap()).unwrap();

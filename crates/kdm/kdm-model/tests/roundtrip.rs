@@ -103,11 +103,17 @@ fn enum_fields_list_the_engine_values() {
     let schema = PhotoModel::schema();
     for (ty, field, engine) in [
         ("Image", "mode", names(modes.iter().map(|m| kition_photo_doc::stored::to_value(m).unwrap()).collect())),
-        ("Image", "depth", names(SampleType::ALL.iter().map(|d| kition_photo_doc::stored::to_value(d).unwrap()).collect())),
         ("Layer", "blend", names(blends.iter().map(|b| kition_photo_doc::stored::to_value(b).unwrap()).collect())),
     ] {
         let def = schema.field(ty, field).unwrap();
         assert_eq!(def.kind, FieldKind::Enum, "{ty}.{field}");
         assert_eq!(def.values, engine, "{ty}.{field}");
     }
+    // The bit depth is the integer 8, 16 or 32: the schema's limits hold each the engine stores.
+    let def = schema.field("Image", "bitDepth").unwrap();
+    assert_eq!(def.kind, FieldKind::Integer, "Image.bitDepth");
+    let stored: Vec<u64> = SampleType::ALL.iter().map(|d| kition_photo_doc::stored::to_value(d).unwrap().as_u64().unwrap()).collect();
+    assert_eq!(stored, [8, 16, 32]);
+    let limit = |n: &Option<serde_json::Number>| n.as_ref().and_then(serde_json::Number::as_u64);
+    assert_eq!((limit(&def.minimum), limit(&def.maximum), limit(&def.multiple_of)), (Some(8), Some(32), Some(8)), "Image.bitDepth");
 }

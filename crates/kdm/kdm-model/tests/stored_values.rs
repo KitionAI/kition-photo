@@ -234,7 +234,7 @@ fn common_members(name: &str, number: u64, kind: &str) -> serde_json::Map<String
         "number": number,
         "kind": kind,
         "hidden": false,
-        "locks": {"opacity": false, "pixels": false, "position": false, "artboard": false, "all": false},
+        "locks": {"transparentPixels": false, "pixels": false, "position": false, "artboard": false, "all": false},
         "blend": "normal",
         "opacity": 1.0,
         "fillOpacity": 1.0,
@@ -365,7 +365,7 @@ fn a_pixel_layer_a_type_layer_an_object_layer_and_an_adjustment_layer_are_stored
                         "fauxBold": false,
                         "fauxItalic": false,
                         "kerning": "metrics",
-                        "kern": 0.0,
+                        "manualKerning": 0.0,
                         "caps": "normal",
                         "ligatures": true,
                         "discretionaryLigatures": false,
@@ -424,8 +424,8 @@ fn automatic_over_a_style() -> Document {
     doc.text_styles.paragraph.push(ParagraphStyleDef {
         id: 1,
         name: "Loose".into(),
-        para_attrs: Default::default(),
-        char_attrs: set(json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}})),
+        paragraph: Default::default(),
+        character: set(json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}})),
     });
     let text = doc.layers.iter_mut().find_map(|layer| match &mut layer.content {
         LayerContent::Text(text) => Some(text),
@@ -454,7 +454,7 @@ fn a_member_made_automatic_over_its_style_round_trips_through_the_replica_and_th
     assert_eq!(second_run_overrides(&doc), json!({"leading": {"kind": "auto"}}).as_object().unwrap().clone());
     let content = content_of(&doc);
     let styles = &content["objects"]["image"]["docState"]["textStyles"];
-    assert_eq!(styles["paragraph"][0]["charAttrs"], json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}}), "{styles}");
+    assert_eq!(styles["paragraph"][0]["character"], json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}}), "{styles}");
 
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
@@ -471,6 +471,77 @@ fn a_member_made_automatic_over_its_style_round_trips_through_the_replica_and_th
     let file = kdm_model::kphoto::open_document(&kdm_model::kphoto::save(&doc, None).unwrap()).unwrap();
     assert_eq!(file.text_styles, doc.text_styles);
     assert_eq!(second_run_overrides(&file), second_run_overrides(&doc), "the file keeps the automatic leading too");
+}
+
+/// The members named by the shared vocabulary: the image's bit depth and a pixel format's are the
+/// integer `bitDepth` (8, 16 or 32), a pixel format's alpha channel is `alphaChannel`, Lock
+/// Transparent Pixels is `locks.transparentPixels`, manual kerning is `manualKerning`, and a
+/// paragraph style's members are `paragraph` and `character`. Each is read back the same, through
+/// the replica and the file; the old names (`depth`, `sample`, `alpha`, `locks.opacity`, `kern`,
+/// `paraAttrs`, `charAttrs`) are not stored, and a pixel format or locks in the old form are refused.
+#[test]
+fn members_named_by_the_vocabulary_are_stored_by_those_names_and_read_back() {
+    use kition_photo_doc::text_styles::ParagraphStyleDef;
+    for depth in SampleType::ALL {
+        let mut doc = common::rich_doc(ColorMode::Rgb, depth);
+        let set = |value: Value| value.as_object().unwrap().clone();
+        doc.text_styles.paragraph.push(ParagraphStyleDef {
+            id: 1,
+            name: "Centered".into(),
+            paragraph: set(json!({"align": "center"})),
+            character: set(json!({"fontSize": 14})),
+        });
+        doc.layers[0].locks.transparency = true;
+        let mut surface = Surface::new(doc.pixel_format());
+        surface.fill_rect(kition_photo_geom::Rect::new(0, 0, 4, 4), &[1.0, 0.0, 0.0, 1.0]);
+        doc.patterns.push(Pattern::new("Red", surface, 4, 4));
+
+        let content = content_of(&doc);
+        let image = &content["objects"]["image"];
+        assert_eq!(image["bitDepth"], json!(depth.bits()), "{depth:?}");
+        assert!(image.get("depth").is_none(), "{depth:?}");
+        let pattern = content["objects"]
+            .as_object()
+            .unwrap()
+            .values()
+            .find(|object| object["$type"] == "Pattern" && object["name"] == "Red")
+            .expect("the pattern");
+        assert_eq!(pattern["pixels"]["format"], json!({"mode": "rgb", "bitDepth": depth.bits(), "alphaChannel": true}), "{depth:?}");
+        let locked = content["objects"].as_object().unwrap().values().find(|object| object["locks"]["transparentPixels"] == true);
+        assert!(locked.is_some(), "{depth:?}: no layer stores locks.transparentPixels");
+        let styles = &image["docState"]["textStyles"]["paragraph"][0];
+        assert_eq!((&styles["paragraph"], &styles["character"]), (&json!({"align": "center"}), &json!({"fontSize": 14})), "{depth:?}");
+        let text = content.to_string();
+        for old in ["\"sample\"", "\"kern\"", "\"paraAttrs\"", "\"charAttrs\""] {
+            assert!(!text.contains(old), "{depth:?}: the content still holds {old}");
+        }
+        assert!(text.contains("\"manualKerning\":120"), "{depth:?}: the run's manual kerning");
+
+        let replica = replica_of(&doc);
+        let (clean, report) = conforms(&replica);
+        assert!(clean, "{depth:?}: {report}");
+        let file = kdm_model::kphoto::open_document(&kdm_model::kphoto::save(&doc, None).unwrap()).unwrap();
+        assert_eq!(file.depth, depth);
+        assert_eq!(file.layers[0].locks, doc.layers[0].locks);
+        assert_eq!(file.text_styles, doc.text_styles);
+        assert_eq!(file.patterns.iter().find(|pattern| pattern.name == "Red").map(|pattern| pattern.surface.format()), Some(doc.pixel_format()));
+    }
+
+    let format = json!({"mode": "rgb", "bitDepth": 16, "alphaChannel": false});
+    let read: PixelFormat = kition_photo_doc::stored::from_value(format.clone()).unwrap();
+    assert_eq!(read, PixelFormat::new(ColorMode::Rgb, SampleType::U16, false));
+    assert_eq!(kition_photo_doc::stored::to_value(&read).unwrap(), format);
+    for refused in [
+        json!({"mode": "rgb", "sample": "u16", "alpha": false}),
+        json!({"mode": "rgb", "bitDepth": 12, "alphaChannel": false}),
+        json!({"mode": "rgb", "bitDepth": "u16", "alphaChannel": false}),
+    ] {
+        assert!(kition_photo_doc::stored::from_value::<PixelFormat>(refused.clone()).is_err(), "{refused}");
+    }
+    assert!(
+        kition_photo_doc::stored::from_value::<Locks>(json!({"opacity": true, "pixels": false, "position": false, "artboard": false, "all": false}))
+            .is_err()
+    );
 }
 
 // ---------- conformance to the schema (KitModel M31) ----------
@@ -684,10 +755,10 @@ fn every_feature() -> Document {
     doc.text_styles.paragraph.push(ParagraphStyleDef {
         id: 1,
         name: "Loose".into(),
-        para_attrs: set(json!({"align": "center", "spaceAfter": 6})),
-        char_attrs: set(json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}, "postscriptName": {"kind": "auto"}, "fontSize": 12})),
+        paragraph: set(json!({"align": "center", "spaceAfter": 6})),
+        character: set(json!({"leading": {"kind": "auto"}, "language": {"kind": "auto"}, "postscriptName": {"kind": "auto"}, "fontSize": 12})),
     });
-    doc.text_styles.basic.char_attrs = set(json!({"fontFamily": "Inter", "leading": 14, "language": "en"}));
+    doc.text_styles.basic.character = set(json!({"fontFamily": "Inter", "leading": 14, "language": "en"}));
     doc.text_styles.psd_raw = Some(json!({"styleSheets": [{"name": "Normal"}]}));
 
     // A video layer from a file, a white artboard.

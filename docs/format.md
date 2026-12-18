@@ -146,7 +146,7 @@ The kit's own units:
   contrast and colour balance in percent; exposure in stops; a gamma as a factor.
 - **The 8-bit levels**, 0 to 255: Blend If's sliders, an indexed image's colour table and a
   slice's background (`[alpha, red, green, blue]`), the scales those are defined in.
-- **1/1000 em** for tracking and manual kerning (`tracking`, `kern`), as every font metric.
+- **1/1000 em** for tracking and manual kerning (`tracking`, `manualKerning`), as every font metric.
 - **Frames and frames per second** for a video layer and the timeline.
 - **Pixels per inch** for the resolution (`Image.dpi`); screen pixels for a count group's marker
   and label sizes.
@@ -209,9 +209,9 @@ Generated from the kit's `model/schema.json` (`kit.photo`, schema version 1). Th
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
+| `bitDepth` | integer |  | ≥ 8, ≤ 32, Bits per channel: 8, 16 or 32 (32 is floating point). |
 | `channels` | list | `Channel` |  |
 | `comps` | list | `Comp` |  |
-| `depth` | enum | one of `u8`, `u16`, `f32` |  |
 | `docState` | map | entries `xmp`, `exif`, `text`, `psdResourcesKept`, `psdGlobalBlocksKept`, `globalLight`, `workPath`, `clippingPath` and 7 more | The image's other parts, one entry each; a part with no value has no entry. |
 | `dpi` | number |  | ≥ 1, ≤ 30000 |
 | `guides` | map | every entry [`Guide`](#guide) | The guides by their keys. |
@@ -410,7 +410,7 @@ tool id `layer:` + `number`.
 | `frames` | list | `Surface` |  |
 | `hidden` | boolean |  |  |
 | `kind` | enum | one of `raster`, `group`, `adjustment`, `fill`, `text`, `shape`, `smart` |  |
-| `locks` | json | members `opacity`, `pixels`, `position`, `artboard`, `all` | optional, What the layer's own locks keep from change. |
+| `locks` | json | members `transparentPixels`, `pixels`, `position`, `artboard`, `all` | optional, What the layer's own locks keep from change. |
 | `mask` | ref | `Surface` | optional, owns |
 | `name` | string |  |  |
 | `number` | integer |  | optional, read-only |
@@ -478,7 +478,7 @@ Told apart by `kind`:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `opacity` | boolean |  | required | Lock Transparent Pixels: painting keeps each pixel's opacity. |
+| `transparentPixels` | boolean |  | required | Lock Transparent Pixels: painting keeps each pixel's opacity. |
 | `pixels` | boolean |  | required |  |
 | `position` | boolean |  | required |  |
 | `artboard` | boolean |  | required |  |
@@ -832,7 +832,7 @@ Some of a character style's members, as a style sets them over its basis.
 | `fauxBold` | boolean |  |  |  |
 | `fauxItalic` | boolean |  |  |  |
 | `kerning` | one of `metrics`, `optical`, `off` |  |  |  |
-| `kern` | number |  |  | Manual kerning, in 1/1000 em. |
+| `manualKerning` | number |  |  | Manual kerning, in 1/1000 em. |
 | `caps` | one of `normal`, `smallCaps`, `allCaps` |  |  |  |
 | `ligatures` | boolean |  |  |  |
 | `discretionaryLigatures` | boolean |  |  |  |
@@ -877,7 +877,7 @@ A run's character style, whole; `leading` is left out for automatic leading.
 | `fauxBold` | boolean |  | required |  |
 | `fauxItalic` | boolean |  | required |  |
 | `kerning` | one of `metrics`, `optical`, `off` |  | required |  |
-| `kern` | number |  | required | Manual kerning, in 1/1000 em. |
+| `manualKerning` | number |  | required | Manual kerning, in 1/1000 em. |
 | `caps` | one of `normal`, `smallCaps`, `allCaps` |  | required |  |
 | `ligatures` | boolean |  | required |  |
 | `discretionaryLigatures` | boolean |  | required |  |
@@ -1254,8 +1254,8 @@ A paragraph style: its paragraph members and its character members.
 | --- | --- | --- | --- | --- |
 | `id` | integer |  | required |  |
 | `name` | string |  | required |  |
-| `paraAttrs` | [`ParaAttrs`](#paraattrs) |  | required |  |
-| `charAttrs` | [`CharAttrs`](#charattrs) |  | required |  |
+| `paragraph` | [`ParaAttrs`](#paraattrs) |  | required |  |
+| `character` | [`CharAttrs`](#charattrs) |  | required |  |
 
 ### `PixelFormat`
 
@@ -1264,8 +1264,8 @@ The layout of a pixel.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `mode` | [`ColorMode`](#colormode) |  | required |  |
-| `sample` | one of `u8`, `u16`, `f32` |  | required | The sample type: 8 or 16 bits, or 32-bit floating point. |
-| `alpha` | boolean |  | required | Whether an alpha channel follows the colour channels. |
+| `bitDepth` | integer (≥ 8, ≤ 32, multiple of 8) |  | required | Bits per channel: 8, 16 or 32 (32 is floating point). |
+| `alphaChannel` | boolean |  | required | Whether an alpha channel follows the colour channels. |
 
 ### `Point`
 
@@ -1558,13 +1558,13 @@ The `content.json` of a new 2 × 2 image with a white background (File › New),
       "height": 2,
       "dpi": 72,
       "mode": "rgb",
-      "depth": "u8",
+      "bitDepth": 8,
       "layers": [[0, "01a24c00-0000-7000-8000-000000000002"]],
       "docState": {
         "globalLight": { "angle": -120, "altitude": 30 },
         "measurement": { "scale": { "pixelLength": 1, "logicalLength": 1, "units": "pixels" }, "countGroups": [], "activeCountGroup": 0 },
         "slices": { "groupName": "", "list": [] },
-        "textStyles": { "character": [], "paragraph": [], "basic": { "id": 0, "name": "Basic Paragraph", "paraAttrs": {}, "charAttrs": {} } },
+        "textStyles": { "character": [], "paragraph": [], "basic": { "id": 0, "name": "Basic Paragraph", "paragraph": {}, "character": {} } },
         "variables": { "defs": [], "dataSets": [] }
       }
     },
@@ -1578,7 +1578,7 @@ The `content.json` of a new 2 × 2 image with a white background (File › New),
       "opacity": 1,
       "fillOpacity": 1,
       "clipped": false,
-      "locks": { "opacity": true, "pixels": false, "position": true, "artboard": false, "all": false },
+      "locks": { "transparentPixels": true, "pixels": false, "position": true, "artboard": false, "all": false },
       "extra": {
         "label": "none",
         "excludedChannels": 0,
@@ -1597,7 +1597,7 @@ The `content.json` of a new 2 × 2 image with a white background (File › New),
 - `kdm`, `kit`, `docId`, `schemaVersion`: the KDM version, the kit, the document's id (the one
   `meta.json` names) and its minimum schema version.
 - `objects`: every object by its id; `image` is the root.
-- The image: its size in pixels, its resolution in pixels per inch, its mode and sample depth;
+- The image: its size in pixels, its resolution in pixels per inch, its mode and bit depth;
   `layers` is the layer tree, each node its parent's place (0 for the top level) and the layer's
   object id, bottom to top; `docState` holds the parts every image has (the global light, the
   measurement scale, the empty slices, the basic paragraph style and no variables).

@@ -371,7 +371,7 @@ fn monitor_profile_bad_params_fail_gracefully() {
 #[test]
 fn proof_colors_still_apply_on_top() {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 8, "height": 8, "mode": "rgb", "depth": 8})).unwrap();
+    s.execute("file.new", json!({"width": 8, "height": 8, "mode": "rgb", "bitDepth": 8})).unwrap();
     s.execute("edit.assignProfile", json!({"profile": "displayP3"})).unwrap();
     let d = s.active().unwrap().doc.clone();
     let plain = s.color.canvas_lut(&d, 9).unwrap().unwrap();

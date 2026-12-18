@@ -652,7 +652,7 @@ mod tests {
             let mut s = Session::new();
             assert!(!s.is_enabled("file.newFromClipboard") && !s.is_enabled("edit.paste"), "nothing copied yet");
             assert!(s.execute("file.newFromClipboard", json!({})).is_err());
-            s.execute("file.new", json!({"width": 100, "height": 100, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 100, "height": 100, "bitDepth": depth})).unwrap();
             s.execute("edit.fill", json!({"color": {"rgb": "#ff0000"}})).unwrap();
             s.execute("select.rect", json!({"x": 10, "y": 20, "width": 30, "height": 15})).unwrap();
             s.execute("edit.copy", json!({})).unwrap();
@@ -729,7 +729,7 @@ mod tests {
     /// (5,5)-(15,15)) and an active layer `m` above it with a hide-all mask.
     fn mask_target_session(depth: u32) -> (Session, LayerId, LayerId) {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": 40, "height": 40, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 40, "height": 40, "bitDepth": depth})).unwrap();
         let src = LayerId(s.execute("layer.new.layer", json!({"name": "src"})).unwrap()["layer"].as_u64().unwrap());
         s.execute("select.rect", json!({"x": 5, "y": 5, "width": 10, "height": 10})).unwrap();
         s.execute("edit.fill", json!({"color": {"rgb": "#3366cc"}})).unwrap();
@@ -894,7 +894,7 @@ mod tests {
             let mut s = Session::new();
             s.execute(
                 "file.new",
-                json!({"width": 40, "height": 30, "depth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#336699"}}),
+                json!({"width": 40, "height": 30, "bitDepth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#336699"}}),
             )
             .unwrap();
             s.edit("partial selection", |doc, _| {

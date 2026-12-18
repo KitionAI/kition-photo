@@ -752,7 +752,7 @@ mod tests {
     fn minimum_maximum_preserve_roundness() {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
-            s.execute("file.new", json!({"width": 48, "height": 32, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 48, "height": 32, "bitDepth": depth})).unwrap();
             s.execute("layer.new.layer", json!({})).unwrap();
             // A white dot on black.
             s.edit("dot", |doc, active| {

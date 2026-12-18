@@ -255,6 +255,16 @@ fn print_image(doc: &Document, p: &Value, cmd: &str) -> Result<(PrintImage, Valu
     Ok((PrintImage { width: d.size.width, height: d.size.height, channels: k, data, icc }, info))
 }
 
+/// Points in a millimetre: a paper size is given and read in millimetres, and laid out in points.
+const POINTS_PER_MM: f64 = 72.0 / 25.4;
+
+/// A paper size in points, read as `{width, height}` in millimetres (to 0.01 mm).
+fn paper_mm((width, height): (f64, f64)) -> Value {
+    let mm = |pt: f64| (pt / POINTS_PER_MM * 100.0).round() / 100.0;
+    json!({"width": mm(width), "height": mm(height)})
+}
+
+/// The paper's width and height in points: a named size, or `{width, height}` in millimetres.
 fn paper(p: &Value, cmd: &str) -> Result<(f64, f64)> {
     let (w, h) = match p.get("paper") {
         None => (612.0, 792.0),
@@ -263,8 +273,12 @@ fn paper(p: &Value, cmd: &str) -> Result<(f64, f64)> {
             .find(|(n, _, _)| n.eq_ignore_ascii_case(name))
             .map(|(_, w, h)| (*w, *h))
             .ok_or_else(|| bad(cmd, format!("unknown paper `{name}` ({})", PAPERS.map(|p| p.0).join("|"))))?,
-        Some(Value::Array(a)) if a.len() == 2 => (a[0].as_f64().unwrap_or(0.0), a[1].as_f64().unwrap_or(0.0)),
-        _ => return Err(bad(cmd, "paper is a name or [width, height] in points")),
+        Some(Value::Object(size)) if size.len() == 2 => match (size.get("width").and_then(Value::as_f64), size.get("height").and_then(Value::as_f64))
+        {
+            (Some(w), Some(h)) if w.is_finite() && h.is_finite() => (w * POINTS_PER_MM, h * POINTS_PER_MM),
+            _ => return Err(bad(cmd, "paper is a name or {width, height} in millimetres")),
+        },
+        _ => return Err(bad(cmd, "paper is a name or {width, height} in millimetres")),
     };
     if !(w > 36.0 && h > 36.0) {
         return Err(bad(cmd, "paper is too small"));
@@ -370,7 +384,7 @@ fn do_print(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
     s.file_menu.last_print = Some(remembered);
     crate::automate_cmds::fire_event(s, "print");
     Ok(
-        json!({"pdf": pdf_path, "bytes": pdf.len(), "paper": [pw, ph], "area": {"x": x, "y": y, "width": w, "height": h}, "scale": scale, "copies": copies, "command": if send { json!(argv) } else { Value::Null }, "sent": sent, "spooler": spool, "color": color}),
+        json!({"pdf": pdf_path, "bytes": pdf.len(), "paper": paper_mm((pw, ph)), "area": {"x": x, "y": y, "width": w, "height": h}, "scale": scale, "copies": copies, "command": if send { json!(argv) } else { Value::Null }, "sent": sent, "spooler": spool, "color": color}),
     )
 }
 
@@ -564,7 +578,7 @@ pub fn specs() -> Vec<CommandSpec> {
             CommandSpec { id: $id, label: $label, menu: $menu, shortcut: $sc, params: $params, enabled: $enabled, journal: true, run: $run }
         };
     }
-    const PRINT_PARAMS: &str = r##"{"printer":name? (default printer),"copies":1..999=1,"paper":"letter|legal|tabloid|a3|a4|a5|4x6|5x7"|[w,h] pt="letter","orientation":"portrait|landscape"="portrait","center":bool=true,"top":in?,"left":in?,"scale":ratio=1 (1 = 100%),"scaleToFit":bool=false,"colorHandling":"printerManages|kitionPhotoManages|noColorManagement"="printerManages","printerProfile":profile? (kitionPhotoManages),"intent":"perceptual|relative|saturation|absolute"="relative","bpc":bool=true,"cornerCropMarks":bool,"centerCropMarks":bool,"registrationMarks":bool,"description":bool,"labels":bool,"output":pdf path? (print to PDF; then "send" defaults to false),"send":bool?,"dryRun":bool=false (render the PDF, report the lp command, don't spool)} → {pdf, area, command, sent}"##;
+    const PRINT_PARAMS: &str = r##"{"printer":name? (default printer),"copies":1..999=1,"paper":"letter|legal|tabloid|a3|a4|a5|4x6|5x7"|{"width":mm,"height":mm}="letter","orientation":"portrait|landscape"="portrait","center":bool=true,"top":in?,"left":in?,"scale":ratio=1 (1 = 100%),"scaleToFit":bool=false,"colorHandling":"printerManages|kitionPhotoManages|noColorManagement"="printerManages","printerProfile":profile? (kitionPhotoManages),"intent":"perceptual|relative|saturation|absolute"="relative","bpc":bool=true,"cornerCropMarks":bool,"centerCropMarks":bool,"registrationMarks":bool,"description":bool,"labels":bool,"output":pdf path? (print to PDF; then "send" defaults to false),"send":bool?,"dryRun":bool=false (render the PDF, report the lp command, don't spool)} → {pdf, area, command, sent}"##;
     vec![
         spec!("file.print", "Print…", &["File"], Some("Cmd+P"), PRINT_PARAMS, native_doc, print),
         spec!(

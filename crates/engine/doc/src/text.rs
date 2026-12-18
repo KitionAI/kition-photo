@@ -77,7 +77,9 @@ pub struct CharStyle {
     /// Automatic (pair) kerning mode.
     pub kerning: Kerning,
     /// Manual kerning in 1/1000 em between this character and the next one (PSD files store it
-    /// per character run as `Kerning`). Added to the automatic kerning of the pair.
+    /// per character run as `Kerning`). Added to the automatic kerning of the pair. Stored and read
+    /// as `manualKerning`.
+    #[serde(rename = "manualKerning")]
     pub kern: f32,
     pub caps: Caps,
     /// Standard ligatures (`liga`/`clig`).

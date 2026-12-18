@@ -185,7 +185,7 @@ mod tests {
         let mut s = Session::new();
         s.execute(
             "file.new",
-            json!({"width": 64, "height": 64, "depth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#ff0000"}}),
+            json!({"width": 64, "height": 64, "bitDepth": depth, "background": "backgroundColor", "backgroundColor": {"rgb": "#ff0000"}}),
         )
         .unwrap();
         let bg = s.active().unwrap().doc.layers[0].id;

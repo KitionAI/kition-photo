@@ -48,7 +48,7 @@ const GREY: &str = r#"(local $i i32)
 
 fn doc(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 40, "height": 28, "depth": depth})).unwrap();
+    s.execute("file.new", json!({"width": 40, "height": 28, "bitDepth": depth})).unwrap();
     s.execute("layer.new.layer", json!({})).unwrap();
     s.edit("pattern", |doc, active| {
         let surf = doc.layer_mut(active.unwrap()).unwrap().surface_mut().unwrap();

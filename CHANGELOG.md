@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Stored members, command parameters and readouts use the shared vocabulary's names: the image's
+  and a pixel format's bit depth is `bitDepth`, the integer 8, 16 or 32 (`file.new`,
+  `file.presets.save`, `file.automate.contactSheetII`, `file.automate.mergeToHdrPro` and
+  `file.inspect` too); a pixel format's alpha channel is `alphaChannel`; Lock Transparent Pixels is
+  `locks.transparentPixels` (and `layer.lockLayers`); manual kerning is `manualKerning`; a
+  paragraph style's members are `paragraph` and `character`.
+- `arrange.align` takes `horizontal` (left, center, right) and `vertical` (top, center, bottom),
+  one or both, in one step.
+- `select.colorRange`'s `fuzziness` for a tone range is a ratio of the tonal scale, 0 to 1.
+- `file.print`'s paper size is millimetres: a name or `{width, height}`, read back the same way.
+
 ## 0.2.5
 
 - Changes since 0.2.4.

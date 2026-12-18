@@ -52,7 +52,7 @@ pub fn import(doc: &mut Document) -> Vec<String> {
                 };
                 let mut char_attrs = cs.as_ref().map(|c| diff_attrs(c, &sh.normal_char)).unwrap_or_default();
                 char_attrs.remove("postscriptName");
-                styles.paragraph.push(ParagraphStyleDef { id, name: name.clone(), para_attrs: diff_attrs(p, &sh.normal_para), char_attrs });
+                styles.paragraph.push(ParagraphStyleDef { id, name: name.clone(), paragraph: diff_attrs(p, &sh.normal_para), character: char_attrs });
                 para_ids.insert(name.clone(), id);
                 id
             };

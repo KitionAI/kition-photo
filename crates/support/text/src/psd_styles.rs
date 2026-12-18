@@ -236,7 +236,7 @@ mod tests {
         styles.paragraph.push(ParagraphStyleDef {
             id: 2,
             name: "Centered".into(),
-            para_attrs: diff_attrs(&ParagraphStyle { align: TextAlign::Center, ..Default::default() }, &ParagraphStyle::default()),
+            paragraph: diff_attrs(&ParagraphStyle { align: TextAlign::Center, ..Default::default() }, &ParagraphStyle::default()),
             ..Default::default()
         });
         let base = CharStyle { font_family: crate::fonts::DEFAULT_FAMILY.into(), ..Default::default() };

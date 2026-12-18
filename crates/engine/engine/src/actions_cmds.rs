@@ -472,7 +472,7 @@ mod tests {
     }
 
     fn record_red(s: &mut Session, depth: u32) {
-        s.execute("file.new", json!({"width": 40, "height": 40, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 40, "height": 40, "bitDepth": depth})).unwrap();
         s.execute("action.record", json!({"name": "Red"})).unwrap();
         s.execute("layer.new.layer", json!({})).unwrap();
         s.execute("select.rect", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
@@ -483,7 +483,7 @@ mod tests {
     }
 
     fn translated_square(s: &mut Session, depth: u32) {
-        s.execute("file.new", json!({"width": 20, "height": 8, "depth": depth, "background": "transparent"})).unwrap();
+        s.execute("file.new", json!({"width": 20, "height": 8, "bitDepth": depth, "background": "transparent"})).unwrap();
         s.edit("red square", |doc, _| {
             doc.layers[0].surface_mut().unwrap().fill_rect(kition_photo_geom::Rect::new(0, 2, 2, 4), &[1.0, 0.0, 0.0, 1.0]);
             Ok(())
@@ -568,7 +568,7 @@ mod tests {
         for depth in [8, 16, 32] {
             let mut s = Session::new();
             record_red(&mut s, depth);
-            s.execute("file.new", json!({"width": 40, "height": 40, "depth": depth})).unwrap();
+            s.execute("file.new", json!({"width": 40, "height": 40, "bitDepth": depth})).unwrap();
             let before = s.active().unwrap().history.past_len();
             let r = s.execute("action.play", json!({"action": 0})).unwrap();
             assert!(r.get("failed").is_none(), "depth {depth}: {r}");

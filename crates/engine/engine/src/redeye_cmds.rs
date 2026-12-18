@@ -274,7 +274,7 @@ mod tests {
 
     fn session(w: u32, h: u32, depth: u64, mode: &str) -> Session {
         let mut s = Session::new();
-        s.execute("file.new", json!({"width": w, "height": h, "depth": depth, "mode": mode})).unwrap();
+        s.execute("file.new", json!({"width": w, "height": h, "bitDepth": depth, "mode": mode})).unwrap();
         s
     }
 

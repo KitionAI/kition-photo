@@ -3,7 +3,7 @@ use kition_photo_doc::vector::Subpath;
 
 fn session(depth: u32) -> Session {
     let mut s = Session::new();
-    s.execute("file.new", json!({"width": 64, "height": 48, "depth": depth, "background": "white"})).unwrap();
+    s.execute("file.new", json!({"width": 64, "height": 48, "bitDepth": depth, "background": "white"})).unwrap();
     s
 }
 

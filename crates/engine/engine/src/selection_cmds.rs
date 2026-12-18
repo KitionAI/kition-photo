@@ -289,7 +289,6 @@ fn color_range(s: &mut Session, p: &Value) -> Result<Value> {
     let bad = |msg: String| EngineError::BadParams { cmd: CMD.into(), msg };
     let preset = p.get("select").map_or(Some("sampledColors"), Value::as_str).ok_or_else(|| bad("`select` must be a string".into()))?;
     let invert = b(p, "invert", false);
-    let fuzz = |d: f32| f(p, "fuzziness", d).max(0.0);
     let (area, mut mask) = match preset {
         "sampledColors" => {
             let (area, px) = sample_pixels(s, b(p, "sampleAllLayers", true))?;
@@ -315,7 +314,7 @@ fn color_range(s: &mut Session, p: &Value) -> Result<Value> {
         }
         "highlights" | "midtones" | "shadows" => {
             // Range in levels (Highlights / Shadows: one value, Midtones: [low, high]); Fuzziness
-            // is a percentage of the tonal scale.
+            // is a ratio of the tonal scale, 0 to 1.
             let level = |v: &Value| v.as_f64().filter(|x| (0.0..=255.0).contains(x)).map(|x| x as f32);
             let r = p.get("tonalRange");
             let (lo, hi) = match (preset, r) {
@@ -333,8 +332,16 @@ fn color_range(s: &mut Session, p: &Value) -> Result<Value> {
                     .filter(|(l, h)| l <= h)
                     .ok_or_else(|| bad(format!("tonalRange: want [low, high] levels 0..255 (got {v})")))?,
             };
+            let fuzziness = match p.get("fuzziness") {
+                None => 0.2,
+                Some(v) => {
+                    v.as_f64()
+                        .filter(|x| (0.0..=1.0).contains(x))
+                        .ok_or_else(|| bad(format!("fuzziness: for tones a ratio of the tonal scale, 0..1 (got {v})")))? as f32
+                }
+            };
             let (area, px) = sample_pixels(s, b(p, "sampleAllLayers", true))?;
-            (area, sel::tone_range(&px, lo, hi, fuzz(20.0).min(100.0) / 100.0 * 255.0))
+            (area, sel::tone_range(&px, lo, hi, fuzziness * 255.0))
         }
         "outOfGamut" => {
             // Pixels the current proof setup (View › Proof Setup) can't reproduce, as the gamut
@@ -542,7 +549,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "select.colorRange",
             "Color Range…",
             ["Select"],
-            r##"{"select":"sampledColors|reds|yellows|greens|cyans|blues|magentas|highlights|midtones|shadows|outOfGamut"="sampledColors","color":object=foreground,"colors":[object,…]?,"points":[[x,y],…]? (eyedropper samples),"subtractPoints":[[x,y],…]? (minus eyedropper),"order":["add"|"subtract",…]? (click order of points and subtractPoints; default all points first),"fuzziness":0..200=40 (a color distance, not a share; tones: 0..100 %=20),"localized":bool=false,"range":0..100=100 (% of the longer side),"tonalRange":level|[lo,hi] (shadows 65, highlights 190, midtones [105,150]),"invert":bool=false,"sampleAllLayers":bool=true,"mode":"replace|add|subtract|intersect"="replace"}"##,
+            r##"{"select":"sampledColors|reds|yellows|greens|cyans|blues|magentas|highlights|midtones|shadows|outOfGamut"="sampledColors","color":object=foreground,"colors":[object,…]?,"points":[[x,y],…]? (eyedropper samples),"subtractPoints":[[x,y],…]? (minus eyedropper),"order":["add"|"subtract",…]? (click order of points and subtractPoints; default all points first),"fuzziness":0..200=40 (a color distance, not a share; tones: a ratio 0..1=0.2),"localized":bool=false,"range":0..100=100 (% of the longer side),"tonalRange":level|[lo,hi] (shadows 65, highlights 190, midtones [105,150]),"invert":bool=false,"sampleAllLayers":bool=true,"mode":"replace|add|subtract|intersect"="replace"}"##,
             has_doc,
             color_range
         ),
@@ -820,6 +827,12 @@ mod tests {
         assert_eq!((coverage(&s, 22, 24), coverage(&s, 2, 2)), (0.0, 1.0));
         s.execute("select.colorRange", json!({"select": "midtones", "fuzziness": 0})).unwrap();
         assert_eq!((coverage(&s, 32, 24), coverage(&s, 2, 2), coverage(&s, 22, 24)), (1.0, 0.0, 0.0));
+        // A tone range's fuzziness is a ratio of the tonal scale: 0 to 1, never a percentage.
+        s.execute("select.colorRange", json!({"select": "shadows", "fuzziness": 0.5})).unwrap();
+        assert_eq!(coverage(&s, 22, 24), 1.0);
+        for refused in [json!(20), json!(-0.1), json!("0.2")] {
+            assert!(s.execute("select.colorRange", json!({"select": "shadows", "fuzziness": refused})).is_err(), "{refused}");
+        }
         // A wider shadow range takes the grey too.
         s.execute("select.colorRange", json!({"select": "shadows", "tonalRange": 140, "fuzziness": 0})).unwrap();
         assert_eq!(coverage(&s, 32, 24), 1.0);

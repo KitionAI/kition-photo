@@ -175,8 +175,8 @@ impl DocId {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Locks {
-    /// Lock Transparent Pixels: painting keeps each pixel's opacity. Stored and read as `opacity`.
-    #[serde(rename = "opacity")]
+    /// Lock Transparent Pixels: painting keeps each pixel's opacity. Stored and read as `transparentPixels`.
+    #[serde(rename = "transparentPixels")]
     pub transparency: bool,
     pub pixels: bool,
     pub position: bool,

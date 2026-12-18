@@ -375,7 +375,11 @@ fn written(id: &str, bottom: &str, top: &str, text: &str, adjustment: &str, fill
         "edit.duplicate" => (vec!["ids"], vec![json!({ "ids": [top] })]),
         "arrange.group" => (vec!["ids"], vec![]),
         "arrange.ungroup" => (vec!["ids"], vec![]),
-        "arrange.align" => (vec!["ids", "edge"], vec![json!({ "ids": [top, text], "edge": "left" })]),
+        // The text lines up across only, so the next steps find the stack as they expect it.
+        "arrange.align" => (
+            vec!["ids", "horizontal", "vertical"],
+            vec![json!({ "ids": [top, text], "horizontal": "left" }), json!({ "ids": [top, fill], "vertical": "top" })],
+        ),
         "arrange.distribute" => (vec!["ids", "axis"], vec![json!({ "ids": [top, text, bottom], "axis": "vertical" })]),
         "arrange.bringForward" | "arrange.bringToFront" | "arrange.sendBackward" | "arrange.sendToBack" => {
             (vec!["ids"], vec![json!({ "ids": [text] })])

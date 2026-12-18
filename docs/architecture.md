@@ -413,7 +413,7 @@ codecs read and write the Rust values, so their output does not follow from this
 
 - **Form.** Member names are lower camel case (`fillOpacity`, `fontSize`, `vectorMask`,
   `excludedChannels`, `globalLight`); words are lower camel case (`"passThrough"`, `"linearDodge"`,
-  `"rgb"`, `"u8"`, `"justify"`, `"allCaps"`). A value of several shapes names its shape by
+  `"rgb"`, `"justify"`, `"allCaps"`). A value of several shapes names its shape by
   `kind`: an adjustment (`{"kind":"curves",…}`, `{"kind":"invert"}`), a fill (`{"kind":"solid",
   "rgb":"#FF8000"}`: every colour is the shared `kdm.Color`), an effect (`{"kind":"dropShadow",…}`), an effect's paint and
   contour, a text frame (`{"kind":"point"}`, `{"kind":"box","x":…}`), a live shape, an object
@@ -448,7 +448,7 @@ Units:
 | A position or a size on the image (the canvas, a layer's tiles and bounds, a guide, a path's knots, a transform's translation, a text box, an artboard, a slice, an effect's distance, size and choke, a mask's feather) | pixels of the image, this kit's domain unit (M29) |
 | The resolution (`Image.dpi`) | pixels per inch |
 | A text size, leading, baseline shift, indent and paragraph spacing (`fontSize`, `leading`, `baselineShift`, `startIndent`, …) | points |
-| Tracking and manual kerning (`tracking`, `kern`) | 1/1000 em, the type convention every font metric uses |
+| Tracking and manual kerning (`tracking`, `manualKerning`) | 1/1000 em, the type convention every font metric uses |
 | An angle (an effect's light, the global light, a gradient, a pattern's or a clone source's rotation, a filter's direction, a brush tip) | degrees from 3 o'clock, x+ toward y+ positive (clockwise on screen) in storage, commands and readouts; `.psd` and `.abr` store counter-clockwise degrees and their codecs convert; the editor's dials show the customary counter-clockwise sign (`web/src/angles.ts`). An altitude is in degrees above the image |
 | An opacity, a fill opacity, a mask's or a vector mask's density, a spot channel's solidity, an effect's spread, choke, noise, jitter and range, a gradient's stop positions and scale, a type run's horizontal and vertical scale, auto leading (a multiple of the size) | a fraction, 1 being 100 % |
 | A colour's components and alpha | fractions of the colour model's range |

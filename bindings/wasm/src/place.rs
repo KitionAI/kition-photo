@@ -248,7 +248,7 @@ fn rested_image(under: &mut Under, command: &str, params: &Value) {
 }
 
 fn composite(under: &mut Under) {
-    image_fields(under, ["layers", "width", "height", "mode", "depth", "icc", "patterns", "docState.globalLight"]);
+    image_fields(under, ["layers", "width", "height", "mode", "bitDepth", "icc", "patterns", "docState.globalLight"]);
 }
 
 fn active_document(doc: &PhotoDocument, selector: &Value) -> bool {
@@ -332,7 +332,7 @@ fn channel_source(doc: &PhotoDocument, under: &mut Under, source: &Value) -> Res
     } else if source.get("layer").and_then(layer_of).is_none() && !matches!(channel.and_then(Value::as_str), Some("selection" | "quickMask")) {
         composite(under);
     }
-    image_fields(under, ["width", "height", "mode", "depth"]);
+    image_fields(under, ["width", "height", "mode", "bitDepth"]);
     Ok(())
 }
 
@@ -353,7 +353,7 @@ fn inputs(doc: &PhotoDocument, under: &mut Under, command: &str, params: &Value)
     if kition_photo_engine::channel_cmds::follows_target(command)
         && params.get("target").and_then(|target| target.get("channel")).and_then(Value::as_u64).is_some()
     {
-        image_fields(under, ["channels", "~channelContents", "width", "height", "mode", "depth"]);
+        image_fields(under, ["channels", "~channelContents", "width", "height", "mode", "bitDepth"]);
     }
     if command == "layer.translate" || command.starts_with("layer.align.") || command.starts_with("layer.distribute.") {
         let roots = if command == "layer.translate" {
@@ -471,7 +471,7 @@ fn premises(doc: &PhotoDocument, command: &str, params: &Value, id: LayerId) -> 
         && params.get("target").is_none_or(|target| target == "pixels")
         && !params.get("contents").and_then(Value::as_str).is_some_and(|s| s.eq_ignore_ascii_case("smart"));
     let image_size = || {
-        let mut fields = if bounded { vec!["mode", "depth"] } else { vec!["width", "height", "mode", "depth"] };
+        let mut fields = if bounded { vec!["mode", "bitDepth"] } else { vec!["width", "height", "mode", "bitDepth"] };
         if !to_mask {
             fields.push("~inheritedLocks");
         }
@@ -668,7 +668,7 @@ impl PhotoDocument {
                 }
                 match params.get("kind").and_then(Value::as_str) {
                     // Centred and scaled to fit the canvas.
-                    Some("raster") if params.get("path").is_some() => image_fields(&mut under, ["width", "height", "mode", "depth"]),
+                    Some("raster") if params.get("path").is_some() => image_fields(&mut under, ["width", "height", "mode", "bitDepth"]),
                     // Checked against the image's colour mode.
                     Some("adjustment") => image_fields(&mut under, ["mode"]),
                     _ => {}
@@ -797,7 +797,7 @@ impl PhotoDocument {
                 for id in &ids {
                     hold(&mut under, Premise::on(id.0));
                 }
-                image_fields(&mut under, ["width", "height", "mode", "depth"]);
+                image_fields(&mut under, ["width", "height", "mode", "bitDepth"]);
                 // The image's global light and stored patterns the merged effects and fills bake in.
                 if let Some(resources) = crate::rests::baked_resources(&st.doc, &ids) {
                     hold(&mut under, resources);
@@ -903,7 +903,7 @@ impl PhotoDocument {
                 && params.get("target").and_then(|t| t.get("channel")).and_then(Value::as_u64).is_some()
             {
                 hold(&mut under, Premise::on(id.0).fields([] as [&str; 0]).positions([] as [&str; 0]));
-                image_fields(&mut under, ["channels", "~channelContents", "width", "height", "mode", "depth"]);
+                image_fields(&mut under, ["channels", "~channelContents", "width", "height", "mode", "bitDepth"]);
             } else {
                 for premise in premises(self, command, params, id)? {
                     hold(&mut under, premise);

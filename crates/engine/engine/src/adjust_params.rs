@@ -1185,7 +1185,7 @@ mod tests {
     /// A colourful 16×16 document (`mode`, `depth`) for command tests.
     fn colourful(mode: &str, depth: u32) -> crate::Session {
         let mut s = crate::Session::new();
-        s.execute("file.new", json!({"width": 16, "height": 16, "mode": mode, "depth": depth})).unwrap();
+        s.execute("file.new", json!({"width": 16, "height": 16, "mode": mode, "bitDepth": depth})).unwrap();
         for (i, c) in ["#c83c28", "#3c8c50", "#2850b4", "#d2b464"].iter().enumerate() {
             s.execute("select.rect", json!({"x": (i % 2) * 8, "y": (i / 2) * 8, "width": 8, "height": 8})).unwrap();
             s.execute("edit.fill", json!({"color": {"rgb": c}})).unwrap();
@@ -1229,7 +1229,7 @@ mod tests {
         let params = json!({"inBlack": 15, "inWhite": 230, "gamma": 1.3, "outBlack": 10, "outWhite": 245});
         for (depth, low, high) in [(8, 10.0, 245.0), (16, 10.0, 245.0), (32, 0.0, 255.0)] {
             let mut s = crate::Session::new();
-            s.execute("file.new", json!({"width": 16, "height": 16, "depth": depth, "background": "white"})).unwrap();
+            s.execute("file.new", json!({"width": 16, "height": 16, "bitDepth": depth, "background": "white"})).unwrap();
             s.execute("select.rect", json!({"x": 0, "y": 0, "width": 8, "height": 16})).unwrap();
             s.execute("edit.fill", json!({"color": {"rgb": "#000000"}})).unwrap();
             s.execute("edit.deselectAll", json!({})).unwrap();

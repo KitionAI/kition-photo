@@ -16,7 +16,7 @@ fn styles() -> TextStyles {
     s.paragraph.push(ParagraphStyleDef {
         id: 1,
         name: "Middle".into(),
-        para_attrs: diff_attrs(&ParagraphStyle { align: TextAlign::Center, ..Default::default() }, &ParagraphStyle::default()),
+        paragraph: diff_attrs(&ParagraphStyle { align: TextAlign::Center, ..Default::default() }, &ParagraphStyle::default()),
         ..Default::default()
     });
     s
@@ -59,7 +59,7 @@ fn named_styles_round_trip_through_psd() {
     assert_eq!(st.character[0].attrs.get("fontSize").and_then(|v| v.as_f64()), Some(30.0));
     assert_eq!(st.character[0].attrs.get("underline").and_then(|v| v.as_bool()), Some(true));
     assert_eq!(st.paragraph[0].name, "Middle");
-    assert_eq!(st.paragraph[0].para_attrs.get("align").and_then(|v| v.as_str()), Some("center"));
+    assert_eq!(st.paragraph[0].paragraph.get("align").and_then(|v| v.as_str()), Some("center"));
     let t = text(&back);
     let runs = t.char_runs();
     assert_eq!(runs[0].style.style_sheet, None);

@@ -338,7 +338,7 @@ fn build() -> Vec<CommandSpec> {
             "New…",
             ["File"],
             Some("Cmd+N"),
-            r##"{"width":1..300000=1920,"height":1..300000=1080 (pixel counts are rounded),"mode":"rgb|gray|grayscale|cmyk|lab"="rgb","depth":8|16|32=8,"background":"white|black|backgroundColor|transparent"|object="white","backgroundColor":object? (a kdm.Color; defaults to the toolbox colour),"resolution":1..30000=72 (ppi),"name":str}"##,
+            r##"{"width":1..300000=1920,"height":1..300000=1080 (pixel counts are rounded),"mode":"rgb|gray|grayscale|cmyk|lab"="rgb","bitDepth":8|16|32=8,"background":"white|black|backgroundColor|transparent"|object="white","backgroundColor":object? (a kdm.Color; defaults to the toolbox colour),"resolution":1..30000=72 (ppi),"name":str}"##,
             always,
             |s, p| {
                 use crate::document_preset_cmds::{MAX_DIMENSION, MAX_RESOLUTION, background_color, color_mode, sample_type};
@@ -354,7 +354,7 @@ fn build() -> Vec<CommandSpec> {
                 };
                 let (w, h) = (px("width", 1920), px("height", 1080));
                 let mode = color_mode(p.get("mode").and_then(Value::as_str).unwrap_or("rgb")).unwrap_or(ColorMode::Rgb);
-                let depth = sample_type(p.get("depth").and_then(Value::as_u64).unwrap_or(8)).unwrap_or(SampleType::U8);
+                let depth = sample_type(p.get("bitDepth").and_then(Value::as_u64).unwrap_or(8)).unwrap_or(SampleType::U8);
                 let name = p.get("name").and_then(Value::as_str).unwrap_or("Untitled").to_string();
                 let res = p.get("resolution").and_then(Value::as_f64).unwrap_or(72.0).clamp(1.0, MAX_RESOLUTION) as f32;
                 if let Some(v @ Value::Object(_)) = p.get("background") {
@@ -614,7 +614,7 @@ fn build() -> Vec<CommandSpec> {
             "Layer Properties",
             [],
             None,
-            r##"{"layer":id?,"name":str?,"hidden":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"opacity","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
+            r##"{"layer":id?,"name":str?,"hidden":bool?,"opacity":0..1?,"fillOpacity":0..1?,"blend":"multiply|…"?,"clipped":bool?,"locked":bool?,"locks":{"transparentPixels","pixels","position","artboard","all":bool}?,"channels":[bool,…]? (Advanced Blending: which colour channels blend, R G B / C M Y K / L a b),"maskDensity":0..1? (Properties › Masks: how much the layer mask hides),"maskFeather":0..1000? (px, the layer mask's feather)}"##,
             has_layer,
             |s, p| {
                 let id = layer_param(s, p)?;
@@ -669,7 +669,7 @@ fn build() -> Vec<CommandSpec> {
                         for (k, v) in m {
                             let v = v.as_bool().unwrap_or(false);
                             match k.as_str() {
-                                "opacity" => l.locks.transparency = v,
+                                "transparentPixels" => l.locks.transparency = v,
                                 "pixels" => l.locks.pixels = v,
                                 "position" => l.locks.position = v,
                                 "artboard" => l.locks.artboard = v,
@@ -677,7 +677,7 @@ fn build() -> Vec<CommandSpec> {
                                 other => {
                                     return Err(bad(
                                         "layer.setProps",
-                                        format!("locks: unknown lock `{other}`; write opacity, pixels, position, artboard or all"),
+                                        format!("locks: unknown lock `{other}`; write transparentPixels, pixels, position, artboard or all"),
                                     ));
                                 }
                             }
