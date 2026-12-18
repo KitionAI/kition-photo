@@ -1,0 +1,17 @@
+format: 1
+id: photo.type.features/save-reopen
+feature: photo.type.features
+intent: >-
+  Each anti-aliasing method, vertical and horizontal orientation, and each OpenType feature, set on type layers of their own, survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, each type layer's text and style, composite pixels).
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (anti_aliasing_orientation_and_open_type_features_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: anti_aliasing_orientation_and_open_type_features_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
