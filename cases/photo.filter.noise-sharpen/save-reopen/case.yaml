@@ -1,0 +1,19 @@
+format: 1
+id: photo.filter.noise-sharpen/save-reopen
+feature: photo.filter.noise-sharpen
+intent: >-
+  Every Sharpen and Noise filter command changes a painted layer's pixels, and the filtered layers survive saving to PSD and reopening: a new document edited only with engine
+  commands is saved as PSD, reopened and compared whole (inspected document, type layers, composite pixels), and a second save reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (sharpen_filters_survive_save_and_reopen, noise_filters_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: sharpen_filters_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: noise_filters_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

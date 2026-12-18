@@ -1,0 +1,18 @@
+format: 1
+id: photo.edit.fill-stroke/save-reopen
+feature: photo.edit.fill-stroke
+intent: >-
+  What Fill, Stroke, the fill keys, Fade, Smart Fill, Delete and Fill Selection and Smart Scale do to a layer survives saving to PSD and reopening: a new document with each command run on a layer of its own is saved as PSD, reopened and compared whole (inspected document, composite pixels), and a second save reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (fills_and_strokes_survive_save_and_reopen, fades_smart_fills_and_smart_scale_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: fills_and_strokes_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: fades_smart_fills_and_smart_scale_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
