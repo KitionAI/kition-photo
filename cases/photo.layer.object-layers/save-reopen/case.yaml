@@ -1,0 +1,18 @@
+format: 1
+id: photo.layer.object-layers/save-reopen
+feature: photo.layer.object-layers
+intent: >-
+  Object layers copied with contents of their own, contents edited and saved, replaced by a file, updated from a changed linked file, embedded or rasterized, a warp kept with an object layer, and an object layer whose stack mode is set back to none survive saving to PSD and reopening: each document is saved as PSD, reopened and compared whole (inspected document, composite pixels), every object layer drawn again from its contents and then converted back to layers (Convert to Layers refuses a warped one on both sides alike) gives the same layers and picture, and the exported contents are the same file after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (object_layer_contents_survive_save_and_reopen, warped_and_unstacked_object_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: object_layer_contents_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: warped_and_unstacked_object_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

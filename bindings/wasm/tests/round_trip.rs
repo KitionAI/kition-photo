@@ -2065,3 +2065,546 @@ fn matted_layers_survive_save_and_reopen() {
     select_top(&mut doc);
     assert_round_trip(&mut doc);
 }
+
+// Object layers and stack modes, artboards and frames, layer comps, video layers and the timeline,
+// guides and slices.
+
+/// A path for a file a test writes in the system's temporary folder; `name` is unique to its test,
+/// so tests running at once never share a file.
+fn temp_file(name: &str) -> String {
+    std::env::temp_dir().join(format!("kition-photo-round-trip-{}-{name}", std::process::id())).to_string_lossy().into_owned()
+}
+
+/// A 12 × 8 PNG at `path`, made with commands: white, with a rectangle of `colour`.
+fn write_png(path: &str, colour: &str) {
+    let mut source = PhotoDocument::create("contents.psd", 12, 8).unwrap();
+    run(&mut source, "select.rect", json!({ "x": 2, "y": 1, "width": 8, "height": 5 }));
+    run(&mut source, "edit.fill", json!({ "color": {"rgb": colour} }));
+    run(&mut source, "edit.deselectAll", json!({}));
+    run(&mut source, "file.export", json!({ "format": "png", "path": path }));
+}
+
+/// A layer painted in `cell` (`paint_cell`), converted to an object layer, which is active.
+fn object_layer(doc: &mut PhotoDocument, name: &str, cell: usize) -> i64 {
+    let id = paint_cell(doc, name, cell);
+    run(doc, "layer.objectLayers.convertToObjectLayer", json!({ "layer": id }));
+    active(doc)
+}
+
+/// `assert_round_trip`, then each object layer's contents. Moved by a pixel, an object layer is
+/// drawn again from its contents and what it keeps with them (stack mode, warp, editable filters);
+/// converted to layers, it gives its contents back (a warped object layer is refused, as Layer ›
+/// Object Layers › Convert to Layers refuses it). The reopened file must answer each command alike
+/// and give the same layers and picture after each step. Both steps edit `doc`, so this comes last.
+fn assert_object_layers_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut reopened = reopen(doc);
+    let names: Vec<String> =
+        every_layer(&inspect(doc)).iter().filter(|layer| layer["kind"] == "smart").map(|layer| layer["name"].as_str().unwrap().to_owned()).collect();
+    assert!(!names.is_empty(), "no object layer: {}", inspect(doc));
+    let ids = |doc: &PhotoDocument| names.iter().map(|name| id_of(doc, name)).collect::<Vec<_>>();
+    let (original, saved) = (ids(&*doc), ids(&reopened));
+    for step in ["edit.transform", "layer.objectLayers.convertToLayers"] {
+        let mut answers = Vec::new();
+        for (doc, ids) in [(&mut *doc, &original), (&mut reopened, &saved)] {
+            let answer: Vec<Result<(), String>> = ids
+                .iter()
+                .map(|id| {
+                    let params = if step == "edit.transform" { json!({ "layer": id, "matrix": [1, 0, 0, 1, 1, 0] }) } else { json!({ "layer": id }) };
+                    doc.execute(step, params).map(|_| ())
+                })
+                .collect();
+            answers.push(answer);
+        }
+        assert_eq!(answers[0], answers[1], "{step} on every object layer after saving and reopening");
+        // Only Convert to Layers may refuse, and only a warped object layer.
+        let refused = |answer: &Result<(), String>| match answer {
+            Ok(()) => false,
+            Err(error) => step == "edit.transform" || !error.contains("warped"),
+        };
+        assert!(!answers[0].iter().any(refused), "{step}: {:?}", answers[0]);
+        let mut changed = Vec::new();
+        differences("", &lasting(doc), &lasting(&mut reopened), &mut changed);
+        assert!(changed.is_empty(), "after {step} on every object layer:\n{}", changed.join("\n"));
+        assert!(composite(&reopened) == composite(doc), "the composite after {step} on every object layer");
+    }
+}
+
+#[test]
+fn object_layer_contents_survive_save_and_reopen() {
+    let (replacement, exported, linked, linked_all, embedded) = (
+        temp_file("contents-replacement.png"),
+        temp_file("contents-exported.png"),
+        temp_file("contents-linked.png"),
+        temp_file("contents-linked-all.png"),
+        temp_file("contents-embedded.png"),
+    );
+    let mut doc = new_doc();
+    // New Object Layer via Copy: a copy with contents of its own, moved to the next cell.
+    let art = object_layer(&mut doc, "Art", 0);
+    let copy = run(&mut doc, "layer.objectLayers.newObjectLayerViaCopy", json!({ "layer": art }))["layer"].as_i64().unwrap();
+    assert_eq!((layer_of(&doc, copy)["kind"].clone(), layer_of(&doc, copy)["name"].clone()), (json!("smart"), json!("Art copy")));
+    run(&mut doc, "layer.translate", json!({ "layer": copy, "dx": CELL_W, "dy": 0 }));
+    assert_eq!(area_of(&doc, copy)[0], area_of(&doc, art)[0] + CELL_W);
+    // Edit Contents opens the contents as a document; Save Contents puts the stroke painted there
+    // into the object layer.
+    let edited = object_layer(&mut doc, "Edited", 2);
+    let before = composite(&doc);
+    run(&mut doc, "layer.objectLayers.editContents", json!({ "layer": edited }));
+    assert_eq!(inspect(&doc)["name"], "Edited.kphoto");
+    run(&mut doc, "paint.stroke", json!({ "points": [[1, 1, 1], [10, 8, 1]], "size": 3, "color": {"rgb": "#ff00ff"} }));
+    assert_eq!(run(&mut doc, "layer.objectLayers.saveContents", json!({}))["updated"], true);
+    run(&mut doc, "file.close", json!({}));
+    assert_eq!(inspect(&doc)["name"], "art.psd");
+    assert!(composite(&doc) != before, "the saved contents change the picture");
+    // Replace Contents puts a PNG in; Export Contents writes that PNG out again.
+    write_png(&replacement, "#ff8800");
+    let replaced = object_layer(&mut doc, "Replaced", 4);
+    let before = composite(&doc);
+    run(&mut doc, "layer.objectLayers.replaceContents", json!({ "layer": replaced, "path": replacement }));
+    assert_eq!(area_of(&doc, replaced)[2..], [12, 8]);
+    assert!(composite(&doc) != before, "the new contents change the picture");
+    let export = |doc: &mut PhotoDocument| {
+        let _ = std::fs::remove_file(&exported);
+        let id = id_of(doc, "Replaced");
+        let answer = run(doc, "layer.objectLayers.exportContents", json!({ "layer": id, "path": exported }));
+        (answer, std::fs::read(&exported).unwrap())
+    };
+    let (answer, bytes) = export(&mut doc);
+    assert_eq!(bytes, std::fs::read(&replacement).unwrap(), "{answer}");
+    // Update Modified Content and Update All Modified Content: each layer is linked to a PNG
+    // (Relink to File), the PNG is rewritten in another colour, and the update draws it.
+    for (name, cell, file, command) in [
+        ("Updated", 5, &linked, "layer.objectLayers.updateModifiedContent"),
+        ("Updated All", 6, &linked_all, "layer.objectLayers.updateAllModifiedContent"),
+    ] {
+        write_png(file, "#ff8800");
+        let id = object_layer(&mut doc, name, cell);
+        run(&mut doc, "layer.objectLayers.relinkToFile", json!({ "layer": id, "path": file }));
+        write_png(file, "#00aaff");
+        let before = composite(&doc);
+        let answer = run(&mut doc, command, if command.ends_with("updateModifiedContent") { json!({ "layer": id }) } else { json!({}) });
+        assert!(composite(&doc) != before, "{command} draws the rewritten file: {answer}");
+    }
+    // Convert to Embedded: the linked PNG goes into the document, which no longer needs the file.
+    write_png(&embedded, "#8800ff");
+    let embed = object_layer(&mut doc, "Embedded", 7);
+    run(&mut doc, "layer.objectLayers.relinkToFile", json!({ "layer": embed, "path": embedded }));
+    run(&mut doc, "layer.objectLayers.convertToEmbedded", json!({ "layer": embed }));
+    assert_eq!(layer_of(&doc, embed)["smartSource"]["kind"], "embedded");
+    std::fs::remove_file(&embedded).unwrap();
+    // Rasterize turns an object layer into a pixel layer.
+    let rasterized = object_layer(&mut doc, "Rasterized", 8);
+    run(&mut doc, "layer.objectLayers.rasterize", json!({ "layer": rasterized }));
+    assert_eq!(layer_of(&doc, rasterized)["kind"], "raster");
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+    // Export Contents only reads: the reopened file writes the same file and answers the same.
+    let mut reopened = reopen(&doc);
+    assert_eq!(export(&mut reopened), (answer, bytes), "Export Contents after saving and reopening");
+    // The copy's contents are its own: editing them leaves the original as it was, in the reopened
+    // file as in the document it was saved from.
+    let art_cell = |doc: &PhotoDocument| doc.render(0.0, 0.0, 1.0, CELL_W as u32, CELL_H as u32).unwrap();
+    for doc in [&mut doc, &mut reopened] {
+        let (original, before, copy) = (art_cell(&*doc), composite(&*doc), id_of(&*doc, "Art copy"));
+        run(doc, "layer.objectLayers.editContents", json!({ "layer": copy }));
+        run(doc, "paint.stroke", json!({ "points": [[1, 1, 1], [10, 8, 1]], "size": 3, "color": {"rgb": "#ff00ff"} }));
+        run(doc, "layer.objectLayers.saveContents", json!({}));
+        run(doc, "file.close", json!({}));
+        assert!(art_cell(&*doc) == original && composite(&*doc) != before, "only the copy changes");
+    }
+    let mut changed = Vec::new();
+    differences("", &lasting(&mut doc), &lasting(&mut reopened), &mut changed);
+    assert!(changed.is_empty(), "after editing the copy's contents:\n{}", changed.join("\n"));
+    assert!(composite(&reopened) == composite(&doc), "the composite after editing the copy's contents");
+    select_top(&mut doc);
+    assert_object_layers_round_trip(&mut doc);
+    for file in [&replacement, &exported, &linked, &linked_all] {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+#[test]
+fn warped_and_unstacked_object_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Warp: a bulge, kept with the object layer.
+    let warped = object_layer(&mut doc, "Warped", 0);
+    let before = composite(&doc);
+    run(&mut doc, "layer.objectLayers.warp", json!({ "layer": warped, "style": "bulge", "bend": 0.6 }));
+    assert!(composite(&doc) != before, "the warp changes the picture");
+    // Stack Mode None: three overlapping layers in one object layer, drawn as their median, then
+    // as layers again.
+    let ids = [
+        block(&mut doc, "Red", [20, 16, 24, 16], "#cc2200"),
+        block(&mut doc, "Green", [28, 20, 24, 16], "#22aa44"),
+        block(&mut doc, "Blue", [36, 24, 24, 16], "#2244cc"),
+    ];
+    select_layers(&mut doc, &ids);
+    run(&mut doc, "layer.objectLayers.convertToObjectLayer", json!({}));
+    let stack = active(&doc);
+    let layered = composite(&doc);
+    assert_eq!(run(&mut doc, "layer.stackMode.median", json!({ "layer": stack }))["stackMode"], "median");
+    assert!(composite(&doc) != layered, "the median changes the picture");
+    assert_eq!(run(&mut doc, "layer.stackMode.none", json!({ "layer": stack }))["stackMode"], Value::Null);
+    assert!(composite(&doc) == layered, "without a stack mode the layers are drawn as layers");
+    select_top(&mut doc);
+    assert_object_layers_round_trip(&mut doc);
+}
+
+#[test]
+fn artboards_and_frames_survive_save_and_reopen() {
+    // Each new layer is made with the Background selected, so that it starts at the top level of
+    // the panel, outside every board.
+    let mut doc = new_doc();
+    let background = id_of(&doc, "Background");
+    // New Artboard, black, with a layer moved into it.
+    let before = composite(&doc);
+    let board =
+        run(&mut doc, "layer.new.artboard", json!({ "frame": {"x": 0, "y": 0, "width": 20, "height": 16}, "name": "Board", "background": "black" }));
+    let board = board["layer"].as_i64().unwrap();
+    assert_eq!(
+        layer_of(&doc, board)["artboard"],
+        json!({ "frame": {"x": 0, "y": 0, "width": 20, "height": 16}, "background": "black", "preset": "" })
+    );
+    assert!(composite(&doc) != before, "the black board changes the picture");
+    select_layers(&mut doc, &[background]);
+    let inside = block(&mut doc, "Inside", [4, 4, 8, 6], "#cc2200");
+    run(&mut doc, "layer.moveTo", json!({ "layer": inside, "referenceLayer": board, "position": "into" }));
+    assert_eq!(children_of(&doc, board), ["Inside"]);
+    // Artboard from Group, white.
+    select_layers(&mut doc, &[background]);
+    let grouped = block(&mut doc, "Grouped", [24, 2, 12, 10], "#22aa44");
+    select_layers(&mut doc, &[grouped]);
+    run(&mut doc, "layer.groupLayers", json!({ "name": "Group" }));
+    let group = id_of(&doc, "Group");
+    select_layers(&mut doc, &[group]);
+    let answer = run(&mut doc, "layer.new.artboardFromGroup", json!({ "layer": group }));
+    assert_eq!(answer["frame"], json!({ "x": 24, "y": 2, "width": 12, "height": 10 }));
+    assert_eq!(layer_of(&doc, group)["artboard"]["background"], "white");
+    // Artboard from Layers: a transparent board around two layers.
+    select_layers(&mut doc, &[background]);
+    let a = block(&mut doc, "A", [42, 2, 10, 8], "#2244cc");
+    let b = block(&mut doc, "B", [50, 8, 10, 8], "#ccaa22");
+    select_layers(&mut doc, &[a, b]);
+    let pair = run(&mut doc, "layer.new.artboardFromLayers", json!({ "name": "Pair", "background": "transparent" }));
+    assert_eq!(pair["frame"], json!({ "x": 42, "y": 2, "width": 18, "height": 14 }));
+    let pair = pair["layer"].as_i64().unwrap();
+    assert_eq!(
+        (layer_of(&doc, pair)["artboard"]["background"].clone(), children_of(&doc, pair)),
+        (json!("transparent"), vec!["B".to_owned(), "A".to_owned()])
+    );
+    // Edit Artboard: the board moves down with its layer, grows wider, takes a custom colour and is
+    // renamed.
+    select_layers(&mut doc, &[board]);
+    let before = composite(&doc);
+    run(
+        &mut doc,
+        "layer.artboard.set",
+        json!({ "layer": board, "frame": {"x": 2, "y": 28, "width": 24}, "background": "custom", "color": {"rgb": "#336699"}, "name": "Moved" }),
+    );
+    let state = layer_of(&doc, board);
+    assert_eq!(
+        (state["name"].clone(), state["artboard"]["frame"].clone(), state["artboard"]["background"].clone()),
+        (json!("Moved"), json!({ "x": 2, "y": 28, "width": 24, "height": 16 }), json!("custom"))
+    );
+    assert_eq!(layer_of(&doc, inside)["area"], json!({ "x": 6, "y": 32, "width": 8, "height": 6 }));
+    assert!(composite(&doc) != before, "the moved board changes the picture");
+    // Frame from Layers groups two layers and clips the group to their bounds.
+    select_layers(&mut doc, &[background]);
+    let c = block(&mut doc, "C", [30, 30, 10, 8], "#aa22aa");
+    let d = block(&mut doc, "D", [44, 36, 10, 8], "#22aacc");
+    select_layers(&mut doc, &[c, d]);
+    let framed = run(&mut doc, "layer.new.frameFromLayers", json!({ "name": "Frame" }));
+    assert_eq!(framed["frame"], json!({ "x": 30, "y": 30, "width": 24, "height": 14 }));
+    let frame = framed["layer"].as_i64().unwrap();
+    assert_eq!((layer_of(&doc, frame)["hasMask"].clone(), children_of(&doc, frame)), (json!(true), vec!["D".to_owned(), "C".to_owned()]));
+    assert_eq!(size_of(&doc), (u64::from(W), u64::from(H)), "every board fits on the canvas");
+    select_top(&mut doc);
+    assert_resized_round_trip(&mut doc);
+}
+
+/// `assert_round_trip`, then the layer comps (inspect gives only their ids and names) as
+/// `layerComp.list` answers them, and what each comp restores: the document's Last Document State,
+/// then each comp applied in turn, on the document and on the reopened file alike, must give the
+/// same layers and picture.
+fn assert_comps_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut reopened = reopen(doc);
+    let list = run(doc, "layerComp.list", json!({}));
+    assert_eq!(run(&mut reopened, "layerComp.list", json!({})), list, "the layer comps after saving and reopening");
+    let mut steps = Vec::new();
+    if list["hasLastDocumentState"] == true {
+        steps.push(("layerComp.restoreLastDocumentState", json!({})));
+    }
+    steps.extend(list["comps"].as_array().unwrap().iter().map(|comp| ("layerComp.apply", json!({ "comp": comp["id"] }))));
+    assert!(!steps.is_empty(), "no layer comps: {list}");
+    for (command, params) in steps {
+        run(doc, command, params.clone());
+        run(&mut reopened, command, params.clone());
+        let mut changed = Vec::new();
+        differences("", &lasting(doc), &lasting(&mut reopened), &mut changed);
+        assert!(changed.is_empty(), "after {command} {params}:\n{}", changed.join("\n"));
+        assert!(composite(&reopened) == composite(doc), "the composite after {command} {params}");
+    }
+}
+
+/// Whether layer `id` is hidden, and where its pixels start.
+fn shown_at(doc: &PhotoDocument, id: i64) -> (bool, [i64; 2]) {
+    let [x, y, ..] = area_of(doc, id);
+    (layer_of(doc, id)["hidden"] == true, [x, y])
+}
+
+#[test]
+fn layer_comps_survive_save_and_reopen() {
+    // The layers' appearance (opacity, blend mode, effects) stays as it is after the comps record it.
+    let mut doc = new_doc();
+    let a = block(&mut doc, "A", [4, 4, 16, 12], "#cc2200");
+    let b = block(&mut doc, "B", [24, 8, 16, 12], "#2244cc");
+    let c = block(&mut doc, "C", [44, 30, 12, 10], "#22aa44");
+    // New Layer Comp records every layer's visibility and position.
+    let start = run(&mut doc, "layerComp.new", json!({ "name": "Start", "comment": "all shown" }))["comp"].clone();
+    run(&mut doc, "layer.hideLayers", json!({ "layer": b }));
+    run(&mut doc, "layer.translate", json!({ "layer": a, "dx": 8, "dy": 10 }));
+    run(&mut doc, "layerComp.new", json!({ "name": "Moved", "appearance": false }));
+    // Update Layer Comp records A's position again, after another move.
+    run(&mut doc, "layer.translate", json!({ "layer": a, "dx": 4, "dy": 0 }));
+    run(&mut doc, "layerComp.update", json!({ "comp": "Moved", "what": "position" }));
+    // Duplicate, rename, comment and options: a copy of Start that restores positions only.
+    let copy = run(&mut doc, "layerComp.duplicate", json!({ "comp": start }))["comp"].clone();
+    run(&mut doc, "layerComp.rename", json!({ "comp": copy, "name": "Positions" }));
+    run(&mut doc, "layerComp.setComment", json!({ "comp": "Moved", "comment": "B hidden" }));
+    run(&mut doc, "layerComp.setOptions", json!({ "comp": "Positions", "visibility": false, "comment": "where they started" }));
+    // A comp made and deleted again.
+    run(&mut doc, "layerComp.new", json!({ "name": "Spare" }));
+    run(&mut doc, "layerComp.delete", json!({ "comp": "Spare" }));
+    let list = run(&mut doc, "layerComp.list", json!({}));
+    let comps = list["comps"].as_array().unwrap();
+    let names: Vec<&str> = comps.iter().map(|comp| comp["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Start", "Positions", "Moved"], "{list}");
+    assert_eq!((comps[1]["visibility"].clone(), comps[1]["comment"].clone()), (json!(false), json!("where they started")));
+    assert_eq!((comps[2]["appearance"].clone(), comps[2]["comment"].clone()), (json!(false), json!("B hidden")));
+    // Apply Layer Comp: Start puts A back and shows B.
+    run(&mut doc, "layerComp.apply", json!({ "comp": "Start" }));
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0), ((false, [4, 4]), false));
+    // Next and Previous: Positions leaves C hidden, Moved shows it and hides B, and Positions moves
+    // A back without showing B.
+    run(&mut doc, "layer.hideLayers", json!({ "layer": c }));
+    assert_eq!(run(&mut doc, "layerComp.next", json!({}))["comp"], copy);
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, c).0), ((false, [4, 4]), true));
+    run(&mut doc, "layerComp.next", json!({}));
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0, shown_at(&doc, c).0), ((false, [16, 14]), true, false));
+    assert_eq!(run(&mut doc, "layerComp.previous", json!({}))["comp"], copy);
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0), ((false, [4, 4]), true));
+    // Restore Last Document State: the layers as they were before the comps were applied over
+    // them (the last time they did not match the comp applied before): B shown and C hidden.
+    run(&mut doc, "layerComp.restoreLastDocumentState", json!({}));
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0, shown_at(&doc, c).0), ((false, [4, 4]), false, true));
+    // Layer Comp Warnings: C deleted, every comp misses it until the warnings are cleared.
+    run(&mut doc, "layer.delete", json!({ "layer": c }));
+    assert_eq!(run(&mut doc, "layerComp.updateWarnings", json!({}))["count"], 3);
+    run(&mut doc, "layerComp.updateWarnings", json!({ "clear": true }));
+    assert_eq!(run(&mut doc, "layerComp.updateWarnings", json!({})), json!({ "warnings": [], "count": 0 }));
+    select_top(&mut doc);
+    assert_comps_round_trip(&mut doc);
+}
+
+#[test]
+fn rasterized_video_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    run(&mut doc, "layer.videoLayers.newBlankVideoLayer", json!({}));
+    let video = active(&doc);
+    run(&mut doc, "paint.stroke", json!({ "points": [[4, 4, 1], [30, 20, 1]], "size": 4, "color": {"rgb": "#22aa44"} }));
+    assert_eq!(run(&mut doc, "timeline.info", json!({}))["timeline"]["duration"], 1);
+    // Rasterize keeps the frame the video layer shows as a pixel layer.
+    let before = composite(&doc);
+    run(&mut doc, "layer.videoLayers.rasterize", json!({}));
+    let state = layer_of(&doc, video);
+    assert!(state["kind"] == "raster" && state.get("video").is_none(), "{state}");
+    assert!(composite(&doc) == before, "the rasterized layer shows the same frame");
+    // Delete Timeline: the document has no timeline left, which Timeline Info reads.
+    run(&mut doc, "timeline.delete", json!({}));
+    assert!(inspect(&doc).get("timeline").is_none());
+    let info = run(&mut doc, "timeline.info", json!({}));
+    assert_eq!(info, json!({ "timeline": null }));
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+    assert_eq!(run(&mut reopen(&doc), "timeline.info", json!({})), info, "Timeline Info after saving and reopening");
+}
+
+/// The slices as `slice.list` answers them: a layer-based slice's layer by its name, and without
+/// whether slices are locked, which View › Lock Slices sets for the session.
+fn slices_of(doc: &mut PhotoDocument) -> Value {
+    let names: Vec<(i64, Value)> = every_layer(&inspect(doc)).iter().map(|layer| (layer["id"].as_i64().unwrap(), layer["name"].clone())).collect();
+    let mut slices = run(doc, "slice.list", json!({}));
+    slices.as_object_mut().unwrap().remove("locked");
+    for slice in slices["slices"].as_array_mut().unwrap() {
+        if let Some(id) = slice.get("layer").and_then(Value::as_i64) {
+            slice["layer"] = names.iter().find(|(known, _)| *known == id).map_or(Value::Null, |(_, name)| name.clone());
+        }
+    }
+    slices
+}
+
+/// `assert_editable_round_trip`, then the guides (`guides()`) and the slices (`slices_of`), which
+/// inspect does not show: the reopened file must answer the same.
+fn assert_guides_and_slices_round_trip(doc: &mut PhotoDocument) {
+    assert_editable_round_trip(doc);
+    let mut reopened = reopen(doc);
+    assert_eq!(reopened.guides().unwrap(), doc.guides().unwrap(), "the guides after saving and reopening");
+    assert_eq!(slices_of(&mut reopened), slices_of(doc), "the slices after saving and reopening");
+}
+
+/// A new document with a 32 × 24 artboard at the top left and two guides of each orientation, one
+/// inside the board and one outside.
+fn board_with_guides() -> (PhotoDocument, i64) {
+    let mut doc = new_doc();
+    let board = run(&mut doc, "layer.new.artboard", json!({ "frame": {"x": 0, "y": 0, "width": 32, "height": 24}, "name": "Board" }));
+    for (orientation, position) in [("vertical", 16), ("vertical", 48), ("horizontal", 12), ("horizontal", 36)] {
+        run(&mut doc, "view.newGuide", json!({ "orientation": orientation, "position": position }));
+    }
+    (doc, board["layer"].as_i64().unwrap())
+}
+
+#[test]
+fn guides_survive_save_and_reopen() {
+    // Every guide lies on a whole or half pixel, which a PSD stores exactly (in 1/32 px).
+    let mut doc = new_doc();
+    // New Guide, Move Guide and Delete Guide.
+    for (orientation, position) in [("vertical", 16.0), ("vertical", 40.5), ("horizontal", 12.0), ("horizontal", 30.0)] {
+        run(&mut doc, "view.newGuide", json!({ "orientation": orientation, "position": position }));
+    }
+    run(&mut doc, "view.moveGuide", json!({ "orientation": "vertical", "index": 1, "position": 44.5 }));
+    run(&mut doc, "view.deleteGuide", json!({ "orientation": "horizontal", "index": 1 }));
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [12.0], "vertical": [16.0, 44.5] }));
+    // New Guide Layout: margins, four columns and two rows, with gutters.
+    run(&mut doc, "view.newGuideLayout", json!({ "columns": 4, "gutter": 4, "rows": 2, "margin": [2, 4, 2, 4] }));
+    // New Guides From Shape: the edges and the middle of a rectangle.
+    run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": 8, "y": 6, "width": 20, "height": 14}, "fill": {"rgb": "#aa3388"}, "name": "Shape" }),
+    );
+    run(&mut doc, "view.newGuidesFromShape", json!({}));
+    assert_eq!(
+        doc.guides().unwrap(),
+        json!({
+            "horizontal": [12.0, 2.0, 46.0, 22.0, 26.0, 6.0, 13.0, 20.0],
+            "vertical": [16.0, 44.5, 4.0, 60.0, 15.0, 19.0, 30.0, 34.0, 45.0, 49.0, 8.0, 18.0, 28.0],
+        })
+    );
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+    // Clear Guides removes every guide; only the one added after it is left.
+    let mut doc = new_doc();
+    run(&mut doc, "view.newGuide", json!({ "orientation": "vertical", "position": 10 }));
+    run(&mut doc, "view.clearGuides", json!({}));
+    run(&mut doc, "view.newGuide", json!({ "orientation": "horizontal", "position": 20 }));
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [20.0], "vertical": [] }));
+    assert_guides_and_slices_round_trip(&mut doc);
+    // Clear Canvas Guides keeps the guides inside the artboard; Clear Selected Artboard Guides
+    // removes them and keeps the others.
+    let (mut doc, _) = board_with_guides();
+    assert_eq!(run(&mut doc, "view.clearCanvasGuides", json!({}))["cleared"], 2);
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [12.0], "vertical": [16.0] }));
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+    let (mut doc, board) = board_with_guides();
+    select_layers(&mut doc, &[board]);
+    assert_eq!(run(&mut doc, "view.clearSelectedArtboardGuides", json!({}))["cleared"], 2);
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [36.0], "vertical": [48.0] }));
+    assert_guides_and_slices_round_trip(&mut doc);
+}
+
+/// The stored slice `id` as `slice.list` answers it.
+fn slice_of(doc: &mut PhotoDocument, id: i64) -> Value {
+    let slices = slices_of(doc);
+    slices["slices"].as_array().unwrap().iter().find(|slice| slice["id"] == id).cloned().unwrap_or_else(|| panic!("no slice {id}: {slices}"))
+}
+
+#[test]
+fn slices_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // New Slice with its options, and one without an image.
+    let options = json!({
+        "name": "hero",
+        "url": "https://example.org/",
+        "target": "_blank",
+        "message": "Hero",
+        "altText": "Hero image",
+        "background": {"rgb": "#336699"},
+    });
+    let mut params = options.clone();
+    params["frame"] = json!({ "x": 4, "y": 4, "width": 20, "height": 12 });
+    let hero = run(&mut doc, "slice.new", params)["slice"].as_i64().unwrap();
+    let slice = slice_of(&mut doc, hero);
+    assert_eq!((slice["origin"].clone(), slice["frame"].clone()), (json!("user"), json!({ "x": 4, "y": 4, "width": 20, "height": 12 })));
+    for (key, value) in options.as_object().unwrap() {
+        assert_eq!(&slice[key], value, "{key}: {slice}");
+    }
+    let text = run(&mut doc, "slice.new", json!({ "frame": {"x": 40, "y": 4, "width": 20, "height": 12}, "kind": "noImage", "cellText": "Hello" }));
+    let text = slice_of(&mut doc, text["slice"].as_i64().unwrap());
+    assert_eq!((text["kind"].clone(), text["cellText"].clone()), (json!("noImage"), json!("Hello")));
+    // Slice Options: the hero slice renamed, linked elsewhere and moved; an auto slice (the strip
+    // above both) promoted to a user slice by its number.
+    let answer = run(
+        &mut doc,
+        "slice.set",
+        json!({ "slice": hero, "name": "banner", "url": "https://example.org/b", "frame": {"x": 4, "y": 6, "width": 24, "height": 10} }),
+    );
+    assert_eq!((answer["name"].clone(), answer["frame"].clone()), (json!("banner"), json!({ "x": 4, "y": 6, "width": 24, "height": 10 })));
+    let strip = run(&mut doc, "slice.set", json!({ "number": 1, "name": "strip", "altText": "top" }));
+    assert_eq!((strip["origin"].clone(), strip["frame"]["y"].clone()), (json!("user"), json!(0)));
+    // A layer-based slice with outsets, which follows its layer.
+    let sliced = block(&mut doc, "Sliced", [8, 26, 12, 10], "#118844");
+    let outset = run(&mut doc, "layer.newLayerBasedSlice", json!({ "layer": sliced, "name": "button" }))["slice"].as_i64().unwrap();
+    run(&mut doc, "slice.set", json!({ "slice": outset, "outsets": {"top": 1, "left": 2, "bottom": 3, "right": 4} }));
+    assert_eq!(slice_of(&mut doc, outset)["frame"], json!({ "x": 6, "y": 25, "width": 18, "height": 14 }));
+    // Promote: a layer-based slice becomes a user slice, which stays when its layer moves.
+    let lifted = block(&mut doc, "Lifted", [28, 26, 10, 8], "#aa22aa");
+    let promoted = run(&mut doc, "layer.newLayerBasedSlice", json!({ "layer": lifted }))["slice"].as_i64().unwrap();
+    run(&mut doc, "slice.promote", json!({ "slice": promoted }));
+    run(&mut doc, "layer.translate", json!({ "layer": lifted, "dx": 0, "dy": 4 }));
+    let slice = slice_of(&mut doc, promoted);
+    assert_eq!(
+        (slice["origin"].clone(), slice["frame"].clone(), slice.get("layer")),
+        (json!("user"), json!({ "x": 28, "y": 26, "width": 10, "height": 8 }), None)
+    );
+    // Divide Slice: three across and two down; Delete Slice removes one more.
+    let grid =
+        run(&mut doc, "slice.new", json!({ "frame": {"x": 44, "y": 28, "width": 18, "height": 12}, "name": "grid" }))["slice"].as_i64().unwrap();
+    let divided = run(&mut doc, "slice.divide", json!({ "slice": grid, "horizontal": 2, "vertical": 3 }));
+    assert_eq!(divided["count"], 6);
+    assert_eq!(slice_of(&mut doc, grid)["frame"], json!({ "x": 44, "y": 28, "width": 6, "height": 6 }));
+    let spare = run(&mut doc, "slice.new", json!({ "frame": {"x": 40, "y": 40, "width": 4, "height": 4} }))["slice"].as_i64().unwrap();
+    run(&mut doc, "slice.delete", json!({ "slice": spare }));
+    assert!(slices_of(&mut doc)["slices"].as_array().unwrap().iter().all(|slice| slice["id"] != spare));
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+    // The layer-based slice keeps its outsets: moved with its layer, it gives the same list.
+    let mut reopened = reopen(&doc);
+    for doc in [&mut doc, &mut reopened] {
+        let sliced = id_of(&*doc, "Sliced");
+        run(doc, "layer.translate", json!({ "layer": sliced, "dx": 6, "dy": 2 }));
+    }
+    assert_eq!(slice_of(&mut doc, outset)["frame"], json!({ "x": 12, "y": 27, "width": 18, "height": 14 }));
+    assert_eq!(slices_of(&mut reopened), slices_of(&mut doc), "the slices after moving the sliced layer");
+    // Slices From Guides replaces the slices with the grid the guides make.
+    let mut doc = new_doc();
+    run(&mut doc, "slice.new", json!({ "frame": {"x": 4, "y": 4, "width": 10, "height": 10} }));
+    run(&mut doc, "view.newGuide", json!({ "orientation": "vertical", "position": 32 }));
+    run(&mut doc, "view.newGuide", json!({ "orientation": "horizontal", "position": 24 }));
+    assert_eq!(run(&mut doc, "slice.fromGuides", json!({}))["slices"], 4);
+    let frames: Vec<Value> = slices_of(&mut doc)["slices"].as_array().unwrap().iter().map(|slice| slice["frame"].clone()).collect();
+    assert_eq!(frames[3], json!({ "x": 32, "y": 24, "width": 32, "height": 24 }), "{frames:?}");
+    assert_guides_and_slices_round_trip(&mut doc);
+    // Clear Slices removes the user and layer-based slices: one auto slice is left.
+    let mut doc = new_doc();
+    run(&mut doc, "slice.new", json!({ "frame": {"x": 4, "y": 4, "width": 10, "height": 10} }));
+    let sliced = block(&mut doc, "Sliced", [30, 20, 10, 10], "#118844");
+    run(&mut doc, "layer.newLayerBasedSlice", json!({ "layer": sliced }));
+    assert_eq!(run(&mut doc, "view.clearSlices", json!({}))["cleared"], 2);
+    let slices = slices_of(&mut doc);
+    assert!(slices["slices"].as_array().unwrap().iter().all(|slice| slice["origin"] == "auto"), "{slices}");
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+}

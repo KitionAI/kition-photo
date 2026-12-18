@@ -1,0 +1,17 @@
+format: 1
+id: photo.layer.video/save-reopen
+feature: photo.layer.video
+intent: >-
+  A video layer rasterized to the frame it shows and a deleted timeline survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and Timeline Info answers the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (rasterized_video_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: rasterized_video_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

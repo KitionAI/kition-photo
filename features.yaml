@@ -649,7 +649,7 @@ features:
     status: partial
     commands: [layer.objectLayers.newObjectLayerViaCopy, layer.objectLayers.rasterize, layer.objectLayers.editContents, layer.objectLayers.saveContents, layer.objectLayers.replaceContents, layer.objectLayers.exportContents, layer.objectLayers.relinkToFile, layer.objectLayers.updateModifiedContent, layer.objectLayers.updateAllModifiedContent, layer.objectLayers.convertToEmbedded, layer.objectLayers.convertToLinked, layer.stackMode.entropy, layer.stackMode.kurtosis, layer.stackMode.maximum, layer.stackMode.mean, layer.stackMode.median, layer.stackMode.minimum, layer.stackMode.range, layer.stackMode.skewness, layer.stackMode.standardDeviation, layer.stackMode.summation, layer.stackMode.variance, layer.stackMode.none, layer.objectLayers.revealInFinder, layer.objectLayers.warp, layer.objectLayers.pinWarp, layer.objectLayers.perspectiveWarp]
     paths: [crates/engine/engine/src/object_layer_cmds.rs, crates/engine/automation/src/workspace.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/distort_cmds.rs, crates/formats/format/src/host_files.rs, bindings/headless/tests/workspace_only.rs]
-    cases: [regressions/issue-workspace-escape]
+    cases: [regressions/issue-workspace-escape, photo.layer.object-layers/save-reopen]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -662,6 +662,7 @@ features:
     paths: [crates/engine/engine/src/video_cmds.rs, crates/engine/engine/src/timeline_cmds.rs, bindings/wasm/src/mutates.rs, crates/engine/automation/src/workspace.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.layer.video/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.arrange
     title: "Align, distribute and arrange layers"
@@ -683,6 +684,7 @@ features:
     paths: [crates/engine/engine/src/artboard_cmds.rs, crates/engine/engine/src/pick_cmds.rs, crates/engine/engine/src/frame_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.layer.artboards/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.rasterize
     title: "Rasterize, matting and combine shapes"
@@ -704,6 +706,7 @@ features:
     paths: [crates/engine/engine/src/comps_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.layer.comps/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.manage
     title: "Group, duplicate, merge, link, lock, select, rename and delete layers"
@@ -736,6 +739,7 @@ features:
     paths: [crates/engine/engine/src/slice_cmds.rs, crates/engine/engine/src/edit_cmds.rs, crates/engine/engine/src/file_cmds.rs, bindings/wasm/src/lib.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.view.guides/save-reopen]
     since: "2026-11-17"
   - id: photo.review.comments
     title: "Comment threads on what a person selects (the shared CommentThread and Comment): the frame's comments button and panel, the shortcut, New Comment in the canvas's and Layers rows' menus and the Note tool's click; a thread on layers (quoting a type layer's selected words), on a selection's area or at a point pressed on the image, its pin there and following its layer, the thread shown beside its pin; replies, edits by the author, resolve, move and delete; a PSD keeps them as its notes and opens its notes as threads; a person who may only comment comments"
