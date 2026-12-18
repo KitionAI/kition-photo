@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.6
+
 - Stored members, command parameters and readouts use the shared vocabulary's names: the image's
   and a pixel format's bit depth is `bitDepth`, the integer 8, 16 or 32 (`file.new`,
   `file.presets.save`, `file.automate.contactSheetII`, `file.automate.mergeToHdrPro` and

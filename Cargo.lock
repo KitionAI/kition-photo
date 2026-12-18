@@ -1598,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "kdm-model"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-kit",
  "kition-photo-codecs",
@@ -2014,7 +2014,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-headless",
  "kition-kit",
@@ -2034,7 +2034,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-affinity"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -2044,7 +2044,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-algo"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-photo-color",
  "kition-photo-geom",
@@ -2058,7 +2058,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-automation"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "base64",
  "cap-std",
@@ -2076,7 +2076,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-cms"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "moxcms",
  "rayon",
@@ -2084,7 +2084,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-codecs"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "exr",
  "flate2",
@@ -2104,7 +2104,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-color"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-kdm",
  "kition-photo-cms",
@@ -2113,7 +2113,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-compose"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "criterion",
  "kition-photo-color",
@@ -2127,7 +2127,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-doc"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "getrandom 0.2.17",
  "kition-photo-color",
@@ -2139,7 +2139,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-engine"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "blake3",
  "flate2",
@@ -2174,7 +2174,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-format"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-container",
  "kition-photo-color",
@@ -2191,21 +2191,21 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-geom"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kition-photo-heif"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "heic-rs",
 ]
 
 [[package]]
 name = "kition-photo-io"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "blake3",
  "crc32fast",
@@ -2233,7 +2233,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-kit"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "base64",
  "image",
@@ -2257,14 +2257,14 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-ops"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-photo-doc",
 ]
 
 [[package]]
 name = "kition-photo-paint"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-photo-color",
  "kition-photo-geom",
@@ -2275,7 +2275,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-plugins"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-photo-color",
  "kition-photo-geom",
@@ -2290,7 +2290,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-psd"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "flate2",
  "kition-photo-psd",
@@ -2301,7 +2301,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-raster"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-photo-color",
  "kition-photo-geom",
@@ -2310,7 +2310,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-raw"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "flate2",
  "jxl-oxide",
@@ -2323,7 +2323,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-text"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "flate2",
  "hypher",
@@ -2338,7 +2338,7 @@ dependencies = [
 
 [[package]]
 name = "kition-photo-vector"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "kition-photo-color",
  "kition-photo-doc",
@@ -4496,7 +4496,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "serde_json",
 ]
