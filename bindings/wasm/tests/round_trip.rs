@@ -2608,3 +2608,563 @@ fn slices_survive_save_and_reopen() {
     select_top(&mut doc);
     assert_guides_and_slices_round_trip(&mut doc);
 }
+
+/// Shows the Channels panel as a reopened file shows it: the composite targeted, every colour
+/// channel shown and every alpha and spot channel hidden. Which channel is targeted and which
+/// channels show belong to the session's view, which a file does not keep.
+fn view_composite(doc: &mut PhotoDocument) {
+    run(doc, "channel.target", json!({ "channel": "composite" }));
+    let channels = run(doc, "channel.list", json!({}));
+    for colour in channels["colors"].as_array().unwrap() {
+        if colour["hidden"] == true {
+            let name = colour["name"].as_str().unwrap().to_lowercase();
+            run(doc, "channel.setVisible", json!({ "channel": name, "hidden": false }));
+        }
+    }
+    for alpha in channels["alpha"].as_array().unwrap() {
+        if alpha["hidden"] == false {
+            run(doc, "channel.setVisible", json!({ "channel": alpha["index"], "hidden": true }));
+        }
+    }
+}
+
+/// The bounds of the selection and, with the selection filled black on a new layer at the top,
+/// the picture; an empty selection gives no bounds and the picture as it is.
+fn picture_of_selection(doc: &mut PhotoDocument) -> (Value, Vec<u8>) {
+    let state = inspect(doc);
+    if state["hasSelection"] == true {
+        run(doc, "layer.new.layer", json!({ "name": "Loaded" }));
+        run(doc, "edit.fill", json!({ "color": {"rgb": "#000000"} }));
+        run(doc, "edit.deselectAll", json!({}));
+    }
+    (state["selectionArea"].clone(), composite(doc))
+}
+
+/// The pixels of the Quick Mask and of each alpha and spot channel, which inspect does not show,
+/// through the selection each gives: leaving Quick Mask mode turns the Quick Mask into a selection,
+/// and Load Selection (`select.loadSelection`) loads a channel as one (`picture_of_selection`).
+/// Edits `doc`, so this comes last.
+fn channel_pictures(doc: &mut PhotoDocument) -> Vec<(String, Value, Vec<u8>)> {
+    let channels = run(doc, "channel.list", json!({}));
+    let mut pictures = Vec::new();
+    if channels["quickMask"].is_object() {
+        run(doc, "select.editInQuickMaskMode", json!({ "on": false }));
+        let (area, picture) = picture_of_selection(doc);
+        pictures.push(("the Quick Mask".to_owned(), area, picture));
+    }
+    for alpha in channels["alpha"].as_array().unwrap() {
+        run(doc, "select.loadSelection", json!({ "channel": alpha["index"] }));
+        let (area, picture) = picture_of_selection(doc);
+        pictures.push((format!("channel {}", alpha["name"]), area, picture));
+    }
+    pictures
+}
+
+/// `assert_round_trip`, then what inspect does not show of the channels: the reopened file must
+/// answer Channels (`channel.list`, which only reads) the same and give the same pixels in the
+/// Quick Mask and in each channel (`channel_pictures`). Edits `doc`, so this comes last.
+fn assert_channels_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut reopened = reopen(doc);
+    let mut changed = Vec::new();
+    differences("", &run(doc, "channel.list", json!({})), &run(&mut reopened, "channel.list", json!({})), &mut changed);
+    assert!(changed.is_empty(), "Channels after saving and reopening:\n{}", changed.join("\n"));
+    let (original, saved) = (channel_pictures(doc), channel_pictures(&mut reopened));
+    assert_eq!(saved.len(), original.len(), "the channels after saving and reopening");
+    for ((what, area, picture), (_, saved_area, saved_picture)) in original.iter().zip(&saved) {
+        assert_eq!(saved_area, area, "the selection {what} gives after saving and reopening");
+        assert!(saved_picture == picture, "the pixels of {what} after saving and reopening");
+    }
+}
+
+/// The work path (`path.info`), with its points at the precision a PSD keeps (`psd_path_precision`).
+fn work_path(doc: &mut PhotoDocument) -> Value {
+    let size = size_of(doc);
+    let mut answer = run(doc, "path.info", json!({ "name": "work" }));
+    psd_path_precision(&mut answer["path"], size);
+    answer
+}
+
+#[test]
+fn floated_traced_refined_and_saved_selections_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Float Selection cuts the selected pixels into a floating piece and moves it; Drop Floating
+    // Selection puts the piece back into its layer. With `copy` the selected pixels stay and a
+    // moved duplicate is dropped.
+    let pixel = |doc: &mut PhotoDocument, x: i64, y: i64| run(doc, "file.pixel", json!({ "x": x, "y": y }));
+    block(&mut doc, "Red", [4, 4, 12, 10], "#cc2200");
+    let (red, white) = (pixel(&mut doc, 5, 5), pixel(&mut doc, 1, 1));
+    run(&mut doc, "select.rect", json!({ "x": 4, "y": 4, "width": 12, "height": 10 }));
+    assert_eq!(run(&mut doc, "select.float", json!({ "dx": 4, "dy": 2 }))["offset"], json!([4, 2]));
+    assert_eq!(run(&mut doc, "select.drop", json!({}))["dropped"], true);
+    assert_eq!((pixel(&mut doc, 5, 5), pixel(&mut doc, 18, 15)), (white, red.clone()), "the piece is moved");
+    run(&mut doc, "select.rect", json!({ "x": 8, "y": 6, "width": 12, "height": 10 }));
+    run(&mut doc, "select.float", json!({ "dx": 0, "dy": 14, "copy": true }));
+    assert_eq!(run(&mut doc, "select.drop", json!({}))["dropped"], true);
+    run(&mut doc, "edit.deselectAll", json!({}));
+    assert_eq!((pixel(&mut doc, 10, 8), pixel(&mut doc, 10, 22)), (red.clone(), red), "the piece stays and its copy is dropped below it");
+    // Convert Selection to Shape makes a shape layer of the selection.
+    run(&mut doc, "select.rect", json!({ "x": 48, "y": 4, "width": 12, "height": 10 }));
+    let shape = run(&mut doc, "select.convertToShape", json!({ "fill": {"rgb": "#22aa44"}, "name": "Box" }));
+    assert_eq!(layer_of(&doc, shape["layer"].as_i64().unwrap())["kind"], "shape", "{shape}");
+    // Edge Refine puts the refined selection in a layer mask, or in a new layer with a mask.
+    let blue = block(&mut doc, "Blue", [24, 26, 16, 16], "#2244cc");
+    run(&mut doc, "select.rect", json!({ "x": 26, "y": 28, "width": 10, "height": 10 }));
+    assert_eq!(run(&mut doc, "select.edgeRefine", json!({ "feather": 1, "output": "layerMask" }))["layer"], blue);
+    assert_eq!(layer_of(&doc, blue)["hasMask"], true);
+    let green = block(&mut doc, "Green", [44, 26, 16, 16], "#22aa44");
+    run(&mut doc, "select.rect", json!({ "x": 46, "y": 28, "width": 10, "height": 10 }));
+    let made = run(&mut doc, "select.edgeRefine", json!({ "smooth": 20, "output": "newLayerWithMask" }))["layer"].as_i64().unwrap();
+    assert_ne!(made, green);
+    assert_eq!(layer_of(&doc, made)["hasMask"], true);
+    // Save Selection keeps a selection as a channel: a feathered ellipse with a rectangle added to
+    // it, and a lasso in a channel of its own.
+    run(&mut doc, "select.rect", json!({ "x": 8, "y": 6, "width": 30, "height": 20, "ellipse": true, "feather": 3 }));
+    assert_eq!(run(&mut doc, "select.saveSelection", json!({ "name": "Oval" }))["channel"], 0);
+    run(&mut doc, "select.rect", json!({ "x": 20, "y": 10, "width": 30, "height": 20 }));
+    assert_eq!(run(&mut doc, "select.saveSelection", json!({ "channel": "Oval", "operation": "add" }))["channel"], 0);
+    run(&mut doc, "select.lasso", json!({ "points": [[4, 4], [40, 6], [30, 40], [6, 30]] }));
+    assert_eq!(run(&mut doc, "select.saveSelection", json!({ "name": "Lasso" }))["channel"], 1);
+    let names: Vec<Value> = run(&mut doc, "channel.list", json!({}))["alpha"].as_array().unwrap().iter().map(|alpha| alpha["name"].clone()).collect();
+    assert_eq!(names, ["Oval", "Lasso"]);
+    // Make Work Path traces the selection.
+    run(&mut doc, "select.rect", json!({ "x": 26, "y": 4, "width": 20, "height": 14, "ellipse": true }));
+    let traced = run(&mut doc, "select.toWorkPath", json!({ "tolerance": 1 }));
+    assert!(traced["knots"].as_u64().unwrap() >= 2, "{traced}");
+    assert!(run(&mut doc, "path.list", json!({}))["workPath"].is_object());
+    // Edit in Quick Mask Mode turns the selection into the Quick Mask, which is painted on and
+    // left on: a file keeps the Quick Mask.
+    run(&mut doc, "select.rect", json!({ "x": 40, "y": 20, "width": 20, "height": 20 }));
+    assert_eq!(run(&mut doc, "select.editInQuickMaskMode", json!({ "on": true }))["quickMask"], true);
+    run(&mut doc, "paint.stroke", json!({ "points": [[4, 44, 1], [30, 44, 1]], "size": 4, "color": {"rgb": "#ffffff"}, "target": "quickMask" }));
+    let state = inspect(&doc);
+    assert_eq!((state["quickMask"].clone(), state["hasSelection"].clone()), (json!(true), json!(false)), "{state}");
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+    assert_eq!(work_path(&mut reopen(&doc)), work_path(&mut doc), "the work path after saving and reopening");
+    assert_channels_round_trip(&mut doc);
+}
+
+/// A new document with two blocks on a layer above the white Background: red at the left, blue
+/// at the right.
+fn two_blocks() -> PhotoDocument {
+    let mut doc = new_doc();
+    block(&mut doc, "Red", [6, 8, 18, 14], "#cc2200");
+    block(&mut doc, "Blue", [36, 20, 20, 18], "#2244cc");
+    doc
+}
+
+/// The names of the alpha and spot channels, in the Channels panel's order.
+fn channel_names(doc: &mut PhotoDocument) -> Vec<Value> {
+    run(doc, "channel.list", json!({}))["alpha"].as_array().unwrap().iter().map(|alpha| alpha["name"].clone()).collect()
+}
+
+#[test]
+fn alpha_and_spot_channels_survive_save_and_reopen() {
+    // A PSD stores a channel's opacity and a spot channel's solidity in whole percent, and their
+    // colours as 16-bit RGB: these values are stored exactly.
+    let mut doc = two_blocks();
+    // New Channel: filled white, from a feathered selection, and black; each new channel is
+    // targeted and shown.
+    let white = run(
+        &mut doc,
+        "channel.new",
+        json!({ "name": "White", "fill": "white", "color": {"rgb": "#00ff00"}, "opacity": 0.3, "indicates": "selected" }),
+    );
+    assert_eq!(white["channel"], 0);
+    run(&mut doc, "select.rect", json!({ "x": 8, "y": 6, "width": 30, "height": 20, "ellipse": true, "feather": 2 }));
+    run(&mut doc, "channel.new", json!({ "name": "Oval", "fill": "selection" }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    run(&mut doc, "channel.new", json!({ "name": "Black" }));
+    let channels = run(&mut doc, "channel.list", json!({}));
+    assert_eq!(channels["alpha"][0]["color"], json!({ "rgb": "#00FF00" }), "{channels}");
+    assert_eq!(
+        (channels["alpha"][0]["indicates"].clone(), channels["alpha"][0]["opacity"].clone()),
+        (json!("selectedAreas"), json!(0.3)),
+        "{channels}"
+    );
+    assert_eq!(channels["target"], json!({ "kind": "alpha", "index": 2 }), "{channels}");
+    // With the black channel targeted, a stroke paints into it; a `target` sends a stroke into
+    // another channel.
+    run(&mut doc, "paint.stroke", json!({ "points": [[8, 40, 1], [56, 40, 1]], "size": 4, "color": {"rgb": "#ffffff"} }));
+    run(&mut doc, "paint.pencil", json!({ "points": [[4, 30], [60, 30]], "size": 3, "color": {"rgb": "#000000"}, "target": {"channel": 0} }));
+    // New Spot Channel from a selection, with its ink colour and solidity.
+    run(&mut doc, "select.rect", json!({ "x": 30, "y": 4, "width": 24, "height": 12 }));
+    run(&mut doc, "channel.newSpot", json!({ "name": "Gold", "color": {"rgb": "#d4a017"}, "solidity": 0.4 }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    // Duplicate Channel: a colour channel copied into a new channel, and that copy inverted.
+    run(&mut doc, "channel.duplicate", json!({ "channel": "red", "name": "Red copy" }));
+    run(&mut doc, "channel.duplicate", json!({ "channel": "Red copy", "name": "Inverted", "invert": true }));
+    assert_eq!(channel_names(&mut doc), ["White", "Oval", "Black", "Gold", "Red copy", "Inverted"]);
+    // Rename, Reorder and Delete Channel.
+    run(&mut doc, "channel.rename", json!({ "channel": "White", "name": "Light" }));
+    run(&mut doc, "channel.move", json!({ "channel": "Oval", "to": 0 }));
+    run(&mut doc, "channel.delete", json!({ "channel": "Black" }));
+    assert_eq!(channel_names(&mut doc), ["Oval", "Light", "Gold", "Red copy", "Inverted"]);
+    // Channel Options: another name, colour, opacity and what the colour indicates; and an alpha
+    // channel made a spot channel.
+    run(
+        &mut doc,
+        "channel.options",
+        json!({ "channel": "Light", "name": "Options", "indicates": "masked", "color": {"rgb": "#0000ff"}, "opacity": 0.75 }),
+    );
+    run(&mut doc, "channel.options", json!({ "channel": "Inverted", "indicates": "spot", "color": {"rgb": "#00aa88"}, "solidity": 0.6 }));
+    let channels = run(&mut doc, "channel.list", json!({}));
+    assert_eq!(channels["alpha"][1]["name"], "Options", "{channels}");
+    assert_eq!(channels["alpha"][1]["color"], json!({ "rgb": "#0000FF" }), "{channels}");
+    assert_eq!(channels["alpha"][2]["spot"], json!({ "color": {"rgb": "#D4A017"}, "solidity": 0.4 }), "{channels}");
+    assert_eq!(channels["alpha"][4]["spot"], json!({ "color": {"rgb": "#00AA88"}, "solidity": 0.6 }), "{channels}");
+    view_composite(&mut doc);
+    select_top(&mut doc);
+    assert_channels_round_trip(&mut doc);
+}
+
+/// `assert_round_trip` for a document named apart from its file: a reopened file takes the name
+/// it is opened under (`reopen` opens art.psd), so the document's name is left out.
+fn assert_renamed_round_trip(doc: &mut PhotoDocument) {
+    let without_name = |mut state: Value| {
+        state.as_object_mut().unwrap().remove("name");
+        state
+    };
+    let mut reopened = reopen(doc);
+    let before = without_name(lasting(doc));
+    let mut changed = Vec::new();
+    differences("", &before, &without_name(lasting(&mut reopened)), &mut changed);
+    assert!(changed.is_empty(), "the document after saving and reopening:\n{}", changed.join("\n"));
+    assert!(composite(&reopened) == composite(doc), "the composite after saving and reopening");
+    assert_eq!(without_name(lasting(&mut reopen(&reopened))), before, "a second save of the reopened file");
+}
+
+#[test]
+fn merged_split_and_combined_channels_survive_save_and_reopen() {
+    // Merge Spot Channel prints the spot ink into the image, which it flattens.
+    let mut doc = two_blocks();
+    run(&mut doc, "select.rect", json!({ "x": 8, "y": 6, "width": 30, "height": 20 }));
+    run(&mut doc, "channel.newSpot", json!({ "name": "Gold", "color": {"rgb": "#d4a017"}, "solidity": 0.5 }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let before = composite(&doc);
+    run(&mut doc, "channel.mergeSpot", json!({ "channel": "Gold" }));
+    assert!(channel_names(&mut doc).is_empty());
+    assert_eq!(names_in(&inspect(&doc)["layers"]), ["Background"]);
+    assert!(composite(&doc) != before, "the ink is printed into the picture");
+    view_composite(&mut doc);
+    select_top(&mut doc);
+    assert_channels_round_trip(&mut doc);
+    // Split Channels makes a grayscale document of each colour channel and closes the original;
+    // Merge Channels combines the three into one RGB document.
+    let mut doc = two_blocks();
+    assert_eq!(run(&mut doc, "channel.split", json!({}))["documents"], json!([0, 1, 2]));
+    for (index, name) in ["art.psd_R", "art.psd_G", "art.psd_B"].iter().enumerate() {
+        run(&mut doc, "file.activate", json!({ "document": index }));
+        assert_eq!(inspect(&doc)["name"], *name);
+        assert_renamed_round_trip(&mut doc);
+    }
+    assert_eq!(run(&mut doc, "channel.merge", json!({ "mode": "rgb", "name": "Merged" }))["document"], 0);
+    assert_eq!(inspect(&doc)["name"], "Merged");
+    assert_eq!(run(&mut doc, "channel.list", json!({}))["composite"], "RGB");
+    assert_renamed_round_trip(&mut doc);
+}
+
+/// The parameters of a tool used in a cell whose top-left corner is at `(x, y)`.
+type AtCell = fn(i64, i64) -> Value;
+
+/// The settings of each command in `tools`, as `(command, params)` of a tool used in square `cell`
+/// of the canvas (`cell_at`), its top-left corner at `(x, y)`: the brushes, retouching and clone
+/// tools that work on a layer's pixels, as `paint_cell` paints them.
+fn retouching_tools() -> Vec<(&'static str, Value)> {
+    let tools: [(&str, AtCell); 16] = [
+        ("paint.pencil", |x, y| json!({ "points": [[x + 2, y + 6], [x + 14, y + 6]], "size": 2, "color": {"rgb": "#ff00ff"} })),
+        (
+            "paint.mixerBrush",
+            |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 5, "color": {"rgb": "#ff00ff"}, "wet": 0.5, "load": 0.5, "mix": 0.5 }),
+        ),
+        ("paint.colorReplacement", |x, y| json!({ "points": [[x + 4, y + 4], [x + 12, y + 8]], "size": 6, "color": {"rgb": "#00ff00"} })),
+        ("paint.magicEraser", |x, y| json!({ "x": x + 8, "y": y + 6 })),
+        ("paint.backgroundEraser", |x, y| json!({ "points": [[x + 4, y + 4], [x + 12, y + 8]], "size": 6 })),
+        ("paint.cloneStamp", |x, y| json!({ "points": [[x + 12, y + 9], [x + 14, y + 10]], "size": 4, "source": [x + 8, y + 6] })),
+        ("paint.patternStamp", |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6 })),
+        ("paint.healingBrush", |x, y| json!({ "points": [[x + 12, y + 9], [x + 14, y + 10]], "size": 4, "source": [x + 8, y + 6] })),
+        ("paint.spotHealing", |x, y| json!({ "points": [[x + 8, y + 6]], "size": 4 })),
+        ("paint.dodge", |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6, "exposure": 1 })),
+        ("paint.burn", |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6, "exposure": 1 })),
+        ("paint.sponge", |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6 })),
+        ("paint.blur", |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6, "strength": 1 })),
+        ("paint.sharpen", |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6, "strength": 1 })),
+        ("paint.smudge", |x, y| json!({ "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6 })),
+        ("paint.bucket", |x, y| json!({ "x": x + 1, "y": y + 11, "color": {"rgb": "#00ff88"} })),
+    ];
+    tools
+        .iter()
+        .enumerate()
+        .map(|(cell, (command, params))| {
+            let (x, y) = cell_at(cell);
+            (*command, params(x, y))
+        })
+        .collect()
+}
+
+#[test]
+fn painted_and_retouched_layers_survive_save_and_reopen() {
+    // Each tool works on a layer painted in a cell of its own, inside a selection of that cell.
+    let mut doc = new_doc();
+    for (cell, (command, params)) in retouching_tools().into_iter().enumerate() {
+        paint_cell(&mut doc, command, cell);
+        select_cell(&mut doc, cell);
+        let before = composite(&doc);
+        run(&mut doc, command, params);
+        run(&mut doc, "edit.deselectAll", json!({}));
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}
+
+#[test]
+fn patched_moved_restored_and_filled_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Each command works on a layer painted in a cell of its own; the picture must change.
+    let changed = |doc: &mut PhotoDocument, command: &str, params: Value| {
+        let before = composite(doc);
+        let answer = run(doc, command, params);
+        assert!(composite(doc) != before, "{command} changes the picture");
+        answer
+    };
+    // Gradient, inside a selection of the cell.
+    paint_cell(&mut doc, "paint.gradient", 0);
+    select_cell(&mut doc, 0);
+    let (x, y) = cell_at(0);
+    changed(
+        &mut doc,
+        "paint.gradient",
+        json!({ "from": [x, y], "to": [x + 16, y + 12], "colors": [{"rgb": "#ff0000"}, {"rgb": "#0000ff"}], "opacity": 0.5 }),
+    );
+    // Paint Bucket with a pattern, inside a selection of the cell.
+    paint_cell(&mut doc, "paint.bucket", 1);
+    select_cell(&mut doc, 1);
+    let (x, y) = cell_at(1);
+    changed(&mut doc, "paint.bucket", json!({ "x": x + 1, "y": y + 11, "contents": "pattern", "scale": 0.5 }));
+    // Patch: a yellow blemish on an opaque blue block is repaired with the clean blue from where
+    // the selection was dragged to (the patch is healed into the pixels around it, so it needs an
+    // opaque layer).
+    let (x, y) = cell_at(2);
+    block(&mut doc, "paint.patch", [x, y, CELL_W, CELL_H], "#3366cc");
+    run(&mut doc, "paint.stroke", json!({ "points": [[x + 4, y + 6, 1], [x + 5, y + 6, 1]], "size": 3, "hardness": 1, "color": {"rgb": "#ffff00"} }));
+    run(&mut doc, "select.rect", json!({ "x": x + 1, "y": y + 3, "width": 7, "height": 7 }));
+    let patched = changed(&mut doc, "paint.patch", json!({ "offset": [8, 0] }));
+    assert_eq!(patched["offset"], json!([8, 0]), "{patched}");
+    // Smart Move: a red square on an opaque blue block moves by the offset, and the place it left
+    // is filled from the blue around it.
+    let (x, y) = cell_at(3);
+    block(&mut doc, "paint.smartMove", [x, y, CELL_W, CELL_H], "#3366cc");
+    run(&mut doc, "select.rect", json!({ "x": x + 2, "y": y + 3, "width": 4, "height": 4 }));
+    run(&mut doc, "edit.fill", json!({ "color": {"rgb": "#cc2200"} }));
+    run(&mut doc, "select.rect", json!({ "x": x + 1, "y": y + 2, "width": 6, "height": 6 }));
+    let moved = changed(&mut doc, "paint.smartMove", json!({ "offset": [8, 2] }));
+    assert_eq!(moved["mode"], "move", "{moved}");
+    run(&mut doc, "edit.deselectAll", json!({}));
+    // History Brush paints back the state before a blur of the cell.
+    let blurred = paint_cell(&mut doc, "paint.historyBrush", 4);
+    select_cell(&mut doc, 4);
+    run(&mut doc, "filter.blur.gaussianBlur", json!({ "radius": 3 }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let history = inspect(&doc)["history"].as_array().unwrap().clone();
+    let state = history.iter().rposition(|entry| entry == "Gaussian Blur").unwrap() - 1;
+    let (x, y) = cell_at(4);
+    changed(&mut doc, "paint.historyBrush", json!({ "layer": blurred, "points": [[x + 3, y + 3], [x + 13, y + 9]], "size": 6, "state": state }));
+    // Red Eye darkens a red pupil in an eye that fills the four cells at the bottom left.
+    run(&mut doc, "layer.new.layer", json!({ "name": "paint.redEye" }));
+    run(&mut doc, "select.rect", json!({ "x": 4, "y": 26, "width": 20, "height": 20, "ellipse": true }));
+    run(&mut doc, "edit.fill", json!({ "color": {"rgb": "#f0d0b0"} }));
+    run(&mut doc, "select.rect", json!({ "x": 10, "y": 32, "width": 8, "height": 8, "ellipse": true }));
+    run(&mut doc, "edit.fill", json!({ "color": {"rgb": "#e01010"} }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let fixed = changed(&mut doc, "paint.redEye", json!({ "x": 14, "y": 36 }));
+    assert!(fixed["pixels"].as_u64().unwrap() > 0, "{fixed}");
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}
+
+/// Each gradient fill layer's settings as Gradient Fill Settings (`gradient.fill.get`) answers
+/// them, with the layer given by its name: inspect leaves out a gradient fill's opacity stops,
+/// midpoints, offset, dither and alignment.
+fn gradient_fills(doc: &mut PhotoDocument) -> Vec<Value> {
+    let layers = every_layer(&inspect(doc));
+    layers
+        .iter()
+        .filter(|layer| layer["fillContent"]["gradient"].is_object())
+        .map(|layer| {
+            let mut answer = run(doc, "gradient.fill.get", json!({ "layer": layer["id"] }));
+            answer["layer"] = layer["name"].clone();
+            answer
+        })
+        .collect()
+}
+
+/// `assert_round_trip`, then each gradient fill's settings (`gradient_fills`): the reopened file
+/// must answer the same.
+fn assert_gradient_fills_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut changed = Vec::new();
+    differences("", &Value::Array(gradient_fills(doc)), &Value::Array(gradient_fills(&mut reopen(doc))), &mut changed);
+    assert!(changed.is_empty(), "the gradient fills after saving and reopening:\n{}", changed.join("\n"));
+}
+
+#[test]
+fn gradient_fill_layers_survive_save_and_reopen() {
+    // A PSD stores a stop's location in 1/4096 and a midpoint in whole percent: every location and
+    // midpoint here is stored exactly.
+    let mut doc = new_doc();
+    // Gradient (Live) with its handles, stops, style, reverse and dither, masked by the selection.
+    select_cell(&mut doc, 0);
+    let (x, y) = cell_at(0);
+    let added = run(
+        &mut doc,
+        "gradient.fill.add",
+        json!({ "from": [x, y], "to": [x + 16, y + 12], "style": "radial", "stops": [[0, {"rgb": "#ffee00"}], [0.5, {"rgb": "#ff0000"}], [1, {"rgb": "#220066"}]], "reverse": true, "dither": false }),
+    );
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let first = added["layer"].as_i64().unwrap();
+    let settings = run(&mut doc, "gradient.fill.get", json!({ "layer": first }));
+    assert_eq!(
+        (settings["style"].clone(), settings["reverse"].clone(), settings["dither"].clone()),
+        (json!("radial"), json!(true), json!(false)),
+        "{settings}"
+    );
+    assert_eq!(layer_of(&doc, first)["hasMask"], true);
+    // Edit Gradient Fill: style, angle, scale, offset, reverse, dither and alignment; then the
+    // handles.
+    select_cell(&mut doc, 1);
+    let (x, y) = cell_at(1);
+    let second = run(
+        &mut doc,
+        "gradient.fill.add",
+        json!({ "from": [x, y], "to": [x + 16, y + 12], "stops": [[0, {"rgb": "#ff2000"}], [1, {"rgb": "#0020ff"}]] }),
+    )["layer"]
+        .as_i64()
+        .unwrap();
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let set = run(
+        &mut doc,
+        "gradient.fill.set",
+        json!({ "layer": second, "style": "diamond", "angle": 30, "scale": 0.75, "offset": [0.25, -0.125], "reverse": true, "dither": false, "align": false }),
+    );
+    assert_eq!(
+        (set["style"].clone(), set["angle"].clone(), set["scale"].clone(), set["offset"].clone()),
+        (json!("diamond"), json!(30.0), json!(0.75), json!([0.25, -0.125])),
+        "{set}"
+    );
+    select_cell(&mut doc, 2);
+    let (x, y) = cell_at(2);
+    let third = run(
+        &mut doc,
+        "gradient.fill.add",
+        json!({ "from": [x, y], "to": [x + 16, y + 12], "stops": [[0, {"rgb": "#ff2000"}], [1, {"rgb": "#0020ff"}]] }),
+    )["layer"]
+        .as_i64()
+        .unwrap();
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let before = composite(&doc);
+    let set = run(&mut doc, "gradient.fill.set", json!({ "layer": third, "from": [16, 12], "to": [48, 36] }));
+    assert_eq!((set["from"].clone(), set["to"].clone()), (json!([16.0, 12.0]), json!([48.0, 36.0])), "{set}");
+    assert!(composite(&doc) != before, "the handles change the picture");
+    // New stops and midpoints.
+    select_cell(&mut doc, 3);
+    let (x, y) = cell_at(3);
+    let fourth = run(
+        &mut doc,
+        "gradient.fill.add",
+        json!({ "from": [x, y], "to": [x + 16, y + 12], "stops": [[0, {"rgb": "#ff2000"}], [1, {"rgb": "#0020ff"}]] }),
+    )["layer"]
+        .as_i64()
+        .unwrap();
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let set = run(
+        &mut doc,
+        "gradient.fill.set",
+        json!({ "layer": fourth, "stops": [[0, {"rgb": "#000000"}], [0.25, {"rgb": "#ff0000"}], [1, {"rgb": "#ffffff"}]], "midpoints": [0.25, 0.75] }),
+    );
+    assert_eq!(set["midpoints"], json!([0.25, 0.75]), "{set}");
+    // Edit Gradient Stop: add, move, recolour and delete colour stops, and move a midpoint.
+    select_cell(&mut doc, 4);
+    let (x, y) = cell_at(4);
+    let fifth = run(
+        &mut doc,
+        "gradient.fill.add",
+        json!({ "from": [x, y], "to": [x + 16, y + 12], "stops": [[0, {"rgb": "#ff2000"}], [1, {"rgb": "#0020ff"}]] }),
+    )["layer"]
+        .as_i64()
+        .unwrap();
+    run(&mut doc, "edit.deselectAll", json!({}));
+    for edit in [
+        json!({ "action": "add", "location": 0.5, "color": {"rgb": "#00ff00"} }),
+        json!({ "action": "move", "index": 1, "location": 0.75 }),
+        json!({ "action": "color", "index": 0, "color": {"rgb": "#ffff00"} }),
+        json!({ "action": "add", "location": 0.25, "color": {"rgb": "#ff00ff"} }),
+        json!({ "action": "delete", "index": 1 }),
+        json!({ "action": "midpoint", "index": 0, "location": 0.25 }),
+    ] {
+        let mut params = edit.clone();
+        params["layer"] = json!(fifth);
+        let before = run(&mut doc, "gradient.fill.get", json!({ "layer": fifth }));
+        assert_ne!(run(&mut doc, "gradient.fill.stop", params), before, "gradient.fill.stop {edit}");
+    }
+    let settings = run(&mut doc, "gradient.fill.get", json!({ "layer": fifth }));
+    assert_eq!(settings["stops"], json!([[0.0, {"rgb": "#FFFF00"}], [0.75, {"rgb": "#00FF00"}], [1.0, {"rgb": "#0020FF"}]]), "{settings}");
+    assert_eq!(settings["midpoints"], json!([0.25, 0.5]), "{settings}");
+    select_top(&mut doc);
+    assert_gradient_fills_round_trip(&mut doc);
+}
+
+/// The patterns the document keeps (`pattern.list`, those `inDocument`), without `inLibrary`:
+/// the pattern library belongs to the app's preferences, not to the file.
+fn document_patterns(doc: &mut PhotoDocument) -> Vec<Value> {
+    let patterns = run(doc, "pattern.list", json!({}));
+    patterns
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|pattern| pattern["inDocument"] == true)
+        .map(|pattern| {
+            let mut pattern = pattern.clone();
+            pattern.as_object_mut().unwrap().remove("inLibrary");
+            pattern
+        })
+        .collect()
+}
+
+#[test]
+fn document_patterns_survive_save_and_reopen() {
+    let (exported, saved, reread) = (temp_file("patterns.pat"), temp_file("patterns-saved.pat"), temp_file("patterns-reread.pat"));
+    let mut doc = new_doc();
+    paint_cell(&mut doc, "Cell", 5);
+    let (x, y) = cell_at(5);
+    run(&mut doc, "edit.definePattern", json!({ "name": "Cell pattern", "area": {"x": x, "y": y, "width": CELL_W, "height": CELL_H} }));
+    // The pattern goes out to a .pat file and comes back into the library from it.
+    assert_eq!(run(&mut doc, "pattern.export", json!({ "path": exported, "patterns": ["Cell pattern"] }))["count"], 1);
+    run(&mut doc, "pattern.delete", json!({ "pattern": "Cell pattern" }));
+    assert_eq!(run(&mut doc, "pattern.import", json!({ "path": exported }))["imported"].as_array().unwrap().len(), 1);
+    // A Pattern Fill layer copies the pattern into the document.
+    select_cell(&mut doc, 0);
+    run(&mut doc, "layer.newFillLayer.pattern", json!({ "pattern": "Cell pattern", "scale": 1 }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    // Rename Pattern renames the document's copy too; deleted from the library, the pattern stays
+    // in the document.
+    run(&mut doc, "pattern.rename", json!({ "pattern": "Cell pattern", "name": "Renamed pattern" }));
+    run(&mut doc, "pattern.delete", json!({ "pattern": "Renamed pattern" }));
+    let kept = document_patterns(&mut doc);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(kept[0]["name"], "Renamed pattern", "{kept:?}");
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+    // Patterns (`pattern.list`) and Export Patterns only read: the reopened file lists the same
+    // document pattern and exports the same bytes.
+    let mut reopened = reopen(&doc);
+    assert_eq!(document_patterns(&mut reopened), kept, "the document's patterns after saving and reopening");
+    run(&mut doc, "pattern.export", json!({ "path": saved, "patterns": ["Renamed pattern"] }));
+    run(&mut reopened, "pattern.export", json!({ "path": reread, "patterns": ["Renamed pattern"] }));
+    let (original, again) = (std::fs::read(&saved).unwrap(), std::fs::read(&reread).unwrap());
+    for path in [&exported, &saved, &reread] {
+        std::fs::remove_file(path).unwrap();
+    }
+    assert!(original == again, "the exported pattern after saving and reopening");
+}

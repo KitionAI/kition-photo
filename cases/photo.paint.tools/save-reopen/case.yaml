@@ -1,0 +1,18 @@
+format: 1
+id: photo.paint.tools/save-reopen
+feature: photo.paint.tools
+intent: >-
+  What the brushes, retouching and clone tools paint (Pencil, Mixer Brush, Color Replacement, the erasers, Clone and Pattern Stamp, the healing brushes, Patch, Smart Move, Dodge, Burn, Sponge, Blur, Sharpen, Smudge, History Brush, Red Eye, Paint Bucket and Gradient) survives saving to PSD and reopening: each document is saved as PSD, reopened and compared whole (inspected document, composite pixels).
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (painted_and_retouched_layers_survive_save_and_reopen, patched_moved_restored_and_filled_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: painted_and_retouched_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: patched_moved_restored_and_filled_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
