@@ -1,0 +1,19 @@
+format: 1
+id: photo.image.adjustments/save-reopen
+feature: photo.image.adjustments
+intent: >-
+  What the Image › Adjustments commands and Auto Tone, Auto Contrast and Auto Color do to a layer survives saving to PSD and reopening: a new document with each adjustment run on a layer of its own, inside a selection, and an image flattened by HDR Toning are saved as PSD, reopened and compared whole (inspected document, composite pixels), and a second save reopens the same; the list of Color Lookup looks reads the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (tone_adjustments_survive_save_and_reopen, colour_adjustments_survive_save_and_reopen, hdr_toning_and_look_list_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: tone_adjustments_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: colour_adjustments_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: hdr_toning_and_look_list_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

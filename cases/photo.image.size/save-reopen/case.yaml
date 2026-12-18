@@ -1,0 +1,19 @@
+format: 1
+id: photo.image.size/save-reopen
+feature: photo.image.size
+intent: >-
+  Canvas flips and rotations, Image Size, Canvas Size, Trim, Crop, Reveal All and Duplicate survive saving to PSD and reopening: each resized, turned or duplicated document is saved as PSD, reopened and compared whole (inspected document, whole-canvas pixels), and a second save reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (canvas_rotations_survive_save_and_reopen, image_and_canvas_size_crop_and_trim_survive_save_and_reopen, duplicated_images_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: canvas_rotations_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: image_and_canvas_size_crop_and_trim_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: duplicated_images_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

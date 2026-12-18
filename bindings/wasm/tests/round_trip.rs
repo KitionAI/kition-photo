@@ -714,3 +714,469 @@ fn editable_filters_survive_save_and_reopen() {
     assert!(composite(&doc) != filtered, "the cleared filter no longer changes the layer");
     assert_round_trip(&mut doc);
 }
+
+// Image adjustments, image size, calculations, fill and stroke, and transforms.
+
+/// A layer in `cell` only, filled with a muted brown and crossed by a muted blue stroke: no
+/// channel reaches black or white, so the automatic adjustments have a range to stretch.
+fn paint_muted_cell(doc: &mut PhotoDocument, name: &str, cell: usize) -> i64 {
+    let (x, y) = cell_at(cell);
+    run(doc, "layer.new.layer", json!({ "name": name }));
+    select_cell(doc, cell);
+    run(doc, "edit.fill", json!({ "color": {"rgb": "#7a6a5a"} }));
+    run(doc, "edit.deselectAll", json!({}));
+    run(doc, "paint.stroke", json!({ "points": [[x + 3, y + 3, 1], [x + 13, y + 9, 1]], "size": 4, "hardness": 1, "color": {"rgb": "#5a7a9a"} }));
+    active(doc)
+}
+
+/// Runs each adjustment command, with its parameters, on a muted layer in a cell of its own,
+/// inside a selection of that cell, and checks that the picture changed; then the whole document
+/// must survive saving as PSD and reopening.
+fn adjusted_cells_round_trip(adjustments: &[(&str, Value)]) {
+    assert!(adjustments.len() <= 16, "one cell per adjustment");
+    let mut doc = new_doc();
+    for (cell, (command, params)) in adjustments.iter().enumerate() {
+        paint_muted_cell(&mut doc, command, cell);
+        select_cell(&mut doc, cell);
+        let before = composite(&doc);
+        run(&mut doc, command, params.clone());
+        run(&mut doc, "edit.deselectAll", json!({}));
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    assert_round_trip(&mut doc);
+}
+
+/// The Image › Adjustments commands that change tone, and Auto Tone, Auto Contrast and Auto
+/// Color, with their parameters.
+fn tone_adjustments() -> Vec<(&'static str, Value)> {
+    vec![
+        ("image.adjustments.brightnessContrast", json!({ "brightness": 60, "contrast": 40 })),
+        ("image.adjustments.levels", json!({ "inBlack": 30, "gamma": 1.4, "inWhite": 200 })),
+        ("image.adjustments.curves", json!({ "points": [[0, 0], [96, 150], [255, 255]] })),
+        ("image.adjustments.exposure", json!({ "exposure": 1.2, "offset": 0.02, "gamma": 0.9 })),
+        ("image.adjustments.shadowsHighlights", json!({ "shadowAmount": 80, "highlightAmount": 40 })),
+        ("image.adjustments.invert", json!({})),
+        ("image.adjustments.posterize", json!({ "levels": 3 })),
+        ("image.adjustments.threshold", json!({ "level": 110 })),
+        ("image.adjustments.equalize", json!({})),
+        ("image.autoTone", json!({})),
+        ("image.autoContrast", json!({})),
+        ("image.autoColor", json!({})),
+    ]
+}
+
+/// The Image › Adjustments commands that change colour, with their parameters. Replace Color
+/// picks the layer's brown; Match Color has no source document, so it matches the layer to its
+/// own statistics, with Luminance, Color Intensity and Neutralize changing it.
+fn colour_adjustments() -> Vec<(&'static str, Value)> {
+    vec![
+        ("image.adjustments.desaturate", json!({})),
+        ("image.adjustments.vibrance", json!({ "vibrance": 0.8, "saturation": 0.3 })),
+        ("image.adjustments.hueSaturation", json!({ "hue": 90, "saturation": 0.3, "lightness": 0.1 })),
+        ("image.adjustments.colorBalance", json!({ "midtones": [40, -20, 30] })),
+        ("image.adjustments.blackWhite", json!({ "reds": 0.2, "blues": 1.2 })),
+        ("image.adjustments.photoFilter", json!({ "filter": "warming85", "density": 0.6 })),
+        ("image.adjustments.channelMixer", json!({ "red": [0.4, 0.6, 0, 0] })),
+        ("image.adjustments.gradientMap", json!({ "stops": [[0, {"rgb": "#200040"}], [1, {"rgb": "#ffe080"}]] })),
+        ("image.adjustments.selectiveColor", json!({ "method": "absolute", "reds": [0.4, 0, -0.4, 0], "neutrals": [0.2, -0.2, 0, 0] })),
+        ("image.adjustments.colorLookup", json!({ "lut": "tealOrange" })),
+        ("image.adjustments.replaceColor", json!({ "color": {"rgb": "#7a6a5a"}, "fuzziness": 40, "hue": 120, "saturation": 0.3 })),
+        ("image.adjustments.matchColor", json!({ "luminance": 160, "intensity": 50, "neutralize": true })),
+    ]
+}
+
+#[test]
+fn tone_adjustments_survive_save_and_reopen() {
+    adjusted_cells_round_trip(&tone_adjustments());
+}
+
+#[test]
+fn colour_adjustments_survive_save_and_reopen() {
+    adjusted_cells_round_trip(&colour_adjustments());
+}
+
+#[test]
+fn hdr_toning_and_look_list_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    painted(&mut doc, "Line", "#3366cc");
+    paint_cell(&mut doc, "Cell", 5);
+    let before = composite(&doc);
+    run(&mut doc, "image.adjustments.hdrToning", json!({ "radius": 10, "strength": 1.5, "detail": 80, "saturation": 0.5 }));
+    let state = inspect(&doc);
+    assert_eq!(state["layers"].as_array().unwrap().len(), 1, "HDR Toning flattens the image: {state}");
+    assert!(composite(&doc) != before, "HDR Toning changes the picture");
+    // List Color Lookup Looks only reads: the reopened file gives the same answer.
+    let looks = run(&mut doc, "image.adjustments.listColorLookups", json!({}));
+    assert!(!looks.as_array().unwrap().is_empty(), "{looks}");
+    assert_round_trip(&mut doc);
+    assert_eq!(run(&mut reopen(&doc), "image.adjustments.listColorLookups", json!({})), looks);
+}
+
+/// A layer in `cell` shaped like an L: a red bar along the top and a blue one down the left, so
+/// that every turn and flip changes it.
+fn paint_corner(doc: &mut PhotoDocument, name: &str, cell: usize) -> i64 {
+    let (x, y) = cell_at(cell);
+    run(doc, "layer.new.layer", json!({ "name": name }));
+    run(doc, "paint.stroke", json!({ "points": [[x + 2, y + 2, 1], [x + 13, y + 2, 1]], "size": 3, "hardness": 1, "color": {"rgb": "#cc2200"} }));
+    run(doc, "paint.stroke", json!({ "points": [[x + 2, y + 2, 1], [x + 2, y + 10, 1]], "size": 3, "hardness": 1, "color": {"rgb": "#2244cc"} }));
+    active(doc)
+}
+
+/// The width and height of the document.
+fn size_of(doc: &PhotoDocument) -> (u64, u64) {
+    let state = inspect(doc);
+    (state["width"].as_u64().unwrap(), state["height"].as_u64().unwrap())
+}
+
+/// The whole canvas, whatever its size (`composite` shows its first 64 × 48 pixels).
+fn whole_canvas(doc: &PhotoDocument) -> Vec<u8> {
+    doc.render(0.0, 0.0, 1.0, doc.width(), doc.height()).unwrap()
+}
+
+/// `assert_round_trip`, and the whole canvas of the reopened file, for a document whose size is
+/// not 64 × 48.
+fn assert_resized_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    assert!(whole_canvas(&reopen(doc)) == whole_canvas(doc), "the whole canvas after saving and reopening");
+}
+
+/// A new document with an L in the top-left cell and a diagonal line across it.
+fn turnable_doc() -> PhotoDocument {
+    let mut doc = new_doc();
+    paint_corner(&mut doc, "Corner", 0);
+    painted(&mut doc, "Line", "#3366cc");
+    doc
+}
+
+#[test]
+fn canvas_rotations_survive_save_and_reopen() {
+    // Each turn on a document of its own, so that no two turns cancel out.
+    for (command, params) in [
+        ("image.imageRotation.flipCanvasHorizontal", json!({})),
+        ("image.imageRotation.flipCanvasVertical", json!({})),
+        ("image.imageRotation.rotate180", json!({})),
+        ("image.imageRotation.rotate90cw", json!({})),
+        ("image.imageRotation.rotate90ccw", json!({})),
+        ("image.rotation.arbitrary", json!({ "angle": 20, "direction": "counterclockwise", "interpolation": "bilinear" })),
+    ] {
+        let mut doc = turnable_doc();
+        let before = whole_canvas(&doc);
+        run(&mut doc, command, params);
+        let size = size_of(&doc);
+        match command {
+            "image.imageRotation.rotate90cw" | "image.imageRotation.rotate90ccw" => assert_eq!(size, (u64::from(H), u64::from(W)), "{command}"),
+            "image.rotation.arbitrary" => assert!(size.0 > u64::from(W) && size.1 > u64::from(H), "{command}: {size:?}"),
+            _ => assert_eq!(size, (u64::from(W), u64::from(H)), "{command}"),
+        }
+        assert!(whole_canvas(&doc) != before, "{command} turns the picture");
+        assert_resized_round_trip(&mut doc);
+    }
+}
+
+#[test]
+fn image_and_canvas_size_crop_and_trim_survive_save_and_reopen() {
+    let mut doc = turnable_doc();
+    let answer = run(&mut doc, "image.imageSize", json!({ "width": 80, "height": 60, "resample": "bicubic" }));
+    assert_eq!(size_of(&doc), (80, 60), "{answer}");
+    run(&mut doc, "image.canvasSize", json!({ "width": 100, "height": 70, "origin": "center", "extensionColor": "white" }));
+    assert_eq!(size_of(&doc), (100, 70));
+    // Trim takes the margin off again, so the larger canvas is saved and reopened first.
+    assert_resized_round_trip(&mut doc);
+    // The white margin the canvas gained is trimmed off, down to the painted lines.
+    run(&mut doc, "image.trim", json!({ "basedOn": "topLeft" }));
+    let trimmed = size_of(&doc);
+    assert!(trimmed.0 < 100 && trimmed.1 < 70, "{trimmed:?}");
+    // A crop that keeps the cropped pixels, which Reveal All brings back.
+    run(&mut doc, "image.crop", json!({ "x": 4, "y": 4, "width": 30, "height": 20, "deleteCroppedPixels": false }));
+    assert_eq!(size_of(&doc), (30, 20));
+    // Reveal All undoes the crop, so the cropped canvas is saved and reopened first.
+    assert_resized_round_trip(&mut doc);
+    run(&mut doc, "image.revealAll", json!({}));
+    let revealed = size_of(&doc);
+    assert!(revealed.0 > 30 && revealed.1 > 20, "{revealed:?}");
+    assert_resized_round_trip(&mut doc);
+}
+
+#[test]
+fn duplicated_images_survive_save_and_reopen() {
+    let mut doc = turnable_doc();
+    let original = lasting(&mut doc);
+    let picture = whole_canvas(&doc);
+    let name = inspect(&doc)["name"].clone();
+    let answer = run(&mut doc, "image.duplicate", json!({ "name": name, "mergedOnly": false }));
+    assert_eq!(answer["document"], 1, "{answer}");
+    // The copy is the active document now: the original's layers and picture, with a history of
+    // its own.
+    let state = inspect(&doc);
+    assert_eq!(state["canUndo"], false, "{state}");
+    assert_eq!(lasting(&mut doc), original);
+    assert!(whole_canvas(&doc) == picture, "the copy's picture");
+    assert_round_trip(&mut doc);
+}
+
+#[test]
+fn applied_images_and_calculations_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let source = paint_cell(&mut doc, "Source", 5);
+    painted(&mut doc, "Target", "#cc6633");
+    let before = composite(&doc);
+    run(&mut doc, "image.applyImage", json!({ "source": { "layer": source, "channel": "composite" }, "blending": "difference", "opacity": 0.8 }));
+    assert!(composite(&doc) != before, "Apply Image changes the target layer");
+    let answer = run(
+        &mut doc,
+        "image.calculations",
+        json!({ "source1": { "layer": source, "channel": "red" }, "source2": { "channel": "blue", "invert": true }, "blending": "screen", "result": "newChannel", "name": "Calculated" }),
+    );
+    let state = inspect(&doc);
+    assert_eq!(state["channels"]["alpha"][0]["name"], "Calculated", "{answer} {state}");
+    assert_round_trip(&mut doc);
+    // The calculated channel's pixels survive: loaded as a selection and filled on a new layer,
+    // the reopened file gives the same picture.
+    let shown = |doc: &mut PhotoDocument| {
+        run(doc, "select.loadSelection", json!({ "channel": "Calculated" }));
+        run(doc, "layer.new.layer", json!({ "name": "Shown" }));
+        run(doc, "edit.fill", json!({ "color": {"rgb": "#000000"} }));
+        composite(doc)
+    };
+    let mut reopened = reopen(&doc);
+    assert!(shown(&mut doc) == shown(&mut reopened), "the calculated channel after saving and reopening");
+}
+
+#[test]
+fn trapped_inks_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    run(&mut doc, "layer.new.layer", json!({ "name": "Inks" }));
+    run(&mut doc, "edit.fill", json!({ "color": {"rgb": "#00a0e0"} }));
+    run(&mut doc, "paint.stroke", json!({ "points": [[6, 24, 1], [58, 24, 1]], "size": 12, "hardness": 1, "color": {"rgb": "#e00080"} }));
+    run(&mut doc, "image.mode.cmyk", json!({}));
+    let before = composite(&doc);
+    let answer = run(&mut doc, "image.trap", json!({ "width": 2 }));
+    assert_eq!(answer["trapped"], true, "{answer}");
+    assert!(composite(&doc) != before, "Trap spreads the inks at the edges");
+    assert_round_trip(&mut doc);
+}
+
+#[test]
+fn fills_and_strokes_survive_save_and_reopen() {
+    cell_filters_round_trip(&[
+        ("edit.fill", json!({ "contents": "color", "color": {"rgb": "#c04020"}, "opacity": 0.8 })),
+        ("edit.stroke", json!({ "width": 2, "color": {"rgb": "#20a040"}, "location": "inside" })),
+        ("edit.fillForeground", json!({})),
+        ("edit.fillBackground", json!({})),
+        ("edit.fillForegroundPreserve", json!({})),
+        ("edit.fillBackgroundPreserve", json!({})),
+    ]);
+}
+
+/// A layer in `cell` filled with grey and crossed by a red line, with the part of the line in
+/// the middle of the cell selected: what Smart Fill replaces.
+fn line_to_remove(doc: &mut PhotoDocument, name: &str, cell: usize) {
+    let (x, y) = cell_at(cell);
+    run(doc, "layer.new.layer", json!({ "name": name }));
+    select_cell(doc, cell);
+    run(doc, "edit.fill", json!({ "color": {"rgb": "#808080"} }));
+    run(doc, "edit.deselectAll", json!({}));
+    run(doc, "paint.stroke", json!({ "points": [[x + 1, y + 6, 1], [x + 15, y + 6, 1]], "size": 2, "hardness": 1, "color": {"rgb": "#ff0000"} }));
+    run(doc, "select.rect", json!({ "x": x + 6, "y": y + 4, "width": 4, "height": 4 }));
+}
+
+#[test]
+fn fades_smart_fills_and_smart_scale_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // A fill faded right after it.
+    paint_cell(&mut doc, "Faded", 0);
+    select_cell(&mut doc, 0);
+    run(&mut doc, "edit.fill", json!({ "color": {"rgb": "#c04020"} }));
+    let filled = composite(&doc);
+    let answer = run(&mut doc, "edit.fade", json!({ "opacity": 0.4, "mode": "multiply" }));
+    assert!(composite(&doc) != filled, "Fade blends the fill back: {answer}");
+    run(&mut doc, "edit.deselectAll", json!({}));
+    // Smart Fill and Delete and Fill Selection replace the selected part of a line.
+    for (cell, (command, params)) in
+        [(1, ("edit.smartFill", json!({ "sampling": "auto", "seed": 3 }))), (2, ("edit.deleteAndFillSelection", json!({})))]
+    {
+        line_to_remove(&mut doc, command, cell);
+        let before = composite(&doc);
+        run(&mut doc, command, params);
+        run(&mut doc, "edit.deselectAll", json!({}));
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    // Smart Scale narrows the cell's contents to half their width.
+    paint_cell(&mut doc, "Smart Scale", 3);
+    select_cell(&mut doc, 3);
+    let before = composite(&doc);
+    run(&mut doc, "edit.smartScale", json!({ "scaleX": 0.5 }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    assert!(composite(&doc) != before, "Smart Scale changes the picture");
+    assert_round_trip(&mut doc);
+}
+
+/// Where layer `id` has pixels, as the document reports it: `[x, y, width, height]`.
+fn area_of(doc: &PhotoDocument, id: i64) -> [i64; 4] {
+    let state = inspect(doc);
+    let layer = state["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap_or_else(|| panic!("no layer {id}: {state}"));
+    let area = &layer["area"];
+    ["x", "y", "width", "height"].map(|key| area[key].as_i64().unwrap_or_else(|| panic!("{key} of {layer}")))
+}
+
+#[test]
+fn free_transforms_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // A scale, repeated with Transform Again, then once more on a copy.
+    let free = paint_corner(&mut doc, "Free Transform", 0);
+    let start = area_of(&doc, free);
+    run(&mut doc, "edit.transform", json!({ "layer": free, "matrix": [0.75, 0, 0, 0.75, 1, 1] }));
+    let scaled = area_of(&doc, free);
+    assert!(scaled[2] < start[2] && scaled[3] < start[3], "{start:?} {scaled:?}");
+    run(&mut doc, "edit.transform.again", json!({}));
+    let again = area_of(&doc, free);
+    assert!(again[2] < scaled[2], "{scaled:?} {again:?}");
+    run(&mut doc, "edit.transform.againCopy", json!({}));
+    let copy = active(&doc);
+    assert_ne!(copy, free, "Transform Again on a Copy makes a new layer");
+    let copied = area_of(&doc, copy);
+    assert!(copied[2] < again[2], "{again:?} {copied:?}");
+    assert_eq!(area_of(&doc, free), again, "the original stays as it was");
+    // Each turn and flip on a layer of its own; the quarter turns swap the layer's width and height.
+    for (cell, command) in [
+        (1, "edit.transform.rotate180"),
+        (2, "edit.transform.rotate90Cw"),
+        (3, "edit.transform.rotate90Ccw"),
+        (4, "edit.transform.flipHorizontal"),
+        (5, "edit.transform.flipVertical"),
+    ] {
+        let id = paint_corner(&mut doc, command, cell);
+        let (before, was) = (composite(&doc), area_of(&doc, id));
+        run(&mut doc, command, json!({}));
+        let now = area_of(&doc, id);
+        if command.contains("rotate90") {
+            assert_eq!((now[2], now[3]), (was[3], was[2]), "{command}");
+        } else {
+            assert_eq!((now[2], now[3]), (was[2], was[3]), "{command}");
+        }
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    assert_round_trip(&mut doc);
+}
+
+#[test]
+fn warps_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Pin Warp moves the end of the L's top bar down; Perspective Warp narrows the cell's top.
+    let (wx, wy) = cell_at(1);
+    let (px, py) = cell_at(2);
+    for (cell, (command, params)) in [
+        (0, ("edit.transform.warp", json!({ "style": "arc", "bend": 0.5, "interpolation": "bilinear" }))),
+        (
+            1,
+            (
+                "edit.pinWarp",
+                json!({
+                    "pins": [
+                        { "src": [wx + 2, wy + 2], "dst": [wx + 2, wy + 2] },
+                        { "src": [wx + 2, wy + 10], "dst": [wx + 2, wy + 10] },
+                        { "src": [wx + 13, wy + 2], "dst": [wx + 13, wy + 7] },
+                    ],
+                    "mode": "normal",
+                }),
+            ),
+        ),
+        (
+            2,
+            (
+                "edit.perspectiveWarp",
+                json!({
+                    "planes": [{
+                        "src": [[px, py], [px + 16, py], [px + 16, py + 12], [px, py + 12]],
+                        "dst": [[px + 4, py], [px + 12, py], [px + 16, py + 12], [px, py + 12]],
+                    }],
+                }),
+            ),
+        ),
+    ] {
+        paint_corner(&mut doc, command, cell);
+        let before = composite(&doc);
+        run(&mut doc, command, params);
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    assert_round_trip(&mut doc);
+}
+
+/// The number of patch boundaries across and down the warp a command answered with.
+fn knots(answer: &Value) -> (usize, usize) {
+    let mesh = &answer["warp"]["mesh"];
+    let count = |key: &str| mesh[key].as_array().unwrap_or_else(|| panic!("no mesh in {answer}")).len();
+    (count("us"), count("vs"))
+}
+
+#[test]
+fn object_layer_warps_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let id = paint_corner(&mut doc, "Warped", 5);
+    run(&mut doc, "layer.objectLayers.convertToObjectLayer", json!({ "layer": id }));
+    let before = composite(&doc);
+    run(&mut doc, "edit.transform.warp", json!({ "style": "bulge", "bend": 0.6 }));
+    assert!(composite(&doc) != before, "the warp changes the picture");
+    // The object layer's stored warp, split in two and the split removed again: one patch of a
+    // custom warp, still bulging.
+    let split = knots(&run(&mut doc, "edit.transform.splitWarpHorizontally", json!({})));
+    assert_eq!(split, (2, 3));
+    let removed = knots(&run(&mut doc, "edit.transform.removeWarpSplit", json!({})));
+    assert_eq!(removed, (2, 2));
+    assert_round_trip(&mut doc);
+    // The stored warp survives: one more split on the reopened file answers with the same mesh.
+    let mut reopened = reopen(&doc);
+    assert_eq!(
+        run(&mut reopened, "edit.transform.splitWarpVertically", json!({}))["warp"],
+        run(&mut doc, "edit.transform.splitWarpVertically", json!({}))["warp"],
+        "the stored warp after saving and reopening"
+    );
+}
+
+/// A layer covering the canvas with grey and many small rectangles in varied colours, placed by
+/// a fixed sequence: corners that Auto-Align can match.
+fn textured(doc: &mut PhotoDocument, name: &str) -> i64 {
+    let (w, h) = size_of(doc);
+    run(doc, "layer.new.layer", json!({ "name": name }));
+    run(doc, "edit.fill", json!({ "color": {"rgb": "#666666"} }));
+    let mut seed = 99u64;
+    let mut next = |below: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % below
+    };
+    for _ in 0..120 {
+        let (x, y, width, height) = (next(w - 8), next(h - 8), 3 + next(12), 3 + next(9));
+        let colour = format!("#{:06x}", next(0x100_0000));
+        run(doc, "select.rect", json!({ "x": x, "y": y, "width": width, "height": height }));
+        run(doc, "edit.fill", json!({ "color": {"rgb": colour} }));
+    }
+    run(doc, "edit.deselectAll", json!({}));
+    active(doc)
+}
+
+#[test]
+fn auto_aligned_and_blended_layers_survive_save_and_reopen() {
+    // Auto-Align needs enough matching corners between the layers, more than a 64 × 48 canvas
+    // gives, so this document is larger than the others.
+    let mut doc = PhotoDocument::create("art.psd", 256, 192).unwrap();
+    let reference = textured(&mut doc, "Reference");
+    run(&mut doc, "layer.duplicate", json!({ "layer": reference }));
+    let shifted = active(&doc);
+    run(&mut doc, "edit.transform", json!({ "layer": shifted, "matrix": [1, 0, 0, 1, 3, 2], "interpolation": "nearest" }));
+    assert_eq!(area_of(&doc, shifted)[..2], [3, 2]);
+    run(&mut doc, "layer.select", json!({ "layer": reference }));
+    run(&mut doc, "layer.select", json!({ "layer": shifted, "mode": "add" }));
+    let answer = run(&mut doc, "edit.autoAlignLayers", json!({ "projection": "reposition", "reference": reference, "interpolation": "nearest" }));
+    assert_eq!(area_of(&doc, shifted)[..2], area_of(&doc, reference)[..2], "the copy moves back onto the reference: {answer}");
+    let answer = run(&mut doc, "edit.autoBlendLayers", json!({ "method": "panorama", "seamlessTones": true }));
+    let state = inspect(&doc);
+    for id in [reference, shifted] {
+        let layer = state["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap();
+        assert_eq!(layer["hasMask"], true, "Auto-Blend masks each layer: {answer} {layer}");
+    }
+    // Seamless Tones adds the blended result as a new layer on top, which is left selected alone.
+    let blended = answer["blended"].as_i64().unwrap_or_else(|| panic!("no blended layer: {answer}"));
+    assert_eq!(state["layers"][0]["id"], blended, "{state}");
+    run(&mut doc, "layer.select", json!({ "layer": blended }));
+    assert_resized_round_trip(&mut doc);
+}

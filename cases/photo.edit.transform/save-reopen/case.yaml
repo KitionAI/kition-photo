@@ -1,0 +1,20 @@
+format: 1
+id: photo.edit.transform/save-reopen
+feature: photo.edit.transform
+intent: >-
+  Free Transform, Transform Again, the transform turns and flips, Warp, Pin Warp, Perspective Warp, an object layer's warp with a split removed again, Auto-Align Layers and Auto-Blend Layers survive saving to PSD and reopening: each transformed document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and a second save reopens the same; the object layer's stored warp answers the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (free_transforms_survive_save_and_reopen, warps_survive_save_and_reopen, object_layer_warps_survive_save_and_reopen, auto_aligned_and_blended_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: free_transforms_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: warps_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: object_layer_warps_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: auto_aligned_and_blended_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

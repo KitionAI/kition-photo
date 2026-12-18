@@ -1,0 +1,18 @@
+format: 1
+id: photo.image.calculations/save-reopen
+feature: photo.image.calculations
+intent: >-
+  What Apply Image, Calculations and Trap change survives saving to PSD and reopening: a layer blended with Apply Image, an alpha channel made by Calculations (its pixels too) and a CMYK layer trapped with Trap are saved as PSD, reopened and compared whole (inspected document, composite pixels), and a second save reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (applied_images_and_calculations_survive_save_and_reopen, trapped_inks_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: applied_images_and_calculations_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: trapped_inks_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
