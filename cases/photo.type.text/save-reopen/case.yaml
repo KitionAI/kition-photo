@@ -1,0 +1,18 @@
+format: 1
+id: photo.type.text/save-reopen
+feature: photo.type.text
+intent: >-
+  Point and paragraph type that is edited, restyled, kerned, spell-checked, found and replaced, given glyphs, filler text, default type styles and installed fonts, converted between point and paragraph text, warped, rasterized, traced to a work path and converted to a shape survives saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, each type layer's text and style, composite pixels), and the caret, navigation, hit-test, spelling and font reads answer the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (edited_and_restyled_type_layers_survive_save_and_reopen, rasterized_converted_and_warped_type_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: edited_and_restyled_type_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: rasterized_converted_and_warped_type_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

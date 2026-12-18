@@ -394,7 +394,7 @@ features:
     paths: [crates/engine/engine/src/type_styles_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-14]
+    cases: [regressions/issue-14, photo.type.styles/save-reopen]
     since: "2026-11-17"
   - id: photo.type.features
     title: "OpenType features, anti-aliasing and orientation"
@@ -405,7 +405,7 @@ features:
     paths: [crates/engine/engine/src/type_extra_cmds.rs, crates/engine/engine/src/type_caret_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-2]
+    cases: [regressions/issue-2, photo.type.features/save-reopen]
     since: "2026-11-17"
   - id: photo.type.text
     title: "Create and edit point and paragraph type; warp, convert, fonts, spelling and find and replace"
@@ -416,7 +416,7 @@ features:
     paths: [crates/engine/engine/src/type_extra_cmds.rs, crates/engine/engine/src/type_caret_cmds.rs, crates/engine/engine/src/type_cmds.rs, crates/engine/engine/src/type_spell_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1, regressions/issue-3, regressions/issue-4, regressions/issue-12]
+    cases: [regressions/issue-1, regressions/issue-3, regressions/issue-4, regressions/issue-12, photo.type.text/save-reopen]
     since: "2026-11-17"
   - id: photo.image.adjustments
     title: "Image adjustments and auto tone, contrast and colour"
@@ -732,7 +732,7 @@ features:
     paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/path_edit_cmds.rs, bindings/wasm/src/files.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-5, regressions/issue-13]
+    cases: [regressions/issue-5, regressions/issue-13, photo.path.shapes/save-reopen]
     since: "2026-11-17"
   - id: photo.view.guides
     title: "Guides, guide layouts and slices"

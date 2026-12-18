@@ -3168,3 +3168,741 @@ fn document_patterns_survive_save_and_reopen() {
     }
     assert!(original == again, "the exported pattern after saving and reopening");
 }
+
+// Paths, shapes and clipping paths; type layers, their styles and their type features.
+
+/// A closed path with a smooth point between corners, in the canvas's top half.
+fn curve() -> Value {
+    json!({ "subpaths": [{ "closed": true, "knots": [
+        {"anchor": [8, 8], "out": [16, 4]},
+        {"anchor": [40, 10], "in": [32, 4], "out": [48, 16], "smooth": true},
+        [44, 36],
+        [10, 38]
+    ] }] })
+}
+
+/// The document's paths as the read commands answer them: the Paths panel (`path.list`, without
+/// the session's layer id of the active layer's path), and each saved path and the work path
+/// (`path.info`) with their points at the precision a PSD keeps (`psd_path_precision`).
+fn document_paths(doc: &mut PhotoDocument) -> Value {
+    let size = size_of(doc);
+    let mut list = run(doc, "path.list", json!({}));
+    let mut saved = Vec::new();
+    for path in list["paths"].as_array().unwrap().clone() {
+        let mut answer = run(doc, "path.info", json!({ "name": path["name"] }));
+        psd_path_precision(&mut answer["path"], size);
+        saved.push(answer);
+    }
+    let work = if list["workPath"].is_object() { work_path(doc) } else { Value::Null };
+    list["layerPath"].as_object_mut().map(|path| path.remove("layer"));
+    json!({ "list": list, "saved": saved, "work": work })
+}
+
+/// The reopened file must answer the paths the same (`document_paths`).
+fn assert_paths_round_trip(doc: &mut PhotoDocument) {
+    let mut changed = Vec::new();
+    differences("", &document_paths(doc), &document_paths(&mut reopen(doc)), &mut changed);
+    assert!(changed.is_empty(), "the paths after saving and reopening:\n{}", changed.join("\n"));
+}
+
+#[test]
+fn shape_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let info = |doc: &mut PhotoDocument, id: i64| run(doc, "shape.info", json!({ "layer": id }));
+    let id = |answer: &Value| answer["layer"].as_i64().unwrap();
+    let frame = |cell: usize| {
+        let (x, y) = cell_at(cell);
+        json!({ "x": x + 2, "y": y + 2, "width": 12, "height": 8 })
+    };
+    // New Shape Layer of each kind whose parameters a file keeps, one per cell: a rectangle with a
+    // dashed stroke, a rounded rectangle, an ellipse with a gradient fill, a line and a free path,
+    // and a rectangle with an ellipse subtracted from it.
+    let rectangle = run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": frame(0), "fill": {"rgb": "#aa3388"}, "name": "Rectangle",
+            "stroke": {"width": 2, "paint": {"rgb": "#112233"}, "opacity": 0.5, "align": "inside", "cap": "round", "join": "bevel", "dashes": [2, 1], "dashOffset": 1, "miterLimit": 4} }),
+    );
+    assert_eq!(
+        (rectangle["kind"].clone(), rectangle["stroke"]["dashes"].clone(), rectangle["stroke"]["join"].clone()),
+        (json!("rectangle"), json!([2.0, 1.0]), json!("bevel"))
+    );
+    let rounded = run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "roundedRectangle", "frame": frame(1), "radii": {"topLeft": 1, "topRight": 2, "bottomRight": 3, "bottomLeft": 0}, "fill": {"rgb": "#3388aa"} }),
+    );
+    assert_eq!(rounded["live"]["radii"]["bottomRight"], 3.0, "{rounded}");
+    let gradient = json!({ "gradient": {"stops": [[0, {"rgb": "#ff0000"}], [1, {"rgb": "#0000ff"}]], "angle": 30, "scale": 1, "style": "linear", "reverse": true} });
+    let ellipse = run(&mut doc, "shape.add", json!({ "kind": "ellipse", "frame": frame(2), "fill": gradient }));
+    assert_eq!((ellipse["kind"].clone(), ellipse["fill"]["gradient"]["reverse"].clone()), (json!("ellipse"), json!(true)), "{ellipse}");
+    let (x, y) = cell_at(3);
+    let line = run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "line", "from": [x + 2, y + 2], "to": [x + 14, y + 10], "strokeWidth": 2, "fill": {"rgb": "#22aa44"} }),
+    );
+    assert_eq!(line["live"]["strokeWidth"], 2.0, "{line}");
+    let free = run(&mut doc, "shape.add", json!({ "kind": "path", "path": triangle(4), "fill": {"rgb": "#cc8800"}, "name": "Free" }));
+    assert_eq!(free["kind"], "path");
+    let cut = id(&run(&mut doc, "shape.add", json!({ "kind": "rectangle", "frame": frame(5), "fill": {"rgb": "#2244cc"}, "name": "Cut" })));
+    let (x, y) = cell_at(5);
+    let added = run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "ellipse", "frame": {"x": x + 5, "y": y + 3, "width": 6, "height": 6}, "addTo": cut, "operation": "subtract" }),
+    );
+    assert_eq!(added["path"]["subpaths"][1]["operation"], "subtract", "{added}");
+    // Edit Shape: a new frame and name, corner radii, a move and a transform, a fill and a stroke
+    // merged into the current one, no fill, a new path, and a subpath's operation.
+    let shapes: Vec<i64> = (6..13)
+        .map(|cell| {
+            id(&run(
+                &mut doc,
+                "shape.add",
+                json!({ "kind": "rectangle", "frame": frame(cell), "fill": {"rgb": "#aa3388"}, "stroke": {"width": 1, "paint": {"rgb": "#112233"}} }),
+            ))
+        })
+        .collect();
+    let (x, y) = cell_at(6);
+    let edited =
+        run(&mut doc, "shape.edit", json!({ "layer": shapes[0], "frame": {"x": x + 4, "y": y + 3, "width": 8, "height": 6}, "name": "Edited" }));
+    assert_eq!((edited["live"]["frame"]["width"].clone(), edited["name"].clone()), (json!(8.0), json!("Edited")), "{edited}");
+    assert_eq!(run(&mut doc, "shape.edit", json!({ "layer": shapes[1], "radii": 3 }))["kind"], "roundedRectangle");
+    let moved = run(&mut doc, "shape.edit", json!({ "layer": shapes[2], "move": [1, 1] }));
+    assert_eq!(moved["live"]["frame"]["x"], json!(cell_at(8).0 as f64 + 3.0), "{moved}");
+    assert_eq!(run(&mut doc, "shape.edit", json!({ "layer": shapes[2], "transform": [1, 0, 0.25, 1, 0, 0] }))["kind"], "path");
+    let painted = run(&mut doc, "shape.edit", json!({ "layer": shapes[3], "fill": {"rgb": "#22aa44"}, "stroke": {"width": 2, "align": "outside"} }));
+    assert_eq!(
+        (painted["fill"].clone(), painted["stroke"]["width"].clone(), painted["stroke"]["paint"].clone()),
+        (json!({"rgb": "#22AA44"}), json!(2.0), json!({"rgb": "#112233"})),
+        "{painted}"
+    );
+    assert!(run(&mut doc, "shape.edit", json!({ "layer": shapes[4], "fill": null })).get("fill").is_none());
+    let reshaped = run(&mut doc, "shape.edit", json!({ "layer": shapes[5], "path": triangle(11) }));
+    assert_eq!((reshaped["kind"].clone(), reshaped["path"]["subpaths"][0]["knots"].as_array().unwrap().len()), (json!("path"), 3), "{reshaped}");
+    let (x, y) = cell_at(12);
+    run(&mut doc, "shape.add", json!({ "kind": "rectangle", "frame": {"x": x + 6, "y": y + 4, "width": 8, "height": 6}, "addTo": shapes[6] }));
+    let excluded = run(&mut doc, "shape.edit", json!({ "layer": shapes[6], "operation": "exclude", "subpath": 1 }));
+    assert_eq!(excluded["path"]["subpaths"][1]["operation"], "exclude", "{excluded}");
+    // Free Transform Path and Drag Segment on a shape layer's path ("layer").
+    let before = info(&mut doc, id(&free))["path"].clone();
+    run(&mut doc, "path.transform", json!({ "name": "layer", "layer": id(&free), "angle": 15 }));
+    assert_ne!(info(&mut doc, id(&free))["path"], before);
+    let before = info(&mut doc, shapes[5])["path"].clone();
+    run(&mut doc, "path.bendSegment", json!({ "name": "layer", "layer": shapes[5], "subpath": 0, "knot": 0, "move": [0, -2] }));
+    assert_ne!(info(&mut doc, shapes[5])["path"], before);
+    // Rasterize Shape.
+    let raster = id(&run(&mut doc, "shape.add", json!({ "kind": "ellipse", "frame": frame(13), "fill": {"rgb": "#118844"} })));
+    run(&mut doc, "shape.rasterize", json!({ "layer": raster }));
+    assert_eq!(layer_of(&doc, raster)["kind"], "raster");
+    // Copy Fill and Copy Complete Stroke copy the active shape layer's; Paste Fill and Paste Complete
+    // Stroke give them to another shape layer.
+    let source = id(&run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": frame(14), "fill": {"rgb": "#cc2200"}, "stroke": {"width": 2, "paint": {"rgb": "#2244cc"}, "dashes": [1, 1]}, "name": "Source" }),
+    ));
+    let target = id(&run(&mut doc, "shape.add", json!({ "kind": "ellipse", "frame": frame(15), "fill": {"rgb": "#22aa44"}, "name": "Target" })));
+    select_layers(&mut doc, &[source]);
+    run(&mut doc, "path.style.copyFill", json!({}));
+    run(&mut doc, "path.style.copyStroke", json!({}));
+    select_layers(&mut doc, &[target]);
+    run(&mut doc, "path.style.pasteFill", json!({ "layer": target }));
+    let pasted = run(&mut doc, "path.style.pasteStroke", json!({ "layer": target }));
+    let copied = info(&mut doc, source);
+    assert_eq!((pasted["fill"].clone(), pasted["stroke"].clone()), (copied["fill"].clone(), copied["stroke"].clone()), "{pasted}");
+    select_top(&mut doc);
+    // Shape Layer Info, Paths and Path Info only read: the reopened file must answer them the same
+    // for every layer and path.
+    assert_editable_round_trip(&mut doc);
+    assert_paths_round_trip(&mut doc);
+}
+
+#[test]
+fn saved_work_and_clipping_paths_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let path = |doc: &mut PhotoDocument, name: &str| run(doc, "path.info", json!({ "name": name }))["path"].clone();
+    let list = |doc: &mut PhotoDocument| run(doc, "path.list", json!({}));
+    // Set Path saves a path, adds a subpath to it with an operation, and saves an open, inverted
+    // path; renaming the work path saves it too.
+    run(&mut doc, "path.set", json!({ "name": "Triangles", "path": triangle(0) }));
+    let added = run(&mut doc, "path.set", json!({ "name": "Triangles", "path": triangle(5), "operation": "subtract" }));
+    assert_eq!(added["path"]["subpaths"][1]["operation"], "subtract", "{added}");
+    run(
+        &mut doc,
+        "path.set",
+        json!({ "name": "Open", "path": { "subpaths": [{ "closed": false, "knots": [[4, 40], [30, 30], [60, 44]] }], "inverted": true } }),
+    );
+    let open = path(&mut doc, "Open");
+    assert_eq!((open["inverted"].clone(), open["subpaths"][0]["closed"].clone()), (json!(true), json!(false)), "{open}");
+    run(&mut doc, "path.set", json!({ "path": triangle(10) }));
+    assert_eq!(run(&mut doc, "path.rename", json!({ "name": "work", "to": "From Work" }))["name"], "From Work");
+    assert!(list(&mut doc)["workPath"].is_null());
+    run(&mut doc, "path.rename", json!({ "name": "Open", "to": "Open path" }));
+    run(&mut doc, "path.set", json!({ "name": "Doomed", "path": triangle(15) }));
+    run(&mut doc, "path.delete", json!({ "name": "Doomed" }));
+    let names: Vec<Value> = list(&mut doc)["paths"].as_array().unwrap().iter().map(|path| path["name"].clone()).collect();
+    assert_eq!(names, ["Triangles", "Open path", "From Work"]);
+    // Free Transform Path on a saved path and on the work path.
+    let before = path(&mut doc, "Triangles");
+    run(&mut doc, "path.transform", json!({ "name": "Triangles", "translateX": 4, "translateY": -2, "scaleX": 1.5, "scaleY": 0.5, "angle": 30 }));
+    assert_ne!(path(&mut doc, "Triangles"), before);
+    run(&mut doc, "path.set", json!({ "path": curve() }));
+    let before = path(&mut doc, "work");
+    assert_eq!(
+        run(&mut doc, "path.transform", json!({ "name": "work", "matrix": [0.5, 0, 0, 0.5, 8, 4] }))["matrix"],
+        json!([0.5, 0.0, 0.0, 0.5, 8.0, 4.0])
+    );
+    assert_ne!(path(&mut doc, "work"), before);
+    // Drag Anchor Points and Convert Point on a saved path; Drag Direction Point (smooth and
+    // independent) and Drag Segment on the work path.
+    run(&mut doc, "path.set", json!({ "name": "Curve", "path": curve() }));
+    let dragged = run(&mut doc, "path.moveAnchors", json!({ "name": "Curve", "anchors": [[0, 1], [0, 2]], "move": [3, -2] }));
+    assert_eq!(dragged["path"]["subpaths"][0]["knots"][1]["anchor"], json!([43.0, 8.0]), "{dragged}");
+    let converted = run(&mut doc, "path.convertPoint", json!({ "name": "Curve", "subpath": 0, "knot": 1 }));
+    assert_eq!(converted["path"]["subpaths"][0]["knots"][1]["smooth"], false, "{converted}");
+    let handle = run(&mut doc, "path.moveHandle", json!({ "subpath": 0, "knot": 1, "handle": "out", "to": [30, 12] }));
+    assert_eq!(handle["path"]["subpaths"][0]["knots"][1]["out"], json!([30.0, 12.0]), "{handle}");
+    let corner = run(&mut doc, "path.moveHandle", json!({ "subpath": 0, "knot": 0, "handle": "out", "to": [12, 2], "independent": true }));
+    assert_eq!(corner["path"]["subpaths"][0]["knots"][0]["out"], json!([12.0, 2.0]), "{corner}");
+    let before = path(&mut doc, "work");
+    run(&mut doc, "path.bendSegment", json!({ "subpath": 0, "knot": 2, "t": 0.5, "move": [0, 2] }));
+    assert_ne!(path(&mut doc, "work"), before);
+    // Free Transform Path and Convert Point on a vector mask ("layer").
+    let masked = paint_cell(&mut doc, "Masked", 6);
+    run(&mut doc, "layer.vectorMask.add", json!({ "layer": masked, "path": triangle(6) }));
+    let mask = run(&mut doc, "layer.vectorMask.info", json!({ "layer": masked }));
+    run(&mut doc, "path.transform", json!({ "name": "layer", "layer": masked, "translateX": 2 }));
+    assert_ne!(run(&mut doc, "layer.vectorMask.info", json!({ "layer": masked })), mask);
+    let (x, y) = cell_at(6);
+    let smooth = run(&mut doc, "path.convertPoint", json!({ "name": "layer", "layer": masked, "subpath": 0, "knot": 1, "out": [x + 20, y + 4] }));
+    assert_eq!(smooth["path"]["subpaths"][0]["knots"][1]["smooth"], true, "{smooth}");
+    // Clipping Path names a saved path; renaming the path renames the clipping path.
+    assert_eq!(run(&mut doc, "path.clippingPath.set", json!({ "name": "Triangles" }))["name"], "Triangles");
+    run(&mut doc, "path.rename", json!({ "name": "Triangles", "to": "Clip" }));
+    assert_eq!(list(&mut doc)["clippingPath"], json!({ "name": "Clip", "flatness": 0.0 }));
+    // Fill Path and Stroke Path (brush, pencil and eraser) paint pixel layers; Make Selection from
+    // Path gives a selection that a fill paints.
+    let pixel = |doc: &mut PhotoDocument, x: i64, y: i64| run(doc, "file.pixel", json!({ "x": x, "y": y }));
+    run(&mut doc, "layer.new.layer", json!({ "name": "Filled" }));
+    let (x, y) = cell_at(10);
+    let white = pixel(&mut doc, x + 8, y + 4);
+    run(&mut doc, "path.fill", json!({ "name": "From Work", "color": {"rgb": "#cc8800"}, "opacity": 0.8 }));
+    assert_ne!(pixel(&mut doc, x + 8, y + 4), white, "Fill Path paints the path");
+    run(&mut doc, "layer.new.layer", json!({ "name": "Stroked" }));
+    let before = composite(&doc);
+    run(&mut doc, "path.stroke", json!({ "name": "Curve", "tool": "brush", "size": 2, "hardness": 0.8, "color": {"rgb": "#2244cc"} }));
+    assert!(composite(&doc) != before, "Stroke Path paints along the path");
+    let before = composite(&doc);
+    run(&mut doc, "path.stroke", json!({ "name": "Open path", "tool": "pencil", "size": 1, "color": {"rgb": "#cc2244"} }));
+    assert!(composite(&doc) != before, "Stroke Path with the pencil");
+    block(&mut doc, "Erased", [34, 26, 28, 20], "#22aa44");
+    let before = composite(&doc);
+    run(&mut doc, "path.stroke", json!({ "name": "Open path", "tool": "eraser", "size": 3 }));
+    assert!(composite(&doc) != before, "Stroke Path with the eraser");
+    run(&mut doc, "layer.new.layer", json!({ "name": "From Selection" }));
+    assert_eq!(run(&mut doc, "path.toSelection", json!({ "name": "Curve", "feather": 1 }))["selected"], true);
+    let before = composite(&doc);
+    run(&mut doc, "edit.fill", json!({ "color": {"rgb": "#6600cc"} }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    assert!(composite(&doc) != before, "the selection made from the path is filled");
+    select_top(&mut doc);
+    // Paths, Path Info and Vector Mask Info only read: the reopened file must answer them the same.
+    assert_editable_round_trip(&mut doc);
+    assert_paths_round_trip(&mut doc);
+    // Clear Clipping Path and Delete Path on the work path: a file keeps neither.
+    let mut doc = new_doc();
+    run(&mut doc, "path.set", json!({ "name": "Clip", "path": triangle(5) }));
+    run(&mut doc, "path.clippingPath.set", json!({ "name": "Clip" }));
+    run(&mut doc, "path.clippingPath.clear", json!({}));
+    run(&mut doc, "path.set", json!({ "path": curve() }));
+    run(&mut doc, "path.delete", json!({ "name": "work" }));
+    let paths = list(&mut doc);
+    assert!(paths["clippingPath"].is_null() && paths["workPath"].is_null(), "{paths}");
+    assert_round_trip(&mut doc);
+    assert_paths_round_trip(&mut doc);
+}
+
+/// A point type layer named `name` with its baseline's start at the bottom left of `cell`, in the
+/// default black, 12 pt Inter, and the active layer.
+fn type_in(doc: &mut PhotoDocument, text: &str, name: &str, cell: usize) -> i64 {
+    let (x, y) = cell_at(cell);
+    run(doc, "text.add", json!({ "text": text, "x": x + 1, "y": y + 10, "name": name }));
+    active(doc)
+}
+
+/// A paragraph type layer over the whole canvas, in the default black, 12 pt Inter, and the active
+/// layer.
+fn paragraph_type(doc: &mut PhotoDocument, text: &str, name: &str) -> i64 {
+    run(doc, "text.add", json!({ "text": text, "frame": {"x": 2, "y": 2, "width": 60, "height": 44}, "name": name }));
+    active(doc)
+}
+
+fn text_of(doc: &mut PhotoDocument, id: i64) -> Value {
+    run(doc, "text.info", json!({ "layer": id }))
+}
+
+/// What the type reads answer for each type layer: the caret at its start, its second character,
+/// its middle and its end (`text.caret`), the next word, the next line and the end from its start
+/// (`text.navigate`), and the character at the middle of its area (`text.hitTest`); with Check
+/// Spelling's list of the misspelled words and the fonts the document can use (`text.fonts`).
+/// Positions at the precision `lasting` gives type layers.
+fn type_reads(doc: &mut PhotoDocument) -> Value {
+    let mut layers = Vec::new();
+    for layer in every_layer(&inspect(doc)).into_iter().filter(|layer| layer["kind"] == "text") {
+        let id = &layer["id"];
+        let info = run(doc, "text.info", json!({ "layer": id }));
+        let length = info["text"].as_str().unwrap().chars().count();
+        let carets: Vec<Value> =
+            [0, 1, length / 2, length].iter().map(|index| run(doc, "text.caret", json!({ "layer": id, "index": index }))).collect();
+        let moves: Vec<Value> =
+            ["wordNext", "lineNext", "end"].iter().map(|word| run(doc, "text.navigate", json!({ "layer": id, "index": 0, "move": word }))).collect();
+        let area = &info["area"];
+        let (x, y) = (
+            area["x"].as_f64().unwrap() + area["width"].as_f64().unwrap() / 2.0,
+            area["y"].as_f64().unwrap() + area["height"].as_f64().unwrap() / 2.0,
+        );
+        let hit = run(doc, "text.hitTest", json!({ "layer": id, "x": x, "y": y }));
+        layers.push(json!({ "name": layer["name"], "carets": carets, "moves": moves, "hit": { "index": hit["index"], "line": hit["line"], "inside": hit["inside"] } }));
+    }
+    let mut reads = json!({
+        "layers": layers,
+        "spelling": run(doc, "edit.checkSpelling", json!({ "action": "list" })),
+        "fonts": run(doc, "text.fonts", json!({})),
+    });
+    // Each misspelling names its layer by its session id; the layer's position replaces it.
+    let ids: Vec<Value> = every_layer(&inspect(doc)).iter().map(|layer| layer["id"].clone()).collect();
+    renumber(&mut reads["spelling"], &|id| ids.iter().position(|known| known == id).map_or(Value::Null, |at| json!(at)));
+    engine_data_precision(&mut reads);
+    reads
+}
+
+/// `assert_round_trip`, then the type reads (`type_reads`): the reopened file must answer them the
+/// same.
+fn assert_type_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut changed = Vec::new();
+    differences("", &type_reads(doc), &type_reads(&mut reopen(doc)), &mut changed);
+    assert!(changed.is_empty(), "the type reads after saving and reopening:\n{}", changed.join("\n"));
+}
+
+#[test]
+fn edited_and_restyled_type_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let style = |doc: &mut PhotoDocument, id: i64, run: usize| text_of(doc, id)["runs"][run]["style"].clone();
+    // Edit Type: the whole text, a part of it, and the formatting of a part.
+    let edited = type_in(&mut doc, "Hello world", "Edited", 0);
+    run(&mut doc, "text.edit", json!({ "layer": edited, "text": "Kition type" }));
+    run(&mut doc, "text.edit", json!({ "layer": edited, "replace": {"start": 0, "end": 6, "text": "Photo"} }));
+    run(
+        &mut doc,
+        "text.edit",
+        json!({ "layer": edited, "runs": [{"start": 0, "end": 5, "fontSize": 14, "color": {"rgb": "#118844"}, "underline": true}] }),
+    );
+    let info = text_of(&mut doc, edited);
+    assert_eq!(
+        (info["text"].clone(), info["runs"][0]["style"]["fontSize"].clone(), info["runs"][0]["style"]["underline"].clone()),
+        (json!("Photo type"), json!(14.0), json!(true)),
+        "{info}"
+    );
+    // Edit Type: point text into paragraph text and back, a move and a transform, the
+    // anti-aliasing and the name, and the kerning.
+    let boxed = type_in(&mut doc, "Hello world again", "Boxed", 4);
+    run(&mut doc, "text.edit", json!({ "layer": boxed, "frame": {"x": 2, "y": 14, "width": 40, "height": 30} }));
+    assert_eq!(text_of(&mut doc, boxed)["frame"]["width"], 40.0);
+    let pointed = paragraph_type(&mut doc, "One two three four", "Pointed");
+    run(&mut doc, "text.edit", json!({ "layer": pointed, "point": [6, 40] }));
+    assert_eq!(text_of(&mut doc, pointed)["shape"]["kind"], "point");
+    let moved = type_in(&mut doc, "Moved", "Moved", 1);
+    let before = text_of(&mut doc, moved)["transform"].clone();
+    run(&mut doc, "text.edit", json!({ "layer": moved, "move": [2, 1] }));
+    assert_ne!(text_of(&mut doc, moved)["transform"], before);
+    run(&mut doc, "text.edit", json!({ "layer": moved, "transform": [1, 0, -0.25, 1, 19, 23] }));
+    assert_eq!(text_of(&mut doc, moved)["transform"][2], -0.25);
+    let renamed = type_in(&mut doc, "Crisp", "Crisp", 2);
+    run(&mut doc, "text.edit", json!({ "layer": renamed, "antialias": "crisp", "name": "Renamed" }));
+    assert_eq!((text_of(&mut doc, renamed)["antialias"].clone(), layer_of(&doc, renamed)["name"].clone()), (json!("crisp"), json!("Renamed")));
+    let kerned = type_in(&mut doc, "AVATAR", "Kerned", 3);
+    run(&mut doc, "text.edit", json!({ "layer": kerned, "kerning": "optical" }));
+    run(&mut doc, "text.edit", json!({ "layer": kerned, "kerning": 50, "range": [1, 3] }));
+    let before = text_of(&mut doc, kerned)["runs"].clone();
+    run(&mut doc, "text.edit", json!({ "layer": kerned, "kernPair": {"at": 5, "by": -40} }));
+    let runs = text_of(&mut doc, kerned)["runs"].clone();
+    assert!(runs != before && runs[0]["style"]["kerning"] == "optical" && runs[1]["style"]["kerning"] == "off", "{runs}");
+    // Set Type Style: character keys on a part of the text, weight and italic, ligatures, and
+    // paragraph keys.
+    let styled = type_in(&mut doc, "Hello world", "Styled", 5);
+    run(
+        &mut doc,
+        "text.setStyle",
+        json!({ "layer": styled, "range": [0, 5], "fontSize": 14, "tracking": 100, "baselineShift": 2, "horizontalScale": 1.25, "verticalScale": 0.75,
+            "fauxBold": true, "fauxItalic": true, "strikethrough": true, "caps": "small", "leading": 18, "color": {"rgb": "#3366cc"} }),
+    );
+    let first = style(&mut doc, styled, 0);
+    assert_eq!(
+        (first["tracking"].clone(), first["caps"].clone(), first["leading"].clone()),
+        (json!(100.0), json!("smallCaps"), json!(18.0)),
+        "{first}"
+    );
+    let bold = type_in(&mut doc, "Bold", "Bold", 6);
+    run(&mut doc, "text.setStyle", json!({ "layer": bold, "weight": 700, "italic": true }));
+    assert_eq!((style(&mut doc, bold, 0)["weight"].clone(), style(&mut doc, bold, 0)["italic"].clone()), (json!(700), json!(true)));
+    let ligatures = type_in(&mut doc, "office", "Ligatures", 7);
+    run(&mut doc, "text.setStyle", json!({ "layer": ligatures, "ligatures": false, "discretionaryLigatures": true }));
+    let set = style(&mut doc, ligatures, 0);
+    assert_eq!((set["ligatures"].clone(), set["discretionaryLigatures"].clone()), (json!(false), json!(true)), "{set}");
+    let paragraph = paragraph_type(&mut doc, "One two three four five six seven eight nine ten", "Paragraph");
+    run(
+        &mut doc,
+        "text.setStyle",
+        json!({ "layer": paragraph, "align": "justify", "alignLast": "center", "firstLineIndent": 4, "startIndent": 2, "endIndent": 3, "spaceBefore": 2, "spaceAfter": 5, "autoLeading": 1.5, "hyphenate": true }),
+    );
+    let set = text_of(&mut doc, paragraph)["paragraphs"][0]["style"].clone();
+    assert_eq!((set["spaceAfter"].clone(), set["autoLeading"].clone(), set["hyphenate"].clone()), (json!(5.0), json!(1.5), json!(true)), "{set}");
+    // Insert Glyph at a character and over a range.
+    let glyphs = type_in(&mut doc, "Hello", "Glyphs", 8);
+    run(&mut doc, "text.insertText", json!({ "layer": glyphs, "text": " ✓", "at": 5 }));
+    assert_eq!(run(&mut doc, "text.insertText", json!({ "layer": glyphs, "text": "J", "range": [0, 1] }))["caret"], 1);
+    assert_eq!(text_of(&mut doc, glyphs)["text"], "Jello ✓");
+    // Check Spelling: Change one word and Change All.
+    let spelled = type_in(&mut doc, "Teh cat", "Spelled", 9);
+    run(&mut doc, "edit.checkSpelling", json!({ "action": "change", "layer": spelled, "start": 0, "end": 3, "word": "Teh", "replace": "The" }));
+    let respelled = type_in(&mut doc, "recieve and recieve", "Respelled", 10);
+    assert_eq!(run(&mut doc, "edit.checkSpelling", json!({ "action": "changeAll", "word": "recieve", "replace": "receive" }))["changed"], 2);
+    assert_eq!(
+        (text_of(&mut doc, spelled)["text"].clone(), text_of(&mut doc, respelled)["text"].clone()),
+        (json!("The cat"), json!("receive and receive"))
+    );
+    // Find and Replace Text: Change All in every type layer, then Find and Change.
+    let found = type_in(&mut doc, "a cow and a Cow", "Found", 11);
+    assert_eq!(run(&mut doc, "edit.findAndReplaceText", json!({ "find": "cow", "replace": "ox", "action": "changeAll" }))["count"], 2);
+    run(&mut doc, "edit.findAndReplaceText", json!({ "find": "ox", "replace": "Bull", "action": "find", "caseSensitive": true }));
+    assert!(
+        run(&mut doc, "edit.findAndReplaceText", json!({ "find": "ox", "replace": "Bull", "action": "change", "caseSensitive": true }))["changed"]
+            .is_object()
+    );
+    assert_eq!(text_of(&mut doc, found)["text"], "a Bull and a ox");
+    // Paste Lorem Ipsum into a type layer and as a new paragraph type layer.
+    let filler = type_in(&mut doc, "Start ", "Filler", 12);
+    run(&mut doc, "text.pasteLoremIpsum", json!({ "layer": filler, "at": 6 }));
+    assert!(text_of(&mut doc, filler)["text"].as_str().unwrap().starts_with("Start Lorem ipsum"));
+    let lorem = run(&mut doc, "text.pasteLoremIpsum", json!({ "new": true, "fontSize": 6 }))["layer"].as_i64().unwrap();
+    assert!(text_of(&mut doc, lorem)["frame"].is_object());
+    // Save Default Type Styles keeps a type layer's formatting in the session; Load Default Type
+    // Styles gives it to another type layer.
+    let model = type_in(&mut doc, "Model", "Model", 13);
+    run(&mut doc, "text.setStyle", json!({ "layer": model, "fontSize": 15, "tracking": 80, "underline": true }));
+    run(&mut doc, "text.saveDefaultTypeStyles", json!({}));
+    let loaded = type_in(&mut doc, "Loaded", "Loaded", 14);
+    run(&mut doc, "text.setStyle", json!({ "layer": loaded, "fontSize": 9 }));
+    run(&mut doc, "text.loadDefaultTypeStyles", json!({ "layer": loaded }));
+    assert_eq!(style(&mut doc, loaded, 0), style(&mut doc, model, 0));
+    // Resolve Missing Fonts lists a family the fonts do not have and replaces it with another;
+    // Replace All Missing Fonts gives the default family.
+    let missing = run(&mut doc, "text.add", json!({ "text": "Gone", "x": 49, "y": 46, "fontFamily": "Nowhere Sans", "name": "Missing" }))["layer"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(run(&mut doc, "text.resolveMissingFonts", json!({})), json!({ "missing": ["Nowhere Sans"] }));
+    assert_eq!(run(&mut doc, "text.resolveMissingFonts", json!({ "map": {"Nowhere Sans": "JetBrains Mono"} }))["replaced"], 1);
+    assert_eq!(style(&mut doc, missing, 0)["fontFamily"], "JetBrains Mono");
+    let unknown = run(&mut doc, "text.add", json!({ "text": "Lost", "x": 33, "y": 46, "fontFamily": "Elsewhere Serif", "name": "Unknown" }))["layer"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(run(&mut doc, "text.replaceAllMissingFonts", json!({}))["replaced"], 1);
+    assert_eq!(style(&mut doc, unknown, 0)["fontFamily"], "Inter");
+    // Update All Text Layers lays every type layer out again; the text does not change.
+    let types: Vec<Value> = every_layer(&inspect(&doc))
+        .iter()
+        .filter(|layer| layer["kind"] == "text")
+        .map(|layer| text_of(&mut doc, layer["id"].as_i64().unwrap()))
+        .collect();
+    assert_eq!(run(&mut doc, "text.updateAllTextLayers", json!({}))["updated"], types.len());
+    let again: Vec<Value> = every_layer(&inspect(&doc))
+        .iter()
+        .filter(|layer| layer["kind"] == "text")
+        .map(|layer| text_of(&mut doc, layer["id"].as_i64().unwrap()))
+        .collect();
+    assert_eq!(again, types);
+    select_top(&mut doc);
+    // Hit-Test Type, Type Caret, Navigate Type, List Fonts and Check Spelling's list only read: the
+    // reopened file must answer them the same.
+    assert_type_round_trip(&mut doc);
+}
+
+#[test]
+fn rasterized_converted_and_warped_type_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Rasterize Type and Rasterize Type Layer.
+    for (cell, command) in [(0, "text.rasterize"), (1, "text.rasterizeTypeLayer")] {
+        let id = type_in(&mut doc, "Ab", command, cell);
+        run(&mut doc, command, json!({ "layer": id }));
+        assert_eq!(layer_of(&doc, id)["kind"], "raster", "{command}");
+    }
+    // Create Work Path traces the glyphs; Convert to Shape makes a shape layer of them.
+    let traced = type_in(&mut doc, "Ko", "Traced", 2);
+    assert_eq!(run(&mut doc, "text.convertToWorkPath", json!({ "layer": traced }))["subpaths"], 3);
+    assert_eq!(run(&mut doc, "path.list", json!({}))["workPath"]["subpaths"], 3);
+    let shaped = type_in(&mut doc, "Ko", "Shaped", 3);
+    run(&mut doc, "text.convertToShape", json!({ "layer": shaped }));
+    assert_eq!(layer_of(&doc, shaped)["kind"], "shape");
+    // Convert to Paragraph Text and Convert to Point Text.
+    let to_paragraph = type_in(&mut doc, "Hello world", "To Paragraph", 4);
+    run(&mut doc, "text.convertToParagraphText", json!({ "layer": to_paragraph }));
+    assert!(text_of(&mut doc, to_paragraph)["frame"].is_object());
+    let to_point = paragraph_type(&mut doc, "One two three four five six seven", "To Point");
+    assert!(run(&mut doc, "text.convertToPointText", json!({ "layer": to_point }))["inserted"].as_u64().unwrap() >= 1);
+    let info = text_of(&mut doc, to_point);
+    assert!(info["frame"].is_null() && info["text"].as_str().unwrap().contains('\n'), "{info}");
+    // Warp Text: arc with both distortions, a vertical flag, a twist, and a warp taken off.
+    for (cell, warp) in [
+        (8, json!({ "style": "arc", "bend": 0.5, "horizontalDistortion": 0.25, "verticalDistortion": -0.25 })),
+        (9, json!({ "style": "flag", "bend": -0.3, "orientation": "vertical" })),
+        (10, json!({ "style": "twist", "bend": 0.75 })),
+    ] {
+        let id = type_in(&mut doc, "Warped", "Warped", cell);
+        let mut params = warp.clone();
+        params["layer"] = json!(id);
+        let answer = run(&mut doc, "text.warpText", params);
+        assert_eq!(text_of(&mut doc, id)["warp"], answer["warp"]);
+        assert_eq!(answer["warp"]["style"], warp["style"], "{answer}");
+    }
+    let unwarped = type_in(&mut doc, "Plain", "Unwarped", 11);
+    run(&mut doc, "text.warpText", json!({ "layer": unwarped, "style": "wave" }));
+    assert_eq!(run(&mut doc, "text.warpText", json!({ "layer": unwarped, "style": "none" }))["warp"], Value::Null);
+    assert!(text_of(&mut doc, unwarped)["warp"].is_null());
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+    assert_paths_round_trip(&mut doc);
+    assert_type_round_trip(&mut doc);
+}
+
+/// The type styles as the read commands answer them: every character and paragraph style
+/// (`text.characterStyle.list`, `text.paragraphStyle.list`), and the styles each type layer's text
+/// uses (`current`), with whether the text overrides its paragraph style. Whether it overrides its
+/// character style is left out: a reopened file names each run's font by its PostScript name, which
+/// no style sets (the runs' formatting itself is compared by `lasting`).
+fn type_styles(doc: &mut PhotoDocument) -> Value {
+    let mut layers = Vec::new();
+    for layer in every_layer(&inspect(doc)).into_iter().filter(|layer| layer["kind"] == "text") {
+        let character = run(doc, "text.characterStyle.list", json!({ "layer": layer["id"] }))["current"]["character"].clone();
+        let paragraphs = run(doc, "text.paragraphStyle.list", json!({ "layer": layer["id"] }))["current"].clone();
+        let (paragraph, paragraph_override) = (paragraphs["paragraph"].clone(), paragraphs["paragraphOverride"].clone());
+        layers.push(json!({ "name": layer["name"], "character": character, "paragraph": paragraph, "paragraphOverride": paragraph_override }));
+    }
+    let character = run(doc, "text.characterStyle.list", json!({}))["styles"].clone();
+    let paragraph = run(doc, "text.paragraphStyle.list", json!({}))["styles"].clone();
+    json!({ "character": character, "paragraph": paragraph, "layers": layers })
+}
+
+/// `assert_round_trip`, then the type styles (`type_styles`): the reopened file must answer them
+/// the same.
+fn assert_styles_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut changed = Vec::new();
+    differences("", &type_styles(doc), &type_styles(&mut reopen(doc)), &mut changed);
+    assert!(changed.is_empty(), "the type styles after saving and reopening:\n{}", changed.join("\n"));
+}
+
+#[test]
+fn character_styles_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let sheet = |doc: &mut PhotoDocument, id: i64, run: usize| text_of(doc, id)["runs"][run]["style"]["styleSheet"].clone();
+    let attrs = |doc: &mut PhotoDocument, id: u64| {
+        let list = run(doc, "text.characterStyle.list", json!({}));
+        list["styles"].as_array().unwrap().iter().find(|style| style["id"] == id).unwrap_or_else(|| panic!("no style {id}: {list}"))["attrs"].clone()
+    };
+    let first = type_in(&mut doc, "Hello world", "First", 0);
+    let second = type_in(&mut doc, "Second", "Second", 8);
+    // New Character Style from attributes, applied to a part of the text; and from the text's own
+    // formatting, applied to it.
+    let accent = run(
+        &mut doc,
+        "text.characterStyle.new",
+        json!({ "name": "Accent", "attrs": {"fontSize": 16, "color": {"rgb": "#CC2200"}, "underline": true}, "fromSelection": false }),
+    );
+    assert_eq!(accent, json!({ "id": 1, "name": "Accent" }));
+    run(&mut doc, "text.characterStyle.apply", json!({ "id": 1, "layer": first, "range": [0, 5] }));
+    assert_eq!((sheet(&mut doc, first, 0), text_of(&mut doc, first)["runs"][0]["style"]["fontSize"].clone()), (json!(1), json!(16.0)));
+    run(&mut doc, "text.setStyle", json!({ "layer": second, "tracking": 40 }));
+    assert_eq!(run(&mut doc, "text.characterStyle.new", json!({ "name": "Spaced", "layer": second, "apply": true }))["id"], 2);
+    assert_eq!((sheet(&mut doc, second, 0), attrs(&mut doc, 2)["tracking"].as_f64()), (json!(2), Some(40.0)));
+    // Rename Style, and Character Style Options: attributes merged, replaced, and cleared.
+    run(&mut doc, "text.characterStyle.rename", json!({ "id": 2, "name": "Wide" }));
+    run(&mut doc, "text.characterStyle.set", json!({ "id": 1, "attrs": {"fauxBold": true} }));
+    assert_eq!(attrs(&mut doc, 1)["fauxBold"], true);
+    run(&mut doc, "text.characterStyle.set", json!({ "id": 1, "attrs": {"fontSize": 18, "color": {"rgb": "#118844"}}, "replace": true }));
+    assert_eq!(text_of(&mut doc, first)["runs"][0]["style"]["fontSize"], 18.0, "the text using the style follows it");
+    run(&mut doc, "text.characterStyle.set", json!({ "id": 2, "attrs": {"horizontalScale": 1.25}, "clear": ["tracking"] }));
+    let wide = attrs(&mut doc, 2);
+    assert!(wide["horizontalScale"] == 1.25 && wide.get("tracking").is_none(), "{wide}");
+    // Duplicate Style, applied to the rest of the first layer's text; Redefine Character Style takes
+    // that text's new formatting into the style.
+    assert_eq!(run(&mut doc, "text.characterStyle.duplicate", json!({ "id": 2 })), json!({ "id": 3, "name": "Wide copy" }));
+    run(&mut doc, "text.characterStyle.apply", json!({ "id": 3, "layer": first, "range": [6, 11] }));
+    run(&mut doc, "text.setStyle", json!({ "layer": first, "range": [6, 11], "baselineShift": 2 }));
+    run(&mut doc, "text.characterStyle.redefine", json!({ "layer": first, "range": [6, 11] }));
+    let copy = attrs(&mut doc, 3);
+    assert!(copy["horizontalScale"] == 1.25 && copy["baselineShift"].as_f64() == Some(2.0), "{copy}");
+    // Clear Override puts a part of the text back to its style.
+    run(&mut doc, "text.setStyle", json!({ "layer": first, "range": [0, 5], "tracking": 120 }));
+    assert_eq!(text_of(&mut doc, first)["runs"][0]["style"]["tracking"], 120.0);
+    run(&mut doc, "text.characterStyle.clearOverride", json!({ "layer": first, "range": [0, 5] }));
+    assert_eq!(text_of(&mut doc, first)["runs"][0]["style"]["tracking"], 0.0);
+    // Delete Style: the text keeps its formatting, without the style.
+    run(&mut doc, "text.characterStyle.new", json!({ "name": "Doomed", "attrs": {"fontSize": 10}, "fromSelection": false }));
+    run(&mut doc, "text.characterStyle.apply", json!({ "id": 4, "layer": second, "range": [0, 3] }));
+    let kept = text_of(&mut doc, second)["runs"][0]["style"]["fontSize"].clone();
+    assert_eq!(run(&mut doc, "text.characterStyle.delete", json!({ "id": 4 }))["deleted"], 4);
+    assert_eq!((sheet(&mut doc, second, 0), text_of(&mut doc, second)["runs"][0]["style"]["fontSize"].clone()), (Value::Null, kept));
+    let names: Vec<Value> =
+        run(&mut doc, "text.characterStyle.list", json!({}))["styles"].as_array().unwrap().iter().map(|style| style["name"].clone()).collect();
+    assert_eq!(names, ["None", "Accent", "Wide", "Wide copy"]);
+    select_top(&mut doc);
+    // List Character Styles only reads: `assert_styles_round_trip` compares its answers.
+    assert_styles_round_trip(&mut doc);
+}
+
+#[test]
+fn paragraph_styles_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let paragraph = |doc: &mut PhotoDocument, id: i64, at: usize| text_of(doc, id)["paragraphs"][at]["style"].clone();
+    let attrs = |doc: &mut PhotoDocument, id: u64| {
+        let list = run(doc, "text.paragraphStyle.list", json!({}));
+        list["styles"].as_array().unwrap().iter().find(|style| style["id"] == id).unwrap_or_else(|| panic!("no style {id}: {list}"))["attrs"].clone()
+    };
+    // Three paragraphs: "One two" (0 to 8), "three four" (8 to 19) and "five six" (19 to 27).
+    let text = paragraph_type(&mut doc, "One two\nthree four\nfive six", "Paragraphs");
+    let other = type_in(&mut doc, "Other", "Other", 15);
+    // New Paragraph Style from attributes, applied to the first paragraph; and from the second
+    // paragraph's formatting, applied to it.
+    assert_eq!(
+        run(
+            &mut doc,
+            "text.paragraphStyle.new",
+            json!({ "name": "Centered", "attrs": {"align": "center", "spaceBefore": 4}, "fromSelection": false })
+        )["id"],
+        1
+    );
+    run(&mut doc, "text.paragraphStyle.apply", json!({ "id": 1, "layer": text, "range": [0, 3] }));
+    let first = paragraph(&mut doc, text, 0);
+    assert_eq!(
+        (first["styleSheet"].clone(), first["align"].clone(), first["spaceBefore"].clone()),
+        (json!(1), json!("center"), json!(4.0)),
+        "{first}"
+    );
+    run(&mut doc, "text.setStyle", json!({ "layer": text, "range": [8, 13], "align": "right", "startIndent": 3 }));
+    assert_eq!(run(&mut doc, "text.paragraphStyle.new", json!({ "name": "Indented", "layer": text, "range": [8, 13], "apply": true }))["id"], 2);
+    let indented = attrs(&mut doc, 2);
+    assert!(indented["align"] == "right" && indented["startIndent"].as_f64() == Some(3.0), "{indented}");
+    assert_eq!(paragraph(&mut doc, text, 1)["styleSheet"], 2);
+    // Rename Style, and Paragraph Style Options: attributes merged, and one cleared.
+    run(&mut doc, "text.paragraphStyle.rename", json!({ "id": 2, "name": "Right" }));
+    run(&mut doc, "text.paragraphStyle.set", json!({ "id": 1, "attrs": {"firstLineIndent": 6} }));
+    assert_eq!(paragraph(&mut doc, text, 0)["firstLineIndent"], 6.0, "the text using the style follows it");
+    run(&mut doc, "text.paragraphStyle.set", json!({ "id": 2, "attrs": {"spaceAfter": 3}, "clear": ["startIndent"] }));
+    let right = attrs(&mut doc, 2);
+    assert!(right["spaceAfter"].as_f64() == Some(3.0) && right.get("startIndent").is_none(), "{right}");
+    // Duplicate Style, applied to the third paragraph with its own formatting cleared.
+    assert_eq!(run(&mut doc, "text.paragraphStyle.duplicate", json!({ "id": 2 })), json!({ "id": 3, "name": "Right copy" }));
+    run(&mut doc, "text.setStyle", json!({ "layer": text, "range": [20, 24], "spaceBefore": 6 }));
+    run(&mut doc, "text.paragraphStyle.apply", json!({ "id": 3, "layer": text, "range": [20, 24], "clearOverrides": true }));
+    let third = paragraph(&mut doc, text, 2);
+    assert_eq!((third["styleSheet"].clone(), third["spaceBefore"].clone()), (json!(3), json!(0.0)), "{third}");
+    // Redefine Paragraph Style takes the other layer's new formatting into its style, and the first
+    // paragraph, which uses the style too, follows; Clear Override puts the second paragraph back to
+    // its style.
+    run(&mut doc, "text.paragraphStyle.apply", json!({ "id": 1, "layer": other }));
+    run(&mut doc, "text.setStyle", json!({ "layer": other, "endIndent": 5 }));
+    run(&mut doc, "text.paragraphStyle.redefine", json!({ "layer": other }));
+    assert_eq!(attrs(&mut doc, 1)["endIndent"].as_f64(), Some(5.0));
+    assert_eq!(paragraph(&mut doc, text, 0)["endIndent"], 5.0);
+    run(&mut doc, "text.setStyle", json!({ "layer": text, "range": [8, 13], "spaceAfter": 8 }));
+    run(&mut doc, "text.paragraphStyle.clearOverride", json!({ "layer": text, "range": [8, 13] }));
+    assert_eq!(paragraph(&mut doc, text, 1)["spaceAfter"], 3.0);
+    // Delete Style: the text keeps its formatting, without the style.
+    run(&mut doc, "text.paragraphStyle.new", json!({ "name": "Doomed", "attrs": {"align": "right"}, "fromSelection": false }));
+    run(&mut doc, "text.paragraphStyle.apply", json!({ "id": 4, "layer": other }));
+    assert_eq!(run(&mut doc, "text.paragraphStyle.delete", json!({ "id": 4 }))["deleted"], 4);
+    let kept = paragraph(&mut doc, other, 0);
+    assert_eq!((kept["styleSheet"].clone(), kept["align"].clone()), (Value::Null, json!("right")), "{kept}");
+    let names: Vec<Value> =
+        run(&mut doc, "text.paragraphStyle.list", json!({}))["styles"].as_array().unwrap().iter().map(|style| style["name"].clone()).collect();
+    assert_eq!(names, ["Basic Paragraph", "Centered", "Right", "Right copy"]);
+    select_top(&mut doc);
+    // List Paragraph Styles only reads: `assert_styles_round_trip` compares its answers.
+    assert_styles_round_trip(&mut doc);
+}
+
+#[test]
+fn anti_aliasing_orientation_and_open_type_features_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let info = |doc: &mut PhotoDocument, id: i64| text_of(doc, id);
+    // Each anti-aliasing method on a type layer of its own; Smooth, the default, on a layer made
+    // with none.
+    for (cell, (command, method)) in [
+        ("text.antiAlias.none", "none"),
+        ("text.antiAlias.sharp", "sharp"),
+        ("text.antiAlias.crisp", "crisp"),
+        ("text.antiAlias.strong", "strong"),
+        ("text.antiAlias.smooth", "smooth"),
+        ("text.antiAlias.windowsLcd", "windowsLcd"),
+        ("text.antiAlias.windows", "windows"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (x, y) = cell_at(cell);
+        let made = if method == "smooth" { "none" } else { "smooth" };
+        run(&mut doc, "text.add", json!({ "text": "Aa", "x": x + 1, "y": y + 10, "antialias": made, "name": command }));
+        let id = active(&doc);
+        assert_eq!(run(&mut doc, command, json!({ "layer": id }))["antialias"], method);
+        assert_eq!(info(&mut doc, id)["antialias"], method, "{command}");
+    }
+    // Vertical orientation for point and paragraph type; horizontal for vertical type.
+    let vertical = type_in(&mut doc, "Ab", "Vertical", 7);
+    run(&mut doc, "text.orientation.vertical", json!({ "layer": vertical }));
+    assert_eq!(info(&mut doc, vertical)["orientation"], "vertical");
+    run(&mut doc, "text.add", json!({ "text": "Box text", "frame": {"x": 48, "y": 2, "width": 14, "height": 44}, "name": "Vertical Box" }));
+    let vertical_box = active(&doc);
+    run(&mut doc, "text.orientation.vertical", json!({ "layer": vertical_box }));
+    assert_eq!(info(&mut doc, vertical_box)["orientation"], "vertical");
+    let (x, y) = cell_at(8);
+    run(&mut doc, "text.add", json!({ "text": "Cd", "x": x + 8, "y": y + 1, "orientation": "vertical", "name": "Horizontal" }));
+    let horizontal = active(&doc);
+    run(&mut doc, "text.orientation.horizontal", json!({ "layer": horizontal }));
+    assert_eq!(info(&mut doc, horizontal)["orientation"], "horizontal");
+    // Each OpenType feature on a type layer of its own: standard ligatures, which are on by default,
+    // turned off; every other feature turned on; and fractions for a part of the text.
+    for (cell, (command, tag)) in [
+        ("text.openType.standardLigatures", "liga"),
+        ("text.openType.contextualAlternates", "calt"),
+        ("text.openType.discretionaryLigatures", "dlig"),
+        ("text.openType.swash", "swsh"),
+        ("text.openType.oldstyle", "onum"),
+        ("text.openType.stylisticAlternates", "salt"),
+        ("text.openType.titlingAlternates", "titl"),
+        ("text.openType.ornaments", "ornm"),
+        ("text.openType.ordinals", "ordn"),
+        ("text.openType.fractions", "frac"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = type_in(&mut doc, "1/2 fi 1st", command, (cell + 9) % 16);
+        let on = tag != "liga";
+        let range = if tag == "frac" { json!([0, 3]) } else { json!([0, 10]) };
+        assert_eq!(run(&mut doc, command, json!({ "layer": id, "on": on, "range": range })), json!({ "feature": tag, "on": on }));
+        let style = info(&mut doc, id)["runs"][0]["style"].clone();
+        let set = match tag {
+            "liga" => style["ligatures"] == false,
+            "dlig" => style["discretionaryLigatures"] == true,
+            _ => style["features"].as_array().unwrap().iter().any(|feature| feature["tag"] == tag),
+        };
+        assert!(set, "{command}: {style}");
+    }
+    let fractions = active(&doc);
+    assert_eq!(info(&mut doc, fractions)["runs"].as_array().unwrap().len(), 2, "fractions for a part of the text");
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}

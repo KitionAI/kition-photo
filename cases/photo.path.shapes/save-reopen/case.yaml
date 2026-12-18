@@ -1,0 +1,18 @@
+format: 1
+id: photo.path.shapes/save-reopen
+feature: photo.path.shapes
+intent: >-
+  Shape layers of each kind whose parameters a file keeps (with fills, gradient fills and dashed strokes, combined, edited, transformed, rasterized, and given another layer's fill and stroke), saved paths, the work path and a clipping path, set, renamed, deleted, transformed and edited point by point, and the pixels Fill Path and Stroke Path paint survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and every shape, vector mask and path reads the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (shape_layers_survive_save_and_reopen, saved_work_and_clipping_paths_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: shape_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: saved_work_and_clipping_paths_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
