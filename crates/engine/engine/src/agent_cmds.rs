@@ -51,37 +51,8 @@ pub const COMMANDS: &[&str] = &[
 /// The kinds `layer.add` makes.
 pub const ADD_KINDS: &[&str] = &["raster", "group", "text", "shape", "fill", "adjustment"];
 
-/// The blend modes a layer takes (`blend`), as stored.
-pub const BLEND_MODES: &[&str] = &[
-    "passThrough",
-    "normal",
-    "dissolve",
-    "darken",
-    "multiply",
-    "colorBurn",
-    "linearBurn",
-    "darkerColor",
-    "lighten",
-    "screen",
-    "colorDodge",
-    "linearDodge",
-    "lighterColor",
-    "overlay",
-    "softLight",
-    "hardLight",
-    "vividLight",
-    "linearLight",
-    "pinLight",
-    "hardMix",
-    "difference",
-    "exclusion",
-    "subtract",
-    "divide",
-    "hue",
-    "saturation",
-    "color",
-    "luminosity",
-];
+/// The blend modes a layer takes (`blend`), as stored ([`kdm_model::BLEND_MODES`]).
+pub const BLEND_MODES: &[&str] = kdm_model::BLEND_MODES;
 
 /// The adjustment kinds an agent writes in the stored form: an adjustment layer's `adjustment`
 /// and the same kinds in `filter.apply`.

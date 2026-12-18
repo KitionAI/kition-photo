@@ -1,5 +1,8 @@
 //! Canonical model values, before a batch commits or produces its receipt.
-use kition_kit::kdm::{KdmError, Tx};
+use std::sync::OnceLock;
+
+use kition_kit::kdm::conformance::{self, SharedTypes};
+use kition_kit::kdm::{KdmError, Tx, words};
 use kition_kit::session::MemoryBlobs;
 use kition_photo_doc::{Effect, Effects, Locks, stored};
 use serde_json::{Value, json};
@@ -7,6 +10,7 @@ use serde_json::{Value, json};
 use crate::props::{LayerExtra, StyleSettings, SurfaceMeta};
 
 pub fn settle(tx: &mut Tx<'_>, psd: bool) -> Result<(), KdmError> {
+    blend_modes(tx)?;
     let tree = tx.tree(&crate::image_id(), "layers")?;
     for entry in &tree {
         if let Some(parent) = &entry.parent {
@@ -75,6 +79,57 @@ pub fn settle(tx: &mut Tx<'_>, psd: bool) -> Result<(), KdmError> {
             meta.density = kition_photo_io::stored::psd_fraction(meta.density);
         }
         set_if_different(tx, &id, "props", stored::to_value(&meta).map_err(crate::kdm_err)?)?;
+    }
+    Ok(())
+}
+
+/// The stored fields whose values hold a `kdm.BlendMode`: a layer style's effect, a layer comp's
+/// appearances, and an object layer's editable filters (in its `data`).
+const BLEND_FIELDS: [(&str, &str); 3] = [("Style", "effect"), ("Comp", "states"), ("Layer", "data")];
+
+/// What [`blend_modes`] checks with: the kit's schema, the shared types with `kdm.BlendMode`
+/// narrowed to the modes the kit draws (kit.json `agent.values`), and the shared types as published.
+struct BlendCheck {
+    schema: kition_kit::kdm::Schema,
+    kit: SharedTypes,
+    published: SharedTypes,
+}
+
+fn blend_check() -> Option<&'static BlendCheck> {
+    static CHECK: OnceLock<Option<BlendCheck>> = OnceLock::new();
+    CHECK
+        .get_or_init(|| {
+            let schema = kition_kit::kdm::Schema::parse(crate::SCHEMA).ok()?;
+            let published = SharedTypes::published().ok()?;
+            let mut types = published.types().clone();
+            types.get_mut(words::BLEND_MODE_TYPE)?.values = crate::BLEND_MODES.iter().map(|word| (*word).to_owned()).collect();
+            Some(BlendCheck { schema, kit: SharedTypes::new(types).ok()?, published })
+        })
+        .as_ref()
+}
+
+/// Refuses a blend mode of the shared `kdm.BlendMode` that the kit does not draw, naming the kit's
+/// modes, wherever a stored value holds one: the schema's own check takes every shared word.
+fn blend_modes(tx: &Tx<'_>) -> Result<(), KdmError> {
+    let Some(check) = blend_check() else { return Ok(()) };
+    for (ty, field) in BLEND_FIELDS {
+        for id in tx.objects_of_type(ty) {
+            let value = tx.get(&id, field)?;
+            if value.is_null() {
+                continue;
+            }
+            let found = conformance::field_violations(&check.schema, &check.kit, ty, field, &value);
+            if found.is_empty() {
+                continue;
+            }
+            let before = conformance::field_violations(&check.schema, &check.published, ty, field, &value);
+            for (path, _) in found.iter().filter(|violation| !before.contains(violation)) {
+                let word = conformance::value_at(&value, path).unwrap_or(&Value::Null);
+                if let Err(why) = words::word(word, words::BLEND_MODE_TYPE, words::BLEND_MODES, Some(crate::BLEND_MODES)) {
+                    return Err(crate::kdm_err(format!("`{ty}.{field}.{path}`: {why}")));
+                }
+            }
+        }
     }
     Ok(())
 }

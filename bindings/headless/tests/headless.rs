@@ -309,6 +309,61 @@ fn the_object_model_lists_the_values_a_field_takes() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// A stored blend mode is one word of the shared `kdm.BlendMode`, of the subset the kit draws and
+/// `kit.json` declares in `agent.values`: a shared word the kit does not draw (`dancingDissolve`)
+/// is refused, naming the kit's words, and the image keeps what it had; a word it draws is taken.
+#[test]
+fn a_blend_mode_the_kit_does_not_draw_is_refused() {
+    let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    assert_eq!(manifest["agent"]["values"]["kdm.BlendMode"], json!(kition_photo_engine::agent_cmds::BLEND_MODES));
+
+    let root = temp_root("blend-words");
+    let (mut b, folder) = backend(&root);
+    let created = create(&mut b, &folder, "art.kphoto");
+    let batch = |b: &mut Headless<PhotoDocument>, ops: Value, load: Value| {
+        b.model("model.batch", json!({ "documentId": created.id, "ops": ops, "load": load }))
+    };
+    let added = batch(
+        &mut b,
+        json!([
+            { "op": "command", "id": "layer.new.layer", "params": { "name": "Ink" } },
+            { "op": "command", "id": "layer.layerStyle.dropShadow", "params": { "add": true } }
+        ]),
+        json!([{ "target": "root", "fields": ["layers"] }]),
+    )
+    .unwrap();
+    let layers: Vec<String> =
+        added["loaded"][0]["fields"]["layers"].as_array().unwrap().iter().map(|entry| entry["object"].as_str().unwrap().to_owned()).collect();
+    let style = layers
+        .iter()
+        .find_map(|layer| {
+            let loaded = batch(&mut b, json!([]), json!([{ "target": layer, "fields": ["styles"] }])).unwrap();
+            loaded["loaded"][0]["fields"]["styles"].as_array().and_then(|styles| styles.first()).map(|entry| entry.as_str().unwrap().to_owned())
+        })
+        .expect("the drop shadow's style");
+    let effect = |b: &mut Headless<PhotoDocument>| {
+        batch(b, json!([]), json!([{ "target": style, "fields": ["effect"] }])).unwrap()["loaded"][0]["fields"]["effect"].clone()
+    };
+    let before = effect(&mut b);
+    assert_eq!(before["kind"], "dropShadow", "{before}");
+    let state = b.describe(&created.id).unwrap().state;
+
+    let mut outside = before.clone();
+    outside["common"]["blend"] = json!("dancingDissolve");
+    let refused = batch(&mut b, json!([{ "op": "set", "target": style, "field": "effect", "value": outside }]), json!([])).unwrap_err();
+    let said = format!("{refused:?}");
+    assert!(said.contains("dancingDissolve") && said.contains("`passThrough`") && said.contains("`luminosity`"), "{said}");
+    assert!(!said.contains("`stencilAlpha`"), "the refusal names the kit's words only: {said}");
+    assert_eq!(effect(&mut b), before);
+    assert_eq!(b.describe(&created.id).unwrap().state, state);
+
+    let mut drawn = before.clone();
+    drawn["common"]["blend"] = json!("multiply");
+    batch(&mut b, json!([{ "op": "set", "target": style, "field": "effect", "value": drawn }]), json!([])).unwrap();
+    assert_eq!(effect(&mut b)["common"]["blend"], "multiply");
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// What `describe` reports as the image is what its file holds (KHP A53): the selection is the
 /// person's own editing state, like the quick mask, never written to the file or the shared
 /// replica, so it is not reported as content. A failed run's rollback reopens a clean document from

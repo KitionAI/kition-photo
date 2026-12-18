@@ -762,7 +762,7 @@ The highlight or the shadow of a Bevel & Emboss.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean |  | required | Whether this part is painted. |
-| `blend` | [`BlendMode`](#blendmode) |  | required |  |
+| `blend` | [`kdm.BlendMode`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmblendmode) |  | required |  |
 | `opacity` | number | fraction | required |  |
 
 ### `BlendIf`
@@ -779,12 +779,6 @@ Blend If: which of the layer's pixels blend, by their own value and the value be
 | --- | --- | --- | --- | --- |
 | `thisLayer` | [`BlendRange`](#blendrange) |  | required |  |
 | `underlying` | [`BlendRange`](#blendrange) |  | required |  |
-
-### `BlendMode`
-
-A blend mode.
-
-Value: one of `passThrough`, `normal`, `dissolve`, `darken`, `multiply`, `colorBurn`, `linearBurn`, `darkerColor`, `lighten`, `screen`, `colorDodge`, `linearDodge` and 16 more.
 
 ### `BlendPoint`
 
@@ -972,7 +966,7 @@ A filter applied to an object layer that stays editable.
 | --- | --- | --- | --- | --- |
 | `command` | string |  | required | The filter command's id (`filter.blur.gaussian`). |
 | `params` | object |  | required | The command's parameters, as the command takes them. |
-| `blend` | [`BlendMode`](#blendmode) |  | required |  |
+| `blend` | [`kdm.BlendMode`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmblendmode) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `hidden` | boolean |  | required |  |
 
@@ -1040,7 +1034,7 @@ What every layer effect but Bevel & Emboss has.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `hidden` | boolean |  | required | Whether the effect is switched off. |
-| `blend` | [`BlendMode`](#blendmode) |  | required |  |
+| `blend` | [`kdm.BlendMode`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmblendmode) |  | required |  |
 | `opacity` | number | fraction | required |  |
 
 ### `FxPaint`
@@ -1536,6 +1530,7 @@ A warp of an object layer.
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+- [`kdm.BlendMode`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmblendmode)
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 

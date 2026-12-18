@@ -86,6 +86,40 @@ type Result<T> = kition_kit::session::Result<T>;
 
 const SCHEMA: &str = include_str!("../model/schema.json");
 
+/// The blend modes the kit draws, in its order: a subset of the shared `kdm.BlendMode` (kition-sdk
+/// `words::BLEND_MODES`), the same list `kit.json` declares in `agent.values`. A stored `blend`
+/// outside it is refused ([`settle_batch`]).
+pub const BLEND_MODES: &[&str] = &[
+    "passThrough",
+    "normal",
+    "dissolve",
+    "darken",
+    "multiply",
+    "colorBurn",
+    "linearBurn",
+    "darkerColor",
+    "lighten",
+    "screen",
+    "colorDodge",
+    "linearDodge",
+    "lighterColor",
+    "overlay",
+    "softLight",
+    "hardLight",
+    "vividLight",
+    "linearLight",
+    "pinLight",
+    "hardMix",
+    "difference",
+    "exclusion",
+    "subtract",
+    "divide",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+];
+
 /// The largest canvas side the schema takes, in pixels: a layer's `tiles` map then holds at most
 /// 10,000 keys over the canvas.
 pub const MAX_CANVAS_SIDE: u32 = 25_600;
