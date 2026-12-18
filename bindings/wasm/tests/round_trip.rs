@@ -1180,3 +1180,1431 @@ fn auto_aligned_and_blended_layers_survive_save_and_reopen() {
     run(&mut doc, "layer.select", json!({ "layer": blended }));
     assert_resized_round_trip(&mut doc);
 }
+
+// Layer management, arrangement, layer and vector masks, adjustment and fill layers, layer styles,
+// and rasterizing.
+
+/// Selects the layers `ids`: the first alone, the others added to it.
+fn select_layers(doc: &mut PhotoDocument, ids: &[i64]) {
+    for (at, id) in ids.iter().enumerate() {
+        run(doc, "layer.select", json!({ "layer": id, "mode": if at == 0 { "replace" } else { "add" } }));
+    }
+}
+
+/// Selects the top layer alone, as a reopened file does: a saved file does not keep which layers
+/// were selected.
+fn select_top(doc: &mut PhotoDocument) {
+    let top = inspect(doc)["layers"][0]["id"].as_i64().unwrap();
+    select_layers(doc, &[top]);
+}
+
+/// A new layer, the active one, filled with `colour` in the rectangle `[x, y, width, height]`.
+fn block(doc: &mut PhotoDocument, name: &str, rect: [i64; 4], colour: &str) -> i64 {
+    run(doc, "layer.new.layer", json!({ "name": name }));
+    run(doc, "select.rect", json!({ "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3] }));
+    run(doc, "edit.fill", json!({ "color": {"rgb": colour} }));
+    run(doc, "edit.deselectAll", json!({}));
+    active(doc)
+}
+
+/// Every layer as inspect reports it, top first, a group's layers right after the group.
+fn every_layer(state: &Value) -> Vec<Value> {
+    fn walk(layers: &Value, out: &mut Vec<Value>) {
+        for layer in layers.as_array().into_iter().flatten() {
+            out.push(layer.clone());
+            walk(&layer["children"], out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(&state["layers"], &mut out);
+    out
+}
+
+/// Layer `id` as inspect reports it, in a group or not.
+fn layer_of(doc: &PhotoDocument, id: i64) -> Value {
+    let state = inspect(doc);
+    every_layer(&state).into_iter().find(|layer| layer["id"] == id).unwrap_or_else(|| panic!("no layer {id}: {state}"))
+}
+
+/// The id of the layer named `name`, in a group or not.
+fn id_of(doc: &PhotoDocument, name: &str) -> i64 {
+    let state = inspect(doc);
+    every_layer(&state)
+        .iter()
+        .find(|layer| layer["name"] == name)
+        .and_then(|layer| layer["id"].as_i64())
+        .unwrap_or_else(|| panic!("no layer {name}: {state}"))
+}
+
+/// The names of the layers `layers` holds (a document's or a group's), top first.
+fn names_in(layers: &Value) -> Vec<String> {
+    layers.as_array().unwrap().iter().map(|layer| layer["name"].as_str().unwrap().to_owned()).collect()
+}
+
+/// A path as a PSD path record stores it: each point's x and y as a fraction of the canvas's
+/// width and height in 8.24 fixed point, so `13.0` comes back as `12.999999…` on a 48 px canvas.
+/// Each coordinate is replaced by that fixed-point number.
+fn psd_path_precision(path: &mut Value, (width, height): (u64, u64)) {
+    for knot in path["subpaths"].as_array_mut().into_iter().flatten().flat_map(|subpath| subpath["knots"].as_array_mut().into_iter().flatten()) {
+        for point in ["anchor", "in", "out"] {
+            if let Some([x, y]) = knot[point].as_array_mut().map(Vec::as_mut_slice) {
+                for (value, side) in [(x, width), (y, height)] {
+                    *value = json!((value.as_f64().unwrap() / side as f64 * f64::from(1 << 24)).round() as i64);
+                }
+            }
+        }
+    }
+}
+
+/// What inspect leaves out of each layer, as the read commands answer it: the layer style's
+/// settings (`layer.layerStyle.get`), the vector mask (`layer.vectorMask.info`) and a shape
+/// layer's path (`shape.info`), with paths at the precision a PSD keeps (`psd_path_precision`).
+/// One entry per layer, in `every_layer`'s order, without the session's layer ids. A layer with
+/// no effects has no style to show or hide, so its style's `hidden` is left out, as inspect
+/// leaves out its `effects`.
+fn editable_state(doc: &mut PhotoDocument) -> Value {
+    let size = size_of(doc);
+    let layers = every_layer(&inspect(doc));
+    let entries = layers
+        .iter()
+        .map(|layer| {
+            let id = &layer["id"];
+            let mut entry = json!({
+                "name": layer["name"],
+                "style": run(doc, "layer.layerStyle.get", json!({ "layer": id })),
+                "vectorMask": run(doc, "layer.vectorMask.info", json!({ "layer": id })),
+            });
+            if layer["kind"] == "shape" {
+                entry["shape"] = run(doc, "shape.info", json!({ "layer": id }));
+            }
+            for answer in entry.as_object_mut().unwrap().values_mut() {
+                answer.as_object_mut().map(|answer| answer.remove("layer"));
+                if answer["path"].is_object() {
+                    psd_path_precision(&mut answer["path"], size);
+                }
+            }
+            if entry["style"]["items"].as_array().is_some_and(Vec::is_empty) {
+                entry["style"].as_object_mut().unwrap().remove("hidden");
+            }
+            entry
+        })
+        .collect();
+    Value::Array(entries)
+}
+
+/// `assert_round_trip`, and what inspect leaves out of each layer (`editable_state`): the reopened
+/// file must answer the same.
+fn assert_editable_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut reopened = reopen(doc);
+    let mut changed = Vec::new();
+    differences("", &editable_state(doc), &editable_state(&mut reopened), &mut changed);
+    assert!(changed.is_empty(), "the layer styles, vector masks and shapes after saving and reopening:\n{}", changed.join("\n"));
+}
+
+#[test]
+fn grouped_moved_and_locked_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let a = block(&mut doc, "A", [2, 2, 12, 10], "#cc3322");
+    let b = block(&mut doc, "B", [16, 4, 12, 10], "#22aa44");
+    let c = block(&mut doc, "C", [30, 6, 12, 10], "#2244cc");
+    let d = block(&mut doc, "D", [44, 8, 12, 10], "#ccaa22");
+    // Group Layers and Group from Layers group the selected layers; Ungroup Layers undoes the second.
+    select_layers(&mut doc, &[a, b]);
+    run(&mut doc, "layer.groupLayers", json!({ "name": "Pair" }));
+    let pair = id_of(&doc, "Pair");
+    assert_eq!(names_in(&layer_of(&doc, pair)["children"]), ["B", "A"]);
+    select_layers(&mut doc, &[c, d]);
+    run(&mut doc, "layer.new.groupFromLayers", json!({ "name": "Second" }));
+    let second = id_of(&doc, "Second");
+    assert_eq!(names_in(&layer_of(&doc, second)["children"]), ["D", "C"]);
+    select_layers(&mut doc, &[second]);
+    run(&mut doc, "layer.ungroupLayers", json!({ "layer": second }));
+    assert_eq!(names_in(&inspect(&doc)["layers"]), ["D", "C", "Pair", "Background"]);
+    // A collapsed group.
+    run(&mut doc, "layer.setExpanded", json!({ "layer": pair, "expanded": false }));
+    assert_eq!(layer_of(&doc, pair)["expanded"], false);
+    // D moved into the group; a copy of C placed above A.
+    run(&mut doc, "layer.moveTo", json!({ "layer": d, "referenceLayer": pair, "position": "into" }));
+    run(&mut doc, "layer.moveTo", json!({ "layer": c, "referenceLayer": a, "copy": true }));
+    assert_eq!(names_in(&layer_of(&doc, pair)["children"]), ["D", "B", "C copy", "A"]);
+    // C moved and renamed.
+    run(&mut doc, "layer.translate", json!({ "layer": c, "dx": 3, "dy": 20 }));
+    assert_eq!(area_of(&doc, c)[..2], [33, 26]);
+    run(&mut doc, "layer.renameLayer", json!({ "layer": c, "name": "Moved C" }));
+    assert_eq!(layer_of(&doc, c)["name"], "Moved C");
+    // Locked layers.
+    select_layers(&mut doc, &[d]);
+    run(&mut doc, "layer.lockLayers", json!({ "pixels": true, "position": true }));
+    let locks = &layer_of(&doc, d)["locks"];
+    assert_eq!((locks["pixels"].clone(), locks["position"].clone()), (json!(true), json!(true)), "{locks}");
+    // A layer's effect hidden.
+    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": b, "distance": 3, "size": 2 }));
+    run(&mut doc, "layer.setEffectsVisible", json!({ "layer": b, "index": 0, "hidden": true }));
+    assert_eq!(layer_of(&doc, b)["effects"]["items"][0]["hidden"], true);
+    // A layer deleted, and the hidden layers deleted.
+    let spare = block(&mut doc, "Spare", [4, 30, 8, 8], "#808080");
+    run(&mut doc, "layer.delete", json!({ "layer": spare }));
+    let hidden = block(&mut doc, "Hidden", [14, 30, 8, 8], "#404040");
+    run(&mut doc, "layer.hideLayers", json!({ "layer": hidden }));
+    assert_eq!(layer_of(&doc, hidden)["hidden"], true);
+    run(&mut doc, "layer.delete.hiddenLayers", json!({}));
+    let names: Vec<Value> = every_layer(&inspect(&doc)).iter().map(|layer| layer["name"].clone()).collect();
+    assert!(!names.contains(&json!("Spare")) && !names.contains(&json!("Hidden")), "{names:?}");
+    // Show Only This Layer hides every other layer; Show Layers shows one of them again.
+    run(&mut doc, "layer.showOnly", json!({ "layer": c }));
+    assert_eq!(layer_of(&doc, pair)["hidden"], true);
+    run(&mut doc, "layer.showLayers", json!({ "layer": pair }));
+    assert_eq!((layer_of(&doc, pair)["hidden"].clone(), layer_of(&doc, c)["hidden"].clone()), (json!(false), json!(false)));
+    assert_eq!(layer(&inspect(&doc), "Background")["hidden"], true);
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+}
+
+#[test]
+fn merged_stamped_and_lifted_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Layer From Background: the Background becomes a normal layer.
+    run(&mut doc, "layer.new.layerFromBackground", json!({}));
+    let base = layer(&inspect(&doc), "Layer 0").clone();
+    // Lock Transparent Pixels is read as `transparentPixels`, or as `opacity` before that rename.
+    let transparency = base["locks"].get("transparentPixels").unwrap_or(&base["locks"]["opacity"]);
+    assert_eq!((base["locks"]["position"].clone(), transparency.clone()), (json!(false), json!(false)), "{base}");
+    // Merge Down.
+    let lower = block(&mut doc, "Lower", [2, 2, 10, 8], "#cc3322");
+    let upper = block(&mut doc, "Upper", [8, 6, 10, 8], "#2244cc");
+    run(&mut doc, "layer.mergeDown", json!({ "layer": upper }));
+    assert_eq!(area_of(&doc, lower), [2, 2, 16, 12]);
+    // Merge Layers merges the selected layers into one.
+    let first = block(&mut doc, "First", [22, 2, 6, 6], "#22aa44");
+    let second = block(&mut doc, "Second", [26, 6, 6, 6], "#aa22aa");
+    let count = inspect(&doc)["layers"].as_array().unwrap().len();
+    select_layers(&mut doc, &[first, second]);
+    run(&mut doc, "layer.mergeLayers", json!({}));
+    assert_eq!(inspect(&doc)["layers"].as_array().unwrap().len(), count - 1);
+    assert_eq!(area_of(&doc, active(&doc)), [22, 2, 10, 10]);
+    // Stamp Down merges a copy of the active layer into the layer below and keeps the original.
+    let under = block(&mut doc, "Under", [36, 2, 6, 6], "#ccaa22");
+    let over = block(&mut doc, "Over", [40, 6, 6, 6], "#22aacc");
+    run(&mut doc, "layer.stampDown", json!({}));
+    assert_eq!(area_of(&doc, under), [36, 2, 10, 10]);
+    assert_eq!(area_of(&doc, over), [40, 6, 6, 6]);
+    // Layer via Copy and Layer via Cut lift the selected part of a layer onto a new layer.
+    let source = block(&mut doc, "Source", [2, 20, 20, 10], "#663399");
+    run(&mut doc, "select.rect", json!({ "x": 2, "y": 20, "width": 8, "height": 10 }));
+    let copied = run(&mut doc, "layer.new.layerViaCopy", json!({}))["layer"].as_i64().unwrap();
+    assert_eq!((area_of(&doc, copied), area_of(&doc, source)), ([2, 20, 8, 10], [2, 20, 20, 10]));
+    select_layers(&mut doc, &[source]);
+    run(&mut doc, "select.rect", json!({ "x": 14, "y": 20, "width": 8, "height": 10 }));
+    let cut = run(&mut doc, "layer.new.layerViaCut", json!({}))["layer"].as_i64().unwrap();
+    assert_eq!((area_of(&doc, cut), area_of(&doc, source)), ([14, 20, 8, 10], [2, 20, 12, 10]));
+    // Remove Background masks a layer to its subject.
+    let subject = block(&mut doc, "Subject", [30, 20, 14, 14], "#dd4411");
+    let answer = run(&mut doc, "layer.removeBackground", json!({ "layer": subject }));
+    assert_eq!(layer_of(&doc, subject)["hasMask"], true, "{answer}");
+    // Stamp Visible merges every visible layer into a new layer above the active one.
+    let stamped = run(&mut doc, "layer.stampVisible", json!({}))["layer"].as_i64().unwrap();
+    assert_eq!(area_of(&doc, stamped), [0, 0, W as i64, H as i64]);
+    // A layer-based slice; the file's slices are compared after the reopen.
+    let sliced = block(&mut doc, "Sliced", [48, 30, 10, 10], "#118844");
+    let answer = run(&mut doc, "layer.newLayerBasedSlice", json!({ "layer": sliced, "name": "button" }));
+    let slices = |doc: &mut PhotoDocument| {
+        let mut slices = run(doc, "slice.list", json!({}));
+        for slice in slices["slices"].as_array_mut().unwrap() {
+            let slice = slice.as_object_mut().unwrap();
+            let named = slice.get("layer").and_then(Value::as_i64).map(|id| layer_of(doc, id)["name"].clone());
+            slice.insert("layer".into(), named.unwrap_or(Value::Null));
+        }
+        slices
+    };
+    let listed = slices(&mut doc);
+    assert!(listed["slices"].as_array().unwrap().iter().any(|slice| slice["layer"] == "Sliced" && slice["origin"] == "layer"), "{answer} {listed}");
+    // Auto-Select's list of the layers with pixels at a point only reads: the reopened file gives
+    // the same names.
+    let picked = |doc: &mut PhotoDocument| {
+        let answer = run(doc, "layer.pickAt", json!({ "x": 50, "y": 32, "select": false, "list": true }));
+        answer["layers"].as_array().unwrap().iter().map(|layer| layer["name"].clone()).collect::<Vec<_>>()
+    };
+    let names = picked(&mut doc);
+    assert_eq!(names.first(), Some(&json!("Sliced")), "{names:?}");
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+    let mut reopened = reopen(&doc);
+    assert_eq!(slices(&mut reopened), listed, "the slices after saving and reopening");
+    assert_eq!(picked(&mut reopened), names, "Auto-Select's list after saving and reopening");
+}
+
+#[test]
+fn merged_visible_and_flattened_images_survive_save_and_reopen() {
+    // Each on a document of its own: both merge the whole image.
+    for (command, left) in [("layer.mergeVisible", 2), ("layer.flattenImage", 1)] {
+        let mut doc = new_doc();
+        block(&mut doc, "A", [4, 4, 20, 14], "#cc3322");
+        block(&mut doc, "B", [14, 10, 20, 14], "#2244cc");
+        let hidden = block(&mut doc, "Hidden", [30, 20, 20, 14], "#22aa44");
+        run(&mut doc, "layer.hideLayers", json!({ "layer": hidden }));
+        let before = composite(&doc);
+        run(&mut doc, command, json!({}));
+        let state = inspect(&doc);
+        assert_eq!(state["layers"].as_array().unwrap().len(), left, "{command}: {state}");
+        assert!(composite(&doc) == before, "{command} keeps the picture");
+        select_top(&mut doc);
+        assert_round_trip(&mut doc);
+    }
+}
+
+#[test]
+fn layers_copied_to_another_document_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let art = paint_cell(&mut doc, "Art", 5);
+    let from = area_of(&doc, art);
+    run(&mut doc, "layer.layerStyle.stroke", json!({ "layer": art, "width": 1, "color": {"rgb": "#000000"} }));
+    run(&mut doc, "file.new", json!({ "width": W, "height": H, "background": "white", "name": "art.psd" }));
+    let answer = run(&mut doc, "layer.copyToDocument", json!({ "document": 1, "source": 0, "layers": [art], "offset": [4, 2] }));
+    assert_eq!(answer["document"], 1, "{answer}");
+    // The destination is the active document now, with a copy of the layer moved by the offset.
+    let copy = id_of(&doc, "Art");
+    assert_eq!(area_of(&doc, copy), [from[0] + 4, from[1] + 2, from[2], from[3]]);
+    assert_eq!(layer_of(&doc, copy)["effects"]["items"][0]["kind"], "stroke");
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+}
+
+/// The names of group `id`'s layers, top first.
+fn children_of(doc: &PhotoDocument, id: i64) -> Vec<String> {
+    names_in(&layer_of(doc, id)["children"])
+}
+
+#[test]
+fn arranged_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Overlapping layers in a group, so that every move changes the picture and none passes the
+    // Background.
+    let a = block(&mut doc, "A", [4, 4, 24, 18], "#cc3322");
+    let b = block(&mut doc, "B", [14, 10, 24, 18], "#22aa44");
+    let c = block(&mut doc, "C", [24, 16, 24, 18], "#2244cc");
+    select_layers(&mut doc, &[a, b, c]);
+    run(&mut doc, "layer.groupLayers", json!({ "name": "Stack" }));
+    let stack = id_of(&doc, "Stack");
+    for (command, id, order) in [
+        ("arrange.bringForward", a, ["C", "A", "B"]),
+        ("arrange.sendBackward", c, ["A", "C", "B"]),
+        ("arrange.bringToFront", b, ["B", "A", "C"]),
+        ("arrange.sendToBack", b, ["A", "C", "B"]),
+    ] {
+        let before = composite(&doc);
+        run(&mut doc, command, json!({ "layer": id }));
+        assert_eq!(children_of(&doc, stack), order, "{command}");
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    select_layers(&mut doc, &[a, b, c]);
+    run(&mut doc, "arrange.reverse", json!({}));
+    assert_eq!(children_of(&doc, stack), ["B", "C", "A"]);
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}
+
+/// A new document with three blocks of different sizes, apart from each other, all selected:
+/// what the align and distribute commands move.
+fn three_blocks() -> (PhotoDocument, [i64; 3]) {
+    let mut doc = new_doc();
+    let ids = [
+        block(&mut doc, "Small", [4, 4, 10, 8], "#cc3322"),
+        block(&mut doc, "Wide", [24, 14, 14, 12], "#22aa44"),
+        block(&mut doc, "Tall", [46, 26, 8, 16], "#2244cc"),
+    ];
+    select_layers(&mut doc, &ids);
+    (doc, ids)
+}
+
+/// What an align command lines up, from a layer's `[x, y, width, height]`.
+type Edge = fn([i64; 4]) -> i64;
+
+#[test]
+fn aligned_layers_survive_save_and_reopen() {
+    // Each on a document of its own. The edge (or twice the centre) each command lines up.
+    let edges: [(&str, Edge); 6] = [
+        ("layer.align.topEdges", |a| 2 * a[1]),
+        ("layer.align.verticalCenters", |a| 2 * a[1] + a[3]),
+        ("layer.align.bottomEdges", |a| 2 * (a[1] + a[3])),
+        ("layer.align.leftEdges", |a| 2 * a[0]),
+        ("layer.align.horizontalCenters", |a| 2 * a[0] + a[2]),
+        ("layer.align.rightEdges", |a| 2 * (a[0] + a[2])),
+    ];
+    for (command, edge) in edges {
+        let (mut doc, ids) = three_blocks();
+        let answer = run(&mut doc, command, json!({}));
+        assert!(answer["moved"].as_u64() >= Some(2), "{command} moves the layers not on that line: {answer}");
+        let lined = ids.map(|id| edge(area_of(&doc, id)));
+        assert!(lined.iter().max().unwrap() - lined.iter().min().unwrap() <= 1, "{command} lines the layers up: {lined:?}");
+        select_top(&mut doc);
+        assert_round_trip(&mut doc);
+    }
+}
+
+#[test]
+fn distributed_layers_survive_save_and_reopen() {
+    // Each on a document of its own; the blocks are spaced unevenly, so each command moves one.
+    for command in [
+        "layer.distribute.topEdges",
+        "layer.distribute.verticalCenters",
+        "layer.distribute.bottomEdges",
+        "layer.distribute.leftEdges",
+        "layer.distribute.horizontalCenters",
+        "layer.distribute.rightEdges",
+        "layer.distribute.horizontally",
+        "layer.distribute.vertically",
+    ] {
+        let (mut doc, ids) = three_blocks();
+        let before = ids.map(|id| area_of(&doc, id));
+        let answer = run(&mut doc, command, json!({}));
+        let after = ids.map(|id| area_of(&doc, id));
+        assert!(answer["moved"].as_u64() > Some(0) && after != before, "{command} moves a layer: {answer} {after:?}");
+        select_top(&mut doc);
+        assert_round_trip(&mut doc);
+    }
+}
+
+#[test]
+fn layer_mask_edits_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Reveal All and Hide All.
+    let revealed = paint_cell(&mut doc, "Reveal All", 0);
+    run(&mut doc, "layer.layerMask.revealAll", json!({ "layer": revealed }));
+    assert_eq!(layer_of(&doc, revealed)["hasMask"], true);
+    let hidden = paint_cell(&mut doc, "Hide All", 1);
+    let before = composite(&doc);
+    run(&mut doc, "layer.layerMask.hideAll", json!({ "layer": hidden }));
+    assert_eq!(layer_of(&doc, hidden)["hasMask"], true);
+    assert!(composite(&doc) != before, "Hide All hides the layer");
+    // A mask deleted.
+    let deleted = paint_cell(&mut doc, "Deleted", 2);
+    run(&mut doc, "layer.layerMask.hideAll", json!({ "layer": deleted }));
+    run(&mut doc, "layer.layerMask.delete", json!({ "layer": deleted }));
+    assert_eq!(layer_of(&doc, deleted)["hasMask"], false);
+    // A mask disabled, and a mask unlinked from its layer.
+    let disabled = paint_cell(&mut doc, "Disabled", 3);
+    run(&mut doc, "layer.layerMask.hideAll", json!({ "layer": disabled }));
+    let masked = composite(&doc);
+    run(&mut doc, "layer.layerMask.enabled", json!({ "layer": disabled, "enabled": false }));
+    assert_eq!(layer_of(&doc, disabled)["maskEnabled"], false);
+    assert!(composite(&doc) != masked, "the disabled mask no longer hides the layer");
+    let unlinked = paint_cell(&mut doc, "Unlinked", 4);
+    run(&mut doc, "layer.layerMask.revealAll", json!({ "layer": unlinked }));
+    run(&mut doc, "layer.layerMask.linked", json!({ "layer": unlinked, "linked": false }));
+    assert_eq!(layer_of(&doc, unlinked)["maskLinked"], false);
+    // A mask applied: the layer loses its mask and keeps only what the mask showed (the left half
+    // of its cell), so the picture stays as it was with the mask.
+    let applied = paint_cell(&mut doc, "Applied", 5);
+    let unmasked = composite(&doc);
+    select_left_half(&mut doc, 5);
+    run(&mut doc, "layer.layerMask.revealSelection", json!({ "layer": applied }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let masked = composite(&doc);
+    assert!(masked != unmasked, "the mask hides the right half");
+    run(&mut doc, "layer.layerMask.apply", json!({ "layer": applied }));
+    assert_eq!(layer_of(&doc, applied)["hasMask"], false);
+    assert!(composite(&doc) == masked, "the applied mask's hidden half is gone from the layer");
+    // Hide Selection: a mask that hides the selected left half of the cell.
+    let hide_selection = paint_cell(&mut doc, "Hide Selection", 6);
+    select_left_half(&mut doc, 6);
+    let before = composite(&doc);
+    run(&mut doc, "layer.layerMask.hideSelection", json!({ "layer": hide_selection }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    assert_eq!(layer_of(&doc, hide_selection)["hasMask"], true);
+    assert!(composite(&doc) != before, "Hide Selection hides part of the layer");
+    // From Transparency: the layer's transparency becomes its mask.
+    let transparency = paint_cell(&mut doc, "From Transparency", 7);
+    run(&mut doc, "layer.layerMask.fromTransparency", json!({ "layer": transparency }));
+    assert_eq!(layer_of(&doc, transparency)["hasMask"], true);
+    // Mask All Objects masks a layer to the objects it finds.
+    let objects = block(&mut doc, "Objects", [6, 26, 14, 14], "#dd4411");
+    let answer = run(&mut doc, "layer.maskAllObjects", json!({ "layer": objects }));
+    assert_eq!(layer_of(&doc, objects)["hasMask"], true, "{answer}");
+    // A clipping mask released.
+    paint_cell(&mut doc, "Base", 10);
+    let released = paint_cell(&mut doc, "Released", 10);
+    run(&mut doc, "layer.addClippingMask", json!({ "layer": released }));
+    run(&mut doc, "layer.releaseClippingMask", json!({ "layer": released }));
+    assert_eq!(layer_of(&doc, released)["clipped"], false);
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}
+
+/// A triangle inside `cell`, as a path.
+fn triangle(cell: usize) -> Value {
+    let (x, y) = cell_at(cell);
+    json!({ "subpaths": [{ "closed": true, "knots": [[x + 1, y + 1], [x + 15, y + 1], [x + 8, y + 11]] }] })
+}
+
+#[test]
+fn vector_masks_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let info = |doc: &mut PhotoDocument, id: i64| run(doc, "layer.vectorMask.info", json!({ "layer": id }));
+    // Add Vector Mask with a path, from the work path, and as the current path.
+    let added = paint_cell(&mut doc, "Added", 0);
+    let before = composite(&doc);
+    run(&mut doc, "layer.vectorMask.add", json!({ "layer": added, "path": triangle(0) }));
+    assert!(info(&mut doc, added)["path"]["subpaths"].is_array());
+    assert!(composite(&doc) != before, "the vector mask hides part of the layer");
+    run(&mut doc, "path.set", json!({ "name": "work", "path": triangle(1) }));
+    let from_path = paint_cell(&mut doc, "From Path", 1);
+    run(&mut doc, "layer.vectorMask.fromPath", json!({ "layer": from_path }));
+    assert!(info(&mut doc, from_path)["path"]["subpaths"].is_array());
+    run(&mut doc, "path.set", json!({ "name": "work", "path": triangle(2) }));
+    let current = paint_cell(&mut doc, "Current Path", 2);
+    run(&mut doc, "layer.vectorMask.currentPath", json!({ "layer": current }));
+    assert!(info(&mut doc, current)["path"]["subpaths"].is_array());
+    // Reveal All and Hide All.
+    let revealed = paint_cell(&mut doc, "Reveal All", 3);
+    run(&mut doc, "layer.vectorMask.revealAll", json!({ "layer": revealed }));
+    assert!(info(&mut doc, revealed)["enabled"] == true);
+    let hidden = paint_cell(&mut doc, "Hide All", 4);
+    let before = composite(&doc);
+    run(&mut doc, "layer.vectorMask.hideAll", json!({ "layer": hidden }));
+    assert_eq!(info(&mut doc, hidden)["path"]["inverted"], true);
+    assert!(composite(&doc) != before, "Hide All hides the layer");
+    // A vector mask edited: its density and feather.
+    let edited = paint_cell(&mut doc, "Edited", 5);
+    run(&mut doc, "layer.vectorMask.add", json!({ "layer": edited, "path": triangle(5) }));
+    run(&mut doc, "layer.vectorMask.edit", json!({ "layer": edited, "density": 0.6, "feather": 1.5 }));
+    let edit = info(&mut doc, edited);
+    assert!(edit["density"] == 0.6 && edit["feather"] == 1.5, "{edit}");
+    // A vector mask disabled, one unlinked, and one deleted.
+    let disabled = paint_cell(&mut doc, "Disabled", 6);
+    run(&mut doc, "layer.vectorMask.add", json!({ "layer": disabled, "path": triangle(6) }));
+    run(&mut doc, "layer.vectorMask.enabled", json!({ "layer": disabled, "enabled": false }));
+    assert_eq!(info(&mut doc, disabled)["enabled"], false);
+    let unlinked = paint_cell(&mut doc, "Unlinked", 7);
+    run(&mut doc, "layer.vectorMask.add", json!({ "layer": unlinked, "path": triangle(7) }));
+    run(&mut doc, "layer.vectorMask.linked", json!({ "layer": unlinked, "linked": false }));
+    assert_eq!(info(&mut doc, unlinked)["linked"], false);
+    let deleted = paint_cell(&mut doc, "Deleted", 8);
+    run(&mut doc, "layer.vectorMask.add", json!({ "layer": deleted, "path": triangle(8) }));
+    run(&mut doc, "layer.vectorMask.delete", json!({ "layer": deleted }));
+    assert!(info(&mut doc, deleted)["vectorMask"].is_null() && info(&mut doc, deleted).get("path").is_none());
+    select_top(&mut doc);
+    // Vector Mask Info only reads: `assert_editable_round_trip` compares its answers for every
+    // layer.
+    assert_editable_round_trip(&mut doc);
+}
+
+/// A 2 × 2 × 2 Color Lookup table in the .cube format that turns blue into red, red into green and
+/// green into blue, within 0.2 to 0.8: values that the .cube text a PSD stores keeps exactly.
+const ROTATED_LOOK: &str = "TITLE \"Rotated\"\nLUT_3D_SIZE 2\n\
+    0.2 0.2 0.2\n0.2 0.8 0.2\n0.2 0.2 0.8\n0.2 0.8 0.8\n\
+    0.8 0.2 0.2\n0.8 0.8 0.2\n0.8 0.2 0.8\n0.8 0.8 0.8\n";
+
+/// Every kind of adjustment layer, with settings that are not its defaults.
+fn adjustment_layers() -> Vec<(&'static str, Value)> {
+    vec![
+        ("layer.newAdjustmentLayer.brightnessContrast", json!({ "brightness": 40, "contrast": -10, "legacy": true })),
+        ("layer.newAdjustmentLayer.curves", json!({ "points": [[0, 0], [128, 170], [255, 255]], "blue": [[0, 20], [255, 235]] })),
+        ("layer.newAdjustmentLayer.exposure", json!({ "exposure": 1.5, "offset": 0.05, "gamma": 1.4 })),
+        ("layer.newAdjustmentLayer.vibrance", json!({ "vibrance": 0.8, "saturation": 0.4 })),
+        ("layer.newAdjustmentLayer.colorBalance", json!({ "shadows": [10, -5, 0], "midtones": [40, -20, -30], "preserveLuminosity": false })),
+        ("layer.newAdjustmentLayer.blackWhite", json!({ "reds": 1.2, "blues": -0.4, "tint": true, "tintColor": {"rgb": "#d0a070"} })),
+        ("layer.newAdjustmentLayer.photoFilter", json!({ "color": {"rgb": "#3366cc"}, "density": 0.6, "preserveLuminosity": false })),
+        ("layer.newAdjustmentLayer.channelMixer", json!({ "red": [0.4, 0.6, 0, 0], "blue": [0, 0.1, 0.9, 0] })),
+        ("layer.newAdjustmentLayer.invert", json!({})),
+        ("layer.newAdjustmentLayer.posterize", json!({ "levels": 3 })),
+        ("layer.newAdjustmentLayer.threshold", json!({ "level": 110 })),
+        (
+            "layer.newAdjustmentLayer.gradientMap",
+            json!({ "stops": [[0, {"rgb": "#200040"}], [0.5, {"rgb": "#ff0000"}], [1, {"rgb": "#ffe080"}]], "reverse": true }),
+        ),
+        ("layer.newAdjustmentLayer.selectiveColor", json!({ "method": "absolute", "reds": [0.4, 0, -0.4, 0], "neutrals": [0.2, -0.2, 0, 0] })),
+        ("layer.newAdjustmentLayer.colorLookup", json!({ "data": ROTATED_LOOK })),
+    ]
+}
+
+#[test]
+fn adjustment_layers_of_every_kind_survive_save_and_reopen() {
+    // Each adjustment layer is masked to a cell of its own (the selection when it is made becomes
+    // its mask), over a muted layer in that cell.
+    let mut doc = new_doc();
+    let mut made = Vec::new();
+    for (cell, (command, params)) in adjustment_layers().into_iter().enumerate() {
+        paint_muted_cell(&mut doc, command, cell);
+        select_cell(&mut doc, cell);
+        let before = composite(&doc);
+        run(&mut doc, command, params);
+        run(&mut doc, "edit.deselectAll", json!({}));
+        let id = active(&doc);
+        let kind = command.rsplit('.').next().unwrap();
+        assert_eq!(layer_of(&doc, id)["adjustmentKind"], kind, "{command}");
+        assert!(composite(&doc) != before, "{command} changes the picture");
+        made.push(id);
+    }
+    // Adjustment Properties changes the Brightness/Contrast layer's settings.
+    let before = composite(&doc);
+    run(&mut doc, "layer.setAdjustment", json!({ "layer": made[0], "brightness": -60 }));
+    assert_eq!(layer_of(&doc, made[0])["adjustmentParams"]["brightness"], -60.0);
+    assert!(composite(&doc) != before, "the new settings change the picture");
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}
+
+#[test]
+fn gradient_pattern_and_solid_fills_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Each fill layer is masked to a cell of its own.
+    select_cell(&mut doc, 0);
+    run(&mut doc, "layer.newFillLayer.gradient", json!({ "from": {"rgb": "#ff2000"}, "to": {"rgb": "#0020ff"}, "angle": 30, "style": "linear" }));
+    let gradient = active(&doc);
+    assert!(layer_of(&doc, gradient)["fillContent"]["gradient"].is_object(), "{}", layer_of(&doc, gradient));
+    select_cell(&mut doc, 1);
+    run(&mut doc, "layer.newFillLayer.pattern", json!({ "scale": 0.5, "angle": 0 }));
+    let pattern = active(&doc);
+    assert!(layer_of(&doc, pattern)["fillContent"]["pattern"].is_string(), "{}", layer_of(&doc, pattern));
+    // A solid colour fill whose colour is changed.
+    select_cell(&mut doc, 2);
+    run(&mut doc, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#204060"} }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let solid = active(&doc);
+    let (before, colour) = (composite(&doc), layer_of(&doc, solid)["fillContent"].clone());
+    run(&mut doc, "layer.fill.setSolidColor", json!({ "layer": solid, "color": {"rgb": "#e0a020"} }));
+    assert_ne!(layer_of(&doc, solid)["fillContent"], colour);
+    assert!(composite(&doc) != before, "the new colour changes the picture");
+    // Layer Content Options only reads (which editor the layer opens): the reopened file answers
+    // the same for each fill layer.
+    let names = [gradient, pattern, solid].map(|id| layer_of(&doc, id)["name"].as_str().unwrap().to_owned());
+    let editors = |doc: &mut PhotoDocument| -> Vec<Value> {
+        names
+            .iter()
+            .map(|name| {
+                let id = id_of(doc, name);
+                select_layers(doc, &[id]);
+                run(doc, "layer.layerContentOptions", json!({}))["editor"].clone()
+            })
+            .collect()
+    };
+    let opened = editors(&mut doc);
+    assert_eq!(opened, ["fill", "fill", "fill"]);
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+    assert_eq!(editors(&mut reopen(&doc)), opened, "Layer Content Options after saving and reopening");
+}
+
+/// The effects of layer `id`'s style, as `layer.layerStyle.get` answers them.
+fn style_of(doc: &mut PhotoDocument, id: i64) -> Vec<Value> {
+    run(doc, "layer.layerStyle.get", json!({ "layer": id }))["items"].as_array().unwrap().clone()
+}
+
+/// The kinds of the effects `style_of` answers.
+fn effect_kinds(items: &[Value]) -> Vec<&str> {
+    items.iter().map(|item| item["kind"].as_str().unwrap()).collect()
+}
+
+#[test]
+fn layer_effects_survive_save_and_reopen() {
+    // Each effect on a layer of its own; the settings are compared after the reopen.
+    cell_effects_round_trip(&[
+        ("layer.layerStyle.innerShadow", json!({ "color": {"rgb": "#000000"}, "opacity": 0.8, "distance": 3, "choke": 0.2, "size": 3 })),
+        ("layer.layerStyle.outerGlow", json!({ "color": {"rgb": "#ffee00"}, "opacity": 0.9, "spread": 0.2, "size": 4 })),
+        ("layer.layerStyle.innerGlow", json!({ "color": {"rgb": "#ff00ff"}, "opacity": 0.9, "source": "center", "size": 3 })),
+        ("layer.layerStyle.colorOverlay", json!({ "color": {"rgb": "#00aa88"}, "opacity": 0.7 })),
+        ("layer.layerStyle.patternOverlay", json!({ "scale": 0.5, "opacity": 0.8 })),
+        (
+            "layer.layerStyle.bevelEmboss",
+            json!({ "style": "innerBevel", "depth": 2, "size": 4, "angle": 60, "altitude": 40, "useGlobalLight": false }),
+        ),
+        ("layer.layerStyle.satin", json!({ "color": {"rgb": "#002080"}, "opacity": 0.8, "angle": 30, "distance": 4, "size": 3 })),
+    ]);
+}
+
+/// Runs each layer style command, with its parameters, on a layer painted in a cell of its own,
+/// and checks that the layer has that effect and the picture changed; then the whole document,
+/// with each effect's settings, must survive saving as PSD and reopening.
+fn cell_effects_round_trip(effects: &[(&str, Value)]) {
+    let mut doc = new_doc();
+    for (cell, (command, params)) in effects.iter().enumerate() {
+        let id = paint_cell(&mut doc, command, cell);
+        let before = composite(&doc);
+        let mut params = params.clone();
+        params["layer"] = json!(id);
+        run(&mut doc, command, params);
+        let kind = command.rsplit('.').next().unwrap();
+        assert_eq!(effect_kinds(&style_of(&mut doc, id)), [kind], "{command}");
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    assert_editable_round_trip(&mut doc);
+}
+
+#[test]
+fn layer_style_edits_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Edit Layer Style replaces a layer's whole style.
+    let replaced = paint_cell(&mut doc, "Replaced", 0);
+    run(&mut doc, "layer.layerStyle.colorOverlay", json!({ "layer": replaced, "color": {"rgb": "#00aa88"} }));
+    let effects = json!([
+        { "kind": "dropShadow", "params": { "distance": 3, "size": 2, "opacity": 0.6 } },
+        { "kind": "stroke", "params": { "width": 1, "color": {"rgb": "#ffffff"}, "position": "outside" } },
+    ]);
+    run(&mut doc, "layer.layerStyle.replace", json!({ "layer": replaced, "effects": effects }));
+    assert_eq!(effect_kinds(&style_of(&mut doc, replaced)), ["dropShadow", "stroke"]);
+    // A style cleared.
+    let cleared = paint_cell(&mut doc, "Cleared", 1);
+    run(&mut doc, "layer.layerStyle.colorOverlay", json!({ "layer": cleared, "color": {"rgb": "#00aa88"} }));
+    let before = composite(&doc);
+    run(&mut doc, "layer.layerStyle.clear", json!({ "layer": cleared }));
+    assert_eq!(style_of(&mut doc, cleared), Vec::<Value>::new());
+    assert!(composite(&doc) != before, "the cleared style no longer changes the layer");
+    // A style copied from one layer and pasted on another, with the copied layer's blend mode.
+    let copied = paint_cell(&mut doc, "Copied", 2);
+    run(&mut doc, "layer.layerStyle.satin", json!({ "layer": copied, "color": {"rgb": "#002080"}, "distance": 4, "size": 3 }));
+    run(&mut doc, "layer.setProps", json!({ "layer": copied, "blend": "multiply" }));
+    run(&mut doc, "layer.layerStyle.copyLayerStyle", json!({ "layer": copied }));
+    let pasted = paint_cell(&mut doc, "Pasted", 3);
+    run(&mut doc, "layer.layerStyle.pasteLayerStyle", json!({ "layer": pasted }));
+    assert_eq!(layer_of(&doc, pasted)["blend"], "multiply");
+    assert_eq!(style_of(&mut doc, pasted), style_of(&mut doc, copied));
+    // Blending Options: blend mode, opacities, Blend If and a knockout.
+    let blended = paint_cell(&mut doc, "Blended", 4);
+    run(
+        &mut doc,
+        "layer.layerStyle.blendingOptions",
+        json!({ "layer": blended, "blend": "screen", "opacity": 0.75, "fillOpacity": 0.5, "blendIf": { "channel": "gray", "thisLayer": [30, 220] }, "knockout": "shallow" }),
+    );
+    // Opacity and fill are kept in steps of 1/255, as a PSD stores them, so each is within one step.
+    let state = layer_of(&doc, blended);
+    let near = |key: &str, value: f64| (state[key].as_f64().unwrap() - value).abs() <= 1.0 / 255.0;
+    assert!(state["blend"] == "screen" && near("opacity", 0.75) && near("fillOpacity", 0.5), "{state}");
+    assert!(state["blendIf"].is_array() && state["advancedBlending"].is_object(), "{state}");
+    // Global Light moves the shadow of a layer that uses it.
+    let lit = paint_cell(&mut doc, "Lit", 5);
+    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": lit, "distance": 3, "size": 1, "useGlobalLight": true }));
+    let before = composite(&doc);
+    let light = run(&mut doc, "layer.layerStyle.globalLight", json!({ "angle": 30, "altitude": 50 }));
+    assert!(light["angle"] == 30.0 && light["altitude"] == 50.0, "{light}");
+    assert!(composite(&doc) != before, "the shadow follows the global light");
+    // Create Layers turns each effect into a layer of its own.
+    let converted = paint_cell(&mut doc, "Converted", 6);
+    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": converted, "distance": 2, "size": 1 }));
+    run(&mut doc, "layer.layerStyle.innerGlow", json!({ "layer": converted, "color": {"rgb": "#ff00ff"}, "size": 3 }));
+    select_layers(&mut doc, &[converted]);
+    let count = inspect(&doc)["layers"].as_array().unwrap().len();
+    let answer = run(&mut doc, "layer.layerStyle.convertToLayer", json!({ "layer": converted }));
+    assert_eq!(answer["layers"], 2, "{answer}");
+    assert_eq!(inspect(&doc)["layers"].as_array().unwrap().len(), count + 2);
+    assert_eq!(style_of(&mut doc, converted), Vec::<Value>::new());
+    // Scale Effects doubles the active layer's effect sizes.
+    let scaled = paint_cell(&mut doc, "Scaled", 7);
+    run(&mut doc, "layer.layerStyle.dropShadow", json!({ "layer": scaled, "distance": 2, "size": 2 }));
+    select_layers(&mut doc, &[scaled]);
+    run(&mut doc, "layer.layerStyle.scaleEffects", json!({ "scale": 2 }));
+    let shadow = &style_of(&mut doc, scaled)[0]["params"];
+    assert!(shadow["distance"] == 4.0 && shadow["size"] == 4.0, "{shadow}");
+    // Move Layer Effects moves a layer's effects onto another layer.
+    let from = paint_cell(&mut doc, "Effects From", 8);
+    run(&mut doc, "layer.layerStyle.satin", json!({ "layer": from, "color": {"rgb": "#802000"}, "distance": 3, "size": 2 }));
+    let to = paint_cell(&mut doc, "Effects To", 9);
+    run(&mut doc, "layer.layerStyle.transferEffects", json!({ "from": from, "to": to }));
+    assert_eq!((style_of(&mut doc, from), effect_kinds(&style_of(&mut doc, to))), (Vec::<Value>::new(), vec!["satin"]));
+    // Layer Style Default only reads (the factory defaults here): a reopened file answers the same.
+    let defaults = run(&mut doc, "layer.layerStyle.defaultFor", json!({ "kind": "dropShadow" }));
+    assert_eq!(defaults["user"], false, "{defaults}");
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+    assert_eq!(run(&mut reopen(&doc), "layer.layerStyle.defaultFor", json!({ "kind": "dropShadow" })), defaults);
+    // Hide All Effects; the document is saved and reopened with every style hidden, then Show All
+    // Effects shows them again.
+    let before = composite(&doc);
+    run(&mut doc, "layer.layerStyle.hideAllEffects", json!({}));
+    assert_eq!(layer_of(&doc, replaced)["effects"]["hidden"], true);
+    assert!(composite(&doc) != before, "hidden effects no longer change the picture");
+    assert_editable_round_trip(&mut doc);
+    run(&mut doc, "layer.layerStyle.showAllEffects", json!({}));
+    assert_eq!(layer_of(&doc, replaced)["effects"]["hidden"], false);
+    assert!(composite(&doc) == before, "the effects are shown again");
+    assert_editable_round_trip(&mut doc);
+}
+
+#[test]
+fn rasterized_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    let (x, y) = cell_at(1);
+    // A layer of each kind in a cell of its own, rasterized.
+    let vector = paint_cell(&mut doc, "Vector Mask", 0);
+    run(&mut doc, "layer.vectorMask.add", json!({ "layer": vector, "path": triangle(0) }));
+    let shape = run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": x + 2, "y": y + 2, "width": 12, "height": 8}, "fill": {"rgb": "#aa3388"}, "name": "Shape" }),
+    );
+    let shape = shape["layer"].as_i64().unwrap();
+    let (x, y) = cell_at(2);
+    run(&mut doc, "text.add", json!({ "text": "Ab", "x": x + 1, "y": y + 10, "fontSize": 10, "color": {"rgb": "#aa2200"}, "name": "Any Layer" }));
+    let any = active(&doc);
+    let (x, y) = cell_at(3);
+    run(&mut doc, "text.add", json!({ "text": "Cd", "x": x + 1, "y": y + 10, "fontSize": 10, "color": {"rgb": "#0022aa"}, "name": "Type" }));
+    let text = active(&doc);
+    select_cell(&mut doc, 4);
+    run(&mut doc, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#204060"} }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let fill = active(&doc);
+    let object = paint_cell(&mut doc, "Object", 5);
+    run(&mut doc, "layer.objectLayers.convertToObjectLayer", json!({ "layer": object }));
+    let object = active(&doc);
+    run(&mut doc, "layer.videoLayers.newBlankVideoLayer", json!({}));
+    let video = active(&doc);
+    let (x, y) = cell_at(6);
+    run(&mut doc, "paint.stroke", json!({ "points": [[x + 2, y + 2, 1], [x + 13, y + 9, 1]], "size": 3, "color": {"rgb": "#22aa44"} }));
+    assert!(layer_of(&doc, video)["video"].is_object(), "{}", layer_of(&doc, video));
+    for (command, id) in [
+        ("layer.rasterize.vectorMask", vector),
+        ("layer.rasterize.shape", shape),
+        ("layer.rasterize.layer", any),
+        ("layer.rasterize.type", text),
+        ("layer.rasterize.fillContent", fill),
+        ("layer.rasterize.objectLayer", object),
+        ("layer.rasterize.video", video),
+    ] {
+        select_layers(&mut doc, &[id]);
+        run(&mut doc, command, json!({ "layer": id }));
+        let state = layer_of(&doc, id);
+        assert_eq!(state["kind"], "raster", "{command}: {state}");
+        assert!(state.get("video").is_none(), "{command}: {state}");
+    }
+    // New Blank Video Layer gave the document a timeline, which a PSD does not keep; the rasterized
+    // layer no longer needs it.
+    run(&mut doc, "timeline.delete", json!({}));
+    assert_eq!(layer_of(&doc, vector)["hasMask"], true, "the vector mask became a layer mask");
+    assert!(run(&mut doc, "layer.vectorMask.info", json!({ "layer": vector }))["vectorMask"].is_null());
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+}
+
+#[test]
+fn rasterized_documents_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    run(&mut doc, "text.add", json!({ "text": "Ab", "x": 4, "y": 20, "fontSize": 14, "color": {"rgb": "#aa2200"}, "name": "Type" }));
+    run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "ellipse", "frame": {"x": 30, "y": 8, "width": 20, "height": 16}, "fill": {"rgb": "#aa3388"}, "name": "Shape" }),
+    );
+    select_cell(&mut doc, 13);
+    run(&mut doc, "layer.newFillLayer.solidColor", json!({ "color": {"rgb": "#204060"} }));
+    run(&mut doc, "edit.deselectAll", json!({}));
+    let answer = run(&mut doc, "layer.rasterize.allLayers", json!({}));
+    assert_eq!(answer["rasterized"], 3, "{answer}");
+    let state = inspect(&doc);
+    assert!(state["layers"].as_array().unwrap().iter().all(|layer| layer["kind"] == "raster"), "{state}");
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}
+
+#[test]
+fn combined_shapes_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Two overlapping rectangles on one shape layer per cell; each command changes how the second
+    // one combines with the first.
+    for (cell, command, added, operation) in [
+        (0, "layer.combineShapes.unite", "subtract", "combine"),
+        (1, "layer.combineShapes.subtractFrontShape", "combine", "subtract"),
+        (2, "layer.combineShapes.intersectShapeAreas", "combine", "intersect"),
+        (3, "layer.combineShapes.excludeOverlappingShapes", "combine", "exclude"),
+    ] {
+        let (x, y) = cell_at(cell);
+        let id = run(
+            &mut doc,
+            "shape.add",
+            json!({ "kind": "rectangle", "frame": {"x": x + 1, "y": y + 1, "width": 9, "height": 7}, "fill": {"rgb": "#aa3388"}, "name": command }),
+        );
+        let id = id["layer"].as_i64().unwrap();
+        run(
+            &mut doc,
+            "shape.add",
+            json!({ "kind": "rectangle", "frame": {"x": x + 5, "y": y + 4, "width": 9, "height": 7}, "addTo": id, "operation": added }),
+        );
+        let before = composite(&doc);
+        run(&mut doc, command, json!({ "layer": id, "subpath": 1 }));
+        let info = run(&mut doc, "shape.info", json!({ "layer": id }));
+        assert_eq!(info["path"]["subpaths"][1]["operation"], operation, "{command}: {info}");
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    // Merge Shape Components bakes the two rectangles into one outline.
+    let (x, y) = cell_at(4);
+    let merged = run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": x + 1, "y": y + 1, "width": 9, "height": 7}, "fill": {"rgb": "#3388aa"}, "name": "Merged" }),
+    );
+    let merged = merged["layer"].as_i64().unwrap();
+    run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": x + 5, "y": y + 4, "width": 9, "height": 7}, "addTo": merged, "operation": "combine" }),
+    );
+    run(&mut doc, "layer.combineShapes.mergeShapeComponents", json!({ "layer": merged }));
+    let info = run(&mut doc, "shape.info", json!({ "layer": merged }));
+    assert_eq!(info["path"]["subpaths"].as_array().unwrap().len(), 1, "{info}");
+    select_top(&mut doc);
+    assert_editable_round_trip(&mut doc);
+}
+
+#[test]
+fn matted_layers_survive_save_and_reopen() {
+    // The soft stroke of each cell's layer gives the matting commands partly transparent edges.
+    let mut doc = new_doc();
+    for (cell, (command, params)) in [
+        ("layer.matting.defringe", json!({ "width": 2 })),
+        ("layer.matting.removeBlackMatte", json!({})),
+        ("layer.matting.removeWhiteMatte", json!({})),
+        ("layer.matting.colorDecontaminate", json!({ "amount": 1, "radius": 4 })),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        paint_cell(&mut doc, command, cell);
+        let before = composite(&doc);
+        run(&mut doc, command, params);
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+}
+
+// Object layers and stack modes, artboards and frames, layer comps, video layers and the timeline,
+// guides and slices.
+
+/// A path for a file a test writes in the system's temporary folder; `name` is unique to its test,
+/// so tests running at once never share a file.
+fn temp_file(name: &str) -> String {
+    std::env::temp_dir().join(format!("kition-photo-round-trip-{}-{name}", std::process::id())).to_string_lossy().into_owned()
+}
+
+/// A 12 × 8 PNG at `path`, made with commands: white, with a rectangle of `colour`.
+fn write_png(path: &str, colour: &str) {
+    let mut source = PhotoDocument::create("contents.psd", 12, 8).unwrap();
+    run(&mut source, "select.rect", json!({ "x": 2, "y": 1, "width": 8, "height": 5 }));
+    run(&mut source, "edit.fill", json!({ "color": {"rgb": colour} }));
+    run(&mut source, "edit.deselectAll", json!({}));
+    run(&mut source, "file.export", json!({ "format": "png", "path": path }));
+}
+
+/// A layer painted in `cell` (`paint_cell`), converted to an object layer, which is active.
+fn object_layer(doc: &mut PhotoDocument, name: &str, cell: usize) -> i64 {
+    let id = paint_cell(doc, name, cell);
+    run(doc, "layer.objectLayers.convertToObjectLayer", json!({ "layer": id }));
+    active(doc)
+}
+
+/// `assert_round_trip`, then each object layer's contents. Moved by a pixel, an object layer is
+/// drawn again from its contents and what it keeps with them (stack mode, warp, editable filters);
+/// converted to layers, it gives its contents back (a warped object layer is refused, as Layer ›
+/// Object Layers › Convert to Layers refuses it). The reopened file must answer each command alike
+/// and give the same layers and picture after each step. Both steps edit `doc`, so this comes last.
+fn assert_object_layers_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut reopened = reopen(doc);
+    let names: Vec<String> =
+        every_layer(&inspect(doc)).iter().filter(|layer| layer["kind"] == "smart").map(|layer| layer["name"].as_str().unwrap().to_owned()).collect();
+    assert!(!names.is_empty(), "no object layer: {}", inspect(doc));
+    let ids = |doc: &PhotoDocument| names.iter().map(|name| id_of(doc, name)).collect::<Vec<_>>();
+    let (original, saved) = (ids(&*doc), ids(&reopened));
+    for step in ["edit.transform", "layer.objectLayers.convertToLayers"] {
+        let mut answers = Vec::new();
+        for (doc, ids) in [(&mut *doc, &original), (&mut reopened, &saved)] {
+            let answer: Vec<Result<(), String>> = ids
+                .iter()
+                .map(|id| {
+                    let params = if step == "edit.transform" { json!({ "layer": id, "matrix": [1, 0, 0, 1, 1, 0] }) } else { json!({ "layer": id }) };
+                    doc.execute(step, params).map(|_| ())
+                })
+                .collect();
+            answers.push(answer);
+        }
+        assert_eq!(answers[0], answers[1], "{step} on every object layer after saving and reopening");
+        // Only Convert to Layers may refuse, and only a warped object layer.
+        let refused = |answer: &Result<(), String>| match answer {
+            Ok(()) => false,
+            Err(error) => step == "edit.transform" || !error.contains("warped"),
+        };
+        assert!(!answers[0].iter().any(refused), "{step}: {:?}", answers[0]);
+        let mut changed = Vec::new();
+        differences("", &lasting(doc), &lasting(&mut reopened), &mut changed);
+        assert!(changed.is_empty(), "after {step} on every object layer:\n{}", changed.join("\n"));
+        assert!(composite(&reopened) == composite(doc), "the composite after {step} on every object layer");
+    }
+}
+
+#[test]
+fn object_layer_contents_survive_save_and_reopen() {
+    let (replacement, exported, linked, linked_all, embedded) = (
+        temp_file("contents-replacement.png"),
+        temp_file("contents-exported.png"),
+        temp_file("contents-linked.png"),
+        temp_file("contents-linked-all.png"),
+        temp_file("contents-embedded.png"),
+    );
+    let mut doc = new_doc();
+    // New Object Layer via Copy: a copy with contents of its own, moved to the next cell.
+    let art = object_layer(&mut doc, "Art", 0);
+    let copy = run(&mut doc, "layer.objectLayers.newObjectLayerViaCopy", json!({ "layer": art }))["layer"].as_i64().unwrap();
+    assert_eq!((layer_of(&doc, copy)["kind"].clone(), layer_of(&doc, copy)["name"].clone()), (json!("smart"), json!("Art copy")));
+    run(&mut doc, "layer.translate", json!({ "layer": copy, "dx": CELL_W, "dy": 0 }));
+    assert_eq!(area_of(&doc, copy)[0], area_of(&doc, art)[0] + CELL_W);
+    // Edit Contents opens the contents as a document; Save Contents puts the stroke painted there
+    // into the object layer.
+    let edited = object_layer(&mut doc, "Edited", 2);
+    let before = composite(&doc);
+    run(&mut doc, "layer.objectLayers.editContents", json!({ "layer": edited }));
+    assert_eq!(inspect(&doc)["name"], "Edited.kphoto");
+    run(&mut doc, "paint.stroke", json!({ "points": [[1, 1, 1], [10, 8, 1]], "size": 3, "color": {"rgb": "#ff00ff"} }));
+    assert_eq!(run(&mut doc, "layer.objectLayers.saveContents", json!({}))["updated"], true);
+    run(&mut doc, "file.close", json!({}));
+    assert_eq!(inspect(&doc)["name"], "art.psd");
+    assert!(composite(&doc) != before, "the saved contents change the picture");
+    // Replace Contents puts a PNG in; Export Contents writes that PNG out again.
+    write_png(&replacement, "#ff8800");
+    let replaced = object_layer(&mut doc, "Replaced", 4);
+    let before = composite(&doc);
+    run(&mut doc, "layer.objectLayers.replaceContents", json!({ "layer": replaced, "path": replacement }));
+    assert_eq!(area_of(&doc, replaced)[2..], [12, 8]);
+    assert!(composite(&doc) != before, "the new contents change the picture");
+    let export = |doc: &mut PhotoDocument| {
+        let _ = std::fs::remove_file(&exported);
+        let id = id_of(doc, "Replaced");
+        let answer = run(doc, "layer.objectLayers.exportContents", json!({ "layer": id, "path": exported }));
+        (answer, std::fs::read(&exported).unwrap())
+    };
+    let (answer, bytes) = export(&mut doc);
+    assert_eq!(bytes, std::fs::read(&replacement).unwrap(), "{answer}");
+    // Update Modified Content and Update All Modified Content: each layer is linked to a PNG
+    // (Relink to File), the PNG is rewritten in another colour, and the update draws it.
+    for (name, cell, file, command) in [
+        ("Updated", 5, &linked, "layer.objectLayers.updateModifiedContent"),
+        ("Updated All", 6, &linked_all, "layer.objectLayers.updateAllModifiedContent"),
+    ] {
+        write_png(file, "#ff8800");
+        let id = object_layer(&mut doc, name, cell);
+        run(&mut doc, "layer.objectLayers.relinkToFile", json!({ "layer": id, "path": file }));
+        write_png(file, "#00aaff");
+        let before = composite(&doc);
+        let answer = run(&mut doc, command, if command.ends_with("updateModifiedContent") { json!({ "layer": id }) } else { json!({}) });
+        assert!(composite(&doc) != before, "{command} draws the rewritten file: {answer}");
+    }
+    // Convert to Embedded: the linked PNG goes into the document, which no longer needs the file.
+    write_png(&embedded, "#8800ff");
+    let embed = object_layer(&mut doc, "Embedded", 7);
+    run(&mut doc, "layer.objectLayers.relinkToFile", json!({ "layer": embed, "path": embedded }));
+    run(&mut doc, "layer.objectLayers.convertToEmbedded", json!({ "layer": embed }));
+    assert_eq!(layer_of(&doc, embed)["smartSource"]["kind"], "embedded");
+    std::fs::remove_file(&embedded).unwrap();
+    // Rasterize turns an object layer into a pixel layer.
+    let rasterized = object_layer(&mut doc, "Rasterized", 8);
+    run(&mut doc, "layer.objectLayers.rasterize", json!({ "layer": rasterized }));
+    assert_eq!(layer_of(&doc, rasterized)["kind"], "raster");
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+    // Export Contents only reads: the reopened file writes the same file and answers the same.
+    let mut reopened = reopen(&doc);
+    assert_eq!(export(&mut reopened), (answer, bytes), "Export Contents after saving and reopening");
+    // The copy's contents are its own: editing them leaves the original as it was, in the reopened
+    // file as in the document it was saved from.
+    let art_cell = |doc: &PhotoDocument| doc.render(0.0, 0.0, 1.0, CELL_W as u32, CELL_H as u32).unwrap();
+    for doc in [&mut doc, &mut reopened] {
+        let (original, before, copy) = (art_cell(&*doc), composite(&*doc), id_of(&*doc, "Art copy"));
+        run(doc, "layer.objectLayers.editContents", json!({ "layer": copy }));
+        run(doc, "paint.stroke", json!({ "points": [[1, 1, 1], [10, 8, 1]], "size": 3, "color": {"rgb": "#ff00ff"} }));
+        run(doc, "layer.objectLayers.saveContents", json!({}));
+        run(doc, "file.close", json!({}));
+        assert!(art_cell(&*doc) == original && composite(&*doc) != before, "only the copy changes");
+    }
+    let mut changed = Vec::new();
+    differences("", &lasting(&mut doc), &lasting(&mut reopened), &mut changed);
+    assert!(changed.is_empty(), "after editing the copy's contents:\n{}", changed.join("\n"));
+    assert!(composite(&reopened) == composite(&doc), "the composite after editing the copy's contents");
+    select_top(&mut doc);
+    assert_object_layers_round_trip(&mut doc);
+    for file in [&replacement, &exported, &linked, &linked_all] {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+#[test]
+fn warped_and_unstacked_object_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // Warp: a bulge, kept with the object layer.
+    let warped = object_layer(&mut doc, "Warped", 0);
+    let before = composite(&doc);
+    run(&mut doc, "layer.objectLayers.warp", json!({ "layer": warped, "style": "bulge", "bend": 0.6 }));
+    assert!(composite(&doc) != before, "the warp changes the picture");
+    // Stack Mode None: three overlapping layers in one object layer, drawn as their median, then
+    // as layers again.
+    let ids = [
+        block(&mut doc, "Red", [20, 16, 24, 16], "#cc2200"),
+        block(&mut doc, "Green", [28, 20, 24, 16], "#22aa44"),
+        block(&mut doc, "Blue", [36, 24, 24, 16], "#2244cc"),
+    ];
+    select_layers(&mut doc, &ids);
+    run(&mut doc, "layer.objectLayers.convertToObjectLayer", json!({}));
+    let stack = active(&doc);
+    let layered = composite(&doc);
+    assert_eq!(run(&mut doc, "layer.stackMode.median", json!({ "layer": stack }))["stackMode"], "median");
+    assert!(composite(&doc) != layered, "the median changes the picture");
+    assert_eq!(run(&mut doc, "layer.stackMode.none", json!({ "layer": stack }))["stackMode"], Value::Null);
+    assert!(composite(&doc) == layered, "without a stack mode the layers are drawn as layers");
+    select_top(&mut doc);
+    assert_object_layers_round_trip(&mut doc);
+}
+
+#[test]
+fn artboards_and_frames_survive_save_and_reopen() {
+    // Each new layer is made with the Background selected, so that it starts at the top level of
+    // the panel, outside every board.
+    let mut doc = new_doc();
+    let background = id_of(&doc, "Background");
+    // New Artboard, black, with a layer moved into it.
+    let before = composite(&doc);
+    let board =
+        run(&mut doc, "layer.new.artboard", json!({ "frame": {"x": 0, "y": 0, "width": 20, "height": 16}, "name": "Board", "background": "black" }));
+    let board = board["layer"].as_i64().unwrap();
+    assert_eq!(
+        layer_of(&doc, board)["artboard"],
+        json!({ "frame": {"x": 0, "y": 0, "width": 20, "height": 16}, "background": "black", "preset": "" })
+    );
+    assert!(composite(&doc) != before, "the black board changes the picture");
+    select_layers(&mut doc, &[background]);
+    let inside = block(&mut doc, "Inside", [4, 4, 8, 6], "#cc2200");
+    run(&mut doc, "layer.moveTo", json!({ "layer": inside, "referenceLayer": board, "position": "into" }));
+    assert_eq!(children_of(&doc, board), ["Inside"]);
+    // Artboard from Group, white.
+    select_layers(&mut doc, &[background]);
+    let grouped = block(&mut doc, "Grouped", [24, 2, 12, 10], "#22aa44");
+    select_layers(&mut doc, &[grouped]);
+    run(&mut doc, "layer.groupLayers", json!({ "name": "Group" }));
+    let group = id_of(&doc, "Group");
+    select_layers(&mut doc, &[group]);
+    let answer = run(&mut doc, "layer.new.artboardFromGroup", json!({ "layer": group }));
+    assert_eq!(answer["frame"], json!({ "x": 24, "y": 2, "width": 12, "height": 10 }));
+    assert_eq!(layer_of(&doc, group)["artboard"]["background"], "white");
+    // Artboard from Layers: a transparent board around two layers.
+    select_layers(&mut doc, &[background]);
+    let a = block(&mut doc, "A", [42, 2, 10, 8], "#2244cc");
+    let b = block(&mut doc, "B", [50, 8, 10, 8], "#ccaa22");
+    select_layers(&mut doc, &[a, b]);
+    let pair = run(&mut doc, "layer.new.artboardFromLayers", json!({ "name": "Pair", "background": "transparent" }));
+    assert_eq!(pair["frame"], json!({ "x": 42, "y": 2, "width": 18, "height": 14 }));
+    let pair = pair["layer"].as_i64().unwrap();
+    assert_eq!(
+        (layer_of(&doc, pair)["artboard"]["background"].clone(), children_of(&doc, pair)),
+        (json!("transparent"), vec!["B".to_owned(), "A".to_owned()])
+    );
+    // Edit Artboard: the board moves down with its layer, grows wider, takes a custom colour and is
+    // renamed.
+    select_layers(&mut doc, &[board]);
+    let before = composite(&doc);
+    run(
+        &mut doc,
+        "layer.artboard.set",
+        json!({ "layer": board, "frame": {"x": 2, "y": 28, "width": 24}, "background": "custom", "color": {"rgb": "#336699"}, "name": "Moved" }),
+    );
+    let state = layer_of(&doc, board);
+    assert_eq!(
+        (state["name"].clone(), state["artboard"]["frame"].clone(), state["artboard"]["background"].clone()),
+        (json!("Moved"), json!({ "x": 2, "y": 28, "width": 24, "height": 16 }), json!("custom"))
+    );
+    assert_eq!(layer_of(&doc, inside)["area"], json!({ "x": 6, "y": 32, "width": 8, "height": 6 }));
+    assert!(composite(&doc) != before, "the moved board changes the picture");
+    // Frame from Layers groups two layers and clips the group to their bounds.
+    select_layers(&mut doc, &[background]);
+    let c = block(&mut doc, "C", [30, 30, 10, 8], "#aa22aa");
+    let d = block(&mut doc, "D", [44, 36, 10, 8], "#22aacc");
+    select_layers(&mut doc, &[c, d]);
+    let framed = run(&mut doc, "layer.new.frameFromLayers", json!({ "name": "Frame" }));
+    assert_eq!(framed["frame"], json!({ "x": 30, "y": 30, "width": 24, "height": 14 }));
+    let frame = framed["layer"].as_i64().unwrap();
+    assert_eq!((layer_of(&doc, frame)["hasMask"].clone(), children_of(&doc, frame)), (json!(true), vec!["D".to_owned(), "C".to_owned()]));
+    assert_eq!(size_of(&doc), (u64::from(W), u64::from(H)), "every board fits on the canvas");
+    select_top(&mut doc);
+    assert_resized_round_trip(&mut doc);
+}
+
+/// `assert_round_trip`, then the layer comps (inspect gives only their ids and names) as
+/// `layerComp.list` answers them, and what each comp restores: the document's Last Document State,
+/// then each comp applied in turn, on the document and on the reopened file alike, must give the
+/// same layers and picture.
+fn assert_comps_round_trip(doc: &mut PhotoDocument) {
+    assert_round_trip(doc);
+    let mut reopened = reopen(doc);
+    let list = run(doc, "layerComp.list", json!({}));
+    assert_eq!(run(&mut reopened, "layerComp.list", json!({})), list, "the layer comps after saving and reopening");
+    let mut steps = Vec::new();
+    if list["hasLastDocumentState"] == true {
+        steps.push(("layerComp.restoreLastDocumentState", json!({})));
+    }
+    steps.extend(list["comps"].as_array().unwrap().iter().map(|comp| ("layerComp.apply", json!({ "comp": comp["id"] }))));
+    assert!(!steps.is_empty(), "no layer comps: {list}");
+    for (command, params) in steps {
+        run(doc, command, params.clone());
+        run(&mut reopened, command, params.clone());
+        let mut changed = Vec::new();
+        differences("", &lasting(doc), &lasting(&mut reopened), &mut changed);
+        assert!(changed.is_empty(), "after {command} {params}:\n{}", changed.join("\n"));
+        assert!(composite(&reopened) == composite(doc), "the composite after {command} {params}");
+    }
+}
+
+/// Whether layer `id` is hidden, and where its pixels start.
+fn shown_at(doc: &PhotoDocument, id: i64) -> (bool, [i64; 2]) {
+    let [x, y, ..] = area_of(doc, id);
+    (layer_of(doc, id)["hidden"] == true, [x, y])
+}
+
+#[test]
+fn layer_comps_survive_save_and_reopen() {
+    // The layers' appearance (opacity, blend mode, effects) stays as it is after the comps record it.
+    let mut doc = new_doc();
+    let a = block(&mut doc, "A", [4, 4, 16, 12], "#cc2200");
+    let b = block(&mut doc, "B", [24, 8, 16, 12], "#2244cc");
+    let c = block(&mut doc, "C", [44, 30, 12, 10], "#22aa44");
+    // New Layer Comp records every layer's visibility and position.
+    let start = run(&mut doc, "layerComp.new", json!({ "name": "Start", "comment": "all shown" }))["comp"].clone();
+    run(&mut doc, "layer.hideLayers", json!({ "layer": b }));
+    run(&mut doc, "layer.translate", json!({ "layer": a, "dx": 8, "dy": 10 }));
+    run(&mut doc, "layerComp.new", json!({ "name": "Moved", "appearance": false }));
+    // Update Layer Comp records A's position again, after another move.
+    run(&mut doc, "layer.translate", json!({ "layer": a, "dx": 4, "dy": 0 }));
+    run(&mut doc, "layerComp.update", json!({ "comp": "Moved", "what": "position" }));
+    // Duplicate, rename, comment and options: a copy of Start that restores positions only.
+    let copy = run(&mut doc, "layerComp.duplicate", json!({ "comp": start }))["comp"].clone();
+    run(&mut doc, "layerComp.rename", json!({ "comp": copy, "name": "Positions" }));
+    run(&mut doc, "layerComp.setComment", json!({ "comp": "Moved", "comment": "B hidden" }));
+    run(&mut doc, "layerComp.setOptions", json!({ "comp": "Positions", "visibility": false, "comment": "where they started" }));
+    // A comp made and deleted again.
+    run(&mut doc, "layerComp.new", json!({ "name": "Spare" }));
+    run(&mut doc, "layerComp.delete", json!({ "comp": "Spare" }));
+    let list = run(&mut doc, "layerComp.list", json!({}));
+    let comps = list["comps"].as_array().unwrap();
+    let names: Vec<&str> = comps.iter().map(|comp| comp["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Start", "Positions", "Moved"], "{list}");
+    assert_eq!((comps[1]["visibility"].clone(), comps[1]["comment"].clone()), (json!(false), json!("where they started")));
+    assert_eq!((comps[2]["appearance"].clone(), comps[2]["comment"].clone()), (json!(false), json!("B hidden")));
+    // Apply Layer Comp: Start puts A back and shows B.
+    run(&mut doc, "layerComp.apply", json!({ "comp": "Start" }));
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0), ((false, [4, 4]), false));
+    // Next and Previous: Positions leaves C hidden, Moved shows it and hides B, and Positions moves
+    // A back without showing B.
+    run(&mut doc, "layer.hideLayers", json!({ "layer": c }));
+    assert_eq!(run(&mut doc, "layerComp.next", json!({}))["comp"], copy);
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, c).0), ((false, [4, 4]), true));
+    run(&mut doc, "layerComp.next", json!({}));
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0, shown_at(&doc, c).0), ((false, [16, 14]), true, false));
+    assert_eq!(run(&mut doc, "layerComp.previous", json!({}))["comp"], copy);
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0), ((false, [4, 4]), true));
+    // Restore Last Document State: the layers as they were before the comps were applied over
+    // them (the last time they did not match the comp applied before): B shown and C hidden.
+    run(&mut doc, "layerComp.restoreLastDocumentState", json!({}));
+    assert_eq!((shown_at(&doc, a), shown_at(&doc, b).0, shown_at(&doc, c).0), ((false, [4, 4]), false, true));
+    // Layer Comp Warnings: C deleted, every comp misses it until the warnings are cleared.
+    run(&mut doc, "layer.delete", json!({ "layer": c }));
+    assert_eq!(run(&mut doc, "layerComp.updateWarnings", json!({}))["count"], 3);
+    run(&mut doc, "layerComp.updateWarnings", json!({ "clear": true }));
+    assert_eq!(run(&mut doc, "layerComp.updateWarnings", json!({})), json!({ "warnings": [], "count": 0 }));
+    select_top(&mut doc);
+    assert_comps_round_trip(&mut doc);
+}
+
+#[test]
+fn rasterized_video_layers_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    run(&mut doc, "layer.videoLayers.newBlankVideoLayer", json!({}));
+    let video = active(&doc);
+    run(&mut doc, "paint.stroke", json!({ "points": [[4, 4, 1], [30, 20, 1]], "size": 4, "color": {"rgb": "#22aa44"} }));
+    assert_eq!(run(&mut doc, "timeline.info", json!({}))["timeline"]["duration"], 1);
+    // Rasterize keeps the frame the video layer shows as a pixel layer.
+    let before = composite(&doc);
+    run(&mut doc, "layer.videoLayers.rasterize", json!({}));
+    let state = layer_of(&doc, video);
+    assert!(state["kind"] == "raster" && state.get("video").is_none(), "{state}");
+    assert!(composite(&doc) == before, "the rasterized layer shows the same frame");
+    // Delete Timeline: the document has no timeline left, which Timeline Info reads.
+    run(&mut doc, "timeline.delete", json!({}));
+    assert!(inspect(&doc).get("timeline").is_none());
+    let info = run(&mut doc, "timeline.info", json!({}));
+    assert_eq!(info, json!({ "timeline": null }));
+    select_top(&mut doc);
+    assert_round_trip(&mut doc);
+    assert_eq!(run(&mut reopen(&doc), "timeline.info", json!({})), info, "Timeline Info after saving and reopening");
+}
+
+/// The slices as `slice.list` answers them: a layer-based slice's layer by its name, and without
+/// whether slices are locked, which View › Lock Slices sets for the session.
+fn slices_of(doc: &mut PhotoDocument) -> Value {
+    let names: Vec<(i64, Value)> = every_layer(&inspect(doc)).iter().map(|layer| (layer["id"].as_i64().unwrap(), layer["name"].clone())).collect();
+    let mut slices = run(doc, "slice.list", json!({}));
+    slices.as_object_mut().unwrap().remove("locked");
+    for slice in slices["slices"].as_array_mut().unwrap() {
+        if let Some(id) = slice.get("layer").and_then(Value::as_i64) {
+            slice["layer"] = names.iter().find(|(known, _)| *known == id).map_or(Value::Null, |(_, name)| name.clone());
+        }
+    }
+    slices
+}
+
+/// `assert_editable_round_trip`, then the guides (`guides()`) and the slices (`slices_of`), which
+/// inspect does not show: the reopened file must answer the same.
+fn assert_guides_and_slices_round_trip(doc: &mut PhotoDocument) {
+    assert_editable_round_trip(doc);
+    let mut reopened = reopen(doc);
+    assert_eq!(reopened.guides().unwrap(), doc.guides().unwrap(), "the guides after saving and reopening");
+    assert_eq!(slices_of(&mut reopened), slices_of(doc), "the slices after saving and reopening");
+}
+
+/// A new document with a 32 × 24 artboard at the top left and two guides of each orientation, one
+/// inside the board and one outside.
+fn board_with_guides() -> (PhotoDocument, i64) {
+    let mut doc = new_doc();
+    let board = run(&mut doc, "layer.new.artboard", json!({ "frame": {"x": 0, "y": 0, "width": 32, "height": 24}, "name": "Board" }));
+    for (orientation, position) in [("vertical", 16), ("vertical", 48), ("horizontal", 12), ("horizontal", 36)] {
+        run(&mut doc, "view.newGuide", json!({ "orientation": orientation, "position": position }));
+    }
+    (doc, board["layer"].as_i64().unwrap())
+}
+
+#[test]
+fn guides_survive_save_and_reopen() {
+    // Every guide lies on a whole or half pixel, which a PSD stores exactly (in 1/32 px).
+    let mut doc = new_doc();
+    // New Guide, Move Guide and Delete Guide.
+    for (orientation, position) in [("vertical", 16.0), ("vertical", 40.5), ("horizontal", 12.0), ("horizontal", 30.0)] {
+        run(&mut doc, "view.newGuide", json!({ "orientation": orientation, "position": position }));
+    }
+    run(&mut doc, "view.moveGuide", json!({ "orientation": "vertical", "index": 1, "position": 44.5 }));
+    run(&mut doc, "view.deleteGuide", json!({ "orientation": "horizontal", "index": 1 }));
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [12.0], "vertical": [16.0, 44.5] }));
+    // New Guide Layout: margins, four columns and two rows, with gutters.
+    run(&mut doc, "view.newGuideLayout", json!({ "columns": 4, "gutter": 4, "rows": 2, "margin": [2, 4, 2, 4] }));
+    // New Guides From Shape: the edges and the middle of a rectangle.
+    run(
+        &mut doc,
+        "shape.add",
+        json!({ "kind": "rectangle", "frame": {"x": 8, "y": 6, "width": 20, "height": 14}, "fill": {"rgb": "#aa3388"}, "name": "Shape" }),
+    );
+    run(&mut doc, "view.newGuidesFromShape", json!({}));
+    assert_eq!(
+        doc.guides().unwrap(),
+        json!({
+            "horizontal": [12.0, 2.0, 46.0, 22.0, 26.0, 6.0, 13.0, 20.0],
+            "vertical": [16.0, 44.5, 4.0, 60.0, 15.0, 19.0, 30.0, 34.0, 45.0, 49.0, 8.0, 18.0, 28.0],
+        })
+    );
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+    // Clear Guides removes every guide; only the one added after it is left.
+    let mut doc = new_doc();
+    run(&mut doc, "view.newGuide", json!({ "orientation": "vertical", "position": 10 }));
+    run(&mut doc, "view.clearGuides", json!({}));
+    run(&mut doc, "view.newGuide", json!({ "orientation": "horizontal", "position": 20 }));
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [20.0], "vertical": [] }));
+    assert_guides_and_slices_round_trip(&mut doc);
+    // Clear Canvas Guides keeps the guides inside the artboard; Clear Selected Artboard Guides
+    // removes them and keeps the others.
+    let (mut doc, _) = board_with_guides();
+    assert_eq!(run(&mut doc, "view.clearCanvasGuides", json!({}))["cleared"], 2);
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [12.0], "vertical": [16.0] }));
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+    let (mut doc, board) = board_with_guides();
+    select_layers(&mut doc, &[board]);
+    assert_eq!(run(&mut doc, "view.clearSelectedArtboardGuides", json!({}))["cleared"], 2);
+    assert_eq!(doc.guides().unwrap(), json!({ "horizontal": [36.0], "vertical": [48.0] }));
+    assert_guides_and_slices_round_trip(&mut doc);
+}
+
+/// The stored slice `id` as `slice.list` answers it.
+fn slice_of(doc: &mut PhotoDocument, id: i64) -> Value {
+    let slices = slices_of(doc);
+    slices["slices"].as_array().unwrap().iter().find(|slice| slice["id"] == id).cloned().unwrap_or_else(|| panic!("no slice {id}: {slices}"))
+}
+
+#[test]
+fn slices_survive_save_and_reopen() {
+    let mut doc = new_doc();
+    // New Slice with its options, and one without an image.
+    let options = json!({
+        "name": "hero",
+        "url": "https://example.org/",
+        "target": "_blank",
+        "message": "Hero",
+        "altText": "Hero image",
+        "background": {"rgb": "#336699"},
+    });
+    let mut params = options.clone();
+    params["frame"] = json!({ "x": 4, "y": 4, "width": 20, "height": 12 });
+    let hero = run(&mut doc, "slice.new", params)["slice"].as_i64().unwrap();
+    let slice = slice_of(&mut doc, hero);
+    assert_eq!((slice["origin"].clone(), slice["frame"].clone()), (json!("user"), json!({ "x": 4, "y": 4, "width": 20, "height": 12 })));
+    for (key, value) in options.as_object().unwrap() {
+        assert_eq!(&slice[key], value, "{key}: {slice}");
+    }
+    let text = run(&mut doc, "slice.new", json!({ "frame": {"x": 40, "y": 4, "width": 20, "height": 12}, "kind": "noImage", "cellText": "Hello" }));
+    let text = slice_of(&mut doc, text["slice"].as_i64().unwrap());
+    assert_eq!((text["kind"].clone(), text["cellText"].clone()), (json!("noImage"), json!("Hello")));
+    // Slice Options: the hero slice renamed, linked elsewhere and moved; an auto slice (the strip
+    // above both) promoted to a user slice by its number.
+    let answer = run(
+        &mut doc,
+        "slice.set",
+        json!({ "slice": hero, "name": "banner", "url": "https://example.org/b", "frame": {"x": 4, "y": 6, "width": 24, "height": 10} }),
+    );
+    assert_eq!((answer["name"].clone(), answer["frame"].clone()), (json!("banner"), json!({ "x": 4, "y": 6, "width": 24, "height": 10 })));
+    let strip = run(&mut doc, "slice.set", json!({ "number": 1, "name": "strip", "altText": "top" }));
+    assert_eq!((strip["origin"].clone(), strip["frame"]["y"].clone()), (json!("user"), json!(0)));
+    // A layer-based slice with outsets, which follows its layer.
+    let sliced = block(&mut doc, "Sliced", [8, 26, 12, 10], "#118844");
+    let outset = run(&mut doc, "layer.newLayerBasedSlice", json!({ "layer": sliced, "name": "button" }))["slice"].as_i64().unwrap();
+    run(&mut doc, "slice.set", json!({ "slice": outset, "outsets": {"top": 1, "left": 2, "bottom": 3, "right": 4} }));
+    assert_eq!(slice_of(&mut doc, outset)["frame"], json!({ "x": 6, "y": 25, "width": 18, "height": 14 }));
+    // Promote: a layer-based slice becomes a user slice, which stays when its layer moves.
+    let lifted = block(&mut doc, "Lifted", [28, 26, 10, 8], "#aa22aa");
+    let promoted = run(&mut doc, "layer.newLayerBasedSlice", json!({ "layer": lifted }))["slice"].as_i64().unwrap();
+    run(&mut doc, "slice.promote", json!({ "slice": promoted }));
+    run(&mut doc, "layer.translate", json!({ "layer": lifted, "dx": 0, "dy": 4 }));
+    let slice = slice_of(&mut doc, promoted);
+    assert_eq!(
+        (slice["origin"].clone(), slice["frame"].clone(), slice.get("layer")),
+        (json!("user"), json!({ "x": 28, "y": 26, "width": 10, "height": 8 }), None)
+    );
+    // Divide Slice: three across and two down; Delete Slice removes one more.
+    let grid =
+        run(&mut doc, "slice.new", json!({ "frame": {"x": 44, "y": 28, "width": 18, "height": 12}, "name": "grid" }))["slice"].as_i64().unwrap();
+    let divided = run(&mut doc, "slice.divide", json!({ "slice": grid, "horizontal": 2, "vertical": 3 }));
+    assert_eq!(divided["count"], 6);
+    assert_eq!(slice_of(&mut doc, grid)["frame"], json!({ "x": 44, "y": 28, "width": 6, "height": 6 }));
+    let spare = run(&mut doc, "slice.new", json!({ "frame": {"x": 40, "y": 40, "width": 4, "height": 4} }))["slice"].as_i64().unwrap();
+    run(&mut doc, "slice.delete", json!({ "slice": spare }));
+    assert!(slices_of(&mut doc)["slices"].as_array().unwrap().iter().all(|slice| slice["id"] != spare));
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+    // The layer-based slice keeps its outsets: moved with its layer, it gives the same list.
+    let mut reopened = reopen(&doc);
+    for doc in [&mut doc, &mut reopened] {
+        let sliced = id_of(&*doc, "Sliced");
+        run(doc, "layer.translate", json!({ "layer": sliced, "dx": 6, "dy": 2 }));
+    }
+    assert_eq!(slice_of(&mut doc, outset)["frame"], json!({ "x": 12, "y": 27, "width": 18, "height": 14 }));
+    assert_eq!(slices_of(&mut reopened), slices_of(&mut doc), "the slices after moving the sliced layer");
+    // Slices From Guides replaces the slices with the grid the guides make.
+    let mut doc = new_doc();
+    run(&mut doc, "slice.new", json!({ "frame": {"x": 4, "y": 4, "width": 10, "height": 10} }));
+    run(&mut doc, "view.newGuide", json!({ "orientation": "vertical", "position": 32 }));
+    run(&mut doc, "view.newGuide", json!({ "orientation": "horizontal", "position": 24 }));
+    assert_eq!(run(&mut doc, "slice.fromGuides", json!({}))["slices"], 4);
+    let frames: Vec<Value> = slices_of(&mut doc)["slices"].as_array().unwrap().iter().map(|slice| slice["frame"].clone()).collect();
+    assert_eq!(frames[3], json!({ "x": 32, "y": 24, "width": 32, "height": 24 }), "{frames:?}");
+    assert_guides_and_slices_round_trip(&mut doc);
+    // Clear Slices removes the user and layer-based slices: one auto slice is left.
+    let mut doc = new_doc();
+    run(&mut doc, "slice.new", json!({ "frame": {"x": 4, "y": 4, "width": 10, "height": 10} }));
+    let sliced = block(&mut doc, "Sliced", [30, 20, 10, 10], "#118844");
+    run(&mut doc, "layer.newLayerBasedSlice", json!({ "layer": sliced }));
+    assert_eq!(run(&mut doc, "view.clearSlices", json!({}))["cleared"], 2);
+    let slices = slices_of(&mut doc);
+    assert!(slices["slices"].as_array().unwrap().iter().all(|slice| slice["origin"] == "auto"), "{slices}");
+    select_top(&mut doc);
+    assert_guides_and_slices_round_trip(&mut doc);
+}
