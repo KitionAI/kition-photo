@@ -1,0 +1,19 @@
+format: 1
+id: photo.layer.arrange/save-reopen
+feature: photo.layer.arrange
+intent: >-
+  Layers brought forward, sent backward, brought to the front, sent to the back, reversed, aligned by each edge and centre, and distributed by each edge, centre and gap survive saving to PSD and reopening: each arranged document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and a second save reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (arranged_layers_survive_save_and_reopen, aligned_layers_survive_save_and_reopen, distributed_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: arranged_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: aligned_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: distributed_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
