@@ -237,3 +237,99 @@ fn smart_objects_and_fill_layers_survive_save_and_reopen() {
     assert!(changed.is_empty(), "the object layer's contents:\n{}", changed.join("\n"));
     assert!(composite(&reopened) == composite(&doc), "the converted contents' picture");
 }
+
+/// A layer of its own in square `cell` (16 px, four to a row) of the canvas, so that no later
+/// layer covers it: a soft, wide stroke crossed by a hard, narrow one in another colour, which
+/// gives a filter smooth ramps, sharp edges and two colours to change.
+fn painted_cell(doc: &mut PhotoDocument, name: &str, cell: usize) {
+    let (x, y) = (cell % 4 * 16, cell / 4 * 16);
+    run(doc, "layer.new.layer", json!({ "name": name }));
+    run(doc, "paint.stroke", json!({ "points": [[x + 3, y + 4, 1], [x + 13, y + 12, 1]], "size": 7, "hardness": 0, "color": {"rgb": "#3366cc"} }));
+    run(doc, "paint.stroke", json!({ "points": [[x + 12, y + 3, 1], [x + 4, y + 13, 1]], "size": 3, "hardness": 1, "color": {"rgb": "#ffcc00"} }));
+}
+
+/// Runs each filter command on a newly painted layer, the active one, and checks that the picture
+/// changed; then the whole document must survive saving as PSD and reopening.
+fn filtered_layers_round_trip(filters: &[(&str, Value)]) {
+    let mut doc = new_doc();
+    for (cell, (command, params)) in filters.iter().enumerate() {
+        painted_cell(&mut doc, command, cell);
+        let before = composite(&doc);
+        run(&mut doc, command, params.clone());
+        assert!(composite(&doc) != before, "{command} changes the picture");
+    }
+    assert_round_trip(&mut doc);
+}
+
+/// The commands of the Filter › Blur menu, with their parameters. Average comes first: it fills
+/// its whole layer with one colour, and its layer is the lowest, under every other one.
+fn blur_filters() -> Vec<(&'static str, Value)> {
+    vec![
+        ("filter.blur.average", json!({})),
+        ("filter.blur.gaussianBlur", json!({ "radius": 2 })),
+        ("filter.blur.blur", json!({})),
+        ("filter.blur.blurMore", json!({})),
+        ("filter.blur.boxBlur", json!({ "radius": 2 })),
+        ("filter.blur.motionBlur", json!({ "angle": 30, "distance": 6 })),
+        ("filter.blur.radialBlur", json!({ "amount": 20, "method": "spin", "quality": "good", "centerX": 0.5, "centerY": 0.5 })),
+        ("filter.blur.surfaceBlur", json!({ "radius": 3, "threshold": 40 })),
+        ("filter.blur.smartBlur", json!({ "radius": 3, "threshold": 50, "quality": "high", "mode": "normal" })),
+        ("filter.blur.lensBlur", json!({ "radius": 4, "shape": "hexagon" })),
+        ("filter.blur.shapeBlur", json!({ "radius": 5, "shape": "circle" })),
+    ]
+}
+
+/// The commands of the Filter › Blur Gallery menu, with their parameters. Each one's centre is
+/// set so that its layer's square (in this order: the first four along the top row, then the
+/// left of the middle row) lies where it blurs.
+fn blur_gallery_filters() -> Vec<(&'static str, Value)> {
+    vec![
+        ("filter.blurGallery.tiltShift", json!({ "blur": 8, "centerX": 0.5, "centerY": 0.9, "angle": 0, "focus": 0.1, "transition": 0.15 })),
+        ("filter.blurGallery.irisBlur", json!({ "blur": 8, "centerX": 0.875, "centerY": 0.8, "radiusX": 0.1, "radiusY": 0.1, "feather": 0.5 })),
+        ("filter.blurGallery.fieldBlur", json!({ "blur": 4, "centerX": 0.5, "centerY": 0.5 })),
+        ("filter.blurGallery.spinBlur", json!({ "blurAngle": 40, "centerX": 0.875, "centerY": 0.17, "radiusX": 0.15, "radiusY": 0.2 })),
+        ("filter.blurGallery.pathBlur", json!({ "speed": 10, "taper": 0, "startX": 0.02, "startY": 0.5, "endX": 0.23, "endY": 0.5 })),
+    ]
+}
+
+/// The commands of the Filter › Sharpen menu, with their parameters.
+fn sharpen_filters() -> Vec<(&'static str, Value)> {
+    vec![
+        ("filter.sharpen.sharpen", json!({})),
+        ("filter.sharpen.sharpenMore", json!({})),
+        ("filter.sharpen.sharpenEdges", json!({})),
+        ("filter.sharpen.unsharpMask", json!({ "amount": 1.5, "radius": 2, "threshold": 0 })),
+        ("filter.sharpen.smartSharpen", json!({ "amount": 1.5, "radius": 2, "reduceNoise": 0.1 })),
+    ]
+}
+
+/// The commands of the Filter › Noise menu, with their parameters.
+fn noise_filters() -> Vec<(&'static str, Value)> {
+    vec![
+        ("filter.noise.despeckle", json!({})),
+        ("filter.noise.addNoise", json!({ "amount": 0.25, "distribution": "gaussian", "monochromatic": false, "seed": 7 })),
+        ("filter.noise.median", json!({ "radius": 2 })),
+        ("filter.noise.dustAndScratches", json!({ "radius": 2, "threshold": 0 })),
+        ("filter.noise.reduceNoise", json!({ "strength": 8, "preserveDetails": 30, "reduceColorNoise": 60, "sharpenDetails": 25 })),
+    ]
+}
+
+#[test]
+fn blur_filters_survive_save_and_reopen() {
+    filtered_layers_round_trip(&blur_filters());
+}
+
+#[test]
+fn blur_gallery_filters_survive_save_and_reopen() {
+    filtered_layers_round_trip(&blur_gallery_filters());
+}
+
+#[test]
+fn sharpen_filters_survive_save_and_reopen() {
+    filtered_layers_round_trip(&sharpen_filters());
+}
+
+#[test]
+fn noise_filters_survive_save_and_reopen() {
+    filtered_layers_round_trip(&noise_filters());
+}

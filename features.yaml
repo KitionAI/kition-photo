@@ -536,6 +536,7 @@ features:
     paths: [crates/engine/engine/src/filters_ext.rs, crates/engine/engine/src/filters.rs, crates/formats/io/src/object_layer_map.rs, bindings/wasm/src/files.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.filter.blur/save-reopen]
     since: "2026-11-17"
   - id: photo.filter.gallery
     title: "Filter Gallery artistic, brush stroke, sketch and texture filters"
@@ -566,6 +567,7 @@ features:
     paths: [crates/engine/engine/src/filters.rs, crates/formats/io/src/object_layer_map.rs, crates/engine/automation/src/rpc.rs, crates/engine/engine/src/filters_ext.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.filter.noise-sharpen/save-reopen]
     since: "2026-11-17"
   - id: photo.filter.stylize
     title: "Stylize, pixelate, render, video and other filters"
