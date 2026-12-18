@@ -1,0 +1,17 @@
+format: 1
+id: photo.filter.editable/save-reopen
+feature: photo.filter.editable
+intent: >-
+  An object layer's editable filters survive saving to PSD and reopening with their settings, visibility, blending, order and filter mask state, as do a deleted filter mask, disabled and cleared editable filters and a filter repeated with Last Filter: the document is compared whole (inspected document, composite pixels), and a second save reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (editable_filters_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: editable_filters_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

@@ -547,6 +547,7 @@ features:
     paths: [crates/engine/engine/src/gallery_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.filter.gallery/save-reopen]
     since: "2026-11-17"
   - id: photo.filter.distort
     title: "Distort filters, Liquify, Vanishing Point, Adaptive Wide Angle and Lens Correction"
@@ -557,6 +558,7 @@ features:
     paths: [crates/engine/engine/src/filters.rs, crates/engine/engine/src/filters_ext.rs, crates/engine/engine/src/lens_cmds.rs, crates/engine/automation/src/workspace.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.filter.distort/save-reopen]
     since: "2026-11-17"
   - id: photo.filter.noise-sharpen
     title: "Noise and sharpen filters"
@@ -578,7 +580,7 @@ features:
     paths: [crates/engine/engine/src/filters_ext.rs, crates/engine/engine/src/filters.rs, crates/formats/io/src/object_layer_map.rs, crates/engine/engine/src/render_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-6]
+    cases: [regressions/issue-6, photo.filter.stylize/save-reopen]
     since: "2026-11-17"
   - id: photo.filter.raw-develop
     title: "Raw Develop filter"
@@ -589,6 +591,7 @@ features:
     paths: [crates/engine/engine/src/lens_cmds.rs, crates/formats/io/src/raw_develop_map.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.filter.raw-develop/save-reopen]
     since: "2026-11-17"
   - id: photo.filter.editable
     title: "Editable filters and Last Filter"
@@ -599,6 +602,7 @@ features:
     paths: [crates/engine/engine/src/object_layer_cmds.rs, crates/engine/engine/src/color_to_alpha_cmds.rs, crates/engine/engine/src/filters.rs, web/src/HomeTab.tsx]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.filter.editable/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.styles
     title: "Layer styles and blending options"

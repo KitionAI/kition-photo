@@ -1,0 +1,17 @@
+format: 1
+id: photo.filter.raw-develop/save-reopen
+feature: photo.filter.raw-develop
+intent: >-
+  What the Raw Develop filter does to a layer survives saving to PSD and reopening: a new document with the filter run on a layer, inside a selection, is saved as PSD, reopened and compared whole (inspected document, composite pixels), and a second save reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (raw_develop_edits_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: raw_develop_edits_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
