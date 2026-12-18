@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { toast, useHostPick, useKitEditor, useUi, type KitCanvasHandle } from '@kition/sdk/editor'
 import { OPEN_ACCEPT, PLACE_ACCEPT, dragHasFiles, dropCenters, fromBase64, isPlaceable, nameFor, toBase64 } from './files'
 import { pushNotice, reportError } from './ErrorNotices'
@@ -64,7 +64,6 @@ export function PhotoFileIo({
   const { t, host } = editor
   const ui = useUi()
   const hostPick = useHostPick()
-  const [zone, setZone] = useState<DropZone>(null)
   const catcher = useRef<HTMLTextAreaElement>(null)
   // The size of the image this editor last put on the system clipboard: pasting it back is the engine's paste (its place kept).
   const ownCopy = useRef<string | null>(null)
@@ -237,7 +236,23 @@ export function PhotoFileIo({
 
     // Files dragged in from the computer: the canvas places them where they drop, the Layers panel
     // in the middle of the image; anywhere else the editor refuses them (the frame never navigates).
+    // The drop target's mark (the canvas or the Layers panel, outlined with what a drop does) is
+    // set in the drag event itself, so it shows on the very dragover that makes it the target.
     let leaving: number | null = null
+    const setZone = (zone: DropZone) => {
+      const mark = (element: HTMLElement | null | undefined, on: boolean) => {
+        if (!element) return
+        if (on) {
+          element.dataset.drop = 'true'
+          element.dataset.dropLabel = t('drop.place')
+        } else {
+          delete element.dataset.drop
+          delete element.dataset.dropLabel
+        }
+      }
+      mark(workspace.current, zone === 'canvas')
+      mark(document.querySelector<HTMLElement>(LAYERS), zone === 'layers')
+    }
     const zoneOf = (event: DragEvent): DropZone => {
       if (host.readOnly || dialogOpen()) return null
       const target = event.target instanceof Element ? event.target : null
@@ -304,6 +319,7 @@ export function PhotoFileIo({
     return () => {
       settlePaste()
       if (leaving !== null) window.clearTimeout(leaving)
+      setZone(null)
       window.removeEventListener('keydown', key, true)
       document.removeEventListener('paste', pasted, true)
       window.removeEventListener('dragover', over, true)
@@ -312,28 +328,6 @@ export function PhotoFileIo({
     // The handlers read the editor through `now`; they are set up once per host and canvas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, t])
-
-  // The drop target's mark: the canvas or the Layers panel, outlined with what a drop does.
-  useEffect(() => {
-    const canvasArea = workspace.current
-    const layers = document.querySelector<HTMLElement>(LAYERS)
-    const mark = (element: HTMLElement | null | undefined, on: boolean) => {
-      if (!element) return
-      if (on) {
-        element.dataset.drop = 'true'
-        element.dataset.dropLabel = t('drop.place')
-      } else {
-        delete element.dataset.drop
-        delete element.dataset.dropLabel
-      }
-    }
-    mark(canvasArea, zone === 'canvas')
-    mark(layers, zone === 'layers')
-    return () => {
-      mark(canvasArea, false)
-      mark(layers, false)
-    }
-  }, [zone, t, workspace])
 
   // A viewer pastes nothing, so it has no catcher.
   return host.readOnly ? null : <textarea ref={catcher} className="photo-paste-catcher" aria-hidden="true" tabIndex={-1} data-testid="photo-paste-catcher" />
