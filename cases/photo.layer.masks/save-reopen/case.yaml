@@ -1,0 +1,18 @@
+format: 1
+id: photo.layer.masks/save-reopen
+feature: photo.layer.masks
+intent: >-
+  Layer masks that reveal or hide all, hide a selection, come from transparency or the objects found, are disabled, unlinked, applied or deleted, a released clipping mask, and vector masks added from a path, the work path or the current path, revealing or hiding all, edited, disabled, unlinked or deleted survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and every vector mask answers the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (layer_mask_edits_survive_save_and_reopen, vector_masks_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: layer_mask_edits_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: vector_masks_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

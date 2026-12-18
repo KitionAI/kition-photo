@@ -618,6 +618,7 @@ features:
     paths: [crates/engine/engine/src/layer_style.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/layer_menu_cmds.rs, crates/engine/engine/examples/designer_psd.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.layer.styles/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.masks
     title: "Layer masks, vector masks and clipping masks"
@@ -628,6 +629,7 @@ features:
     paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/layer_menu_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.layer.masks/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.adjustment
     title: "Adjustment and fill layers"
@@ -638,7 +640,7 @@ features:
     paths: [bindings/wasm/src/panels.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/adjust_params.rs, crates/engine/engine/src/commands.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-7]
+    cases: [regressions/issue-7, photo.layer.adjustment/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.object-layers
     title: "Object layers and stack modes"
@@ -670,6 +672,7 @@ features:
     paths: [crates/engine/engine/src/layer_multi_cmds.rs, crates/engine/engine/src/commands.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.layer.arrange/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.artboards
     title: "Artboards and frames"
@@ -690,6 +693,7 @@ features:
     paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/layer_menu_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [photo.layer.rasterize/save-reopen]
     since: "2026-11-17"
   - id: photo.layer.comps
     title: "Layer comps"
@@ -708,7 +712,7 @@ features:
     status: partial
     commands: [layer.groupLayers, layer.delete, layer.select, layer.mergeDown, layer.flattenImage, layer.moveTo, layer.translate, layer.removeBackground, layer.new.layerViaCopy, layer.new.layerViaCut, layer.mergeVisible, layer.new.layerFromBackground, layer.delete.hiddenLayers, layer.ungroupLayers, layer.hideLayers, layer.showLayers, layer.showOnly, layer.selectLinkedLayers, layer.linkLayers, layer.mergeLayers, layer.new.groupFromLayers, layer.lockLayers, layer.renameLayer, layer.copyToDocument, layer.stampVisible, layer.stampDown, layer.newLayerBasedSlice, layer.pickAt, layer.selectAbove, layer.selectBelow, layer.selectTop, layer.selectBottom, layer.addAboveToSelection, layer.addBelowToSelection, layer.setExpanded, layer.setEffectsExpanded, layer.setEffectsVisible]
     paths: [crates/engine/engine/src/layer_multi_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/stamp_cmds.rs, web/src/tools/canvas/transformLike.ts, web/tests/auto-select.mjs]
-    cases: [regressions/issue-8, regressions/issue-move-auto-select-drag]
+    cases: [regressions/issue-8, regressions/issue-move-auto-select-drag, photo.layer.manage/save-reopen]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"

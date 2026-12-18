@@ -1,0 +1,18 @@
+format: 1
+id: photo.layer.adjustment/save-reopen
+feature: photo.layer.adjustment
+intent: >-
+  Adjustment layers of every kind, one whose settings are changed, and gradient, pattern and solid colour fill layers, one whose colour is changed, survive saving to PSD and reopening: each document is saved as PSD, reopened and compared whole (inspected document with each adjustment's and fill's settings, composite pixels), and a second save reopens the same; Layer Content Options answers the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (adjustment_layers_of_every_kind_survive_save_and_reopen, gradient_pattern_and_solid_fills_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: adjustment_layers_of_every_kind_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: gradient_pattern_and_solid_fills_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
