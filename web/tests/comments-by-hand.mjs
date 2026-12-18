@@ -478,6 +478,9 @@ try {
   await save()
   const kept = (await threads()).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned: orphaned === true }))
 
+  // The thread the commenter posts in step 7: it lives in the host's stored replica alone (a
+  // read-only document's file is never written), and is there again after reopening (step 8).
+  let theirs = null
   await step('7-commenter', ['H9', 'H3'], "Reopen as a person who may only comment; select the ellipse's layer, start a comment from its row's menu, send it", async () => {
     await openPhoto('commenter')
     const shape = await selectLayer(SHAPE).catch(() => null)
@@ -497,6 +500,7 @@ try {
     await send('Who chose this colour?')
     check(await until(async () => (await threads()).length === before + 1), 'the comment was not posted')
     const mine = (await threads()).find((t) => t.comments[0]?.body === 'Who chose this colour?')
+    theirs = mine ?? null
     await showPanel(false)
     check(mine && mine.anchor.ids?.length === 1 && mine.anchor.ids[0] !== 'image', `the thread is not on the layer: ${JSON.stringify(mine?.anchor)}`)
     check(await until(async () => pinOnCorner(mine.id, SHAPE), 30), "the commenter's thread has no pin at the layer's corner")
@@ -530,6 +534,13 @@ try {
     const keptIds = new Set(kept.map((t) => t.id))
     const back = (await threads()).filter((t) => keptIds.has(t.id)).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned: orphaned === true }))
     check(JSON.stringify(back) === JSON.stringify(kept), `the threads differ after reopening: ${JSON.stringify(back)} != ${JSON.stringify(kept)}`)
+    // The commenter's thread of step 7 too: the file is unchanged since, so the stored replica's
+    // comments stay.
+    if (theirs) {
+      const again = (await threads()).find((t) => t.id === theirs.id)
+      check(again, `the commenter's thread is lost after reopening: ${JSON.stringify(theirs.anchor)}`)
+      check(JSON.stringify(again.anchor) === JSON.stringify(theirs.anchor), `the commenter's thread moved after reopening: ${JSON.stringify(again.anchor)} != ${JSON.stringify(theirs.anchor)}`)
+    }
     if (posted) check(await until(async () => pinOnCorner(posted.id, TYPE), 80), `the pin is not at the type layer's corner after reopening (${JSON.stringify({ pin: await pinAt(posted.id), area: (await layerNamed(TYPE))?.area, anchor: (await threadOf(posted.id))?.anchor })})`)
   })
 

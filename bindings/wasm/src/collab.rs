@@ -39,8 +39,20 @@ impl PhotoDocument {
     /// the stored replica (`kition_kit::session::take_file`: nothing, the changes it holds beyond
     /// the replica, or its state by object id when it was saved elsewhere). A replica that does
     /// not open (damaged, another schema) is ignored and the file opens as [`KitDocument::open`]
-    /// opens it.
+    /// opens it. The file wins in the comments too: [`Self::open_with_replica_keeping`] keeps the
+    /// stored ones when the file is unchanged since.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    }
+
+    /// [`Self::open_with_replica`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
+    /// argument of `openWithReplica`): the file is as it was when the replica was stored, so the
+    /// replica's comment threads and comments are the document's and stay. A commenter's live
+    /// there alone, since a read-only document's file is never written (Kit UI protocol UI-R7). A
+    /// `.kphoto` is taken in with `kition_kit::session::take_file_keeping_comments`; a PSD is not
+    /// read again (the stored replica holds what it holds, plus the comments). A file changed
+    /// since wins whole, its comments with it.
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         let restored = decode_assets(blobs).and_then(|handed| {
             let mut session = crate::new_session();
             // The new document is the active one, as after `open`, and is saved to `name`.
@@ -49,7 +61,7 @@ impl PhotoDocument {
             match file {
                 Some((content, mut file_blobs)) => {
                     file_blobs.0.extend(handed.0);
-                    session.open_stored_with_file(snapshot, &content, file_blobs, name).map_err(|error| error.to_string())?;
+                    session.open_stored_with_file(snapshot, &content, file_blobs, name, file_unchanged).map_err(|error| error.to_string())?;
                 }
                 None => {
                     // A PSD brings its own pixels: the bytes of the tiles it decodes to, so the
@@ -70,7 +82,8 @@ impl PhotoDocument {
         // (UI-R1), and the file is the document. The file the replica was saved with saves to the
         // same bytes, and changes nothing; any other is taken in as one `import` change (reading
         // a PSD back is not exact for every layer, so its content is compared as the saved bytes).
-        if !carried && opened.save(Some(name)).ok().as_deref() != Some(bytes) {
+        // A file unchanged since the replica was stored is the replica's, whose comments stay.
+        if !carried && !file_unchanged && opened.save(Some(name)).ok().as_deref() != Some(bytes) {
             let file = Self::open(name, bytes)?;
             // The comment threads the file still holds as the stored replica has them keep what
             // their notes cannot hold (their layers, area, quote, label and replies).

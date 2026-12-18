@@ -145,14 +145,22 @@ impl PhotoSession {
     /// (`kition_kit::session::take_file`): nothing when the stored replica has the file's version;
     /// the changes the file holds beyond it when the file's history reaches it; otherwise (the file
     /// was saved elsewhere) the file's state, written by object id as one `system` transaction.
-    /// Refuses a file of another document. `blobs` must hold what both reference.
-    pub fn open_stored_with_file(stored: &[u8], file: &[u8], blobs: MemoryBlobs) -> Result<Self> {
+    /// Refuses a file of another document. `blobs` must hold what both reference. With
+    /// `keep_comments` (the file is unchanged since the replica was stored) the stored replica's
+    /// comment threads and comments stay (`kition_kit::session::take_file_keeping_comments`): a
+    /// commenter's live there alone, since a read-only document's file is never written (Kit UI
+    /// protocol UI-R7).
+    pub fn open_stored_with_file(stored: &[u8], file: &[u8], blobs: MemoryBlobs, keep_comments: bool) -> Result<Self> {
         let mut replica = Replica::load(PhotoModel::schema(), stored, ActorId::random()).map_err(kit_err)?;
         let from_file = Replica::load(PhotoModel::schema(), file, ActorId::random()).map_err(kit_err)?;
         if !crate::same_schema(&replica) || !crate::same_schema(&from_file) {
             return Err(KitError::new("the replica was written with another schema version"));
         }
-        kition_kit::session::take_file(&mut replica, &from_file)?;
+        if keep_comments {
+            kition_kit::session::take_file_keeping_comments(&mut replica, &from_file)?;
+        } else {
+            kition_kit::session::take_file(&mut replica, &from_file)?;
+        }
         replica.take_changed();
         let model = PhotoModel::load(&replica, &blobs)?;
         let index = BlobIndex::build(&replica);

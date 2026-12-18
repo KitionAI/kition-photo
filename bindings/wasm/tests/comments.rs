@@ -384,3 +384,28 @@ fn a_psd_with_type_read_again_keeps_what_its_notes_cannot_hold() {
     let read = threads(&mut plain);
     assert_eq!((read[0]["anchor"]["ids"].clone(), read[0]["anchor"]["point"].clone()), (json!(["image"]), listed[0]["anchor"]["point"].clone()));
 }
+
+/// A commenter's thread lives in the stored replica alone (a read-only document's file is never
+/// written, Kit UI protocol UI-R7): opened again with the file unchanged since (`fileUnchanged`),
+/// the replica's threads stay, for a `.kphoto` and for a PSD; with a file changed since, the file
+/// wins, its comments with it.
+#[test]
+fn a_commenters_thread_in_the_stored_replica_stays_while_the_file_is_unchanged() {
+    for name in ["Review.kphoto", "Review.psd"] {
+        let mut doc = PhotoDocument::create(name, 200, 120).unwrap();
+        run(&mut doc, "comment.add", json!({ "anchor": { "point": [20, 20] }, "body": "In the file", "created": "2026-12-17T09:00:00Z" }));
+        let file = doc.save(Some(name)).unwrap();
+        let mut commenter = PhotoDocument::open(name, &file).unwrap();
+        let theirs =
+            run(&mut commenter, "comment.add", json!({ "anchor": { "point": [60, 40] }, "body": "Can it wait?", "created": "2026-12-17T10:00:00Z" }));
+        let (snapshot, blobs) = (commenter.snapshot().unwrap(), commenter.blobs().unwrap());
+        let firsts = |doc: &mut PhotoDocument| threads(doc).iter().map(|thread| bodies(thread)[0].clone()).collect::<Vec<_>>();
+
+        let mut kept = PhotoDocument::open_with_replica_keeping(name, &file, &snapshot, &blobs, true).unwrap();
+        assert_eq!(firsts(&mut kept), ["In the file", "Can it wait?"], "{name}");
+        assert!(threads(&mut kept).iter().any(|thread| thread["id"] == theirs["thread"]), "{name}");
+
+        let mut file_wins = PhotoDocument::open_with_replica_keeping(name, &file, &snapshot, &blobs, false).unwrap();
+        assert_eq!(firsts(&mut file_wins), ["In the file"], "{name}");
+    }
+}

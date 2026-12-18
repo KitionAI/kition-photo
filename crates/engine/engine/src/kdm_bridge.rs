@@ -665,9 +665,10 @@ impl Session {
 
     /// Opens the replica a host stored for a `.kphoto` (`stored`, its history) with the file's
     /// content snapshot (`file`) taken into it (`kdm_model::PhotoSession::open_stored_with_file`),
-    /// as a new document made active.
-    pub fn open_stored_with_file(&mut self, stored: &[u8], file: &[u8], blobs: MemoryBlobs, name: &str) -> Result<usize> {
-        let kdm = PhotoSession::open_stored_with_file(stored, file, blobs).map_err(kdm_error)?;
+    /// as a new document made active. `keep_comments`: the stored replica's comments stay (the
+    /// file is unchanged since it was stored).
+    pub fn open_stored_with_file(&mut self, stored: &[u8], file: &[u8], blobs: MemoryBlobs, name: &str, keep_comments: bool) -> Result<usize> {
+        let kdm = PhotoSession::open_stored_with_file(stored, file, blobs, keep_comments).map_err(kdm_error)?;
         Ok(self.open_session(kdm, name))
     }
 
