@@ -1,0 +1,18 @@
+format: 1
+id: photo.view.guides/save-reopen
+feature: photo.view.guides
+intent: >-
+  Guides added, moved, deleted, laid out, made from a shape, cleared, cleared outside or inside an artboard, and slices made with their options, edited, promoted, divided, deleted, made from guides and cleared survive saving to PSD and reopening: each document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and the guides and the slices list answer the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (guides_survive_save_and_reopen, slices_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: guides_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: slices_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

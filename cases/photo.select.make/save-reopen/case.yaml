@@ -1,0 +1,17 @@
+format: 1
+id: photo.select.make/save-reopen
+feature: photo.select.make
+intent: >-
+  A selection floated and dropped, traced into a work path, converted to a shape layer, refined into a layer mask or a new masked layer, saved as a channel, and turned into a painted Quick Mask survives saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, layer styles, vector masks and shapes, composite pixels), and the work path, Channels and the pixels each saved channel and the Quick Mask load as a selection are the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (floated_traced_refined_and_saved_selections_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: floated_traced_refined_and_saved_selections_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

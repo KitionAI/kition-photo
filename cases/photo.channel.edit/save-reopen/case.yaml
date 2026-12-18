@@ -1,0 +1,18 @@
+format: 1
+id: photo.channel.edit/save-reopen
+feature: photo.channel.edit
+intent: >-
+  Alpha and spot channels made new, from a selection, by duplicating a colour channel, painted into, renamed, reordered, deleted and given other options, a spot channel merged into the image, and the documents Split Channels and Merge Channels make survive saving to PSD and reopening: each document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and Channels and the pixels of each channel are the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (alpha_and_spot_channels_survive_save_and_reopen, merged_split_and_combined_channels_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: alpha_and_spot_channels_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: merged_split_and_combined_channels_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
