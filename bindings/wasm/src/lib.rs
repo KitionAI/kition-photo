@@ -854,6 +854,31 @@ impl KitDocument for PhotoDocument {
         Ok(export::export(doc, &options)?.bytes)
     }
 
+    /// A file as a new document (`KitTemplates 1.0` TI1): a `.kphoto` holds a copy of its KDM
+    /// state under a new id, a PSD naming its document names the new one; any other file is
+    /// unchanged. The container functions the headless executable's `file.fork` uses.
+    fn fork_file(bytes: &[u8], _format: &str) -> Result<Vec<u8>, String> {
+        use kition_kit::session::KitModel;
+        use kition_photo_engine::kition_photo_bridge::{embedded_kdm_state, replace_kdm_state};
+        kition_kit::session::fork_embedded(bytes, kition_photo_engine::kdm_model::PhotoModel::schema(), embedded_kdm_state, replace_kdm_state)
+    }
+
+    /// A template as a new document (TI5): Photo's formats keep no times, revision or
+    /// properties and have no template format, so only the comments the file holds change: left
+    /// out unless the caller keeps them (`kition_photo_bridge::without_comments`).
+    fn instantiate_format(
+        bytes: &[u8],
+        format: &str,
+        params: &kition_kit::template::InstantiateFormatParams,
+    ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
+        use kition_kit::template::{InstantiatedFormat, TemplateComments};
+        if params.comments == TemplateComments::Keep {
+            return Ok(InstantiatedFormat::unchanged(bytes, format));
+        }
+        let bytes = kition_photo_engine::kition_photo_bridge::without_comments(bytes).map_err(|error| error.to_string())?;
+        Ok(InstantiatedFormat::unchanged(&bytes, format))
+    }
+
     /// What is wrong with the image (KHP A21): see [`kition_photo_engine::check`].
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         if agent::serves_agents() {

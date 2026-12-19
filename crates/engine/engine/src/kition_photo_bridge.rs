@@ -134,6 +134,62 @@ pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     kdm_model::kphoto::with_kdm_state(bytes, &kdm_state).map_err(kdm_error)
 }
 
+/// `bytes` (a `.kphoto`, PSD or PSB) without the comments the file holds (`KitTemplates 1.0` TI5,
+/// a document made from a template with `comments: "drop"`): a `.kphoto`'s comment threads and
+/// comments leave its KDM state's content, a PSD's notes (its `Anno` block) leave the file, and
+/// everything else stays as it was. A file that holds none comes back unchanged. A pure function.
+pub fn without_comments(bytes: &[u8]) -> Result<Vec<u8>> {
+    use kdm_model::kition_kit::kdm::comment::{COMMENT_THREAD_TYPE, COMMENT_TYPE};
+    use kdm_model::kition_kit::kdm::{ActorId, KdmState, Origin};
+    use kdm_model::kition_kit::session::KitModel;
+    use kition_photo_io::annotations_map::ANNO;
+    if bytes.starts_with(b"8BPS") {
+        let mut file = kition_photo_psd::PsdFile::from_bytes(bytes).map_err(|error| EngineError::Other(format!("not a PSD: {error}")))?;
+        if !file.global_blocks.iter().any(|block| block.key == ANNO) {
+            return Ok(bytes.to_vec());
+        }
+        file.global_blocks.retain(|block| block.key != ANNO);
+        return file.to_bytes().map_err(|error| EngineError::Other(format!("PSD: {error}")));
+    }
+    if !kition_photo_format::is_kphoto(bytes) {
+        return Err(EngineError::Other("not a Kition Photo document (.kphoto) or a PSD document (.psd, .psb)".into()));
+    }
+    let file = kition_photo_format::read(bytes).map_err(kdm_error)?;
+    let mut kdm_state = KdmState::load(kdm_model::PhotoModel::schema(), &file.content, ActorId::random()).map_err(kdm_error)?;
+    let comments = kdm_state.objects_of_type(COMMENT_TYPE);
+    let threads = kdm_state.objects_of_type(COMMENT_THREAD_TYPE);
+    if comments.is_empty() && threads.is_empty() {
+        return Ok(bytes.to_vec());
+    }
+    kdm_state
+        .transact(&Origin::system("template"), |tx| {
+            for id in comments.iter().chain(&threads) {
+                if tx.exists(id) {
+                    tx.delete(id)?;
+                }
+            }
+            Ok(())
+        })
+        .map_err(kdm_error)?;
+    kdm_model::kphoto::with_kdm_state(bytes, &kdm_state).map_err(kdm_error)
+}
+
+/// How many comments a `.kphoto`, PSD or PSB holds: a `.kphoto`'s comments (its KDM state's
+/// `Comment` objects), a PSD's notes (its `Anno` block); 0 for a file that holds none.
+pub fn comment_count(bytes: &[u8]) -> Result<usize> {
+    use kdm_model::kition_kit::kdm::comment::COMMENT_TYPE;
+    use kdm_model::kition_kit::kdm::{ActorId, KdmState};
+    use kdm_model::kition_kit::session::KitModel;
+    use kition_photo_io::annotations_map::{ANNO, parse_anno};
+    if bytes.starts_with(b"8BPS") {
+        let file = kition_photo_psd::PsdFile::from_bytes(bytes).map_err(|error| EngineError::Other(format!("not a PSD: {error}")))?;
+        return Ok(file.global_block(&ANNO).and_then(|block| parse_anno(&block.data)).map_or(0, |notes| notes.len()));
+    }
+    let file = kition_photo_format::read(bytes).map_err(kdm_error)?;
+    let kdm_state = KdmState::load(kdm_model::PhotoModel::schema(), &file.content, ActorId::random()).map_err(kdm_error)?;
+    Ok(kdm_state.objects_of_type(COMMENT_TYPE).len())
+}
+
 impl Session {
     /// Opens any file `kition_photo_io::import` supports as a new document; a `.kphoto` opens its
     /// KDM state ([`kdm_model::kphoto::open`]: the file's content, the document's identity and

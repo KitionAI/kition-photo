@@ -1,0 +1,16 @@
+format: 1
+id: photo.document.templates/conformance
+feature: photo.document.templates
+intent: >-
+  The SDK's template conformance check (kition_headless::template_ready) on three sample templates through template.instantiate as a host calls it: a .kphoto package with a comment, a plain .kphoto whose tiles are attachments (written as a template package), and a PSD with a note. Each new document has a new id that refuses the template's changes, no history, no comments unless comments "keep" (then all of them), a package's home comments part only with keep; the package's objects go with the new document, a missing one is reported, and the refusals (unsupported, invalid, an existing target) write nothing.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/templates.rs (photo_instantiates_templates_by_the_rules)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: templates, filter: photo_instantiates_templates_by_the_rules }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-19"

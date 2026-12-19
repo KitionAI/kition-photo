@@ -36,4 +36,6 @@ serde_json = { workspace = true }
 kition-kits = { workspace = true }
 # file.identity and file.fork through the real process (tests/identity.rs).
 kition-kit-host = { workspace = true }
+# The objects of a template package (tests/templates.rs).
+kition-package = { workspace = true }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
