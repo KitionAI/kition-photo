@@ -64,9 +64,6 @@ function statePart(command: string, p: Params): string | null {
 /** Comment commands on a thread: they hold `thread:<id>`. */
 const THREAD_COMMANDS = new Set(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
 
-/** The scope of a comment thread (kit.json `collaboration.leases` `thread:{objectId}`). */
-export const thread = (id: string) => `thread:${id}`
-
 /** Commands that insert a new layer at the active one (into it, when it is a group). */
 const INSERTS = /^(text\.add|layer\.new(?!\.(groupFromLayers|artboardFromGroup|artboardFromLayers|frameFromLayers|layerFromBackground)$|LayerBasedSlice$)[.A-Z]|layer\.stampVisible$|shape\.(add|presets\.place)$|file\.(placeEmbedded|placeLinked|import\.videoFramesToLayers)$|gradient\.(fill\.add|presets\.apply)$|pattern\.presets\.apply$|layer\.videoLayers\.new|edit\.paste)/
 
@@ -95,11 +92,11 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
   if (onlyText || p.target === 'quickMask' || APPLICATION.test(command)) return []
   // A thread's commands hold the thread (taken with the comment permission), never the image; a
   // new thread is new: no lease.
-  // An agent names a thread `thread:<id>`; a comment it edits (`comment:<id>`) names no thread
-  // the scene knows, so that edit takes none.
+  // Every caller names a thread `thread:<id>`, its lease's scope; a comment an agent edits
+  // (`comment:<id>`) names no thread the scene knows, so that edit takes none.
   if (command.startsWith('comment.')) {
-    if (!THREAD_COMMANDS.has(command) || typeof p.id !== 'string' || p.id.startsWith('comment:')) return []
-    return [thread(p.id.startsWith('thread:') ? p.id.slice('thread:'.length) : p.id)]
+    if (!THREAD_COMMANDS.has(command) || typeof p.id !== 'string' || !p.id.startsWith('thread:')) return []
+    return [p.id]
   }
   if (command.startsWith('timeline.') || ['layerComp.apply', 'layerComp.previous', 'layerComp.next', 'layerComp.restoreLastDocumentState', 'channel.merge', 'channel.split'].includes(command)) return ['*']
   if (/^(image\.(?!adjustments\.)|canvas\.|file\.(?!place|import\.videoFramesToLayers)|action\.|history\.|edit\.(undo|redo|assignProfile|convertToProfile)$)/.test(command)) return ['*']

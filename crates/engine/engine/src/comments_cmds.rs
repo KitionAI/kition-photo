@@ -17,7 +17,7 @@
 //! `kdm.CommentMentions`, CM-C13), checked against its body; a PSD note holds only the text. Each
 //! write is one history step and writes only threads.
 
-use kdm_model::kition_kit::comments::Role;
+use kdm_model::kition_kit::comments::{COMMENT, Role, THREAD};
 use kdm_model::kition_kit::kdm::comment::CommentMention;
 use kition_photo_doc::comments::{IMAGE_OBJECT, sort_threads};
 use kition_photo_doc::{Comment, CommentThread, Document, ThreadAnchor};
@@ -82,13 +82,24 @@ fn new_id() -> String {
     kdm_model::kition_kit::kdm::ObjectId::new().as_str().to_owned()
 }
 
-/// A thread as `comment.list` answers it.
+/// A thread's id as the comment commands name it: `thread:<its object id>`.
+pub fn thread_id(thread: &CommentThread) -> String {
+    format!("{THREAD}{}", thread.id)
+}
+
+/// A comment's id as the comment commands name it: `comment:<its object id>`.
+pub fn comment_id(comment: &Comment) -> String {
+    format!("{COMMENT}{}", comment.id)
+}
+
+/// A thread as `comment.list` answers it: the thread and its comments by their ids
+/// ([`thread_id`], [`comment_id`]).
 pub fn thread_json(thread: &CommentThread, orphaned: bool) -> Value {
     let comments: Vec<Value> = thread
         .comments
         .iter()
         .map(|comment| {
-            let mut out = json!({ "id": comment.id, "author": comment.author, "body": comment.body });
+            let mut out = json!({ "id": comment_id(comment), "author": comment.author, "body": comment.body });
             if let Some(fields) = out.as_object_mut() {
                 if let Some(name) = &comment.name {
                     fields.insert("name".into(), json!(name));
@@ -103,8 +114,7 @@ pub fn thread_json(thread: &CommentThread, orphaned: bool) -> Value {
             out
         })
         .collect();
-    let mut out =
-        json!({ "id": thread.id, "anchor": kdm_model::comments::anchor_json(&thread.anchor), "resolved": thread.resolved, "comments": comments });
+    let mut out = json!({ "id": thread_id(thread), "anchor": kdm_model::comments::anchor_json(&thread.anchor), "resolved": thread.resolved, "comments": comments });
     if let (true, Some(fields)) = (orphaned, out.as_object_mut()) {
         fields.insert("orphaned".into(), json!(true));
     }
@@ -253,7 +263,9 @@ fn own_thread(thread: &CommentThread, caller: &Caller, who: &str, cmd: &str, doe
             cmd,
             format!(
                 "thread {} holds comment {}, {:?}'s: one who may only comment {does} a thread only when its every comment is their own; only its author deletes that comment",
-                thread.id, other.id, other.author
+                thread_id(thread),
+                comment_id(other),
+                other.author
             ),
         )),
         None => Ok(()),
@@ -392,16 +404,22 @@ fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor>
     Ok(ThreadAnchor { ids, point: [x, y], area, quote, label })
 }
 
-/// The index of the thread `id` names.
+/// The index of the thread `id` names (`thread:<id>`, as comment.list answers it).
 fn thread_at(doc: &Document, p: &Value, cmd: &str) -> Result<usize> {
-    let id = opt_string(p, cmd, "id")?.ok_or_else(|| bad(cmd, "`id` must be a comment thread's id, as comment.list answers it"))?;
-    doc.comments.iter().position(|thread| thread.id == id).ok_or_else(|| bad(cmd, format!("no comment thread {id}")))
+    let named = opt_string(p, cmd, "id")?.ok_or_else(|| bad(cmd, "`id` must be a comment thread's id (thread:<id>), as comment.list answers it"))?;
+    let id = named
+        .strip_prefix(THREAD)
+        .ok_or_else(|| bad(cmd, format!("`id` {named:?} is no thread's id: a thread's id is thread:<id>, as comment.list answers it")))?;
+    doc.comments.iter().position(|thread| thread.id == id).ok_or_else(|| bad(cmd, format!("no comment thread {named}")))
 }
 
-/// The index of the comment `comment` names in `thread`.
+/// The index of the comment `comment` names in `thread` (`comment:<id>`, as comment.list answers it).
 fn comment_at(thread: &CommentThread, p: &Value, cmd: &str) -> Result<usize> {
-    let id = opt_string(p, cmd, "comment")?.ok_or_else(|| bad(cmd, "`comment` must be a comment's id"))?;
-    thread.comments.iter().position(|comment| comment.id == id).ok_or_else(|| bad(cmd, format!("no comment {id} in thread {}", thread.id)))
+    let named = opt_string(p, cmd, "comment")?.ok_or_else(|| bad(cmd, "`comment` must be a comment's id (comment:<id>)"))?;
+    let id = named
+        .strip_prefix(COMMENT)
+        .ok_or_else(|| bad(cmd, format!("`comment` {named:?} is no comment's id: a comment's id is comment:<id>, as comment.list answers it")))?;
+    thread.comments.iter().position(|comment| comment.id == id).ok_or_else(|| bad(cmd, format!("no comment {named} in thread {}", thread_id(thread))))
 }
 
 fn doc_of(s: &Session) -> Result<Document> {
@@ -418,7 +436,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
         let c = crate::commands::color_param(p, "color", [1.0, 1.0, 0.51, 1.0]);
         thread.color = kition_photo_color::Color::rgb(c[0], c[1], c[2]);
     }
-    let out = json!({ "thread": thread.id, "comment": thread.comments[0].id });
+    let out = json!({ "thread": thread_id(&thread), "comment": comment_id(&thread.comments[0]) });
     s.edit("New Comment", |d, _| {
         d.comments.push(thread);
         sort_threads(&mut d.comments);
@@ -432,7 +450,7 @@ fn reply(s: &mut Session, p: &Value) -> Result<Value> {
     let caller = writer(s, CMD)?;
     let at = thread_at(&doc_of(s)?, p, CMD)?;
     let comment = new_comment(p, CMD, &caller)?;
-    let out = json!({ "thread": doc_of(s)?.comments[at].id, "comment": comment.id });
+    let out = json!({ "thread": thread_id(&doc_of(s)?.comments[at]), "comment": comment_id(&comment) });
     s.edit("Reply", |d, _| {
         d.comments[at].comments.push(comment);
         Ok(())
@@ -455,7 +473,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // The new text's mentions replace the old ones: none when left out.
     let mentions = mentions(p, CMD, &body)?;
-    let out = json!({ "thread": doc.comments[at].id, "comment": written.id });
+    let out = json!({ "thread": thread_id(&doc.comments[at]), "comment": comment_id(written) });
     if written.body == body && written.mentions == mentions {
         return Ok(out);
     }
@@ -478,7 +496,7 @@ fn resolve(s: &mut Session, p: &Value) -> Result<Value> {
         Some(Value::Bool(flag)) => *flag,
         Some(_) => return Err(bad(CMD, "`resolved` must be true or false")),
     };
-    let out = json!({ "thread": doc.comments[at].id, "resolved": resolved });
+    let out = json!({ "thread": thread_id(&doc.comments[at]), "resolved": resolved });
     if doc.comments[at].resolved == resolved {
         return Ok(out);
     }
@@ -497,7 +515,7 @@ fn move_thread(s: &mut Session, p: &Value) -> Result<Value> {
     let who = author(p, CMD, &caller)?;
     own_thread(&doc.comments[at], &caller, &who, CMD, "moves")?;
     let anchor = anchor(s, p.get("anchor"), CMD)?;
-    let out = json!({ "thread": doc.comments[at].id });
+    let out = json!({ "thread": thread_id(&doc.comments[at]) });
     if doc.comments[at].anchor == anchor {
         return Ok(out);
     }
@@ -519,7 +537,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let caller = writer(s, CMD)?;
     let doc = doc_of(s)?;
     let at = thread_at(&doc, p, CMD)?;
-    let id = doc.comments[at].id.clone();
+    let id = thread_id(&doc.comments[at]);
     let who = author(p, CMD, &caller)?;
     match opt_string(p, CMD, "comment")? {
         Some(_) => {

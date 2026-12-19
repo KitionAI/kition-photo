@@ -54,9 +54,9 @@ const screen = async (x, y) => {
 const near = (a, b, by = 3) => Math.abs(a - b) <= by
 /** Where a thread's pin points (its bottom-left corner), in page pixels; null without a pin. */
 const pinAt = async (thread) => {
-  // comment.list names a thread `thread:<id>`; its pin's test id carries the bare id.
+  // comment.list names a thread `thread:<id>`, the editor and its pin's test id alike.
   if (!thread.startsWith('thread:')) throw new Error(`Expected a thread id, received ${thread}`)
-  const pin = kit.getByTestId(`photo-comment-marker-${thread.slice('thread:'.length)}`)
+  const pin = kit.getByTestId(`photo-comment-marker-${thread}`)
   if ((await pin.count()) === 0) return null
   const box = await pin.boundingBox()
   return box ? { x: box.x, y: box.y + box.height } : null

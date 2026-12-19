@@ -1049,9 +1049,9 @@ pub fn comment_call(st: &DocState, command: &str, params: &Value, label: Option<
             let anchor = stored_anchor(st, anchor)?;
             p.insert("anchor".into(), anchor);
         }
+        // The engine takes a thread's id as it is (`thread:<id>`).
         "comment.reply" | "comment.resolve" => {
-            let thread = untyped(params, "id", THREAD, command, THREAD_NAMED)?;
-            p.insert("id".into(), json!(thread));
+            untyped(params, "id", THREAD, command, THREAD_NAMED)?;
         }
         "comment.edit" => {
             let comment = untyped(params, "id", COMMENT, command, COMMENT_NAMED)?;
@@ -1061,8 +1061,8 @@ pub fn comment_call(st: &DocState, command: &str, params: &Value, label: Option<
                 .iter()
                 .find(|thread| thread.comments.iter().any(|c| c.id == comment))
                 .ok_or_else(|| invalid(format!("no comment {COMMENT}{comment}: {COMMENT_NAMED}")))?;
-            p.insert("id".into(), json!(thread.id));
-            p.insert("comment".into(), json!(comment));
+            p.insert("id".into(), json!(kition_photo_engine::comments_cmds::thread_id(thread)));
+            p.insert("comment".into(), json!(format!("{COMMENT}{comment}")));
         }
         _ => {}
     }
@@ -1074,20 +1074,12 @@ pub fn comment_call(st: &DocState, command: &str, params: &Value, label: Option<
 /// names threads, comments and layers by their typed ids.
 pub fn comment_answer(st: &DocState, command: &str, answer: Value) -> Value {
     match command {
-        "comment.add" => json!({ "id": answer["thread"].as_str().map(|id| format!("{THREAD}{id}")) }),
-        "comment.reply" => json!({ "id": answer["comment"].as_str().map(|id| format!("{COMMENT}{id}")) }),
+        "comment.add" => json!({ "id": answer["thread"] }),
+        "comment.reply" => json!({ "id": answer["comment"] }),
         "comment.list" => {
             let layers = layer_objects(st);
             let mut answer = answer;
             for thread in answer["threads"].as_array_mut().into_iter().flatten() {
-                if let Some(id) = thread["id"].as_str() {
-                    thread["id"] = json!(format!("{THREAD}{id}"));
-                }
-                for comment in thread["comments"].as_array_mut().into_iter().flatten() {
-                    if let Some(id) = comment["id"].as_str() {
-                        comment["id"] = json!(format!("{COMMENT}{id}"));
-                    }
-                }
                 for id in thread["anchor"]["ids"].as_array_mut().into_iter().flatten() {
                     if let Some((n, _)) = layers.iter().find(|(_, object)| Some(object.as_str()) == id.as_str()) {
                         *id = json!(typed(kition_photo_engine::doc::LayerId(*n)));

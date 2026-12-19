@@ -127,9 +127,8 @@ const details = async () => {
   const answer = await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   return answer.details ?? answer
 }
-/** comment.list's threads, their ids bare (the agent's `thread:` taken off), as the editor names them. */
-const threads = async () =>
-  ((await read('comment.list'))?.threads ?? []).map((thread) => ({ ...thread, id: String(thread.id).replace(/^thread:/, '') }))
+/** comment.list's threads, by their ids (`thread:<id>`), as the editor names them too. */
+const threads = async () => (await read('comment.list'))?.threads ?? []
 const threadOf = async (id) => (await threads()).find((thread) => thread.id === id) ?? null
 /** The layers as the engine lists them, flattened, with their area as {x, y, width, height}. */
 const layers = async () => {

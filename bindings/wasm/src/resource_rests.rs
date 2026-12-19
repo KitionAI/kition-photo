@@ -18,15 +18,15 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
         // A comment command writes only comment threads, never the image: an anchor's layers
         // must be there, and a thread command holds what of the thread (and the comment) it
         // reads or writes.
-        // An agent names a thread `thread:<id>` and a comment `comment:<id>`, the tool ids the
-        // model declares for them: what such a write holds of the thread or the comment is the
-        // shared comment contract's premise, which Kition states for every kit
-        // (`kition_kit::comments::premise`); the kit adds only the anchor's layers. The editor's
-        // own form (an object id, `comment`) keeps the kit's premises below.
+        // Every caller names a thread `thread:<id>` and a comment `comment:<id>`, the tool ids the
+        // model declares for them. Served to agents (and in the agent's `comment.edit`, whose `id`
+        // is the comment), what a write holds of the thread or the comment is the shared comment
+        // contract's premise, which Kition states for every kit (`kition_kit::comments::premise`);
+        // the kit adds only the anchor's layers. The editor's own form keeps the kit's premises
+        // below, on the objects themselves.
         "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => {
-            let typed =
-                p.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with(crate::agent::THREAD) || id.starts_with(crate::agent::COMMENT));
-            if typed {
+            let agent_edit = command == "comment.edit" && p.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with(crate::agent::COMMENT));
+            if crate::agent::serves_agents() || agent_edit {
                 let mut anchor = p.clone();
                 if let Some(fields) = anchor.as_object_mut() {
                     fields.remove("id");
@@ -234,8 +234,9 @@ fn thread_under(command: &str, p: &Value) -> Under {
         .filter(|id| *id != crate::place::IMAGE)
         .map(|id| on(id).fields(NONE))
         .collect();
-    if let Some(thread) = p.get("id").and_then(Value::as_str) {
-        let comment = p.get("comment").and_then(Value::as_str);
+    // A premise names the object: the id the command takes less its `thread:` or `comment:`.
+    if let Some(thread) = p.get("id").and_then(Value::as_str).map(|id| id.strip_prefix(crate::agent::THREAD).unwrap_or(id)) {
+        let comment = p.get("comment").and_then(Value::as_str).map(|id| id.strip_prefix(crate::agent::COMMENT).unwrap_or(id));
         match (command, comment) {
             ("comment.reply", _) => premises.push(on(thread).fields(NONE)),
             ("comment.resolve", _) => premises.push(on(thread).fields(["resolved"])),

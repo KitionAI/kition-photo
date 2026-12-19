@@ -114,9 +114,9 @@ fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
     assert!(error.contains("only its author"), "{error}");
     doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Carol's words" }), &carol).unwrap();
     assert_eq!(bodies(&threads(&mut doc)[0]), ["Carol's words"]);
-    // An agent names the thread by its typed id, as comment.list reads it for an agent.
+    // An agent names the thread by the same id, as comment.list reads it for everyone.
     let agent = Origin::agent("agent:helper");
-    doc.execute_as("comment.reply", json!({ "id": format!("thread:{thread}"), "body": "Noted" }), &agent).unwrap();
+    doc.execute_as("comment.reply", json!({ "id": thread, "body": "Noted" }), &agent).unwrap();
     assert_eq!(threads(&mut doc)[0]["comments"][1]["author"], "agent:helper");
 }
 
@@ -127,11 +127,12 @@ fn an_agent_acting_for_a_person_writes_as_that_persons_agent() {
     // their typed ids (`comment.edit`'s `id` is the comment itself).
     let for_local = Origin::new(kition_kit::kdm::OriginKind::Agent, "person:local");
     let added = doc.execute_as("comment.add", json!({ "anchor": { "point": { "x": 5, "y": 5 } }, "body": "Seen" }), &for_local).unwrap();
-    let thread = added["id"].as_str().unwrap().strip_prefix("thread:").unwrap().to_owned();
+    let thread = added["id"].as_str().unwrap().to_owned();
+    assert!(thread.starts_with("thread:"), "{added}");
     let first = threads(&mut doc)[0]["comments"][0]["id"].as_str().unwrap().to_owned();
     assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], "agent:local");
     // The agent changes its own comment; the person it acts for writes as themselves.
-    doc.execute_as("comment.edit", json!({ "id": format!("comment:{first}"), "body": "Seen twice" }), &for_local).unwrap();
+    doc.execute_as("comment.edit", json!({ "id": first, "body": "Seen twice" }), &for_local).unwrap();
     doc.execute_as("comment.reply", json!({ "id": thread, "body": "Thanks" }), &Origin::person("person:local")).unwrap();
     let authors: Vec<Value> = threads(&mut doc)[0]["comments"].as_array().unwrap().iter().map(|c| c["author"].clone()).collect();
     assert_eq!(authors, [json!("agent:local"), json!("person:local")]);
@@ -428,4 +429,28 @@ fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
         .collect();
     assert!(names.contains(&("From the page".to_owned(), json!("Robin"))), "{names:?}");
     assert!(names.contains(&("From the agent".to_owned(), json!("claude-code-x3k9"))), "{names:?}");
+}
+
+#[test]
+fn ids_are_thread_and_comment_kdm_object_ids_and_only_those_forms_are_taken() {
+    let mut doc = image();
+    let added = run(&mut doc, "comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "Here", "author": "person:ann" }));
+    let (thread, comment) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    assert!(thread.starts_with("thread:") && comment.starts_with("comment:"), "{added}");
+    let listed = threads(&mut doc);
+    assert_eq!((listed[0]["id"].as_str(), listed[0]["comments"][0]["id"].as_str()), (Some(thread.as_str()), Some(comment.as_str())));
+    // The bare KDM object id, or a comment's id where the thread's is asked, is refused.
+    let (bare, bare_comment) = (thread.trim_start_matches("thread:"), comment.trim_start_matches("comment:"));
+    assert!(doc.execute("comment.reply", json!({ "id": bare, "body": "x" })).is_err(), "a bare id is no thread's id");
+    assert!(doc.execute("comment.reply", json!({ "id": comment, "body": "x" })).is_err(), "a comment's id is no thread's id");
+    assert!(
+        doc.execute("comment.edit", json!({ "id": thread, "comment": bare_comment, "body": "x", "author": "person:ann" })).is_err(),
+        "a bare id is no comment's id"
+    );
+    let edited = run(&mut doc, "comment.edit", json!({ "id": thread, "comment": comment, "body": "There", "author": "person:ann" }));
+    assert_eq!(edited, json!({ "thread": thread, "comment": comment }));
+    // What the person's edit rests on names the KDM objects themselves.
+    let under = doc.under("comment.edit", &json!({ "id": thread, "comment": comment, "body": "x" })).unwrap().unwrap();
+    let named: Vec<Value> = under.premises.iter().map(|premise| premise.id.clone()).collect();
+    assert_eq!(named, vec![json!(bare), json!(bare_comment)]);
 }
