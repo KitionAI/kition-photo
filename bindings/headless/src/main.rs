@@ -61,6 +61,7 @@ fn main() -> std::process::ExitCode {
         }
     };
     let backend = Headless::<kition_photo_kit::PhotoDocument>::with_kdm_state_port(kit.clone())
+        .with_comment_members()
         .with_file_identity(FileIdentity::Embedded(Arc::new(PhotoFiles)));
     kition_headless::serve_backend(&kit, backend)
 }
