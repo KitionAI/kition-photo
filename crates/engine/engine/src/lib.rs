@@ -510,6 +510,10 @@ pub struct Session {
     /// default, as for a headless session), `comment` or `view`, as the editor sets it when a
     /// document opens (`setCommentRole`). Every comment command runs with it ([`comments_cmds`]).
     pub comment_role: kdm_model::kition_kit::comments::Role,
+    /// The display name of the person the session serves (`setCommentName`, the host's
+    /// `document.comments.name`): a comment whose author is only a name (a PSD note's) is theirs
+    /// when it is this name (KitCommon CM-C12, `kition_kit::comments::is_own`). `None` owns none.
+    pub comment_name: Option<String>,
     /// Commands running, counting the ones a command runs itself (0 between commands).
     depth: u32,
     /// Inside [`analysis_cmds::compound`]: edits leave the KDM state's undo groups alone.

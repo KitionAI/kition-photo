@@ -522,7 +522,7 @@ fn file_assets(name: &str, bytes: &[u8]) -> MemoryBlobs {
     file.session.blobs().cloned().unwrap_or_default()
 }
 
-/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// The comment members (`reconcileComments`, `setCommentRole`, `setCommentName`), exported by
 /// `kition_kit::export_comment_members!` beside `export_kit_document!`.
 impl kition_kit::comments::CommentMembers for PhotoDocument {
     /// Brings the comment threads in line with the comments part `part` the host stored (Kit UI
@@ -534,6 +534,12 @@ impl kition_kit::comments::CommentMembers for PhotoDocument {
     /// What the person the editor serves may do with comments (KitCommon CM-C12).
     fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
         self.session.comment_role = role;
+    }
+
+    /// The display name of the person the editor serves: a comment whose author is only that name
+    /// is theirs (KitCommon CM-C12, `kition_kit::comments::is_own`).
+    fn set_comment_name(&mut self, name: &str) {
+        self.session.comment_name = (!name.trim().is_empty()).then(|| name.to_owned());
     }
 }
 

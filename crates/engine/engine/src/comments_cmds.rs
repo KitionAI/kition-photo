@@ -204,17 +204,28 @@ struct Caller {
     local: bool,
     now: String,
     role: Role,
+    /// The page's person's display name ([`Session::comment_name`]), by which a comment whose
+    /// author is only a name is theirs; an agent has none.
+    name: Option<String>,
+}
+
+/// Whether `comment` is the own comment of `caller`, who writes as `who` (CM-C12: by id, or for an
+/// author that is only a name, by the person's display name).
+fn owns(comment: &Comment, caller: &Caller, who: &str) -> bool {
+    kdm_model::kition_kit::comments::is_own(&comment.author, comment.name.as_deref(), who, caller.name.as_deref())
 }
 
 fn caller(s: &Session) -> Caller {
     let origin = s.origin();
     // An agent acting for the person `person:<p>` writes as that person's agent, `agent:<p>`
     // (the SDK's shared comment contract); anyone else as the principal they run as.
+    let local = origin == crate::kdm_bridge::local_person();
     Caller {
-        local: origin == crate::kdm_bridge::local_person(),
+        local,
         principal: kdm_model::kition_kit::comments::author_of(&origin),
         now: now(),
         role: s.comment_role,
+        name: if local { s.comment_name.clone() } else { None },
     }
 }
 
@@ -233,7 +244,7 @@ fn own_thread(thread: &CommentThread, caller: &Caller, who: &str, cmd: &str, doe
     if caller.role == Role::Edit {
         return Ok(());
     }
-    match thread.comments.iter().find(|comment| comment.author != who) {
+    match thread.comments.iter().find(|comment| !owns(comment, caller, who)) {
         Some(other) => Err(bad(
             cmd,
             format!(
@@ -435,7 +446,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     let who = author(p, CMD, &caller)?;
     let written = &doc.comments[at].comments[index];
     // Whoever may edit the document changes only their own comments' text, as does a commenter.
-    if written.author != who {
+    if !owns(written, &caller, &who) {
         return Err(bad(CMD, format!("the comment is {:?}'s; only its author changes it", written.author)));
     }
     // The new text's mentions replace the old ones: none when left out.
@@ -510,7 +521,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => {
             let index = comment_at(&doc.comments[at], p, CMD)?;
             let written = &doc.comments[at].comments[index];
-            if caller.role != Role::Edit && written.author != who {
+            if caller.role != Role::Edit && !owns(written, &caller, &who) {
                 return Err(bad(CMD, format!("the comment is {:?}'s; only its author deletes it", written.author)));
             }
             s.edit("Delete Comment", |d, _| {
