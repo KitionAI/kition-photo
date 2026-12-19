@@ -31,7 +31,7 @@ pub fn open(path: &Path) -> Result<Opened, AutomationError> {
 }
 
 /// The export options `opts` with the `.kphoto` writer, which saves a document as a package (a
-/// fresh replica and the bytes of every asset it names: no host keeps them here).
+/// fresh KDM state and the bytes of every asset it names: no host keeps them here).
 fn with_native(opts: &ExportOptions) -> ExportOptions {
     ExportOptions { native: Some(kition_photo_bridge::NATIVE), ..opts.clone() }
 }

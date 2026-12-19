@@ -19,11 +19,11 @@ const alone = window.setTimeout(() => {
 // Upstream's translations of its English labels and command titles (Photo's own for labels upstream lacks).
 const UPSTREAM = import.meta.glob('./i18n/upstream/*.tsv', { query: '?raw', import: 'default' })
 
-// `replica`: in a host that keeps replicas, a PSD keeps its KDM replica (identity, collaboration)
+// `kdm-state`: in a host that keeps KDM states, a PSD keeps its KDM state (identity, collaboration)
 // across saves; elsewhere the editor opens and saves files as before. `view-state`: the host keeps
 // each person's view (the selection, collapsed groups, …) apart from the file; without it the view
 // is not kept between sessions. `exports`: the formats File › Export… offers (KitCommon CM-F4).
-void connectHost({ id: 'kit.photo', version: manifest.version, capabilities: ['ai', 'replica', 'view-state', 'lease', 'presence', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display, ui: PHOTO_UI, exports: manifest.exports, exportData: manifest.agent.export.data, agent: manifest.agent }).then(async (host) => {
+void connectHost({ id: 'kit.photo', version: manifest.version, capabilities: ['ai', 'kdm-state', 'view-state', 'lease', 'presence', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display, ui: PHOTO_UI, exports: manifest.exports, exportData: manifest.agent.export.data, agent: manifest.agent }).then(async (host) => {
   window.clearTimeout(alone)
   const phrase = withPhrases(await loadPhrases(UPSTREAM, host.init.locale), PHRASES, host.init.locale)
   // No StrictMode: its doubled effects would open the document twice, in two engine workers.

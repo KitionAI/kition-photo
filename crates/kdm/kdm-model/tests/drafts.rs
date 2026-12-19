@@ -5,7 +5,7 @@
 //! same state (one tile painted on both sides), naming the layer and the tile. The merge is one
 //! undo step of the person: one undo gives back the exact state before it, one redo the merge.
 //!
-//! Blobs live outside the replica (D6: a workspace asset store), so these tests share one blob
+//! Blobs live outside the KDM state (D6: a workspace asset store), so these tests share one blob
 //! store between the document and its draft (`SharedBlobs`).
 
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use kdm_model::{Nodes, PhotoModel, write_document};
 use kition_kit::kdm::asset::{AssetRef, asset_ref};
-use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica, UndoScope};
+use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, UndoScope};
 use kition_kit::session::{BlobSink, BlobSource, Damage, IdMap, KitModel, KitSession, sha256_hex};
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::{Document, Layer, Size};
@@ -66,14 +66,14 @@ fn first_with(blobs: &SharedBlobs, document: Document) -> Session {
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
     let mut sink = blobs.clone();
-    let (replica, ()) = Replica::create_with(PhotoModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(PhotoModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| {
         write_document(tx, &document, &mut ids, &mut nodes, &mut sink).map(|_| ())
     })
     .unwrap_or_else(|error| panic!("create: {error}"));
-    KitSession::from_replica(replica, Box::new(blobs.clone())).unwrap_or_else(|error| panic!("attach: {error}"))
+    KitSession::from_kdm_state(kdm_state, Box::new(blobs.clone())).unwrap_or_else(|error| panic!("attach: {error}"))
 }
 
-/// The agent's draft of `of` as it is now: a session on a copy of its replica (`KitSession::fork`).
+/// The agent's draft of `of` as it is now: a session on a copy of its KDM state (`KitSession::fork`).
 fn draft(of: &Session, value: u64, blobs: &SharedBlobs) -> Session {
     of.fork(actor(value), Box::new(blobs.clone())).unwrap_or_else(|error| panic!("fork: {error}"))
 }
@@ -100,17 +100,17 @@ fn one_step(document: &mut Session, before: &str, after: &str) {
 }
 
 fn image_object(session: &Session) -> ObjectId {
-    let mut images = session.replica().objects_of_type("Image");
+    let mut images = session.kdm_state().objects_of_type("Image");
     assert_eq!(images.len(), 1, "exactly one Image object");
     images.remove(0)
 }
 
 fn layer_named(session: &Session, name: &str) -> ObjectId {
     session
-        .replica()
+        .kdm_state()
         .objects_of_type("Layer")
         .into_iter()
-        .find(|id| session.replica().get(id, "name").unwrap_or(serde_json::Value::Null) == serde_json::json!(name))
+        .find(|id| session.kdm_state().get(id, "name").unwrap_or(serde_json::Value::Null) == serde_json::json!(name))
         .unwrap_or_else(|| panic!("no layer named {name}"))
 }
 
@@ -159,19 +159,19 @@ fn a_draft_and_the_person_painting_different_tiles_of_one_layer_both_stay() {
     let before = a.state_hash().unwrap();
 
     assert_eq!(merge(&mut a, &b, &since).unwrap_or_else(|error| panic!("merge: {error}")), Some(UndoScope::Person));
-    let tiles: Vec<String> = a.replica().map_entries(&layer, "tiles").unwrap().into_iter().map(|(key, _)| key).collect();
+    let tiles: Vec<String> = a.kdm_state().map_entries(&layer, "tiles").unwrap().into_iter().map(|(key, _)| key).collect();
     assert_eq!(tiles, vec!["0,0".to_owned(), "5,5".to_owned()], "both tiles kept");
     assert_eq!(
-        a.replica().map_get(&layer, "tiles", "0,0").unwrap()["asset"],
+        a.kdm_state().map_get(&layer, "tiles", "0,0").unwrap()["asset"],
         serde_json::json!(asset_ref(&sha256_hex(&bytes_a))),
         "the person's tile"
     );
     assert_eq!(
-        a.replica().map_get(&layer, "tiles", "5,5").unwrap()["asset"],
+        a.kdm_state().map_get(&layer, "tiles", "5,5").unwrap()["asset"],
         serde_json::json!(asset_ref(&sha256_hex(&bytes_b))),
         "the draft's tile"
     );
-    let fresh = PhotoModel::load(a.replica(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
+    let fresh = PhotoModel::load(a.kdm_state(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
     assert_eq!(a.model(), &fresh, "the view follows the merge");
     let after = a.state_hash().unwrap();
     one_step(&mut a, &before, &after);
@@ -196,7 +196,7 @@ fn the_same_tile_painted_in_the_draft_and_by_the_person_refuses_the_merge_naming
     assert_eq!(a.state_hash().unwrap(), before, "a refused merge changes nothing");
     assert_eq!(a.version(), version);
     assert_eq!(
-        a.replica().map_get(&layer, "tiles", "0,0").unwrap()["asset"],
+        a.kdm_state().map_get(&layer, "tiles", "0,0").unwrap()["asset"],
         serde_json::json!(asset_ref(&sha256_hex(&bytes_a))),
         "the person's tile stays"
     );
@@ -225,8 +225,8 @@ fn a_draft_and_the_person_editing_different_fields_of_one_layer_both_stay() {
     let before = a.state_hash().unwrap();
 
     merge(&mut a, &b, &since).unwrap_or_else(|error| panic!("merge: {error}"));
-    assert_eq!(a.replica().get(&layer, "opacity").unwrap().as_f64(), Some(0.5), "the person's edit kept");
-    assert_eq!(a.replica().get(&layer, "name").unwrap(), serde_json::json!("Renamed"), "the draft's edit kept");
+    assert_eq!(a.kdm_state().get(&layer, "opacity").unwrap().as_f64(), Some(0.5), "the person's edit kept");
+    assert_eq!(a.kdm_state().get(&layer, "name").unwrap(), serde_json::json!("Renamed"), "the draft's edit kept");
     assert!(a.model().document.layers.iter().any(|layer| layer.name == "Renamed" && layer.opacity == 0.5), "the view holds both");
     let after = a.state_hash().unwrap();
     one_step(&mut a, &before, &after);
@@ -235,7 +235,7 @@ fn a_draft_and_the_person_editing_different_fields_of_one_layer_both_stay() {
 /// The layer objects of the root of the layer tree, in the tree's order.
 fn roots(session: &Session, image: &ObjectId) -> Vec<ObjectId> {
     session
-        .replica()
+        .kdm_state()
         .tree(image, "layers")
         .unwrap_or_else(|error| panic!("tree: {error}"))
         .into_iter()
@@ -274,18 +274,18 @@ fn a_draft_moving_a_root_where_it_is_while_the_person_deletes_the_other_records_
         Ok(())
     })
     .unwrap_or_else(|error| panic!("a: {error}"));
-    let (deleted, version, depth) = (a.state_hash().unwrap(), a.version(), a.replica().undo_depth(UndoScope::Person));
+    let (deleted, version, depth) = (a.state_hash().unwrap(), a.version(), a.kdm_state().undo_depth(UndoScope::Person));
 
     assert_eq!(merge(&mut a, &b, &since).unwrap_or_else(|error| panic!("merge: {error}")), None, "the merge changes nothing");
     assert_eq!(
-        (a.state_hash().unwrap(), a.version(), a.replica().undo_depth(UndoScope::Person)),
+        (a.state_hash().unwrap(), a.version(), a.kdm_state().undo_depth(UndoScope::Person)),
         (deleted.clone(), version, depth),
         "nothing recorded"
     );
-    assert!(!a.replica().exists(&layer1), "the delete stays");
+    assert!(!a.kdm_state().exists(&layer1), "the delete stays");
     let names: Vec<String> = a.model().document.layers.iter().map(|layer| layer.name.clone()).collect();
     assert_eq!(names, vec!["Layer 2".to_owned()], "the deleted layer is gone, once");
-    let fresh = PhotoModel::load(a.replica(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
+    let fresh = PhotoModel::load(a.kdm_state(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
     assert_eq!(a.model(), &fresh);
 
     assert!(a.undo_in(UndoScope::Person).unwrap_or_else(|error| panic!("undo: {error}")).0);
@@ -328,9 +328,9 @@ fn a_draft_reordering_layers_while_the_person_deletes_one_keeps_both() {
     let deleted = a.state_hash().unwrap();
 
     assert_eq!(merge(&mut a, &b, &since).unwrap_or_else(|error| panic!("merge: {error}")), Some(UndoScope::Person), "one step of the person");
-    assert!(!a.replica().exists(&layer2), "the delete stays");
+    assert!(!a.kdm_state().exists(&layer2), "the delete stays");
     assert_eq!(roots(&a, &image), vec![layer3.clone(), layer1.clone()], "the reorder is taken");
-    let fresh = PhotoModel::load(a.replica(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
+    let fresh = PhotoModel::load(a.kdm_state(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
     assert_eq!(a.model(), &fresh);
     let merged = a.state_hash().unwrap();
 
@@ -348,7 +348,7 @@ fn a_draft_reordering_layers_while_the_person_deletes_one_keeps_both() {
 /// `object`'s current tree node, as `session` itself sees it.
 fn node_of(session: &Session, image: &ObjectId, object: &ObjectId) -> kition_kit::kdm::NodeRef {
     session
-        .replica()
+        .kdm_state()
         .tree(image, "layers")
         .unwrap_or_else(|error| panic!("tree: {error}"))
         .into_iter()
@@ -405,7 +405,7 @@ fn a_draft_and_the_person_moving_different_layers_into_one_group_both_land() {
         _ => Default::default(),
     };
     assert_eq!(children, std::collections::BTreeSet::from(["Layer 1", "Layer 2"]), "both moves landed in the group");
-    let fresh = PhotoModel::load(a.replica(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
+    let fresh = PhotoModel::load(a.kdm_state(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
     assert_eq!(a.model(), &fresh);
     let after = a.state_hash().unwrap();
     one_step(&mut a, &before, &after);
@@ -449,9 +449,9 @@ fn deleting_a_layer_whose_mask_a_draft_paints_merges_without_crashing() {
     .unwrap_or_else(|error| panic!("b: {error}"));
 
     merge(&mut a, &b, &since).unwrap_or_else(|error| panic!("merge: {error}"));
-    assert!(!a.replica().exists(&layer1), "the layer stays deleted");
+    assert!(!a.kdm_state().exists(&layer1), "the layer stays deleted");
     assert!(a.model().document.layers.iter().all(|layer| layer.name != "Layer 1"), "the view has no trace of it");
-    let fresh = PhotoModel::load(a.replica(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
+    let fresh = PhotoModel::load(a.kdm_state(), a.blobs()).unwrap_or_else(|error| panic!("fresh load: {error}"));
     assert_eq!(a.model(), &fresh);
 }
 
@@ -486,11 +486,11 @@ fn a_draft_that_deletes_a_masks_surface_is_repaired_inside_the_merge() {
     let preview = a.merged_state(&changes).unwrap_or_else(|error| panic!("preview: {error}"));
 
     a.merge_changes(&changes, &agent()).unwrap_or_else(|error| panic!("merge: {error}"));
-    assert!(!a.replica().exists(&surface));
-    assert_eq!(a.replica().get(&layer1, "mask").unwrap(), serde_json::Value::Null, "the repair cleared the mask");
+    assert!(!a.kdm_state().exists(&surface));
+    assert_eq!(a.kdm_state().get(&layer1, "mask").unwrap(), serde_json::Value::Null, "the repair cleared the mask");
     assert!(a.model().document.layers.iter().all(|layer| layer.mask.is_none()));
-    assert_eq!(preview, a.replica().state_json().unwrap(), "the preview is what accepting the draft gives");
-    assert_eq!(a.replica().undo_depth(UndoScope::Person), 2, "the setup and the merge with its repair: one step each");
+    assert_eq!(preview, a.kdm_state().state_json().unwrap(), "the preview is what accepting the draft gives");
+    assert_eq!(a.kdm_state().undo_depth(UndoScope::Person), 2, "the setup and the merge with its repair: one step each");
     let after = a.state_hash().unwrap();
     one_step(&mut a, &before, &after);
     assert!(a.model().document.layers[0].mask.is_none());

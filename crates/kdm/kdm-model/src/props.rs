@@ -12,7 +12,7 @@
 //! `fill_cache`) are not modelled; the view keeps or rebuilds them.
 //!
 //! Large binary data (ICC-sized blobs, raw PSD blocks, embedded object layer files) goes through
-//! the session's [`BlobSink`], like tiles: never inlined as base64 in a register, so the replica
+//! the session's [`BlobSink`], like tiles: never inlined as base64 in a register, so the KDM state
 //! stays small.
 
 use std::sync::Arc;
@@ -65,7 +65,7 @@ fn unhex4(s: &str) -> KdmResult<[u8; 4]> {
     Ok(out)
 }
 
-/// An `Option<u64>` as decimal text (numbers past `i64::MAX` do not survive a replica register);
+/// An `Option<u64>` as decimal text (numbers past `i64::MAX` do not survive a KDM state register);
 /// reads plain numbers too.
 mod u64_text {
     use serde::{Deserialize, Deserializer, Serializer};
@@ -106,7 +106,7 @@ pub(crate) struct KeptBlock {
 pub(crate) struct LayerExtra {
     pub vector_mask: Option<VectorMask>,
     pub label: LabelColor,
-    /// As a string: a replica's numbers are signed 64-bit, and a stored group id can be any u64.
+    /// As a string: a KDM state's numbers are signed 64-bit, and a stored group id can be any u64.
     #[serde(with = "u64_text")]
     pub link_group: Option<u64>,
     pub excluded_channels: u32,
@@ -202,8 +202,8 @@ pub(crate) fn same_but_cache(a: &LayerContent, b: &LayerContent) -> bool {
     }
 }
 
-/// Puts what the view holds of a layer but the replica does not on `to`, read again from the
-/// replica: a fill layer's stored pixels from the file (which
+/// Puts what the view holds of a layer but the KDM state does not on `to`, read again from the
+/// KDM state: a fill layer's stored pixels from the file (which
 /// name the fill they were rendered for, so a changed fill ignores them), and the rendered
 /// caches of type, shape and object layer content that is otherwise the same.
 pub(crate) fn carry_caches(from: &Layer, to: &mut Layer) {

@@ -4,7 +4,7 @@
 //! (the character style) and `paragraph` (the paragraph style), each with the run's index
 //! (`run`, `paragraphRun`), so two neighbouring runs of one style stay two runs.
 
-use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
 use kition_photo_doc::text::{CharStyle, ParagraphRun, ParagraphStyle, TextRun};
 use serde_json::{Map, Value, json};
 
@@ -145,8 +145,8 @@ pub(crate) fn update(tx: &mut Tx<'_>, object: &ObjectId, before: &Body, after: &
 }
 
 /// Reads a `TextBody`'s characters and runs.
-pub(crate) fn read(replica: &Replica, object: &ObjectId) -> KdmResult<Body> {
-    let pieces = replica.text_delta(object, FIELD)?;
+pub(crate) fn read(kdm_state: &KdmState, object: &ObjectId) -> KdmResult<Body> {
+    let pieces = kdm_state.text_delta(object, FIELD)?;
     let mut body = Body::default();
     let mut char_key: Option<(Value, Value)> = None;
     let mut para_key: Option<(Value, Value)> = None;

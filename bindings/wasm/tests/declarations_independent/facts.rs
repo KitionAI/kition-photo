@@ -292,8 +292,8 @@ fn with_thread(value: &Value, thread: &(String, String)) -> Value {
 
 pub(super) fn compare(doc: &mut PhotoDocument, roles: &[(&str, u64)], rows: &[Row]) {
     let mut exchange = Exchange::new();
-    let replica = exchange.replica(doc).unwrap();
-    let state = replica.state_json().unwrap();
+    let kdm_state = exchange.kdm_state(doc).unwrap();
+    let state = kdm_state.state_json().unwrap();
     let names: BTreeMap<u64, &str> = roles.iter().map(|(r, id)| (*id, *r)).collect();
     let mut objects: BTreeMap<String, Value> = state["objects"].as_object().unwrap().iter().map(|(id, v)| (id.clone(), v.clone())).collect();
     // Layers by their roles; the image's saved paths, comps and patterns by their tool ids

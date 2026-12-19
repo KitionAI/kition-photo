@@ -5,7 +5,7 @@ intent: >-
   A refused object-model batch leaves the image as it was (KHP A16, A18): after `photo_batch` sets
   `root.bitDepth` (or `root.guides`) to a value the image has no meaning for and is refused, a query
   reads the old value, the next batch runs, and saving and reopening shows only that batch.
-  Before, the replica kept the refused value while the image could not read it, so queries read it
+  Before, the KDM state kept the refused value while the image could not read it, so queries read it
   back and every later batch failed.
 layer: gate
 source:

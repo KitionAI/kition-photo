@@ -1,8 +1,8 @@
 //! `Image.docState`: document-level state the named schema fields do not cover (patterns, layer
-//! comps, comment threads, paths, …) survives a round trip through the replica.
+//! comps, comment threads, paths, …) survives a round trip through the KDM state.
 
 use kdm_model::{Nodes, write_document};
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
 use kition_kit::session::{IdMap, KitModel, MemoryBlobs};
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::{
@@ -61,13 +61,13 @@ fn doc_state_round_trips_patterns_comps_comments_and_paths() {
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
     let mut blobs = MemoryBlobs::default();
-    let (replica, ()) =
-        Replica::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (kdm_state, ()) =
+        KdmState::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
             write_document(tx, &document, &mut ids, &mut nodes, &mut blobs).map(|_| ())
         })
         .unwrap();
 
-    let model = kdm_model::PhotoModel::load(&replica, &blobs).unwrap();
+    let model = kdm_model::PhotoModel::load(&kdm_state, &blobs).unwrap();
     let loaded = &model.document;
 
     assert_eq!(loaded.patterns.len(), 1);

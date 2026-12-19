@@ -164,7 +164,7 @@ impl Default for ExportOptions {
 }
 
 /// The reader and writer of the native `.kphoto` file. A `.kphoto` holds the image's content as
-/// its KDM replica holds it (`kition_photo_format`), which `kdm-model` reads and writes, a layer
+/// its KDM state holds it (`kition_photo_format`), which `kdm-model` reads and writes, a layer
 /// above this crate: the caller that has it passes it in ([`import_native`], [`ExportOptions::native`],
 /// [`PsdExportOptions::native`]); without it a `.kphoto` neither opens nor saves here.
 pub trait Native: Sync + std::fmt::Debug {
@@ -207,7 +207,7 @@ pub fn import_native(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interr
     let mut r = import_stages(name, bytes, ctl, native)?;
     drop(detached);
     // Every layer gets its id the same way on every read (KHP A57): the id the file stores for it
-    // (a `.kphoto`'s replica keeps its numbers as they are; a PSD's layers take their `lyid`), else
+    // (a `.kphoto`'s KDM state keeps its numbers as they are; a PSD's layers take their `lyid`), else
     // numbers from 1 in walk order.
     if !is_native(name, bytes) {
         r.document.number_layers(1);

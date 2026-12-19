@@ -19,10 +19,10 @@ fn batch_limits_refuse_without_changing_the_document() {
         (json!("image"), "dpi", json!(0)),
         (json!("image"), "dpi", json!(30_001)),
     ] {
-        let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+        let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
         let result = exchange.batch(&mut doc, &json!({"ops":[{"op":"set","target":target,"field":field,"value":value}]}), false);
         assert!(result.is_err(), "accepted {field} = {value}: {result:?}");
-        assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
+        assert_eq!(exchange.kdm_state(&mut doc).unwrap().state_json().unwrap(), before);
     }
 }
 
@@ -44,8 +44,8 @@ fn batch_values_are_the_values_the_file_stores() {
             .unwrap();
         let mut again = PhotoDocument::open(name, &doc.save(None).unwrap()).unwrap();
         let schema = kdm_model::PhotoModel::schema();
-        let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
-        let after = Exchange::new().replica(&mut again).unwrap().state_json().unwrap();
+        let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
+        let after = Exchange::new().kdm_state(&mut again).unwrap().state_json().unwrap();
         let diff = kition_kit::kdm::reread::diff_paired(&schema, &before, &after).to_json();
         for list in ["created", "changed", "moved", "deleted"] {
             assert_eq!(diff[list], json!([]), "{name}: {diff}");
@@ -62,21 +62,21 @@ fn owned_surfaces_delete_with_only_their_owner() {
     doc.execute("layer.layerMask.revealAll", json!({"layer":1})).unwrap();
     doc.execute("channel.new", json!({"name":"Alpha"})).unwrap();
     let mut exchange = Exchange::new();
-    let replica = exchange.replica(&mut doc).unwrap();
-    assert_eq!(replica.objects_of_type("Surface").len(), 2);
-    let channel = replica.objects_of_type("Channel").pop().unwrap();
+    let kdm_state = exchange.kdm_state(&mut doc).unwrap();
+    assert_eq!(kdm_state.objects_of_type("Surface").len(), 2);
+    let channel = kdm_state.objects_of_type("Channel").pop().unwrap();
     exchange.batch(&mut doc, &json!({"ops":[{"op":"delete","target":"layer:1"}]}), false).unwrap();
-    let replica = exchange.replica(&mut doc).unwrap();
-    assert!(replica.objects_of_type("Layer").is_empty());
-    assert_eq!(replica.objects_of_type("Surface").len(), 1);
-    assert!(replica.exists(&channel));
+    let kdm_state = exchange.kdm_state(&mut doc).unwrap();
+    assert!(kdm_state.objects_of_type("Layer").is_empty());
+    assert_eq!(kdm_state.objects_of_type("Surface").len(), 1);
+    assert!(kdm_state.exists(&channel));
     assert_eq!(doc.inspect().unwrap()["channels"]["alpha"].as_array().unwrap().len(), 1);
     exchange.batch(&mut doc, &json!({"ops":[{"op":"delete","target":channel.to_string()}]}), false).unwrap();
-    let replica = exchange.replica(&mut doc).unwrap();
-    assert!(replica.objects_of_type("Channel").is_empty());
-    assert!(replica.objects_of_type("Surface").is_empty());
+    let kdm_state = exchange.kdm_state(&mut doc).unwrap();
+    assert!(kdm_state.objects_of_type("Channel").is_empty());
+    assert!(kdm_state.objects_of_type("Surface").is_empty());
     let mut reopened = PhotoDocument::open("art.kphoto", &doc.save(None).unwrap()).unwrap();
-    assert!(Exchange::new().replica(&mut reopened).unwrap().objects_of_type("Surface").is_empty());
+    assert!(Exchange::new().kdm_state(&mut reopened).unwrap().objects_of_type("Surface").is_empty());
 }
 
 #[test]

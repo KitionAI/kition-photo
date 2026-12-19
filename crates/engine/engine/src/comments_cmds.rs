@@ -1,5 +1,5 @@
 //! Comment threads on the image (KitCommon CM-C; the shared `CommentThread` and `Comment` of the
-//! document's replica, [`kdm_model::comments`]): `comment.list`, `comment.add`, `comment.reply`,
+//! document's KDM state, [`kdm_model::comments`]): `comment.list`, `comment.add`, `comment.reply`,
 //! `comment.edit`, `comment.resolve`, `comment.move` and `comment.delete`, and File › Import ›
 //! Comments…, which takes the notes of another PSD or `.kphoto` in as threads. A PSD's notes open
 //! as threads and threads are saved as its notes (`kition_photo_io::annotations_map`).
@@ -101,7 +101,7 @@ pub fn thread_json(thread: &CommentThread, orphaned: bool) -> Value {
     out
 }
 
-/// The layers' object ids of the active document's replica (none before it has one).
+/// The layers' object ids of the active document's KDM state (none before it has one).
 fn layer_objects(s: &Session) -> std::collections::HashSet<String> {
     let Some(st) = s.active() else { return Default::default() };
     let Some(kdm) = st.kdm() else { return Default::default() };

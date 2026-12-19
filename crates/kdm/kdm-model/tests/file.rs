@@ -1,7 +1,7 @@
 //! doc → `.kphoto` → doc (`kdm_model::kphoto`): the file's content and the view state's view make
 //! the document again; the file holds no view, no preview and no bytes of its own (a package
 //! carries them); damaged files are refused without a panic. A document saved here has no session
-//! replica, so it saves through a fresh one, as a package.
+//! KDM state, so it saves through a fresh one, as a package.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 mod common;
@@ -14,7 +14,7 @@ use kition_photo_doc::text_styles::{CharacterStyleDef, ParagraphStyleDef};
 use kition_photo_doc::{Document, LabelColor, Layer, LayerContent, MAX_GROUP_DEPTH, Slice, TextLayer};
 use kition_photo_format::view_state::{BYTES_LIMIT, put_view_state, view_state, without_view};
 
-/// `doc` without the rendered appearance of its type, shape and object layers, which no replica
+/// `doc` without the rendered appearance of its type, shape and object layers, which no KDM state
 /// holds (the engine renders it again on open).
 fn without_caches(doc: &Document) -> Document {
     fn layers(list: &mut [Layer]) {
@@ -143,7 +143,7 @@ fn exhausted_document_ids_and_maximal_text_runs_roundtrip() {
     assert_eq!(text.paragraph_runs().iter().map(|r| r.len).sum::<usize>(), text.text.len());
 }
 
-/// Every layer keeps its id (the replica stores each layer's number), and a layer made after the
+/// Every layer keeps its id (the KDM state stores each layer's number), and a layer made after the
 /// open takes an id no loaded layer has.
 #[test]
 fn ids_preserved_and_counter_advanced() {
@@ -287,7 +287,7 @@ fn a_view_too_large_for_the_host_keeps_all_but_its_pixels() {
     assert!(state.get("lastDocumentState").is_some());
 }
 
-/// One session's replica saves to the same bytes every time, and so does the document opened from
+/// One session's KDM state saves to the same bytes every time, and so does the document opened from
 /// them: the content depends on the state alone.
 #[test]
 fn save_is_deterministic() {
@@ -487,7 +487,7 @@ fn a_non_finite_float_is_refused_at_save_rather_than_breaking_every_later_load()
 }
 
 /// A damaged file is refused, never a panic: cut anywhere, a byte changed, another kit's file, a
-/// newer format, content that is not a replica, a `meta.json` naming another document.
+/// newer format, content that is not a KDM state, a `meta.json` naming another document.
 #[test]
 fn damaged_files_are_refused_without_a_panic() {
     let bytes = kphoto::save(&rich_doc(ColorMode::Rgb, SampleType::U8), None).unwrap();
@@ -508,8 +508,8 @@ fn damaged_files_are_refused_without_a_panic() {
     };
     let message = kphoto::open(&kition_photo_format::write(&other_document).unwrap()).err().unwrap().to_string();
     assert!(message.starts_with("damaged"), "{message}");
-    let not_a_replica = kition_photo_format::Container { content: b"{\"words\":1}".to_vec(), ..file };
-    let message = kphoto::open(&kition_photo_format::write(&not_a_replica).unwrap()).err().unwrap().to_string();
+    let not_a_kdm_state = kition_photo_format::Container { content: b"{\"words\":1}".to_vec(), ..file };
+    let message = kphoto::open(&kition_photo_format::write(&not_a_kdm_state).unwrap()).err().unwrap().to_string();
     assert!(message.starts_with("damaged"), "{message}");
 }
 

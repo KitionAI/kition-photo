@@ -320,7 +320,7 @@ pub fn fixture_files() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
 }
 
 /// A `.kphoto` as the kit saves it once it has opened it (a package opened saves as one): what a
-/// session holds and its replica does not (an object layer's rendered appearance when its linked
+/// session holds and its KDM state does not (an object layer's rendered appearance when its linked
 /// file is gone) is not in it, so the committed sample opens and saves to its own bytes
 /// (`tests/samples.rs`).
 fn settled(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {

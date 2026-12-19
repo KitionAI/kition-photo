@@ -53,7 +53,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("viewport", Class::Layer(4)),
     ("ml", Class::Layer(4)),
     ("plugins", Class::Layer(4)),
-    // Kition: bridges `doc`'s Document to a kit.photo KDM replica; needs `io` (PSD import/
+    // Kition: bridges `doc`'s Document to a kit.photo KDM state; needs `io` (PSD import/
     // export) and so cannot sit below it. It is engine's sibling at L5 (the intra-layer order
     // below lets engine use it, once the command bridge lands); it does not depend on engine.
     ("kdm-model", Class::Layer(5)),

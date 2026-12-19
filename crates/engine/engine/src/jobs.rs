@@ -730,7 +730,7 @@ impl Session {
             (Ok(v), None) => {
                 self.after_command(id, params, spec.journal);
                 // What the command (or the bookkeeping after it) changed outside an edit goes
-                // to the replica as part of the current step.
+                // to the KDM state as part of the current step.
                 if self.depth == 0 {
                     self.sync_kdm_after_command();
                 }

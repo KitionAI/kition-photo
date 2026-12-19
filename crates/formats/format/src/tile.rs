@@ -1,6 +1,6 @@
 //! A tile's bytes as the image stores them: canonical little-endian samples, zstd-compressed, named
 //! by the SHA-256 of those encoded bytes (the asset reference `kition-asset:<sha256>` of the tile,
-//! `application/x-kition-photo-tile+zstd`). The replica, the host's asset store and a package's
+//! `application/x-kition-photo-tile+zstd`). The KDM state, the host's asset store and a package's
 //! `assets/<sha256>` entry all hold these same bytes under the same name.
 
 use std::io::Read;

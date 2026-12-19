@@ -20,7 +20,7 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 # The Kition document file every kit writes (KitModel M25 to M27).
 kition-container = { workspace = true }
-# SHA-256 names every tile and asset, as the KDM replica names its blobs.
+# SHA-256 names every tile and asset, as the KDM state names its blobs.
 sha2 = "0.10"
 ruzstd = "0.9"
 

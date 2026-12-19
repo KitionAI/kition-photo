@@ -77,7 +77,7 @@ fn a_fill_in_a_region_holds_destination_content_and_effective_canvas_clipping() 
 
 /// `"#n"` counts the image's top level from the top, as inspect and the Layers panel list it
 /// (`index_reversed`): `"#1"` is the top layer. `under` answers the window in stored order (the
-/// replica's tree lists the stack bottom first) and the image, where the index counts, as a premise
+/// KDM state's tree lists the stack bottom first) and the image, where the index counts, as a premise
 /// of existence alone.
 #[test]
 fn an_index_names_the_top_level_from_the_top() {

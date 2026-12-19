@@ -60,12 +60,12 @@ static NEXT_UNNUMBERED: AtomicU64 = AtomicU64::new(UNNUMBERED);
 /// Layer ids from this value up are not numbered in a document yet: [`LayerId::fresh`] gives them
 /// outside a document's [`numbering`] (a file being read, a scratch document), and the document
 /// a layer joins gives it a number of its own ([`Document::number_layers`]). Above every PSD layer
-/// id (`u32`) and below 2^53, the largest integer a replica stores exactly.
+/// id (`u32`) and below 2^53, the largest integer a KDM state stores exactly.
 pub const UNNUMBERED: u64 = 1 << 40;
 
 /// A layer's id: its address for agents, commands and diagnostics (KHP A46, A57). Numbered per
 /// document, from 1: a file's layers keep the ids the file stores for them (a PSD's `lyid`, a
-/// `.kphoto`'s manifest or replica), and a layer made in a document takes the document's next
+/// `.kphoto`'s manifest or KDM state), and a layer made in a document takes the document's next
 /// number, so ids never depend on which other documents are open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct LayerId(pub u64);
@@ -953,8 +953,8 @@ pub struct Document {
     pub last_document_state: Option<LayerComp>,
     /// Image › Analysis: measurement scale, Count tool groups and the Ruler line.
     pub measurement: Measurement,
-    /// Comment threads on the image (the replica's `CommentThread`s; a PSD's notes, `Anno`), in
-    /// the order the replica lists them ([`comments::sort_threads`]).
+    /// Comment threads on the image (the KDM state's `CommentThread`s; a PSD's notes, `Anno`), in
+    /// the order the KDM state lists them ([`comments::sort_threads`]).
     pub comments: Vec<CommentThread>,
     /// Character and paragraph styles (Window › Character Styles / Paragraph Styles).
     pub text_styles: TextStyles,
@@ -1102,9 +1102,9 @@ impl Document {
 
     /// A new [`Layer::link_group`] id no layer uses yet, for linking the layers `members` (their
     /// ids). It is minted from the members, not taken as "the highest id + 1": two people linking
-    /// different layers at once on two replicas of the document mint different groups, so their
+    /// different layers at once on two KDM states of the document mint different groups, so their
     /// links stay apart after the merge (linking the same layers mints the same group, which is
-    /// what both meant). Below 2^53, an id every replica stores exactly; never one in use or in
+    /// what both meant). Below 2^53, an id every KDM state stores exactly; never one in use or in
     /// `taken` (ids minted for layers not in the document yet). `None` only if every id is taken.
     pub fn new_link_group(&self, members: &[u64], taken: &[u64]) -> Option<u64> {
         let mut used: Vec<u64> = self.walk().iter().filter_map(|(_, _, l)| l.link_group).collect();
@@ -1341,9 +1341,9 @@ mod tests {
         for members in 0..64u64 {
             let g = d.new_link_group(&[members, members + 1], &[]).unwrap();
             assert!(![0, 1, 2, 4, u64::MAX].contains(&g), "{g} is in use");
-            assert!(g <= 1 << 53, "{g} is held exactly by every replica");
+            assert!(g <= 1 << 53, "{g} is held exactly by every KDM state");
         }
-        // Two replicas linking different layers at once mint different groups; the same layers,
+        // Two KDM states linking different layers at once mint different groups; the same layers,
         // the same group.
         let minted: std::collections::HashSet<u64> = (0..64u64).map(|n| doc().new_link_group(&[n, n + 100], &[]).unwrap()).collect();
         assert_eq!(minted.len(), 64, "concurrent links collide: {minted:?}");

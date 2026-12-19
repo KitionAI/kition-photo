@@ -565,7 +565,7 @@ impl KitDocument for PhotoDocument {
     }
 
     /// Opens a PSD, PSB, `.kphoto`, or flat image from its bytes. `name` picks the format. A
-    /// `.kphoto` opens its KDM replica, so the document keeps its collaboration identity across
+    /// `.kphoto` opens its KDM state, so the document keeps its collaboration identity across
     /// saves.
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         let mut session = new_session();
@@ -686,7 +686,7 @@ impl KitDocument for PhotoDocument {
         self.put_back(saved)
     }
 
-    fn carry_replica_objects(&mut self, previous: &Self) -> Result<(), String> {
+    fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
         previous.take_editor_state();
         self.kept = std::sync::Mutex::new(previous.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone());
         self.pick_snapshots = std::sync::Mutex::new(previous.pick_snapshots.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone());
@@ -701,9 +701,9 @@ impl KitDocument for PhotoDocument {
     }
 
     fn fork_for_premises(&self) -> Result<Self, String> {
-        // A fork for planning is the live replica's own (its snapshot, on the same line and at the
+        // A fork for planning is the live KDM state's own (its snapshot, on the same line and at the
         // same version), whatever the file's format: a PSD reopened from its bytes would be a new
-        // replica, in which a plan's step cannot say which object it made (an agent's `as`).
+        // KDM state, in which a plan's step cannot say which object it made (an agent's `as`).
         let state = self.state()?;
         let mut fork = match state.kdm() {
             Some(kdm) => {
@@ -718,7 +718,7 @@ impl KitDocument for PhotoDocument {
             }
             _ => Self::open(&self.name, &self.save(None)?)?,
         };
-        fork.carry_replica_objects(self)?;
+        fork.carry_kdm_state_objects(self)?;
         fork.restore_editor_state(&self.editor_state())?;
         Ok(fork)
     }
@@ -817,11 +817,11 @@ impl KitDocument for PhotoDocument {
     }
 
     /// The image as a file in the format of `name`'s extension (PSD by default). A `.kphoto` holds
-    /// the document's content as its KDM replica holds it (one made for the save if the document
+    /// the document's content as its KDM state holds it (one made for the save if the document
     /// has none yet): `content.json`, the state alone (kition-sdk data model 7.4), so reopening it
     /// keeps the same document identity and object ids, and an unchanged document saves the same
     /// bytes. It holds no asset bytes (the host keeps them) unless the document was opened from a
-    /// package or has made no replica yet ([`PhotoDocument::save_package`]).
+    /// package or has made no KDM state yet ([`PhotoDocument::save_package`]).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let target = name.unwrap_or(&self.name);
         let state = self.state()?;
@@ -1179,7 +1179,7 @@ pub mod web {
         }
 
         /// `origin` is the KDM's commit form, `[kind, principal, label]`; answers the damage JSON
-        /// (Kit UI protocol `replica/restore`).
+        /// (Kit UI protocol `kdmState/restore`).
         #[wasm_bindgen(js_name = restoreState)]
         pub fn restore_state(&mut self, snapshot: &[u8], origin: &str) -> Result<String, JsError> {
             let origin = origin_of(origin)?;
@@ -1187,7 +1187,7 @@ pub mod web {
         }
 
         /// What changed since the version `since` (a receipt): `{"changes": StateDiff}`, or
-        /// `{"changes": null, "unavailable"}` when the replica's log does not hold it.
+        /// `{"changes": null, "unavailable"}` when the KDM state's log does not hold it.
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
@@ -1286,7 +1286,7 @@ pub mod web {
             self.0.add_asset(reference, bytes).map(|damage| serde_json::to_string(&damage).unwrap_or_else(|_| "null".to_owned())).map_err(error)
         }
 
-        /// The document's KDM identity (`undefined` before it has made a replica).
+        /// The document's KDM identity (`undefined` before it has made a KDM state).
         #[wasm_bindgen(getter, js_name = docId)]
         pub fn doc_id(&self) -> Option<String> {
             self.0.doc_id()
@@ -1297,25 +1297,25 @@ pub mod web {
             self.0.kdm_resets()
         }
 
-        /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
-        /// capability); a replica that does not open is ignored and the file opens plainly.
-        /// `fileUnchanged`: the file is as it was when the replica was stored, so the replica's
+        /// Opens a file with the KDM state a host stored for it (the Kit UI protocol's `kdm-state`
+        /// capability); a KDM state that does not open is ignored and the file opens plainly.
+        /// `fileUnchanged`: the file is as it was when the KDM state was stored, so the KDM state's
         /// comments (a commenter's among them) stay.
-        #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(
+        #[wasm_bindgen(js_name = openWithKdmState)]
+        pub fn open_with_kdm_state(
             name: &str,
             bytes: &[u8],
             snapshot: &[u8],
             blobs: &[u8],
             file_unchanged: Option<bool>,
         ) -> Result<WebDocument, JsError> {
-            crate::PhotoDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
+            crate::PhotoDocument::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
         }
 
-        /// Whether the document has made its replica yet (it makes one on the first shared edit).
-        #[wasm_bindgen(getter, js_name = hasReplica)]
-        pub fn has_replica(&self) -> bool {
-            self.0.has_replica()
+        /// Whether the document has made its KDM state yet (it makes one on the first shared edit).
+        #[wasm_bindgen(getter, js_name = hasKdmState)]
+        pub fn has_kdm_state(&self) -> bool {
+            self.0.has_kdm_state()
         }
     }
 }
@@ -1341,7 +1341,7 @@ impl PhotoDocument {
             let state = self.state()?;
             let Some(kdm) = state.kdm() else { return Ok(None) };
             let id = kition_kit::kdm::ObjectId::from_string(place::IMAGE.to_owned());
-            let guides: serde_json::Map<String, Value> = kdm.replica().map_entries(&id, "guides").map_err(|e| e.to_string())?.into_iter().collect();
+            let guides: serde_json::Map<String, Value> = kdm.kdm_state().map_entries(&id, "guides").map_err(|e| e.to_string())?.into_iter().collect();
             let mut contents = self
                 .derived_values(&[json!(place::IMAGE)], &["compContents".to_owned(), "pathContents".to_owned()])?
                 .into_iter()
@@ -1501,9 +1501,9 @@ mod tests {
     }
 
     /// Every command flagged as not changing the document that runs on a sample document leaves
-    /// its replica where it was.
+    /// its KDM state where it was.
     #[test]
-    fn commands_that_do_not_mutate_leave_the_replica() {
+    fn commands_that_do_not_mutate_leave_the_kdm_state() {
         let doc = PhotoDocument::create("new.psd", 10, 10).unwrap();
         let mut moved = Vec::new();
         for command in doc.commands().into_iter().filter(|command| !command.mutates && command.id != "test.panic") {
@@ -1519,6 +1519,6 @@ mod tests {
                 moved.push(command.id);
             }
         }
-        assert!(moved.is_empty(), "these moved the replica: {moved:?}");
+        assert!(moved.is_empty(), "these moved the KDM state: {moved:?}");
     }
 }

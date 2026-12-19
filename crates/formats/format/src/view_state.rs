@@ -1,7 +1,7 @@
 //! A person's view of an image, kept apart from the `.kphoto` (Kit UI protocol section 7n, the
 //! host's `view-state` capability): which groups are collapsed, the timeline's playhead, and the last applied layer comp with the Last Document State it saved;
 //! the editor adds the camera. Never the selection or the quick mask (H9): an image opens with
-//! none, and a view stays small. None of it is in the file or the replica, so two people who open the
+//! none, and a view stays small. None of it is in the file or the KDM state, so two people who open the
 //! same file and save it write the same bytes; each person's view travels through their host.
 //!
 //! [`view_state`] answers it as the host keeps it: `state`, a JSON object (versioned by its `v`,

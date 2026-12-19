@@ -1,6 +1,6 @@
 //! Layer ids are the addresses agents, commands and diagnostics use (KHP A46, A47, A53, A57): a
 //! layer keeps its id each time its file is read. A PSD gives each layer the id the file stores for
-//! it (`lyid`) and writes the id back; a `.kphoto` keeps the ids its manifest or its replica stores;
+//! it (`lyid`) and writes the id back; a `.kphoto` keeps the ids its manifest or its KDM state stores;
 //! a document numbers its own layers, so what one open document holds never changes the ids of
 //! another; and a layer copied into another document takes a fresh id there.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
@@ -151,32 +151,32 @@ fn layers_without_a_stored_id_number_the_same_on_every_open() {
 }
 
 #[test]
-fn a_kphoto_keeps_its_ids_with_and_without_a_replica() {
+fn a_kphoto_keeps_its_ids_with_and_without_a_kdm_state() {
     let mut s = every_kind();
     let want = ids(&s);
-    // A document exported without a session's replica (as `kition_photo_io` writes it): a fresh
-    // replica, which stores every layer's number, as a package.
+    // A document exported without a session's KDM state (as `kition_photo_io` writes it): a fresh
+    // KDM state, which stores every layer's number, as a package.
     let options = kition_photo_io::ExportOptions { native: Some(kition_photo_engine::kition_photo_bridge::NATIVE), ..Default::default() };
     let plain = kition_photo_io::export(&s.active().unwrap().doc, "image.kphoto", &options).unwrap().bytes;
     assert!(kition_photo_format::is_package(&kition_photo_format::read(&plain).unwrap().extra));
-    assert_eq!(ids(&opened("image.kphoto", &plain)), want, "a .kphoto saved without the session's replica");
+    assert_eq!(ids(&opened("image.kphoto", &plain)), want, "a .kphoto saved without the session's KDM state");
     assert_eq!(ids(&opened_after_others("image.kphoto", &plain)), want);
-    // With the replica the edits made: the document opens from the replica.
+    // With the KDM state the edits made: the document opens from the KDM state.
     s.version().unwrap();
     let bundled = s.active().unwrap().save_kphoto().unwrap();
     assert_eq!(kition_photo_format::read(&bundled).unwrap().meta.doc_id, s.doc_id().unwrap());
     let reopened = opened("image.kphoto", &bundled);
-    assert_eq!(ids(&reopened), want, "a .kphoto with its replica");
+    assert_eq!(ids(&reopened), want, "a .kphoto with its KDM state");
     assert_eq!(ids(&opened_after_others("image.kphoto", &bundled)), want);
     assert_eq!(ids(&opened("image.kphoto", &reopened.active().unwrap().save_kphoto().unwrap())), want, "saved again");
-    // The replica alone (a host-stored replica, or a sync room's state).
+    // The KDM state alone (a host-stored KDM state, or a sync room's state).
     let mut s = s;
     let snapshot = s.snapshot().unwrap();
     let blobs = s.blobs().unwrap().clone();
     let mut room = Session::new();
     run(&mut room, "file.new", json!({"width": 20, "height": 20, "background": "white"}));
     room.open_snapshot(&snapshot, blobs, "image.psd").unwrap();
-    assert_eq!(ids(&room), want, "opened from its replica alone");
+    assert_eq!(ids(&room), want, "opened from its KDM state alone");
 }
 
 #[test]

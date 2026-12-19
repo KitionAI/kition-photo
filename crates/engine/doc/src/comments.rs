@@ -1,5 +1,5 @@
 //! Comment threads on the image (KitCommon CM-C): the shared `CommentThread` and `Comment` of
-//! the document's replica, as the engine keeps them. A thread sits at a point of the image and may
+//! the document's KDM state, as the engine keeps them. A thread sits at a point of the image and may
 //! name the layer it is about; a PSD file's notes (the `Anno` block) open as threads of one comment
 //! each, and threads are written back as notes. Pure data; the commands live in the engine.
 
@@ -55,7 +55,7 @@ pub fn follow(point: [f64; 2], before: [f64; 4], after: [f64; 4]) -> [f64; 2] {
 /// One comment of a thread.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Comment {
-    /// Its object id in the document's replica.
+    /// Its object id in the document's KDM state.
     pub id: String,
     /// Who wrote it: a principal, or a file's own author name for a comment read from a file.
     pub author: String,
@@ -73,7 +73,7 @@ pub struct Comment {
 /// popup rectangle `[left, top, right, bottom]`, all zero for the default place beside the icon).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CommentThread {
-    /// Its object id in the document's replica: what the comment commands name.
+    /// Its object id in the document's KDM state: what the comment commands name.
     pub id: String,
     pub anchor: ThreadAnchor,
     #[serde(default)]
@@ -101,13 +101,13 @@ impl CommentThread {
     }
 }
 
-/// The order threads are listed in, as the replica lists them: by when they were opened, then by id.
+/// The order threads are listed in, as the KDM state lists them: by when they were opened, then by id.
 pub fn sort_threads(threads: &mut [CommentThread]) {
     threads.sort_by(|a, b| a.opened().cmp(b.opened()).then_with(|| a.id.cmp(&b.id)));
 }
 
 /// A new object id for a thread or a comment read from a file: a random UUID (version 4), in the
-/// lowercase hyphenated form the replica keeps; `None` without entropy.
+/// lowercase hyphenated form the KDM state keeps; `None` without entropy.
 pub fn fresh_object_id() -> Option<String> {
     let mut bytes = [0u8; 16];
     getrandom::getrandom(&mut bytes).ok()?;

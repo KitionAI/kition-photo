@@ -133,7 +133,7 @@ fn snapshot_jobs_discard_their_result_after_a_colleague_writes() {
         s.execute("select.rect", json!({"x":20,"y":16,"width":8,"height":8})).unwrap();
         let Started::Job(job) = s.start(command, params).unwrap() else { panic!("{command} did not start a job") };
         // A separate engine edits the snapshot while the worker computes. Importing its new
-        // document bypasses the local command lock, as replica delivery does.
+        // document bypasses the local command lock, as KDM state delivery does.
         let mut colleague = Session::new();
         colleague.add_document((*s.active().unwrap().doc).clone(), None);
         colleague.execute("select.rect", json!({"x":2,"y":2,"width":4,"height":4})).unwrap();

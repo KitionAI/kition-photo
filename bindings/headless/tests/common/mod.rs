@@ -333,7 +333,7 @@ pub fn saved(bytes: &[u8]) -> Value {
 }
 
 /// `bytes` (a `.kphoto` package) as another program changes it: its document opened, `edit` made
-/// to it as one step of that document's replica (so the file stays the same document), saved back
+/// to it as one step of that document's KDM state (so the file stays the same document), saved back
 /// as a package.
 pub fn rewritten(bytes: &[u8], edit: impl FnOnce(&mut kition_photo_engine::doc::Document)) -> Vec<u8> {
     use kition_photo_engine::kdm_model::kphoto;

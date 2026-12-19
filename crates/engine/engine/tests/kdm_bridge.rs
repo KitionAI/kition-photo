@@ -1,4 +1,4 @@
-//! The command bridge to the KDM replica: every edit is one
+//! The command bridge to the KDM state: every edit is one
 //! transaction, a second session that imports it reproduces the document, undo is per person, a
 //! coalesced gesture is one undo step, the selection is never replicated, and changes made
 //! elsewhere on the document's line of changes (in order) come in without taking back its own.
@@ -14,7 +14,7 @@ fn new_session() -> Session {
     s
 }
 
-/// A second session holding a replica of `a`'s active document.
+/// A second session holding a KDM state of `a`'s active document.
 fn peer(a: &mut Session) -> Session {
     let mut b = Session::new();
     b.open_snapshot(&a.snapshot().unwrap(), a.blobs().unwrap().clone(), "peer").unwrap();
@@ -71,7 +71,7 @@ fn blake(px: &[f32]) -> String {
 }
 
 fn assert_same(a: &mut Session, b: &mut Session, what: &str) {
-    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: replicas differ");
+    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: KDM states differ");
     assert_eq!(fingerprint(doc(a)), fingerprint(doc(b)), "{what}: documents differ");
 }
 
@@ -89,7 +89,7 @@ fn changed_paths(a: &Value, b: &Value, path: String, out: &mut Vec<String>) {
 }
 
 fn state(s: &Session) -> Value {
-    s.active().unwrap().kdm().unwrap().replica().state_json().unwrap()
+    s.active().unwrap().kdm().unwrap().kdm_state().state_json().unwrap()
 }
 
 fn object_of(s: &Session, id: LayerId) -> String {
@@ -104,7 +104,7 @@ fn a_stroke_is_one_change_touching_only_its_tiles() {
     let before = state(&s);
     let version = s.version().unwrap();
     s.execute("paint.stroke", json!({"points": [[10, 10], [60, 20]], "size": 8, "color": {"rgb": "#ff0000"}})).unwrap();
-    assert_eq!(s.active().unwrap().history.undo_external(), 1, "one replica undo step");
+    assert_eq!(s.active().unwrap().history.undo_external(), 1, "one KDM state undo step");
     assert_ne!(s.version().unwrap(), version);
     let mut paths = Vec::new();
     changed_paths(&before, &state(&s), String::new(), &mut paths);
@@ -211,7 +211,7 @@ fn a_coalesced_drag_is_one_undo_step() {
     }
     let st = s.active().unwrap();
     assert_eq!(st.history.past_len(), past + 1, "one history step");
-    assert_eq!(st.history.undo_external(), 1, "one replica undo step");
+    assert_eq!(st.history.undo_external(), 1, "one KDM state undo step");
     assert!(s.undo());
     assert_eq!(doc(&s).layer(layer).unwrap().opacity, 1.0, "one undo takes the whole drag back");
     assert!(doc(&s).layer(layer).is_some(), "and not the new layer");
@@ -220,7 +220,7 @@ fn a_coalesced_drag_is_one_undo_step() {
 }
 
 #[test]
-fn selection_changes_write_nothing_to_the_replica() {
+fn selection_changes_write_nothing_to_the_kdm_state() {
     let mut s = new_session();
     let b = peer(&mut s);
     let version = s.version().unwrap();
@@ -233,7 +233,7 @@ fn selection_changes_write_nothing_to_the_replica() {
     assert_eq!(s.state_hash().unwrap(), hash);
     assert!(doc(&s).selection.is_some());
     assert!(doc(&b).selection.is_none());
-    // The selection still undoes locally, without a replica step.
+    // The selection still undoes locally, without a KDM state step.
     assert_eq!(s.active().unwrap().history.undo_external(), 0);
     assert!(s.undo());
     assert!(doc(&s).selection.is_none(), "undo of the last selection restores the one before (none)");
@@ -258,7 +258,7 @@ fn a_remote_delete_of_the_active_layer_picks_a_neighbour() {
     assert_same(&mut a, &mut b, "after the delete");
 }
 
-/// KitModel 1.1 M12a: on one replica, the person's undo and an agent's undo each take back only
+/// KitModel 1.1 M12a: on one KDM state, the person's undo and an agent's undo each take back only
 /// their own steps and keep the other's.
 #[test]
 fn agent_edits_record_their_origin_and_undo_in_their_own_scope() {
@@ -346,7 +346,7 @@ fn layer_ids_survive_an_undo_that_reloads_the_view() {
 
 #[test]
 fn a_compound_command_is_one_undo_step_on_both_stacks() {
-    // Crop with an angle rotates, then crops: one history step, one replica undo group.
+    // Crop with an angle rotates, then crops: one history step, one KDM state undo group.
     let mut a = new_session();
     a.execute("paint.stroke", json!({"points": [[100, 100], [400, 300]], "size": 20, "color": {"rgb": "#123456"}})).unwrap();
     let mut b = peer(&mut a);
@@ -354,7 +354,7 @@ fn a_compound_command_is_one_undo_step_on_both_stacks() {
     let past = a.active().unwrap().history.past_len();
     a.execute("image.crop", json!({"x": 50, "y": 40, "width": 300, "height": 200, "angle": 10})).unwrap();
     assert_eq!(a.active().unwrap().history.past_len(), past + 1);
-    assert_eq!(a.active().unwrap().history.undo_external(), 1, "one replica step");
+    assert_eq!(a.active().unwrap().history.undo_external(), 1, "one KDM state step");
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "cropped");
     assert!(a.undo());
@@ -364,14 +364,14 @@ fn a_compound_command_is_one_undo_step_on_both_stacks() {
 }
 
 #[test]
-fn a_document_that_leaves_its_replica_gets_a_fresh_one_on_the_next_edit() {
+fn a_document_that_leaves_its_kdm_state_gets_a_fresh_one_on_the_next_edit() {
     let mut s = new_session();
     s.execute("layer.new.layer", json!({"name": "Before"})).unwrap();
     assert!(s.active().unwrap().kdm().is_some());
     let mut old_peer = peer(&mut s);
     let old_snapshot = s.snapshot().unwrap();
-    // Groups nested past the replica's depth limit: the write is refused and the document
-    // leaves its replica (a reset hosts see), keeping the edit and its undo.
+    // Groups nested past the KDM state's depth limit: the write is refused and the document
+    // leaves its KDM state (a reset hosts see), keeping the edit and its undo.
     s.edit("Deep", |doc, _| {
         let mut layer = Layer::raster("Leaf", doc.pixel_format());
         for i in 0..=kition_photo_doc::MAX_GROUP_DEPTH + 1 {
@@ -382,27 +382,27 @@ fn a_document_that_leaves_its_replica_gets_a_fresh_one_on_the_next_edit() {
     })
     .unwrap();
     let st = s.active().unwrap();
-    assert!(st.kdm().is_none(), "the document left the replica");
+    assert!(st.kdm().is_none(), "the document left the KDM state");
     assert_eq!(st.kdm_resets(), 1);
     let layers = doc(&s).layer_count();
     assert!(s.undo());
     assert!(doc(&s).layer_count() < layers, "undo works from the snapshots");
     assert!(s.redo());
     assert_eq!(doc(&s).layer_count(), layers, "the deep groups are back");
-    // While the tree is too deep there is no replica to sync with.
+    // While the tree is too deep there is no KDM state to sync with.
     assert!(s.snapshot().is_err());
-    // An edit that makes it fit again makes a fresh replica (a new KDM document).
+    // An edit that makes it fit again makes a fresh KDM state (a new KDM document).
     let deep = doc(&s).layers.last().unwrap().id;
     s.execute("layer.delete", json!({"layer": deep.0})).unwrap();
-    assert!(s.active().unwrap().kdm().is_some(), "a fresh replica");
+    assert!(s.active().unwrap().kdm().is_some(), "a fresh KDM state");
     s.execute("layer.setProps", json!({"opacity": 0.5})).unwrap();
     let mut fresh = peer(&mut s);
     assert_same(&mut s, &mut fresh, "a new peer joins from the fresh snapshot");
-    // The old peer can't import the fresh replica's changes: it needs the full snapshot.
+    // The old peer can't import the fresh KDM state's changes: it needs the full snapshot.
     let bytes = s.export_changes(&Version::empty()).unwrap();
     assert!(old_peer.import_changes(&bytes).is_err(), "a different KDM document");
     assert_ne!(s.snapshot().unwrap(), old_snapshot);
-    // The steps taken before the fresh replica still undo, from their snapshots.
+    // The steps taken before the fresh KDM state still undo, from their snapshots.
     assert!(s.undo(), "undo the opacity change");
     assert!(s.undo(), "undo the delete (a snapshot step)");
     assert!(doc(&s).layer(deep).is_some());
@@ -466,7 +466,7 @@ fn undoing_insert_blank_frame_removes_the_frame() {
     let before = frames(&s, id);
     s.execute("layer.videoLayers.insertBlankFrame", json!({})).unwrap();
     assert_eq!(frames(&s, id).unwrap().len(), 4);
-    assert_eq!(s.active().unwrap().history.undo_external(), 1, "a replica step");
+    assert_eq!(s.active().unwrap().history.undo_external(), 1, "a KDM state step");
     assert!(s.undo());
     assert_eq!(frames(&s, id), before);
     assert!(s.redo());
@@ -500,7 +500,7 @@ fn blobs_stay_bounded_by_the_history() {
     assert!(count <= bound && largest <= bound, "{count} blobs (largest {largest}), bound {bound}");
     assert!(bytes < bound * 300 * 1024, "{bytes} bytes");
     let (undo, _) = s.active().unwrap().kdm().unwrap().steps(UndoScope::Person);
-    assert!(undo <= limit, "{undo} replica undo steps held, history holds {limit}");
+    assert!(undo <= limit, "{undo} KDM state undo steps held, history holds {limit}");
     // Every held step still undoes and redoes (none lost its blobs), and the oldest stops.
     let mut undone = 0;
     while s.undo() {
@@ -510,16 +510,16 @@ fn blobs_stay_bounded_by_the_history() {
     assert_eq!(s.active().unwrap().kdm_resets(), 0, "no undo failed");
     while s.redo() {}
     let mut b = peer(&mut s);
-    assert_same(&mut s, &mut b, "a peer from the trimmed replica");
+    assert_same(&mut s, &mut b, "a peer from the trimmed KDM state");
     // Purging the history drops what only undo needed.
     s.execute("edit.purge.histories", json!({})).unwrap();
     assert!(s.blobs().unwrap().0.len() <= 2 * 16, "{} blobs after the purge", s.blobs().unwrap().0.len());
 }
 
 #[test]
-fn opening_a_document_makes_no_replica_until_it_is_edited() {
+fn opening_a_document_makes_no_kdm_state_until_it_is_edited() {
     use kition_photo_raster::Surface;
-    // A large photo-like layer: making a replica means compressing every tile.
+    // A large photo-like layer: making a KDM state means compressing every tile.
     let mut d = Document::new(
         "big",
         kition_photo_doc::Size { width: 4000, height: 3000 },
@@ -536,7 +536,7 @@ fn opening_a_document_makes_no_replica_until_it_is_edited() {
     let t = std::time::Instant::now();
     s.add_document(d, None);
     let open = t.elapsed();
-    assert!(s.active().unwrap().kdm().is_none(), "no replica yet");
+    assert!(s.active().unwrap().kdm().is_none(), "no KDM state yet");
     // Selecting writes nothing, so it makes none either.
     s.execute("edit.selectAll", json!({})).unwrap();
     assert!(s.active().unwrap().kdm().is_none());
@@ -552,7 +552,7 @@ fn opening_a_document_makes_no_replica_until_it_is_edited() {
     s.execute("layer.new.layer", json!({"name": "First edit"})).unwrap();
     assert!(s.active().unwrap().kdm().is_some());
     let mut b = peer(&mut s);
-    assert_same(&mut s, &mut b, "the lazily made replica");
+    assert_same(&mut s, &mut b, "the lazily made KDM state");
     assert!(s.undo());
     assert!(doc(&s).walk().iter().all(|(_, _, l)| l.name != "First edit"));
 }
@@ -596,13 +596,13 @@ fn blobs_since_empty_is_enough_to_open_a_fresh_peer() {
     assert_same(&mut a, &mut b, "opened from blobs_since(empty) alone");
 }
 
-/// `doc_id` is `None` before a replica exists (and never forces one), then the replica's own
+/// `doc_id` is `None` before a KDM state exists (and never forces one), then the KDM state's own
 /// identity once there is one, shared by a peer opened from its snapshot.
 #[test]
-fn doc_id_is_none_until_a_replica_exists_then_matches_a_peer() {
+fn doc_id_is_none_until_a_kdm_state_exists_then_matches_a_peer() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 100, "height": 100, "background": "white"})).unwrap();
-    assert!(s.doc_id().is_none(), "no replica yet");
+    assert!(s.doc_id().is_none(), "no KDM state yet");
     assert!(s.active().unwrap().kdm().is_none(), "doc_id did not force one");
 
     s.execute("layer.new.layer", json!({})).unwrap();
@@ -617,12 +617,12 @@ fn doc_id_is_none_until_a_replica_exists_then_matches_a_peer() {
 }
 
 /// Changes the document cannot take (a field set to a value the image has no meaning for, as a
-/// refused object-model batch hands it over) change nothing: the replica's version, its exports and
+/// refused object-model batch hands it over) change nothing: the KDM state's version, its exports and
 /// the image are as before, a later edit syncs, and the person's earlier steps still undo (KitAgent
-/// A18). Before, the replica kept the value its view could not read, and every later import failed.
+/// A18). Before, the KDM state kept the value its view could not read, and every later import failed.
 #[test]
 fn refused_changes_leave_the_document_as_it_was() {
-    use kition_photo_engine::kdm_model::kition_kit::kdm::{ActorId, ObjectId, Replica};
+    use kition_photo_engine::kdm_model::kition_kit::kdm::{ActorId, KdmState, ObjectId};
     use kition_photo_engine::kdm_model::kition_kit::session::KitModel;
 
     let mut s = new_session();
@@ -631,7 +631,7 @@ fn refused_changes_leave_the_document_as_it_was() {
     let state = s.state_hash().unwrap();
     let before = fingerprint(doc(&s));
 
-    let mut script = Replica::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &s.snapshot().unwrap(), ActorId::random()).unwrap();
+    let mut script = KdmState::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &s.snapshot().unwrap(), ActorId::random()).unwrap();
     let since = script.version();
     let image = ObjectId::from_string("image");
     // The schema takes any JSON for a part of the document state (it refuses a depth it does not
@@ -640,11 +640,11 @@ fn refused_changes_leave_the_document_as_it_was() {
     let refused = script.export_changes(&since).unwrap();
     assert!(s.import_changes(&refused).is_err());
 
-    assert_eq!(s.version().unwrap(), version, "the replica did not take the changes");
+    assert_eq!(s.version().unwrap(), version, "the KDM state did not take the changes");
     assert_eq!(s.state_hash().unwrap(), state);
     assert_eq!(fingerprint(doc(&s)), before);
     let mut joined = peer(&mut s);
-    assert_same(&mut s, &mut joined, "a peer opens what the replica holds");
+    assert_same(&mut s, &mut joined, "a peer opens what the KDM state holds");
 
     s.execute("layer.new.layer", json!({"name": "After"})).unwrap();
     send(&mut s, &mut joined);

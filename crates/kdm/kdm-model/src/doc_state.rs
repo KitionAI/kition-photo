@@ -33,7 +33,7 @@ use crate::tiles::Sink;
 type KdmResult<T> = Result<T, KdmError>;
 
 /// A surface embedded whole in a JSON register (not a KDM map): every tile is still a blob (so
-/// pixel bytes never sit in the replica itself), but the set of tiles is this one register's
+/// pixel bytes never sit in the KDM state itself), but the set of tiles is this one register's
 /// value, not individually mergeable. Fine for surfaces edited whole (a pattern's pixels, an
 /// object layer's filter mask); layer, mask and video frame surfaces keep their own `tiles` map.
 #[derive(Clone, Serialize, Deserialize)]

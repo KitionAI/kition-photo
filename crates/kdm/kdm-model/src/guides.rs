@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
 use kition_photo_doc::{Guide, Guides};
 use serde_json::{Value, json};
 
@@ -132,10 +132,10 @@ pub(crate) fn write_diff(tx: &mut Tx<'_>, image: &ObjectId, after: &Guides) -> K
 }
 
 /// The guides stored, each axis in order.
-pub(crate) fn read(replica: &Replica, image: &ObjectId) -> KdmResult<Guides> {
+pub(crate) fn read(kdm_state: &KdmState, image: &ObjectId) -> KdmResult<Guides> {
     let mut guides = Guides::default();
     let mut entries: Vec<(String, f64, String, f32)> = Vec::new();
-    for (key, entry) in replica.map_entries(image, FIELD)? {
+    for (key, entry) in kdm_state.map_entries(image, FIELD)? {
         let Some(axis) = entry.get("axis").and_then(Value::as_str) else { continue };
         if !AXES.contains(&axis) {
             continue;

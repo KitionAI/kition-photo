@@ -191,7 +191,7 @@ mod tests {
         let r = s.execute("history.deleteState", json!({})).unwrap();
         assert_eq!(r["states"], json!(before.len() - 1));
         assert_eq!(entries(&s), before[..before.len() - 1].to_vec());
-        // The document is the replica's (undo runs on it), so equal to the snapshot, not it.
+        // The document is the KDM state's (undo runs on it), so equal to the snapshot, not it.
         assert_eq!(*s.active().unwrap().doc, *prev_doc, "the document is the state before");
         assert!(!s.active().unwrap().history.can_redo(), "the deleted state can't be redone");
         assert!(s.execute("edit.redo", json!({})).is_err());

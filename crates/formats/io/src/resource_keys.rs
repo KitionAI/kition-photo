@@ -73,7 +73,7 @@ pub(crate) fn write(file: &mut PsdFile, doc: &Document, container: Container) {
 
 pub(crate) fn read(file: &PsdFile, doc: &mut Document, container: Container) {
     read_keys(file, doc, container);
-    // The threads in the order the replica lists them, once they have their ids.
+    // The threads in the order the KDM state lists them, once they have their ids.
     kition_photo_doc::comments::sort_threads(&mut doc.comments);
 }
 

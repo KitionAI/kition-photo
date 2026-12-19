@@ -4,7 +4,7 @@ import type { KitEngine, KitLease, KitLeases, KitTool } from '@kition/sdk/editor
 /**
  * Painting a layer's pixels while someone else paints the same layer does not merge into anything
  * either of them meant (Kition platform rule M21): so a pixel tool takes a lease on the layer
- * (`layer:<objectId>`, the layer's KDM object id, the same on every replica) through the host
+ * (`layer:<objectId>`, the layer's KDM object id, the same on every KDM state) through the host
  * before its stroke lands, keeps it while the person keeps painting, and lets it go a moment after
  * the last stroke. Someone else's lease shows on the layer's row, and a stroke on that layer is
  * refused, with who is painting it. Without co-editing every stroke goes ahead as before.

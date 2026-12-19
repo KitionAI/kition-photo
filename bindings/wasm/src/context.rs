@@ -151,7 +151,7 @@ impl Snapshot {
 }
 
 /// The pixel selection of `st`, set without an edit (the selection is the person's, never the
-/// replica's); the document is copied only when it changes.
+/// KDM state's); the document is copied only when it changes.
 pub(crate) fn set_selection(st: &mut DocState, selection: Option<Surface>) {
     if st.doc.selection != selection {
         Arc::make_mut(&mut st.doc).selection = selection;

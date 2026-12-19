@@ -46,7 +46,7 @@ fn personal_family(id: &str) -> bool {
 const SELECTION_EDITS: &[&str] = &["select.toWorkPath", "select.convertToShape", "select.saveSelection", "select.float", "select.drop"];
 
 /// Commands the engine does not journal that still change the document: playing an action runs
-/// others, and the frame animation's timeline, its current frame included, is in the replica.
+/// others, and the frame animation's timeline, its current frame included, is in the KDM state.
 const UNJOURNALED_EDITS: &[&str] =
     &["action.play", "timeline.add", "timeline.delete", "timeline.setProps", "timeline.setFrame", "timeline.nextFrame", "timeline.previousFrame"];
 

@@ -75,7 +75,7 @@ pub(crate) fn state(doc: &PhotoDocument, id: LayerId) -> Option<Value> {
     let (path, _, layer) = st.doc.walk().into_iter().find(|(_, _, layer)| layer.id == id)?;
     let kdm = st.kdm()?;
     let object = kdm.model().ids().object(id)?;
-    let tiles = |object| kdm.replica().map_entries(object, "tiles").ok().map(|entries| Value::Object(entries.into_iter().collect()));
+    let tiles = |object| kdm.kdm_state().map_entries(object, "tiles").ok().map(|entries| Value::Object(entries.into_iter().collect()));
     let pixels = match &layer.content {
         LayerContent::Raster(s) => surface(s, tiles(object)?),
         LayerContent::Fill(_) => json!("fill"),
@@ -83,7 +83,7 @@ pub(crate) fn state(doc: &PhotoDocument, id: LayerId) -> Option<Value> {
         _ => json!("unavailable"),
     };
     let mask = if let Some(mask) = layer.mask.as_ref().filter(|mask| mask.enabled) {
-        let raw = kdm.replica().get(object, "mask").ok()?;
+        let raw = kdm.kdm_state().get(object, "mask").ok()?;
         let object = kition_kit::kdm::ObjectId::from_string(raw.as_str()?.to_owned());
         surface(&mask.surface, tiles(&object)?)
     } else {

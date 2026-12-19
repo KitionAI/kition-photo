@@ -1,4 +1,4 @@
-//! Schema freeze (task schema-freeze): every collection and every text of the `kit.photo` replica
+//! Schema freeze (task schema-freeze): every collection and every text of the `kit.photo` KDM state
 //! is a container, so an agent's draft and the person's edit of different parts of it both stay
 //! when the person accepts the draft (kition-sdk data model 6.6: lists by item, maps by key,
 //! fields by field). Each test makes a draft of one document, edits the draft and the document
@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use kdm_model::PhotoSession;
-use kdm_model::kition_kit::kdm::{ActorId, DocId, Origin, Replica, UndoScope};
+use kdm_model::kition_kit::kdm::{ActorId, DocId, KdmState, Origin, UndoScope};
 use kdm_model::kition_kit::session::{IdMap, KitModel, MemoryBlobs};
 use kition_photo_color::{BlendMode, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::effects::{Effect, FxCommon};
@@ -44,7 +44,7 @@ fn agent() -> Origin {
     Origin::agent("agent:test")
 }
 
-/// `a` holds `doc`; `b` is an agent's draft of it (a replica opened from `a`'s snapshot, on its
+/// `a` holds `doc`; `b` is an agent's draft of it (a KDM state opened from `a`'s snapshot, on its
 /// line of changes).
 fn pair(doc: &Document) -> (PhotoSession, PhotoSession) {
     let a = PhotoSession::create(doc).unwrap();
@@ -65,7 +65,7 @@ fn merge(
 }
 
 /// The agent edits its draft (`edit_b`) while the person edits the document (`edit_a`); the
-/// person accepts the draft: both edits stay, the view is what a fresh read of the merged replica
+/// person accepts the draft: both edits stay, the view is what a fresh read of the merged KDM state
 /// gives, and the merge is one undo step of the person, exact both ways.
 fn concurrently(a: &mut PhotoSession, b: &mut PhotoSession, edit_a: impl FnOnce(&mut Document), edit_b: impl FnOnce(&mut Document)) {
     let since = b.version();
@@ -325,17 +325,17 @@ fn each_persons_view_is_not_replicated() {
 }
 
 #[test]
-fn a_replica_of_another_schema_version_is_refused() {
+fn a_kdm_state_of_another_schema_version_is_refused() {
     let mut schema = (*kdm_model::PhotoModel::schema()).clone();
     schema.schema_version = 3;
     let mut blobs = MemoryBlobs::default();
-    let (replica, ()) = Replica::create_with(Arc::new(schema), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(Arc::new(schema), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
         kdm_model::write_document(tx, &base(), &mut IdMap::default(), &mut kdm_model::Nodes::default(), &mut blobs).map(|_| ())
     })
     .unwrap();
-    let snapshot = replica.snapshot().unwrap();
-    assert!(!kdm_model::replica_matches(&snapshot));
+    let snapshot = kdm_state.snapshot().unwrap();
+    assert!(!kdm_model::kdm_state_matches(&snapshot));
     assert!(PhotoSession::open_snapshot(&snapshot, blobs).is_err());
     let current = PhotoSession::create(&base()).unwrap();
-    assert!(kdm_model::replica_matches(&current.snapshot().unwrap()));
+    assert!(kdm_model::kdm_state_matches(&current.snapshot().unwrap()));
 }

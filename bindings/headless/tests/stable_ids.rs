@@ -1,6 +1,6 @@
 //! What `photo_inspect`, the commands and the diagnostics call a layer stays its address (KHP A46,
 //! A53, A57): after the rollback with which the kits server undoes a failed run (it closes the
-//! document and opens its file again), after a replica-only open (`model.open`) and after
+//! document and opens its file again), after a KDM-state-only open (`model.open`) and after
 //! `model.export` opened elsewhere, inspect answers the same ids; and with several documents open
 //! in one kit, what one holds never changes the ids of another.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
@@ -18,7 +18,7 @@ const MANIFEST: &str = include_str!("../../../kit.json");
 
 fn kit() -> Headless<PhotoDocument> {
     kition_photo_kit::gate_commands(kition_photo_automation::workspace::authorize_engine_step);
-    Headless::with_replica_port(KitInfo::from_manifest(MANIFEST, kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE).unwrap())
+    Headless::with_kdm_state_port(KitInfo::from_manifest(MANIFEST, kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE).unwrap())
 }
 
 fn backend(root: &Path) -> (Headless<PhotoDocument>, HostFolder) {
@@ -135,14 +135,14 @@ fn room(name: &str, snapshot: &[u8], blobs: &[u8]) -> Value {
 }
 
 #[test]
-fn a_replica_only_open_and_an_exported_replica_answer_the_same_ids() {
+fn a_kdm_state_only_open_and_an_exported_kdm_state_answer_the_same_ids() {
     let mut peer = PhotoDocument::open("art.psd", &layered_psd()).unwrap();
     peer.execute("layer.new.layer", json!({ "name": "Peer" })).unwrap();
     let want = layer_ids(peer.inspect().unwrap().as_object().unwrap());
     let mut first = kit();
     let opened = first.model("model.open", room("art.psd", &peer.snapshot().unwrap(), &peer.blobs().unwrap())).unwrap();
     let id = opened["documentId"].as_str().unwrap().to_owned();
-    assert_eq!(layer_ids(&first.describe(&id).unwrap().state), want, "model.open of the peer's replica");
+    assert_eq!(layer_ids(&first.describe(&id).unwrap().state), want, "model.open of the peer's KDM state");
 
     // What the kit exports opens elsewhere with the same ids.
     let exported = first.model("model.export", json!({ "documentId": id })).unwrap();

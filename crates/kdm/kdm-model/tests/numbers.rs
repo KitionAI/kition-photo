@@ -1,9 +1,9 @@
-//! Layer ids survive reading the replica (KHP A46, A57): every layer stores its engine id in its
-//! read-only `number` field, so a reopen, a replica-only open and an export opened elsewhere give
+//! Layer ids survive reading the KDM state (KHP A46, A57): every layer stores its engine id in its
+//! read-only `number` field, so a reopen, a KDM-state-only open and an export opened elsewhere give
 //! the ids the session had. A draft and the document that each mint one id end, once the draft
 //! is merged, with distinct ids by a rule every read applies alike (the layer with the smaller
 //! object id keeps it, the other takes the next free one), and the merge stores no number of its
-//! own; the replica's next edit stores the new number. A layer made through the object model,
+//! own; the KDM state's next edit stores the new number. A layer made through the object model,
 //! which stores no number, gets the next free one, stored by the repair (inside the merge's step
 //! when a draft made it).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use kdm_model::{PhotoModel, PhotoSession};
-use kition_kit::kdm::{ActorId, ObjectId, Origin, Replica, UndoScope, Version};
+use kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin, UndoScope, Version};
 use kition_kit::session::KitModel;
 use kition_photo_doc::{ColorMode, Document, Layer, LayerId, PixelFormat, SampleType, Size};
 use serde_json::json;
@@ -47,7 +47,7 @@ fn reopened(session: &PhotoSession) -> PhotoSession {
 }
 
 #[test]
-fn every_read_of_the_replica_gives_the_ids_the_session_had() {
+fn every_read_of_the_kdm_state_gives_the_ids_the_session_had() {
     let session = PhotoSession::create(&base()).unwrap();
     let want: BTreeMap<String, u64> = base().walk().into_iter().map(|(_, _, l)| (l.name.clone(), l.id.0)).collect();
     assert_eq!(ids(&session), want);
@@ -99,7 +99,7 @@ fn both_mint_five() -> (PhotoSession, ObjectId, ObjectId) {
 fn a_draft_and_the_document_minting_one_id_end_with_distinct_ids() {
     let (mut a, a_layer, b_layer) = both_mint_five();
     let (keeper, other) = if a_layer < b_layer { (&a_layer, &b_layer) } else { (&b_layer, &a_layer) };
-    assert_eq!(a.replica().get(other, "number").unwrap(), json!(5), "the merge stores no number of its own");
+    assert_eq!(a.kdm_state().get(other, "number").unwrap(), json!(5), "the merge stores no number of its own");
     let local = |s: &PhotoSession, object: &ObjectId| s.model().ids().local(object).unwrap().0;
     assert_eq!(local(&a, keeper), 5, "the smaller object id keeps the number");
     let next = local(&a, other);
@@ -113,7 +113,7 @@ fn a_draft_and_the_document_minting_one_id_end_with_distinct_ids() {
     let mut doc = a.document().clone();
     doc.layers.push(layer("Later", 7));
     a.record(&person("a"), &doc).unwrap();
-    assert_eq!(a.replica().get(other, "number").unwrap(), json!(next), "the edit stores the new number");
+    assert_eq!(a.kdm_state().get(other, "number").unwrap(), json!(next), "the edit stores the new number");
     assert_eq!(local(&reopened(&a), other), next);
 }
 
@@ -123,7 +123,7 @@ fn a_draft_and_the_document_minting_one_id_end_with_distinct_ids() {
 #[test]
 fn a_layer_a_draft_made_without_a_number_is_numbered_inside_the_merge() {
     let mut session = PhotoSession::create(&base()).unwrap();
-    let mut raw = Replica::load(PhotoModel::schema(), &session.snapshot().unwrap(), ActorId::from_u64(78).unwrap()).unwrap();
+    let mut raw = KdmState::load(PhotoModel::schema(), &session.snapshot().unwrap(), ActorId::from_u64(78).unwrap()).unwrap();
     let since = raw.version();
     let image = ObjectId::from_string("image");
     let made = raw
@@ -142,8 +142,8 @@ fn a_layer_a_draft_made_without_a_number_is_numbered_inside_the_merge() {
     let preview = session.merged_state(&changes).unwrap();
     assert_eq!(session.merge_changes(&changes, &Origin::agent("agent:script")).unwrap().0, Some(UndoScope::Person));
     assert_eq!(ids(&session)["Drafted"], 5, "the next free id");
-    assert_eq!(session.replica().get(&made, "number").unwrap(), json!(5), "stored inside the merge");
-    assert_eq!(preview, session.replica().state_json().unwrap(), "the draft's preview holds the number too");
+    assert_eq!(session.kdm_state().get(&made, "number").unwrap(), json!(5), "stored inside the merge");
+    assert_eq!(preview, session.kdm_state().state_json().unwrap(), "the draft's preview holds the number too");
     let after = session.state_hash().unwrap();
     assert!(session.undo_in(UndoScope::Person).unwrap().0);
     assert_eq!(session.state_hash().unwrap(), before, "one undo takes back the layer and its number");
@@ -151,12 +151,12 @@ fn a_layer_a_draft_made_without_a_number_is_numbered_inside_the_merge() {
     assert_eq!(session.state_hash().unwrap(), after);
 }
 
-/// A layer made through the object model (`model.batch`) stores no number: every replica gives it
+/// A layer made through the object model (`model.batch`) stores no number: every KDM state gives it
 /// the next free one, and the repair stores it.
 #[test]
 fn a_layer_made_without_a_number_gets_the_next_free_one_stored() {
     let mut session = PhotoSession::create(&base()).unwrap();
-    let mut raw = Replica::load(PhotoModel::schema(), &session.snapshot().unwrap(), ActorId::from_u64(77).unwrap()).unwrap();
+    let mut raw = KdmState::load(PhotoModel::schema(), &session.snapshot().unwrap(), ActorId::from_u64(77).unwrap()).unwrap();
     let since = raw.version();
     let image = ObjectId::from_string("image");
     let made = raw
@@ -172,6 +172,6 @@ fn a_layer_made_without_a_number_gets_the_next_free_one_stored() {
         .unwrap();
     session.import_changes(&raw.export_changes(&since).unwrap()).unwrap();
     assert_eq!(ids(&session)["Scripted"], 5, "the next free id");
-    assert_eq!(session.replica().get(&made, "number").unwrap(), json!(5), "stored by the repair");
+    assert_eq!(session.kdm_state().get(&made, "number").unwrap(), json!(5), "stored by the repair");
     assert_eq!(ids(&reopened(&session))["Scripted"], 5);
 }

@@ -2,8 +2,8 @@ format: 1
 id: photo.file.content-only/content-entry
 feature: photo.file.content-only
 intent: >-
-  A .kphoto's replica entry is content.json (kition-sdk data model 7.4), written by
-  Replica::content_snapshot: the state alone, with no version or line of changes; text typed then
+  A .kphoto's KDM state entry is content.json (kition-sdk data model 7.4), written by
+  KDM state::content_snapshot: the state alone, with no version or line of changes; text typed then
   deleted, a deleted layer and an overwritten layer name are in the session's changes and in no
   entry of the file. content.json is a DEFLATE entry at a fixed level, so the same content saves
   the same bytes. An agent's batches through the headless kit save content alone too.

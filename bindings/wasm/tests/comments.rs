@@ -329,12 +329,12 @@ fn a_thread_keeps_its_area_and_quote() {
     assert_eq!(threads(&mut doc).len(), 2, "the refused calls wrote nothing");
 }
 
-/// A thread on a type layer's words, saved as a PSD and opened again on the replica the host
+/// A thread on a type layer's words, saved as a PSD and opened again on the KDM state the host
 /// stored with it, is the same thread: on the layer, its point, quote and label (case
 /// `photo.review.comments/by-hand`). The PSD's note keeps what the format holds (the text at the
 /// point).
 #[test]
-fn a_psd_opened_on_its_stored_replica_keeps_a_thread_on_a_layer() {
+fn a_psd_opened_on_its_stored_kdm_state_keeps_a_thread_on_a_layer() {
     let mut doc = PhotoDocument::create("Review.psd", 200, 120).unwrap();
     let (_, object) = layer(&mut doc, "Title");
     run(&mut doc, "select.rect", json!({ "x": 20, "y": 10, "width": 30, "height": 20 }));
@@ -349,14 +349,14 @@ fn a_psd_opened_on_its_stored_replica_keeps_a_thread_on_a_layer() {
     let bytes = doc.save(Some("Review.psd")).unwrap();
     doc.mark_saved();
     let (stored, blobs) = (doc.snapshot().unwrap(), doc.blobs().unwrap());
-    let mut opened = PhotoDocument::open_with_replica("Review.psd", &bytes, &stored, &blobs).unwrap();
+    let mut opened = PhotoDocument::open_with_kdm_state("Review.psd", &bytes, &stored, &blobs).unwrap();
     assert_eq!(threads(&mut opened), listed);
     let notes = kition_photo_io::annotations_map::parse_anno(&anno_of(&bytes)).unwrap();
     assert_eq!((notes[0].text.as_str(), notes[0].position), ("Brighter", [50.0, 10.0]));
 }
 
-/// A PSD with type, which reads back not quite as its replica holds it, opened on its stored
-/// replica: the threads the file still holds as the replica has them keep what their notes cannot
+/// A PSD with type, which reads back not quite as its KDM state holds it, opened on its stored
+/// KDM state: the threads the file still holds as the KDM state has them keep what their notes cannot
 /// hold (their layer, quote and label), and their layer is still theirs (case
 /// `photo.review.comments/by-hand`).
 #[test]
@@ -376,7 +376,7 @@ fn a_psd_with_type_read_again_keeps_what_its_notes_cannot_hold() {
     let bytes = doc.save(Some("Review.psd")).unwrap();
     doc.mark_saved();
     let (stored, blobs) = (doc.snapshot().unwrap(), doc.blobs().unwrap());
-    let mut opened = PhotoDocument::open_with_replica("Review.psd", &bytes, &stored, &blobs).unwrap();
+    let mut opened = PhotoDocument::open_with_kdm_state("Review.psd", &bytes, &stored, &blobs).unwrap();
     assert_eq!(threads(&mut opened), listed);
     assert!(threads(&mut opened)[0].get("orphaned").is_none(), "the thread's layer is still there");
     // A plain open has only the note: the thread at its point, on the image.
@@ -385,12 +385,12 @@ fn a_psd_with_type_read_again_keeps_what_its_notes_cannot_hold() {
     assert_eq!((read[0]["anchor"]["ids"].clone(), read[0]["anchor"]["point"].clone()), (json!(["image"]), listed[0]["anchor"]["point"].clone()));
 }
 
-/// A commenter's thread lives in the stored replica alone (a read-only document's file is never
+/// A commenter's thread lives in the stored KDM state alone (a read-only document's file is never
 /// written, Kit UI protocol UI-R7): opened again with the file unchanged since (`fileUnchanged`),
-/// the replica's threads stay, for a `.kphoto` and for a PSD; with a file changed since, the file
+/// the KDM state's threads stay, for a `.kphoto` and for a PSD; with a file changed since, the file
 /// wins, its comments with it.
 #[test]
-fn a_commenters_thread_in_the_stored_replica_stays_while_the_file_is_unchanged() {
+fn a_commenters_thread_in_the_stored_kdm_state_stays_while_the_file_is_unchanged() {
     for name in ["Review.kphoto", "Review.psd"] {
         let mut doc = PhotoDocument::create(name, 200, 120).unwrap();
         run(&mut doc, "comment.add", json!({ "anchor": { "point": [20, 20] }, "body": "In the file", "created": "2026-12-17T09:00:00Z" }));
@@ -401,11 +401,11 @@ fn a_commenters_thread_in_the_stored_replica_stays_while_the_file_is_unchanged()
         let (snapshot, blobs) = (commenter.snapshot().unwrap(), commenter.blobs().unwrap());
         let firsts = |doc: &mut PhotoDocument| threads(doc).iter().map(|thread| bodies(thread)[0].clone()).collect::<Vec<_>>();
 
-        let mut kept = PhotoDocument::open_with_replica_keeping(name, &file, &snapshot, &blobs, true).unwrap();
+        let mut kept = PhotoDocument::open_with_kdm_state_keeping(name, &file, &snapshot, &blobs, true).unwrap();
         assert_eq!(firsts(&mut kept), ["In the file", "Can it wait?"], "{name}");
         assert!(threads(&mut kept).iter().any(|thread| thread["id"] == theirs["thread"]), "{name}");
 
-        let mut file_wins = PhotoDocument::open_with_replica_keeping(name, &file, &snapshot, &blobs, false).unwrap();
+        let mut file_wins = PhotoDocument::open_with_kdm_state_keeping(name, &file, &snapshot, &blobs, false).unwrap();
         assert_eq!(firsts(&mut file_wins), ["In the file"], "{name}");
     }
 }

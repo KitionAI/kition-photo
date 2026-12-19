@@ -220,12 +220,12 @@ fn raw_develop_psd_filters_survive_re_editing_native_save_and_undo() {
         edited.undo();
         assert_eq!(smart(&edited.active().unwrap().doc).1.editable_filters[1].params["exposure"], imported.editable_filters[1].params["exposure"]);
         edited.redo();
-        // Redo comes from the document's KDM replica, whose JSON writes whole-number doubles as
+        // Redo comes from the document's KDM state, whose JSON writes whole-number doubles as
         // integers (canonical KDM JSON): compare filter params in that form.
         assert_eq!(canonical_filters(&edited.active().unwrap().doc), canonical_filters(&changed));
         let native = kition_photo_engine::kition_photo_bridge::save_document(&changed).unwrap();
         let native_back = kition_photo_engine::kition_photo_bridge::open_document(&native).unwrap();
-        // The file holds the replica's content, which writes whole-number doubles as integers.
+        // The file holds the KDM state's content, which writes whole-number doubles as integers.
         assert_eq!(smart(&canonical_filters(&native_back)).1.editable_filters, smart(&canonical_filters(&changed)).1.editable_filters);
         let out = kition_photo_io::export(&native_back, "psd", &kition_photo_engine::kition_photo_bridge::export_options()).unwrap();
         assert!(out.warnings.is_empty(), "{:?}", out.warnings);

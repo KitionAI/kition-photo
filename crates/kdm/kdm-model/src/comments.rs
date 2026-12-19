@@ -2,7 +2,7 @@
 //! (`kition_kit::kdm::comment`, KitModel M23): beside the content, nothing in it points at them,
 //! so a person who may only comment changes only them. A thread object has the id the engine gave
 //! the thread ([`kition_photo_doc::CommentThread::id`]), and each comment the id of its comment,
-//! so every replica names them alike. Photo adds two optional fields to a thread: the `color` and
+//! so every KDM state names them alike. Photo adds two optional fields to a thread: the `color` and
 //! `popup` a PSD note shows it with.
 //!
 //! The anchor is KitCommon's (CM-C3): `{ ids, point: { x, y }, quote?, label? }`, `ids` the image's
@@ -12,7 +12,7 @@
 use std::collections::{HashMap, HashSet};
 
 use kition_kit::kdm::comment::{self, COMMENT_THREAD_TYPE, COMMENT_TYPE};
-use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
 use kition_photo_doc::comments::{DEFAULT_THREAD_COLOR, IMAGE_OBJECT, sort_threads};
 use kition_photo_doc::{Color, Comment, CommentThread, ThreadAnchor};
 use serde_json::{Map, Value, json};
@@ -22,7 +22,7 @@ use crate::lists::{set_if, splice_text};
 
 type KdmResult<T> = Result<T, KdmError>;
 
-/// A thread's anchor as the replica keeps it.
+/// A thread's anchor as the KDM state keeps it.
 pub fn anchor_json(anchor: &ThreadAnchor) -> Value {
     let mut out = json!({ "ids": anchor.ids, "point": { "x": anchor.point[0], "y": anchor.point[1] } });
     if let Some(fields) = out.as_object_mut() {
@@ -180,18 +180,18 @@ pub(crate) fn write_changes(tx: &mut Tx<'_>, before: &[CommentThread], after: &[
     Ok(wrote)
 }
 
-/// The document's threads as the replica holds them, in its order.
-pub(crate) fn read(replica: &Replica) -> KdmResult<Vec<CommentThread>> {
-    let mut threads: Vec<CommentThread> = comment::threads(replica)?
+/// The document's threads as the KDM state holds them, in its order.
+pub(crate) fn read(kdm_state: &KdmState) -> KdmResult<Vec<CommentThread>> {
+    let mut threads: Vec<CommentThread> = comment::threads(kdm_state)?
         .into_iter()
         .map(|thread| {
             let id = thread.id.clone();
-            let color = replica
+            let color = kdm_state
                 .get(&id, "color")
                 .ok()
                 .filter(|value| !value.is_null())
                 .and_then(|value| kition_photo_doc::stored::from_value::<Color>(value).ok());
-            let popup = replica.get(&id, "popup").ok().and_then(|value| kition_photo_doc::stored::named::ltrb_frame::deserialize(value).ok());
+            let popup = kdm_state.get(&id, "popup").ok().and_then(|value| kition_photo_doc::stored::named::ltrb_frame::deserialize(value).ok());
             CommentThread {
                 id: id.as_str().to_owned(),
                 anchor: anchor_of(&thread.anchor),
@@ -216,9 +216,9 @@ pub(crate) fn read(replica: &Replica) -> KdmResult<Vec<CommentThread>> {
     Ok(threads)
 }
 
-/// Whether `id` is a thread or a comment: one the replica holds, or one `known` held.
-pub(crate) fn is_comment_object(replica: &Replica, known: &[CommentThread], id: &ObjectId) -> bool {
-    match replica.object_type(id) {
+/// Whether `id` is a thread or a comment: one the KDM state holds, or one `known` held.
+pub(crate) fn is_comment_object(kdm_state: &KdmState, known: &[CommentThread], id: &ObjectId) -> bool {
+    match kdm_state.object_type(id) {
         Ok(ty) => comment::is_comment_type(&ty),
         Err(_) => known.iter().any(|thread| thread.id == id.as_str() || thread.comments.iter().any(|comment| comment.id == id.as_str())),
     }

@@ -1,6 +1,6 @@
 [package]
 name = "kdm-model"
-description = "Bridges the Photo engine's Document to a kit.photo KDM replica (kition-sdk session)."
+description = "Bridges the Photo engine's Document to a kit.photo KDM state (kition-sdk session)."
 version.workspace = true
 edition.workspace = true
 license = "Apache-2.0"

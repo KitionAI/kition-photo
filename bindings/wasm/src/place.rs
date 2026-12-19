@@ -3,7 +3,7 @@
 //!
 //! **Addresses.** A command that reads the active layer ([`crate::acts::ACTIVE`]) names its layer
 //! by id (`layer: 12`, or `on`), by its place in the image's top-level stack counted from the top
-//! as inspect and the Layers panel list it (`layer: "#3"`; the replica's `layers` tree lists the
+//! as inspect and the Layers panel list it (`layer: "#3"`; the KDM state's `layers` tree lists the
 //! stack bottom first, so the commands declare `index_reversed` and [`PhotoDocument::under_call`]
 //! answers the window in that stored order), or by a point
 //! (`at: [x, y]`: the topmost visible layer, not fully locked, with a pixel there, as the Move
@@ -37,7 +37,7 @@ use serde_json::{Value, json};
 use crate::PhotoDocument;
 use crate::context::{disabled, invalid, layer_of};
 
-/// The image's object in the replica: the `layers` tree's owner, and the holder of `width` and
+/// The image's object in the KDM state: the `layers` tree's owner, and the holder of `width` and
 /// `height`.
 pub const IMAGE: &str = "image";
 

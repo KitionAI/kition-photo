@@ -25,7 +25,7 @@ fn document() -> Document {
 
 /// Every layer's tool id, by its layer id.
 fn named(session: &PhotoSession) -> Vec<(u64, String)> {
-    let tools = ToolIds::of_replica(session.replica());
+    let tools = ToolIds::of_kdm_state(session.kdm_state());
     let ids = session.model().ids();
     let mut out: Vec<(u64, String)> = session
         .document()
@@ -55,7 +55,7 @@ fn the_schema_declares_the_layer_number_as_the_tool_id_and_what_layers_hold() {
 }
 
 #[test]
-fn layers_are_named_by_the_ids_the_kit_lists_and_keep_them_after_a_reorder_and_a_new_replica() {
+fn layers_are_named_by_the_ids_the_kit_lists_and_keep_them_after_a_reorder_and_a_new_kdm_state() {
     let doc = document();
     let mut session = PhotoSession::create(&doc).unwrap();
     let want = vec![(4, "layer:4".to_owned()), (9, "layer:9".to_owned()), (12, "layer:12".to_owned())];
@@ -66,7 +66,7 @@ fn layers_are_named_by_the_ids_the_kit_lists_and_keep_them_after_a_reorder_and_a
     session.record(&Origin::person("person:test"), &after).unwrap();
     assert_eq!(named(&session), want);
     let reopened = PhotoSession::open_snapshot(&session.snapshot().unwrap(), session.blobs().clone()).unwrap();
-    assert_eq!(named(&reopened), want, "a new replica names every layer as before");
+    assert_eq!(named(&reopened), want, "a new KDM state names every layer as before");
 }
 
 /// A comment thread and a comment are named as the comment commands name them, `thread:<id>` and
@@ -87,7 +87,7 @@ fn threads_and_comments_are_named_as_the_comment_commands_name_them() {
     let thread = fresh_object_id().unwrap();
     doc.comments.push(CommentThread::new(thread.clone(), ThreadAnchor::on_image([1.0, 2.0]), first));
     let session = PhotoSession::create(&doc).unwrap();
-    let tools = ToolIds::of_replica(session.replica());
+    let tools = ToolIds::of_kdm_state(session.kdm_state());
     let named = |id: &str| tools.tool_id(&kdm_model::kition_kit::kdm::ObjectId::from_string(id.to_owned())).map(str::to_owned);
     assert_eq!(named(&thread), Some(format!("thread:{thread}")));
     assert_eq!(named(&comment), Some(format!("comment:{comment}")));

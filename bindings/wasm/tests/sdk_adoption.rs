@@ -10,7 +10,7 @@ fn reread_keeps_active_selection_and_agent_history() {
     live.mark_saved();
     let mut fresh = PhotoDocument::open("reread.kphoto", &live.save(None).unwrap()).unwrap();
     fresh.execute("comment.add", json!({"body":"outside","anchor":{"point":[1,2]}})).unwrap();
-    fresh.carry_replica_objects(&live).unwrap();
+    fresh.carry_kdm_state_objects(&live).unwrap();
     fresh.restore_editor_state(&live.editor_state()).unwrap();
     assert!(live.reconcile_reread(&fresh).unwrap());
     assert_eq!(live.inspect().unwrap()["activeLayer"], layer);
@@ -27,7 +27,7 @@ fn reread_deleted_active_keeps_the_missing_target_identity() {
     let layer = live.execute("layer.new.layer", json!({"name":"Target"})).unwrap()["layer"].clone();
     let mut fresh = PhotoDocument::open("deleted.kphoto", &live.save(None).unwrap()).unwrap();
     fresh.execute("layer.delete", json!({"layer":layer})).unwrap();
-    fresh.carry_replica_objects(&live).unwrap();
+    fresh.carry_kdm_state_objects(&live).unwrap();
     fresh.restore_editor_state(&live.editor_state()).unwrap();
     live.reconcile_reread(&fresh).unwrap();
     assert_eq!(live.editor_state()["active"], layer);

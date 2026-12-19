@@ -190,7 +190,7 @@ pub(crate) fn compound<R>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sess
     // Earlier changes not written yet belong to the step before this one.
     let pending = st.sync_kdm(&origin);
     st.history.add_current_external(pending);
-    // The commands' edits are one undo group on the replica, as they are one history step.
+    // The commands' edits are one undo group on the KDM state, as they are one history step.
     st.begin_kdm_step(true);
     let (before, history, prior, steps) = (st.doc.clone(), st.history.clone(), st.layer_target(), st.kdm_steps);
     s.kdm_hold += 1;
@@ -217,7 +217,7 @@ pub(crate) fn compound<R>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sess
         Err(e) => {
             let taken = u32::try_from(st.kdm_steps.saturating_sub(steps)).unwrap_or(u32::MAX);
             st.doc = if taken > 0 {
-                // Take the commands' writes back on the replica; nothing of them is left to redo.
+                // Take the commands' writes back on the KDM state; nothing of them is left to redo.
                 st.history.clear_redo();
                 st.kdm_step(before, taken, true)
             } else {

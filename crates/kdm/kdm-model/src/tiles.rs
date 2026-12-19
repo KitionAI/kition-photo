@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
 use kition_kit::kdm::asset::AssetRef;
-use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
 use kition_kit::session::{BlobSink, BlobSource};
 
 use crate::asset::TILE_MIME;
@@ -134,11 +134,11 @@ pub(crate) fn write_diff(tx: &mut Tx<'_>, owner: &ObjectId, before: &Surface, af
     Ok(wrote)
 }
 
-/// Rebuilds a surface from `owner`'s `tiles` map (a committed replica).
+/// Rebuilds a surface from `owner`'s `tiles` map (a committed KDM state).
 /// Tiles with the same blob decode once and share one `Arc<Tile>`, as they did when written (a
 /// solid fill's tiles), so a reload does not multiply their memory.
 pub(crate) fn read_all(
-    replica: &Replica,
+    kdm_state: &KdmState,
     owner: &ObjectId,
     format: PixelFormat,
     default_pixel: &[f32],
@@ -147,7 +147,7 @@ pub(crate) fn read_all(
     let mut surface = Surface::with_default(format, default_pixel);
     let mut decoded: HashMap<String, Arc<Tile>> = HashMap::new();
     let mut placed = Vec::new();
-    for (key, value) in replica.map_entries(owner, "tiles")? {
+    for (key, value) in kdm_state.map_entries(owner, "tiles")? {
         let coord = parse_key(&key)?;
         let reference: AssetRef = serde_json::from_value(value).map_err(|_| KdmError::Engine(format!("tile `{key}` is not an asset reference")))?;
         let hash = reference.hash().ok_or_else(|| KdmError::Engine(format!("tile `{key}` is not an asset reference")))?;

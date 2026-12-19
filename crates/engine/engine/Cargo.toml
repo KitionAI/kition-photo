@@ -37,7 +37,7 @@ kition-photo-format = { workspace = true }
 kition-photo-plugins = { workspace = true }
 blake3 = { version = "1.8", default-features = false, features = ["pure"] }
 kition-photo-codecs = { workspace = true }
-# The document's KDM replica: commands are diff-bridged into it, undo runs on it.
+# The document's KDM state: commands are diff-bridged into it, undo runs on it.
 kdm-model = { path = "../../kdm/kdm-model" }
 flate2 = { workspace = true }
 

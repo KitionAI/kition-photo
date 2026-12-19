@@ -1,7 +1,7 @@
-//! Each person's own view of a document, which the replica does not hold: whether a group is
+//! Each person's own view of a document, which the KDM state does not hold: whether a group is
 //! expanded in the Layers panel, the timeline's playhead, and
 //! which layer comp was applied last (with the Last Document State it saved). A read of the
-//! replica keeps the view's own; a fresh read starts them as a new document would.
+//! KDM state keeps the view's own; a fresh read starts them as a new document would.
 
 use std::collections::HashMap;
 
@@ -34,7 +34,7 @@ fn set_groups(layers: &mut [Layer], expanded: &dyn Fn(LayerId) -> Option<bool>, 
     }
 }
 
-/// Puts `previous`'s view state on `document`, read again from the replica.
+/// Puts `previous`'s view state on `document`, read again from the KDM state.
 pub(crate) fn carry(previous: &Document, document: &mut Document) {
     let mut expanded = HashMap::new();
     groups(&previous.layers, &mut expanded, 0);
@@ -46,7 +46,7 @@ pub(crate) fn carry(previous: &Document, document: &mut Document) {
     document.last_document_state.clone_from(&previous.last_document_state);
 }
 
-/// `document` with no view state of its own (nor its file title): what two views of one replica
+/// `document` with no view state of its own (nor its file title): what two views of one KDM state
 /// must agree on.
 pub(crate) fn shared(document: &Document) -> Document {
     let mut document = document.clone();

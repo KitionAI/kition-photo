@@ -1,8 +1,8 @@
 //! Kition's collaboration members (engine contract 2): the document as
-//! a KDM replica.
+//! a KDM state.
 //!
-//! The engine keeps its own `Session` (lazy replica creation, blob GC, per-person undo on the
-//! replica), not a `kition_kit::session::KitSession`, so `kition_kit::export_kit_session!` does
+//! The engine keeps its own `Session` (lazy KDM state creation, blob GC, per-person undo on the
+//! KDM state), not a `kition_kit::session::KitSession`, so `kition_kit::export_kit_session!` does
 //! not apply here; these members are added by hand with the exact JS names and shapes
 //! `kition-sdk`'s `session::web` gives (`crates/kition-kit/src/session/web.rs`), so Kition's
 //! host code is the same for every kit. The wasm bindings live in [`crate::web`].
@@ -20,7 +20,7 @@ use kition_kit::kdm::Schema;
 use kition_kit::kdm::asset::{AssetRef, asset_hash_of, asset_ref};
 use kition_kit::kdm::tool_ids::ToolIds;
 use kition_kit::session::KitModel;
-use kition_kit::session::model::{Exchange, ReplicaPort};
+use kition_kit::session::model::{Exchange, KdmStatePort};
 use kition_kit::{KitCommand, KitDocument};
 use kition_photo_engine::kdm_model::PhotoModel;
 use kition_photo_engine::{Damage, MemoryBlobs, Origin, UndoScope, Version};
@@ -29,30 +29,30 @@ use serde_json::{Value, json};
 use crate::PhotoDocument;
 
 impl PhotoDocument {
-    /// Opens a file with the replica a host stored for it (its history; the Kit UI protocol's
-    /// `replica` capability): the document is the replica's, so it keeps its KDM identity across
-    /// saves. A format that cannot carry a replica (PSD) opens on the stored replica with what the
+    /// Opens a file with the KDM state a host stored for it (its history; the Kit UI protocol's
+    /// `kdm_state` capability): the document is the KDM state's, so it keeps its KDM identity across
+    /// saves. A format that cannot carry a KDM state (PSD) opens on the stored KDM state with what the
     /// file holds written over it as one `import` change, nothing when the file is the one the
-    /// replica was saved with (the host hands the replica over whatever the file's stamp, UI-R1).
+    /// KDM state was saved with (the host hands the KDM state over whatever the file's stamp, UI-R1).
     /// A `.kphoto` holds the document's content
     /// (its content snapshot, no history): when it is the same document, the file is taken into
-    /// the stored replica (`kition_kit::session::take_file`: nothing, the changes it holds beyond
-    /// the replica, or its state by object id when it was saved elsewhere). A replica that does
+    /// the stored KDM state (`kition_kit::session::take_file`: nothing, the changes it holds beyond
+    /// the KDM state, or its state by object id when it was saved elsewhere). A KDM state that does
     /// not open (damaged, another schema) is ignored and the file opens as [`KitDocument::open`]
-    /// opens it. The file wins in the comments too: [`Self::open_with_replica_keeping`] keeps the
+    /// opens it. The file wins in the comments too: [`Self::open_with_kdm_state_keeping`] keeps the
     /// stored ones when the file is unchanged since.
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, false)
     }
 
-    /// [`Self::open_with_replica`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
-    /// argument of `openWithReplica`): the file is as it was when the replica was stored, so the
-    /// replica's comment threads and comments are the document's and stay. A commenter's live
+    /// [`Self::open_with_kdm_state`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
+    /// argument of `openWithKdmState`): the file is as it was when the KDM state was stored, so the
+    /// KDM state's comment threads and comments are the document's and stay. A commenter's live
     /// there alone, since a read-only document's file is never written (Kit UI protocol UI-R7). A
     /// `.kphoto` is taken in with `kition_kit::session::take_file_keeping_comments`; a PSD is not
-    /// read again (the stored replica holds what it holds, plus the comments). A file changed
+    /// read again (the stored KDM state holds what it holds, plus the comments). A file changed
     /// since wins whole, its comments with it.
-    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
+    pub fn open_with_kdm_state_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         let restored = decode_assets(blobs).and_then(|handed| {
             let mut session = crate::new_session();
             // The new document is the active one, as after `open`, and is saved to `name`.
@@ -65,7 +65,7 @@ impl PhotoDocument {
                 }
                 None => {
                     // A PSD brings its own pixels: the bytes of the tiles it decodes to, so the
-                    // stored replica shows what the file holds before the host's store answers.
+                    // stored KDM state shows what the file holds before the host's store answers.
                     let mut assets = file_assets(name, bytes);
                     assets.0.extend(handed.0);
                     session.open_snapshot(snapshot, assets, name).map_err(|error| error.to_string())?;
@@ -78,14 +78,14 @@ impl PhotoDocument {
         });
         let Ok((session, carried)) = restored else { return Self::open(name, bytes) };
         let mut opened = Self::saved_as(session, name);
-        // A PSD carries no replica: the host hands back the stored one whatever the file's stamp
-        // (UI-R1), and the file is the document. The file the replica was saved with saves to the
+        // A PSD carries no KDM state: the host hands back the stored one whatever the file's stamp
+        // (UI-R1), and the file is the document. The file the KDM state was saved with saves to the
         // same bytes, and changes nothing; any other is taken in as one `import` change (reading
         // a PSD back is not exact for every layer, so its content is compared as the saved bytes).
-        // A file unchanged since the replica was stored is the replica's, whose comments stay.
+        // A file unchanged since the KDM state was stored is the KDM state's, whose comments stay.
         if !carried && !file_unchanged && opened.save(Some(name)).ok().as_deref() != Some(bytes) {
             let file = Self::open(name, bytes)?;
-            // The comment threads the file still holds as the stored replica has them keep what
+            // The comment threads the file still holds as the stored KDM state has them keep what
             // their notes cannot hold (their layers, area, quote, label and replies).
             let mut fresh = (*file.state()?.doc).clone();
             if let Ok(stored) = opened.state() {
@@ -106,13 +106,13 @@ impl PhotoDocument {
         Ok(opened)
     }
 
-    /// Whether the document has made its replica yet: it makes one lazily, on the first shared
+    /// Whether the document has made its KDM state yet: it makes one lazily, on the first shared
     /// edit or when asked for it ([`PhotoDocument::version`] and the rest).
-    pub fn has_replica(&self) -> bool {
+    pub fn has_kdm_state(&self) -> bool {
         self.state().is_ok_and(|state| state.kdm().is_some())
     }
 
-    /// The active document's replica version (empty before it has made one).
+    /// The active document's KDM state version (empty before it has made one).
     pub fn version(&mut self) -> Result<Vec<u8>, String> {
         Ok(self.session.version().map_err(|error| error.to_string())?.encode())
     }
@@ -140,13 +140,13 @@ impl PhotoDocument {
         self.session.import_changes(bytes).map_err(|error| error.to_string())
     }
 
-    /// The active document's replica as a snapshot, for a peer to open as a new replica of the
+    /// The active document's KDM state as a snapshot, for a peer to open as a new KDM state of the
     /// same document ([`PhotoDocument::open`\]'ing the saved bytes does the same for a `.kphoto`).
     pub fn snapshot(&mut self) -> Result<Vec<u8>, String> {
         self.session.snapshot().map_err(|error| error.to_string())
     }
 
-    /// Undoes the active document's last local step on its replica. `done` is `false`, not an
+    /// Undoes the active document's last local step on its KDM state. `done` is `false`, not an
     /// error, when there is nothing to undo.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
         let done = self.session.undo();
@@ -176,8 +176,8 @@ impl PhotoDocument {
         self.session.is_enabled("edit.redo")
     }
 
-    /// Runs a command as `origin` (a person, an agent): the replica records it as theirs, and it
-    /// undoes as that replica's own step. Contract 1's [`KitDocument::execute`](kition_kit::KitDocument::execute)
+    /// Runs a command as `origin` (a person, an agent): the KDM state records it as theirs, and it
+    /// undoes as that KDM state's own step. Contract 1's [`KitDocument::execute`](kition_kit::KitDocument::execute)
     /// is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         self.run(command, params, Some(origin))
@@ -191,15 +191,15 @@ impl PhotoDocument {
     /// different tiles of one layer both stay; one tile painted on both sides is refused, naming
     /// the layer and the tile. Add the draft's blobs first ([`PhotoDocument::add_blobs`]). Answers
     /// `{"damage", "summary", "scope"}`: `summary` what the merge and its repair changed
-    /// (`StateDiff`, read only at the objects they wrote, `Replica::diff_since`), `scope` the undo
+    /// (`StateDiff`, read only at the objects they wrote, `KdmState::diff_since`), `scope` the undo
     /// scope of its step (`"person"`, `null` when it changed nothing). A refused merge changes
     /// nothing and fails with the KDM's message.
     pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<Value, String> {
         let since = self.session.version().map_err(|error| error.to_string())?;
         let scope = self.session.merge_changes(bytes, origin).map_err(|error| error.to_string())?;
-        let replica = self.state()?.kdm().ok_or("the document left its replica")?.replica();
-        let summary = replica.diff_since(&since).map_err(|error| error.to_string())?;
-        let damage = if replica.version() == since { Damage::None } else { Damage::Full };
+        let kdm_state = self.state()?.kdm().ok_or("the document left its KDM state")?.kdm_state();
+        let summary = kdm_state.diff_since(&since).map_err(|error| error.to_string())?;
+        let damage = if kdm_state.version() == since { Damage::None } else { Damage::Full };
         Ok(json!({ "damage": damage, "summary": summary.to_json(), "scope": scope.map(UndoScope::as_str) }))
     }
 
@@ -207,12 +207,12 @@ impl PhotoDocument {
     /// repair included as [`PhotoDocument::merge_changes`] runs it (the draft's preview is what
     /// accepting it gives); nothing changes. Refuses what the merge refuses.
     pub fn compare_changes(&self, bytes: &[u8]) -> Result<Value, String> {
-        let kdm = self.state()?.kdm().ok_or("the image has no replica, so no draft of it")?;
+        let kdm = self.state()?.kdm().ok_or("the image has no KDM state, so no draft of it")?;
         Ok(kdm.compare_changes(bytes).map_err(|error| error.to_string())?.to_json())
     }
 
     /// Writes the state a saved version holds (`snapshot`: a KDM snapshot or this document's
-    /// content, as a host's checkpoint keeps it; the Kit UI protocol's `replica/restore`) over the
+    /// content, as a host's checkpoint keeps it; the Kit UI protocol's `kdmState/restore`) over the
     /// image as one undo step of `origin`'s scope, labelled "Restore Version", whose Undo gives back
     /// the exact image before. Nothing changes when the image already holds it. Add the snapshot's
     /// blobs first. Another document's snapshot is refused. Answers the damage.
@@ -223,31 +223,31 @@ impl PhotoDocument {
         Ok(if changed { Damage::Full } else { Damage::None })
     }
 
-    /// What changed since the version `since` (empty bytes: since the replica began), a receipt as
+    /// What changed since the version `since` (empty bytes: since the KDM state began), a receipt as
     /// `export_kit_session!`'s `changesSince` answers it: `{"changes": StateDiff}`, or `{"changes":
-    /// null, "unavailable": "<why>"}` when the replica's log does not hold `since` (or the image has
-    /// no replica yet), never an empty change set in its place.
+    /// null, "unavailable": "<why>"}` when the KDM state's log does not hold `since` (or the image has
+    /// no KDM state yet), never an empty change set in its place.
     pub fn changes_since(&self, since: &[u8]) -> Value {
         let Some(kdm) = self.state().ok().and_then(|state| state.kdm()) else {
-            return json!({ "changes": null, "unavailable": "the image has no replica yet" });
+            return json!({ "changes": null, "unavailable": "the image has no KDM state yet" });
         };
-        let replica = kdm.replica();
+        let kdm_state = kdm.kdm_state();
         let since = if since.is_empty() { Ok(Version::empty()) } else { Version::decode(since) };
-        match since.and_then(|since| replica.changes_since(&since)) {
-            Ok(changes) => json!({ "changes": changes.to_recorded_json(replica.schema()) }),
+        match since.and_then(|since| kdm_state.changes_since(&since)) {
+            Ok(changes) => json!({ "changes": changes.to_recorded_json(kdm_state.schema()) }),
             Err(error) => json!({ "changes": null, "unavailable": error.to_string() }),
         }
     }
 
     /// An agent's reply (JSON text) with every object id it holds as a value or a key named as
     /// the tool interface names it (a layer's number, KitObjectModel OM9); unchanged without a
-    /// replica or when it names no object. Only the objects the reply names are read
+    /// KDM state or when it names no object. Only the objects the reply names are read
     /// (`ToolIds::show_reply`), never the whole image's tool ids: the editor sends every
     /// `ai/inspect`, `document/check` and `ai/run` reply through it.
     pub fn model_reply(&self, value: &str) -> Result<String, String> {
         let value: Value = serde_json::from_str(value).map_err(|error| format!("the reply is not JSON: {error}"))?;
         let Some(kdm) = self.state().ok().and_then(|state| state.kdm()) else { return Ok(value.to_string()) };
-        Ok(ToolIds::show_reply(kdm.replica(), &value).to_string())
+        Ok(ToolIds::show_reply(kdm.kdm_state(), &value).to_string())
     }
 
     /// `model/describe` (KitObjectModel 1.0) as JSON, through the change exchange the headless kit
@@ -265,7 +265,7 @@ impl PhotoDocument {
     }
 
     /// The blobs a change needs: none, an empty bundle. Every tile and binary the image names is
-    /// an asset the host keeps (`kition-asset:<sha256>`), and every replica reads the bytes by hash
+    /// an asset the host keeps (`kition-asset:<sha256>`), and every KDM state reads the bytes by hash
     /// from the host ([`PhotoDocument::add_asset`]).
     pub fn blobs(&mut self) -> Result<Vec<u8>, String> {
         Ok(Vec::new())
@@ -297,7 +297,7 @@ impl PhotoDocument {
     /// The assets the image names whose bytes the engine has and that this call has not listed
     /// before, as asset references (`KitModel` M30, `[{"asset", "mime", "size"}]`) sorted by
     /// reference: the editor keeps each in the host's store
-    /// (`asset.put`, with [`PhotoDocument::asset_bytes`]) so other replicas and later sessions read
+    /// (`asset.put`, with [`PhotoDocument::asset_bytes`]) so other KDM states and later sessions read
     /// them from there. One the editor could not keep goes back on the list
     /// ([`PhotoDocument::assets_not_kept`]).
     pub fn new_assets(&self) -> Value {
@@ -349,9 +349,9 @@ impl PhotoDocument {
     }
 
     /// Each layer's KDM object id by its local id (as `inspect()` lists layers), as JSON
-    /// `{ "<layer>": "<objectId>" }`: the same object id on every replica of the document, so a
+    /// `{ "<layer>": "<objectId>" }`: the same object id on every KDM state of the document, so a
     /// lease on a layer (`layer:<objectId>`, Kit UI protocol section 7b) means the same layer to
-    /// everyone. Empty before the document has made a replica.
+    /// everyone. Empty before the document has made a KDM state.
     pub fn layer_object_ids(&self) -> Value {
         let mut out = serde_json::Map::new();
         let Ok(state) = self.state() else { return Value::Object(out) };
@@ -366,26 +366,26 @@ impl PhotoDocument {
     }
 
     /// Object identity and ownership for leases, presence and history outlines. Tool IDs
-    /// address the local command API. Only replica IDs cross the host connection.
+    /// address the local command API. Only KDM state IDs cross the host connection.
     pub fn collaboration_scene(&mut self) -> Result<Value, String> {
         self.session.version().map_err(|err| err.to_string())?;
         let state = self.state()?;
-        let kdm = state.kdm().ok_or("missing replica")?;
-        let replica = kdm.replica();
-        let root = replica.root_id().ok_or("missing image")?;
+        let kdm = state.kdm().ok_or("missing KDM state")?;
+        let kdm_state = kdm.kdm_state();
+        let root = kdm_state.root_id().ok_or("missing image")?;
         let mut layers = Vec::new();
         let mut parents = Vec::new();
         for (_, depth, layer) in state.doc.walk() {
-            let id = kdm.model().ids().object(layer.id).ok_or("layer has no replica object")?;
+            let id = kdm.model().ids().object(layer.id).ok_or("layer has no KDM state object")?;
             parents.truncate(depth);
             let parent = parents.last().unwrap_or(&root);
             layers.push(json!({
                 "local": layer.id.0, "id": id.as_str(), "parent": parent.as_str(),
                 "group": layer.children().is_some(),
-                "mask": replica.get(id, "mask").map_err(|e| e.to_string())?,
-                "text": replica.get(id, "text").map_err(|e| e.to_string())?,
-                "styles": replica.list(id, "styles").map_err(|e| e.to_string())?.iter().map(ToString::to_string).collect::<Vec<_>>(),
-                "frames": replica.list(id, "frames").map_err(|e| e.to_string())?.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "mask": kdm_state.get(id, "mask").map_err(|e| e.to_string())?,
+                "text": kdm_state.get(id, "text").map_err(|e| e.to_string())?,
+                "styles": kdm_state.list(id, "styles").map_err(|e| e.to_string())?.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "frames": kdm_state.list(id, "frames").map_err(|e| e.to_string())?.iter().map(ToString::to_string).collect::<Vec<_>>(),
                 "link": layer.link_group,
             }));
             parents.push(id.clone());
@@ -393,11 +393,11 @@ impl PhotoDocument {
         let mut lists = serde_json::Map::new();
         for field in ["channels", "comps", "paths", "patterns"] {
             let mut entries = Vec::new();
-            for id in replica.list(&root, field).map_err(|e| e.to_string())? {
+            for id in kdm_state.list(&root, field).map_err(|e| e.to_string())? {
                 entries.push(json!({
-                    "id":id.as_str(), "surface":replica.get(&id, "surface").ok(),
-                    "key":replica.get(&id, "key").ok(), "number":replica.get(&id, "number").ok(),
-                    "name":replica.get(&id, "name").ok(), "position":replica.get(&id, "position").ok()
+                    "id":id.as_str(), "surface":kdm_state.get(&id, "surface").ok(),
+                    "key":kdm_state.get(&id, "key").ok(), "number":kdm_state.get(&id, "number").ok(),
+                    "name":kdm_state.get(&id, "name").ok(), "position":kdm_state.get(&id, "position").ok()
                 }));
             }
             lists.insert(field.into(), Value::Array(entries));
@@ -408,26 +408,26 @@ impl PhotoDocument {
         }))
     }
 
-    /// The active document's KDM identity, `None` before it has made a replica (it makes one
+    /// The active document's KDM identity, `None` before it has made a KDM state (it makes one
     /// lazily, on the first shared edit or when asked for one of its other collaboration
     /// members; this one never forces that).
     pub fn doc_id(&self) -> Option<String> {
         self.session.doc_id()
     }
 
-    /// How many times the document left its replica because it refused a write or an undo (a
+    /// How many times the document left its KDM state because it refused a write or an undo (a
     /// document it cannot hold, or a bug). The document keeps working, undoing from its own
-    /// history; the next shared edit makes a fresh replica, which collaborators must resync
+    /// history; the next shared edit makes a fresh KDM state, which collaborators must resync
     /// (its full [`PhotoDocument::snapshot`]). Hosts watch this.
     pub fn kdm_resets(&self) -> u32 {
         self.state().map_or(0, |state| u32::try_from(state.kdm_resets()).unwrap_or(u32::MAX))
     }
 }
 
-/// The document's replica for a headless kit (`kition_headless::Headless::with_replica_port`):
-/// the object model over its change exchange, the replica methods with the blobs their changes
+/// The document's KDM state for a headless kit (`kition_headless::Headless::with_kdm_state_port`):
+/// the object model over its change exchange, the KDM state methods with the blobs their changes
 /// reference, and commands as the caller runs them (KHP A11).
-impl ReplicaPort for PhotoDocument {
+impl KdmStatePort for PhotoDocument {
     fn model_schema(&self) -> Arc<Schema> {
         <PhotoModel as KitModel>::schema()
     }
@@ -442,7 +442,7 @@ impl ReplicaPort for PhotoDocument {
 
     /// The headless kit has no asset service of its host yet: its host hands it the bytes of the
     /// assets a change names here, as a bundle (`(hash, length, bytes) * N`), and takes the bytes
-    /// of the ones it made from [`ReplicaPort::model_blobs_since`]. The changes themselves carry
+    /// of the ones it made from [`KdmStatePort::model_blobs_since`]. The changes themselves carry
     /// references only, as everywhere.
     fn model_add_blobs(&mut self, blobs: &[u8]) -> Result<(), String> {
         let blobs = decode_assets(blobs)?;
@@ -463,9 +463,9 @@ impl ReplicaPort for PhotoDocument {
         self.commands()
     }
 
-    /// A sync room's document from its snapshot and blobs: strictly, so a replica that does not
+    /// A sync room's document from its snapshot and blobs: strictly, so a KDM state that does not
     /// open is an error, never an empty image (a server checks changes against what this opens).
-    fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+    fn model_open_kdm_state(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         let blobs = decode_assets(blobs)?;
         let mut session = crate::new_session();
         session.open_snapshot(snapshot, blobs, name).map_err(|error| error.to_string())?;
@@ -476,7 +476,7 @@ impl ReplicaPort for PhotoDocument {
     }
 }
 
-/// Encodes asset bytes for the headless kit's host ([`ReplicaPort::model_blobs_since`]):
+/// Encodes asset bytes for the headless kit's host ([`KdmStatePort::model_blobs_since`]):
 /// `(64-byte ASCII-hex hash, u64 LE length, bytes) * N`.
 fn encode_assets(blobs: &MemoryBlobs) -> Vec<u8> {
     let mut out = Vec::new();
@@ -513,7 +513,7 @@ fn decode_assets(bytes: &[u8]) -> Result<MemoryBlobs, String> {
 }
 
 /// The bytes of the assets a file decodes to (a PSD's tiles and kept parts): what it brings of
-/// its own when it opens on a stored replica. Empty when it does not open.
+/// its own when it opens on a stored KDM state. Empty when it does not open.
 fn file_assets(name: &str, bytes: &[u8]) -> MemoryBlobs {
     let Ok(mut file) = PhotoDocument::open(name, bytes) else { return MemoryBlobs::default() };
     if file.version().is_err() {
@@ -540,12 +540,12 @@ mod tests {
     }
 
     #[test]
-    fn version_and_snapshot_force_a_replica_lazily() {
+    fn version_and_snapshot_force_a_kdm_state_lazily() {
         let mut doc = PhotoDocument::open("fixture.psd", &fixture()).unwrap();
-        assert!(!doc.has_replica(), "opening a PSD makes no replica");
+        assert!(!doc.has_kdm_state(), "opening a PSD makes no KDM state");
         let version = doc.version().unwrap();
-        assert!(doc.has_replica());
-        assert_eq!(doc.version().unwrap(), version, "asking twice makes no further replica");
+        assert!(doc.has_kdm_state());
+        assert_eq!(doc.version().unwrap(), version, "asking twice makes no further KDM state");
         let snap = doc.snapshot().unwrap();
         assert!(!snap.is_empty());
     }
@@ -578,17 +578,17 @@ mod tests {
         assert!(doc.can_undo());
     }
 
-    /// Every replica of a document names each layer by the same object id, whatever local id its
+    /// Every KDM state of a document names each layer by the same object id, whatever local id its
     /// own view gave the layer: what a layer lease's scope is built from.
     #[test]
-    fn layer_object_ids_are_the_same_on_every_replica() {
+    fn layer_object_ids_are_the_same_on_every_kdm_state() {
         let mut a = PhotoDocument::open("fixture.psd", &fixture()).unwrap();
-        assert_eq!(a.layer_object_ids(), json!({}), "no replica, no object ids");
+        assert_eq!(a.layer_object_ids(), json!({}), "no KDM state, no object ids");
         a.version().unwrap();
         let ids_a = a.layer_object_ids();
         let ids_a = ids_a.as_object().unwrap();
         assert_eq!(ids_a.len(), 2, "the Background and Ink: {ids_a:?}");
-        let mut b = PhotoDocument::open_with_replica("fixture.psd", &fixture(), &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
+        let mut b = PhotoDocument::open_with_kdm_state("fixture.psd", &fixture(), &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
         let ids_b = b.layer_object_ids();
         let objects = |ids: &serde_json::Map<String, Value>| {
             let mut found: Vec<String> = ids.values().map(|value| value.as_str().unwrap().to_owned()).collect();
@@ -635,21 +635,21 @@ mod tests {
         assert!(a.add_blobs(&encode_assets(&handed)).is_err(), "bytes that do not hash to their name");
         let kept = a.session.blobs().unwrap().clone();
         assert!(a.add_blobs(&encode_assets(&kept)).is_ok(), "asset bytes handed over");
-        assert!(!PhotoDocument::open_with_replica("fixture.psd", &fixture(), &a.snapshot().unwrap(), &[1]).unwrap().has_replica());
+        assert!(!PhotoDocument::open_with_kdm_state("fixture.psd", &fixture(), &a.snapshot().unwrap(), &[1]).unwrap().has_kdm_state());
     }
 
-    /// A PSD saved with its replica reopens as that replica: same version, same state, the same
+    /// A PSD saved with its KDM state reopens as that KDM state: same version, same state, the same
     /// pixels, not dirty, and it takes new edits (which undo) at once.
     #[test]
-    fn a_psd_reopens_with_its_stored_replica() {
+    fn a_psd_reopens_with_its_stored_kdm_state() {
         let mut a = PhotoDocument::open("art.psd", &fixture()).unwrap();
         stroke(&mut a);
         let bytes = a.save(None).unwrap();
         let (snapshot, blobs) = (a.snapshot().unwrap(), a.blobs().unwrap());
         let version = a.version().unwrap();
 
-        let mut b = PhotoDocument::open_with_replica("art.psd", &bytes, &snapshot, &blobs).unwrap();
-        assert!(b.has_replica());
+        let mut b = PhotoDocument::open_with_kdm_state("art.psd", &bytes, &snapshot, &blobs).unwrap();
+        assert!(b.has_kdm_state());
         assert_eq!(b.version().unwrap(), version);
         assert_eq!(b.session.state_hash().unwrap(), a.session.state_hash().unwrap());
         assert_eq!(b.render(0.0, 0.0, 1.0, 48, 32).unwrap(), a.render(0.0, 0.0, 1.0, 48, 32).unwrap());
@@ -662,23 +662,23 @@ mod tests {
         assert_eq!(b.save(None).unwrap()[..4], *b"8BPS", "it still saves as PSD");
     }
 
-    /// A damaged replica, or a blob bundle that is not empty (changes carry none), never stop the
-    /// file from opening: it opens plainly, never as a blank image. A stored replica without bytes
+    /// A damaged KDM state, or a blob bundle that is not empty (changes carry none), never stop the
+    /// file from opening: it opens plainly, never as a blank image. A stored KDM state without bytes
     /// opens with the pixels the file brings.
     #[test]
-    fn a_damaged_stored_replica_opens_the_file_plainly() {
+    fn a_damaged_stored_kdm_state_opens_the_file_plainly() {
         let bytes = fixture();
         let mut a = PhotoDocument::open("art.psd", &bytes).unwrap();
         let snapshot = a.snapshot().unwrap();
         for (snapshot, blobs) in [(&b"not a snapshot"[..], &[][..]), (&snapshot[..], &[1u8, 2, 3][..])] {
-            let doc = PhotoDocument::open_with_replica("art.psd", &bytes, snapshot, blobs).unwrap();
+            let doc = PhotoDocument::open_with_kdm_state("art.psd", &bytes, snapshot, blobs).unwrap();
             assert_eq!((doc.width(), doc.height()), (48, 32));
-            assert!(!doc.has_replica(), "the file opened plainly");
+            assert!(!doc.has_kdm_state(), "the file opened plainly");
         }
-        let doc = PhotoDocument::open_with_replica("art.psd", &bytes, &snapshot, &[]).unwrap();
+        let doc = PhotoDocument::open_with_kdm_state("art.psd", &bytes, &snapshot, &[]).unwrap();
         assert!(doc.wanted_assets().is_empty(), "the file brought every tile");
         assert_eq!(doc.render(0.0, 0.0, 1.0, 48, 32).unwrap(), a.render(0.0, 0.0, 1.0, 48, 32).unwrap(), "never a blank image");
-        assert!(PhotoDocument::open_with_replica("art.psd", b"not a psd", b"not a snapshot", &[]).is_err());
+        assert!(PhotoDocument::open_with_kdm_state("art.psd", b"not a psd", b"not a snapshot", &[]).is_err());
     }
 
     /// What the host's asset store does between two documents: `to` is handed, from `from`, the
@@ -692,7 +692,7 @@ mod tests {
         }
     }
 
-    /// B opens A's `.kphoto` with the replica A's host stored for it (`openWithReplica`), so both
+    /// B opens A's `.kphoto` with the KDM state A's host stored for it (`openWithKdmState`), so both
     /// are on one line of changes. A paints some more; `B.importChanges(A.exportChanges(B.version()))`,
     /// with the blobs the change needs transferred through [`PhotoDocument::blobs`] /
     /// [`PhotoDocument::add_blobs`], brings B to A's state.
@@ -702,10 +702,10 @@ mod tests {
         a.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
         stroke(&mut a);
         let bytes = a.save(None).unwrap();
-        assert!(!a.version().unwrap().is_empty(), "painting made a replica");
+        assert!(!a.version().unwrap().is_empty(), "painting made a KDM state");
 
-        let mut b = PhotoDocument::open_with_replica("shared.kphoto", &bytes, &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
-        assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own replica");
+        let mut b = PhotoDocument::open_with_kdm_state("shared.kphoto", &bytes, &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
+        assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own KDM state");
 
         a.execute("paint.stroke", json!({"points": [[30, 5, 1], [40, 25, 1]], "size": 5, "color": {"rgb": "#0000ff"}})).unwrap();
 
@@ -728,7 +728,7 @@ mod tests {
         stroke(&mut a);
         let bytes = a.save(None).unwrap();
 
-        let mut b = PhotoDocument::open_with_replica("shared.kphoto", &bytes, &a.snapshot().unwrap(), &[]).unwrap();
+        let mut b = PhotoDocument::open_with_kdm_state("shared.kphoto", &bytes, &a.snapshot().unwrap(), &[]).unwrap();
         assert_eq!(b.version().unwrap(), a.version().unwrap());
         assert!(b.wanted_assets().is_empty(), "the file brought its tiles");
 
@@ -755,34 +755,34 @@ mod tests {
         let mut a = PhotoDocument::create("shared.kphoto", 48, 32).unwrap();
         a.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
         stroke(&mut a);
-        let mut b = <PhotoDocument as ReplicaPort>::model_open_replica("peer.kphoto", &a.snapshot().unwrap(), &[]).unwrap();
-        assert!(b.has_replica());
+        let mut b = <PhotoDocument as KdmStatePort>::model_open_kdm_state("peer.kphoto", &a.snapshot().unwrap(), &[]).unwrap();
+        assert!(b.has_kdm_state());
         assert!(!b.wanted_assets().is_empty());
         hand_over(&a, &mut b);
         assert_eq!(a.render(0.0, 0.0, 1.0, 48, 32).unwrap(), b.render(0.0, 0.0, 1.0, 48, 32).unwrap());
     }
 
-    /// `docId` is `None` before a replica exists (and asking does not make one), then the
-    /// replica's own identity once there is one, shared by a peer opened from its snapshot.
+    /// `docId` is `None` before a KDM state exists (and asking does not make one), then the
+    /// KDM state's own identity once there is one, shared by a peer opened from its snapshot.
     #[test]
-    fn doc_id_is_none_until_a_replica_exists_then_matches_a_peer() {
+    fn doc_id_is_none_until_a_kdm_state_exists_then_matches_a_peer() {
         let mut a = PhotoDocument::open("fixture.psd", &fixture()).unwrap();
-        assert!(a.doc_id().is_none(), "no replica yet");
-        assert!(!a.has_replica(), "doc_id did not force one");
+        assert!(a.doc_id().is_none(), "no KDM state yet");
+        assert!(!a.has_kdm_state(), "doc_id did not force one");
 
         stroke(&mut a);
         let id = a.doc_id();
         assert!(id.is_some());
         assert_eq!(a.doc_id(), id, "stable across further calls");
 
-        let b = PhotoDocument::open_with_replica("fixture.psd", &fixture(), &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
+        let b = PhotoDocument::open_with_kdm_state("fixture.psd", &fixture(), &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
         assert_eq!(b.doc_id(), id, "a peer of the same KDM document shares its identity");
     }
 
     // The draft and restore members (engine contract K3a): `mergeChanges`, `compareChanges`,
     // `restoreState`, `changesSince`, `modelReply`, `modelDescribe`, `modelBatch`.
 
-    use kition_kit::kdm::{ActorId, ObjectId, Replica};
+    use kition_kit::kdm::{ActorId, KdmState, ObjectId};
 
     fn agent() -> Origin {
         Origin::agent("agent:test")
@@ -820,7 +820,7 @@ mod tests {
     /// makes one), and the version it was made at.
     fn draft_of(doc: &mut PhotoDocument) -> (PhotoDocument, Vec<u8>) {
         let since = doc.version().unwrap();
-        let mut draft = <PhotoDocument as ReplicaPort>::model_open_replica("art.kphoto", &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
+        let mut draft = <PhotoDocument as KdmStatePort>::model_open_kdm_state("art.kphoto", &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
         hand_over(doc, &mut draft);
         (draft, since)
     }
@@ -904,16 +904,16 @@ mod tests {
     /// The object id of the mask of the layer whose engine id is `layer`.
     fn mask_of(doc: &PhotoDocument, layer: u64) -> Option<String> {
         let object = doc.layer_object_ids()[&layer.to_string()].as_str()?.to_owned();
-        let replica = doc.state().unwrap().kdm().unwrap().replica();
-        replica.get(&ObjectId::from_string(object), "mask").unwrap().as_str().map(str::to_owned)
+        let kdm_state = doc.state().unwrap().kdm().unwrap().kdm_state();
+        kdm_state.get(&ObjectId::from_string(object), "mask").unwrap().as_str().map(str::to_owned)
     }
 
-    /// A draft written straight to a replica of `doc` (as the object model writes one), by the agent.
+    /// A draft written straight to a KDM state of `doc` (as the object model writes one), by the agent.
     fn raw_draft(doc: &mut PhotoDocument, write: impl FnOnce(&mut kition_kit::kdm::Tx<'_>) -> Result<(), kition_kit::kdm::KdmError>) -> Vec<u8> {
-        let mut replica = Replica::load(PhotoModel::schema(), &doc.snapshot().unwrap(), ActorId::random()).unwrap();
-        let since = replica.version();
-        replica.transact(&agent(), write).unwrap();
-        replica.export_changes(&since).unwrap()
+        let mut kdm_state = KdmState::load(PhotoModel::schema(), &doc.snapshot().unwrap(), ActorId::random()).unwrap();
+        let since = kdm_state.version();
+        kdm_state.transact(&agent(), write).unwrap();
+        kdm_state.export_changes(&since).unwrap()
     }
 
     /// The draft deletes a mask's surface and leaves the layer naming it: the repair inside the
@@ -933,7 +933,7 @@ mod tests {
         let answer = doc.merge_changes(&changes, &agent()).unwrap();
         assert_eq!(answer["scope"], "person");
         assert_eq!(mask_of(&doc, ink), None, "the repair cleared the layer's mask inside the merge");
-        assert_eq!(merged, doc.state().unwrap().kdm().unwrap().replica().state_json().unwrap(), "the preview's state is the merged one");
+        assert_eq!(merged, doc.state().unwrap().kdm().unwrap().kdm_state().state_json().unwrap(), "the preview's state is the merged one");
         assert_eq!(answer["summary"], preview);
         assert!(doc.inspect().unwrap()["layers"].to_string().contains("Ink"));
         let after = hash(&mut doc);
@@ -946,7 +946,7 @@ mod tests {
 
     /// The person deletes a layer's mask (a named step); the agent's draft gave another layer that
     /// mask meanwhile: merged, the repair clears the reference again, so the merge changes nothing.
-    /// Nothing is recorded: the state, the version, the replica's undo depth and the history stay,
+    /// Nothing is recorded: the state, the version, the KDM state's undo depth and the history stay,
     /// and the next Undo takes back the person's delete, exactly.
     #[test]
     fn a_merge_the_repair_cancels_records_nothing() {
@@ -962,14 +962,14 @@ mod tests {
         doc.execute("layer.layerMask.delete", json!({"layer": ink})).unwrap();
         assert_eq!(mask_of(&doc, ink), None);
         let (before, version, labels) = (hash(&mut doc), doc.version().unwrap(), history(&doc));
-        let depth = doc.state().unwrap().kdm().unwrap().replica().undo_depth(UndoScope::Person);
+        let depth = doc.state().unwrap().kdm().unwrap().kdm_state().undo_depth(UndoScope::Person);
 
         let answer = doc.merge_changes(&changes, &agent()).unwrap();
         assert_eq!(answer["scope"], Value::Null, "no step: {answer}");
         assert_eq!(answer["damage"], json!(Damage::None));
         assert_eq!(hash(&mut doc), before);
         assert_eq!(doc.version().unwrap(), version, "the version stays");
-        assert_eq!(doc.state().unwrap().kdm().unwrap().replica().undo_depth(UndoScope::Person), depth);
+        assert_eq!(doc.state().unwrap().kdm().unwrap().kdm_state().undo_depth(UndoScope::Person), depth);
         assert_eq!(history(&doc), labels, "the history has no step for it");
         assert_eq!(mask_of(&doc, other), None);
         assert!(doc.undo().unwrap().0);
@@ -1018,7 +1018,7 @@ mod tests {
     #[test]
     fn changes_since_answers_a_receipt_or_why_not() {
         let fresh = PhotoDocument::create("art.kphoto", 600, 300).unwrap();
-        assert_eq!(fresh.changes_since(&[])["changes"], Value::Null, "no replica yet");
+        assert_eq!(fresh.changes_since(&[])["changes"], Value::Null, "no KDM state yet");
         let mut doc = wide();
         let since = doc.version().unwrap();
         paint(&mut doc, &kition_photo_engine::kdm_bridge::local_person(), [20, 20], "#ff0000");
@@ -1045,8 +1045,8 @@ mod tests {
         doc.version().unwrap();
         let layer = doc.inspect().unwrap()["activeLayer"].as_u64().unwrap();
         let object = doc.layer_object_ids()[&layer.to_string()].as_str().unwrap().to_owned();
-        let replica = doc.state().unwrap().kdm().unwrap().replica();
-        let full = ToolIds::of_replica(replica);
+        let kdm_state = doc.state().unwrap().kdm().unwrap().kdm_state();
+        let full = ToolIds::of_kdm_state(kdm_state);
         let want = full.show(&ObjectId::from_string(object.clone()));
         let reply = doc.model_reply(&json!({"target": object, "note": "kept"}).to_string()).unwrap();
         let reply: Value = serde_json::from_str(&reply).unwrap();

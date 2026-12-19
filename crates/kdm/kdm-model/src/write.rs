@@ -1,4 +1,4 @@
-//! `Document` → replica: a full write (new document, PSD/PSB import) and an incremental diff
+//! `Document` → KDM state: a full write (new document, PSD/PSB import) and an incremental diff
 //! (the engine command bridge, Task 3) that writes only what changed.
 
 use std::collections::HashMap;
@@ -28,7 +28,7 @@ fn mode_str(mode: kition_photo_doc::ColorMode) -> KdmResult<String> {
         .and_then(|v| v.as_str().map(str::to_owned).ok_or_else(|| KdmError::Engine("mode did not serialize to a string".into())))
 }
 
-/// Writes a whole document into a fresh replica's creating transaction (import, or any other
+/// Writes a whole document into a fresh KDM state's creating transaction (import, or any other
 /// bulk build). Returns the `Image` object's id (always [`image_id`], but handed back so callers
 /// do not need to know that).
 pub fn write_document(
@@ -255,7 +255,7 @@ pub(crate) fn store_numbers(tx: &mut Tx<'_>, numbers: &[(ObjectId, u64)]) -> Kdm
 }
 
 /// Writes only what differs between `before` and `after`: layer field changes, inserts, deletes
-/// and tree moves (computed from the two `Document` trees — a `Tx` cannot read the replica's own
+/// and tree moves (computed from the two `Document` trees — a `Tx` cannot read the KDM state's own
 /// tree back), and tiles whose `Arc<Tile>` differs (pointer identity first). Channels are diffed
 /// by position (the engine model gives them no stable id); any change rewrites the whole channel
 /// list, which is rare enough not to need finer tracking yet. Answers whether it wrote anything.

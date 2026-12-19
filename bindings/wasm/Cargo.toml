@@ -39,5 +39,5 @@ kition-photo-automation = { path = "../../crates/engine/automation" }
 # The agent's preview: decoding its PNG, and thread pools of other sizes to show its bytes do not depend on them.
 base64 = "0.22"
 rayon = { workspace = true }
-# The object model's schema, for comparing the replica with the saved file's.
+# The object model's schema, for comparing the KDM state with the saved file's.
 kdm-model = { path = "../../crates/kdm/kdm-model" }

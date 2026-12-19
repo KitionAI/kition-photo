@@ -136,7 +136,7 @@ fn linked(placed: &Path, link: &str, cached: bool, lut: Option<Value>) -> Vec<u8
             visible: true,
         });
     }
-    // The document itself, without the replica the session saves from: a fresh one, as a package.
+    // The document itself, without the KDM state the session saves from: a fresh one, as a package.
     kition_photo_engine::kdm_model::kphoto::save(doc, None).unwrap()
 }
 
@@ -258,7 +258,7 @@ fn act(root: &Path) -> Vec<String> {
     kition_photo_kit::gate_commands(kition_photo_automation::workspace::authorize_engine_step);
     kition_kit::host::set_hosting(kition_kit::host::Hosting { files_only: true });
     let info = KitInfo::from_manifest(MANIFEST, kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE).unwrap();
-    let mut agent = Agent { kit: Headless::with_replica_port(info), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
+    let mut agent = Agent { kit: Headless::with_kdm_state_port(info), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
     agent.kit.set_host(agent.folder.host());
     let id = agent.open("basic.psd");
 

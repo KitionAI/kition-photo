@@ -3,8 +3,8 @@ id: photo.file.content-only/pixels-stored-once
 feature: photo.file.content-only
 intent: >-
   A .kphoto stores each tile once: the file holds no bytes, and its package names every tile and
-  other asset by the SHA-256 of the bytes it holds, as the KDM replica (content.json) names them. An
-  image of N distinct tiles is a package of N tile assets; it holds what the replica names and
+  other asset by the SHA-256 of the bytes it holds, as the KDM state (content.json) names them. An
+  image of N distinct tiles is a package of N tile assets; it holds what the KDM state names and
   nothing else, no hash twice; a duplicated layer adds no tile.
 layer: gate
 source:
@@ -13,7 +13,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-photo-kit, test: content_file, filter: a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_replica_share }
+  - cargo-test: { package: kition-photo-kit, test: content_file, filter: a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_kdm_state_share }
   - cargo-test: { package: kdm-model, test: file, filter: identical_tiles_are_stored_once }
 expected:
   - actual: out:exit

@@ -5,9 +5,9 @@ intent: >-
   Layer ids came from one process-wide counter, so every open of a file renumbered its layers (5
   became 9, 2 became 8): after the reopen with which Kition rolls back a failed run, an id an agent
   had noted named another layer (KHP A46, A53, A57). A PSD now gives each layer the id its record
-  stores (lyid) and writes the id back, a .kphoto keeps the ids its manifest or replica stores, and
+  stores (lyid) and writes the id back, a .kphoto keeps the ids its manifest or KDM state stores, and
   a document numbers its own layers: every kind of layer keeps its id through PSD and .kphoto save
-  and reopen, a replica-only open and a rolled-back run, whatever else is open; a layer copied,
+  and reopen, a KDM-state-only open and a rolled-back run, whatever else is open; a layer copied,
   pasted or unpacked from an object layer into a document takes a fresh id there.
 layer: gate
 source:

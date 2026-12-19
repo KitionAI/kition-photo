@@ -1,5 +1,5 @@
 //! The `.kphoto` file's parts as `kition-container` writes them for Photo's format: the content
-//! entry (`content.json`, the image's replica content) is DEFLATE at a fixed level, so the same
+//! entry (`content.json`, the image's KDM state content) is DEFLATE at a fixed level, so the same
 //! content saves the same bytes and a large content stays small.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 

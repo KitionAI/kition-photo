@@ -141,7 +141,7 @@ async fn s3_a_colleague_deleting_the_target_is_refused_as_deleted() {
 //
 // `"#n"` counts the top level from the top, as inspect and the Layers panel list it
 // (`index_reversed`); kition-kits reads the window among the image's top-level nodes in the
-// replica's tree and follows the index from that end.
+// KDM state's tree and follows the index from that end.
 
 /// A layer inserted above the target: a write by id applies.
 #[tokio::test(flavor = "multi_thread")]

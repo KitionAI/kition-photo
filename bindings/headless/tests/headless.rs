@@ -1,6 +1,6 @@
-//! `kition-photo` as `kition-headless` serves it (`Headless::with_replica_port`, with the automation engine's
+//! `kition-photo` as `kition-headless` serves it (`Headless::with_kdm_state_port`, with the automation engine's
 //! gate): documents in the workspace, the agent's view of the commands, previews, the object model
-//! over the change exchange, and a sync room's replica methods with the blobs their changes need.
+//! over the change exchange, and a sync room's KDM state methods with the blobs their changes need.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ const MANIFEST: &str = include_str!("../../../kit.json");
 
 fn kit() -> Headless<PhotoDocument> {
     kition_photo_kit::gate_commands(kition_photo_automation::workspace::authorize_engine_step);
-    Headless::with_replica_port(KitInfo::from_manifest(MANIFEST, kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE).unwrap())
+    Headless::with_kdm_state_port(KitInfo::from_manifest(MANIFEST, kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE).unwrap())
 }
 
 /// A kit served the files under `root` through an in-process host's `files.*`.
@@ -240,7 +240,7 @@ fn serves_the_object_model_over_the_change_exchange() {
 }
 
 /// A batch the image refuses changes nothing (KHP A16, A18; KitObjectModel OM4): the refused value
-/// is neither read back nor saved, and the next batch runs. Before, the replica kept a value its
+/// is neither read back nor saved, and the next batch runs. Before, the KDM state kept a value its
 /// view could not read (`root.depth = "khp check"`), so a query read it back and every later batch
 /// failed on it.
 #[test]
@@ -369,7 +369,7 @@ fn a_blend_mode_the_kit_does_not_draw_is_refused() {
 
 /// What `describe` reports as the image is what its file holds (KHP A53): the selection is the
 /// person's own editing state, like the quick mask, never written to the file or the shared
-/// replica, so it is not reported as content. A failed run's rollback reopens a clean document from
+/// KDM state, so it is not reported as content. A failed run's rollback reopens a clean document from
 /// its file; before, `hasSelection` (and `selectionArea`) then answered differently, so the
 /// rollback looked incomplete. Layer ids are still renumbered on reopening, so they are left out.
 #[test]
@@ -455,7 +455,7 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
     let mut peer = peer();
     let mut kit = kit();
     let features = kit.capabilities()["features"].clone();
-    for feature in kition_headless::REPLICA_FEATURES {
+    for feature in kition_headless::KDM_STATE_FEATURES {
         assert!(features.as_array().unwrap().iter().any(|listed| listed == feature), "{feature} in {features}");
     }
     let opened = kit.model("model.open", room(&mut peer)).unwrap();
@@ -532,7 +532,7 @@ fn imports_and_exports_the_blobs_their_changes_need() {
     peer.import_changes(&base64::decode(exported["changes"].as_str().unwrap())).unwrap();
     assert_eq!(color_at(&peer, 30.0, 34.0), kits, "the kit's stroke shows");
 
-    // Every change with every blob the image references opens a new replica with its pixels.
+    // Every change with every blob the image references opens a new KDM state with its pixels.
     let everything = kit.model("model.export", json!({ "documentId": id })).unwrap();
     let mut joined = self::kit();
     let reopened = joined.model("model.open", json!({ "name": "art.psd", "snapshot": everything["changes"], "blobs": everything["blobs"] })).unwrap();
@@ -541,9 +541,9 @@ fn imports_and_exports_the_blobs_their_changes_need() {
 }
 
 #[test]
-fn never_opens_an_empty_image_for_a_replica_it_cannot_read() {
+fn never_opens_an_empty_image_for_a_kdm_state_it_cannot_read() {
     let mut kit = kit();
-    for snapshot in [&b"not a replica"[..], &b""[..]] {
+    for snapshot in [&b"not a KDM state"[..], &b""[..]] {
         let error = kit.model("model.open", json!({ "name": "art.psd", "snapshot": base64::encode(snapshot) })).unwrap_err();
         assert_eq!(error.reason(), Some(ErrorReason::UnsupportedFormat), "{error:?}");
     }
@@ -558,7 +558,7 @@ fn never_opens_an_empty_image_for_a_replica_it_cannot_read() {
 /// kit does not read. The document is closed.
 #[test]
 fn refuses_changes_it_cannot_take_and_closes_the_document() {
-    use kition_kit::kdm::{ActorId, Replica, Schema};
+    use kition_kit::kdm::{ActorId, KdmState, Schema};
 
     let mut peer = peer();
     let mut kit = kit();
@@ -569,7 +569,7 @@ fn refuses_changes_it_cannot_take_and_closes_the_document() {
     let newer = raw["schemaVersion"].as_u64().unwrap() + 1;
     raw["schemaVersion"] = json!(newer);
     let mut newer_peer =
-        Replica::load(std::sync::Arc::new(Schema::parse(&raw.to_string()).unwrap()), &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
+        KdmState::load(std::sync::Arc::new(Schema::parse(&raw.to_string()).unwrap()), &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
     let since = newer_peer.version();
     newer_peer
         .transact(&kition_photo_engine::Origin::system("migrate"), |tx| tx.raise_schema_version(u32::try_from(newer).unwrap()).map(|_| ()))

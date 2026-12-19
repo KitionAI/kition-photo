@@ -1,6 +1,6 @@
 /**
  * The image's tiles and kept parts in the host's asset store (Kit UI protocol section 7k,
- * `asset.put` and `asset.get`; the kit asset standard). The replica names every tile of a layer,
+ * `asset.put` and `asset.get`; the kit asset standard). The KDM state names every tile of a layer,
  * mask, channel or video frame, and every other binary (the ICC profile, PSD parts kept verbatim,
  * an embedded object's source), by its asset reference (`KitModel` M30:
  * `{ asset: "kition-asset:<sha256>", mime, size? }`); a change carries only that reference, never

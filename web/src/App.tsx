@@ -423,7 +423,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const commentTarget = useRef<CommentTarget | null>(null)
   const canComment = (host.init.document.comments ? host.init.document.comments.canComment === true : !readOnly) && editor.byId.has('comment.add')
   const [placeRequest, setPlaceRequest] = useState<PlaceRequest | null>(null)
-  // Counts the times a new comment made the image's replica, so the layers' object ids are read again.
+  // Counts the times a new comment made the image's KDM state, so the layers' object ids are read again.
   const [objectsAsked, setObjectsAsked] = useState(0)
   const startComment = useCallback((target: CommentTarget | null) => {
     commentTarget.current = target
@@ -451,7 +451,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         const read = async () => parseLayerObjectIds(await engine.invoke<string>('layerObjectIds').catch(() => '{}'))
         let objects = await read()
         if (!layers.every((layer) => layer.id != null && objects.has(layer.id))) {
-          // Layers have object ids once the image has its replica, which it makes on its first
+          // Layers have object ids once the image has its KDM state, which it makes on its first
           // shared edit: make it now (as a host does before an exchange), so the thread names them.
           await engine.invoke('version').catch(() => undefined)
           objects = await read()

@@ -3,7 +3,7 @@
 //! and `.kphoto`). The premise guard compares the document the kit holds with the document it
 //! reads from a file another program saved, so every difference between the two would read as a
 //! change by others, and a write on a layer that differs only so would be refused. Two things are
-//! compared after each command: the object model (the replica, paired as the guard pairs two reads
+//! compared after each command: the object model (the KDM state, paired as the guard pairs two reads
 //! of a file, `kition_kdm::reread::diff_paired`), and the image as inspect lists it without the
 //! editor state.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
@@ -16,7 +16,7 @@ use kition_photo_kit::{EDITOR_STATE, PhotoDocument};
 use serde_json::{Value, json};
 
 fn state(doc: &mut PhotoDocument) -> Value {
-    Exchange::new().replica(doc).unwrap().state_json().unwrap()
+    Exchange::new().kdm_state(doc).unwrap().state_json().unwrap()
 }
 
 /// The leaves where two JSON values differ, `path: before -> after`.

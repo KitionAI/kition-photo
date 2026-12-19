@@ -1,11 +1,11 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
-//! through the real `kition-photo` process. A `.kphoto` embeds its replica's content
+//! through the real `kition-photo` process. A `.kphoto` embeds its KDM state's content
 //! (`content.json`; a package carries the bytes it names under `assets/`), and the kit opens the
 //! document from it, so a byte copy of a file is the same document. A host reads the identity a
 //! file carries without opening it, and forks a file into a new document: a new docId, the same
 //! layers, ids and pixels, the package's assets the fork's state names, and every other entry of
 //! the file as it was. Neither file holds history (deleted content, bytes only an undo step kept):
-//! a `.kphoto` holds its replica's content. A PSD or PSB embeds no replica: it carries no identity
+//! a `.kphoto` holds its KDM state's content. A PSD or PSB embeds no KDM state: it carries no identity
 //! and forks unchanged.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
@@ -55,11 +55,11 @@ fn content_addressed(name: &str) -> bool {
 }
 
 /// The assets a package holds.
-fn replica_blobs(bytes: &[u8]) -> BTreeSet<String> {
+fn kdm_state_blobs(bytes: &[u8]) -> BTreeSet<String> {
     entries(bytes).into_iter().filter(|(name, _)| content_addressed(name)).map(|(name, _)| name).collect()
 }
 
-/// A picture with a replica: two filled layers, then a third (named [`SECRET`]) filled and
+/// A picture with a KDM state: two filled layers, then a third (named [`SECRET`]) filled and
 /// deleted, saved as a `.kphoto` package (the kit's process has no store holding its bytes), with
 /// an entry another program wrote.
 fn picture() -> Vec<u8> {
@@ -72,7 +72,7 @@ fn picture() -> Vec<u8> {
     assert!(holds(&doc.export_changes(&began).unwrap(), SECRET), "the control: the session's changes hold the deleted layer");
     let saved = doc.save_package().unwrap();
     let mut parts = kition_photo_format::read(&saved).unwrap();
-    assert_eq!(Some(parts.meta.doc_id.clone()), doc.doc_id(), "the file embeds the replica");
+    assert_eq!(Some(parts.meta.doc_id.clone()), doc.doc_id(), "the file embeds the KDM state");
     parts.extra.push(("notes/kept.txt".into(), b"an entry another program wrote".to_vec()));
     kition_photo_format::write(&parts).unwrap()
 }
@@ -112,7 +112,7 @@ async fn a_kphoto_tells_its_identity_and_forks_into_a_new_document_without_histo
     assert!(kit.serves("file.identity"), "{}", kit.capabilities());
 
     // The identity the file carries, read without opening it, and the same for a byte copy.
-    let source_id = kit.identity("Plan.kphoto", LIMIT).await.unwrap().doc_id.expect("a .kphoto with a replica has an identity");
+    let source_id = kit.identity("Plan.kphoto", LIMIT).await.unwrap().doc_id.expect("a .kphoto with a KDM state has an identity");
     std::fs::copy(dir.join("Plan.kphoto"), dir.join("Copy.kphoto")).unwrap();
     assert_eq!(kit.identity("Copy.kphoto", LIMIT).await.unwrap().doc_id.as_deref(), Some(source_id.as_str()), "a byte copy is the same document");
 
@@ -126,7 +126,7 @@ async fn a_kphoto_tells_its_identity_and_forks_into_a_new_document_without_histo
     assert_eq!(kit.identity("Plan.kphoto", LIMIT).await.unwrap().doc_id.as_deref(), Some(source_id.as_str()), "the source is unchanged");
     assert_eq!(objects(&kit, "Fork.kphoto").await, objects(&kit, "Plan.kphoto").await, "the same objects, ids and values");
 
-    // The fork's replica travels as a whole (an agent's draft of it: `model.export`, then
+    // The fork's KDM state travels as a whole (an agent's draft of it: `model.export`, then
     // `model.open`), though it starts at the fork and has no earlier changes.
     let state = kit.open("Fork.kphoto", true, LIMIT).await.unwrap();
     let exported = kit.request("model.export", json!({ "documentId": state["documentId"] }), LIMIT).await.unwrap();
@@ -141,7 +141,7 @@ async fn a_kphoto_tells_its_identity_and_forks_into_a_new_document_without_histo
     // The fork's file: the assets the fork's state names and no others; every other entry (the
     // unknown entry) as it was.
     let (source_bytes, fork_bytes) = (std::fs::read(dir.join("Plan.kphoto")).unwrap(), std::fs::read(dir.join("Fork.kphoto")).unwrap());
-    let (source_blobs, fork_blobs) = (replica_blobs(&source_bytes), replica_blobs(&fork_bytes));
+    let (source_blobs, fork_blobs) = (kdm_state_blobs(&source_bytes), kdm_state_blobs(&fork_bytes));
     assert!(
         !fork_blobs.is_empty() && fork_blobs.is_subset(&source_blobs),
         "the fork's blobs are the source's state's: {source_blobs:?} {fork_blobs:?}"
@@ -149,7 +149,7 @@ async fn a_kphoto_tells_its_identity_and_forks_into_a_new_document_without_histo
     let others = |bytes: &[u8]| -> Vec<(String, Vec<u8>)> {
         entries(bytes).into_iter().filter(|(name, _)| name != "content.json" && !content_addressed(name)).collect()
     };
-    assert_eq!(others(&fork_bytes), others(&source_bytes), "everything but the replica is kept");
+    assert_eq!(others(&fork_bytes), others(&source_bytes), "everything but the KDM state is kept");
 
     // The fork edits, saves and opens again as any picture, under its own id.
     let mut opened = PhotoDocument::open("Fork.kphoto", &fork_bytes).unwrap();
@@ -175,7 +175,7 @@ async fn a_kphoto_tells_its_identity_and_forks_into_a_new_document_without_histo
 }
 
 #[tokio::test]
-async fn files_without_a_replica_have_no_identity_and_bytes_of_no_picture_are_refused() {
+async fn files_without_a_kdm_state_have_no_identity_and_bytes_of_no_picture_are_refused() {
     let dir = workspace("plain");
     let mut doc = PhotoDocument::create("Plain.psd", 128, 128).unwrap();
     doc.version().unwrap();
@@ -185,8 +185,8 @@ async fn files_without_a_replica_have_no_identity_and_bytes_of_no_picture_are_re
     picture.metadata.psd_global_blocks.retain(|(_, key, _)| *key != *b"kDId");
     let psd = kition_photo_io::export(&picture, "Plain.psd", &kition_photo_io::ExportOptions::default()).unwrap().bytes;
     assert!(!holds(&psd, "kDId"), "no identity block");
-    // A `.kphoto` written from the picture without a session's replica (an export): every saved
-    // `.kphoto` has a replica, a fresh one here, so it names a document.
+    // A `.kphoto` written from the picture without a session's KDM state (an export): every saved
+    // `.kphoto` has a KDM state, a fresh one here, so it names a document.
     let options = kition_photo_io::ExportOptions { native: Some(kition_photo_engine::kition_photo_bridge::NATIVE), ..Default::default() };
     let bundle = kition_photo_io::export(&picture, "Plain.kphoto", &options).unwrap().bytes;
     let named = kition_photo_format::read(&bundle).unwrap().meta.doc_id;
@@ -196,13 +196,13 @@ async fn files_without_a_replica_have_no_identity_and_bytes_of_no_picture_are_re
     std::fs::write(dir.join("New.psd"), b"").unwrap();
     let kit = launch(&dir).await;
 
-    assert_eq!(kit.identity("Plain.kphoto", LIMIT).await.unwrap().doc_id.as_deref(), Some(named.as_str()), "a .kphoto always holds a replica");
+    assert_eq!(kit.identity("Plain.kphoto", LIMIT).await.unwrap().doc_id.as_deref(), Some(named.as_str()), "a .kphoto always holds a KDM state");
     for (name, bytes) in [("Plain.psd", psd.as_slice()), ("New.psd", b"".as_slice())] {
-        assert_eq!(kit.identity(name, LIMIT).await.unwrap().doc_id, None, "{name} holds no replica");
+        assert_eq!(kit.identity(name, LIMIT).await.unwrap().doc_id, None, "{name} holds no KDM state");
         let target = format!("Copy of {name}");
         let fork = kit.fork(name, &target, LIMIT).await.unwrap();
         assert_eq!(fork.doc_id, None, "{name}");
-        assert_eq!(std::fs::read(dir.join(&target)).unwrap(), bytes, "{name}: a file without a replica forks unchanged");
+        assert_eq!(std::fs::read(dir.join(&target)).unwrap(), bytes, "{name}: a file without a KDM state forks unchanged");
     }
 
     // Bytes that are no picture of this kit are refused, never answered with no identity.
@@ -215,7 +215,7 @@ async fn files_without_a_replica_have_no_identity_and_bytes_of_no_picture_are_re
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A PSD Kition saved names its document in its identity block (H5) though it embeds no replica:
+/// A PSD Kition saved names its document in its identity block (H5) though it embeds no KDM state:
 /// it and a byte copy are that document; its fork is a PSD naming a new id, with the same layers
 /// and pixels and every other block as it was, that opens as the fork's document.
 #[tokio::test]

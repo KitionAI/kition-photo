@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use kdm_model::{Nodes, PhotoModel, write_document};
 use kition_kit::kdm::asset::{AssetRef, sha256_hex};
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
 use kition_kit::session::{IdMap, KitModel, MemoryBlobs};
 use kition_photo_color::{BlendMode, Color, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::text::{CharStyle, ParagraphRun, ParagraphStyle, TextRun, TextShape};
@@ -19,16 +19,16 @@ use kition_photo_doc::*;
 use kition_photo_geom::TileCoord;
 use serde_json::{Value, json};
 
-/// The content (`content.json`) a replica made from `document` holds.
+/// The content (`content.json`) a KDM state made from `document` holds.
 fn content_of(document: &Document) -> Value {
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
     let mut blobs = MemoryBlobs::default();
-    let (replica, ()) = Replica::create_with(PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
         write_document(tx, document, &mut ids, &mut nodes, &mut blobs).map(|_| ())
     })
     .unwrap();
-    serde_json::from_slice(&replica.content_snapshot().unwrap()).unwrap()
+    serde_json::from_slice(&kdm_state.content_snapshot().unwrap()).unwrap()
 }
 
 /// `rich_doc` with what it lacks: a video layer, an adjustment kept for the PSD and one without
@@ -447,9 +447,9 @@ fn second_run_overrides(doc: &Document) -> kition_photo_doc::text_styles::StyleA
 
 /// A run whose leading is automatic under a style with a fixed leading, and a style that makes the
 /// leading and the language automatic over its basis: `{"kind":"auto"}` in the content, never
-/// `null` (which the content never holds), and read back the same through the replica.
+/// `null` (which the content never holds), and read back the same through the KDM state.
 #[test]
-fn a_member_made_automatic_over_its_style_round_trips_through_the_replica_and_the_file() {
+fn a_member_made_automatic_over_its_style_round_trips_through_the_kdm_state_and_the_file() {
     let doc = automatic_over_a_style();
     assert_eq!(second_run_overrides(&doc), json!({"leading": {"kind": "auto"}}).as_object().unwrap().clone());
     let content = content_of(&doc);
@@ -459,11 +459,11 @@ fn a_member_made_automatic_over_its_style_round_trips_through_the_replica_and_th
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
     let mut blobs = MemoryBlobs::default();
-    let (replica, ()) = Replica::create_with(PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
         write_document(tx, &doc, &mut ids, &mut nodes, &mut blobs).map(|_| ())
     })
     .unwrap();
-    let back = kdm_model::read_document(&replica, &blobs).unwrap().document;
+    let back = kdm_model::read_document(&kdm_state, &blobs).unwrap().document;
     assert_eq!(back.text_styles, doc.text_styles);
     assert_eq!(second_run_overrides(&back), second_run_overrides(&doc), "the run keeps its automatic leading as an override");
 
@@ -477,7 +477,7 @@ fn a_member_made_automatic_over_its_style_round_trips_through_the_replica_and_th
 /// integer `bitDepth` (8, 16 or 32), a pixel format's alpha channel is `alphaChannel`, Lock
 /// Transparent Pixels is `locks.transparentPixels`, manual kerning is `manualKerning`, and a
 /// paragraph style's members are `paragraph` and `character`. Each is read back the same, through
-/// the replica and the file; the old names (`depth`, `sample`, `alpha`, `locks.opacity`, `kern`,
+/// the KDM state and the file; the old names (`depth`, `sample`, `alpha`, `locks.opacity`, `kern`,
 /// `paraAttrs`, `charAttrs`) are not stored, and a pixel format or locks in the old form are refused.
 #[test]
 fn members_named_by_the_vocabulary_are_stored_by_those_names_and_read_back() {
@@ -517,8 +517,8 @@ fn members_named_by_the_vocabulary_are_stored_by_those_names_and_read_back() {
         }
         assert!(text.contains("\"manualKerning\":120"), "{depth:?}: the run's manual kerning");
 
-        let replica = replica_of(&doc);
-        let (clean, report) = conforms(&replica);
+        let kdm_state = kdm_state_of(&doc);
+        let (clean, report) = conforms(&kdm_state);
         assert!(clean, "{depth:?}: {report}");
         let file = kdm_model::kphoto::open_document(&kdm_model::kphoto::save(&doc, None).unwrap()).unwrap();
         assert_eq!(file.depth, depth);
@@ -848,23 +848,23 @@ fn every_feature() -> Document {
     doc
 }
 
-/// What the conformance check reports of `replica`, and whether it is clean: the schema describes
+/// What the conformance check reports of `kdm_state`, and whether it is clean: the schema describes
 /// every value, every type it names resolves, and the content holds what it describes.
-fn conforms(replica: &Replica) -> (bool, String) {
-    let report = kition_kit::kdm::testing::conformance(replica).unwrap_or_else(|error| panic!("conformance: {error}"));
+fn conforms(kdm_state: &KdmState) -> (bool, String) {
+    let report = kition_kit::kdm::testing::conformance(kdm_state).unwrap_or_else(|error| panic!("conformance: {error}"));
     (report.is_clean(), report.to_string())
 }
 
-/// `document` as a fresh replica, as an import writes it.
-fn replica_of(document: &Document) -> Replica {
+/// `document` as a fresh KDM state, as an import writes it.
+fn kdm_state_of(document: &Document) -> KdmState {
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
     let mut blobs = MemoryBlobs::default();
-    let (replica, ()) = Replica::create_with(PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
         write_document(tx, document, &mut ids, &mut nodes, &mut blobs).map(|_| ())
     })
     .unwrap();
-    replica
+    kdm_state
 }
 
 /// The schema describes every value an image stores (`KitModel` M31), and an image using every
@@ -875,11 +875,11 @@ fn replica_of(document: &Document) -> Replica {
 #[test]
 fn an_image_using_every_feature_conforms_to_the_schema() {
     let doc = every_feature();
-    let replica = replica_of(&doc);
-    let (clean, report) = conforms(&replica);
+    let kdm_state = kdm_state_of(&doc);
+    let (clean, report) = conforms(&kdm_state);
     assert!(clean, "{report}");
 
-    let content = String::from_utf8(replica.content_snapshot().unwrap()).unwrap();
+    let content = String::from_utf8(kdm_state.content_snapshot().unwrap()).unwrap();
     let schema: Value = serde_json::from_str(include_str!("../model/schema.json")).unwrap();
     let mut missing = Vec::new();
     for name in ["Adjustment", "LayerFill", "Effect", "FxPaint", "Contour", "LiveShape", "TextShape", "VariableDef"] {
@@ -893,7 +893,7 @@ fn an_image_using_every_feature_conforms_to_the_schema() {
 
     let file = kdm_model::kphoto::save(&doc, None).unwrap();
     let opened = kdm_model::kphoto::open(&file).unwrap();
-    let (clean, report) = conforms(opened.session.replica());
+    let (clean, report) = conforms(opened.session.kdm_state());
     assert!(clean, "the image read back from a .kphoto:\n{report}");
 }
 
@@ -918,7 +918,7 @@ fn every_committed_kphoto_conforms_to_the_schema() {
     for file in files {
         let bytes = std::fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
         let opened = kdm_model::kphoto::open(&bytes).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
-        let (clean, report) = conforms(opened.session.replica());
+        let (clean, report) = conforms(opened.session.kdm_state());
         assert!(clean, "{}:\n{report}", file.display());
     }
 }
@@ -942,7 +942,7 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     doc.layers[0].id = LayerId(1);
     let file = kdm_model::kphoto::save(&doc, None).unwrap();
     let opened = kdm_model::kphoto::open(&file).unwrap();
-    let stored: Value = serde_json::from_slice(&opened.session.replica().content_snapshot().unwrap()).unwrap();
+    let stored: Value = serde_json::from_slice(&opened.session.kdm_state().content_snapshot().unwrap()).unwrap();
     let page = minimal_file_on_the_format_page();
     let mut text = stored.to_string();
     if let (Some(ours), Some(theirs)) = (stored["docId"].as_str(), page["docId"].as_str()) {
@@ -965,6 +965,6 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     let stored: Value = serde_json::from_str(&text).unwrap();
     let pretty = serde_json::to_string_pretty(&stored).unwrap_or_default();
     assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
-    let (clean, report) = conforms(opened.session.replica());
+    let (clean, report) = conforms(opened.session.kdm_state());
     assert!(clean, "{report}");
 }

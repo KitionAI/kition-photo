@@ -8,7 +8,7 @@
 //! layer a new local id.
 
 use kition_kit::kdm::asset::AssetRef;
-use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
 use kition_kit::session::{BlobSource, IdMap};
 
 use kition_photo_doc::{CommentThread, CompAppearance, CompLayerState, Document, LayerComp, LayerId, NamedPath, Path, Pattern, stored};
@@ -27,12 +27,12 @@ fn fields(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-fn string(replica: &Replica, object: &ObjectId, field: &str) -> KdmResult<String> {
-    Ok(replica.get(object, field)?.as_str().unwrap_or_default().to_owned())
+fn string(kdm_state: &KdmState, object: &ObjectId, field: &str) -> KdmResult<String> {
+    Ok(kdm_state.get(object, field)?.as_str().unwrap_or_default().to_owned())
 }
 
-fn parsed<T: serde::de::DeserializeOwned + Default>(replica: &Replica, object: &ObjectId, field: &str) -> KdmResult<T> {
-    let value = replica.get(object, field)?;
+fn parsed<T: serde::de::DeserializeOwned + Default>(kdm_state: &KdmState, object: &ObjectId, field: &str) -> KdmResult<T> {
+    let value = kdm_state.get(object, field)?;
     if value.is_null() { Ok(T::default()) } else { stored::from_value(value).map_err(kdm_err) }
 }
 
@@ -108,8 +108,8 @@ impl Items for Comps<'_, '_> {
     }
 }
 
-fn read_comp(replica: &Replica, object: &ObjectId, ids: &IdMap<LayerId>, blobs: &dyn BlobSource) -> KdmResult<LayerComp> {
-    let stored: Vec<StoredLayerState> = parsed(replica, object, "states")?;
+fn read_comp(kdm_state: &KdmState, object: &ObjectId, ids: &IdMap<LayerId>, blobs: &dyn BlobSource) -> KdmResult<LayerComp> {
+    let stored: Vec<StoredLayerState> = parsed(kdm_state, object, "states")?;
     let mut states = Vec::with_capacity(stored.len());
     for state in stored {
         // A layer this comp recorded that no longer exists (deleted since): drop it, like
@@ -126,11 +126,11 @@ fn read_comp(replica: &Replica, object: &ObjectId, ids: &IdMap<LayerId>, blobs: 
         };
         states.push(CompLayerState { layer, visible: state.hidden.map(|hidden| !hidden), position: state.position, appearance });
     }
-    let flag = |field: &str| -> KdmResult<bool> { Ok(replica.get(object, field)?.as_bool().unwrap_or(false)) };
+    let flag = |field: &str| -> KdmResult<bool> { Ok(kdm_state.get(object, field)?.as_bool().unwrap_or(false)) };
     Ok(LayerComp {
-        id: replica.get(object, "number")?.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or_default(),
-        name: string(replica, object, "name")?,
-        comment: string(replica, object, "comment")?,
+        id: kdm_state.get(object, "number")?.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or_default(),
+        name: string(kdm_state, object, "name")?,
+        comment: string(kdm_state, object, "comment")?,
         apply_visibility: flag("applyVisibility")?,
         apply_position: flag("applyPosition")?,
         apply_appearance: flag("applyAppearance")?,
@@ -175,12 +175,12 @@ impl Items for Paths<'_, '_> {
     }
 }
 
-fn read_path(replica: &Replica, object: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<NamedPath> {
-    let psd_raw = replica.get(object, "psdKept")?;
+fn read_path(kdm_state: &KdmState, object: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<NamedPath> {
+    let psd_raw = kdm_state.get(object, "psdKept")?;
     Ok(NamedPath {
-        key: replica.get(object, "key")?.as_str().map(str::to_owned),
-        name: string(replica, object, "name")?,
-        path: parsed::<Path>(replica, object, "path")?,
+        key: kdm_state.get(object, "key")?.as_str().map(str::to_owned),
+        name: string(kdm_state, object, "name")?,
+        path: parsed::<Path>(kdm_state, object, "path")?,
         psd_raw: if psd_raw.is_null() {
             None
         } else {
@@ -228,12 +228,12 @@ impl Items for Patterns<'_, '_> {
     }
 }
 
-fn read_pattern(replica: &Replica, object: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<Pattern> {
-    let pixels: EmbeddedSurface = stored::from_value(replica.get(object, "pixels")?).map_err(kdm_err)?;
-    let side = |field: &str| -> KdmResult<u32> { Ok(replica.get(object, field)?.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(1)) };
+fn read_pattern(kdm_state: &KdmState, object: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<Pattern> {
+    let pixels: EmbeddedSurface = stored::from_value(kdm_state.get(object, "pixels")?).map_err(kdm_err)?;
+    let side = |field: &str| -> KdmResult<u32> { Ok(kdm_state.get(object, field)?.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(1)) };
     Ok(Pattern {
-        id: string(replica, object, "key")?,
-        name: string(replica, object, "name")?,
+        id: string(kdm_state, object, "key")?,
+        name: string(kdm_state, object, "name")?,
         width: side("width")?,
         height: side("height")?,
         surface: extract_surface(&pixels, blobs)?,
@@ -328,13 +328,14 @@ fn sync_all(tx: &mut Tx<'_>, before: &Lists<'_>, after: &Lists<'_>, ids: &IdMap<
 }
 
 /// Reads the three lists and the threads onto `document`. After `ids`: a comp names layers by object id.
-pub(crate) fn read(replica: &Replica, document: &mut Document, ids: &IdMap<LayerId>, blobs: &dyn BlobSource) -> KdmResult<()> {
+pub(crate) fn read(kdm_state: &KdmState, document: &mut Document, ids: &IdMap<LayerId>, blobs: &dyn BlobSource) -> KdmResult<()> {
     let image = image_id();
-    let live =
-        |field: &str| -> KdmResult<Vec<ObjectId>> { Ok(replica.list(&image, field)?.into_iter().filter(|object| replica.exists(object)).collect()) };
-    document.comments = crate::comments::read(replica)?;
-    document.layer_comps = live("comps")?.iter().map(|object| read_comp(replica, object, ids, blobs)).collect::<KdmResult<_>>()?;
-    document.paths = live("paths")?.iter().map(|object| read_path(replica, object, blobs)).collect::<KdmResult<_>>()?;
-    document.patterns = live("patterns")?.iter().map(|object| read_pattern(replica, object, blobs)).collect::<KdmResult<_>>()?;
+    let live = |field: &str| -> KdmResult<Vec<ObjectId>> {
+        Ok(kdm_state.list(&image, field)?.into_iter().filter(|object| kdm_state.exists(object)).collect())
+    };
+    document.comments = crate::comments::read(kdm_state)?;
+    document.layer_comps = live("comps")?.iter().map(|object| read_comp(kdm_state, object, ids, blobs)).collect::<KdmResult<_>>()?;
+    document.paths = live("paths")?.iter().map(|object| read_path(kdm_state, object, blobs)).collect::<KdmResult<_>>()?;
+    document.patterns = live("patterns")?.iter().map(|object| read_pattern(kdm_state, object, blobs)).collect::<KdmResult<_>>()?;
     Ok(())
 }

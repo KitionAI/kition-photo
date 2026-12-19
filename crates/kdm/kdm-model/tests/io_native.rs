@@ -30,7 +30,7 @@ fn an_svg_round_trips_through_kition_photo_as_shapes() {
     let back = open_native("x.kphoto", &saved.bytes).document;
     assert_eq!(back.layers.len(), 2);
     assert!(back.layers.iter().all(|l| matches!(l.content, LayerContent::Shape(_))));
-    // The shapes as drawn: their paths, fills and strokes (the replica holds no rendered
+    // The shapes as drawn: their paths, fills and strokes (the KDM state holds no rendered
     // appearance, which the engine draws again on open).
     for (layer, original) in back.layers.iter().zip(&r.document.layers) {
         let (LayerContent::Shape(shape), LayerContent::Shape(before)) = (&layer.content, &original.content) else { unreachable!() };

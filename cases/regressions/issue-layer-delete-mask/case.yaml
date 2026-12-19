@@ -3,7 +3,7 @@ id: regressions/issue-layer-delete-mask
 feature: photo.agent.saved
 intent: >-
   Deleting a layer deletes its mask with it: the mask's Surface is the layer's own, and one left
-  behind in the replica made the image in memory differ from the same image read from its PSD,
+  behind in the KDM state made the image in memory differ from the same image read from its PSD,
   which the agents' premise guard reads as a change by others.
 layer: gate
 source:

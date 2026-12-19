@@ -5,7 +5,7 @@ intent: >-
   What the headless kit describes as the image is what its file holds (KHP A53): after
   conformance/edit.json runs and the image is saved, closing and opening it again (what a failed
   run's rollback does to a clean document) describes the same image apart from layer ids. The
-  selection is the person's own editing state, never in the shared replica or a PSD, so
+  selection is the person's own editing state, never in the shared KDM state or a PSD, so
   `hasSelection` is not reported as content; before, it flipped from true to false after a
   rollback, so the image did not look as it was.
 layer: gate

@@ -1,5 +1,5 @@
 #![no_main]
-//! Opens arbitrary bytes as a .kphoto: the container's reader, then the replica its content holds.
+//! Opens arbitrary bytes as a .kphoto: the container's reader, then the KDM state its content holds.
 
 use libfuzzer_sys::fuzz_target;
 

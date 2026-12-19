@@ -1,12 +1,12 @@
 //! Opening and saving a `.kphoto` (architecture §9): the Kition document file
-//! ([`kition_photo_format`]) whose `content.json` is the image's replica content, so every saved
-//! image has a replica and every file names its document and its objects.
+//! ([`kition_photo_format`]) whose `content.json` is the image's KDM state content, so every saved
+//! image has a KDM state and every file names its document and its objects.
 //!
-//! - [`write`] saves a session's replica: its content, `meta.json`'s copies of its identity, the
+//! - [`write`] saves a session's KDM state: its content, `meta.json`'s copies of its identity, the
 //!   entries the file had that this build does not know, and, for a package, the bytes of every
 //!   asset the content names (`assets/<sha256>`). A plain file holds no bytes: the host keeps
 //!   them (the session's [`PhotoSession::assets`]).
-//! - [`save`] saves a document that has no replica yet: it makes a fresh one (under the identity
+//! - [`save`] saves a document that has no KDM state yet: it makes a fresh one (under the identity
 //!   the document's file carried, if any) and writes it as a package, since no host holds its
 //!   bytes.
 //! - [`open`] opens a file as a session on a new line of changes, with the bytes a package
@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use kition_kit::kdm::{ActorId, KdmError, Replica};
+use kition_kit::kdm::{ActorId, KdmError, KdmState};
 use kition_kit::session::{KitError, KitModel, MemoryBlobs};
 use kition_photo_doc::Document;
 use kition_photo_format::{Container, ContainerError, Meta};
@@ -31,7 +31,7 @@ use crate::{PhotoModel, PhotoSession, Result};
 
 /// A `.kphoto` opened ([`open`]).
 pub struct Opened {
-    /// The image as a replica on a new line of changes.
+    /// The image as a KDM state on a new line of changes.
     pub session: PhotoSession,
     /// The file's entries this build does not know, kept to be written back ([`write`]).
     pub extra: Vec<(String, Vec<u8>)>,
@@ -93,7 +93,7 @@ fn file_error(error: ContainerError) -> KitError {
     KitError::new(error.to_string())
 }
 
-/// `session`'s replica as a `.kphoto`: its content, `meta.json`'s copies of its identity, `extra`
+/// `session`'s KDM state as a `.kphoto`: its content, `meta.json`'s copies of its identity, `extra`
 /// (a file's entries this build does not know, a package's `assets/` left out), and with
 /// `package` (or in a process where [`package_every_file`]) the bytes of every asset the content
 /// names. The same state gives the same bytes.
@@ -103,11 +103,11 @@ pub fn write(session: &PhotoSession, extra: &[(String, Vec<u8>)], package: bool)
     if !package {
         remember(&content.blobs);
     }
-    let replica = session.replica();
+    let kdm_state = session.kdm_state();
     let meta = Meta {
         kdm: kition_kit::kdm::KDM_VERSION,
-        schema_version: replica.schema().schema_version,
-        doc_id: replica.doc_id().to_string(),
+        schema_version: kdm_state.schema().schema_version,
+        doc_id: kdm_state.doc_id().to_string(),
         ..Meta::default()
     };
     let mut container = Container { meta, content: content.content, extra: kition_photo_format::unpacked(extra) };
@@ -117,7 +117,7 @@ pub fn write(session: &PhotoSession, extra: &[(String, Vec<u8>)], package: bool)
     kition_photo_format::write(&container).map_err(file_error)
 }
 
-/// `document`, which has no replica yet, as a package: a fresh replica under `doc_id` (the
+/// `document`, which has no KDM state yet, as a package: a fresh KDM state under `doc_id` (the
 /// identity its file carried; a new one when `None`) with the bytes of every asset it names.
 pub fn save(document: &Document, doc_id: Option<&str>) -> Result<Vec<u8>> {
     write(&PhotoSession::create_with_id(document, doc_id)?, &[], true)
@@ -128,18 +128,18 @@ pub fn save(document: &Document, doc_id: Option<&str>) -> Result<Vec<u8>> {
 /// document than the content.
 pub fn open(bytes: &[u8]) -> Result<Opened> {
     let file = kition_photo_format::read(bytes).map_err(file_error)?;
-    let replica = Replica::load(PhotoModel::schema(), &file.content, ActorId::random()).map_err(|error| match error {
+    let kdm_state = KdmState::load(PhotoModel::schema(), &file.content, ActorId::random()).map_err(|error| match error {
         KdmError::NewerSchema { .. } => KitError::new(format!("too-new: {error}")),
         other => KitError::new(format!("damaged: {other}")),
     })?;
-    if !crate::same_schema(&replica) {
+    if !crate::same_schema(&kdm_state) {
         return Err(KitError::new(format!(
             "damaged: the content was written with another schema version ({}); this build reads version {}",
-            replica.min_schema_version(),
-            replica.schema().schema_version
+            kdm_state.min_schema_version(),
+            kdm_state.schema().schema_version
         )));
     }
-    let doc_id = replica.doc_id().to_string();
+    let doc_id = kdm_state.doc_id().to_string();
     if file.meta.doc_id != doc_id {
         return Err(KitError::new(format!("damaged: meta.json names document {}, the content {doc_id}", file.meta.doc_id)));
     }
@@ -148,14 +148,14 @@ pub fn open(bytes: &[u8]) -> Result<Opened> {
     for (hash, bytes) in kition_photo_format::packed_assets(&file.extra) {
         blobs.0.insert(hash, Arc::from(bytes));
     }
-    for hash in crate::state_blobs(&replica) {
+    for hash in crate::state_blobs(&kdm_state) {
         if !blobs.0.contains_key(&hash)
             && let Some(bytes) = recall(&hash)
         {
             blobs.0.insert(hash, bytes);
         }
     }
-    let session = PhotoSession::from_replica(replica, blobs)?;
+    let session = PhotoSession::from_kdm_state(kdm_state, blobs)?;
     reserve_ids(session.document());
     Ok(Opened { session, extra: kition_photo_format::unpacked(&file.extra), package })
 }
@@ -176,16 +176,16 @@ pub fn open_document(bytes: &[u8]) -> Result<Document> {
     Ok(open(bytes)?.session.document().clone())
 }
 
-/// `bytes` (a `.kphoto`) holding `replica`'s content instead of its own (`file.fork`): `meta.json`
-/// names `replica`'s document, and of a package's assets only those `replica`'s state names stay;
+/// `bytes` (a `.kphoto`) holding `kdm_state`'s content instead of its own (`file.fork`): `meta.json`
+/// names `kdm_state`'s document, and of a package's assets only those `kdm_state`'s state names stay;
 /// the other entries the file had stay as they were.
-pub fn with_replica(bytes: &[u8], replica: &Replica) -> Result<Vec<u8>> {
+pub fn with_kdm_state(bytes: &[u8], kdm_state: &KdmState) -> Result<Vec<u8>> {
     let mut file = kition_photo_format::read(bytes).map_err(file_error)?;
-    let keep = crate::state_blobs(replica);
+    let keep = crate::state_blobs(kdm_state);
     file.extra.retain(|(name, _)| name.strip_prefix(kition_photo_format::PACKED).is_none_or(|hash| keep.contains(hash)));
-    file.meta.doc_id = replica.doc_id().to_string();
-    file.meta.schema_version = replica.schema().schema_version;
-    file.content = replica.content_snapshot().map_err(crate::kit_err)?;
+    file.meta.doc_id = kdm_state.doc_id().to_string();
+    file.meta.schema_version = kdm_state.schema().schema_version;
+    file.content = kdm_state.content_snapshot().map_err(crate::kit_err)?;
     kition_photo_format::write(&file).map_err(file_error)
 }
 

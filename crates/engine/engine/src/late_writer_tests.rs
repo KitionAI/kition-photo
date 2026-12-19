@@ -8,7 +8,7 @@ use crate::{Origin, Session};
 fn late_writer_agent_cannot_undo_a_snapshot_over_a_colleague() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width":24,"height":16})).unwrap();
-    // The unsupported/reset-replica path keeps local snapshot history.
+    // The unsupported/reset-KDM-state path keeps local snapshot history.
     let st = s.active_mut().unwrap();
     st.kdm = None;
     st.kdm_blocked = true;

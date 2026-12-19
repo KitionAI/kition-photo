@@ -159,7 +159,7 @@ fn edits(change: Change, id: u64, target: u64, scope: usize) -> Vec<(&'static st
 }
 
 /// The persisted document, including every layer field and every surface's content hashes.
-/// The replica is deliberately excluded: independent reference edits have no replica history.
+/// The KDM state is deliberately excluded: independent reference edits have no KDM state history.
 fn saved(bytes: &[u8]) -> Value {
     common::saved(bytes)
 }

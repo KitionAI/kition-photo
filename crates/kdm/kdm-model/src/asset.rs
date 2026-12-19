@@ -2,7 +2,7 @@
 //! `asset.put` and `asset.get`). Every binary the image names is an asset: each 256×256 tile of a
 //! layer, mask, channel or video frame, a pattern's tiles, the ICC profile, EXIF, the PSD parts
 //! kept verbatim (resources, global blocks, a layer's unknown blocks, the raw descriptors of type,
-//! shape, smart object and style) and an embedded smart object's source file. The replica names
+//! shape, smart object and style) and an embedded smart object's source file. The KDM state names
 //! each `kition-asset:<sha256>` and never holds the bytes, so a change, a snapshot and a `.kphoto`
 //! carry references only.
 //!

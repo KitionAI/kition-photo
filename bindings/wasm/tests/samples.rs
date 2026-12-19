@@ -49,7 +49,7 @@ fn every_committed_sample_loads_and_saves_to_its_own_bytes() {
         let content = file.content;
         let entry: Value = serde_json::from_slice(&content).unwrap_or_else(|error| panic!("{sample}: content.json is JSON: {error}"));
         let doc = PhotoDocument::open(name_of(&sample), &bytes).unwrap_or_else(|error| panic!("{sample}: {error}"));
-        assert!(doc.has_replica(), "{sample} opens from its replica");
+        assert!(doc.has_kdm_state(), "{sample} opens from its KDM state");
         assert_eq!(doc.doc_id().as_deref(), entry["docId"].as_str(), "{sample} keeps its document id");
         assert_eq!(doc.save(Some(name_of(&sample))).unwrap(), bytes, "{sample} saves to its own bytes");
     }

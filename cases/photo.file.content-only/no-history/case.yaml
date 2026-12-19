@@ -3,7 +3,7 @@ id: photo.file.content-only/no-history
 feature: photo.file.content-only
 intent: >-
   A .kphoto holds the image's content, not its history (kition-sdk data model 7.4): an unchanged
-  image saves to the same bytes. What the file's replica entry (content.json) holds and does not
+  image saves to the same bytes. What the file's KDM state entry (content.json) holds and does not
   hold is checked by photo.file.content-only/content-entry.
 layer: gate
 source:

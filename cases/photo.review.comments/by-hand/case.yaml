@@ -12,7 +12,7 @@ intent: >-
   it in the panel brings it into view, its pin stronger; resolved threads have no pin unless
   chosen. The panel, the shortcut and the canvas's and Layers rows' menus start a comment, also
   for a person who may only comment; a viewer sees and opens threads only. The keyboard goes back
-  to the image after a comment is sent or cancelled. A PSD opened on its stored replica keeps what
+  to the image after a comment is sent or cancelled. A PSD opened on its stored KDM state keeps what
   its notes cannot hold.
 layer: gate
 dimension: function

@@ -14,7 +14,7 @@ intent: >-
   already holds it; another document's state is refused. changesSince answers a receipt or why
   not; modelReply names only the objects a reply holds by their tool ids, as the whole document's
   tool ids name them; modelDescribe and modelBatch go through the object model. The same draft
-  rules hold in the replica bridge (kdm-model drafts and containers).
+  rules hold in the KDM state bridge (kdm-model drafts and containers).
 layer: gate
 dimension: collab
 source:

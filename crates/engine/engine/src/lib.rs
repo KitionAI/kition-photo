@@ -172,11 +172,11 @@ pub(crate) fn active_layer_of(s: &Session) -> std::result::Result<&kition_photo_
 
 /// Per-document editing state.
 ///
-/// The shared document lives in a KDM replica ([`kdm_bridge`]): `doc` is the engine's working
+/// The shared document lives in a KDM state ([`kdm_bridge`]): `doc` is the engine's working
 /// view of it, plus this person's own state (`selection`, `quick_mask`), which is never
-/// replicated. Commands change `doc`; [`Session::edit`] writes the change to the replica as one
+/// replicated. Commands change `doc`; [`Session::edit`] writes the change to the KDM state as one
 /// transaction. `history` is this person's undo stack: its labels and snapshots drive the History
-/// panel, the history brush and Fade, while undo and redo run on the replica (so they never take
+/// panel, the history brush and Fade, while undo and redo run on the KDM state (so they never take
 /// back a collaborator's edit) and only restore the selection from the snapshots.
 #[derive(Debug)]
 pub struct DocState {
@@ -188,22 +188,22 @@ pub struct DocState {
     pub(crate) other_history: History,
     /// Whose steps `history` holds.
     pub(crate) history_scope: UndoScope,
-    /// The replica, made on the first change to the shared document (or the first request for
+    /// The KDM state, made on the first change to the shared document (or the first request for
     /// it), so opening a document costs nothing extra. `None` until then, or after the document
-    /// left a replica that refused it ([`DocState::kdm_resets`]); it then undoes from `history`'s
+    /// left a KDM state that refused it ([`DocState::kdm_resets`]); it then undoes from `history`'s
     /// snapshots, as before the bridge.
     pub(crate) kdm: Option<kdm_model::PhotoSession>,
-    /// The history holds shared changes no replica has (taken while `kdm` was `None` after a
-    /// reset): the next replica marks them as snapshot steps.
+    /// The history holds shared changes no KDM state has (taken while `kdm` was `None` after a
+    /// reset): the next KDM state marks them as snapshot steps.
     pub(crate) kdm_unbacked: bool,
     /// The history holds snapshot steps (see `kdm_unbacked`): they are forgotten when the first
     /// collaborator's change arrives, since restoring a snapshot would take that change back.
     pub(crate) kdm_snapshot_steps: bool,
-    /// Making a replica failed for a reason other than a too-deep layer tree: don't retry.
+    /// Making a KDM state failed for a reason other than a too-deep layer tree: don't retry.
     pub(crate) kdm_blocked: bool,
-    /// How many times the document left its replica (see [`DocState::kdm_resets`]).
+    /// How many times the document left its KDM state (see [`DocState::kdm_resets`]).
     pub(crate) kdm_resets: u64,
-    /// The document's identity a PSD carried (H5, [`kdm_bridge::DOC_ID_BLOCK`]): the replica
+    /// The document's identity a PSD carried (H5, [`kdm_bridge::DOC_ID_BLOCK`]): the KDM state
     /// made for it takes this `docId`.
     pub(crate) file_doc_id: Option<String>,
     /// The entries of the `.kphoto` the document was opened from that this build does not know,
@@ -260,8 +260,8 @@ pub struct DocState {
     pub psd_values: bool,
 }
 
-/// A detached copy, for comparing states: the replica stays with the original (the copy has none
-/// and undoes from its snapshots, as documents without a replica do).
+/// A detached copy, for comparing states: the KDM state stays with the original (the copy has none
+/// and undoes from its snapshots, as documents without a KDM state do).
 impl Clone for DocState {
     fn clone(&self) -> Self {
         Self {
@@ -302,11 +302,11 @@ impl Clone for DocState {
 
 impl DocState {
     pub fn new(doc: Document, path: Option<String>) -> Self {
-        Self::with_replica(doc, path, None)
+        Self::with_kdm_state(doc, path, None)
     }
 
-    /// [`DocState::new`] over a replica that already holds `doc` (its view must be `doc`).
-    pub(crate) fn with_replica(doc: Document, path: Option<String>, kdm: Option<kdm_model::PhotoSession>) -> Self {
+    /// [`DocState::new`] over a KDM state that already holds `doc` (its view must be `doc`).
+    pub(crate) fn with_kdm_state(doc: Document, path: Option<String>, kdm: Option<kdm_model::PhotoSession>) -> Self {
         let active_layer = doc.top_layer();
         let next_layer = doc.next_layer_number();
         let mut history = History::default();
@@ -360,7 +360,7 @@ impl DocState {
     /// Gives a number in this document ([`Document::number_layers`]) to every layer made since the
     /// document was last synced where no numbering ran (a command that changed the document
     /// outside an edit), and to a copy that kept another layer's id. The view state naming such a
-    /// layer follows it. Run before the document is written to its replica.
+    /// layer follows it. Run before the document is written to its KDM state.
     pub(crate) fn number_layers(&mut self) {
         let had: std::collections::HashSet<LayerId> = self.synced.walk().into_iter().map(|(_, _, l)| l.id).collect();
         let keep = |id: LayerId| had.contains(&id);
@@ -508,7 +508,7 @@ pub struct Session {
     origin: Option<Origin>,
     /// Commands running, counting the ones a command runs itself (0 between commands).
     depth: u32,
-    /// Inside [`analysis_cmds::compound`]: edits leave the replica's undo groups alone.
+    /// Inside [`analysis_cmds::compound`]: edits leave the KDM state's undo groups alone.
     kdm_hold: u32,
 }
 
@@ -562,7 +562,7 @@ impl Session {
             let steps = if redo { history.redo_external() } else { history.undo_external() };
             if st.kdm.is_none() || steps == kition_photo_ops::SNAPSHOT_STEP {
                 return Err(EngineError::Other(format!(
-                    "`{id}` would restore a document snapshot without collaborator-safe replica history; it is not available to agents"
+                    "`{id}` would restore a document snapshot without collaborator-safe KDM state history; it is not available to agents"
                 )));
             }
         }
@@ -620,8 +620,8 @@ impl Session {
         self.add_document_with(doc, path, None)
     }
 
-    /// [`Session::add_document`], over `kdm` if given (a replica whose view is `doc`), else a new
-    /// replica.
+    /// [`Session::add_document`], over `kdm` if given (a KDM state whose view is `doc`), else a new
+    /// KDM state.
     pub(crate) fn add_document_with(&mut self, mut doc: Document, path: Option<String>, kdm: Option<kdm_model::PhotoSession>) -> usize {
         // Persisted IDs can overlap the allocator, so check every replacement too.
         while self.docs.iter().any(|st| st.doc.id == doc.id) {
@@ -630,7 +630,7 @@ impl Session {
         // Layers keep the ids their file or source document gave them. A document a command makes
         // (its layers made outside any document's numbering) is numbered from 1 in walk order, so
         // its ids never depend on what else is open; one handed in from outside a command keeps
-        // the ids it has, which its maker may name. A replica's view is numbered already.
+        // the ids it has, which its maker may name. A KDM state's view is numbered already.
         if kdm.is_none() {
             if self.depth > 0 {
                 doc.number_layers(1);
@@ -644,7 +644,7 @@ impl Session {
         let mut st = match kdm {
             Some(mut kdm) => {
                 kdm.set_view(doc.clone());
-                DocState::with_replica(doc, path, Some(kdm))
+                DocState::with_kdm_state(doc, path, Some(kdm))
             }
             None => DocState::new(doc, path),
         };
@@ -879,7 +879,7 @@ impl Session {
                 if d.name != st.doc.name {
                     Arc::make_mut(&mut d).name.clone_from(&st.doc.name);
                 }
-                // The shared document steps back on the replica, keeping collaborators' edits;
+                // The shared document steps back on the KDM state, keeping collaborators' edits;
                 // only this person's state (the selection) comes from the snapshot.
                 let d = st.kdm_step(d, steps, true);
                 // Pixels this step can have touched, so the canvas recomposites only that

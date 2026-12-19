@@ -21,7 +21,7 @@ kition-headless = { workspace = true }
 kition-photo-automation = { workspace = true }
 kition-photo-codecs = { workspace = true }
 kition-photo-kit = { workspace = true }
-# The .kphoto bundle's replica (`PhotoFiles`, file.identity): its schema, blobs and error type.
+# The .kphoto bundle's KDM state (`PhotoFiles`, file.identity): its schema, blobs and error type.
 kition-photo-engine = { workspace = true }
 kition-kit-server = { workspace = true }
 

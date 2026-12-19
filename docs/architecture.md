@@ -139,7 +139,7 @@ kition-photo/
 │  │  ├─ format/               kition-photo-format    the .kphoto file (kition-container), packages, the tile codec, the host's files
 │  │  └─ io/                   kition-photo-io        import/export orchestration; doc ⇄ PSD mapping
 │  └─ kdm/
-│     └─ kdm-model/            kdm-model              bridges the document to a kit.photo KDM replica
+│     └─ kdm-model/            kdm-model              bridges the document to a kit.photo KDM state
 ├─ bindings/
 │  ├─ wasm/                    kition-photo-kit       the engine behind Kition's `KitDocument` contract, compiled to WebAssembly for the editor
 │  └─ headless/                kition-photo           the headless kit executable that agents drive
@@ -233,9 +233,9 @@ pub struct Document {
 }
 ```
 
-The session's own parts of `Document` are in no replica, no file and no view state: `id` and
+The session's own parts of `Document` are in no KDM state, no file and no view state: `id` and
 `name` (this view's handle and title), the selection and the quick mask (`crates/kdm/kdm-model/src/lib.rs`).
-The replica holds the rest: an auto-named type layer stores an empty name, which every read
+The KDM state holds the rest: an auto-named type layer stores an empty name, which every read
 derives from its text (`kdm_model::type_layer_name`, H12), so two people typing in one layer both
 see the merged text's name; a name a person gives is stored. Every binary is a `kition-asset:`
 reference (see Live co-editing, Assets).
@@ -362,15 +362,15 @@ psd/src/
   written by `kition-container` for Photo's format (`kition_photo_format::PHOTO`): a ZIP of
   `mimetype` (stored, first: `application/vnd.kition.photo+zip`), `meta.json` (`format`
   `kition.photo`, `formatVersion`, `kit` `kit.photo`, and copies of `kdm`, `schemaVersion` and
-  `docId`) and `content.json`, the image's KDM content (`Replica::content_snapshot`, kition-sdk
+  `docId`) and `content.json`, the image's KDM content (`KdmState::content_snapshot`, kition-sdk
   data model 7.4): the state alone, one object per line, no version, no deleted or overwritten
   content, no authors; the same state is the same bytes. The content holds the document's id and
   every object's id, so a byte copy of the file is the same document. Any other entry with a safe
   name is kept byte for byte and written back. The history (undo steps) stays in the session and
   the host's store, never in the file. There is no `manifest.json`, no folder form and no reader of
   an earlier layout: a file of the earlier form is not a Kition Photo file.
-  - **Every saved document has a replica.** `kdm_model::kphoto` opens and saves the file where the
-    replica is made: `DocState::save_kphoto` writes the session's replica; a document that has made
+  - **Every saved document has a KDM state.** `kdm_model::kphoto` opens and saves the file where the
+    KDM state is made: `DocState::save_kphoto` writes the session's KDM state; a document that has made
     none yet saves through a fresh one, under the identity its file carried (a PSD's `kDId`), as a
     package (below). `kition-photo-io`, a layer below, opens and saves a `.kphoto` only through the
     reader and writer its caller passes in (`kition_photo_io::Native`, `kdm_model::kphoto::NATIVE`):
@@ -389,7 +389,7 @@ psd/src/
     them (`kphoto::recall`), as it would in the host's store; what is missing the session asks the
     host for (`wanted_assets`).
   - No thumbnail or preview: the file is not a picture another program opens.
-- **Content only.** The replica holds no person's view (the selection, the
+- **Content only.** The KDM state holds no person's view (the selection, the
   quick mask, collapsed groups, the timeline's playhead, the last applied layer comp)
   or the session's document handle and title: two people who open the same file and save it write
   the same bytes. The view goes to the host's `view-state` store in the shape every kit keeps,
@@ -400,7 +400,7 @@ psd/src/
   are kept nowhere: an image opens with none.
 - **Autosave** is the editor frame's (it saves after each edit through the host) and recovery is the host's history; the kit keeps no autosaver or recovery folder of its own.
 - **PSD is the interchange format,** and `.kphoto` is the lossless native one. A new image is a PSD (`kit.json` `creates` lists `.psd` first; New Image… in the editor writes one too), and its first save carries the document's identity (the `kDId` block). The `.kphoto` is for an explicit choice (the second `creates` entry, File › Save as Kition Image…) and for Kition One. An image opened from a PSD or PSB is saved in that format, and the editor never asks to convert it; File › Save as Kition Image… writes a `.kphoto` beside it and the host opens it in the same tab (`host/open`, `placement: tab`), and with a `.kphoto` open File › Export as PSD… writes a PSD beside it and stays (`bytesAs`, `web/src/io/copyFormat.ts`).
-- **A PSD carries the document's identity** in Kition's private global block `kDId` (`{"docId": …}`, `crates/engine/engine/src/kdm_bridge.rs` `DOC_ID_BLOCK`), apart from `kRId`'s keys, which another program's rewrite invalidates: it is written on every PSD save and read on open, so the replica made for the file takes that `docId`; the block is never part of the image's content. It lasts as long as the program that last saved the file kept private blocks. A second copy of the same document opened beside it gets a new identity.
+- **A PSD carries the document's identity** in Kition's private global block `kDId` (`{"docId": …}`, `crates/engine/engine/src/kdm_bridge.rs` `DOC_ID_BLOCK`), apart from `kRId`'s keys, which another program's rewrite invalidates: it is written on every PSD save and read on open, so the KDM state made for the file takes that `docId`; the block is never part of the image's content. It lasts as long as the program that last saved the file kept private blocks. A second copy of the same document opened beside it gets a new identity.
 
 ### 9.1 Stored values
 
@@ -553,7 +553,7 @@ Open work is listed in [roadmap.md](roadmap.md), from the feature catalogue (`fe
 
 ### Live co-editing
 
-The editor negotiates `live-editing` when the host offers it and the engine opens. The SDK document macro routes start, export, receive, acknowledgement and touched-object inspection through the active Photo replica. The host starts each editor from the same file, stored snapshot, blobs and ordered sequence. It persists each nonempty submission, acknowledges the exact accepted bytes and delivers the changes and blobs to the other editors in order. Photo sends zero grid axis moves.
+The editor negotiates `live-editing` when the host offers it and the engine opens. The SDK document macro routes start, export, receive, acknowledgement and touched-object inspection through the active Photo KDM state. The host starts each editor from the same file, stored snapshot, blobs and ordered sequence. It persists each nonempty submission, acknowledges the exact accepted bytes and delivers the changes and blobs to the other editors in order. Photo sends zero grid axis moves.
 
 | Operation | Scope and duration |
 | --- | --- |
@@ -569,6 +569,6 @@ The editor negotiates `live-editing` when the host offers it and the engine open
 
 The editor (`web/src/leaseScopes.ts`, `web/src/leaseDispatch.ts`) obtains the applicable grants before running a command and releases the grants on completion or refusal. Compound grants use sorted scope strings. Operations on a group also request its members, allowing an equality-based host to arbitrate a race between a group operation and a descendant edit. Every writing command names its scopes or is one that needs none (typed characters, the quick mask, a new comment thread, comp, path or pattern, the application's presets); a writing command for which no scope can be named (no layer to act on) is refused, never run unleased (`tests/scenarios/engine.test.mjs` SC-L4 checks every command the engine lists). A drag takes its grants at the press and a dialog at its first preview; the release and Apply first reconfirm every grant (`reconfirm`), and a command reusing a grant a drag or dialog holds reconfirms it too: when one was lost (it expired while the connection was down and someone else took it), the drag is cancelled or the preview taken away and nothing is written. Every refusal is told: the holder in their colour, that the other editors cannot be reached (`unavailable`), or that the change names nothing to act on.
 
-**Assets (H3, H4).** Every binary the image names is an asset the host keeps, named `kition-asset:<sha256>` in the replica (`crates/kdm/kdm-model/src/asset.rs`): each 256×256 tile of a layer, mask, channel, video frame or pattern (its bytes are the tile codec, `application/x-kition-photo-tile+zstd`), the ICC profile, EXIF, the PSD parts kept verbatim (resources, global blocks, a layer's unknown blocks, the raw descriptors of type, shape, smart object and style) and an embedded smart object's source. A reference is kition-kdm's asset reference (`KitModel` M30), `{asset: "kition-asset:<sha256>", mime, size}`, the one form every kit stores; the SDK reads such a value as one blob, so a change shows it changed whole and an agent's premise guard reads an earlier tile through the history's blob reads. A change, a live batch and a snapshot carry references only: `blobs`, `blobsSince` and `addBlobs` answer and take empty bundles, so a filter over a whole 24-megapixel layer sends a batch of a few hundred references, not the tiles. The editor (`web/src/assets.ts`) keeps every asset the engine lists as new (`newAssets`, asset references, then `asset.put`, eight at a time; one the host could not keep goes back on the list, `assetsNotKept`) and hands the engine the bytes of those it shows and lacks (`wantedAssets`, `asset.get`, then `addAssets` with up to 128 at once, so a layer's tiles are read again once; not an edit), asking again a moment later for a tile whose author's put has not landed yet. Until its bytes arrive a tile reads as the default pixel and painting over it is refused ("the image's pixels are still loading"), so nothing replaces pixels nobody here could see; any other asset reads as a placeholder that is written back as its own reference. A file brings its own bytes: a PSD opened on its stored replica decodes them from the file.
+**Assets (H3, H4).** Every binary the image names is an asset the host keeps, named `kition-asset:<sha256>` in the KDM state (`crates/kdm/kdm-model/src/asset.rs`): each 256×256 tile of a layer, mask, channel, video frame or pattern (its bytes are the tile codec, `application/x-kition-photo-tile+zstd`), the ICC profile, EXIF, the PSD parts kept verbatim (resources, global blocks, a layer's unknown blocks, the raw descriptors of type, shape, smart object and style) and an embedded smart object's source. A reference is kition-kdm's asset reference (`KitModel` M30), `{asset: "kition-asset:<sha256>", mime, size}`, the one form every kit stores; the SDK reads such a value as one blob, so a change shows it changed whole and an agent's premise guard reads an earlier tile through the history's blob reads. A change, a live batch and a snapshot carry references only: `blobs`, `blobsSince` and `addBlobs` answer and take empty bundles, so a filter over a whole 24-megapixel layer sends a batch of a few hundred references, not the tiles. The editor (`web/src/assets.ts`) keeps every asset the engine lists as new (`newAssets`, asset references, then `asset.put`, eight at a time; one the host could not keep goes back on the list, `assetsNotKept`) and hands the engine the bytes of those it shows and lacks (`wantedAssets`, `asset.get`, then `addAssets` with up to 128 at once, so a layer's tiles are read again once; not an edit), asking again a moment later for a tile whose author's put has not landed yet. Until its bytes arrive a tile reads as the default pixel and painting over it is refused ("the image's pixels are still loading"), so nothing replaces pixels nobody here could see; any other asset reads as a placeholder that is written back as its own reference. A file brings its own bytes: a PSD opened on its stored KDM state decodes them from the file.
 
 The SDK overlay uses Photo's image, layer and owned-object geometry and the type engine's caret segments and line layout. Its coordinates follow canvas pan and zoom. History author outlines use the same locator. The document renderer, layer thumbnails, exports and print pipeline take their pixels from the engine. A remote deletion closes the affected type editor, announces the deletion and drops the stale layer selection.

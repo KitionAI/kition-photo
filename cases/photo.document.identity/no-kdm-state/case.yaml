@@ -1,0 +1,24 @@
+format: 1
+id: photo.document.identity/no-kdm-state
+feature: photo.document.identity
+intent: >-
+  Through the real kition-photo process: a PSD another program wrote (no Kition kDId block; the
+  kit makes a KDM state under a new id each time it opens one) and an empty file carry no identity,
+  and each forks as the same bytes with no docId, while every .kphoto holds a KDM state (one saved
+  from a document without a session KDM state holds a fresh one) and names its document; bytes that
+  are no picture of this kit are refused as unsupported_format by both file.identity and
+  file.fork, never answered with no identity, and the fork writes nothing. A PSD Kition saved
+  names its document (owner approved 2026-12-04; see names-its-document).
+layer: gate
+tags: [headless]
+source:
+  kind: synthetic
+  from: bindings/headless/tests/identity.rs (files_without_a_kdm_state_have_no_identity_and_bytes_of_no_picture_are_refused)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: identity, filter: files_without_a_kdm_state_have_no_identity_and_bytes_of_no_picture_are_refused }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-20"

@@ -17,7 +17,7 @@ fn reopen(doc: &mut PhotoDocument, seq: u64) -> PhotoDocument {
     let file = doc.save(Some(FILE)).unwrap();
     let snapshot = doc.snapshot().unwrap();
     let version = doc.version().unwrap();
-    let mut cold = PhotoDocument::open_with_replica(FILE, &file, &snapshot, &doc.blobs().unwrap()).unwrap();
+    let mut cold = PhotoDocument::open_with_kdm_state(FILE, &file, &snapshot, &doc.blobs().unwrap()).unwrap();
     assert_eq!(cold.version().unwrap(), version, "opening a checkpoint wrote a transaction");
     assert_eq!(cold.snapshot().unwrap(), snapshot);
     apply(&mut cold, LiveRequest::Start(seq));

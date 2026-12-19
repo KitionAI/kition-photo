@@ -37,7 +37,7 @@ pub struct HistoryState {
     pub doc: Arc<Document>,
     /// The layers targeted when this state was created.
     pub layers: LayerTarget,
-    /// Undo steps an outside store (the document's KDM replica) took for the step that created
+    /// Undo steps an outside store (the document's KDM state) took for the step that created
     /// this state; undoing or redoing the step undoes or redoes that many there too.
     pub external: u32,
 }

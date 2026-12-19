@@ -1,6 +1,6 @@
-//! Bridges the Photo engine's `Document` ([`kition_photo_doc`]) to a `kit.photo` KDM replica.
+//! Bridges the Photo engine's `Document` ([`kition_photo_doc`]) to a `kit.photo` KDM state.
 //!
-//! [`PhotoModel`] implements [`KitModel`]: it is the engine's materialised view of a replica, the
+//! [`PhotoModel`] implements [`KitModel`]: it is the engine's materialised view of a KDM state, the
 //! same `Document` the rest of the engine already knows. Layers, surfaces (masks, video frames)
 //! and channels become KDM objects; a layer's or surface's pixels become one content-addressed
 //! blob per 256×256 tile ([`tiles`]), keyed `"x,y"` in its `tiles` map, so concurrent edits to
@@ -14,7 +14,7 @@
 //! writing a whole document in one creating transaction, or only what a command changed.
 //!
 //! `Document.selection` and `Document.quick_mask` (the selection, edited as a channel) are
-//! per-person state and are never written to the replica; nor are `Document::id` and
+//! per-person state and are never written to the KDM state; nor are `Document::id` and
 //! `Document::name` (this view's own identity and file title), nor each person's view
 //! ([`private`]: a group's expanded state, the timeline's playhead, the last applied comp). The rest of the document-level state (metadata, measurement, slices, the timeline, …)
 //! round-trips through the `Image.docState` map ([`doc_state`]), one register per part, so two
@@ -25,8 +25,8 @@
 //! `height`), so a layer's `tiles` map holds at most 100 × 100 = 10,000 keys over the canvas.
 //!
 //! **Layer ids.** Every layer stores its engine id in its read-only `number` field, so a reopen,
-//! a replica-only open and a peer all give a layer the same id; two layers that store one number
-//! are told apart the same way on every replica (see [`read`]).
+//! a KDM-state-only open and a peer all give a layer the same id; two layers that store one number
+//! are told apart the same way on every KDM state (see [`read`]).
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -50,7 +50,7 @@ mod write;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use kition_kit::kdm::{ActorId, KdmError, ObjectId, Replica, Schema, Tx};
+use kition_kit::kdm::{ActorId, KdmError, KdmState, ObjectId, Schema, Tx};
 use kition_kit::session::{BlobSink, BlobSource, Damage, IdMap, KitError, KitModel};
 use kition_photo_doc::{Document, Layer, LayerContent, LayerId};
 use kition_photo_geom::TileCoord;
@@ -59,7 +59,7 @@ use kition_photo_raster::Surface;
 pub use kition_kit;
 
 /// The name a type layer gets from its text: its first non-empty line, at most 40 characters
-/// ("Type Layer" for none). A type layer named so is auto-named (H12): the replica stores its name
+/// ("Type Layer" for none). A type layer named so is auto-named (H12): the KDM state stores its name
 /// as empty and every read derives it from the text, so two people typing in one layer never
 /// leave a name only one of them typed; a name the person gave is stored.
 pub fn type_layer_name(text: &str) -> String {
@@ -68,7 +68,7 @@ pub fn type_layer_name(text: &str) -> String {
     if name.is_empty() { "Type Layer".into() } else { name }
 }
 
-/// The name the replica stores for `layer`: empty for an auto-named type layer
+/// The name the KDM state stores for `layer`: empty for an auto-named type layer
 /// ([`type_layer_name`]), else its own.
 pub(crate) fn stored_name(layer: &kition_photo_doc::Layer) -> String {
     match &layer.content {
@@ -124,30 +124,30 @@ pub const BLEND_MODES: &[&str] = &[
 /// 10,000 keys over the canvas.
 pub const MAX_CANVAS_SIDE: u32 = 25_600;
 
-/// Whether `replica` was written with this schema version: made under it, and no change of it
-/// under another. A replica of another version is not read (no reader for an older shape is
+/// Whether `kdm_state` was written with this schema version: made under it, and no change of it
+/// under another. A KDM state of another version is not read (no reader for an older shape is
 /// kept): a `.kphoto` holding one is refused.
-pub fn same_schema(replica: &Replica) -> bool {
-    let version = replica.schema().schema_version;
+pub fn same_schema(kdm_state: &KdmState) -> bool {
+    let version = kdm_state.schema().schema_version;
     let image = image_id();
     // An older shape can carry this version too (a schema numbered again from 1): its
     // containers are not the ones this schema declares.
-    let shaped = replica.map_entries(&image, "guides").is_ok()
-        && ["comps", "paths", "patterns"].iter().all(|field| replica.list(&image, field).is_ok())
-        && replica.objects_of_type("Layer").iter().all(|layer| ["styles", "frames"].iter().all(|field| replica.list(layer, field).is_ok()));
-    replica.min_schema_version() == version && replica.author_schema_version().is_none_or(|author| author == version) && shaped
+    let shaped = kdm_state.map_entries(&image, "guides").is_ok()
+        && ["comps", "paths", "patterns"].iter().all(|field| kdm_state.list(&image, field).is_ok())
+        && kdm_state.objects_of_type("Layer").iter().all(|layer| ["styles", "frames"].iter().all(|field| kdm_state.list(layer, field).is_ok()));
+    kdm_state.min_schema_version() == version && kdm_state.author_schema_version().is_none_or(|author| author == version) && shaped
 }
 
 /// [`same_schema`] for a snapshot's bytes; `false` for bytes that do not load.
-pub fn replica_matches(snapshot: &[u8]) -> bool {
-    Replica::load(<PhotoModel as KitModel>::schema(), snapshot, ActorId::random()).is_ok_and(|replica| same_schema(&replica))
+pub fn kdm_state_matches(snapshot: &[u8]) -> bool {
+    KdmState::load(<PhotoModel as KitModel>::schema(), snapshot, ActorId::random()).is_ok_and(|kdm_state| same_schema(&kdm_state))
 }
 
-/// The blobs `replica`'s current state references (tiles, ICC profiles, effects, the document
-/// state), and none that only its history or an undo step does: what a package of the replica
+/// The blobs `kdm_state`'s current state references (tiles, ICC profiles, effects, the document
+/// state), and none that only its history or an undo step does: what a package of the KDM state
 /// carries, and what a fork of one keeps (`file.fork`).
-pub fn state_blobs(replica: &Replica) -> BTreeSet<String> {
-    blob_gc::BlobIndex::build(replica).referenced().into_iter().collect()
+pub fn state_blobs(kdm_state: &KdmState) -> BTreeSet<String> {
+    blob_gc::BlobIndex::build(kdm_state).referenced().into_iter().collect()
 }
 
 /// The `Image` object's id: one per document, minted by [`write_document`] with
@@ -162,13 +162,13 @@ fn kit_err(error: impl std::fmt::Display) -> KitError {
 }
 
 /// Wraps anything `Display`s (a `serde_json::Error`, a `ParseIntError`, …) as a [`KdmError`],
-/// for the helper modules that write and read through a `Tx`/`Replica` and so return
+/// for the helper modules that write and read through a `Tx`/`KdmState` and so return
 /// [`KdmError`] directly (this crate's `KitModel` methods then convert it once with [`kit_err`]).
 pub(crate) fn kdm_err(error: impl std::fmt::Display) -> KdmError {
     KdmError::Engine(error.to_string())
 }
 
-/// The engine's view of a `kit.photo` replica: the same [`Document`] the rest of the engine
+/// The engine's view of a `kit.photo` KDM state: the same [`Document`] the rest of the engine
 /// knows, plus the id map and tree node map [`write_changes`] needs to find and place each
 /// layer's object again.
 pub struct PhotoModel {
@@ -191,7 +191,7 @@ impl PhotoModel {
         Self { document: read.document, layers: read.ids, nodes: read.nodes, unstored: read.unstored }
     }
 
-    /// Replaces the view after the caller wrote `document` to the replica itself (a diff bridge's
+    /// Replaces the view after the caller wrote `document` to the KDM state itself (a diff bridge's
     /// [`write_changes`]), with the maps that write left.
     pub fn adopt(&mut self, document: Document, layers: IdMap<LayerId>, nodes: Nodes) {
         self.document = document;
@@ -199,7 +199,7 @@ impl PhotoModel {
         self.nodes = nodes;
     }
 
-    /// The layers whose id the replica does not store yet, with that id; the caller's next write
+    /// The layers whose id the KDM state does not store yet, with that id; the caller's next write
     /// stores them ([`write::store_numbers`]) and then clears them ([`PhotoModel::stored`]).
     pub fn unstored(&self) -> &[(ObjectId, u64)] {
         &self.unstored
@@ -210,17 +210,17 @@ impl PhotoModel {
         self.unstored.clear();
     }
 
-    /// Reloads the whole view from `replica`, keeping the state the replica does not hold (this
+    /// Reloads the whole view from `kdm_state`, keeping the state the KDM state does not hold (this
     /// view's identity, title, selection and quick mask).
-    pub fn reload(&mut self, replica: &Replica, blobs: &dyn BlobSource) -> Result<()> {
-        self.reload_changed(replica, blobs, None)
+    pub fn reload(&mut self, kdm_state: &KdmState, blobs: &dyn BlobSource) -> Result<()> {
+        self.reload_changed(kdm_state, blobs, None)
     }
 
     /// [`PhotoModel::reload`], keeping the view's layers whose objects are not in `changed`
     /// (`None`: read every layer again).
-    fn reload_changed(&mut self, replica: &Replica, blobs: &dyn BlobSource, changed: Option<&BTreeSet<ObjectId>>) -> Result<()> {
+    fn reload_changed(&mut self, kdm_state: &KdmState, blobs: &dyn BlobSource, changed: Option<&BTreeSet<ObjectId>>) -> Result<()> {
         let reuse = changed.map(|changed| read::Reuse { view: &self.document, ids: &self.layers, changed });
-        let read = read::read_document_reusing(replica, blobs, reuse).map_err(kit_err)?;
+        let read = read::read_document_reusing(kdm_state, blobs, reuse).map_err(kit_err)?;
         let mut document = read.document;
         let previous = &mut self.document;
         private::carry(previous, &mut document);
@@ -238,7 +238,7 @@ impl PhotoModel {
     /// The `LayerId -> ObjectId` map, current as of the last `load`/`apply`. `KitSession::execute`
     /// hands the bridge only `&PhotoModel`, so it clones this (and [`PhotoModel::nodes`]) into its
     /// own working copy to mutate while building a [`write_changes`] transaction; `apply` rebuilds
-    /// both from the replica after the transaction commits, so nothing needs writing back.
+    /// both from the KDM state after the transaction commits, so nothing needs writing back.
     pub fn ids(&self) -> &IdMap<LayerId> {
         &self.layers
     }
@@ -253,7 +253,7 @@ impl PhotoModel {
 impl PartialEq for PhotoModel {
     /// Compares documents as content, not as engine session state: `Document::id` is this
     /// process's own handle, each person's view ([`private`]) is their own, and layer ids are
-    /// compared apart from the content (two views of converged replicas give every layer the same
+    /// compared apart from the content (two views of converged KDM states give every layer the same
     /// id, see [`read`]).
     fn eq(&self, other: &Self) -> bool {
         fn zero_layer_ids(layers: &[Layer]) -> Vec<Layer> {
@@ -290,44 +290,45 @@ impl KitModel for PhotoModel {
         Arc::new(Schema::parse(SCHEMA).expect("model/schema.json is a fixed, tested file"))
     }
 
-    fn load(replica: &Replica, blobs: &dyn BlobSource) -> Result<Self> {
-        Ok(Self::from_read(read_document(replica, blobs).map_err(kit_err)?))
+    fn load(kdm_state: &KdmState, blobs: &dyn BlobSource) -> Result<Self> {
+        Ok(Self::from_read(read_document(kdm_state, blobs).map_err(kit_err)?))
     }
 
-    fn apply(&mut self, replica: &Replica, changed: &BTreeSet<ObjectId>, blobs: &dyn BlobSource) -> Result<Damage> {
+    fn apply(&mut self, kdm_state: &KdmState, changed: &BTreeSet<ObjectId>, blobs: &dyn BlobSource) -> Result<Damage> {
         let image = image_id();
         // Threads and comments draw nothing: read them again, and the rest as it changed.
         let (talk, changed): (BTreeSet<ObjectId>, BTreeSet<ObjectId>) =
-            changed.iter().cloned().partition(|id| comments::is_comment_object(replica, &self.document.comments, id));
+            changed.iter().cloned().partition(|id| comments::is_comment_object(kdm_state, &self.document.comments, id));
         if !talk.is_empty() {
-            self.document.comments = comments::read(replica).map_err(kit_err)?;
+            self.document.comments = comments::read(kdm_state).map_err(kit_err)?;
         }
         let changed = &changed;
         if changed.contains(&image) {
-            self.reload_changed(replica, blobs, Some(changed))?;
+            self.reload_changed(kdm_state, blobs, Some(changed))?;
             return Ok(Damage::Full);
         }
         let mut damage = Damage::None;
         for id in changed {
-            let is_tracked_layer = self.layers.local(id).is_some() && replica.object_type(id).ok().as_deref() == Some("Layer");
-            if !is_tracked_layer || !replica.exists(id) {
+            let is_tracked_layer = self.layers.local(id).is_some() && kdm_state.object_type(id).ok().as_deref() == Some("Layer");
+            if !is_tracked_layer || !kdm_state.exists(id) {
                 // A surface (mask/channel), a channel, an object this view never placed (a
                 // concurrent insert, or an undone delete returning), or a deleted-but-still-
                 // tracked layer: reload rather than guess at its position in the tree.
-                self.reload_changed(replica, blobs, Some(changed))?;
+                self.reload_changed(kdm_state, blobs, Some(changed))?;
                 return Ok(Damage::Full);
             }
             // A layer storing another number than its id here (two layers made with one number on
-            // two replicas): read the whole tree again, which tells them apart.
-            let Some(layer_id) = self.layers.local(id).filter(|layer_id| replica.get(id, "number").ok().and_then(|n| n.as_u64()) == Some(layer_id.0))
+            // two KDM states): read the whole tree again, which tells them apart.
+            let Some(layer_id) =
+                self.layers.local(id).filter(|layer_id| kdm_state.get(id, "number").ok().and_then(|n| n.as_u64()) == Some(layer_id.0))
             else {
-                self.reload_changed(replica, blobs, Some(changed))?;
+                self.reload_changed(kdm_state, blobs, Some(changed))?;
                 return Ok(Damage::Full);
             };
-            let mut patched = read::read_layer(replica, id, self.document.mode, self.document.depth, blobs).map_err(kit_err)?;
+            let mut patched = read::read_layer(kdm_state, id, self.document.mode, self.document.depth, blobs).map_err(kit_err)?;
             patched.id = layer_id;
             let Some(before) = find_layer(&self.document.layers, layer_id) else {
-                self.reload_changed(replica, blobs, Some(changed))?;
+                self.reload_changed(kdm_state, blobs, Some(changed))?;
                 return Ok(Damage::Full);
             };
             // A group's children are the tree's structure, not this object's own fields (and
@@ -339,14 +340,14 @@ impl KitModel for PhotoModel {
                 // Expanded or not is this view's own.
                 patched_group.expanded = before_group.expanded;
             }
-            // Rendered-appearance caches are not stored in the replica (`read_layer` always
+            // Rendered-appearance caches are not stored in the KDM state (`read_layer` always
             // starts them `None`); keep what the view already rendered when only other fields
             // changed (a stale cache for changed content would show the old appearance).
             props::carry_caches(before, &mut patched);
             let step = layer_damage(before, &patched);
             let mut slot = Some(patched);
             if !replace_layer(&mut self.document.layers, layer_id, &mut slot) {
-                self.reload_changed(replica, blobs, Some(changed))?;
+                self.reload_changed(kdm_state, blobs, Some(changed))?;
                 return Ok(Damage::Full);
             }
             damage = damage.merge(step);
@@ -380,26 +381,26 @@ impl KitModel for PhotoModel {
                 wrote = true;
             }
         }
-        // Tree nodes naming a deleted layer need no write here: `Replica::tree` (and this crate's
+        // Tree nodes naming a deleted layer need no write here: `KdmState::tree` (and this crate's
         // own `read_document`) already skip a node whose object no longer exists, together with
         // its subtree, so they are already absent from every loaded view.
         Ok(wrote)
     }
 
-    fn import(name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+    fn import(name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
         let imported = kition_photo_io::import_native(name, bytes, &kition_photo_raster::Interrupt::NONE, Some(&kphoto::NATIVE)).map_err(kit_err)?;
         let mut ids = IdMap::default();
         let mut nodes = Nodes::default();
-        let (replica, ()) =
-            Replica::create_with(Self::schema(), kition_kit::kdm::DocId::new(), actor, &kition_kit::kdm::Origin::system("import"), |tx| {
+        let (kdm_state, ()) =
+            KdmState::create_with(Self::schema(), kition_kit::kdm::DocId::new(), actor, &kition_kit::kdm::Origin::system("import"), |tx| {
                 write_document(tx, &imported.document, &mut ids, &mut nodes, blobs)?;
                 Ok(())
             })
             .map_err(kit_err)?;
-        Ok(replica)
+        Ok(kdm_state)
     }
 
-    fn export(&self, _replica: &Replica, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+    fn export(&self, _kdm_state: &KdmState, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         let options = kition_photo_io::ExportOptions { native: Some(&kphoto::NATIVE), ..Default::default() };
         let result = kition_photo_io::export(&self.document, name, &options).map_err(kit_err)?;
         Ok(result.bytes)

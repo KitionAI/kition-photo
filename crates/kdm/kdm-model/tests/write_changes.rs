@@ -3,7 +3,7 @@
 //! `Document` value with one tile touched) writes only the changed tile and nothing else.
 
 use kdm_model::{Nodes, write_changes, write_document};
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
 use kition_kit::session::{IdMap, KitModel, MemoryBlobs};
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::{Document, Layer, LayerContent, Size};
@@ -22,36 +22,36 @@ fn write_changes_touches_only_the_painted_tile() {
     let mut blobs = MemoryBlobs::default();
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
-    let (mut replica, ()) =
-        Replica::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (mut kdm_state, ()) =
+        KdmState::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
             write_document(tx, &before, &mut ids, &mut nodes, &mut blobs).map(|_| ())
         })
         .unwrap();
-    replica.take_changed();
+    kdm_state.take_changed();
 
     let layer_object = ids.object(before.layers[0].id).unwrap().clone();
     let other_object = ids.object(before.layers[1].id).unwrap().clone();
-    let tiles_before = replica.map_entries(&layer_object, "tiles").unwrap();
+    let tiles_before = kdm_state.map_entries(&layer_object, "tiles").unwrap();
     assert!(tiles_before.is_empty(), "a fresh raster layer starts with no tiles");
 
     let mut after = before.clone();
     let LayerContent::Raster(surface) = &mut after.layers[0].content else { unreachable!() };
     surface.tile_mut(TileCoord { tx: 0, ty: 0 }).bytes_mut()[0] = 200;
 
-    let wrote = replica.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
+    let wrote = kdm_state.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
     assert!(wrote);
 
-    let changed = replica.take_changed();
+    let changed = kdm_state.take_changed();
     assert_eq!(changed, std::collections::BTreeSet::from([layer_object.clone()]), "only the painted layer's object changed");
 
-    let tiles_after = replica.map_entries(&layer_object, "tiles").unwrap();
+    let tiles_after = kdm_state.map_entries(&layer_object, "tiles").unwrap();
     assert_eq!(tiles_after.len(), 1, "exactly one tile was written");
     assert_eq!(tiles_after[0].0, "0,0");
 
     // The other layer, and every other field of the painted layer, are untouched.
-    assert!(replica.map_entries(&other_object, "tiles").unwrap().is_empty());
-    assert_eq!(replica.get(&layer_object, "name").unwrap(), serde_json::json!("Layer 1"));
-    assert_eq!(replica.get(&layer_object, "opacity").unwrap().as_f64(), Some(1.0));
+    assert!(kdm_state.map_entries(&other_object, "tiles").unwrap().is_empty());
+    assert_eq!(kdm_state.get(&layer_object, "name").unwrap(), serde_json::json!("Layer 1"));
+    assert_eq!(kdm_state.get(&layer_object, "opacity").unwrap().as_f64(), Some(1.0));
 }
 
 fn names(layers: &[kition_photo_doc::Layer]) -> Vec<&str> {
@@ -69,8 +69,8 @@ fn write_changes_places_a_new_layer_inside_an_existing_group() {
     let mut blobs = MemoryBlobs::default();
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
-    let (mut replica, ()) =
-        Replica::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (mut kdm_state, ()) =
+        KdmState::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
             write_document(tx, &before, &mut ids, &mut nodes, &mut blobs).map(|_| ())
         })
         .unwrap();
@@ -79,10 +79,10 @@ fn write_changes_places_a_new_layer_inside_an_existing_group() {
     let LayerContent::Group(group) = &mut after.layers[0].content else { unreachable!() };
     group.children.push(Layer::raster("Child B", PixelFormat::RGBA8));
 
-    let wrote = replica.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
+    let wrote = kdm_state.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
     assert!(wrote);
 
-    let model = kdm_model::PhotoModel::load(&replica, &blobs).unwrap();
+    let model = kdm_model::PhotoModel::load(&kdm_state, &blobs).unwrap();
     assert_eq!(names(&model.document.layers), vec!["Group 1", "Top"]);
     let LayerContent::Group(group) = &model.document.layers[0].content else { unreachable!() };
     assert_eq!(names(&group.children), vec!["Child A", "Child B"], "the new layer landed inside the existing group, after its sibling");
@@ -99,8 +99,8 @@ fn write_changes_reorders_within_and_across_groups() {
     let mut blobs = MemoryBlobs::default();
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
-    let (mut replica, ()) =
-        Replica::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (mut kdm_state, ()) =
+        KdmState::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
             write_document(tx, &before, &mut ids, &mut nodes, &mut blobs).map(|_| ())
         })
         .unwrap();
@@ -114,10 +114,10 @@ fn write_changes_reorders_within_and_across_groups() {
     group1.children.swap(0, 1);
     group1.children.push(c);
 
-    let wrote = replica.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
+    let wrote = kdm_state.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
     assert!(wrote);
 
-    let model = kdm_model::PhotoModel::load(&replica, &blobs).unwrap();
+    let model = kdm_model::PhotoModel::load(&kdm_state, &blobs).unwrap();
     assert_eq!(names(&model.document.layers), vec!["Group 1", "Group 2"]);
     let LayerContent::Group(group1) = &model.document.layers[0].content else { unreachable!() };
     assert_eq!(names(&group1.children), vec!["B", "A", "C"]);
@@ -140,8 +140,8 @@ fn write_changes_deletes_a_group_with_what_it_holds_and_keeps_what_moved_out() {
     let mut blobs = MemoryBlobs::default();
     let mut ids = IdMap::default();
     let mut nodes = Nodes::default();
-    let (mut replica, ()) =
-        Replica::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (mut kdm_state, ()) =
+        KdmState::create_with(kdm_model::PhotoModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
             write_document(tx, &before, &mut ids, &mut nodes, &mut blobs).map(|_| ())
         })
         .unwrap();
@@ -153,10 +153,10 @@ fn write_changes_deletes_a_group_with_what_it_holds_and_keeps_what_moved_out() {
     after.layers.remove(0);
     after.layers.insert(0, kept);
 
-    let wrote = replica.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
+    let wrote = kdm_state.transact(&Origin::person("user:test"), |tx| write_changes(tx, &before, &after, &mut ids, &mut nodes, &mut blobs)).unwrap();
     assert!(wrote);
 
-    let model = kdm_model::PhotoModel::load(&replica, &blobs).unwrap();
+    let model = kdm_model::PhotoModel::load(&kdm_state, &blobs).unwrap();
     assert_eq!(names(&model.document.layers), vec!["Kept", "Top"]);
-    assert_eq!(replica.objects_of_type("Layer").len(), 2, "the deleted layers' objects are gone");
+    assert_eq!(kdm_state.objects_of_type("Layer").len(), 2, "the deleted layers' objects are gone");
 }

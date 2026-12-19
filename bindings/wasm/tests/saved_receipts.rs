@@ -5,9 +5,9 @@ use kition_photo_kit::PhotoDocument;
 use serde_json::{Value, json};
 
 fn saved_diff(doc: &mut PhotoDocument, exchange: &mut Exchange, name: &str) -> Value {
-    let before = exchange.replica(doc).unwrap().state_json().unwrap();
+    let before = exchange.kdm_state(doc).unwrap().state_json().unwrap();
     let mut again = PhotoDocument::open(name, &doc.save(None).unwrap()).unwrap();
-    let after = Exchange::new().replica(&mut again).unwrap().state_json().unwrap();
+    let after = Exchange::new().kdm_state(&mut again).unwrap().state_json().unwrap();
     kition_kit::kdm::reread::diff_paired(&kdm_model::PhotoModel::schema(), &before, &after).to_json()
 }
 
@@ -39,18 +39,18 @@ fn mask_member_limits_refuse_atomically() {
     doc.execute("layer.layerMask.revealAll", json!({"layer":1})).unwrap();
     let mut exchange = Exchange::new();
     for (field, value) in [("mask.props.density", json!(2)), ("mask.props.feather", json!(-1))] {
-        let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+        let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
         let answer = exchange.batch(&mut doc, &json!({"ops":[{"op":"set","target":"layer:1","field":field,"value":value}]}), false);
         assert!(answer.is_err(), "accepted {field}: {answer:?}");
-        assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
+        assert_eq!(exchange.kdm_state(&mut doc).unwrap().state_json().unwrap(), before);
     }
 }
 
 #[test]
 fn sdk_tree_delete_reproduction() {
     use kition_kit::kdm::{
-        ActorId, DocId, Replica, Schema,
-        batch::{self, ReplicaTarget},
+        ActorId, DocId, KdmState, Schema,
+        batch::{self, KdmStateTarget},
     };
     let schema = Schema::parse(
         &json!({"kdm":1,"kit":"kit.probe","schemaVersion":1,"root":"Image","types":{
@@ -59,9 +59,9 @@ fn sdk_tree_delete_reproduction() {
         .to_string(),
     )
     .unwrap();
-    let mut replica = Replica::create(std::sync::Arc::new(schema), DocId::new(), ActorId::random()).unwrap();
+    let mut kdm_state = KdmState::create(std::sync::Arc::new(schema), DocId::new(), ActorId::random()).unwrap();
     batch::run(
-        &mut ReplicaTarget(&mut replica),
+        &mut KdmStateTarget(&mut kdm_state),
         &json!({"ops":[
             {"op":"create","type":"Image","id":"image"},
             {"op":"create","type":"Layer","id":"group","in":"image.layers"},
@@ -69,15 +69,15 @@ fn sdk_tree_delete_reproduction() {
         ]}),
     )
     .unwrap();
-    let result = batch::run(&mut ReplicaTarget(&mut replica), &json!({"ops":[{"op":"delete","target":"group"}]}));
+    let result = batch::run(&mut KdmStateTarget(&mut kdm_state), &json!({"ops":[{"op":"delete","target":"group"}]}));
     assert!(result.as_ref().err().is_some_and(|error| error.message.contains("has children")), "{result:?}");
 }
 
 #[test]
 fn sdk_enforces_nested_member_limits_atomically() {
     use kition_kit::kdm::{
-        ActorId, DocId, Replica, Schema,
-        batch::{self, ReplicaTarget},
+        ActorId, DocId, KdmState, Schema,
+        batch::{self, KdmStateTarget},
     };
     let schema = Schema::parse(
         &json!({"kdm":1,"kit":"kit.probe","schemaVersion":1,"root":"Image","types":{
@@ -86,22 +86,22 @@ fn sdk_enforces_nested_member_limits_atomically() {
         .to_string(),
     )
     .unwrap();
-    let mut replica = Replica::create(std::sync::Arc::new(schema), DocId::new(), ActorId::random()).unwrap();
-    let before = replica.state_json().unwrap();
+    let mut kdm_state = KdmState::create(std::sync::Arc::new(schema), DocId::new(), ActorId::random()).unwrap();
+    let before = kdm_state.state_json().unwrap();
     let result = batch::run(
-        &mut ReplicaTarget(&mut replica),
+        &mut KdmStateTarget(&mut kdm_state),
         &json!({"ops":[
             {"op":"create","type":"Image","id":"image","fields":{"props":{"mask":{"density":2}}}}
         ]}),
     );
     assert!(result.as_ref().err().is_some_and(|e| e.message.contains("minimum/maximum")), "{result:?}");
-    assert_eq!(replica.state_json().unwrap(), before);
+    assert_eq!(kdm_state.state_json().unwrap(), before);
     batch::run(
-        &mut ReplicaTarget(&mut replica),
+        &mut KdmStateTarget(&mut kdm_state),
         &json!({"ops":[{"op":"create","type":"Image","id":"image","fields":{"props":{"mask":{"density":0.5}}}}]}),
     )
     .unwrap();
-    assert_eq!(replica.state_json().unwrap()["objects"]["image"]["props"]["mask"]["density"], 0.5);
+    assert_eq!(kdm_state.state_json().unwrap()["objects"]["image"]["props"]["mask"]["density"], 0.5);
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn deleting_the_last_layer_stays_deleted_on_disk() {
 fn incomplete_non_raster_creation_refuses_before_commit() {
     let mut doc = PhotoDocument::create("art.psd", 32, 24).unwrap();
     let mut exchange = Exchange::new();
-    let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+    let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
@@ -131,14 +131,14 @@ fn incomplete_non_raster_creation_refuses_before_commit() {
         false,
     );
     assert!(result.is_err(), "incomplete shape accepted: {result:?}");
-    assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
+    assert_eq!(exchange.kdm_state(&mut doc).unwrap().state_json().unwrap(), before);
 }
 
 #[test]
 fn creation_under_a_non_group_refuses_before_commit() {
     let mut doc = PhotoDocument::create("art.psd", 32, 24).unwrap();
     let mut exchange = Exchange::new();
-    let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+    let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","parent":"1","fields":{
@@ -147,14 +147,14 @@ fn creation_under_a_non_group_refuses_before_commit() {
         false,
     );
     assert!(result.is_err(), "child of raster accepted: {result:?}");
-    assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
+    assert_eq!(exchange.kdm_state(&mut doc).unwrap().state_json().unwrap(), before);
 }
 
 #[test]
 fn malformed_group_props_refuse_without_panicking() {
     let mut doc = PhotoDocument::create("art.kphoto", 32, 24).unwrap();
     let mut exchange = Exchange::new();
-    let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+    let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","in":"image.layers","fields":{
@@ -163,14 +163,14 @@ fn malformed_group_props_refuse_without_panicking() {
         false,
     );
     assert!(result.is_err(), "malformed group accepted: {result:?}");
-    assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
+    assert_eq!(exchange.kdm_state(&mut doc).unwrap().state_json().unwrap(), before);
 }
 
 #[test]
 fn unplaced_layer_creation_refuses_instead_of_disappearing_on_save() {
     let mut doc = PhotoDocument::create("art.kphoto", 32, 24).unwrap();
     let mut exchange = Exchange::new();
-    let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+    let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
     let result = exchange.batch(
         &mut doc,
         &json!({"ops":[{"op":"create","type":"Layer","fields":{
@@ -179,7 +179,7 @@ fn unplaced_layer_creation_refuses_instead_of_disappearing_on_save() {
         false,
     );
     assert!(result.is_err(), "unplaced layer accepted: {result:?}");
-    assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
+    assert_eq!(exchange.kdm_state(&mut doc).unwrap().state_json().unwrap(), before);
 }
 
 #[test]
@@ -206,16 +206,16 @@ fn nested_vector_mask_and_effect_limits_refuse_atomically() {
     doc.execute("layer.layerStyle.dropShadow", json!({"layer":1})).unwrap();
     let mut exchange = Exchange::new();
     // The layer's effects are its `styles`, one `Style` object each.
-    let style = exchange.replica(&mut doc).unwrap().objects_of_type("Style").pop().unwrap().to_string();
+    let style = exchange.kdm_state(&mut doc).unwrap().objects_of_type("Style").pop().unwrap().to_string();
     for (target, field, value) in [
         ("1".to_owned(), "extra.vectorMask.density", json!(2)),
         ("1".to_owned(), "extra.vectorMask.feather", json!(-1)),
         (style, "effect.DropShadow.common.opacity", json!(2)),
     ] {
-        let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+        let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
         let result = exchange.batch(&mut doc, &json!({"ops":[{"op":"set","target":target,"field":field,"value":value}]}), false);
         assert!(result.is_err(), "invalid {field} accepted: {result:?}");
-        assert_eq!(exchange.replica(&mut doc).unwrap().state_json().unwrap(), before);
+        assert_eq!(exchange.kdm_state(&mut doc).unwrap().state_json().unwrap(), before);
     }
 }
 
@@ -237,9 +237,9 @@ fn json_mask_values_are_quantized_before_the_receipt() {
                 false,
             )
             .unwrap();
-        let replica = exchange.replica(&mut doc).unwrap();
-        let layer = replica.objects_of_type("Layer").pop().unwrap();
-        let extra = replica.get(&layer, "extra").unwrap();
+        let kdm_state = exchange.kdm_state(&mut doc).unwrap();
+        let layer = kdm_state.objects_of_type("Layer").pop().unwrap();
+        let extra = kdm_state.get(&layer, "extra").unwrap();
         let density = extra.pointer("/vectorMask/density").unwrap().as_f64().unwrap();
         assert_eq!(density, f64::from(density as f32), "the receipt must say the f32 the engine holds");
         let diff = saved_diff(&mut doc, &mut exchange, name);

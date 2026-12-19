@@ -83,7 +83,7 @@ try {
   await kit.getByTestId('photo-menu-File').click()
   await kit.getByTestId('photo-file-save').click()
   await until(async () => (await version()) > saved, 'saved')
-  await until(() => page.evaluate((name) => window.devHost.history.replica(name) !== null, file), 'the replica is stored with the save')
+  await until(() => page.evaluate((name) => window.devHost.history.kdmState(name) !== null, file), 'the KDM state is stored with the save')
   // Whatever the save left open (the menu, a note) closes, so the next click reaches the panel.
   await kit.locator('body').press('Escape')
   await page.waitForTimeout(300)

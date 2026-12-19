@@ -25,10 +25,10 @@ async function openPair(page) {
   await expect(page.locator('#status')).toContainText(name + ' open in')
   expect(await page.evaluate(() => window.devHost.connection().capabilities)).toContain('live-editing')
   const [snapshot, blobs] = await page.evaluate(async () => {
-    const batch = await window.devHost.connection().replica.exportChanges(new ArrayBuffer(0))
+    const batch = await window.devHost.connection().kdmState.exportChanges(new ArrayBuffer(0))
     return [batch.changes, batch.blobs].map(b => Array.from(new Uint8Array(b)))
   })
-  const remote = sdk.PhotoDocument.openWithReplica(name, file, Uint8Array.from(snapshot), Uint8Array.from(blobs))
+  const remote = sdk.PhotoDocument.openWithKdmState(name, file, Uint8Array.from(snapshot), Uint8Array.from(blobs))
   remote.startLive(0n)
   let seq = 0
   const deliver = async (command, params) => {
@@ -41,7 +41,7 @@ async function openPair(page) {
 }
 
 const run = (page, command, params) => page.evaluate(async ([command, params]) => (await window.devHost.connection().ai.run([{command, params}], false, { origin: 'system' })).completed[0].result, [command, params])
-const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
 const marks = (page, presence, scope) => page.evaluate(([peer, presence, scope]) => window.devHost.setPeers([{ ...peer, selection: [], ...presence }], scope ? [{ scope, holder: { self: false, principalId: peer.principal, name: peer.name, color: peer.color } }] : []), [peer, presence, scope])
 
 async function colourPixels(page, locator) {
@@ -138,7 +138,7 @@ test('opening the file with its saved snapshot sends no change', async ({page}) 
     window.photoChanged = 0
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function(message, ...rest) {
-      if (message?.method === 'replica/changed') window.photoChanged++
+      if (message?.method === 'kdmState/changed') window.photoChanged++
       return post.call(this, message, ...rest)
     }
   })
@@ -152,7 +152,7 @@ test('opening the file with its saved snapshot sends no change', async ({page}) 
       await session.save()
     })
     const before = await version(page)
-    expect(await page.evaluate(name => !!window.devHost.history.replica(name), name)).toBe(true)
+    expect(await page.evaluate(name => !!window.devHost.history.kdmState(name), name)).toBe(true)
     await page.evaluate(() => window.devHost.reload())
     await expect(page.locator('#status')).toContainText(name + ' open in')
     expect(await version(page)).toEqual(before)
@@ -212,9 +212,9 @@ test('typing in a type layer takes no lease while its properties stay leased', a
     expect(local).toContain('>')
     expect(local).toContain('!')
     expect(JSON.parse(remote.execute('text.info', JSON.stringify({ layer: label }))).text).toBe(local)
-    // Both replicas hold the same changes, byte for byte.
+    // Both KDM states hold the same changes, byte for byte.
     expect(await version(page)).toEqual(Array.from(remote.version()))
-    const full = await page.evaluate(async () => Array.from(new Uint8Array((await window.devHost.connection().replica.exportChanges(new ArrayBuffer(0))).changes)))
+    const full = await page.evaluate(async () => Array.from(new Uint8Array((await window.devHost.connection().kdmState.exportChanges(new ArrayBuffer(0))).changes)))
     expect(full).toEqual(Array.from(remote.exportChanges(new Uint8Array())))
     // Typing after the merge still goes in, and Ada's lease still refuses a property change.
     await expect(input).toBeFocused()

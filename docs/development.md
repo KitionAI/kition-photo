@@ -166,8 +166,8 @@ is an asset reference whose bytes the host keeps. A package carries them beside 
 process no host keeps assets for: the headless kit, an object layer's embedded contents, samples,
 fixtures and test inputs.
 
-Open and save a `.kphoto` where the replica is made: `kdm_model::kphoto` (`open`, `write` for a
-session's replica, `save` for a document that has none yet, which makes a fresh replica and writes
+Open and save a `.kphoto` where the KDM state is made: `kdm_model::kphoto` (`open`, `write` for a
+session's KDM state, `save` for a document that has none yet, which makes a fresh KDM state and writes
 a package). The engine saves through `DocState::save_kphoto` (`save_kphoto_package` for a package)
 and opens through `Session::open_file`. `kition-photo-io` sits below `kdm-model`: it opens and saves a
 `.kphoto` only through the reader and writer its caller passes in (`kition_photo_io::Native`; the
@@ -177,7 +177,7 @@ A person's view of the image (selection, quick mask, collapsed groups, playhead,
 applied comp) is kept by the host's `view-state` store, never in the file
 (`format/src/view_state.rs`).
 
-**Keeping the native format complete.** Every part of a document is stored in its replica
+**Keeping the native format complete.** Every part of a document is stored in its KDM state
 (`crates/kdm/kdm-model`, in the stored form of `kition_photo_doc::stored`); a new doc field is
 written and read there (and mapped in `crates/formats/io` when it has a PSD equivalent, keeping
 unknown PSD blocks verbatim). A `.kphoto` holds content, never history: no snapshot, change log,

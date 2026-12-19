@@ -95,7 +95,7 @@ fn a_solid_background_is_one_blob_and_reloads_shared_with_its_default_pixel() {
     session.record(&me(), &after).unwrap();
     session.undo_in(UndoScope::Person).unwrap();
     assert_eq!(session.document().layers[0].name, "Background");
-    // A replica opened from scratch decodes every tile: the shared ones share again.
+    // A KDM state opened from scratch decodes every tile: the shared ones share again.
     let fresh = PhotoSession::open_snapshot(&session.snapshot().unwrap(), session.blobs().clone()).unwrap();
     let view = fresh.document();
     let bg = view.layers[0].surface().unwrap();
@@ -238,14 +238,14 @@ fn blobs_since_feeds_a_catching_up_peer_to_identical_pixels() {
 }
 
 /// Deleting a layer deletes its mask with it (task card C-photo): the mask's `Surface` is the
-/// layer's own (`owns`), and one left behind made a replica differ from the same image read from a
+/// layer's own (`owns`), and one left behind made a KDM state differ from the same image read from a
 /// PSD (`bindings/wasm/tests/saved.rs`), which the agents' premise guard reads as a change by others.
 #[test]
 fn deleting_a_layer_deletes_its_mask() {
     let mut doc = document();
     doc.layers[1].mask = Some(kition_photo_doc::LayerMask::reveal_all());
     let mut session = PhotoSession::create(&doc).unwrap();
-    let surfaces = |session: &PhotoSession| session.replica().state_json().unwrap().to_string().matches("\"Surface\"").count();
+    let surfaces = |session: &PhotoSession| session.kdm_state().state_json().unwrap().to_string().matches("\"Surface\"").count();
     assert_eq!(surfaces(&session), 1, "the mask");
     let mut after = doc.clone();
     after.layers.remove(1);

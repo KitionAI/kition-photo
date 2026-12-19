@@ -281,8 +281,8 @@ async function save() {
   return until(async () => page.evaluate(() => window.devHost.changes.at(-1)?.dirty === false), 80)
 }
 async function openPhoto(role) {
-  // The host keeps the document's replica, as Kition Desktop does (`?replica=1`).
-  const query = new URLSearchParams({ locale: 'en-US', replica: '1', ...(role ? { role } : {}) })
+  // The host keeps the document's KDM state, as Kition Desktop does (`?replica=1`).
+  const query = new URLSearchParams({ locale: 'en-US', kdmState: '1', ...(role ? { role } : {}) })
   if (page.url().startsWith(origin)) {
     await page.evaluate(async (search) => {
       history.replaceState(null, '', `${location.pathname}?${search}`)
@@ -478,7 +478,7 @@ try {
   await save()
   const kept = (await threads()).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned: orphaned === true }))
 
-  // The thread the commenter posts in step 7: it lives in the host's stored replica alone (a
+  // The thread the commenter posts in step 7: it lives in the host's stored KDM state alone (a
   // read-only document's file is never written), and is there again after reopening (step 8).
   let theirs = null
   await step('7-commenter', ['H9', 'H3'], "Reopen as a person who may only comment; select the ellipse's layer, start a comment from its row's menu, send it", async () => {
@@ -534,7 +534,7 @@ try {
     const keptIds = new Set(kept.map((t) => t.id))
     const back = (await threads()).filter((t) => keptIds.has(t.id)).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned: orphaned === true }))
     check(JSON.stringify(back) === JSON.stringify(kept), `the threads differ after reopening: ${JSON.stringify(back)} != ${JSON.stringify(kept)}`)
-    // The commenter's thread of step 7 too: the file is unchanged since, so the stored replica's
+    // The commenter's thread of step 7 too: the file is unchanged since, so the stored KDM state's
     // comments stay.
     if (theirs) {
       const again = (await threads()).find((t) => t.id === theirs.id)

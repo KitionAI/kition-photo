@@ -1,9 +1,9 @@
 //! A `.kphoto` holds the image's content, not its history (kition-sdk data model 7.4; feature
-//! `photo.file.content-only`): its replica entry (`content.json`) is the state alone, with no
+//! `photo.file.content-only`): its KDM state entry (`content.json`) is the state alone, with no
 //! version, origin or author, and none of the deleted or overwritten content; an unchanged image
 //! saves to the same bytes, also once opened again; a file opened without a store is the same
 //! document with the same object ids and edits; undo after a save takes back the last edit; and a
-//! file opens on top of a stored replica.
+//! file opens on top of a stored KDM state.
 //!
 //! The needles below are written once each and share no run of four characters with anything else
 //! in the image, so each literal is in the bytes that hold it: the test checks the session's
@@ -11,7 +11,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, Replica, Version};
+use kition_kit::kdm::{ActorId, KdmState, Version};
 use kition_kit::session::KitModel;
 use kition_photo_kit::PhotoDocument;
 use serde_json::{Value, json};
@@ -27,12 +27,12 @@ fn contains(bytes: &[u8], needle: &str) -> bool {
     bytes.windows(needle.len()).any(|window| window == needle.as_bytes()) || bytes.windows(utf16.len()).any(|window| window == utf16.as_slice())
 }
 
-/// The replica entry of a `.kphoto`.
+/// The KDM state entry of a `.kphoto`.
 fn content(file: &[u8]) -> Vec<u8> {
     kition_photo_format::read(file).unwrap().content
 }
 
-/// What a `.kphoto` holds, decompressed: its replica entry, `meta.json` and every other entry.
+/// What a `.kphoto` holds, decompressed: its KDM state entry, `meta.json` and every other entry.
 fn held(file: &[u8]) -> Vec<u8> {
     let parts = kition_photo_format::read(file).unwrap();
     let mut out = parts.content;
@@ -58,7 +58,7 @@ fn layer(answer: &Value) -> u64 {
 }
 
 /// An image whose history holds typed-then-deleted text, a deleted layer and an overwritten layer
-/// name; answers it, its type layer and the version its replica began at.
+/// name; answers it, its type layer and the version its KDM state began at.
 fn image_with_history() -> (PhotoDocument, u64, Vec<u8>) {
     let mut doc = PhotoDocument::create(FILE, 96, 64).unwrap();
     let began = doc.version().unwrap();
@@ -74,7 +74,7 @@ fn image_with_history() -> (PhotoDocument, u64, Vec<u8>) {
 
 fn state(doc: &mut PhotoDocument) -> Value {
     let snapshot = doc.snapshot().unwrap();
-    let mut state = Replica::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &snapshot, ActorId::random()).unwrap().state_json().unwrap();
+    let mut state = KdmState::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &snapshot, ActorId::random()).unwrap().state_json().unwrap();
     state.as_object_mut().unwrap().remove("version");
     state["objects"].clone()
 }
@@ -116,7 +116,7 @@ fn an_unchanged_image_saves_to_the_same_bytes() {
     assert_eq!(host_save(&doc), first, "and after the host stored the first");
     // Opened again, the file saves to its own bytes, and the layers keep their object ids.
     let opened = PhotoDocument::open(FILE, &first).unwrap();
-    assert_eq!(content(&host_save(&opened)), content(&first), "the replica entry, from the file opened again");
+    assert_eq!(content(&host_save(&opened)), content(&first), "the KDM state entry, from the file opened again");
     assert_eq!(host_save(&opened), first, "the whole file, from the file opened again");
     assert_eq!(opened.layer_object_ids(), doc.layer_object_ids(), "the same object ids");
 }
@@ -127,7 +127,7 @@ fn a_file_opened_without_a_store_is_the_same_document_and_edits() {
     let bytes = host_save(&doc);
     doc.mark_saved();
     let mut back = PhotoDocument::open(FILE, &bytes).unwrap();
-    assert!(back.has_replica());
+    assert!(back.has_kdm_state());
     assert_eq!(back.doc_id(), doc.doc_id());
     assert_eq!(back.layer_object_ids(), doc.layer_object_ids(), "the same object ids");
     assert_eq!(state(&mut back), state(&mut doc), "the same state");
@@ -158,20 +158,20 @@ fn undo_after_a_save_takes_back_the_last_edit() {
 }
 
 #[test]
-fn a_file_opens_on_the_stored_replica_that_holds_its_version() {
+fn a_file_opens_on_the_stored_kdm_state_that_holds_its_version() {
     let (mut doc, _, _) = image_with_history();
     let bytes = host_save(&doc);
     doc.mark_saved();
     let stored = doc.snapshot().unwrap();
     let blobs = doc.blobs().unwrap();
-    let mut opened = PhotoDocument::open_with_replica(FILE, &bytes, &stored, &blobs).unwrap();
-    assert_eq!(version(&mut opened), version(&mut doc), "the stored replica, as it was: the file holds its state");
+    let mut opened = PhotoDocument::open_with_kdm_state(FILE, &bytes, &stored, &blobs).unwrap();
+    assert_eq!(version(&mut opened), version(&mut doc), "the stored KDM state, as it was: the file holds its state");
     assert_eq!(host_save(&opened), bytes, "and saves the document it opened, to the same bytes");
     assert_eq!(version(&mut opened), version(&mut doc), "writing nothing");
 }
 
 #[test]
-fn a_file_saved_elsewhere_opens_on_the_stored_replica_by_its_state() {
+fn a_file_saved_elsewhere_opens_on_the_stored_kdm_state_by_its_state() {
     let (mut doc, title, _) = image_with_history();
     let stored = doc.snapshot().unwrap();
     let stored_at = version(&mut doc);
@@ -183,22 +183,22 @@ fn a_file_saved_elsewhere_opens_on_the_stored_replica_by_its_state() {
     elsewhere.execute("text.edit", json!({ "layer": title, "text": "Elsewhere" })).unwrap();
     elsewhere.execute("layer.new.layer", json!({ "name": "New" })).unwrap();
     let edited = host_save(&elsewhere);
-    let mut opened = PhotoDocument::open_with_replica(FILE, &edited, &stored, &blobs).unwrap();
+    let mut opened = PhotoDocument::open_with_kdm_state(FILE, &edited, &stored, &blobs).unwrap();
     assert_eq!(opened.doc_id(), doc.doc_id());
     // The file's state, by object id: the whole canonical state, the deleted layer's tree node
-    // included once (the stored replica keeps it and the state adds none of its own).
+    // included once (the stored KDM state keeps it and the state adds none of its own).
     assert_eq!(state(&mut opened), state(&mut elsewhere), "the file's state, by object id");
     assert_eq!(opened.layer_object_ids(), elsewhere.layer_object_ids(), "the same layers, by object id");
     assert_eq!(opened.inspect().unwrap()["layers"], elsewhere.inspect().unwrap()["layers"], "the file's state");
     let at = version(&mut opened);
-    assert!(at.includes(&stored_at) && at != stored_at, "on top of the stored replica, its line of changes going on");
+    assert!(at.includes(&stored_at) && at != stored_at, "on top of the stored KDM state, its line of changes going on");
 }
 
 /// Pixels are stored once (case `photo.file.content-only/pixels-stored-once`): the file holds no
 /// bytes, and its package (the copy that carries them) holds an image of N distinct tiles as N tile
-/// assets, those the replica names; it holds no entry the replica does not name, and none twice.
+/// assets, those the KDM state names; it holds no entry the KDM state does not name, and none twice.
 #[test]
-fn a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_replica_share() {
+fn a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_kdm_state_share() {
     use std::collections::BTreeSet;
     // 3 × 2 tiles of clouds, each tile its own pixels.
     let mut doc = PhotoDocument::create(FILE, 768, 512).unwrap();
@@ -224,11 +224,11 @@ fn a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_
     let stored: Vec<String> = parts.extra.iter().map(|(name, _)| name.clone()).collect();
     let unique: BTreeSet<&String> = stored.iter().collect();
     assert_eq!(unique.len(), stored.len(), "no asset is stored twice");
-    let replica = Replica::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &parts.content, ActorId::random()).unwrap();
-    let by_replica = kition_photo_engine::kdm_model::state_blobs(&replica);
+    let kdm_state = KdmState::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &parts.content, ActorId::random()).unwrap();
+    let by_kdm_state = kition_photo_engine::kdm_model::state_blobs(&kdm_state);
     let packed: BTreeSet<String> = kition_photo_format::packed_assets(&parts.extra).into_iter().map(|(hash, _)| hash).collect();
     assert_eq!(packed.len(), stored.len(), "every entry is an asset under its own hash");
-    assert_eq!(packed, by_replica, "the package holds what the replica names, and nothing else");
+    assert_eq!(packed, by_kdm_state, "the package holds what the KDM state names, and nothing else");
 
     // A copy of a layer adds no pixels: its tiles are the same assets.
     doc.execute("layer.duplicate", json!({})).unwrap();

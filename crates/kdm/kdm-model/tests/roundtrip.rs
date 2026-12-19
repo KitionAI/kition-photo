@@ -1,4 +1,4 @@
-//! Round trip: the repository's sample PSD → import (replica) → load (`Document`) → export
+//! Round trip: the repository's sample PSD → import (KDM state) → load (`Document`) → export
 //! (PSD bytes) → re-import. The same layer tree, properties and pixels come back.
 
 use kdm_model::PhotoModel;
@@ -43,20 +43,20 @@ fn assert_same_tree(canvas: Rect, before: &[Layer], after: &[Layer]) {
 }
 
 #[test]
-fn sample_psd_round_trips_through_the_replica() {
+fn sample_psd_round_trips_through_the_kdm_state() {
     let bytes = sample_bytes();
     let mut blobs = MemoryBlobs::default();
     let actor = ActorId::from_u64(1).unwrap();
 
-    let replica = PhotoModel::import("Sample.psd", &bytes, &mut blobs, actor).unwrap();
-    let model = PhotoModel::load(&replica, &blobs).unwrap();
+    let kdm_state = PhotoModel::import("Sample.psd", &bytes, &mut blobs, actor).unwrap();
+    let model = PhotoModel::load(&kdm_state, &blobs).unwrap();
     assert!(!model.document.layers.is_empty(), "the sample has layers");
 
-    let exported = model.export(&replica, "Sample.psd", &blobs).unwrap();
+    let exported = model.export(&kdm_state, "Sample.psd", &blobs).unwrap();
 
     let actor2 = ActorId::from_u64(2).unwrap();
-    let replica2 = PhotoModel::import("Sample.psd", &exported, &mut blobs, actor2).unwrap();
-    let model2 = PhotoModel::load(&replica2, &blobs).unwrap();
+    let kdm_state2 = PhotoModel::import("Sample.psd", &exported, &mut blobs, actor2).unwrap();
+    let model2 = PhotoModel::load(&kdm_state2, &blobs).unwrap();
 
     assert_eq!(model.document.size, model2.document.size);
     assert_eq!(model.document.mode, model2.document.mode);
@@ -66,7 +66,7 @@ fn sample_psd_round_trips_through_the_replica() {
 }
 
 /// Every field whose engine type is an enum is an `enum` field listing the engine's values, as the
-/// replica writes them, so the object model describes them and refuses any other value before the
+/// KDM state writes them, so the object model describes them and refuses any other value before the
 /// image sees it (KHP A48, KitObjectModel OM4).
 #[test]
 fn enum_fields_list_the_engine_values() {
