@@ -204,8 +204,9 @@ struct Caller {
     local: bool,
     now: String,
     role: Role,
-    /// The page's person's display name ([`Session::comment_name`]), by which a comment whose
-    /// author is only a name is theirs; an agent has none.
+    /// The caller's display name, written on a comment given no `name` and by which a comment whose
+    /// author is only a name is theirs: the page's person's ([`Session::comment_name`]), also for a
+    /// step the editor runs for them, or an agent's own (`kition_kit::comments::Caller::serving`).
     name: Option<String>,
 }
 
@@ -220,12 +221,15 @@ fn caller(s: &Session) -> Caller {
     // An agent acting for the person `person:<p>` writes as that person's agent, `agent:<p>`
     // (the SDK's shared comment contract); anyone else as the principal they run as.
     let local = origin == crate::kdm_bridge::local_person();
+    // The person's name goes on their comments and on those of a step the editor runs for them
+    // (an `ai/run` origin); any other agent keeps its own name.
+    let served = s.comment_name.as_deref().filter(|_| local || origin.kind == kdm_model::kition_kit::kdm::OriginKind::Agent);
     Caller {
         local,
         principal: kdm_model::kition_kit::comments::author_of(&origin),
         now: now(),
         role: s.comment_role,
-        name: if local { s.comment_name.clone() } else { None },
+        name: kdm_model::kition_kit::comments::Caller::serving(&origin, s.comment_role, served).name,
     }
 }
 
@@ -306,7 +310,7 @@ fn new_comment(p: &Value, cmd: &str, caller: &Caller) -> Result<Comment> {
     let name = match opt_string(p, cmd, "name")? {
         Some(name) if name.chars().count() > MAX_LABEL => return Err(bad(cmd, format!("`name` is longer than {MAX_LABEL} characters"))),
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
-        _ => None,
+        _ => caller.name.clone(),
     };
     let created = opt_string(p, cmd, "created")?.map_or_else(|| caller.now.clone(), str::to_owned);
     let mentions = mentions(p, cmd, &body)?;

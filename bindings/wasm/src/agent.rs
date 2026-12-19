@@ -1033,12 +1033,13 @@ fn stored_anchor(st: &DocState, anchor: &Value) -> Result<Value, String> {
 /// the engine keeps, and `comment.edit`'s comment found in its thread.
 ///
 /// An agent's comment carries the agent's own name when it gives none: `label`, the name Kition
-/// knows the agent by (its origin's label, `originLabel`), as the shared contract writes it.
+/// knows the agent by (its origin's label, `originLabel`), as the shared contract writes it. A step
+/// the editor runs for its person (`ai/run`) names no agent: the engine writes the person's name.
 pub fn comment_call(st: &DocState, command: &str, params: &Value, label: Option<&str>) -> Result<Value, String> {
     let mut p = params.as_object().cloned().unwrap_or_default();
     if matches!(command, "comment.add" | "comment.reply")
         && p.get("name").and_then(Value::as_str).is_none_or(|name| name.trim().is_empty())
-        && let Some(label) = label.filter(|label| !label.trim().is_empty())
+        && let Some(label) = label.filter(|label| !label.trim().is_empty() && *label != kition_kit::comments::RUN_LABEL)
     {
         p.insert("name".into(), json!(label));
     }
