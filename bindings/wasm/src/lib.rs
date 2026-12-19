@@ -885,6 +885,7 @@ impl KitDocument for PhotoDocument {
 }
 
 kition_kit::export_kit_document!(PhotoDocument as "PhotoDocument");
+kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "PhotoDocument");
 
 /// The scripts a face added with [`add_font`] stands in for, when the bundled faces lack them.
 const FALLBACK_SCRIPTS: [&str; 4] = ["Hans", "Hant", "Jpan", "Kore"];
@@ -1191,18 +1192,6 @@ pub mod web {
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
-        }
-
-        /// The comments part the host stored, brought into the image once it opened (UI-R8).
-        #[wasm_bindgen(js_name = reconcileComments)]
-        pub fn reconcile_comments(&mut self, part: &str) -> Result<String, JsError> {
-            self.0.reconcile_comments(part).map(|damage| serde_json::to_string(&damage).unwrap_or_else(|_| "null".to_owned())).map_err(error)
-        }
-
-        /// The person's comment role, `edit`, `comment` or `view` (KitCommon CM-C12).
-        #[wasm_bindgen(js_name = setCommentRole)]
-        pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
-            self.0.set_comment_role(role).map_err(error)
         }
 
         /// An agent's reply (JSON text) with its object ids named as the tool interface names them.

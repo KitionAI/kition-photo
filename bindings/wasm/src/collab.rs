@@ -223,22 +223,6 @@ impl PhotoDocument {
         Ok(if changed { Damage::Full } else { Damage::None })
     }
 
-    /// Brings the comment threads in line with the comments part `part` the host stored
-    /// (`reconcileComments`, Kit UI protocol UI-R8): a PSD's or `.kphoto`'s part is a mirror and
-    /// only gives back user ids. Answers the damage.
-    pub fn reconcile_comments(&mut self, part: &str) -> Result<Damage, String> {
-        let part = kition_kit::kdm::comments_part::parse(part.as_bytes())?;
-        self.session.reconcile_comments(&part).map_err(|error| error.to_string())
-    }
-
-    /// What the person the editor serves may do with comments (`setCommentRole`): `edit`,
-    /// `comment` or `view` (KitCommon CM-C12).
-    pub fn set_comment_role(&mut self, role: &str) -> Result<(), String> {
-        self.session.comment_role =
-            kition_kit::comments::Role::parse(role).ok_or_else(|| format!("{role:?} is not a comment role: edit, comment or view"))?;
-        Ok(())
-    }
-
     /// What changed since the version `since` (empty bytes: since the KDM state began), a receipt as
     /// `export_kit_session!`'s `changesSince` answers it: `{"changes": StateDiff}`, or `{"changes":
     /// null, "unavailable": "<why>"}` when the KDM state's log does not hold `since` (or the image has
@@ -536,6 +520,21 @@ fn file_assets(name: &str, bytes: &[u8]) -> MemoryBlobs {
         return MemoryBlobs::default();
     }
     file.session.blobs().cloned().unwrap_or_default()
+}
+
+/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// `kition_kit::export_comment_members!` beside `export_kit_document!`.
+impl kition_kit::comments::CommentMembers for PhotoDocument {
+    /// Brings the comment threads in line with the comments part `part` the host stored (Kit UI
+    /// protocol UI-R8): a PSD's or `.kphoto`'s part is a mirror and only gives back user ids.
+    fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Value, String> {
+        self.session.reconcile_comments(part).map(|damage| serde_json::to_value(damage).unwrap_or(Value::Null)).map_err(|error| error.to_string())
+    }
+
+    /// What the person the editor serves may do with comments (KitCommon CM-C12).
+    fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
+        self.session.comment_role = role;
+    }
 }
 
 #[cfg(test)]
