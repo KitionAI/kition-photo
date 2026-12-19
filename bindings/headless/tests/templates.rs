@@ -3,15 +3,16 @@
 //! host calls it, give documents that follow the rules. A `.kphoto` embeds its KDM state, so a new
 //! document holds a copy under a new id (TI1); its comments, and a PSD's notes, are left out unless
 //! the caller keeps them (TI5); a plain `.kphoto` whose tiles are attachments comes back as a
-//! package holding them (TI3). Every `.kphoto` names its tiles as attachments, so its sample is a
-//! template package; the PSD, whose Kition identity block names its document, is the sample that
-//! holds a KDM state without attachments.
+//! package holding them (TI3); a `.kphoto` package carries its tiles inside itself, so it needs no
+//! objects. The PSD, whose Kition identity block names its document, holds a KDM state's id
+//! without attachments. The engine's own `forkFile` and `instantiateFormat`, the page's steps, are
+//! checked on every sample (`check_with_page`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::sync::Arc;
 
-use kition_headless::template_ready::{self, Template, TemplateProbe};
+use kition_headless::template_ready::{self, Object, Page, Template, TemplateProbe};
 use kition_headless::{EmbeddedKdmState, FileIdentity, Headless, KitInfo};
 use kition_kit::KitDocument;
 use kition_kit::kdm::Schema;
@@ -75,7 +76,7 @@ fn commented() -> Vec<u8> {
 
 /// A plain `.kphoto` whose tiles are attachments (`kition-asset:<hash>`), with one comment, and
 /// the tiles' objects.
-fn with_attachments() -> (Vec<u8>, Vec<(String, kition_package::Object)>) {
+fn with_attachments() -> (Vec<u8>, Vec<(String, Object)>) {
     let mut doc = PhotoDocument::create("tiles.kphoto", 64, 64).unwrap();
     filled(&mut doc);
     comment(&mut doc, "Keep the red mark");
@@ -88,7 +89,7 @@ fn with_attachments() -> (Vec<u8>, Vec<(String, kition_package::Object)>) {
         .map(|asset| {
             let reference = asset["asset"].as_str().unwrap();
             let mime = asset["mime"].as_str().unwrap_or("application/octet-stream").to_owned();
-            (asset_hash_of(reference).unwrap().to_owned(), kition_package::Object { bytes: doc.asset_bytes(reference), mime })
+            (asset_hash_of(reference).unwrap().to_owned(), Object { bytes: doc.asset_bytes(reference), mime })
         })
         .collect();
     assert!(!objects.is_empty(), "the control: the image names attachments: {assets}");
@@ -108,12 +109,16 @@ fn photo_instantiates_templates_by_the_rules() {
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
     assert!(manifest["headless"]["features"].as_array().unwrap().iter().any(|feature| feature == "template.instantiate"));
     let (tiles, objects) = with_attachments();
-    let templates = [Template::new("tiles.kphoto", tiles).objects(objects).comments(1), Template::new("review.psd", psd()).comments(1)];
+    let templates = [
+        Template::new("commented.kphoto", commented()).comments(1),
+        Template::new("tiles.kphoto", tiles).objects(objects).comments(1),
+        Template::new("review.psd", psd()).comments(1),
+    ];
     let kit = || {
         let info = KitInfo::from_manifest(MANIFEST, kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE).unwrap();
         Headless::<PhotoDocument>::with_kdm_state_port(info).with_file_identity(FileIdentity::Embedded(Arc::new(PhotoFiles)))
     };
-    if let Err(failures) = template_ready::check(MANIFEST, &templates, &Probe, kit) {
+    if let Err(failures) = template_ready::check_with_page(MANIFEST, &templates, &Probe, Page::of::<PhotoDocument>(), kit) {
         panic!("{}", failures.join("\n"));
     }
 }
