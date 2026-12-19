@@ -366,6 +366,7 @@ fn measurement_and_comments_roundtrip() {
         name: Some("Ann".into()),
         body: "Fix the sky\nplease".into(),
         created: Some("2026-12-03T09:00:00Z".into()),
+        mentions: Vec::new(),
     };
     let mut thread = CommentThread::new(id(), ThreadAnchor::on_image([10.0, 12.0]), first);
     thread.popup = [10.0, 30.0, 200.0, 150.0];

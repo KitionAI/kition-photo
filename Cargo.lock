@@ -2130,6 +2130,7 @@ name = "kition-photo-doc"
 version = "0.2.6"
 dependencies = [
  "getrandom 0.2.17",
+ "kition-kdm",
  "kition-photo-color",
  "kition-photo-geom",
  "kition-photo-raster",

@@ -9,9 +9,16 @@
 //! layer it names is gone. A comment is written as its caller: the page's own person names
 //! themselves (`author`, the principal the host knows them by), an agent acting for a person
 //! writes as that person's agent (`agent:local` for `person:local`), anyone else writes as the
-//! principal they run as; only a comment's author changes its text. Each write is one history
-//! step and writes only threads.
+//! principal they run as; only a comment's author changes its text. Who may delete or move what is
+//! KitCommon CM-C12's one rule, by the session's comment role ([`Session::comment_role`], which the
+//! editor sets, `setCommentRole`): one who may edit deletes and moves any comment or thread, a
+//! commenter only their own (a thread only when every comment in it is theirs), one who may only
+//! view writes nothing. A comment keeps the people its text mentions (`mentions`,
+//! `kdm.CommentMentions`, CM-C13), checked against its body; a PSD note holds only the text. Each
+//! write is one history step and writes only threads.
 
+use kdm_model::kition_kit::comments::Role;
+use kdm_model::kition_kit::kdm::comment::CommentMention;
 use kition_photo_doc::comments::{IMAGE_OBJECT, sort_threads};
 use kition_photo_doc::{Comment, CommentThread, Document, ThreadAnchor};
 use serde_json::{Value, json};
@@ -88,6 +95,9 @@ pub fn thread_json(thread: &CommentThread, orphaned: bool) -> Value {
                 }
                 if let Some(created) = &comment.created {
                     fields.insert("created".into(), json!(created));
+                }
+                if !comment.mentions.is_empty() {
+                    fields.insert("mentions".into(), json!(comment.mentions));
                 }
             }
             out
@@ -187,19 +197,67 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "threads": threads }))
 }
 
-/// Who runs a comment command and when.
+/// Who runs a comment command, when, and what their role lets them do (CM-C12).
 struct Caller {
     principal: String,
     /// The page's own person, whose principal the host knows and passes as `author`.
     local: bool,
     now: String,
+    role: Role,
 }
 
 fn caller(s: &Session) -> Caller {
     let origin = s.origin();
     // An agent acting for the person `person:<p>` writes as that person's agent, `agent:<p>`
     // (the SDK's shared comment contract); anyone else as the principal they run as.
-    Caller { local: origin == crate::kdm_bridge::local_person(), principal: kdm_model::kition_kit::comments::author_of(&origin), now: now() }
+    Caller {
+        local: origin == crate::kdm_bridge::local_person(),
+        principal: kdm_model::kition_kit::comments::author_of(&origin),
+        now: now(),
+        role: s.comment_role,
+    }
+}
+
+/// The caller of comment write `cmd`, refused when they may only view (CM-C12).
+fn writer(s: &Session, cmd: &str) -> Result<Caller> {
+    let caller = caller(s);
+    if caller.role == Role::View {
+        return Err(EngineError::Other(format!("read-only: {cmd} changes comments, and this document is open to view only")));
+    }
+    Ok(caller)
+}
+
+/// Refuses a whole thread to a caller who may only comment unless every comment in it is `who`'s
+/// (CM-C12): `does` is what they tried (`deletes`, `moves`).
+fn own_thread(thread: &CommentThread, caller: &Caller, who: &str, cmd: &str, does: &str) -> Result<()> {
+    if caller.role == Role::Edit {
+        return Ok(());
+    }
+    match thread.comments.iter().find(|comment| comment.author != who) {
+        Some(other) => Err(bad(
+            cmd,
+            format!(
+                "thread {} holds comment {}, {:?}'s: one who may only comment {does} a thread only when its every comment is their own; only its author deletes that comment",
+                thread.id, other.id, other.author
+            ),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// `p.mentions` (`kdm.CommentMentions`) checked against `body` (CM-C13): none when left out.
+fn mentions(p: &Value, cmd: &str, body: &str) -> Result<Vec<CommentMention>> {
+    let mentions: Vec<CommentMention> = match p.get("mentions") {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(value @ Value::Array(_)) => serde_json::from_value(value.clone()).map_err(|error| {
+            bad(cmd, format!("`mentions` is a list of {{person, name, start, length}} (start and length in UTF-16 units of `body`): {error}"))
+        })?,
+        Some(other) => return Err(bad(cmd, format!("`mentions` is {other}: a list of {{person, name, start, length}}"))),
+    };
+    match kdm_model::kition_kit::comments::mentions_problem(body, &mentions) {
+        Some(problem) => Err(bad(cmd, format!("`mentions`: {problem}"))),
+        None => Ok(mentions),
+    }
 }
 
 fn opt_string<'a>(p: &'a Value, cmd: &str, key: &str) -> Result<Option<&'a str>> {
@@ -240,7 +298,8 @@ fn new_comment(p: &Value, cmd: &str, caller: &Caller) -> Result<Comment> {
         _ => None,
     };
     let created = opt_string(p, cmd, "created")?.map_or_else(|| caller.now.clone(), str::to_owned);
-    Ok(Comment { id: new_id(), author, name, body, created: Some(created) })
+    let mentions = mentions(p, cmd, &body)?;
+    Ok(Comment { id: new_id(), author, name, body, created: Some(created), mentions })
 }
 
 /// A Photo anchor: `{ ids?, point, area?, quote?, label? }`, `ids` the image's id (the default) or
@@ -336,8 +395,8 @@ fn doc_of(s: &Session) -> Result<Document> {
 
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "comment.add";
+    let caller = writer(s, CMD)?;
     let anchor = anchor(s, p.get("anchor"), CMD)?;
-    let caller = caller(s);
     let first = new_comment(p, CMD, &caller)?;
     let mut thread = CommentThread::new(new_id(), anchor, first);
     if p.get("color").is_some() {
@@ -355,8 +414,9 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn reply(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "comment.reply";
+    let caller = writer(s, CMD)?;
     let at = thread_at(&doc_of(s)?, p, CMD)?;
-    let comment = new_comment(p, CMD, &caller(s))?;
+    let comment = new_comment(p, CMD, &caller)?;
     let out = json!({ "thread": doc_of(s)?.comments[at].id, "comment": comment.id });
     s.edit("Reply", |d, _| {
         d.comments[at].comments.push(comment);
@@ -367,21 +427,27 @@ fn reply(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "comment.edit";
+    let caller = writer(s, CMD)?;
     let doc = doc_of(s)?;
     let at = thread_at(&doc, p, CMD)?;
     let index = comment_at(&doc.comments[at], p, CMD)?;
     let body = body(p, CMD)?;
-    let who = author(p, CMD, &caller(s))?;
+    let who = author(p, CMD, &caller)?;
     let written = &doc.comments[at].comments[index];
+    // Whoever may edit the document changes only their own comments' text, as does a commenter.
     if written.author != who {
         return Err(bad(CMD, format!("the comment is {:?}'s; only its author changes it", written.author)));
     }
+    // The new text's mentions replace the old ones: none when left out.
+    let mentions = mentions(p, CMD, &body)?;
     let out = json!({ "thread": doc.comments[at].id, "comment": written.id });
-    if written.body == body {
+    if written.body == body && written.mentions == mentions {
         return Ok(out);
     }
     s.edit("Edit Comment", |d, _| {
-        d.comments[at].comments[index].body = body;
+        let comment = &mut d.comments[at].comments[index];
+        comment.body = body;
+        comment.mentions = mentions;
         Ok(())
     })?;
     Ok(out)
@@ -389,6 +455,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn resolve(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "comment.resolve";
+    writer(s, CMD)?;
     let doc = doc_of(s)?;
     let at = thread_at(&doc, p, CMD)?;
     let resolved = match p.get("resolved") {
@@ -409,8 +476,11 @@ fn resolve(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn move_thread(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "comment.move";
+    let caller = writer(s, CMD)?;
     let doc = doc_of(s)?;
     let at = thread_at(&doc, p, CMD)?;
+    let who = author(p, CMD, &caller)?;
+    own_thread(&doc.comments[at], &caller, &who, CMD, "moves")?;
     let anchor = anchor(s, p.get("anchor"), CMD)?;
     let out = json!({ "thread": doc.comments[at].id });
     if doc.comments[at].anchor == anchor {
@@ -431,12 +501,18 @@ fn move_thread(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "comment.delete";
+    let caller = writer(s, CMD)?;
     let doc = doc_of(s)?;
     let at = thread_at(&doc, p, CMD)?;
     let id = doc.comments[at].id.clone();
+    let who = author(p, CMD, &caller)?;
     match opt_string(p, CMD, "comment")? {
         Some(_) => {
             let index = comment_at(&doc.comments[at], p, CMD)?;
+            let written = &doc.comments[at].comments[index];
+            if caller.role != Role::Edit && written.author != who {
+                return Err(bad(CMD, format!("the comment is {:?}'s; only its author deletes it", written.author)));
+            }
             s.edit("Delete Comment", |d, _| {
                 d.comments[at].comments.remove(index);
                 // Its last comment takes the thread with it.
@@ -447,6 +523,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
             })?;
         }
         None => {
+            own_thread(&doc.comments[at], &caller, &who, CMD, "deletes")?;
             s.edit("Delete Comment Thread", |d, _| {
                 d.comments.remove(at);
                 Ok(())
@@ -517,7 +594,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Comments",
             menu: &[],
             shortcut: None,
-            params: r#"{"resolved":bool?,"author":str?} → threads (id, anchor, resolved, comments: id, author, name, body, created; orphaned)"#,
+            params: r#"{"resolved":bool?,"author":str?} → threads (id, anchor, resolved, comments: id, author, name, body, created, mentions; orphaned)"#,
             enabled: has_doc,
             run: list,
             journal: false,
@@ -527,7 +604,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Comment",
             menu: &[],
             shortcut: None,
-            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?},"body":str,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
+            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?},"body":str,"mentions":[{"person":str,"name":str,"start":int,"length":int}]?,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
             enabled: has_doc,
             run: add,
             journal: true,
@@ -537,7 +614,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Reply",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"body":str,"author":str?,"name":str?,"created":ISO 8601?}"#,
+            params: r#"{"id":thread id,"body":str,"mentions":[{"person":str,"name":str,"start":int,"length":int}]?,"author":str?,"name":str?,"created":ISO 8601?}"#,
             enabled: has_threads,
             run: reply,
             journal: true,
@@ -547,7 +624,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"comment":comment id,"body":str,"author":str?}"#,
+            params: r#"{"id":thread id,"comment":comment id,"body":str,"mentions":[{"person":str,"name":str,"start":int,"length":int}]?,"author":str?}"#,
             enabled: has_threads,
             run: edit,
             journal: true,
@@ -567,7 +644,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Move Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?}}"#,
+            params: r#"{"id":thread id,"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?},"author":str?}"#,
             enabled: has_threads,
             run: move_thread,
             journal: true,
@@ -577,7 +654,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Delete Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"comment":comment id? (the whole thread without it)}"#,
+            params: r#"{"id":thread id,"comment":comment id? (the whole thread without it),"author":str?}"#,
             enabled: has_threads,
             run: delete,
             journal: true,
@@ -702,6 +779,47 @@ mod tests {
         assert_eq!(threads(&mut s)[0]["comments"][1]["author"], "agent:helper");
     }
 
+    /// KitCommon CM-C12: one who may only comment deletes and moves only their own; one who may
+    /// edit any; one who may only view writes nothing.
+    #[test]
+    fn the_comment_role_decides_who_deletes_and_moves() {
+        let mut s = session();
+        let carol = Origin::person("person:carol");
+        let dave = Origin::person("person:dave");
+        let added = s.execute_as("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "From Carol"}), &carol).unwrap();
+        let thread = added["thread"].as_str().unwrap().to_owned();
+        let first = added["comment"].as_str().unwrap().to_owned();
+        let reply = s.execute_as("comment.reply", json!({"id": thread, "body": "From Dave"}), &dave).unwrap()["comment"].as_str().unwrap().to_owned();
+        s.comment_role = Role::Comment;
+        let refused = s.execute_as("comment.delete", json!({"id": thread, "comment": first}), &dave).unwrap_err();
+        assert!(refused.to_string().contains("only its author"), "{refused}");
+        let refused = s.execute_as("comment.delete", json!({"id": thread}), &dave).unwrap_err();
+        assert!(refused.to_string().contains("only when its every comment is their own"), "{refused}");
+        assert!(s.execute_as("comment.move", json!({"id": thread, "anchor": {"point": [9, 9]}}), &dave).is_err());
+        s.execute_as("comment.delete", json!({"id": thread, "comment": reply}), &dave).unwrap();
+        s.comment_role = Role::View;
+        let refused = s.execute_as("comment.reply", json!({"id": thread, "body": "Late"}), &carol).unwrap_err();
+        assert!(refused.to_string().starts_with("read-only:"), "{refused}");
+        s.comment_role = Role::Edit;
+        s.execute_as("comment.delete", json!({"id": thread, "comment": first}), &dave).unwrap();
+        assert!(threads(&mut s).is_empty());
+    }
+
+    /// KitCommon CM-C13: a comment keeps the people its text mentions, checked against its body;
+    /// an edit replaces them.
+    #[test]
+    fn mentions_are_kept_checked_and_replaced() {
+        let mut s = session();
+        let mention = json!([{"person": "u_7", "name": "Bo", "start": 0, "length": 3}]);
+        let added = s.execute("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "@Bo look", "mentions": mention})).unwrap();
+        let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+        assert_eq!(threads(&mut s)[0]["comments"][0]["mentions"], mention);
+        let outside = json!([{"person": "u_7", "name": "Bo", "start": 4, "length": 3}]);
+        assert!(s.execute("comment.reply", json!({"id": thread, "body": "@Bo hi", "mentions": outside})).is_err());
+        s.execute("comment.edit", json!({"id": thread, "comment": first, "body": "look again"})).unwrap();
+        assert!(threads(&mut s)[0]["comments"][0].get("mentions").is_none(), "an edit without mentions has none");
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn import_comments_from_kition_photo_and_psd() {
@@ -709,7 +827,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut src =
             Document::new("src", kition_photo_doc::Size::new(400, 400), kition_photo_color::ColorMode::Rgb, kition_photo_color::SampleType::U8);
-        let first = Comment { id: new_id(), author: "QA".into(), name: None, body: "from kphoto".into(), created: None };
+        let first = Comment { id: new_id(), author: "QA".into(), name: None, body: "from kphoto".into(), created: None, mentions: Vec::new() };
         src.comments.push(CommentThread::new(new_id(), ThreadAnchor::on_image([300.0, 300.0]), first));
         let pc = dir.join("a.kphoto");
         std::fs::write(&pc, kdm_model::kphoto::save(&src, None).unwrap()).unwrap();

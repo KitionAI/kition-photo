@@ -332,6 +332,7 @@ pub fn thread_of(note: &Annotation, id: &mut impl FnMut() -> String) -> CommentT
         name,
         body: note.text.clone(),
         created: Some(iso_of_pdf_date(&note.modified)).filter(|created| !created.is_empty()),
+        mentions: Vec::new(),
     };
     CommentThread { color: note.color, popup: note.popup, ..CommentThread::new(id(), ThreadAnchor::on_image(note.position), first) }
 }
@@ -676,6 +677,7 @@ mod tests {
             name: Some("Bob".into()),
             body: "Done.".into(),
             created: Some("2026-12-03T09:00:00Z".into()),
+            mentions: Vec::new(),
         });
         assert_eq!(annotation_of(&thread).text, "Fix this\n\nBob: Done.");
         // Dates a file may hold.

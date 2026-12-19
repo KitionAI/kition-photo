@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`):
+  `comment.add`, `comment.reply` and `comment.edit` take `mentions`, checked against the body, an
+  edit replaces them, and `comment.list` gives them back. A PSD note holds only the text.
+- One comment permission rule by the person's role (KitCommon CM-C12): the editor sets the role
+  (`setCommentRole`); one who may edit deletes and moves any comment or thread, a commenter only
+  their own, one who may only view nothing. `comment.delete` and `comment.move` take `author`.
+- The engine takes in the comments part the host stored (`reconcileComments`): a PSD's or
+  `.kphoto`'s part only gives back the user ids the file cannot hold.
+- The layer ids extra's description speaks of the KDM state, not a replica; the comment flow test
+  opens the development host with `?kdm-state=1`.
+
 ## 0.2.6
 
 - Stored members, command parameters and readouts use the shared vocabulary's names: the image's

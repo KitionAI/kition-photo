@@ -514,6 +514,26 @@ impl Session {
         self.take_in_step("Restore Version", |kdm| kdm.restore_state(snapshot, origin))
     }
 
+    /// Brings the active document's comment threads in line with the comments part the host
+    /// stored (`reconcileComments`, `kdm_model::PhotoSession::reconcile_comments`): the part of a
+    /// PSD or `.kphoto` is a mirror and only gives back user ids. The document follows the KDM
+    /// state; no history step. A document without a KDM state and without threads, given a part
+    /// without threads, changes nothing and makes none.
+    pub fn reconcile_comments(&mut self, part: &kdm_model::kition_kit::kdm::comments_part::KitionComments) -> Result<Damage> {
+        if self.active_job().is_some() {
+            return Err(EngineError::Other("a background job is running on the document".into()));
+        }
+        let st = self.active().ok_or(EngineError::NoDocument)?;
+        if part.threads.is_empty() && st.kdm().is_none() && st.doc.comments.is_empty() {
+            return Ok(Damage::None);
+        }
+        let damage = self.active_kdm()?.reconcile_comments(part).map_err(kdm_error)?;
+        if damage != Damage::None {
+            self.active_mut().ok_or(EngineError::NoDocument)?.follow_kdm();
+        }
+        Ok(damage)
+    }
+
     /// What merging a draft's changes would change in the active document now, its repair
     /// included (`kdm_model::PhotoSession::compare_changes`): the draft's preview. Nothing changes.
     pub fn compare_changes(&mut self, bytes: &[u8]) -> Result<kdm_model::kition_kit::kdm::diff::StateDiff> {

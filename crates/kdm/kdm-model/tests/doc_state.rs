@@ -25,6 +25,7 @@ fn sample_document() -> Document {
         name: Some("Helper".into()),
         body: "Check the horizon".into(),
         created: Some("2026-12-03T09:00:00Z".into()),
+        mentions: Vec::new(),
     };
     let mut thread = CommentThread::new(id(), ThreadAnchor::on_image([12.0, 30.0]), first);
     thread.color = Color::rgb(1.0, 1.0, 0.0);

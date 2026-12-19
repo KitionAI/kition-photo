@@ -65,8 +65,14 @@ fn every_part() -> Document {
     doc.layers.extend([video, kept, invert, board, shadowed]);
 
     let id = || kition_photo_doc::comments::fresh_object_id().unwrap();
-    let first =
-        Comment { id: id(), author: "Agent".into(), name: None, body: "Check the horizon".into(), created: Some("2026-12-03T09:00:00Z".into()) };
+    let first = Comment {
+        id: id(),
+        author: "Agent".into(),
+        name: None,
+        body: "Check the horizon".into(),
+        created: Some("2026-12-03T09:00:00Z".into()),
+        mentions: Vec::new(),
+    };
     doc.comments.push(CommentThread::new(id(), ThreadAnchor::on_image([12.0, 30.0]), first));
     doc.layer_comps.push(LayerComp {
         id: 1,
@@ -830,6 +836,7 @@ fn every_feature() -> Document {
         name: Some("Ann".into()),
         body: "Brighter".into(),
         created: Some("2026-12-04T10:00:00Z".into()),
+        mentions: Vec::new(),
     };
     let mut thread = CommentThread::new(
         id(),

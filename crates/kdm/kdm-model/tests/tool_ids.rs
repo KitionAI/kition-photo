@@ -83,7 +83,7 @@ fn threads_and_comments_are_named_as_the_comment_commands_name_them() {
     }
     let mut doc = document();
     let comment = fresh_object_id().unwrap();
-    let first = Comment { id: comment.clone(), author: "person:test".into(), name: None, body: "Here".into(), created: None };
+    let first = Comment { id: comment.clone(), author: "person:test".into(), name: None, body: "Here".into(), created: None, mentions: Vec::new() };
     let thread = fresh_object_id().unwrap();
     doc.comments.push(CommentThread::new(thread.clone(), ThreadAnchor::on_image([1.0, 2.0]), first));
     let session = PhotoSession::create(&doc).unwrap();

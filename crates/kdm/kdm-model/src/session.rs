@@ -376,6 +376,41 @@ impl PhotoSession {
         Ok((scope, self.took(scope, &changed)?))
     }
 
+    /// Brings the comment threads in line with the comments part the host stored
+    /// ([`kition_kit::comments::reconciled`], `reconcileComments`): a PSD or `.kphoto` holds its
+    /// comments, so its part is a mirror and only gives back the user ids the file cannot hold
+    /// (authors', mentioned people's), by comment id. One `system` change labelled `comments`, no
+    /// undo step; nothing changes when they already agree.
+    pub fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Damage> {
+        let schema = <PhotoModel as KitModel>::schema();
+        let now = kition_kit::session::state(&self.kdm_state)?;
+        let then = kition_kit::comments::reconciled(&now, &schema, part)?;
+        if now == then {
+            return Ok(Damage::None);
+        }
+        self.end_undo_group();
+        let changed: BTreeSet<ObjectId> =
+            now.keys().chain(then.keys()).filter(|id| now.get(*id) != then.get(*id)).map(ObjectId::from_string).collect();
+        let mut kit_error = None;
+        let result = self.kdm_state.transact_unless_unchanged(&Origin::system("comments"), |tx| {
+            kition_kit::session::write_state(tx, &schema, &now, &then).map_err(|error| {
+                let message = error.to_string();
+                kit_error = Some(error);
+                KdmError::Engine(message)
+            })?;
+            in_step(tx, &changed)
+        });
+        let ((), wrote) = match (result, kit_error) {
+            (_, Some(error)) => return Err(error),
+            (result, None) => result.map_err(kit_err)?,
+        };
+        if !wrote {
+            return Ok(Damage::None);
+        }
+        let changed = self.kdm_state.take_changed();
+        self.took(None, &changed)
+    }
+
     /// After a merge or a restore that wrote `changed` as one step of `scope` (`None`: no step):
     /// the blob index and log follow, the blobs added for it are kept by the step, and the view
     /// is patched.

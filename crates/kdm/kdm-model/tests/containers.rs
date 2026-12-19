@@ -36,7 +36,7 @@ fn base() -> Document {
 /// A thread of one comment by `author` saying `body`, opened at `created`.
 fn thread(author: &str, body: &str, created: &str) -> CommentThread {
     let id = || kition_photo_doc::comments::fresh_object_id().unwrap();
-    let first = Comment { id: id(), author: author.into(), name: None, body: body.into(), created: Some(created.into()) };
+    let first = Comment { id: id(), author: author.into(), name: None, body: body.into(), created: Some(created.into()), mentions: Vec::new() };
     CommentThread::new(id(), ThreadAnchor::on_image([10.0, 10.0]), first)
 }
 
@@ -124,6 +124,7 @@ fn threads_added_at_once_are_both_kept() {
                 name: None,
                 body: "seen".into(),
                 created: Some("2026-12-01T10:30:00Z".into()),
+                mentions: Vec::new(),
             };
             d.comments[0].comments.push(reply);
             d.comments.push(thread("Bob", "from b", "2026-12-01T11:00:00Z"));

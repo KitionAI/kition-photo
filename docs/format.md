@@ -344,6 +344,7 @@ tool id `comment:` + `$id`.
 | `author` | string |  |  |
 | `body` | text | plain text |  |
 | `created` | string |  | optional |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -1533,6 +1534,7 @@ The shared types this format stores, defined in kition-sdk:
 - [`kdm.BlendMode`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmblendmode)
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 
 ## Not yet described
 

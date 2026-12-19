@@ -506,6 +506,10 @@ pub struct Session {
     jobs: jobs::Jobs,
     /// Who the running command acts for ([`Session::execute_as`]); `None` is the local person.
     origin: Option<Origin>,
+    /// What the person the session serves may do with comments (KitCommon CM-C12): `edit` (the
+    /// default, as for a headless session), `comment` or `view`, as the editor sets it when a
+    /// document opens (`setCommentRole`). Every comment command runs with it ([`comments_cmds`]).
+    pub comment_role: kdm_model::kition_kit::comments::Role,
     /// Commands running, counting the ones a command runs itself (0 between commands).
     depth: u32,
     /// Inside [`analysis_cmds::compound`]: edits leave the KDM state's undo groups alone.

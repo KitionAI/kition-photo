@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+kition-kdm = { workspace = true }
 kition-photo-geom = { workspace = true }
 kition-photo-color = { workspace = true }
 kition-photo-raster = { workspace = true }

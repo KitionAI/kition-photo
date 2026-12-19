@@ -66,6 +66,10 @@ pub struct Comment {
     /// When it was written, ISO 8601 UTC (`2026-12-03T09:00:00Z`); left out when a file did not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created: Option<String>,
+    /// The people its text mentions (`kdm.CommentMentions`, KitCommon CM-C13), in the order they
+    /// appear; empty when it mentions nobody. A PSD note holds only the text, so a file gives none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mentions: Vec<kition_kdm::comment::CommentMention>,
 }
 
 /// A comment thread: its place, whether it is resolved, and its comments in order (the first
@@ -144,8 +148,14 @@ mod tests {
 
     #[test]
     fn threads_sort_by_when_they_were_opened() {
-        let comment =
-            |created: &str| Comment { id: format!("c{created}"), author: "a".into(), name: None, body: "b".into(), created: Some(created.into()) };
+        let comment = |created: &str| Comment {
+            id: format!("c{created}"),
+            author: "a".into(),
+            name: None,
+            body: "b".into(),
+            created: Some(created.into()),
+            mentions: Vec::new(),
+        };
         let mut threads = vec![
             CommentThread::new("b", ThreadAnchor::on_image([0.0, 0.0]), comment("2026-02-01T00:00:00Z")),
             CommentThread::new("a", ThreadAnchor::on_image([0.0, 0.0]), comment("2026-02-01T00:00:00Z")),

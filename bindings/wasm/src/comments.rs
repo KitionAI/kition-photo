@@ -51,6 +51,26 @@ fn created() -> Value {
     text("When it was written, ISO 8601 UTC (now by default)")
 }
 
+/// The people a comment's text mentions (`kdm.CommentMentions`, KitCommon CM-C13), as the shared
+/// comment commands take them.
+fn mentions() -> Value {
+    json!({
+        "type": "array",
+        "x-khp-type": "kdm.CommentMentions",
+        "description": "The people its text mentions, in the order they appear: each one's `person` id, `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units); left out when it mentions nobody",
+        "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "person": { "type": "string", "required": true },
+                "name": { "type": "string", "required": true },
+                "start": { "type": "integer", "required": true },
+                "length": { "type": "integer", "required": true },
+            },
+        },
+    })
+}
+
 /// The schema of comment command `id`; `None` for any other command.
 fn schema(id: &str) -> Option<Value> {
     Some(match id {
@@ -61,6 +81,7 @@ fn schema(id: &str) -> Option<Value> {
         "comment.add" => json!({
             "anchor": required(anchor()),
             "body": required(text("The comment's text")),
+            "mentions": mentions(),
             "author": author(),
             "name": text("The author's display name"),
             "created": created(),
@@ -69,6 +90,7 @@ fn schema(id: &str) -> Option<Value> {
         "comment.reply" => json!({
             "id": thread_id(),
             "body": required(text("The reply's text")),
+            "mentions": mentions(),
             "author": author(),
             "name": text("The author's display name"),
             "created": created(),
@@ -77,14 +99,15 @@ fn schema(id: &str) -> Option<Value> {
             "id": thread_id(),
             "comment": required(text("The comment's id")),
             "body": required(text("The comment's new text")),
+            "mentions": mentions(),
             "author": author(),
         }),
         "comment.resolve" => json!({
             "id": thread_id(),
             "resolved": { "type": "boolean", "description": "false opens the thread again (true by default)" },
         }),
-        "comment.move" => json!({ "id": thread_id(), "anchor": required(anchor()) }),
-        "comment.delete" => json!({ "id": thread_id(), "comment": text("The comment's id; the whole thread without it") }),
+        "comment.move" => json!({ "id": thread_id(), "anchor": required(anchor()), "author": author() }),
+        "comment.delete" => json!({ "id": thread_id(), "comment": text("The comment's id; the whole thread without it"), "author": author() }),
         _ => return None,
     })
 }

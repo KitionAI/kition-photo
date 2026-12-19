@@ -80,6 +80,9 @@ fn comment_fields(comment: &Comment) -> Map<String, Value> {
     if let Some(created) = &comment.created {
         fields.insert("created".into(), json!(created));
     }
+    if !comment.mentions.is_empty() {
+        fields.insert("mentions".into(), json!(comment.mentions));
+    }
     fields
 }
 
@@ -109,6 +112,10 @@ fn update_comment(tx: &mut Tx<'_>, before: &Comment, after: &Comment) -> KdmResu
     }
     if before.name.is_some() && after.name.is_none() {
         tx.set(&id, "name", Value::Null)?;
+        wrote = true;
+    }
+    if !before.mentions.is_empty() && after.mentions.is_empty() {
+        tx.set(&id, "mentions", Value::Null)?;
         wrote = true;
     }
     wrote |= splice_text(tx, &id, "body", &before.body, &after.body)?;
@@ -205,6 +212,7 @@ pub(crate) fn read(kdm_state: &KdmState) -> KdmResult<Vec<CommentThread>> {
                         name: comment.name,
                         body: comment.body,
                         created: comment.created,
+                        mentions: comment.mentions,
                     })
                     .collect(),
                 color: color.unwrap_or(DEFAULT_THREAD_COLOR),

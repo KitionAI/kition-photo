@@ -281,8 +281,8 @@ async function save() {
   return until(async () => page.evaluate(() => window.devHost.changes.at(-1)?.dirty === false), 80)
 }
 async function openPhoto(role) {
-  // The host keeps the document's KDM state, as Kition Desktop does (`?replica=1`).
-  const query = new URLSearchParams({ locale: 'en-US', kdmState: '1', ...(role ? { role } : {}) })
+  // The host keeps the document's KDM state, as Kition Desktop does (`?kdm-state=1`).
+  const query = new URLSearchParams({ locale: 'en-US', 'kdm-state': '1', ...(role ? { role } : {}) })
   if (page.url().startsWith(origin)) {
     await page.evaluate(async (search) => {
       history.replaceState(null, '', `${location.pathname}?${search}`)
