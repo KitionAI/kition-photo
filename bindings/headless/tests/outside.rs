@@ -565,18 +565,13 @@ async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_rea
         for refused in [true, false] {
             let f = Fixture::from_bytes(FILE, &bytes, CallOptions::default());
             // The agent's own comment, which only it may change.
-            let mine = f
-                .ok("run", json!({ "steps": [{ "command": "comment.reply", "params": { "id": format!("thread:{thread}"), "body": "mine" } }] }))
-                .await;
+            let mine = f.ok("run", json!({ "steps": [{ "command": "comment.reply", "params": { "id": thread.clone(), "body": "mine" } }] })).await;
             let mine = mine["completed"][0]["result"]["id"].as_str().unwrap_or_else(|| panic!("an id: {mine}")).to_owned();
             let (_, basis) = f.inspect().await;
             let (params, related) = match command {
-                "comment.edit" => (
-                    json!({ "id": mine, "body": "changed" }),
-                    vec![("comment.delete", json!({ "id": thread, "comment": mine.trim_start_matches("comment:") }))],
-                ),
-                "comment.reply" => (json!({ "id": format!("thread:{thread}"), "body": "again" }), vec![("comment.delete", json!({ "id": thread }))]),
-                _ => (json!({ "id": format!("thread:{thread}") }), vec![("comment.resolve", json!({ "id": thread, "resolved": true }))]),
+                "comment.edit" => (json!({ "id": mine, "body": "changed" }), vec![("comment.delete", json!({ "id": thread, "comment": mine }))]),
+                "comment.reply" => (json!({ "id": thread.clone(), "body": "again" }), vec![("comment.delete", json!({ "id": thread }))]),
+                _ => (json!({ "id": thread.clone() }), vec![("comment.resolve", json!({ "id": thread, "resolved": true }))]),
             };
             f.colleague(if refused { &related } else { &layer });
             let before = std::fs::read(f.file()).unwrap();
@@ -585,7 +580,7 @@ async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_rea
                 (Err(error), true) if error["error"]["code"] == "conflict" => {
                     assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: refused, nothing written");
                     // Named as the agent names it: the comment for an edit, else the thread.
-                    let named = if command == "comment.edit" { mine.clone() } else { format!("thread:{thread}") };
+                    let named = if command == "comment.edit" { mine.clone() } else { thread.clone() };
                     assert!(error.to_string().contains(&format!("\"{named}\"")), "{command}: the conflict names {named}: {error}");
                 }
                 (Ok(_), false) => {

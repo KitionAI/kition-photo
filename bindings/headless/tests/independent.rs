@@ -112,8 +112,8 @@ async fn a_reply_rests_on_its_thread() {
         } else {
             f.colleague(&[("layer.setProps", json!({ "layer": ids["L0"], "opacity": 0.5 }))]);
         }
-        // The agent names the thread by its typed id, as comment.list reads it.
-        let typed_thread = format!("thread:{}", thread.as_str().unwrap());
+        // The agent names the thread by its typed id, as comment.add answers it and comment.list reads it.
+        let typed_thread = thread.as_str().unwrap();
         let result =
             f.call("run", json!({ "basis": basis, "steps": [step("comment.reply", json!({ "id": typed_thread, "body": "edited" }))] })).await;
         if relevant {
