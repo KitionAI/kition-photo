@@ -1,5 +1,5 @@
 //! Split into Layers on the synthetic cel-shaded scene (`kition_photo_algo::layer_split::fixture`):
-//! the layer stack, names and masks, the PSD round trip, the split checks and a render golden.
+//! the layer stack, names and masks, the PSD round trip, the split checks and a render's expected result.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
 use std::path::Path;

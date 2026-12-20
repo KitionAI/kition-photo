@@ -3,7 +3,7 @@ use kition_photo_color::{ColorMode, SampleType};
 use kition_photo_geom::Size;
 
 mod cover;
-mod goldens;
+mod expected;
 
 const FREE: Rect = Rect::new(0, 0, 400, 320);
 const SUBJECT: Rect = Rect::new(120, 330, 370, 530);

@@ -1,4 +1,4 @@
-//! A synthetic cel-shaded scene for tests, goldens and conformance fixtures: a sky with soft
+//! A synthetic cel-shaded scene for tests, expected results and conformance fixtures: a sky with soft
 //! clouds over a facade with a roof step, ledges and a grid of lit windows, dark ground with an
 //! orange glow, a two-tone figure with a dark drawn outline standing in front of the facade and
 //! the ground, and small glowing embers. It also answers the ground truth: the scene without the

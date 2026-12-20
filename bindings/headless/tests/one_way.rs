@@ -1,6 +1,6 @@
 //! One way per thing: what an agent is offered is exactly what the kit takes, through the kits'
 //! MCP server's tools on the `kition-photo` executable, as an agent calls them
-//! (kition-plan `standards/agent-interface.md`, section 4).
+//! (the agent interface standard, kition-sdk `docs/standards/agent-interface.md`, tests T1-T8).
 //!
 //! - The guide's start section stays within 3,500 characters, and every example in the guide runs
 //!   as written.

@@ -6,7 +6,7 @@ intent: >-
 layer: gate
 source:
   kind: synthetic
-  from: "one way per thing (kition-plan standards/agent-interface.md; decisions batch 1, B1 and C6)"
+  from: "one way per thing (kition-sdk docs/standards/agent-interface.md R1)"
   license: Apache-2.0
 input: []
 steps:

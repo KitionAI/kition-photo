@@ -6,7 +6,7 @@ layer: gate
 dimension: fidelity
 source:
   kind: synthetic
-  from: crates/engine/engine/src/poster_layout/tests/goldens.rs (synthetic coastal photographs)
+  from: crates/engine/engine/src/poster_layout/tests/expected.rs (synthetic coastal photographs)
   license: Apache-2.0
 input: []
 steps:

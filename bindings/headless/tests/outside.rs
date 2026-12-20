@@ -4,8 +4,8 @@
 //! works through the kits' MCP server's tools on the `kition-photo` executable, holding the ids and
 //! the `revision` of an inspect made before the colleague's edit.
 //!
-//! An agent names a layer by its typed id only (`"layer:7"`, kition-plan
-//! `standards/agent-interface.md`): `layer.set` and `edit.fill {id, region, fill}` by id. The
+//! An agent names a layer by its typed id only (`"layer:7"`, kition-sdk
+//! `docs/standards/agent-interface.md` R1): `layer.set` and `edit.fill {id, region, fill}` by id. The
 //! editor's places (`"#3"`, a whole name, a point `at`) are refused to an agent, naming the id
 //! (their premises are asserted on the editor's path in the wasm crate's `places.rs`). Each write
 //! holds what its command reads or replaces (`src/place.rs`): a property, the 256-pixel tiles of a
@@ -404,7 +404,7 @@ fn colleague_steps(change: Change, names: &std::collections::BTreeMap<String, u6
     }
 }
 
-/// Each command an agent writes (kition-plan `standards/agent-interface.md`), with `basis`: a
+/// Each command an agent writes (kition-sdk `docs/standards/agent-interface.md` T7), with `basis`: a
 /// colleague's change of what it reads is refused as a conflict naming the layer by its typed id
 /// (`layer:<n>`) and nothing is written; a change it does not read applies and the file holds both.
 #[tokio::test(flavor = "multi_thread")]

@@ -6,7 +6,7 @@ intent: >-
 layer: gate
 source:
   kind: synthetic
-  from: "one way per thing (kition-plan standards/agent-interface.md, section 4: concurrency protection still works)"
+  from: "one way per thing (kition-sdk docs/standards/agent-interface.md T7)"
   license: Apache-2.0
 input: []
 steps:

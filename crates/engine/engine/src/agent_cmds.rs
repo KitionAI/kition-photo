@@ -1,4 +1,4 @@
-//! The agent's commands: one way per thing (kition-plan `standards/agent-interface.md`).
+//! The agent's commands: one way per thing (kition-sdk `docs/standards/agent-interface.md`).
 //!
 //! An agent names a layer only by its typed id, `layer:<n>` (the layer's stored number, the id
 //! `photo_inspect` reads), never by a place in the stack, a name, a point or the active layer. It

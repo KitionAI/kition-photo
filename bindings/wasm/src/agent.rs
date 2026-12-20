@@ -1,4 +1,4 @@
-//! The agent's face of the kit: one way per thing (kition-plan `standards/agent-interface.md`).
+//! The agent's face of the kit: one way per thing (kition-sdk `docs/standards/agent-interface.md`).
 //!
 //! - **Ids.** A layer is `layer:<n>` (its stored number) in every read, parameter and answer an
 //!   agent sees; `"#n"`, a name, a point and the active layer name no layer for an agent.

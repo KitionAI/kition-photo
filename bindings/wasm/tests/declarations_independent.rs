@@ -5301,7 +5301,7 @@ const ROWS: &[Row] = &[
     ),
     // action.play: layer none; editor library; reads -
     r("action.play", r##"{"action": "Action 1", "from": 0}"##, "", &[]),
-    // ---- The agent's commands (kition-plan `standards/agent-interface.md`): each names its layers
+    // ---- The agent's commands (kition-sdk `docs/standards/agent-interface.md`): each names its layers
     // by typed id and runs the editor's commands on them; what each holds is what those calls
     // read or replace of the layers it names, never the active or selected layers. ----
     // layer.add: before (directly above it: where it is), parent (a group: its kind); an adjustment
