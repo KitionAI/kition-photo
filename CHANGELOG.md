@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.7
+
 - Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`):
   `comment.add`, `comment.reply` and `comment.edit` take `mentions`, checked against the body, an
   edit replaces them, and `comment.list` gives them back. A PSD note holds only the text.
