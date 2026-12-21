@@ -33,9 +33,8 @@ use serde::{Deserialize, Serialize};
 pub const MAX_CURVE_POINTS: usize = 16;
 
 /// Checks a point curve from untrusted input: empty (linear) or 2..=16 finite points in 0..=255
-/// with inputs increasing by at least one level. Deserialization stays lenient on purpose:
-/// earlier editors saved curves this rejects, and [`curve_lut`] already sorts and de-duplicates
-/// them, so stored editable filters keep rendering.
+/// with inputs increasing by at least one level. New settings and stored editable filters are
+/// both held to it: a stored filter whose curve fails it does not develop.
 pub fn validate_curve(points: &[[f32; 2]]) -> Result<(), String> {
     if points.len() == 1 {
         return Err("a nonempty curve needs at least two points".into());
@@ -942,6 +941,16 @@ mod tests {
             }
         }
         assert_eq!(serde_json::from_str::<RawDevelop>("{}").unwrap(), RawDevelop::default());
+        // A saved curve is held to the same rule as a new one: two points stacked on one input
+        // and more than 16 points are refused, whatever else the settings change, so a stored
+        // editable filter carrying it does not develop.
+        let mut stacked: Vec<[f32; 2]> = (0..20).map(|i| [i as f32 * 12.0, i as f32 * 12.0]).collect();
+        stacked.insert(5, [60.0, 200.0]);
+        let saved: RawDevelop = serde_json::from_value(serde_json::json!({"pointCurve": stacked})).unwrap();
+        let err = saved.validate().unwrap_err();
+        assert!(err.starts_with("pointCurve"), "{err}");
+        let edited = RawDevelop { exposure: 1.0, ..saved.clone() };
+        assert_eq!(edited.validate(), Err(err), "editing another control does not let a malformed saved curve through");
     }
 
     fn img(w: usize, h: usize) -> Vec<[f32; 4]> {

@@ -19,8 +19,9 @@
 //! its presets drop their bitmaps the same way. A tip is decoded when its brush is used
 //! ([`Session::load_brush_tips`]: picking a preset, a stroke naming one, exporting), and kept in a
 //! byte-capped least-recently-used cache ([`TIP_CACHE_BYTES`]), so memory grows with the brushes
-//! in use, not with the size of the library. Older stores have no previews: their
-//! tips are decoded once at the next start, a few at a time, and the groups rewritten.
+//! in use, not with the size of the library. A group file that does not record its tips' sizes
+//! and previews is skipped with a warning and left on disk; a lost preview file of a group that
+//! records them is made again from its tip.
 //!
 //! Built-in presets are never written (they are regenerated on start). The store syncs after
 //! every command that changes the brush presets ([`Session::brush_presets_changed`]); only groups

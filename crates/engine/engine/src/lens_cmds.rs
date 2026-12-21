@@ -240,6 +240,16 @@ fn mix_by_selection(old: &Surface, new: &Surface, sel: &Surface) -> Surface {
     out
 }
 
+/// Editable-filter edit check: refuses Raw Develop settings its command would refuse (a
+/// malformed curve, a percent for a ratio), so an edit never stores settings the filter cannot
+/// re-apply. Other ids pass.
+pub(crate) fn check_editable_params(id: &str, params: &Value) -> Result<()> {
+    if id == RAW {
+        raw_params(RAW, params)?.validate().map_err(|e| bad(RAW, e))?;
+    }
+    Ok(())
+}
+
 /// Editable-filter hook: re-applies a stored filter of this module (`None` for other ids).
 pub fn apply_to_surface(id: &str, params: &Value, surf: &Surface, canvas: Rect) -> Option<Surface> {
     match id {
@@ -612,6 +622,29 @@ mod tests {
         s.execute(RAW, json!({"saturation": -1})).unwrap();
         let p = active_px(&s, 60, 40);
         assert!((p[0] - p[2]).abs() < 0.01, "{p:?}");
+    }
+
+    #[test]
+    fn an_editable_raw_develop_filter_refuses_a_malformed_curve() {
+        // Rendering refuses a stored malformed curve (the whole filter is skipped), so the edit
+        // that would store one is refused and the filter keeps its settings.
+        let mut s = session(8);
+        s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
+        s.execute(RAW, json!({"exposure": 1.0})).unwrap();
+        let developed = active_px(&s, 60, 40);
+        let bad_curve = json!([[0, 0], [60, 40], [60, 200], [255, 255]]);
+        let err = s.execute("layer.editableFilter.setParams", json!({"params": {"pointCurve": bad_curve}})).unwrap_err();
+        assert!(matches!(err, EngineError::BadParams { .. }), "{err}");
+        assert!(err.to_string().contains("pointCurve"), "{err}");
+        let err = s.execute("layer.editableFilter.setParams", json!({"params": {"vibrance": 30}})).unwrap_err();
+        assert!(err.to_string().contains("vibrance"), "{err}");
+        let d = s.active().unwrap();
+        let LayerContent::Smart(sm) = &d.doc.layer(d.active_layer.unwrap()).unwrap().content else { panic!("smart") };
+        assert!(sm.editable_filters[0].params.get("pointCurve").is_none_or(|c| c != &bad_curve), "{:?}", sm.editable_filters[0].params);
+        assert_eq!(active_px(&s, 60, 40), developed, "the filter still develops");
+        // A well-formed curve is taken.
+        s.execute("layer.editableFilter.setParams", json!({"params": {"pointCurve": [[0, 0], [128, 160], [255, 255]]}})).unwrap();
+        assert_ne!(active_px(&s, 60, 40), developed);
     }
 
     #[test]

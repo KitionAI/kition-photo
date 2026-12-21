@@ -522,6 +522,14 @@ fn missing_corrupt_or_unknown_tips_fail_when_used_without_panicking() {
     assert!(t.execute("tool.setBrush", json!({"brush": stray})).is_err());
     let mut headless = Session::new();
     assert!(headless.execute("tool.setBrush", json!({"brush": stray})).is_err());
+    // A preview is read in its one form, base64 of 16-bit samples: one written as a list of
+    // numbers makes the brush malformed, refused before its tip is looked up.
+    let floats = json!({"tip": {"stored": {"key": "../../etc/passwd", "width": 4, "height": 4,
+        "preview": {"width": 1, "height": 1, "data": [1.0]}}}});
+    for session in [&mut t, &mut headless] {
+        let e = session.execute("tool.setBrush", json!({"brush": floats})).unwrap_err().to_string();
+        assert!(e.contains("invalid brush"), "{e}");
+    }
     assert!(headless.execute("brush.presets.list", json!({"full": true})).is_ok());
 }
 
@@ -566,6 +574,33 @@ fn a_lost_preview_is_made_again_from_its_tip() {
     assert!(matches!(&p.brush.tip, TipShape::Stored(r) if &r.key == key && (r.width, r.height) == (512, 512)));
     t.execute("tool.setBrush", json!({"preset": "Big 0"})).unwrap();
     assert_eq!(t.tools.brush.tip.bitmap(), Some(&tip8(512, 512, 0)));
+    // The preview file is written again, made from the tip.
+    let preview = info["preview"].as_str().unwrap();
+    t.sync_preset_store();
+    let made = decode_tip(&mem.read(&tip_file(preview), MAX_PREVIEW_BYTES).unwrap()).unwrap();
+    assert_eq!(made, tip8(512, 512, 0).preview(PREVIEW_SIDE));
+    let files = mem.list().unwrap();
+    let mut u = Session::new();
+    assert!(u.attach_preset_store(open(Box::new(mem.clone()))).is_empty());
+    assert_eq!(mem.list().unwrap(), files, "the next start makes nothing again");
+    // Exported presets embed the full bitmaps of stored tips and textures.
+    let mut textured = sampled("Textured", "Big Set", tip16(300, 200, 1));
+    textured.brush.texture.pattern = Pattern::Tile(tip8(40, 40, 2));
+    u.tools.presets.push(textured);
+    u.brush_presets_changed();
+    u.sync_preset_store();
+    drop(u);
+    let mut v = Session::new();
+    assert!(v.attach_preset_store(open(Box::new(mem.clone()))).is_empty());
+    let a = kition_photo_paint::presets::find(&v.tools.presets, "Textured").unwrap();
+    assert!(matches!(&a.brush.texture.pattern, Pattern::Stored(r) if !r.is_loaded()));
+    let out = v.execute("edit.presets.exportImportPresets", json!({"action": "export"})).unwrap();
+    let back: Vec<BrushPreset> = serde_json::from_value(out["data"]["brushes"].clone()).unwrap();
+    let a = back.iter().find(|p| p.name == "Textured").unwrap();
+    assert_eq!(a.brush.tip, TipShape::Sampled(tip16(300, 200, 1)));
+    assert_eq!(a.brush.texture.pattern, Pattern::Tile(tip8(40, 40, 2)));
+    let b = back.iter().find(|p| p.name == "Big 0").unwrap();
+    assert_eq!(b.brush.tip, TipShape::Sampled(tip8(512, 512, 0)));
 }
 
 /// A v6 `.abr` whose presets sit in folders (`phry`).

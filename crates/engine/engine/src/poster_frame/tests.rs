@@ -1,6 +1,6 @@
 use super::*;
 use kition_photo_color::{Color, ColorMode, SampleType};
-use kition_photo_doc::LayerFill;
+use kition_photo_doc::{LayerFill, LayerMask};
 
 fn document(size: Size) -> Document {
     Document::new("Field study", size, ColorMode::Rgb, SampleType::U8)
@@ -144,6 +144,10 @@ fn poster_layout_uses_the_saved_preview_of_an_offline_linked_photo() {
 fn an_unmasked_field_below_the_photograph_is_not_the_band() {
     let (_, mut doc) = synthetic_photo(Size::new(192, 108));
     doc.size = Size::new(108, 144);
+    let id = doc.layers[0].id;
+    let mut source_mask = LayerMask::reveal_all();
+    source_mask.surface.fill_rect(Rect::new(11, 15, 14, 20), &[0.25]);
+    doc.layer_mut(id).unwrap().mask = Some(source_mask.clone());
     let mut below = Layer::new("Custom paper", LayerContent::Fill(LayerFill::Solid(Color::BLACK)));
     set_tag(&mut below, *b"kFld", "horizontal");
     doc.layers.insert(0, below);
@@ -156,6 +160,10 @@ fn an_unmasked_field_below_the_photograph_is_not_the_band() {
     assert_ne!(field.name, "Custom paper");
     let kept = back.layers.iter().find(|l| l.name == "Custom paper").unwrap();
     assert!(matches!(kept.content, LayerContent::Fill(LayerFill::Solid(_))) && kept.mask.is_none(), "the layer below is left as it is");
+    // The band's field takes the mask window; the photograph keeps its own layer mask.
+    assert!(field.mask.is_some());
+    let photo = photo_layer(&back).unwrap();
+    assert_eq!(photo.mask.as_ref().unwrap().value(12, 16), source_mask.value(12, 16));
 }
 
 #[test]

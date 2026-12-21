@@ -50,9 +50,10 @@ Analysis lives in L2 `kition-photo-algo` (`histogram`, `vectorscope`), colour tr
   counters.
 - The vectorscope bins hue and saturation into 128×64 cells; display orientation and colour
   management belong to its callers.
-- Point curves in new `filter.rawDevelop` settings are validated: empty, or 2–16 finite points in
-  0–255 with inputs at least one level apart. Stored editable filters are not validated on load, so
-  a stored curve outside those limits still renders.
+- Point curves in `filter.rawDevelop` settings are validated: empty, or 2–16 finite points in
+  0–255 with inputs at least one level apart. `layer.editableFilter.setParams` refuses an edit that
+  would store a curve outside those limits, and a stored editable filter whose curve is outside
+  them does not develop.
 
 ## Not covered
 

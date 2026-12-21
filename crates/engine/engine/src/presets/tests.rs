@@ -558,6 +558,27 @@ fn tool_presets_save_filter_select() {
     assert!(s.execute("tool.presets.new", json!({"name": "x"})).is_err());
 }
 
+#[test]
+fn a_tool_preset_refuses_a_brush_it_could_not_apply() {
+    // Selecting a preset applies its brush as tool.setBrush does, so a brush that command refuses
+    // is refused when the preset is made, and no preset is stored.
+    let mut s = Session::new();
+    let count = |s: &mut Session| s.execute("tool.presets.list", json!({})).unwrap()["presets"].as_array().unwrap().len();
+    let before = count(&mut s);
+    let float_tip = json!({"tip": {"sampled": {"width": 2, "height": 1, "data": [0.0, 1.0]}}});
+    let oversized = json!({"size": 1.0e9});
+    for brush in [float_tip, oversized, json!(7)] {
+        let err = s.execute("tool.presets.new", json!({"name": "Bad", "tool": "brush", "options": {"brush": brush}})).unwrap_err();
+        assert!(err.to_string().contains("brush"), "{err}");
+    }
+    assert_eq!(count(&mut s), before);
+    assert!(s.execute("tool.presets.select", json!({"preset": "Bad"})).is_err());
+    // A brush tool.setBrush takes is taken.
+    s.execute("tool.presets.new", json!({"name": "Good", "tool": "brush", "options": {"brush": {"size": 40.0}}})).unwrap();
+    s.execute("tool.presets.select", json!({"preset": "Good"})).unwrap();
+    assert_eq!(s.tools.brush.size, 40.0);
+}
+
 // ------------------------------------------------------------------ clone source
 
 fn clone_doc(depth: u32) -> Session {

@@ -896,6 +896,8 @@ fn set_filter_params(s: &mut Session, p: &Value) -> Result<Value> {
         // A word parameter outside the filter's words is refused, as the filter command refuses it.
         crate::filters::check_words(&f.command, &merged)?;
         crate::filters_ext::check_lists(&f.command, &merged)?;
+        // Settings the filter could not re-apply are refused, as its command refuses them.
+        crate::lens_cmds::check_editable_params(&f.command, &merged)?;
         f.params = merged;
         Ok(())
     })

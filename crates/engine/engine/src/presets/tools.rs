@@ -83,6 +83,15 @@ fn new_preset(s: &mut Session, p: &Value) -> Result<Value> {
         "mixerbrush",
         "colorreplacement",
     ];
+    // A brush the caller sent is applied as tool.setBrush applies it when the preset is selected,
+    // so one that command would refuse is refused now rather than stored.
+    if let Some(brush) = options.get("brush") {
+        if !brush.is_object() {
+            return Err(bad(CMD, "`options.brush` must be an object (brush settings, as tool.setBrush takes)"));
+        }
+        let merged = crate::brush_cmds::merge_brush(&s.tools.brush, brush, CMD)?;
+        crate::brush_cmds::validate_brush(&merged, CMD)?;
+    }
     if options.get("brush").is_none() && brushy.contains(&norm(&tool).as_str()) {
         options["brush"] = serde_json::to_value(&s.tools.brush).unwrap_or(Value::Null);
     }
