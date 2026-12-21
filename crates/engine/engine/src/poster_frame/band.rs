@@ -8,10 +8,7 @@ pub(super) fn field(doc: &Document, photo: LayerId) -> Option<&Layer> {
     let path = doc.path_of(photo)?;
     let (index, parent) = path.split_last()?;
     let siblings = if parent.is_empty() { &doc.layers } else { doc.layer_at(parent)?.children()? };
-    siblings.get(*index + 1).filter(|l| tag(l, b"kBnd").is_some()).or_else(|| {
-        // Earlier documents put an unmasked solid field directly below the photograph.
-        index.checked_sub(1).and_then(|i| siblings.get(i)).filter(|l| tag(l, b"kFld").is_some() && tag(l, b"kBnd").is_none())
-    })
+    siblings.get(*index + 1).filter(|l| tag(l, b"kBnd").is_some())
 }
 
 // Average a shallow strip at either end of the photograph, weighting transparent pixels by coverage.

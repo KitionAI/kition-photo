@@ -245,7 +245,11 @@ pub fn apply_to_surface(id: &str, params: &Value, surf: &Surface, canvas: Rect) 
     match id {
         LENS => Some(lens::correct(surf, canvas, &lens_params(id, params, canvas, None).ok()?)),
         WIDE => Some(wideangle::apply(surf, canvas, &wide_params(id, params, None).ok()?, Interp::Bicubic)),
-        RAW => Some(raw_develop_surface(surf, canvas, &raw_params(id, params).ok()?)),
+        RAW => {
+            let cr = raw_params(id, params).ok()?;
+            cr.validate().ok()?;
+            Some(raw_develop_surface(surf, canvas, &cr))
+        }
         _ => None,
     }
 }
@@ -386,7 +390,6 @@ fn adaptive_wide_angle(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn raw_develop_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let cr = raw_params(RAW, p)?;
-    // New settings are strict; stored editable filters re-apply through the lenient `raw_params`.
     cr.validate().map_err(|e| bad(RAW, e))?;
     // The pixel path works on the canvas plus the layer's content in one buffer; a legal
     // 65536×65536 canvas is 2^32 pixels, which overflowed the u32 size arithmetic.
@@ -597,12 +600,12 @@ mod tests {
         assert!(active_px(&s, 10, 40)[1] < inside_before[1]);
         assert_eq!(active_px(&s, 100, 40), outside_before);
         assert!(s.execute(RAW, json!({"exposure": "bright"})).is_err());
-        let legacy_curve = json!([[0, 0], [60, 40], [60, 200], [255, 255]]);
-        assert!(s.execute(RAW, json!({"pointCurve": legacy_curve})).is_err(), "new curves are validated");
-        // A curve an older editor saved must still re-apply as an editable filter.
+        let bad_curve = json!([[0, 0], [60, 40], [60, 200], [255, 255]]);
+        assert!(s.execute(RAW, json!({"pointCurve": bad_curve})).is_err(), "new curves are validated");
+        // A stored editable filter with a malformed curve does not re-apply either.
         let surf = s.active().unwrap().doc.layer(s.active().unwrap().active_layer.unwrap()).unwrap().surface().unwrap().clone();
-        let stored = apply_to_surface(RAW, &json!({"pointCurve": legacy_curve, "exposure": 1.0}), &surf, Rect::new(0, 0, 120, 80));
-        assert!(stored.is_some(), "a stored legacy curve must not drop the whole filter");
+        let stored = apply_to_surface(RAW, &json!({"pointCurve": bad_curve, "exposure": 1.0}), &surf, Rect::new(0, 0, 120, 80));
+        assert!(stored.is_none(), "a stored malformed curve is refused");
         // Editable filter.
         let mut s = session(8);
         s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();

@@ -518,7 +518,7 @@ fn missing_corrupt_or_unknown_tips_fail_when_used_without_panicking() {
     assert!(t.execute("edit.presets.exportImportPresets", json!({"action": "export"})).is_err());
     // A stored reference the store doesn't know, or with no store at all.
     let stray = json!({"tip": {"stored": {"key": "../../etc/passwd", "width": 4, "height": 4,
-        "preview": {"width": 1, "height": 1, "data": [1.0]}}}});
+        "preview": {"width": 1, "height": 1, "data": "//8="}}}});
     assert!(t.execute("tool.setBrush", json!({"brush": stray})).is_err());
     let mut headless = Session::new();
     assert!(headless.execute("tool.setBrush", json!({"brush": stray})).is_err());
@@ -526,47 +526,46 @@ fn missing_corrupt_or_unknown_tips_fail_when_used_without_panicking() {
 }
 
 #[test]
-fn a_store_without_previews_makes_them_once_and_then_loads_lazily() {
-    // An older store: group files without tip sizes, no preview files.
+fn a_group_without_its_tip_sizes_and_previews_is_skipped_untouched() {
+    // A group file whose presets reference tips it records no size and preview for.
     let mem = MemBackend::default();
     let tips = [tip16(300, 200, 1), tip8(40, 40, 2)];
     let hashes: Vec<String> = tips.iter().map(tip_hash).collect();
     for (t, h) in tips.iter().zip(&hashes) {
         mem.write(&tip_file(h), &encode_tip(t)).unwrap();
     }
-    let group = json!({"format": GROUP_FORMAT, "version": 1, "group": "Old", "presets": [
-        {"name": "Old A", "brush": {"size": 30}, "tips": {"tip": hashes[0], "texture": hashes[1]}},
-        {"name": "Old B", "brush": {"size": 12}, "tips": {"tip": hashes[1]}},
+    let group = json!({"format": GROUP_FORMAT, "version": 1, "group": "Bare", "presets": [
+        {"name": "Bare A", "brush": {"size": 30}, "tips": {"tip": hashes[0], "texture": hashes[1]}},
     ]});
-    let file = group_file_name("Old");
-    mem.write(&file, &serde_json::to_vec(&group).unwrap()).unwrap();
+    let file = group_file_name("Bare");
+    let bytes = serde_json::to_vec(&group).unwrap();
+    mem.write(&file, &bytes).unwrap();
+    let files = mem.list().unwrap();
 
     let mut s = Session::new();
     let w = s.attach_preset_store(open(Box::new(mem.clone())));
-    assert!(w.is_empty(), "{w:?}");
-    let a = kition_photo_paint::presets::find(&s.tools.presets, "Old A").unwrap().clone();
-    assert!(matches!(&a.brush.tip, TipShape::Stored(r) if (r.width, r.height) == (300, 200) && !r.is_loaded()));
-    assert!(matches!(&a.brush.texture.pattern, Pattern::Stored(r) if r.key == hashes[1]));
-    // Attaching rewrote the group with sizes and previews.
-    let rewritten: serde_json::Value = serde_json::from_slice(&mem.read(&file, MAX_GROUP_BYTES).unwrap()).unwrap();
-    assert_eq!(rewritten["tips"][&hashes[0]]["width"], 300);
-    assert_eq!(rewritten["presets"][0]["brush"]["size"], 30.0);
-    // The next start reads previews only and changes nothing.
-    let files = mem.list().unwrap();
+    assert!(w.iter().any(|w| w.contains(&file) && w.contains("skipped")), "{w:?}");
+    assert!(kition_photo_paint::presets::find(&s.tools.presets, "Bare A").is_none());
+    s.sync_preset_store();
+    assert_eq!(mem.read(&file, MAX_GROUP_BYTES).unwrap(), bytes, "the file is left as it is");
+    assert_eq!(mem.list().unwrap(), files, "its tips survive");
+}
+
+#[test]
+fn a_lost_preview_is_made_again_from_its_tip() {
+    let (s, mem) = library(1, 512);
+    drop(s);
+    let group = group_file_name("Big Set");
+    let stored: serde_json::Value = serde_json::from_slice(&mem.read(&group, MAX_GROUP_BYTES).unwrap()).unwrap();
+    let (key, info) = stored["tips"].as_object().unwrap().iter().next().unwrap();
+    mem.remove(&tip_file(info["preview"].as_str().unwrap())).unwrap();
     let mut t = Session::new();
-    assert!(t.attach_preset_store(open(Box::new(mem.clone()))).is_empty());
-    assert_eq!(mem.list().unwrap(), files);
-    assert_eq!(user(&t), user(&s));
-    t.execute("tool.setBrush", json!({"preset": "Old A"})).unwrap();
-    assert_eq!(t.tools.brush.tip.bitmap(), Some(&tips[0]));
-    assert_eq!(t.tools.brush.texture.pattern.bitmap(), Some(&tips[1]));
-    assert_eq!(cache(&t).decodes, 2);
-    // Exported presets embed the full bitmaps, as before.
-    let out = t.execute("edit.presets.exportImportPresets", json!({"action": "export"})).unwrap();
-    let back: Vec<BrushPreset> = serde_json::from_value(out["data"]["brushes"].clone()).unwrap();
-    let a = back.iter().find(|p| p.name == "Old A").unwrap();
-    assert_eq!(a.brush.tip, TipShape::Sampled(tips[0].clone()));
-    assert_eq!(a.brush.texture.pattern, Pattern::Tile(tips[1].clone()));
+    let w = t.attach_preset_store(open(Box::new(mem.clone())));
+    assert!(w.is_empty(), "{w:?}");
+    let p = kition_photo_paint::presets::find(&t.tools.presets, "Big 0").unwrap().clone();
+    assert!(matches!(&p.brush.tip, TipShape::Stored(r) if &r.key == key && (r.width, r.height) == (512, 512)));
+    t.execute("tool.setBrush", json!({"preset": "Big 0"})).unwrap();
+    assert_eq!(t.tools.brush.tip.bitmap(), Some(&tip8(512, 512, 0)));
 }
 
 /// A v6 `.abr` whose presets sit in folders (`phry`).

@@ -1,6 +1,6 @@
 use super::*;
 use kition_photo_color::{Color, ColorMode, SampleType};
-use kition_photo_doc::{LayerFill, LayerMask};
+use kition_photo_doc::LayerFill;
 
 fn document(size: Size) -> Document {
     Document::new("Field study", size, ColorMode::Rgb, SampleType::U8)
@@ -141,28 +141,21 @@ fn poster_layout_uses_the_saved_preview_of_an_offline_linked_photo() {
 }
 
 #[test]
-fn legacy_band_migrates_in_place_and_keeps_the_photographs_mask() {
+fn an_unmasked_field_below_the_photograph_is_not_the_band() {
     let (_, mut doc) = synthetic_photo(Size::new(192, 108));
     doc.size = Size::new(108, 144);
-    let id = doc.layers[0].id;
-    let mut source_mask = LayerMask::reveal_all();
-    source_mask.surface.fill_rect(Rect::new(11, 15, 14, 20), &[0.25]);
-    doc.layer_mut(id).unwrap().mask = Some(source_mask.clone());
-    let mut legacy = Layer::new("Custom paper", LayerContent::Fill(LayerFill::Solid(Color::BLACK)));
-    set_tag(&mut legacy, *b"kFld", "horizontal");
-    doc.layers.insert(0, legacy);
-    let bytes = kition_photo_io::export(&doc, "legacy.psd", &Default::default()).unwrap().bytes;
-    let mut back = kition_photo_io::import("legacy.psd", &bytes).unwrap().document;
-    let field_id = band::field(&back, photo_layer(&back).unwrap().id).unwrap().id;
-    let result = prepare(&mut back, Some("band")).unwrap();
-    assert_eq!(result.layout, "band");
-    assert_eq!(back.layers.len(), 2);
-    let photo = photo_layer(&back).unwrap();
-    assert_eq!(photo.mask.as_ref().unwrap().value(12, 16), source_mask.value(12, 16));
-    let field = band::field(&back, photo.id).unwrap();
-    assert_eq!((field.id, field.name.as_str()), (field_id, "Custom paper"));
-    assert!(matches!(field.content, LayerContent::Fill(LayerFill::Gradient { .. })));
-    assert!(field.mask.is_some());
+    let mut below = Layer::new("Custom paper", LayerContent::Fill(LayerFill::Solid(Color::BLACK)));
+    set_tag(&mut below, *b"kFld", "horizontal");
+    doc.layers.insert(0, below);
+    let bytes = kition_photo_io::export(&doc, "below.psd", &Default::default()).unwrap().bytes;
+    let mut back = kition_photo_io::import("below.psd", &bytes).unwrap().document;
+    assert!(band::field(&back, photo_layer(&back).unwrap().id).is_none());
+    prepare(&mut back, Some("band")).unwrap();
+    assert_eq!(back.layers.len(), 3);
+    let field = band::field(&back, photo_layer(&back).unwrap().id).unwrap();
+    assert_ne!(field.name, "Custom paper");
+    let kept = back.layers.iter().find(|l| l.name == "Custom paper").unwrap();
+    assert!(matches!(kept.content, LayerContent::Fill(LayerFill::Solid(_))) && kept.mask.is_none(), "the layer below is left as it is");
 }
 
 #[test]

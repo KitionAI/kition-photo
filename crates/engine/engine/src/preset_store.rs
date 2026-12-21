@@ -357,8 +357,8 @@ struct GroupFile {
     version: u32,
     group: String,
     presets: Vec<StoredPreset>,
-    /// Tip hash → size and preview. Missing in older stores: those tips are
-    /// decoded once at the next start to make their previews, then the group is rewritten.
+    /// Tip hash → size and preview, for every tip the presets reference (absent when they
+    /// reference none). A group that lacks a referenced tip's entry is not loaded.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     tips: BTreeMap<String, TipInfo>,
 }
@@ -615,6 +615,8 @@ pub fn open(backend: Box<dyn PresetBackend>) -> Opened {
                 Err(format!("unsupported version {}", g.version))
             } else if g.presets.len() > MAX_PRESETS_PER_GROUP {
                 Err(format!("{} presets (limit {MAX_PRESETS_PER_GROUP})", g.presets.len()))
+            } else if let Some(h) = g.presets.iter().flat_map(|p| p.tips.hashes()).find(|h| !g.tips.contains_key(*h)) {
+                Err(format!("tip {h} has no recorded size and preview"))
             } else {
                 Ok(g)
             }
@@ -662,7 +664,7 @@ pub fn open(backend: Box<dyn PresetBackend>) -> Opened {
             match join_tips(sp.brush, &sp.tips, &tiles) {
                 Some(brush) => {
                     for h in sp.tips.hashes() {
-                        stale |= regenerated.contains(h) || !g.tips.contains_key(h);
+                        stale |= regenerated.contains(h);
                         hashes.push(h.clone());
                         if let Some(i) = info.get(h).filter(|i| tip_sizes.contains_key(&i.preview)) {
                             hashes.push(i.preview.clone());
@@ -730,12 +732,13 @@ fn missing_file(err: &str) -> bool {
 
 /// Largest preview tip file read.
 const MAX_PREVIEW_BYTES: u64 = 1 << 20;
-/// Tips decoded at a time when making missing previews (bounds the memory of that one-off pass).
+/// Tips decoded at a time when making missing previews (bounds the memory of that pass).
 const PREVIEW_BATCH: usize = 8;
 
 /// The stored tiles for `hashes` (tip files that are missing or unreadable become warnings), and
-/// the hashes whose preview had to be made from the full tip: older stores have
-/// none, so their tips are decoded once, a few at a time, and the groups rewritten at the next sync.
+/// the hashes whose preview had to be made from the full tip because its preview file was missing
+/// or unreadable: those tips are decoded, a few at a time, and their groups rewritten at the next
+/// sync.
 fn load_tiles(
     backend: &dyn PresetBackend,
     hashes: &[String],

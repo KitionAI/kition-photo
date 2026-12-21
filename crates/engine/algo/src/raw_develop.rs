@@ -463,7 +463,7 @@ pub fn band_weights(h: f32) -> [f32; 8] {
 }
 
 impl RawDevelop {
-    /// Rejects malformed point curves in new settings (see [`validate_curve`]).
+    /// Rejects malformed point curves (see [`validate_curve`]).
     pub fn validate(&self) -> Result<(), String> {
         for (name, curve) in [
             ("pointCurve", &self.point_curve),
@@ -472,21 +472,6 @@ impl RawDevelop {
             ("pointCurveBlue", &self.point_curve_blue),
         ] {
             validate_curve(curve).map_err(|e| format!("{name}: {e}"))?;
-        }
-        Ok(())
-    }
-    /// [`validate`](Self::validate) for an edit of `stored` settings: a curve left as stored is
-    /// accepted, so editing another control of an older editable filter still works.
-    pub fn validate_changes(&self, stored: &RawDevelop) -> Result<(), String> {
-        for (name, curve, kept) in [
-            ("pointCurve", &self.point_curve, &stored.point_curve),
-            ("pointCurveRed", &self.point_curve_red, &stored.point_curve_red),
-            ("pointCurveGreen", &self.point_curve_green, &stored.point_curve_green),
-            ("pointCurveBlue", &self.point_curve_blue, &stored.point_curve_blue),
-        ] {
-            if curve != kept {
-                validate_curve(curve).map_err(|e| format!("{name}: {e}"))?;
-            }
         }
         Ok(())
     }
@@ -957,19 +942,6 @@ mod tests {
             }
         }
         assert_eq!(serde_json::from_str::<RawDevelop>("{}").unwrap(), RawDevelop::default());
-        // An older editor could stack two points on one input and exceed 16 points; such a
-        // saved editable filter must still develop instead of silently disappearing.
-        let mut legacy: Vec<[f32; 2]> = (0..20).map(|i| [i as f32 * 12.0, i as f32 * 12.0]).collect();
-        legacy.insert(5, [60.0, 200.0]);
-        let p: RawDevelop = serde_json::from_value(serde_json::json!({"pointCurve": legacy})).unwrap();
-        assert!(p.validate().is_err());
-        let edited = RawDevelop { exposure: 1.0, ..p.clone() };
-        assert!(edited.validate_changes(&p).is_ok(), "an unchanged stored curve stays editable");
-        let broken = RawDevelop { point_curve: vec![[10.0, 10.0]], ..p.clone() };
-        assert!(broken.validate_changes(&p).is_err(), "a changed curve is validated");
-        let mut px = img(4, 4);
-        develop(&mut px, 4, 4, &p, false);
-        assert!(px.iter().flatten().all(|v| v.is_finite()));
     }
 
     fn img(w: usize, h: usize) -> Vec<[f32; 4]> {

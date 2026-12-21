@@ -65,8 +65,7 @@ fn unhex4(s: &str) -> KdmResult<[u8; 4]> {
     Ok(out)
 }
 
-/// An `Option<u64>` as decimal text (numbers past `i64::MAX` do not survive a KDM state register);
-/// reads plain numbers too.
+/// An `Option<u64>` as decimal text (numbers past `i64::MAX` do not survive a KDM state register).
 mod u64_text {
     use serde::{Deserialize, Deserializer, Serializer};
 
@@ -78,16 +77,9 @@ mod u64_text {
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Stored {
-            Text(String),
-            Number(u64),
-        }
-        match Option::<Stored>::deserialize(deserializer)? {
+        match Option::<String>::deserialize(deserializer)? {
             None => Ok(None),
-            Some(Stored::Number(v)) => Ok(Some(v)),
-            Some(Stored::Text(t)) => t.parse().map(Some).map_err(serde::de::Error::custom),
+            Some(t) => t.parse().map(Some).map_err(serde::de::Error::custom),
         }
     }
 }
@@ -636,5 +628,18 @@ impl StyleSettings {
             psd_raw: self.psd_raw.map(|blob| fetch(blobs, &blob).map(|bytes| Arc::new(bytes.to_vec()))).transpose()?,
             reference: self.reference,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A layer's link group is stored as decimal text; a number in its place is refused.
+    #[test]
+    fn a_link_group_stored_as_a_number_is_refused() {
+        let text: LayerExtra = stored::from_value(serde_json::json!({ "linkGroup": "18446744073709551615" })).unwrap();
+        assert_eq!(text.link_group, Some(u64::MAX));
+        assert!(stored::from_value::<LayerExtra>(serde_json::json!({ "linkGroup": 7 })).is_err());
     }
 }

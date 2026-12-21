@@ -1,7 +1,7 @@
 //! Grayscale bitmaps for sampled tips and texture patterns, with a compact serde form.
 //!
 //! Values are 16-bit (0..65535 ↔ 0..1) so presets stay small; JSON carries them as base64 of the
-//! little-endian samples (`"data": "…"`), and also accepts a plain array of 0..1 floats.
+//! little-endian samples (`"data": "…"`).
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -125,17 +125,10 @@ struct GrayTileOut<'a> {
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
-enum DataIn {
-    B64(String),
-    Floats(Vec<f32>),
-}
-
-#[derive(Deserialize)]
 struct GrayTileIn {
     width: u32,
     height: u32,
-    data: DataIn,
+    data: String,
 }
 
 impl Serialize for GrayTile {
@@ -154,13 +147,8 @@ impl<'de> Deserialize<'de> for GrayTile {
         use serde::de::Error;
         let t = GrayTileIn::deserialize(d)?;
         let n = t.width as usize * t.height as usize;
-        let data: Vec<u16> = match t.data {
-            DataIn::B64(s) => {
-                let b = b64_decode(&s).ok_or_else(|| D::Error::custom("invalid base64 in tile data"))?;
-                b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect()
-            }
-            DataIn::Floats(v) => v.iter().map(|&x| q16(x)).collect(),
-        };
+        let b = b64_decode(&t.data).ok_or_else(|| D::Error::custom("invalid base64 in tile data"))?;
+        let data: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
         if n == 0 || data.len() != n {
             return Err(D::Error::custom(format!("tile data has {} samples, expected {}×{}", data.len(), t.width, t.height)));
         }
@@ -309,13 +297,12 @@ mod tests {
     }
 
     #[test]
-    fn tile_serde_round_trip_and_float_form() {
+    fn tile_serde_round_trip_and_refuses_a_float_array() {
         let t = GrayTile::from_fn(5, 3, |x, y| (x + y) as f32 / 6.0);
         let j = serde_json::to_string(&t).unwrap();
         let back: GrayTile = serde_json::from_str(&j).unwrap();
         assert_eq!(back, t);
-        let f: GrayTile = serde_json::from_str(r#"{"width":2,"height":1,"data":[0.0,1.0]}"#).unwrap();
-        assert_eq!(f.data, vec![0, 65535]);
+        assert!(serde_json::from_str::<GrayTile>(r#"{"width":2,"height":1,"data":[0.0,1.0]}"#).is_err());
         assert!(serde_json::from_str::<GrayTile>(r#"{"width":2,"height":2,"data":[0.0,1.0]}"#).is_err());
     }
 
