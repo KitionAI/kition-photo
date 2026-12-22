@@ -1,8 +1,38 @@
 //! Look for localized solid rectangles under lettering, including editable shapes,
 //! painted panels and masked fills. A contiguous full-width field at an edge is
-//! part of a band composition.
+//! part of a band composition. The rule is for a scrim, a patch under the type whose edge
+//! was meant to disappear; a panel drawn with an edge of its own ([`drawn_panel`]) shows it on
+//! purpose.
 use super::{Diagnostic, Document, Layer, LayerContent, Rect, Severity, json, on, poster_layout, reflow};
 use kition_photo_doc::LayerFill;
+use kition_photo_doc::effects::Effect;
+use kition_photo_doc::vector::LiveShape;
+
+/// Whether the layer is a panel, a card or a button whose edge is part of the design: a
+/// rectangle with rounded corners, a stroked shape, or a layer with a shadow, a glow, a stroke or
+/// a bevel along its edge. Hiding or fading such a panel would take away what was designed.
+fn drawn_panel(layer: &Layer) -> bool {
+    if let LayerContent::Shape(shape) = &layer.content {
+        let rounded = matches!(&shape.live, Some(LiveShape::Rect { radii, .. }) if radii.iter().any(|radius| *radius > 0.));
+        let stroked = shape.stroke.as_ref().is_some_and(|stroke| stroke.width > 0. && stroke.opacity > 0.);
+        if rounded || stroked {
+            return true;
+        }
+    }
+    layer.effects.enabled
+        && layer.effects.items.iter().any(|effect| {
+            effect.enabled()
+                && matches!(
+                    effect,
+                    Effect::DropShadow(_)
+                        | Effect::InnerShadow(_)
+                        | Effect::OuterGlow(_)
+                        | Effect::InnerGlow(_)
+                        | Effect::Stroke(_)
+                        | Effect::BevelEmboss(_)
+                )
+        })
+}
 
 pub(super) fn bounds(layer: &Layer, canvas: Rect) -> Option<Rect> {
     let mut r = match &layer.content {
@@ -97,7 +127,7 @@ fn contributes(doc: &Document, candidate: &Layer, overlap: Rect) -> bool {
 
 pub(super) fn check(doc: &Document, layer: &Layer, rect: Rect, text: &Layer, ink: Rect) -> Option<Diagnostic> {
     let overlap = ink.intersect(&rect);
-    if overlap.is_empty() || overlap.size().area() < ink.size().area() / 2 || !solid(layer, rect) {
+    if overlap.is_empty() || overlap.size().area() < ink.size().area() / 2 || !solid(layer, rect) || drawn_panel(layer) {
         return None;
     }
     let feather = (rect.width().min(rect.height()) as f32 * 0.25).ceil().clamp(1., 1000.);

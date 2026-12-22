@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-editor-state-after-reopen
+feature: photo.agent.recover
+intent: >-
+  A run that fails puts the image and its editor state back, and says no more. The tools undo the
+  steps, and an image that is still dirty then (an undo is a revision of its own) they close and
+  open again from its file before they put the editor state back. The states the kit keeps lived in
+  the image that was closed, so every failed run after a change ended with "The kit's selection and
+  current part could not be put back (... is no longer kept ...)". The states of the images closed
+  last are now left for the image of the same name opened again; the pixel selection comes back too.
+layer: gate
+source:
+  kind: probe
+  from: "photo_run of layer.set and then a layer that is not there"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: reopened }
+  - cargo-test: { package: kition-photo, test: agent_told, filter: a_failed_run_puts_the_image }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-22"

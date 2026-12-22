@@ -262,6 +262,32 @@ fn rectangular_backdrop_must_be_visible_and_behind_type() {
     }
 }
 
+/// A card or a button behind type is a panel with an edge of its own (rounded corners, a stroke, a
+/// shadow), not a scrim whose edge was meant to disappear; an effect that is switched off draws
+/// no edge.
+#[test]
+fn a_panel_with_a_drawn_edge_is_no_scrim() {
+    for (what, extra, effect, flagged) in [
+        ("rounded corners", json!({"kind": "roundedRectangle", "radii": 8}), None, false),
+        ("a stroke", json!({"stroke": {"width": 2, "paint": {"rgb": "#ffffff"}}}), None, false),
+        ("a drop shadow", json!({}), Some(json!({"distance": 4, "size": 8})), false),
+        ("a drop shadow switched off", json!({}), Some(json!({"distance": 4, "size": 8, "hidden": true})), true),
+        ("a plain rectangle", json!({}), None, true),
+    ] {
+        let mut s = image();
+        let mut shape = json!({"kind": "rectangle", "frame": {"x": 15, "y": 15, "width": 130, "height": 70}, "fill": {"rgb": "#111111"}});
+        shape.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        let id = s.execute("shape.add", shape).unwrap()["layer"].as_u64().unwrap();
+        if let Some(mut effect) = effect {
+            effect["layer"] = json!(id);
+            s.execute("layer.layerStyle.dropShadow", effect).unwrap();
+        }
+        add(&mut s, 38, 50, "#eeeeee");
+        let ds = report(&reopen(&s));
+        assert_eq!(ds.iter().any(|d| d.code == "photo.hard-edged-scrim"), flagged, "{what}: {ds:?}");
+    }
+}
+
 #[test]
 fn detects_a_local_mask_with_baked_short_fades_and_a_flat_core() {
     use kition_photo_color::Color;

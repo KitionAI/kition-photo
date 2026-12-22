@@ -634,6 +634,12 @@ impl PhotoDocument {
                     let (from, to) = if command == "arrange.bringForward" { (index, index + 2) } else { (index.saturating_sub(1), index + 1) };
                     under.within.push(Within { parent, field: "layers".to_owned(), from, to, ..Default::default() });
                 }
+                // A delete rests on the layer being there, whatever it holds and wherever it is.
+                if command == "edit.delete"
+                    && let Some(id) = editor.get("layer").and_then(layer_of)
+                {
+                    hold(&mut under, Premise::on(id.0).fields(none).positions(none));
+                }
                 self.editor_call(&mut under, &call.command, &editor)?;
             }
             return Ok(Some(under));

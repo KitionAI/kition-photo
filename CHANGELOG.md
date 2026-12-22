@@ -10,6 +10,16 @@
   and `file.render` takes that id.
 - A `.kphoto` whose `content.json` holds a host's snapshot (the content with its `version`) is
   refused as `damaged`; it was taken for the file's content.
+- A `photo_run` that fails after a change puts the editor state back on the image it opens again: the
+  answer no longer ends with "could not be put back".
+- What a refused command names instead is a thing to use, or "nothing" with the reason, and only
+  commands an agent is offered.
+- `photo_commands` lists a command that names its layers as it runs: `edit.delete`, `edit.fill` and
+  `layer.removeBackground` were listed as disabled while no layer was selected, and the `ids`, `id`,
+  `text`, `fill` or `frame` a call is refused without as optional. `text.edit` no longer shows the
+  end of a sentence as what it returns.
+- `photo.hard-edged-scrim` leaves alone a panel that draws its own edge (rounded corners, a stroke, or
+  a shadow, glow, bevel or stroke effect): a designed card was reported, and the fix hid it.
 
 ## 0.2.7
 

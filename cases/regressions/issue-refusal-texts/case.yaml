@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-refusal-texts
+feature: photo.agent.one-way
+intent: >-
+  A refused command or parameter reads "... is the editor's, not an agent's command: use <what an
+  agent uses instead>": the text is a thing to use (a command with its members, a tool, a member),
+  or "nothing: <why>, <what works>", and it names only commands an agent is offered. Texts that were
+  sentences of their own read "use name the layer by id" and "use nothing for an agent".
+layer: gate
+source:
+  kind: probe
+  from: "photo_run of the commands kit.json keeps for a person"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: agent_told, filter: a_refusal_names_what_an_agent_runs_in_words_that_read_after_use }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-22"

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-scrim-on-card
+feature: photo.poster.check
+intent: >-
+  photo.hard-edged-scrim warns about a rectangle laid over a picture to darken it whose edge shows
+  as a band. A card, a panel or a badge is meant to show its edge: rounded corners, a shape stroke,
+  or a shadow, glow, bevel or stroke effect that is on draw it. Such a panel is no longer reported,
+  nor told to be hidden; the same rectangle with square corners and none of these still is.
+layer: gate
+source:
+  kind: probe
+  from: "photo_check of a poster whose headline stands on a rounded card with a shadow"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: "a_panel_with_a_drawn_edge_is_no_scrim" }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: []
+since: "2026-12-22"

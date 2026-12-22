@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-commands-as-an-agent-runs
+feature: photo.agent.one-way
+intent: >-
+  photo_commands describes a command as an agent's call runs it. A command that names its layers
+  (edit.delete, layer.removeBackground) was listed `enabled: false` and as acting on the active
+  layer whenever none was selected, though it runs by id; image.canvasSize spoke of a relative size
+  and of the foreground colour, which an agent does not give; the `ids`, `id`, `text`, `fill` or
+  `frame` a call is refused without was not listed as required; and text.edit's `returns` was the
+  end of a sentence, since a key named by an arrow stood before it in the notation.
+layer: gate
+source:
+  kind: probe
+  from: "photo_commands on a new image, and text.edit in detail"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: agent_told, filter: a_command_that_names_its_layers }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-22"

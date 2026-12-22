@@ -32,7 +32,7 @@
 
 use std::collections::VecDeque;
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use kition_kit::CallContext;
 use kition_kit::failure::{CommandFailure, failure};
@@ -158,10 +158,65 @@ pub(crate) fn set_selection(st: &mut DocState, selection: Option<Surface>) {
     }
 }
 
-/// The snapshots answered so far, by their fingerprint (the newest last).
-#[derive(Clone, Default)]
+/// Snapshots with their fingerprints, the newest last.
+type States = VecDeque<(String, Snapshot)>;
+
+/// How many closed images' snapshots stay for the image opened again ([`CLOSED`]).
+const CLOSED_KEPT: usize = 4;
+
+/// The snapshots of the images closed last, for the same file opened again (the newest last). A
+/// run that fails puts a clean image back by closing it and opening its file again, and the host
+/// then restores the state it took before the run on the reopened image.
+static CLOSED: Mutex<VecDeque<(String, States)>> = Mutex::new(VecDeque::new());
+
+/// The snapshots answered so far, by their fingerprint (the newest last). Once the image is closed
+/// they are left in [`CLOSED`] under its name.
+#[derive(Clone)]
 pub(crate) struct Kept {
-    states: VecDeque<(String, Snapshot)>,
+    name: String,
+    states: States,
+}
+
+impl Kept {
+    pub(crate) fn of(name: &str) -> Self {
+        Self { name: name.to_owned(), states: VecDeque::new() }
+    }
+
+    fn push(states: &mut States, number: String, state: Snapshot) {
+        states.retain(|(kept, _)| *kept != number);
+        states.push_back((number, state));
+        while states.len() > KEPT {
+            states.pop_front();
+        }
+    }
+
+    /// The snapshot `number` names: this image's own, else one left by the image of this name when
+    /// it was closed.
+    fn find(&self, number: &str) -> Option<Snapshot> {
+        let named = |states: &States| states.iter().find(|(kept, _)| kept == number).map(|(_, state)| state.clone());
+        named(&self.states).or_else(|| {
+            let closed = CLOSED.lock().unwrap_or_else(PoisonError::into_inner);
+            closed.iter().find(|(name, _)| *name == self.name).and_then(|(_, states)| named(states))
+        })
+    }
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        if self.states.is_empty() {
+            return;
+        }
+        let mut closed = CLOSED.lock().unwrap_or_else(PoisonError::into_inner);
+        let at = closed.iter().position(|(name, _)| *name == self.name);
+        let mut left = at.and_then(|at| closed.remove(at)).map(|(_, states)| states).unwrap_or_default();
+        for (number, state) in std::mem::take(&mut self.states) {
+            Self::push(&mut left, number, state);
+        }
+        closed.push_back((std::mem::take(&mut self.name), left));
+        while closed.len() > CLOSED_KEPT {
+            closed.pop_front();
+        }
+    }
 }
 
 pub(crate) fn invalid(message: impl std::fmt::Display) -> String {
@@ -251,26 +306,19 @@ impl PhotoDocument {
             "foreground": hex(state.foreground),
             "background": hex(state.background),
         });
-        let mut kept = self.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        kept.states.retain(|(n, _)| *n != number);
-        kept.states.push_back((number, state));
-        while kept.states.len() > KEPT {
-            kept.states.pop_front();
-        }
+        Kept::push(&mut self.kept.lock().unwrap_or_else(PoisonError::into_inner).states, number, state);
         answer
     }
 
-    /// Puts back what [`PhotoDocument::take_editor_state`] answered; no edit.
+    /// Puts back what [`PhotoDocument::take_editor_state`] answered, also on the image opened again
+    /// after it was closed ([`CLOSED`]); no edit.
     pub(crate) fn put_back(&mut self, saved: &Value) -> Result<(), String> {
         if saved.is_null() {
             return Ok(());
         }
         let number =
             saved.get("snapshot").and_then(Value::as_str).ok_or_else(|| invalid(format!("{saved} is not an editor state this kit answered")))?;
-        let state = {
-            let kept = self.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            kept.states.iter().find(|(n, _)| n == number).map(|(_, state)| state.clone())
-        };
+        let state = self.kept.lock().unwrap_or_else(PoisonError::into_inner).find(number);
         let state =
             state.ok_or_else(|| invalid(format!("editor state {number} is no longer kept (the kit keeps the last {KEPT}); take it again")))?;
         state.put(&mut self.session);

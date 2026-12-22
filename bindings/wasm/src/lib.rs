@@ -111,7 +111,7 @@ impl PhotoDocument {
             session,
             name: name.to_owned(),
             received_view: None,
-            kept: Default::default(),
+            kept: std::sync::Mutex::new(context::Kept::of(name)),
             pick_snapshots: Default::default(),
             strokes: Default::default(),
             listed_assets: Default::default(),
@@ -183,6 +183,9 @@ impl PhotoDocument {
         acts::declare(&mut commands);
         names::declare(&mut commands);
         agent::finish(&mut commands);
+        if agent {
+            agent::as_agents_call(&mut commands, self.session.takes_edits());
+        }
         commands.extend(kition_kit::comments::navigation_commands());
         commands
     }

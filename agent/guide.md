@@ -226,7 +226,8 @@ what the person asked for. Every code the kit reports is on the [checks page](/k
   inside the canvas margin from glyphs that extend past the canvas.
 - `photo.upscaled-photo` (warning) flags a photo enlarged beyond 1.5 times its source resolution.
   `photo.severe-poster-crop` (warning) flags a poster crop that discards much of the source frame.
-- `photo.hard-edged-scrim` (warning) flags a visible, hard-edged rectangular backdrop behind type.
+- `photo.hard-edged-scrim` (warning) flags a visible, hard-edged rectangular backdrop behind type;
+  a panel with an edge of its own (rounded corners, a stroke, a shadow or another edge effect) is not one.
 - `photo.short-title-wrapped`, `photo.insufficient-title-growth` and `photo.weak-title-hierarchy`
   (warnings) flag a short title split across lines, a title below its requested growth target,
   and a title smaller than 1.5 times the largest supporting type, respectively.

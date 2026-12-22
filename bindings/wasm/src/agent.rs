@@ -73,7 +73,7 @@ fn refuse_closed_members(command: &str, params: &Value) -> Result<(), String> {
     if let Some(fields) = params.as_object() {
         for key in fields.keys() {
             if let Some(instead) = closed_text(&format!("{command}#{key}")) {
-                return Err(invalid(format!("`{command}`'s `{key}` is the editor's, not an agent's (agent.editorOnly): {instead}")));
+                return Err(invalid(format!("`{command}`'s `{key}` is the editor's, not an agent's (agent.editorOnly): use {instead}")));
             }
         }
     }
@@ -169,6 +169,85 @@ pub fn finish(commands: &mut [KitCommand]) {
         }
     }
 }
+
+/// What a command of [`KEPT_EDITOR`] says in the agent's list where the person's says something
+/// else. One whose layer the agent names (`id`, `ids`) runs whatever the active layer is: it is
+/// enabled whenever the image takes edits (`editable`) and does not read the active layer.
+/// Deleting layers and cropping to a `frame` do not read the pixel selection either. A
+/// description, and what a command answers, speak of the members and ids an agent has.
+pub fn as_agents_call(commands: &mut [KitCommand], editable: bool) {
+    use kition_kit::EditorState::Area;
+    for command in commands.iter_mut().filter(|c| KEPT_EDITOR.contains(&c.id.as_str())) {
+        let id = command.id.clone();
+        if NAMES_LAYER.contains(&id.as_str()) {
+            command.enabled = editable;
+            command.reads = if id == "edit.fill" { &[Area] } else { &[] };
+        }
+        let mut describe = |key: &str, text: &str| {
+            if let Some(Value::Object(property)) = command.schema.as_mut().and_then(|schema| schema.get_mut(key)) {
+                property.insert("description".into(), json!(text));
+            }
+        };
+        match id.as_str() {
+            "image.canvasSize" => {
+                describe("width", "The canvas's width in pixels, 1..300000; absent: as it is.");
+                describe("height", "The canvas's height in pixels, 1..300000; absent: as it is.");
+                describe(
+                    "extensionColor",
+                    "The colour of the new area: a colour object such as {\"rgb\": \"#ffffff\"}, or \"transparent\"; absent: the background colour.",
+                );
+                command.description = "Changes the canvas to `width`×`height` px around `origin`, without scaling layers; new area takes `extensionColor`, shrinking crops.".to_owned();
+            }
+            "image.crop" => command.reads = &[],
+            "image.splitLayers" => {
+                command.description = "Splits the flat picture layer `id` into an editable group: a hidden Original, sky, background and foreground masks over one completed plate, one masked layer per subject (each of `subjects` by its `frame`, with optional include/exclude points) and an overlay of small bright marks. Answers the layers' ids, names, roles and areas, and quality warnings.".to_owned();
+                command.params = Some(
+                    "{id, subjects?, …} → {group, layers: [{id, name, role, area, edge?, marks?}], original, filled: {pixels, seam}, compositeError, warnings}"
+                        .to_owned(),
+                );
+            }
+            "layer.removeBackground" => {
+                command.description =
+                    "Masks out the background of the picture layer `id` with a layer mask; a Background layer becomes a normal one.".to_owned();
+                command.params = Some("{id, sampleAllLayers?, refine?} → {id, area: {x, y, width, height}}".to_owned());
+            }
+            "text.edit" => command.params = Some("{id, text, start?, end?}".to_owned()),
+            _ => {}
+        }
+        for key in needed_members(&id) {
+            if let Some(Value::Object(member)) = command.schema.as_mut().and_then(|schema| schema.get_mut(*key)) {
+                member.insert("required".into(), json!(true));
+            }
+        }
+    }
+}
+
+/// The members an agent's call of a command of [`KEPT_EDITOR`] cannot do without. The person's may
+/// leave them out: the active layer, or the selection, stands for them.
+fn needed_members(command: &str) -> &'static [&'static str] {
+    match command {
+        "arrange.bringForward" | "arrange.bringToFront" | "arrange.sendBackward" | "arrange.sendToBack" | "edit.delete" => &["ids"],
+        "edit.fill" => &["id", "fill"],
+        "image.crop" => &["frame"],
+        "image.splitLayers" | "layer.removeBackground" | "text.setStyle" => &["id"],
+        "text.edit" => &["id", "text"],
+        _ => &[],
+    }
+}
+
+/// The commands of [`KEPT_EDITOR`] an agent's call of which names its layers, by `id` or `ids`.
+const NAMES_LAYER: &[&str] = &[
+    "arrange.bringForward",
+    "arrange.bringToFront",
+    "arrange.sendBackward",
+    "arrange.sendToBack",
+    "edit.delete",
+    "edit.fill",
+    "image.splitLayers",
+    "layer.removeBackground",
+    "text.edit",
+    "text.setStyle",
+];
 
 /// The members an agent writes for each command of [`KEPT_EDITOR`] (besides `region`, which the
 /// commands that act inside an area take as the agent's call context).

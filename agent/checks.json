@@ -86,7 +86,7 @@
   {
     "code": "photo.hard-edged-scrim",
     "severity": "warning",
-    "summary": "A visible rectangular backdrop has hard edges behind the lettering.",
+    "summary": "A visible rectangular backdrop without an edge of its own (rounded corners, a stroke, a shadow) has hard edges behind the lettering.",
     "fixture": "check-hard-edged-scrim.psd"
   },
   {

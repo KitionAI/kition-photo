@@ -719,6 +719,12 @@ impl Session {
         self.disabled_reason_with(id, params).is_none()
     }
 
+    /// Whether an edit of a layer the call names can run now: a document is open and no
+    /// background job is editing it.
+    pub fn takes_edits(&self) -> bool {
+        self.active().is_some() && self.active_job().is_none()
+    }
+
     /// Why the command can't run now (None = it can): its own precondition, or a background job
     /// running on the active document.
     pub fn disabled_reason(&self, id: &str) -> Option<String> {
