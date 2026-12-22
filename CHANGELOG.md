@@ -20,6 +20,9 @@
   end of a sentence as what it returns.
 - `photo.hard-edged-scrim` leaves alone a panel that draws its own edge (rounded corners, a stroke, or
   a shadow, glow, bevel or stroke effect): a designed card was reported, and the fix hid it.
+- `photo_check` and `photo_inspect` list a stored value the schema does not allow as the warning
+  `photo.invalid-value`, with its object, what is stored and what is expected; the file still opens
+  and saves the same bytes. A tool call with an argument the tool does not have is refused.
 
 ## 0.2.7
 
