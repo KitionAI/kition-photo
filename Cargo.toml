@@ -35,19 +35,19 @@ kition-photo-engine = { path = "crates/engine/engine" }
 kition-photo-kit = { path = "bindings/wasm" }
 
 # kition-sdk, pinned by commit (one revision for every crate of it)
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
-kition-media-playback = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
-kition-media-assembly = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
+kition-media-playback = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
+kition-media-assembly = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
 # The Kition document file (`mimetype`, `meta.json`, `content.json`) every kit writes.
-kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
+kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
 # The shared document model: kdm.Color, the one colour every stored, taken and read colour is.
-kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
+kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "8004dc958f9344c8d2928e1bd0425e80013d4d9a" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "dd3f7e0890decd88249aabe5094ebb3b9351c9a0" }
 
 # external
 thiserror = "2"

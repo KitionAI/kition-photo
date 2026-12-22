@@ -124,11 +124,12 @@ pub fn save(document: &Document, doc_id: Option<&str>) -> Result<Vec<u8>> {
 }
 
 /// Opens a `.kphoto` (see the module docs). Refuses what [`kition_photo_format::read`] refuses,
-/// content of another schema version (`too-new` when newer) and a `meta.json` naming another
+/// content of another schema version (`too-new` when newer), a host's snapshot (the content with
+/// its `version`) in the content's place (`damaged`) and a `meta.json` naming another
 /// document than the content.
 pub fn open(bytes: &[u8]) -> Result<Opened> {
     let file = kition_photo_format::read(bytes).map_err(file_error)?;
-    let kdm_state = KdmState::load(PhotoModel::schema(), &file.content, ActorId::random()).map_err(|error| match error {
+    let kdm_state = KdmState::load_content(PhotoModel::schema(), &file.content, ActorId::random()).map_err(|error| match error {
         KdmError::NewerSchema { .. } => KitError::new(format!("too-new: {error}")),
         other => KitError::new(format!("damaged: {other}")),
     })?;

@@ -152,7 +152,7 @@ impl PhotoSession {
     /// protocol UI-R7).
     pub fn open_stored_with_file(stored: &[u8], file: &[u8], blobs: MemoryBlobs, keep_comments: bool) -> Result<Self> {
         let mut kdm_state = KdmState::load(PhotoModel::schema(), stored, ActorId::random()).map_err(kit_err)?;
-        let from_file = KdmState::load(PhotoModel::schema(), file, ActorId::random()).map_err(kit_err)?;
+        let from_file = KdmState::load_content(PhotoModel::schema(), file, ActorId::random()).map_err(kit_err)?;
         if !crate::same_schema(&kdm_state) || !crate::same_schema(&from_file) {
             return Err(KitError::new("the KDM state was written with another schema version"));
         }

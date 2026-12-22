@@ -86,7 +86,7 @@ pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
         return Err(EngineError::Other("not a Kition Photo document (.kphoto) or a PSD document (.psd, .psb)".into()));
     }
     let file = kition_photo_format::read(bytes).map_err(kdm_error)?;
-    if !kdm_model::kdm_state_matches(&file.content) {
+    if !kdm_model::content_matches(&file.content) {
         return Err(EngineError::Other("damaged: the file's content is not a KDM state this build reads".into()));
     }
     Ok(Some(file.content))
@@ -100,14 +100,14 @@ pub fn embedded_bundle(bytes: &[u8]) -> Result<Option<(Vec<u8>, MemoryBlobs)>> {
         return Ok(None);
     }
     let file = kition_photo_format::read(bytes).map_err(kdm_error)?;
-    if !kdm_model::kdm_state_matches(&file.content) {
+    if !kdm_model::content_matches(&file.content) {
         return Ok(None);
     }
     let mut blobs =
         MemoryBlobs(kition_photo_format::packed_assets(&file.extra).into_iter().map(|(hash, data)| (hash, Arc::<[u8]>::from(data))).collect());
     use kdm_model::kition_kit::kdm::{ActorId, KdmState};
     use kdm_model::kition_kit::session::KitModel;
-    if let Ok(kdm_state) = KdmState::load(kdm_model::PhotoModel::schema(), &file.content, ActorId::random()) {
+    if let Ok(kdm_state) = KdmState::load_content(kdm_model::PhotoModel::schema(), &file.content, ActorId::random()) {
         for hash in kdm_model::state_blobs(&kdm_state) {
             if !blobs.0.contains_key(&hash)
                 && let Some(data) = kdm_model::kphoto::recall(&hash)
@@ -169,7 +169,7 @@ pub fn comment_count(bytes: &[u8]) -> Result<usize> {
         return Ok(file.global_block(&ANNO).and_then(|block| parse_anno(&block.data)).map_or(0, |notes| notes.len()));
     }
     let file = kition_photo_format::read(bytes).map_err(kdm_error)?;
-    let kdm_state = KdmState::load(kdm_model::PhotoModel::schema(), &file.content, ActorId::random()).map_err(kdm_error)?;
+    let kdm_state = KdmState::load_content(kdm_model::PhotoModel::schema(), &file.content, ActorId::random()).map_err(kdm_error)?;
     Ok(kdm_state.objects_of_type(COMMENT_TYPE).len())
 }
 

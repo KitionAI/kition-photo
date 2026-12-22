@@ -43,8 +43,8 @@ Kition Photo edits two kinds of file (`kit.json` `formats`):
   `mimetype` first entry naming the image's media type, or a `meta.json` that names another
   format), `too-new` (a newer `formatVersion`, or a minimum schema version newer than the kit's)
   and `damaged` (a missing entry, an unsafe or repeated entry name, encryption, ZIP64, a size or
-  count over the limits, a `meta.json` naming another kit or another document than the content, or
-  an entry of an earlier layout: `tiles/`, `blobs/`, `manifest.json`).
+  count over the limits, a `meta.json` naming another kit or another document than the content, a
+  `content.json` that holds a `version`, which is a host's snapshot, or an entry of an earlier layout: `tiles/`, `blobs/`, `manifest.json`).
 
 ## The kit's own value types
 

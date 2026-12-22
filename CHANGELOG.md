@@ -8,6 +8,8 @@
   `butt` are not read.
 - A diagnostic of `photo_check` names its layer in `target.objectId` (`layer:<n>`), beside `path`,
   and `file.render` takes that id.
+- A `.kphoto` whose `content.json` holds a host's snapshot (the content with its `version`) is
+  refused as `damaged`; it was taken for the file's content.
 
 ## 0.2.7
 

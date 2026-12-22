@@ -1,0 +1,21 @@
+format: 1
+id: photo.file.content-only/host-snapshot-refused
+feature: photo.file.content-only
+intent: >-
+  A .kphoto whose content.json holds a host's snapshot (the content with its version, which a file
+  never holds), with the version among the keys or last, is refused as damaged where a file is
+  opened and where a host asks what document it is; the same container with the file's own content
+  opens, and a fork that writes a host's snapshot writes its content without the version.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/file_content.rs (a_file_holding_a_hosts_snapshot_is_refused)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, test: file_content, filter: a_file_holding_a_hosts_snapshot_is_refused }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

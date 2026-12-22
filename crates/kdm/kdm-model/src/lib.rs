@@ -143,6 +143,12 @@ pub fn kdm_state_matches(snapshot: &[u8]) -> bool {
     KdmState::load(<PhotoModel as KitModel>::schema(), snapshot, ActorId::random()).is_ok_and(|kdm_state| same_schema(&kdm_state))
 }
 
+/// [`same_schema`] for the content a `.kphoto` holds; `false` for bytes that do not load as a
+/// file's content, a host's snapshot (which holds a `version`) among them.
+pub fn content_matches(content: &[u8]) -> bool {
+    KdmState::load_content(<PhotoModel as KitModel>::schema(), content, ActorId::random()).is_ok_and(|kdm_state| same_schema(&kdm_state))
+}
+
 /// The blobs `kdm_state`'s current state references (tiles, ICC profiles, effects, the document
 /// state), and none that only its history or an undo step does: what a package of the KDM state
 /// carries, and what a fork of one keeps (`file.fork`).
