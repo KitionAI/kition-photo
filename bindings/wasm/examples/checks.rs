@@ -1,5 +1,6 @@
-//! Writes the conformance fixtures (KHP `spec/conformance.md`): `basic.psd`, which `photo_check`
-//! finds clean, one `check-<code>` file per code of `agent/checks.json`, on which the check reports
+//! Writes the conformance fixtures (KHP `spec/conformance.md`): `basic.psd` and `basic.kphoto`, the
+//! same image in both formats the kit edits (the `.kphoto` with a timeline, which a PSD does not
+//! keep, so it exports to MP4 too), which `photo_check` finds clean, one `check-<code>` file per code of `agent/checks.json`, on which the check reports
 //! that code, and `expected/` (the expected previews of `basic.psd`).
 //! `cargo run -p kition-photo-kit --example checks -- conformance`. The images are made with the
 //! engine's own commands (and, for states no command makes, its document model) and written by its
@@ -272,6 +273,11 @@ fn fixtures() -> Result<Vec<(&'static str, Session)>, String> {
     out.push(("check-truncated.psd", truncated));
     design_fixtures(&mut out)?;
     split_fixtures(&mut out)?;
+    // The last, so the ids of the other `.kphoto` fixtures stay as they were counted.
+    // It has a timeline, so it exports to every format the kit writes, MP4 too.
+    let mut basic = image()?;
+    run(&mut basic, "timeline.add", json!({ "duration": 3, "fps": 24 }))?;
+    out.push(("basic.kphoto", basic));
     Ok(out)
 }
 

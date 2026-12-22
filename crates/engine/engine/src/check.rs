@@ -164,8 +164,11 @@ impl Found {
     }
 }
 
+/// A layer, by its id in `objectId` (KHP A24), and in `path` too, which readers of the check read it
+/// from.
 fn on(layer: u64) -> Target {
-    Target { path: Some(format!("layer:{layer}")), ..Target::default() }
+    let id = format!("layer:{layer}");
+    Target { object_id: Some(id.clone().into()), path: Some(id), ..Target::default() }
 }
 
 /// The pixels a layer shows, in document coordinates, when the engine holds them: a pixel layer's

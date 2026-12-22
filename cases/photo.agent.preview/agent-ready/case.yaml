@@ -1,0 +1,21 @@
+format: 1
+id: photo.agent.preview/agent-ready
+feature: photo.agent.preview
+intent: >-
+  The kit passes kition-sdk's in-process Agent-ready phases on its conformance fixtures: edit.json
+  runs with the commands an agent is given, every code of the check catalogue is reported by its
+  fixture, and basic.kphoto, an image with a timeline, exports to every format the kit writes.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (basic.kphoto was missing)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: agent_ready }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

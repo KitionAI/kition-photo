@@ -120,7 +120,8 @@ features:
     status: has
     commands: [file.render, image.measure]
     paths: [bindings/wasm/src/render.rs]
-    cases: [photo.agent.preview/explicit-view, regressions/issue-check-target-preview]
+    gap: "kit.json claims KHP level basic: file.render answers `scale` as one number per axis, where the host's preview has one number."
+    cases: [photo.agent.preview/explicit-view, photo.agent.preview/agent-ready, regressions/issue-check-target-preview, regressions/issue-check-target-ids]
     since: "2026-11-17"
   - id: photo.agent.premises
     title: "Guard premises for properties, pixel/filter inputs, the layer a command acts on, selected layers, the canvas, mode and stored members, stored presets, channels, linked moves, names, stack indices and points"

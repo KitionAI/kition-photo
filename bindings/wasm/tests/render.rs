@@ -166,6 +166,23 @@ fn a_checks_target_draws_what_it_names() {
     assert!(drawn > 0, "the fixtures report targets that name layers");
 }
 
+/// A diagnostic names its layer by the layer's id in `objectId` (KHP A24), and `file.render` draws
+/// that member alone as it draws the whole target.
+#[test]
+fn a_checks_target_names_its_layer_by_id() {
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let bytes = std::fs::read(root.join("conformance/check-off-canvas.psd")).unwrap();
+    let mut doc = PhotoDocument::open("check-off-canvas.psd", &bytes).unwrap();
+    let found = doc.check();
+    let target = serde_json::to_value(&found.iter().find(|d| d.code == "photo.off-canvas").unwrap().target).unwrap();
+    assert!(target["objectId"].as_str().is_some_and(|id| id.starts_with("layer:")), "{target}");
+    let whole = doc.execute("file.render", json!({ "target": target })).unwrap();
+    let alone = doc.execute("file.render", json!({ "target": { "objectId": target["objectId"] } })).unwrap();
+    assert_eq!(whole, alone);
+    let gone = doc.execute("file.render", json!({ "target": { "objectId": "layer:999" } })).unwrap_err();
+    assert!(gone.contains("`objectId`"), "{gone}");
+}
+
 #[test]
 fn the_render_command_declares_a_checks_target() {
     let (doc, ..) = image();

@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-check-target-ids
+feature: photo.agent.preview
+intent: >-
+  A diagnostic names its layer by its id in target.objectId (layer:<n>), and file.render draws that
+  id as it draws the whole target; an id the image does not have is refused naming objectId.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (a diagnostic named its layer in path alone)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: render, filter: a_checks_target_names_its_layer_by_id }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

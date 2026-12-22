@@ -67,7 +67,7 @@ pub fn commands(enabled: bool) -> Vec<KitCommand> {
                 "properties": {
                     "layer": { "oneOf": [{ "type": "integer" }, { "type": "string" }], "description": "One layer, by id or \"#n\"." },
                     "layers": { "type": "array", "items": { "type": "integer" }, "description": "Layers, by id." },
-                    "objectId": { "oneOf": [{ "type": "integer" }, { "type": "string" }], "description": "A layer's id." },
+                    "objectId": { "oneOf": [{ "type": "integer" }, { "type": "string" }], "description": "A layer's id, `layer:<n>` as a photo_check diagnostic's `target.objectId` gives it." },
                     "path": { "type": "string", "description": "A layer, `layer:<n>`, as a photo_check diagnostic's `target.path` gives it." },
                     "region": { "type": "array", "items": { "type": "number" }, "description": "[x, y, width, height] in image pixels." },
                 },
@@ -123,8 +123,12 @@ fn rect_of(value: &Value, what: &str) -> Result<Rect, String> {
     }
 }
 
-/// A layer a view or a measurement names: an id, or `"#n"`.
+/// A layer a view or a measurement names: an id (`"layer:<n>"` as an agent reads it and as a check's
+/// `target.objectId` gives it, or the number), or `"#n"`.
 fn layer_named(doc: &Document, value: &Value, what: &str) -> Result<LayerId, String> {
+    if let Some(id) = kition_photo_engine::agent_cmds::parse(value).filter(|id| doc.layer(*id).is_some()) {
+        return Ok(id);
+    }
     crate::place::layer_value(doc, value).map_err(|error| format!("`{what}`: {error}"))
 }
 

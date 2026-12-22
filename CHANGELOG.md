@@ -6,6 +6,8 @@
   opacity stops as `{position, opacity}`. A shape stroke's `cap` is `flat`, `round` or `square`:
   stored, in `shape.add` and `shape.edit`, and in what they answer. The earlier `offset` and
   `butt` are not read.
+- A diagnostic of `photo_check` names its layer in `target.objectId` (`layer:<n>`), beside `path`,
+  and `file.render` takes that id.
 
 ## 0.2.7
 
