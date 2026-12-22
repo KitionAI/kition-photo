@@ -149,29 +149,35 @@ A real session on a copy of the showcase poster, abridged:
 ```text
 > photo_inspect {"path":"poster.psd","preview":false}
 Opened `poster.psd`: 1200 x 800 px, Rgb, 8-bit, 9 layers
-  5 Discount  Type   "-30%"
-  4 Badge     Shape  fill #c0392b, effects: Stroke
-  3 Card      Shape  fill #fffaf2, effects: Drop Shadow
+  layer:5 Discount  text   "-30%"
+  layer:4 Badge     shape  effects: stroke, 6 px outside, #FFFAF2
+  layer:3 Card      shape  effects: dropShadow
   …
+  revision hvz0
 
-> photo_run {"path":"poster.psd","steps":[
-    {"command":"text.edit","params":{"layer":"Discount","text":"-40%"}},
-    {"command":"shape.edit","params":{"layer":"Badge","fill":{"rgb":"#2E7D5B"}}}]}
+> photo_run {"path":"poster.psd","basis":"hvz0","steps":[
+    {"command":"text.edit","params":{"id":"layer:5","text":"-40%"}},
+    {"command":"layer.setStyle","params":{"id":"layer:4","effects":[
+      {"kind":"stroke","width":6,"position":"outside","paint":{"kind":"color","rgb":"#FFFAF2"}},
+      {"kind":"colorOverlay","color":{"rgb":"#2E7D5B"}}]}}]}
 Ran 2 commands on `poster.psd` (saved): 1200 x 800 px, Rgb, 8-bit, 9 layers Changes: objects 2 changed.
 
 > photo_inspect {"path":"poster.psd","preview":false}
-  5 Discount  Type   "-40%"
-  4 Badge     Shape  fill #2e7d5b, effects: Stroke
+  layer:5 Discount  text   "-40%"
+  layer:4 Badge     shape  effects: stroke, 6 px outside, #FFFAF2; colorOverlay #2E7D5B
   …
 
 > photo_check {"path":"poster.psd"}
-Checked `poster.psd`: no errors, no warnings, 1 note.
+Checked `poster.psd`: no errors, 1 warning, 1 note.
+  photo.text-low-contrast (warning) layer:7: Type layer "Subtitle" has local contrast of 4.4:1
+  against its backdrop (target 4.5:1). […]
   photo.font-substituted (info) layer:6: Type layer "Headline" asks for Inter at weight 700, which
   no font here has, so it is drawn at weight 600. […]
 ```
 
-The layer lines and the note are trimmed from the JSON the tools answer. The note comes from an
-executable without fonts: one built with `KITION_FONTS_DIR`
+The layer lines and the check's lines are trimmed from the JSON the tools answer. The agent wrote
+the badge's effects back as it had read them, with a Color Overlay added. The warning was there
+before the edit. The note comes from an executable without fonts: one built with `KITION_FONTS_DIR`
 ([docs/development.md](docs/development.md#fonts)) draws every weight of Inter as the editor does.
 The agent's guide is [agent/guide.md](agent/guide.md).
 
