@@ -45,7 +45,7 @@ fn the_composite_is_framed_and_mapped_to_the_image() {
     assert_eq!(png.get_pixel(120, 40).0, [255, 255, 255, 255], "B is hidden in the composite");
     let half = doc.execute("file.render", json!({ "target": { "region": [0, 0, 100, 50] }, "scale": 0.5 })).unwrap();
     assert_eq!((half["width"].as_u64(), half["height"].as_u64()), (Some(50), Some(25)));
-    assert_eq!(half["scale"], json!([0.5, 0.5]));
+    assert_eq!(half["scale"], json!(0.5));
     let fit = doc.execute("file.render", json!({ "maxSize": 50 })).unwrap();
     assert_eq!((fit["width"].as_u64(), fit["height"].as_u64()), (Some(50), Some(25)));
 }

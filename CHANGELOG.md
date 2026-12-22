@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `kit.json` claims conformance level `agent-ready`: `file.render` answers `scale` as one number
+  (`0.5`; was `[0.5, 0.5]`), the form a preview's answer has. `mapping` still gives each axis.
 - A gradient's colour stops are stored as `{position, color}`, a gradient map's too, and its
   opacity stops as `{position, opacity}`. A shape stroke's `cap` is `flat`, `round` or `square`:
   stored, in `shape.add` and `shape.edit`, and in what they answer. The earlier `offset` and

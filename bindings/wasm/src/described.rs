@@ -1757,7 +1757,7 @@ fn output(id: &str) -> Option<Value> {
         }
         "file.pixel" => r#"{"type":"array","items":{"type":"number"}}"#,
         "file.render" => {
-            r#"{"type":"object","additionalProperties":true,"properties":{"png":{"type":"string"},"width":{"type":"integer"},"height":{"type":"integer"},"scale":{"type":"array","items":{"type":"number"}},"region":{"type":"array","items":{"type":"integer"}},"mapping":{"type":"string"},"drawn":{"type":"json"},"background":{"oneOf":[{"type":"string"},{"type":"object","additionalProperties":true}]}}}"#
+            r#"{"type":"object","additionalProperties":true,"properties":{"png":{"type":"string"},"width":{"type":"integer"},"height":{"type":"integer"},"scale":{"type":"number"},"region":{"type":"array","items":{"type":"integer"}},"mapping":{"type":"string"},"drawn":{"type":"json"},"background":{"oneOf":[{"type":"string"},{"type":"object","additionalProperties":true}]}}}"#
         }
         "image.measure" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"layer":{"type":"json"},"region":{"type":"array","items":{"type":"integer"}},"area":{"type":"object","additionalProperties":false,"properties":{"x":{"type":"integer"},"y":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"}}},"pixels":{"type":"integer"},"mean":{"type":"json"},"histogram":{"type":"array","items":{"type":"integer"}},"overlap":{"type":"json"}}}"#

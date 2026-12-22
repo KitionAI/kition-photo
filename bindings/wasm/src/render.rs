@@ -12,9 +12,9 @@
 //! layers' non-transparent bounds, else the canvas. `scale` (image pixels to output pixels, up to
 //! 2) is lowered so the longer side fits `maxSize` (4096 at most, 1024 by default). It reads no
 //! editor state and changes nothing; the same document and call answer the same bytes. It
-//! answers `png` (base64), `width`, `height`, `scale` (output pixels per image pixel, per axis
-//! as drawn), `region` (the image area drawn), the mapping `x = region[0] + px / scale[0]` (and
-//! for y), and `drawn` (`layers`: the ids drawn, or `composite: true`).
+//! answers `png` (base64), `width`, `height`, `scale` (output pixels per image pixel), `region` (the
+//! image area drawn), `mapping` (output pixels to image pixels, per axis as drawn: a side is rounded
+//! to whole pixels), and `drawn` (`layers`: the ids drawn, or `composite: true`).
 //!
 //! **`image.measure`**: `{layer?, region?, with?}`: over `region` (default: the canvas), the
 //! non-transparent `area` ({x, y, width, height}) of the layer's own pixels (or of the composite without `layer`), how
@@ -315,7 +315,7 @@ impl PhotoDocument {
             "png": crate::base64_encode(&bytes),
             "width": width,
             "height": height,
-            "scale": [sx, sy],
+            "scale": scale,
             "region": xywh(area),
             "mapping": format!("image x = {} + px / {sx}, image y = {} + py / {sy}", area.x0, area.y0),
             "drawn": drawn,

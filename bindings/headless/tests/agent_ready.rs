@@ -1,11 +1,6 @@
 //! The KHP Agent-ready phases (KHP `spec/conformance.md`) through kition-sdk's shared check
 //! (`kition_headless::agent_ready`), against the backend `kition-photo` serves over the Kit
 //! Protocol, on the fixtures in `conformance/`.
-//!
-//! kit.json still claims `basic`: `file.render` answers `scale` as a pair, one number per axis,
-//! where the host's preview has one number, so `khp check` finds `photo_inspect`'s preview not of
-//! its output schema. Everything else of the tier is kept here, so the manifest is read as if it
-//! claimed the tier.
 #![allow(clippy::unwrap_used)]
 
 use std::path::Path;
@@ -50,9 +45,7 @@ fn passes_the_shared_agent_ready_check() {
     kition_photo_kit::gate_commands(kition_photo_automation::workspace::authorize_engine_step);
     kition_photo_kit::agent::serve_agents();
     kition_photo_engine::kdm_model::kphoto::package_every_file(true);
-    let mut claimed: serde_json::Value = serde_json::from_str(MANIFEST).unwrap();
-    claimed["level"] = "agent-ready".into();
     let repo = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
-    let failures = kition_headless::agent_ready::check(&claimed.to_string(), repo, kit).err().unwrap_or_default();
+    let failures = kition_headless::agent_ready::check(MANIFEST, repo, kit).err().unwrap_or_default();
     assert!(failures.is_empty(), "{failures:#?}");
 }
