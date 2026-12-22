@@ -309,10 +309,19 @@ fn parse_fill(v: &Value) -> std::result::Result<Option<LayerFill>, String> {
     Err(format!("unrecognised fill {v}"))
 }
 
+/// A stroke cap's word, as stored and as `stroke.cap` takes it.
+fn cap_word(cap: LineCap) -> &'static str {
+    match cap {
+        LineCap::Butt => "flat",
+        LineCap::Round => "round",
+        LineCap::Square => "square",
+    }
+}
+
 pub(crate) fn stroke_json(s: &ShapeStroke) -> Value {
     json!({
         "width": s.width, "paint": fill_json(&s.paint), "opacity": kition_photo_color::short(s.opacity),
-        "align": format!("{:?}", s.align).to_ascii_lowercase(), "cap": format!("{:?}", s.cap).to_ascii_lowercase(),
+        "align": format!("{:?}", s.align).to_ascii_lowercase(), "cap": cap_word(s.cap),
         "join": format!("{:?}", s.join).to_ascii_lowercase(), "miterLimit": s.miter_limit, "dashes": s.dashes, "dashOffset": s.dash_offset,
     })
 }
@@ -342,10 +351,10 @@ fn parse_stroke(v: &Value, base: Option<ShapeStroke>, fg: Color) -> std::result:
     }
     if let Some(c) = v.get("cap").and_then(Value::as_str) {
         s.cap = match c {
-            "butt" => LineCap::Butt,
+            "flat" => LineCap::Butt,
             "round" => LineCap::Round,
             "square" => LineCap::Square,
-            o => return Err(format!("`stroke.cap`: got \"{o}\"; write butt, round or square")),
+            o => return Err(format!("`stroke.cap`: got \"{o}\"; write flat, round or square")),
         };
     }
     if let Some(j) = v.get("join").and_then(Value::as_str) {
@@ -1322,7 +1331,7 @@ pub(crate) fn leak(s: String) -> &'static str {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    let stroke = r##""stroke":{"width":px,"paint":object|{"gradient":…}|{"pattern":…} (as fill),"opacity":0..1,"align":"inside|center|outside","cap":"butt|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
+    let stroke = r##""stroke":{"width":px,"paint":object|{"gradient":…}|{"pattern":…} (as fill),"opacity":0..1,"align":"inside|center|outside","cap":"flat|round|square","join":"miter|round|bevel","miterLimit":n,"dashes":[multiples of width],"dashOffset":n}|null"##;
     let fill = r##""fill":object|{"gradient":{"stops":[[t,object]],"angle":deg,"scale":ratio=1,"style":"linear|radial|angle|reflected|diamond","reverse":bool}}|{"pattern":name,"scale":ratio=1}|null (no fill)"##;
     vec![
         spec!(

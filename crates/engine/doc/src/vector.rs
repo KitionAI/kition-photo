@@ -224,6 +224,7 @@ pub enum StrokeAlign {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineCap {
     #[default]
+    #[serde(rename = "flat")]
     Butt,
     Round,
     Square,

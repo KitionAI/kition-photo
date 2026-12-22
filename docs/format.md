@@ -85,7 +85,7 @@ A **layer effect** (`Style.effect`), named by `kind`; a shadow's and a glow's me
 ```
 
 A **gradient's stops** are objects naming their two values, never pairs:
-`{ "offset": 0.5, "color": … }`, `{ "offset": 0.5, "opacity": 1 }`. So is each **Blend If** entry,
+`{ "position": 0.5, "color": … }`, `{ "position": 0.5, "opacity": 1 }`. So is each **Blend If** entry,
 the layer's own range and the underlying layers':
 `{ "thisLayer": { "black": [0, 10], "white": [245, 255] }, "underlying": { "black": [0, 0], "white": [255, 255] } }`.
 
@@ -407,7 +407,7 @@ tool id `layer:` + `number`.
 | `clipped` | boolean |  | "clipped" |
 | `data` | json | object tagged by `kind`: `brightnessContrast`, `levels`, `curves`, `exposure`, `vibrance`, `hueSaturation`, `colorBalance`, `blackWhite`, `photoFilter`, `channelMixer`, `colorLookup`, `invert` and 8 more | optional, What the layer's `kind` holds beside its pixels: an adjustment's or a fill's settings (named by `kind`), or a pixel layer's default pixel, an artboard, a type, shape or object layer's content. Absent for a plain group and a pixel layer whose untouched pixels are transparent. |
 | `extra` | json | members `vectorMask`, `label`, `linkGroup`, `excludedChannels`, `blendIf`, `advanced`, `psdBlocksKept`, `video` | optional, The rest of the layer: labels, links, blending options, kept `.psd` blocks, video. |
-| `fillOpacity` | number |  | ≥ 0, ≤ 1 |
+| `fillOpacity` | number | fraction | ≥ 0, ≤ 1 |
 | `frames` | list | `Surface` |  |
 | `hidden` | boolean |  |  |
 | `kind` | enum | one of `raster`, `group`, `adjustment`, `fill`, `text`, `shape`, `smart` |  |
@@ -415,7 +415,7 @@ tool id `layer:` + `number`.
 | `mask` | ref | `Surface` | optional, owns |
 | `name` | string |  |  |
 | `number` | integer |  | optional, read-only |
-| `opacity` | number |  | ≥ 0, ≤ 1 |
+| `opacity` | number | fraction | ≥ 0, ≤ 1 |
 | `styleSettings` | json | members `hidden`, `psdKept`, `reference` | optional, The layer style's settings; its effects are the layer's `styles`. |
 | `styles` | list | `Style` |  |
 | `text` | ref | `TextBody` | optional, owns |
@@ -593,7 +593,7 @@ Told apart by `kind`:
 - `invert`: no further members
 - `posterize`: `levels`: integer
 - `threshold`: `level`: number
-- `gradientMap`: `stops`: array of object: `offset`, `color`; `reverse`: boolean; `dither`: boolean
+- `gradientMap`: `stops`: array of object: `position`, `color`; `reverse`: boolean; `dither`: boolean
 - `selectiveColor`: `relative`: boolean; `adjustments`: object: `reds`, `yellows`, `greens`, `cyans`, `blues`, `magentas`, `whites`, `neutrals` and 1 more
 - `unsupported`: `psdKey`: string; `psdKept`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 
@@ -643,7 +643,7 @@ Told apart by `kind`:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `offset` | number | fraction | required |  |
+| `position` | number | fraction | required |  |
 | `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | An RGB colour. |
 
 `Adjustment.adjustments` members (variant `selectiveColor`):
@@ -1056,7 +1056,7 @@ A colour stop of a gradient.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `offset` | number | fraction | required | Where along the gradient. |
+| `position` | number | fraction | required | Where along the gradient. |
 | `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 
 ### `GradientStyle`
@@ -1209,7 +1209,7 @@ An opacity stop of a gradient.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `offset` | number | fraction | required | Where along the gradient. |
+| `position` | number | fraction | required | Where along the gradient. |
 | `opacity` | number | fraction | required |  |
 
 ### `ParaAttrs`
@@ -1320,7 +1320,7 @@ A shape layer's stroke.
 | `paint` | [`LayerFill`](#layerfill) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `align` | one of `inside`, `center`, `outside` |  | required |  |
-| `cap` | one of `butt`, `round`, `square` |  | required |  |
+| `cap` | one of `flat`, `round`, `square` |  | required |  |
 | `join` | one of `miter`, `round`, `bevel` |  | required |  |
 | `miterLimit` | number |  | required | A multiple of the width. |
 | `dashes` | array of number |  | required | Dash and gap lengths; empty for a solid line. |

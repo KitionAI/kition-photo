@@ -15,8 +15,8 @@
 //!   `{"kind":…,"value":[…]}`.
 //! - A struct member that is not set (`None`) is left out, so no struct member is ever `null`.
 //! - A pair of values of two meanings is an object with named members ([`PAIRS`]): a gradient's
-//!   colour stop `{"offset":0.5,"color":…}`, an opacity stop `{"offset":0.5,"opacity":1}`, a Blend
-//!   If entry `{"thisLayer":…,"underlying":…}`.
+//!   colour stop `{"position":0.5,"color":…}`, an opacity stop `{"position":0.5,"opacity":1}`, a
+//!   Blend If entry `{"thisLayer":…,"underlying":…}`.
 //! - Any other list whose places have meanings (six hue ranges, three channels, four corners) is
 //!   an object naming them ([`named`], on the member's serde attributes); only a point `[x, y]` and
 //!   a colour's own components stay lists. Levels' and Curves' three channel records are named by
@@ -46,7 +46,7 @@ pub const SHAPES: [&str; 5] = ["Adjustment", "Contour", "VideoSource", "Artboard
 /// layers' (`[BlendRange; 2]`, as `inspect` and `layer.layerStyle.blendingOptions` name them). A list whose
 /// items are not pairs (Hue/Saturation's six `ranges`) stays as it is.
 pub const PAIRS: [(&str, [&str; 2]); 3] =
-    [("stops", ["offset", "color"]), ("opacityStops", ["offset", "opacity"]), ("ranges", ["thisLayer", "underlying"])];
+    [("stops", ["position", "color"]), ("opacityStops", ["position", "opacity"]), ("ranges", ["thisLayer", "underlying"])];
 
 /// The names of Levels' and Curves' three channel records (`perChannel`) in the adjustment's
 /// `space` as stored (`rgb`, `cmyk`, `lab`).
@@ -1069,7 +1069,7 @@ mod tests {
         let stored = to_value(&value).unwrap();
         assert_eq!(
             stored,
-            json!({"stops": [{"offset": 0.0, "color": [1.0, 0.0, 0.0]}, {"offset": 1.0, "color": [0.0, 0.0, 1.0]}], "opacityStops": [{"offset": 0.5, "opacity": 1.0}]})
+            json!({"stops": [{"position": 0.0, "color": [1.0, 0.0, 0.0]}, {"position": 1.0, "color": [0.0, 0.0, 1.0]}], "opacityStops": [{"position": 0.5, "opacity": 1.0}]})
         );
         assert_eq!(from_value::<LayerGradient>(stored).unwrap(), value);
     }

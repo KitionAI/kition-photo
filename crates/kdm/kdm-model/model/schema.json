@@ -248,8 +248,8 @@
             "luminosity"
           ]
         },
-        "opacity": { "kind": "number", "minimum": 0, "maximum": 1 },
-        "fillOpacity": { "kind": "number", "minimum": 0, "maximum": 1 },
+        "opacity": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1 },
+        "fillOpacity": { "kind": "number", "unit": "ratio", "minimum": 0, "maximum": 1 },
         "clipped": { "kind": "boolean", "label": "clipped" },
         "kind": { "kind": "enum", "values": ["raster", "group", "adjustment", "fill", "text", "shape", "smart"], "sample": false },
         "data": {
@@ -631,12 +631,12 @@
       "description": "A path of Bézier subpaths in pixels of the image."
     },
     "GradientStop": {
-      "members": { "offset": {"kind": "number", "unit": "ratio", "description": "Where along the gradient."}, "color": {"type": "kdm.Color"} },
+      "members": { "position": {"kind": "number", "unit": "ratio", "description": "Where along the gradient."}, "color": {"type": "kdm.Color"} },
       "description": "A colour stop of a gradient."
     },
     "OpacityStop": {
       "members": {
-        "offset": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
+        "position": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
         "opacity": { "kind": "number", "unit": "ratio" }
       },
       "description": "An opacity stop of a gradient."
@@ -1036,7 +1036,7 @@
             "stops": {
               "items": {
                 "members": {
-                  "offset": { "kind": "number", "unit": "ratio" },
+                  "position": { "kind": "number", "unit": "ratio" },
                   "color": {
                     "type": "kdm.Color", "description": "An RGB colour."
                   }
@@ -1365,7 +1365,7 @@
         "paint": { "type": "LayerFill" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "align": { "values": ["inside", "center", "outside"] },
-        "cap": { "values": ["butt", "round", "square"] },
+        "cap": { "values": ["flat", "round", "square"] },
         "join": { "values": ["miter", "round", "bevel"] },
         "miterLimit": { "kind": "number", "description": "A multiple of the width." },
         "dashes": {

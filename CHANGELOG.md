@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A gradient's colour stops are stored as `{position, color}`, a gradient map's too, and its
+  opacity stops as `{position, opacity}`. A shape stroke's `cap` is `flat`, `round` or `square`:
+  stored, in `shape.add` and `shape.edit`, and in what they answer. The earlier `offset` and
+  `butt` are not read.
+
 ## 0.2.7
 
 - Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`):

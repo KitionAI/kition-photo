@@ -580,7 +580,7 @@ fn layer(doc: &kition_photo_engine::doc::Document, l: &Layer, psd: bool) -> Valu
             v["children"] = Value::Array(g.children.iter().rev().map(|c| layer(doc, c, psd)).collect());
         }
         LayerContent::Adjustment(a) => {
-            v["adjustment"] = stored_numbers(agent_cmds::adjustment_from_stored(&stored::to_value(a).unwrap_or(Value::Null)));
+            v["adjustment"] = stored_numbers(stored::to_value(a).unwrap_or(Value::Null));
         }
         LayerContent::Fill(f) => {
             v["fill"] = stored_numbers(agent_cmds::fill_from_stored(&stored::to_value(f).unwrap_or(Value::Null)));

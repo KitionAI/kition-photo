@@ -149,7 +149,16 @@ fn shape_edit_live_params_and_undo() {
     let r = s.execute("shape.edit", json!({"layer": id, "transform": [0.0, 1.0, -1.0, 0.0, 150.0, 0.0]})).unwrap();
     assert_eq!(r["kind"], "path");
     // Fill/stroke edits merge.
-    s.execute("shape.edit", json!({"layer": id, "stroke": {"width": 3}})).unwrap();
+    let r = s.execute("shape.edit", json!({"layer": id, "stroke": {"width": 3}})).unwrap();
+    // Each cap is written, read and stored by one word.
+    assert_eq!(r["stroke"]["cap"], "flat");
+    for cap in ["square", "flat"] {
+        let r = s.execute("shape.edit", json!({"layer": id, "stroke": {"cap": cap}})).unwrap();
+        assert_eq!(r["stroke"]["cap"], cap);
+        let stored = kition_photo_doc::stored::to_value(shape(&s, id).stroke.as_ref().unwrap()).unwrap();
+        assert_eq!(stored["cap"], cap);
+    }
+    assert!(s.execute("shape.edit", json!({"layer": id, "stroke": {"cap": "butt"}})).is_err());
     let r = s
         .execute(
             "shape.edit",

@@ -505,52 +505,6 @@ fn named_members(kind: &str) -> &'static [&'static str] {
     }
 }
 
-/// Renames the members of each object of a list.
-fn renamed_items(value: &Value, from: &str, to: &str) -> Value {
-    match value {
-        Value::Array(items) => Value::Array(
-            items
-                .iter()
-                .map(|item| match item {
-                    Value::Object(o) => {
-                        Value::Object(o.iter().map(|(k, v)| (if k == from { to.to_owned() } else { k.clone() }, v.clone())).collect())
-                    }
-                    other => other.clone(),
-                })
-                .collect(),
-        ),
-        other => other.clone(),
-    }
-}
-
-/// An adjustment as an agent reads and writes it (batch-3 section 2: read, write and store use
-/// the same member names): the stored form, whose every record of a channel, range or axis is a
-/// named member (`perChannel: {red, green, blue}`, `ranges: {reds, …}`, `matrix: {red: {red,
-/// green, blue, constant}, …}`), but a gradient map's stops are `{position, color}` as a fill's.
-/// [`adjustment_to_stored`] turns one into the other.
-pub fn adjustment_from_stored(value: &Value) -> Value {
-    let mut v = value.clone();
-    let Some(o) = v.as_object_mut() else { return v };
-    if value.get("kind").and_then(Value::as_str) == Some("gradientMap")
-        && let Some(stops) = o.get_mut("stops")
-    {
-        *stops = renamed_items(stops, "offset", "position");
-    }
-    v
-}
-
-/// [`adjustment_from_stored`]'s inverse.
-pub fn adjustment_to_stored(value: &Value) -> Value {
-    let mut v = value.clone();
-    let Some(o) = v.as_object_mut() else { return v };
-    if value.get("kind").and_then(Value::as_str) == Some("gradientMap")
-        && let Some(stops) = o.get_mut("stops")
-    {
-        *stops = renamed_items(stops, "position", "offset");
-    }
-    v
-}
-
 /// An adjustment in the stored form (`{kind, …members}`), the members left out taking the kind's
 /// neutral values; refused when a member is unknown, of the wrong kind, or out of its range.
 pub fn adjustment(cmd: &str, value: &Value, mode: ColorMode) -> Result<Adjustment> {
@@ -561,7 +515,7 @@ pub fn adjustment(cmd: &str, value: &Value, mode: ColorMode) -> Result<Adjustmen
         return Err(bad(cmd, format!("the {kind} adjustment's `{member}` is written with named members, as photo_inspect reads it, not as a list")));
     }
     let neutral = crate::adjust_params::default_for(kind, mode)?;
-    let mut merged = adjustment_from_stored(&stored::to_value(&neutral).map_err(|e| EngineError::Other(e.to_string()))?);
+    let mut merged = stored::to_value(&neutral).map_err(|e| EngineError::Other(e.to_string()))?;
     if let (Some(space), Some(Value::Object(channels))) = (value.get("space"), merged.get_mut("perChannel")) {
         // The channels' names follow the space written; a record left out stays neutral.
         let names = stored::channel_names(space.as_str().unwrap_or_default());
@@ -571,9 +525,9 @@ pub fn adjustment(cmd: &str, value: &Value, mode: ColorMode) -> Result<Adjustmen
     merge(&mut merged, value);
     let what = format!("the {kind} adjustment");
     check_ranges(cmd, &what, &merged, &adjustment_ranges(kind, &merged))?;
-    let parsed: Adjustment = stored::from_value(adjustment_to_stored(&merged))
-        .map_err(|e| bad(cmd, format!("{what} is {value}: {e}; write it as photo_inspect reads it")))?;
-    let back = adjustment_from_stored(&stored::to_value(&parsed).map_err(|e| EngineError::Other(e.to_string()))?);
+    let parsed: Adjustment =
+        stored::from_value(merged).map_err(|e| bad(cmd, format!("{what} is {value}: {e}; write it as photo_inspect reads it")))?;
+    let back = stored::to_value(&parsed).map_err(|e| EngineError::Other(e.to_string()))?;
     let mut extra = Vec::new();
     unknown(value, &back, "", &mut extra);
     if let Some(member) = extra.first() {
@@ -586,7 +540,7 @@ pub fn adjustment(cmd: &str, value: &Value, mode: ColorMode) -> Result<Adjustmen
 /// member naming the kind, as kition-vector writes a paint: `{color}`, `{gradient: {stops:
 /// [{position, color}], kind?, angle?, …}}`, and (read only) `{pattern: {…}}`. A gradient's `kind`
 /// is its geometry (`linear`, `radial`, and photo's `angle`, `reflected`, `diamond`); the stored
-/// form calls it `style` and a stop's position `offset`.
+/// form calls it `style`.
 pub fn fill_to_stored(value: &Value) -> Value {
     let Some(o) = value.as_object() else { return value.clone() };
     let mut out = Map::new();
@@ -596,17 +550,7 @@ pub fn fill_to_stored(value: &Value) -> Value {
     } else if let Some(Value::Object(gradient)) = o.get("gradient") {
         out.insert("kind".into(), json!("gradient"));
         for (key, member) in gradient {
-            let mut member = member.clone();
-            if key == "stops"
-                && let Value::Array(stops) = &mut member
-            {
-                for stop in stops.iter_mut().filter_map(Value::as_object_mut) {
-                    if let Some(position) = stop.remove("position") {
-                        stop.insert("offset".into(), position);
-                    }
-                }
-            }
-            out.insert(if key == "kind" { "style".into() } else { key.clone() }, member);
+            out.insert(if key == "kind" { "style".into() } else { key.clone() }, member.clone());
         }
     } else if let Some(Value::Object(pattern)) = o.get("pattern") {
         out.insert("kind".into(), json!("pattern"));
@@ -625,16 +569,7 @@ pub fn fill_from_stored(value: &Value) -> Value {
         Some("solid") => json!({ "color": Value::Object(members) }),
         Some("gradient") => {
             let mut gradient = Map::new();
-            for (key, mut member) in members {
-                if key == "stops"
-                    && let Value::Array(stops) = &mut member
-                {
-                    for stop in stops.iter_mut().filter_map(Value::as_object_mut) {
-                        if let Some(offset) = stop.remove("offset") {
-                            stop.insert("position".into(), offset);
-                        }
-                    }
-                }
+            for (key, member) in members {
                 gradient.insert(if key == "style" { "kind".into() } else { key }, member);
             }
             json!({ "gradient": Value::Object(gradient) })
@@ -1708,11 +1643,11 @@ mod tests {
             .unwrap();
         let id = parse(&made["id"]).unwrap();
         let LayerContent::Adjustment(adj) = &s.active().unwrap().doc.layer(id).unwrap().content else { panic!("not an adjustment") };
-        let read = adjustment_from_stored(&stored::to_value(adj).unwrap());
+        let read = stored::to_value(adj).unwrap();
         assert_eq!(read["master"]["gamma"], json!(1.2_f32));
         s.execute("layer.set", json!({"ids": [typed(id)], "adjustment": read.clone()})).unwrap();
         let LayerContent::Adjustment(again) = &s.active().unwrap().doc.layer(id).unwrap().content else { panic!("not an adjustment") };
-        assert_eq!(adjustment_from_stored(&stored::to_value(again).unwrap()), read);
+        assert_eq!(stored::to_value(again).unwrap(), read);
     }
 
     /// Every number written is read back at the same path (to f32 precision), every other leaf equal.
@@ -1742,7 +1677,7 @@ mod tests {
             let id = parse(&made["id"]).unwrap();
             let LayerContent::Adjustment(adj) = &s.active().unwrap().doc.layer(id).unwrap().content else { panic!("not an adjustment") };
             let stored_form = stored::to_value(adj).unwrap();
-            let read = adjustment_from_stored(&stored_form);
+            let read = stored_form.clone();
             // Each member written reads back under the same name with the same value.
             let mut found = Vec::new();
             unknown(&written, &read, "", &mut found);
