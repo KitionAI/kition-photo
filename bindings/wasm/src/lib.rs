@@ -748,6 +748,12 @@ impl KitDocument for PhotoDocument {
         Ok(if agent::serves_agents() { under.map(agent::typed_under) } else { under })
     }
 
+    /// What an agent's step depends on, asked of the person's editor (`ai/premise`): answered as the
+    /// headless `kition-photo` answers it, the comments' premises and the derived values too.
+    fn as_agent<T>(&self, read: impl FnOnce(&Self) -> T) -> T {
+        agent::for_agent(|| read(self))
+    }
+
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
         let at = self.covered_at(command, params, objects)?;
         Ok(if agent::serves_agents() { at.map(agent::typed_covered) } else { at })

@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-open-document-premise-ids
+feature: photo.agent.premises
+intent: >-
+  An image open in the person's editor answers what an agent's step depends on by the tool ids
+  (`layer:3`), as the headless kit answers it for the same image: every command an agent is offered,
+  what lies where it names a place, and the derived values. The page named the layers of derived
+  values by the editor's bare numbers, and held a comment's premises in the editor's form.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/open_document_premises.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: open_document_premises }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

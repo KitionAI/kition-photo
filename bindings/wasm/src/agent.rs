@@ -28,15 +28,30 @@ const MANIFEST: &str = include_str!("../../../kit.json");
 
 static AGENT_FACE: AtomicBool = AtomicBool::new(false);
 
+thread_local! {
+    /// On while the person's editor answers what an agent's step depends on ([`for_agent`]).
+    static CALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// This process serves agents (the headless kit `kition-photo`): `inspect` answers the agent's
 /// read ([`inspect`]).
 pub fn serve_agents() {
     AGENT_FACE.store(true, Ordering::Relaxed);
 }
 
-/// Whether this process serves agents ([`serve_agents`]).
+/// Whether this process serves agents ([`serve_agents`]), or this call does ([`for_agent`]).
 pub fn serves_agents() -> bool {
-    AGENT_FACE.load(Ordering::Relaxed)
+    AGENT_FACE.load(Ordering::Relaxed) || CALL.get()
+}
+
+/// Answers `read` as a process that serves agents does, whatever this one serves: the page's engine
+/// serves the person and, through the same image, the agent working in the open editor
+/// (`KitDocument::as_agent`).
+pub(crate) fn for_agent<T>(read: impl FnOnce() -> T) -> T {
+    let before = CALL.replace(true);
+    let answer = read();
+    CALL.set(before);
+    answer
 }
 
 /// `agent.editorOnly`: each closed command, `<command>#<parameter>` or family `<namespace>.*`, with

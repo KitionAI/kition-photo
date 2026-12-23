@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- What an agent's step with `basis` depends on is answered alike whether the image is open in an editor
+  or not. The editor's page named the layers of some answers by the editor's own numbers, and answered
+  for a comment in the editor's form.
 - A comment on a layer of a PSD is still on that layer in the next session. A PSD's note holds a
   text at a point, so the comment came back on the whole image, its replies as paragraphs of one
   comment, open again when it was resolved. Its layers, area, quoted words, label, replies and
