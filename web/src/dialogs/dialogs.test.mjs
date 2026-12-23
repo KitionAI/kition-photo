@@ -46,6 +46,22 @@ test('rows with nothing behind them are hidden and open no dialog', () => {
   assert.equal(notBuiltReason('filter.blur.gaussianBlur'), null)
 })
 
+test('rows whose values only a tool on the canvas could ask for are left out, with why', () => {
+  for (const command of ['edit.perspectiveWarp', 'layer.objectLayers.perspectiveWarp', 'edit.pinWarp', 'layer.objectLayers.pinWarp', 'edit.transform.splitWarpHorizontally', 'edit.transform.splitWarpVertically', 'edit.transform.splitWarpCrosswise', 'edit.transform.removeWarpSplit', 'shape.add']) {
+    assert.ok(notBuiltReason(command)?.trim(), command)
+    assert.equal(isHiddenCommand(command), true, command)
+  }
+})
+
+test('a warp asks for its style whatever its label, starting with one that bends', () => {
+  for (const id of ['edit.transform.warp', 'layer.objectLayers.warp']) {
+    assert.equal(dialogFor({ id, title: 'Warp', asks: true }), 'params', id)
+    assert.equal(previews(id), true, id)
+    assert.equal(fieldFor({ id }, 'style', { type: 'string', enum: ['custom', 'none', 'arc', 'flag'] }).initial, 'arc', id)
+  }
+  assert.equal(dialogFor({ id: 'layer.renameLayer', title: 'Rename Layer', asks: true }), 'params')
+})
+
 test('filters, adjustments and layer styles preview; sizing and naming rows do not', () => {
   for (const command of ['filter.blur.gaussianBlur', 'image.adjustments.levels', 'layer.newAdjustmentLayer.curves', 'layer.layerStyle.dropShadow', 'edit.fade']) assert.equal(previews(command), true, command)
   for (const command of ['image.imageSize', 'image.canvasSize', 'layer.new.layer', 'select.modify.feather', 'layer.layerStyle.globalLight']) assert.equal(previews(command), false, command)

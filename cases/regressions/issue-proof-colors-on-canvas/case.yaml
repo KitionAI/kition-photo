@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-proof-colors-on-canvas
+feature: photo.color.management
+intent: >-
+  View › Proof Colors, the rows of View › Proof Setup and Gamut Warning change what the canvas
+  shows, at every zoom and in a part drawn again, and turning Proof Colors off gives the picture
+  back. The file, and a render of it for an agent, stay as they were. The rows answered that they
+  were on and the canvas showed no difference.
+layer: gate
+source: { kind: issue, from: bindings/wasm/tests/proof_colors.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: proof_colors }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

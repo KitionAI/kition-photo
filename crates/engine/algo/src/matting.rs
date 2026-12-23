@@ -1,4 +1,4 @@
-//! Edge refinement ("Refine Selection" / Edge Refine) and colour decontamination.
+//! Edge refinement (Refine Selection) and colour decontamination.
 //!
 //! * Soft edges come from the **guided filter** (K. He, J. Sun and X. Tang, "Guided Image
 //!   Filtering", ECCV 2010 / PAMI 2013): filtering the binary selection with the image as guide

@@ -74,25 +74,29 @@ export function softMaxFor(min: number, max: number) {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 /**
- * Starting values for numbers whose engine default asks nothing useful:
- * New Guide has no default position, and New Guide Layout's zero columns make no guides; these
- * dialogs start with a value.
+ * Starting values for parameters whose engine default asks nothing useful:
+ * New Guide has no default position, New Guide Layout's zero columns make no guides, and a warp has
+ * no default style (its first, Custom, bends nothing); these dialogs start with a value.
  */
 // Written as [key, value] pairs: the engine's preferences scan (`prefs_usage.rs`) reads a key written
 // as an object member in any web source as a preference being read.
-const STARTING: Readonly<Record<string, Readonly<Record<string, number>>>> = Object.fromEntries(
+const STARTING: Readonly<Record<string, Readonly<Record<string, number | string>>>> = Object.fromEntries(
   ([
     ['view.newGuide', [['position', 0]]],
     ['view.newGuideLayout', [['columns', 8], ['gutter', 20]]],
+    ['edit.transform.warp', [['style', 'arc']]],
+    ['layer.objectLayers.warp', [['style', 'arc']]],
   ] as const).map(([command, values]) => [command, Object.fromEntries(values)]),
 )
 
 /** One key's field, or null when the dialog does not ask for it. */
 export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode): ParamField | null {
   if (SHARED_KEYS.has(key)) return null
+  const starting = STARTING[command.id]?.[key]
   if (node.enum?.length && node.enum.every((value) => typeof value === 'string')) {
     const options = node.enum as string[]
-    const initial = typeof node.default === 'string' && options.includes(node.default) ? node.default : options[0]
+    const wanted = starting ?? node.default
+    const initial = typeof wanted === 'string' && options.includes(wanted) ? wanted : options[0]
     return { key, kind: 'choice', options, initial }
   }
   if (node.type === 'boolean') return { key, kind: 'check', initial: node.default === true }
@@ -102,7 +106,7 @@ export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode):
       rangeFromParams(command.params, key) ??
       rangeFromDescription(node.description) ??
       (node.minimum !== undefined && node.maximum !== undefined && node.minimum < node.maximum ? { min: node.minimum, max: node.maximum } : null)
-    const fallback = STARTING[command.id]?.[key] ?? (typeof node.default === 'number' ? node.default : undefined)
+    const fallback = typeof starting === 'number' ? starting : typeof node.default === 'number' ? node.default : undefined
     if (range) {
       const initial = clamp(fallback ?? ('initial' in range && typeof range.initial === 'number' ? range.initial : Math.max(range.min, Math.min(0, range.max))), range.min, range.max)
       return { key, kind: 'slider', min: range.min, max: range.max, softMax: Math.max(initial, softMaxFor(range.min, range.max)), decimals: decimalsFor(integer, range.min, range.max), initial }

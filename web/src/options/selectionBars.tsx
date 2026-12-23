@@ -1,5 +1,6 @@
 import { TesseraIcons } from '@kition/sdk/editor'
 import { useKitEditor } from '@kition/sdk/editor'
+import { useDialogs } from '../dialogs/DialogHost'
 import { BrushTip } from './brushBars'
 import { Act, Check, Choice, FillSampling, Hint, Icon, Icons, Num, Sep, fill, useBar } from './fields'
 
@@ -26,10 +27,11 @@ function SelectionModes() {
   )
 }
 
-/** Select › Refine Selection is a later wave's workspace: drawn, as upstream, but not yet pressable. */
+/** Select › Refine Selection…: opens its dialog, as the menu row does. */
 function RefineSelection() {
-  const { phrase, t } = useKitEditor()
-  return <Act field="refineSelection" label={phrase('Refine Selection…')} title={t('options.later')} disabled onClick={() => undefined} />
+  const { phrase, enabled } = useKitEditor()
+  const { invoke } = useDialogs()
+  return <Act field="refineSelection" label={phrase('Refine Selection…')} disabled={!enabled('select.edgeRefine')} onClick={() => invoke('select.edgeRefine')} />
 }
 
 function SelectSubject() {

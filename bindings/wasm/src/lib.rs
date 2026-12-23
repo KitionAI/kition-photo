@@ -33,6 +33,7 @@ mod panels;
 pub mod params;
 pub mod place;
 mod point;
+mod proof;
 mod render;
 mod resource_rests;
 mod rests;
@@ -96,6 +97,8 @@ pub struct PhotoDocument {
     strokes: stroke::LiveState,
     /// The assets [`PhotoDocument::new_assets`] has listed (the editor keeps them in the host's store).
     listed_assets: std::cell::RefCell<std::collections::HashSet<String>>,
+    /// How the canvas's pixels reach the screen under Proof Colors and Gamut Warning ([`proof`]).
+    display_table: proof::DisplayTable,
 }
 
 impl PhotoDocument {
@@ -115,6 +118,7 @@ impl PhotoDocument {
             pick_snapshots: Default::default(),
             strokes: Default::default(),
             listed_assets: Default::default(),
+            display_table: Default::default(),
         }
     }
 
@@ -617,7 +621,8 @@ impl KitDocument for PhotoDocument {
     }
 
     /// Draws what the canvas shows: with a live stroke so far, without a layer a drag leaves out
-    /// ([`stroke`]); the document itself otherwise.
+    /// ([`stroke`]); the document itself otherwise. View › Proof Colors, Gamut Warning and 32-bit
+    /// Preview Options show in it ([`proof`]).
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         let shown = self.shown()?;
         let doc: &kition_photo_engine::doc::Document = &shown;
@@ -629,11 +634,12 @@ impl KitDocument for PhotoDocument {
         let span_y = ((f64::from(height) / scale).ceil() as i32).max(1);
         let area = Rect::new(x0, y0, x0.saturating_add(span_x), y0.saturating_add(span_y));
         if scale <= 1.0 {
-            return Ok(kition_photo_compose::render_reduced_rect(doc, area, width, height).to_rgba8().pixels);
+            return self.on_canvas(doc, &kition_photo_compose::render_reduced_rect(doc, area, width, height));
         }
         // Enlarge exact pixels: render the small area once, then repeat each pixel.
-        let source = kition_photo_compose::render(doc, area).to_rgba8();
-        let (sw, sh) = (source.width as usize, source.height as usize);
+        let source = kition_photo_compose::render(doc, area);
+        let (sw, sh) = (source.rect.width() as usize, source.rect.height() as usize);
+        let source = self.on_canvas(doc, &source)?;
         let mut out = vec![0u8; width as usize * height as usize * 4];
         let fx = x - f64::from(x0);
         let fy = y - f64::from(y0);
@@ -649,7 +655,7 @@ impl KitDocument for PhotoDocument {
                 }
                 let from = (sy * sw + sx) * 4;
                 let to = (row * width as usize + col) * 4;
-                if let (Some(dst), Some(src)) = (out.get_mut(to..to + 4), source.pixels.get(from..from + 4)) {
+                if let (Some(dst), Some(src)) = (out.get_mut(to..to + 4), source.get(from..from + 4)) {
                     dst.copy_from_slice(src);
                 }
             }
@@ -662,7 +668,7 @@ impl KitDocument for PhotoDocument {
         let doc: &kition_photo_engine::doc::Document = &shown;
         let (width, height) = (width.clamp(1, MAX_RENDER_SIDE), height.clamp(1, MAX_RENDER_SIDE));
         let area = Rect::new(x0, y0, x1.max(x0.saturating_add(1)), y1.max(y0.saturating_add(1)));
-        Ok(kition_photo_compose::render_reduced_rect(doc, area, width, height).to_rgba8().pixels)
+        self.on_canvas(doc, &kition_photo_compose::render_reduced_rect(doc, area, width, height))
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {

@@ -23,6 +23,12 @@ function documentFields(command: string, info: PhotoInfo, words: { t: (key: stri
   return [{ field: { key: 'channel', kind: 'choice', options, initial: options[0] }, labels }]
 }
 
+/** What `command`'s dialog opens with: the values last OK'd; for Rename Layer the layer's name, never another layer's. */
+function openingValues(command: string, info: PhotoInfo): Readonly<Record<string, unknown>> | undefined {
+  if (command === 'layer.renameLayer') return { name: info.layers.find((layer) => layer.id === info.activeLayer)?.name ?? '' }
+  return remembered.get(command)
+}
+
 /**
  * The generic parameter dialog: a control per parameter a person sets,
  * labelled in the editor's language, with a live preview for filters and adjustments. It opens
@@ -34,7 +40,7 @@ export function ParamsDialog({ command, info, values: given, onClose }: { comman
   const fields = useMemo(() => [...extra.map((item) => item.field), ...paramFields(command)], [command, extra])
   const optionLabels = useMemo(() => Object.assign({}, ...extra.map((item) => item.labels)) as Record<string, string>, [extra])
   const defaults = useMemo(() => initialValues(fields), [fields])
-  const [values, setValues] = useState<ParamValues>(() => initialValues(fields, { ...remembered.get(command.id), ...given }))
+  const [values, setValues] = useState<ParamValues>(() => initialValues(fields, { ...openingValues(command.id, info), ...given }))
   const set = (key: string, value: ParamValues[string]) => setValues((current) => ({ ...current, [key]: value }))
   const params = paramsOf(fields, values)
   const label = (key: string) => paramLabel(words, key, command.id)
@@ -45,6 +51,7 @@ export function ParamsDialog({ command, info, values: given, onClose }: { comman
       title={dialogTitle(words, command.title)}
       params={params}
       previewing={previews(command.id)}
+      okDisabled={command.id === 'layer.renameLayer' && !params.name}
       onReset={() => setValues(defaults)}
       onClose={(committed) => {
         if (committed) remembered.set(command.id, values)

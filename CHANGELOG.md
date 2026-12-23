@@ -8,6 +8,16 @@
   whether it is resolved now come back from the comments part beside the file, which names a layer
   by its number (`layers` in the anchors `comment.list` answers the editor). A note changed in
   another program is read as the file has it.
+- View › Proof Colors, the rows of View › Proof Setup, Gamut Warning and 32-bit Preview Options
+  change what the canvas shows. They were switched on, and the picture stayed as it was. The file,
+  an export and an agent's preview stay as they were.
+- Edit › Transform › Warp and Layer › Object Layers › Warp open a dialog with the style, its bend
+  and distortions, previewed on the canvas; Rename Layer asks for the name. They failed for want of
+  a value. Select › Refine Selection… and its button in the selection tools' bar open the dialog of
+  `select.edgeRefine`, whose name is now Refine Selection.
+- Perspective Warp, Pin Warp, the rows that split a warp's grid and New Shape Layer are no longer in
+  the menus: they need places set on the canvas, and failed or changed nothing. The commands stay,
+  and the shape tools draw a shape.
 - `kit.json` claims conformance level `agent-ready`: `file.render` answers `scale` as one number
   (`0.5`; was `[0.5, 0.5]`), the form a preview's answer has. `mapping` still gives each axis.
 - A gradient's colour stops are stored as `{position, color}`, a gradient map's too, and its

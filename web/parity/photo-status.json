@@ -303,8 +303,9 @@
     "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
   },
   "menu:Edit/Transform/edit.transform.removeWarpSplit": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 3,
+    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
   },
   "menu:Edit/Transform/edit.transform.rotate": {
     "status": "todo",
@@ -334,20 +335,24 @@
     "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
   },
   "menu:Edit/Transform/edit.transform.splitWarpCrosswise": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 3,
+    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
   },
   "menu:Edit/Transform/edit.transform.splitWarpHorizontally": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 3,
+    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
   },
   "menu:Edit/Transform/edit.transform.splitWarpVertically": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 3,
+    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
   },
   "menu:Edit/Transform/edit.transform.warp": {
-    "status": "todo",
-    "wave": 3
+    "status": "done",
+    "wave": 3,
+    "note": "Opens the generic dialog: a style, its bend and distortions, previewed on the canvas; no warp grid to drag yet."
   },
   "menu:Edit/edit.assignProfile": {
     "status": "todo",
@@ -440,11 +445,13 @@
   },
   "menu:Edit/edit.perspectiveWarp": {
     "status": "todo",
-    "wave": 3
+    "wave": 3,
+    "reason": "Its values are planes drawn on the canvas; the row is left out until a canvas tool asks for them (menus/hidden.ts)."
   },
   "menu:Edit/edit.pinWarp": {
     "status": "todo",
-    "wave": 3
+    "wave": 3,
+    "reason": "Its values are pins set on the canvas; the row is left out until a canvas tool asks for them (menus/hidden.ts)."
   },
   "menu:Edit/edit.redo": {
     "status": "done",
@@ -1624,8 +1631,9 @@
     "wave": 1
   },
   "menu:Layer/New/shape.create": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 3,
+    "reason": "Needs the box the shape goes in, which the shape tools draw; the row is left out until it can ask for one (menus/hidden.ts)."
   },
   "menu:Layer/New/type.create": {
     "status": "done",
@@ -1768,12 +1776,14 @@
     "wave": 1
   },
   "menu:Layer/Object Layers/layer.objectLayers.perspectiveWarp": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 3,
+    "reason": "Its values are planes drawn on the canvas; the row is left out until a canvas tool asks for them (menus/hidden.ts)."
   },
   "menu:Layer/Object Layers/layer.objectLayers.pinWarp": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 3,
+    "reason": "Its values are pins set on the canvas; the row is left out until a canvas tool asks for them (menus/hidden.ts)."
   },
   "menu:Layer/Object Layers/layer.objectLayers.rasterize": {
     "status": "done",
@@ -2046,8 +2056,9 @@
     "wave": 2
   },
   "menu:Select/select.refineSelection": {
-    "status": "todo",
-    "wave": 2
+    "status": "done",
+    "wave": 2,
+    "note": "Opens the generic dialog of select.edgeRefine, not a workspace with its own views and brushes."
   },
   "menu:Select/select.similar": {
     "status": "done",
@@ -3225,9 +3236,9 @@
     "wave": 1
   },
   "options:EllipseMarquee/Refine Selection…": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Select › Refine Selection is a later wave; the bar draws it disabled."
+    "note": "Opens Select › Refine Selection…'s dialog."
   },
   "options:EllipseMarquee/Style": {
     "status": "done",
@@ -3425,9 +3436,9 @@
     "wave": 1
   },
   "options:Lasso/Refine Selection…": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Select › Refine Selection is a later wave; the bar draws it disabled."
+    "note": "Opens Select › Refine Selection…'s dialog."
   },
   "options:Lasso/Subtract from selection  ({key})": {
     "status": "done",
@@ -3498,9 +3509,9 @@
     "wave": 1
   },
   "options:MagicWand/Refine Selection…": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Select › Refine Selection is a later wave; the bar draws it disabled."
+    "note": "Opens Select › Refine Selection…'s dialog."
   },
   "options:MagicWand/Subtract from selection  ({key})": {
     "status": "done",
@@ -3539,9 +3550,9 @@
     "wave": 1
   },
   "options:MagneticLasso/Refine Selection…": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Select › Refine Selection is a later wave; the bar draws it disabled."
+    "note": "Opens Select › Refine Selection…'s dialog."
   },
   "options:MagneticLasso/Subtract from selection  ({key})": {
     "status": "done",
@@ -3747,9 +3758,9 @@
     "wave": 1
   },
   "options:PolygonLasso/Refine Selection…": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Select › Refine Selection is a later wave; the bar draws it disabled."
+    "note": "Opens Select › Refine Selection…'s dialog."
   },
   "options:PolygonLasso/Subtract from selection  ({key})": {
     "status": "done",
@@ -3802,9 +3813,9 @@
     "wave": 1
   },
   "options:RectMarquee/Refine Selection…": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Select › Refine Selection is a later wave; the bar draws it disabled."
+    "note": "Opens Select › Refine Selection…'s dialog."
   },
   "options:RectMarquee/Style": {
     "status": "done",

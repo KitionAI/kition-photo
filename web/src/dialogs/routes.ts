@@ -9,7 +9,7 @@ import { isHiddenCommand } from '../menus/hidden.ts'
 /** The purpose-built dialogs, and `params`, the generic one drawn from a command's parameters. */
 export type DialogKind = 'levels' | 'curves' | 'hueSaturation' | 'brightnessContrast' | 'colorBalance' | 'imageSize' | 'canvasSize' | 'fill' | 'stroke' | 'preferences' | 'layerStyle' | 'place' | 'frame' | 'params'
 
-/** Commands with a dialog of their own; the adjustments' rows that make an adjustment layer share the adjustment's. */
+/** Commands with a dialog whatever their label; the adjustments' rows that make an adjustment layer share the adjustment's. */
 export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
   'image.adjustments.levels': 'levels',
   'layer.newAdjustmentLayer.levels': 'levels',
@@ -25,6 +25,10 @@ export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
   'image.canvasSize': 'canvasSize',
   'edit.fill': 'fill',
   'edit.stroke': 'stroke',
+  // Rows upstream labels without "…" that the engine refuses without a value: the generic dialog asks for it.
+  'edit.transform.warp': 'params',
+  'layer.objectLayers.warp': 'params',
+  'layer.renameLayer': 'params',
   // Preferences › General: the editor's own settings.
   'edit.preferences.general': 'preferences',
   // Layer › Layer Style's rows and the fx menu: the Layer Style dialog, on that effect.
@@ -68,11 +72,11 @@ export function withoutEllipsis(label: string) {
 
 /**
  * Whether a dialog previews its command on the canvas while it is open: filters, adjustments
- * (destructive or as a new adjustment layer), layer styles, Fade, matting and the colour profile
- * rows, as upstream's schema dialogs do. Sizing, naming and selection rows do not.
+ * (destructive or as a new adjustment layer), layer styles, Fade, matting, warps and the colour
+ * profile rows, as upstream's schema dialogs do. Sizing, naming and selection rows do not.
  */
 export function previews(id: string) {
   if (id.startsWith('filter.') || id.startsWith('image.adjustments.') || id.startsWith('layer.newAdjustmentLayer.') || id.startsWith('layer.newFillLayer.')) return true
   if (id.startsWith('layer.layerStyle.') && id !== 'layer.layerStyle.globalLight') return true
-  return ['edit.fade', 'layer.matting.defringe', 'layer.matting.colorDecontaminate', 'edit.assignProfile', 'edit.convertToProfile', 'text.warpText'].includes(id)
+  return ['edit.fade', 'layer.matting.defringe', 'layer.matting.colorDecontaminate', 'edit.assignProfile', 'edit.convertToProfile', 'text.warpText', 'edit.transform.warp', 'layer.objectLayers.warp'].includes(id)
 }

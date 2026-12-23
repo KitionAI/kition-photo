@@ -1,5 +1,5 @@
 //! Smart selection commands: Quick Selection, Object Selection, Select Subject, Refine Selection
-//! (Edge Refine) and Focus Area. The algorithms live in `kition_photo_algo::segment` and
+//! (Refine Selection) and Focus Area. The algorithms live in `kition_photo_algo::segment` and
 //! `kition_photo_algo::matting`; these commands pick the pixels to analyse (active layer or
 //! composite), run them, and store the result as the selection (or a mask / new layer).
 
@@ -257,8 +257,8 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         spec!(
             "select.edgeRefine",
-            "Edge Refine",
-            [],
+            "Refine Selection…",
+            ["Select"],
             r##"{"radius":px=0,"smartRadius":bool=false,"smooth":0..100=0,"feather":px=0,"contrast":0..100=0,"shiftEdge":-100..100=0,"decontaminate":bool=false,"amount":0..1=1,"output":"selection|layerMask|newLayer|newLayerWithMask"="selection","sampleAllLayers":bool=false}"##,
             has_selection,
             edge_refine

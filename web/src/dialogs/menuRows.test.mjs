@@ -102,3 +102,65 @@ test("every generic dialog's starting values run in the engine (the rows that fa
   assert.deepEqual(refused, [], 'dialogs whose starting values the engine refuses')
   assert.ok(ran > 100, `ran ${ran}`)
 })
+
+/** The rows upstream labels without "…" that ask before they run, and Refine Selection…. */
+const ASKING = ['edit.transform.warp', 'layer.objectLayers.warp', 'layer.renameLayer', 'select.edgeRefine']
+
+test('Warp, Rename Layer and Refine Selection ask, and what they start with runs', { skip }, () => {
+  const zh = CATALOGS['zh-CN']
+  for (const id of ASKING) {
+    const command = engine.get(id)
+    const row = PHOTO_MENUS.find((item) => item.command === id)
+    assert.ok(row && !isHiddenInMenus(row), `${id} is a menu row`)
+    const fields = paramFields(command)
+    assert.equal(dialogFor({ id, title: command.title, asks: fields.length > 0 }), 'params', id)
+    for (const field of fields) {
+      assert.ok(zh[`param.${field.key}`] || upstreamChinese.has(humanize(field.key)), `${id}: ${field.key} in Chinese`)
+      if (field.kind === 'choice') for (const option of field.options) assert.ok(zh[`option.${option}`] || upstreamChinese.has(blendLabel(option) ?? humanize(option)), `${id}: ${field.key}=${option} in Chinese`)
+    }
+    const doc = sdk.PhotoDocument.create('Untitled', 64, 64)
+    for (const [setup, params] of [
+      ['layer.new.layer', {}],
+      ['select.rect', { x: 16, y: 16, width: 32, height: 32 }],
+      ['edit.fill', { contents: 'foreground' }],
+      ...(id === 'layer.objectLayers.warp' ? [['layer.objectLayers.convertToObjectLayer', {}]] : []),
+    ])
+      doc.execute(setup, JSON.stringify(params))
+    const drawn = () => Buffer.from(doc.render(0, 0, 1, 64, 64)).toString('base64')
+    const before = drawn()
+    // Rename Layer opens with the layer's own name; the person types another.
+    const params = { ...paramsOf(fields, initialValues(fields)), ...(id === 'layer.renameLayer' ? { name: 'Sky' } : {}) }
+    doc.execute(id, JSON.stringify(params))
+    if (id.endsWith('.warp')) assert.notEqual(drawn(), before, `${id} bends the layer`)
+    doc.free()
+  }
+})
+
+test('no row the menus draw is refused for want of a value it never asks for', { skip }, () => {
+  /** Rows the editor answers itself instead of running them bare: Find Layers opens the Layers panel's search. */
+  const ANSWERED = new Set(['select.findLayers'])
+  const kinds = [
+    [['layer.new.layer', {}], ['edit.selectAll', {}], ['edit.fill', { contents: 'foreground' }]],
+    [['layer.new.layer', {}], ['edit.selectAll', {}], ['edit.fill', { contents: 'foreground' }], ['layer.objectLayers.convertToObjectLayer', {}]],
+    [['text.add', { x: 5, y: 30, text: 'Hi', fontSize: 20 }]],
+    [['shape.add', { kind: 'rectangle', frame: { x: 5, y: 5, width: 20, height: 20 } }]],
+  ]
+  const shown = [...new Set(PHOTO_MENUS.filter((row) => !isHiddenInMenus(row) && engine.has(row.command)).map((row) => row.command))]
+  const bare = shown.map((id) => engine.get(id)).filter((command) => !ANSWERED.has(command.id) && dialogFor({ id: command.id, title: command.title, asks: paramFields(command).length > 0 }) === null)
+  assert.ok(bare.length > 100, `${bare.length} rows run at once`)
+  const refused = new Set()
+  for (const setup of kinds)
+    for (const command of bare) {
+      const doc = sdk.PhotoDocument.create('Untitled', 64, 64)
+      for (const [id, params] of setup) doc.execute(id, JSON.stringify(params))
+      if (!JSON.parse(doc.disabledCommands()).includes(command.id)) {
+        try {
+          doc.execute(command.id, '{}')
+        } catch (error) {
+          if (String(error).includes('invalid_params')) refused.add(`${command.id}: ${String(error).slice(0, 120)}`)
+        }
+      }
+      doc.free()
+    }
+  assert.deepEqual([...refused], [], 'rows that fail unless something asks for a value')
+})

@@ -2,6 +2,7 @@
   "edit.clear": "edit.delete",
   "select.all": "edit.selectAll",
   "select.deselect": "edit.deselectAll",
+  "select.refineSelection": "select.edgeRefine",
   "layer.arrange.bringForward": "arrange.bringForward",
   "layer.arrange.sendBackward": "arrange.sendBackward",
   "layer.arrange.bringToFront": "arrange.bringToFront",

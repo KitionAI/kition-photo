@@ -368,9 +368,10 @@ features:
     priority: P1
     status: partial
     commands: [edit.assignProfile, edit.convertToProfile, edit.colorSettings, color.profileMismatch, edit.profileInfo, view.proofSetup, view.proofColors, view.gamutWarning, image.mode.rgb, image.mode.grayscale, image.mode.cmyk, image.mode.lab, image.mode.bits8, image.mode.bits16, image.mode.bits32, image.mode.indexedColor, image.mode.colorTable, image.mode.bitmap, image.mode.duotone, image.mode.multichannel, view.proofSetup.workingCyanPlate, view.proofSetup.workingMagentaPlate, view.proofSetup.workingYellowPlate, view.proofSetup.workingBlackPlate, view.proofSetup.workingCmyPlate, view.proofSetup.legacyMacintoshRgb, view.proofSetup.colorBlindnessProtanopia, view.proofSetup.colorBlindnessDeuteranopia, view.thirtyTwoBitPreviewOptions]
-    paths: [crates/engine/engine/src/color_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/proof_sim.rs, crates/engine/engine/src/image_cmds.rs]
+    paths: [crates/engine/engine/src/color_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/proof_sim.rs, crates/engine/engine/src/image_cmds.rs, bindings/wasm/src/proof.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-proof-colors-on-canvas]
     since: "2026-11-17"
   - id: photo.edit.define
     title: "Define brush presets, custom shapes and patterns"
@@ -794,7 +795,7 @@ features:
     paths: [web/src/dialogs/**, web/src/menus/hidden.ts, web/src/menus/photoMenus.tsx, web/src/menus/PhotoMenuRibbon.tsx, web/src/HomeTab.tsx, web/src/panels/AdjustmentSettings.tsx, web/tests/dialogs.mjs]
     target: "Photoshop"
     gap: "The generic dialog draws a control per parameter; the reference's per-filter layouts (thumbnail preview pane, Blur Gallery pins, colour pickers) and the remaining dialogs (Layer Style, Color Range, Select and Mask, Export) come in later stages."
-    cases: [photo.editor.dialogs/menu-rows, photo.editor.dialogs/preview-dialog]
+    cases: [photo.editor.dialogs/menu-rows, photo.editor.dialogs/preview-dialog, regressions/issue-menu-rows-need-values]
     since: "2026-11-24"
   - id: photo.editor.canvas-handles
     title: "Handles and held keys on the canvas: the Move tool drags the layer's own pixels (Shift keeps an axis, Alt copies, arrows nudge in one step, a selection's pixels float, a locked layer says so and leaves nothing drawn, the selected layer is marked); Free Transform (Cmd+T, Edit › Free Transform right above Edit › Transform and listed with Cmd+T in Help › Keyboard Shortcuts, Show Transform Controls' handles) has eight handles, a rotation zone and a reference point, previews live, has X/Y/W/H/angle in the bar, commits on Enter and cancels on Escape; Edit › Transform › Scale (no turning), Rotate (every handle turns), Skew (an edge slides along itself) and Distort (a corner moves alone; greyed on type and shapes, which need rasterizing) open the same box in that mode; Crop starts with a frame round the canvas that its handles size, a drag inside moves and a drag outside turns, committed by Enter or a double click; a selection tool moves and nudges the selection's outline, the marquee draws from its centre and shows its size, the Polygonal Lasso takes points back, Quick Selection grows during the drag; Space, Cmd+Space and Cmd lend the Hand, Zoom and Move tools, also mid-drag; a wheel notch zooms 1.2 times, with Alt too; the editor has the keyboard on open"

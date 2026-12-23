@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-menu-rows-need-values
+feature: photo.editor.dialogs
+intent: >-
+  A menu row the engine refuses without a value asks for it, or is left out of the menus. Warp (Edit
+  › Transform and Layer › Object Layers) opens a dialog that starts with a style that bends, Select
+  › Refine Selection… and Rename Layer open theirs, and what they start with runs. Perspective Warp,
+  Pin Warp, the rows that split a warp's grid and New Shape Layer need places on the canvas no
+  dialog can ask for, and are not listed. No row the menus draw is refused for a missing value.
+layer: gate
+source: { kind: issue, from: "web/src/dialogs/menuRows.test.mjs, web/src/dialogs/dialogs.test.mjs", license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, src/dialogs/dialogs.test.mjs, src/dialogs/menuRows.test.mjs] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

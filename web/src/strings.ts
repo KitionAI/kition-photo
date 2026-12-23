@@ -126,6 +126,10 @@ const PARAM_WORDS: ReadonlyArray<readonly [string, string, string]> = [
   ['copyrightUrl', 'Copyright URL', '版权信息 URL'],
   ['title', 'Title', '标题'],
   ['dontEnlarge', "Don't Enlarge", '不放大'],
+  // Select › Refine Selection….
+  ['smartRadius', 'Smart Radius', '智能半径'],
+  ['shiftEdge', 'Shift Edge', '移动边缘'],
+  ['decontaminate', 'Decontaminate Colors', '净化颜色'],
   ['bend', 'Bend', '弯曲'],
   ['horizontalDistortion', 'Horizontal Distortion', '水平扭曲'],
   ['verticalDistortion', 'Vertical Distortion', '垂直扭曲'],
@@ -220,6 +224,9 @@ const PARAM_WORDS: ReadonlyArray<readonly [string, string, string]> = [
 ]
 
 const OPTION_WORDS: ReadonlyArray<readonly [string, string, string]> = [
+  // Where Select › Refine Selection… puts what it refined.
+  ['newLayer', 'New Layer', '新建图层'],
+  ['newLayerWithMask', 'New Layer with Layer Mask', '新建带有图层蒙版的图层'],
   ['horizontal', 'Horizontal', '水平'],
   ['vertical', 'Vertical', '垂直'],
   ['warming85', 'Warming Filter (85)', '加温滤镜 (85)'],
@@ -734,7 +741,6 @@ const enUS: Catalog = {
   "options.average": "{n} by {n} Average",
   "options.allNoAdjustments": "All Layers No Adjustments",
   "options.currentAndBelowNoAdjustments": "Current & Below No Adjustments",
-  "options.later": "Comes in a later version",
   "options.colorAdapt": "Color adaptation",
   "options.spongeMode": "Sponge mode",
   "options.camMode": "Smart Move mode",
@@ -866,7 +872,6 @@ const zhCN: Catalog = {
   "options.average": "{n} × {n} 平均",
   "options.allNoAdjustments": "所有图层（无调整）",
   "options.currentAndBelowNoAdjustments": "当前和下方图层（无调整）",
-  "options.later": "将在后续版本中提供",
   "options.colorAdapt": "颜色适应",
   "options.spongeMode": "海绵模式",
   "options.camMode": "智能移动模式",

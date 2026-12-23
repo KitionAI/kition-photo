@@ -483,6 +483,11 @@ impl TransparencyAndGamut {
             CheckerColors::Custom => [bytes(&self.custom_light), bytes(&self.custom_dark)],
         }
     }
+    /// What Gamut Warning paints over a colour outside the proof's gamut: sRGB bytes, and how much
+    /// of the colour it covers (0..1).
+    pub fn warning(&self) -> ([u8; 3], f32) {
+        (bytes(&self.gamut_warning_color), self.gamut_warning_opacity.min(100) as f32 / 100.0)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

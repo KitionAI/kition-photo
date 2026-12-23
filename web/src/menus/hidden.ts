@@ -84,9 +84,12 @@ const NO_ARTBOARDS = 'There are no artboards in Kition Photo yet.'
 const NOT_DRAWN = 'The canvas does not draw these yet (guides, grid, pixel grid, smart guides, selection edges, target path and layer edges are drawn).'
 const VARIABLES = 'Variables need a data-set editor, not built yet; without one the engine refuses the row.'
 const MEASUREMENT = 'Measurement needs the Measurement Log panel, cut for the launch.'
+const PLANES = 'Needs its planes drawn on the canvas, not built yet; without them the engine refuses the row.'
+const PINS = 'Needs its pins set on the canvas, not built yet; without them the row changes nothing.'
+const WARP_GRID = "Splits a warp's grid, which the canvas does not draw yet, so there is nothing to see or drag."
 
 /**
- * "…" rows a browser could run but the editor does not show yet, with why: a dialog-less run
+ * Rows a browser could run but the editor does not show yet, with why: a dialog-less run
  * would apply defaults or fail with the engine's English error, and nothing useful can be asked
  * for them yet. Unlike `HIDDEN`, these rows stay `todo` in the parity
  * status: they come back when their dialog or panel is built.
@@ -106,6 +109,16 @@ const NOT_BUILT: Readonly<Record<string, string>> = {
   'image.variables.define': VARIABLES,
   'image.variables.dataSets': VARIABLES,
   'image.applyDataSet': VARIABLES,
+  // Rows whose values are places in the picture: only tools on the canvas could ask for them.
+  'edit.perspectiveWarp': PLANES,
+  'layer.objectLayers.perspectiveWarp': PLANES,
+  'edit.pinWarp': PINS,
+  'layer.objectLayers.pinWarp': PINS,
+  'edit.transform.splitWarpHorizontally': WARP_GRID,
+  'edit.transform.splitWarpVertically': WARP_GRID,
+  'edit.transform.splitWarpCrosswise': WARP_GRID,
+  'edit.transform.removeWarpSplit': WARP_GRID,
+  'shape.add': 'Needs the box the shape goes in: the shape tools draw it on the canvas.',
   'image.analysis.setMeasurementScale': MEASUREMENT,
   'image.analysis.selectDataPoints': MEASUREMENT,
   'image.analysis.placeScaleMarker': MEASUREMENT,
