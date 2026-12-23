@@ -855,8 +855,6 @@ pub const HIDDEN_UNTIL_IMPLEMENTED: &[&str] = &[
     "cursors.showCrosshairInBrushTip",
     "cursors.showOnlyCrosshairWhilePainting",
     "cursors.other",
-    "transparencyAndGamut.gamutWarningColor",
-    "transparencyAndGamut.gamutWarningOpacity",
     "unitsAndRulers.screenResolution",
     "guidesGridAndSlices.guideColor",
     "guidesGridAndSlices.guideStyle",
