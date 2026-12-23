@@ -262,6 +262,33 @@ fn rectangular_backdrop_must_be_visible_and_behind_type() {
     }
 }
 
+/// What colours the lettering is part of it: an overlay effect or a layer clipped to the type is measured
+/// against what lies behind, not against itself, and recolouring the type under it is no repair.
+#[test]
+fn lettering_painted_by_an_overlay_or_a_clipped_layer_is_measured_as_it_shows() {
+    for (own, shown, flagged) in [("#ffffff", "#000000", false), ("#000000", "#ffffff", true)] {
+        for paint in ["color", "gradient", "clipped"] {
+            let mut s = image();
+            let id = add(&mut s, 38, 50, own);
+            match paint {
+                "color" => s.execute("layer.layerStyle.colorOverlay", json!({"layer": id.0, "color": {"rgb": shown}})).map(|_| ()).unwrap(),
+                "gradient" => s
+                    .execute("layer.layerStyle.gradientOverlay", json!({"layer": id.0, "from": {"rgb": shown}, "to": {"rgb": shown}}))
+                    .map(|_| ())
+                    .unwrap(),
+                _ => {
+                    let fill = s.execute("layer.newFillLayer.solidColor", json!({"color": {"rgb": shown}})).unwrap()["layer"].clone();
+                    s.execute("layer.setProps", json!({"layer": fill, "clipped": true})).unwrap();
+                }
+            }
+            let ds = report(&reopen(&s));
+            let found = ds.iter().find(|d| d.code == "photo.text-low-contrast");
+            assert_eq!(found.is_some(), flagged, "{own} type shown {shown} by {paint}: {ds:?}");
+            assert!(found.is_none_or(|d| d.fix.is_none()), "{paint}: {ds:?}");
+        }
+    }
+}
+
 /// A card or a button behind type is a panel with an edge of its own (rounded corners, a stroke, a
 /// shadow), not a scrim whose edge was meant to disappear; an effect that is switched off draws
 /// no edge.

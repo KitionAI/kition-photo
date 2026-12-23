@@ -1,8 +1,9 @@
-//! Compare the rendered glyphs with a second composite at the same pixels with their ink removed.
+//! Compare the rendered glyphs with a second composite at the same pixels with the lettering removed.
 //! Keeping the rest of the stack preserves the grade, scrim, clipping, group opacity and masks.
 use super::{Diagnostic, Document, Layer, Rect, Severity, json, on, reflow};
 use kition_photo_color::convert::srgb_to_linear;
 use kition_photo_compose::adjust::Transfer;
+use kition_photo_doc::{Effect, StrokePosition};
 use kition_photo_raster::Surface;
 
 const TARGET: f32 = 4.5;
@@ -33,6 +34,45 @@ fn windows(r: Rect) -> Vec<Rect> {
     };
     let xs = axis(r.x0, r.x1, 80);
     axis(r.y0, r.y1, 64).into_iter().flat_map(|(y0, y1)| xs.iter().map(move |&(x0, x1)| Rect::new(x0, y0, x1, y1))).collect()
+}
+
+/// The effects drawn over the lettering itself; a shadow, an outer glow and an outside stroke lie around it.
+fn over_type(effect: &Effect) -> bool {
+    match effect {
+        Effect::DropShadow(_) | Effect::OuterGlow(_) => false,
+        Effect::Stroke(stroke) => stroke.position != StrokePosition::Outside,
+        _ => true,
+    }
+}
+
+/// The document without the lettering of `layer`, and whether something other than its own colour paints
+/// that lettering. Fill opacity hides only that colour: the effects over the type and the layers clipped
+/// to it would stay, and lettering coloured by a gradient overlay would be compared with itself.
+fn without_type(doc: &Document, layer: &Layer) -> Option<(Document, bool)> {
+    let path = doc.path_of(layer.id)?;
+    let mut backdrop = doc.clone();
+    let bare = backdrop.layer_at_mut(&path)?;
+    bare.fill_opacity = 0.0;
+    let mut painted = false;
+    bare.effects.items.retain(|effect| {
+        painted |= matches!(effect, Effect::ColorOverlay { common, .. } | Effect::GradientOverlay { common, .. } | Effect::PatternOverlay { common, .. } if !common.hidden);
+        !over_type(effect)
+    });
+    painted &= layer.effects.enabled;
+    if !layer.clipped {
+        let mut above = path;
+        loop {
+            *above.last_mut()? += 1;
+            match backdrop.layer_at_mut(&above) {
+                Some(next) if next.clipped => {
+                    painted |= next.visible;
+                    next.visible = false;
+                }
+                _ => break,
+            }
+        }
+    }
+    Some((backdrop, painted))
 }
 
 struct Contrast {
@@ -83,8 +123,7 @@ pub(super) fn check(doc: &Document, layer: &Layer, ink: &Surface, visible: Rect,
     if visible.is_empty() {
         return None;
     }
-    let mut backdrop = doc.clone();
-    backdrop.layer_mut(layer.id)?.fill_opacity = 0.0;
+    let (backdrop, painted) = without_type(doc, layer)?;
     let Contrast { low, black, white } = measure(doc, &backdrop, ink, visible)?;
     if low >= TARGET {
         return None;
@@ -105,7 +144,7 @@ pub(super) fn check(doc: &Document, layer: &Layer, ink: &Surface, visible: Rect,
         if measure(&opaque, &backdrop, ink, visible).is_some_and(|sample| sample.low >= TARGET) {
             d = d.fix("layer.setProps", Some(json!({"layer":layer.id.0,"fillOpacity":1,"opacity":1})));
         }
-    } else if white.max(black) >= TARGET {
+    } else if !painted && white.max(black) >= TARGET {
         let color = if black >= white { json!({"rgb": "#000000"}) } else { json!({"rgb": "#FFFFFF"}) };
         let requested = if black >= white { [0.0; 3] } else { [1.0; 3] };
         if let super::LayerContent::Text(text) = &layer.content

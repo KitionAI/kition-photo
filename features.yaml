@@ -26,7 +26,7 @@ features:
     dimension: [ai, function, fidelity]
     priority: P1
     status: has
-    cases: [photo.poster.check/design-diagnostics, regressions/issue-scrim-on-card]
+    cases: [photo.poster.check/design-diagnostics, regressions/issue-scrim-on-card, regressions/issue-contrast-painted-lettering]
     since: "2026-12-03"
   - id: photo.poster.look
     title: Editable photographic grades
