@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-korean-type-boxes
+feature: photo.editor.fonts
+intent: >-
+  Korean type without a chosen Korean font is drawn, not shown as boxes: the fonts the editor gives
+  the engine before a document opens end with NanumGothic, no character of the text is missing in
+  them, and three syllables draw three shapes. Chinese, Japanese and symbols keep the face they had.
+  The editor served NanumGothic only when a person picked it or the document named it.
+layer: gate
+source: { kind: issue, from: bindings/wasm/tests/korean_fallback.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: korean_fallback }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

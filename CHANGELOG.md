@@ -18,6 +18,8 @@
 - Perspective Warp, Pin Warp, the rows that split a warp's grid and New Shape Layer are no longer in
   the menus: they need places set on the canvas, and failed or changed nothing. The commands stay,
   and the shape tools draw a shape.
+- Korean type without a chosen Korean font is drawn in NanumGothic. It showed as boxes until a person
+  picked that font.
 - `kit.json` claims conformance level `agent-ready`: `file.render` answers `scale` as one number
   (`0.5`; was `[0.5, 0.5]`), the form a preview's answer has. `mapping` still gives each axis.
 - A gradient's colour stops are stored as `{position, color}`, a gradient map's too, and its
