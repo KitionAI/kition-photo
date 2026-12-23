@@ -1,6 +1,6 @@
 {
   "name": "kition-photo-ui",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "private": true,
   "description": "The Photo kit's own editor (Kition platform `docs/platform/kits/ui.md`), embedded by hosts over the Kit UI protocol.",
   "license": "Apache-2.0",
@@ -44,8 +44,8 @@
     "test:ci:full": "node scripts/test-ci.mjs --full"
   },
   "dependencies": {
-    "@kition/sdk": "0.2.11",
-    "@kition/tessera": "0.2.6",
+    "@kition/sdk": "0.2.12",
+    "@kition/tessera": "0.2.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.8
+
 - What an agent's step with `basis` depends on is answered alike whether the image is open in an editor
   or not. The editor's page named the layers of some answers by the editor's own numbers, and answered
   for a comment in the editor's form.
