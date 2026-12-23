@@ -411,6 +411,45 @@ impl PhotoSession {
         self.took(None, &changed)
     }
 
+    /// Gives the threads of a document opened from a PSD what its notes cannot hold, from the
+    /// comments part the host stored with it ([`crate::comments::given_back`]): the layers, area,
+    /// quote and label of their anchors, whether they are resolved, and their replies apart. One
+    /// `system` change labelled `comments`, no undo step; nothing changes when they already agree,
+    /// and the file decides which threads there are and what they say.
+    pub fn restore_threads(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Damage> {
+        let now = crate::comments::read(&self.kdm_state).map_err(kit_err)?;
+        let objects: std::collections::HashMap<u64, String> = {
+            let ids = self.model().ids();
+            self.document().walk().into_iter().filter_map(|(_, _, layer)| Some((layer.id.0, ids.object(layer.id)?.as_str().to_owned()))).collect()
+        };
+        let known = |id: &str| objects.values().any(|object| object == id);
+        let then = crate::comments::given_back(&now, part, known, |number| objects.get(&number).cloned());
+        if now == then {
+            return Ok(Damage::None);
+        }
+        self.end_undo_group();
+        let ids = |threads: &[kition_photo_doc::CommentThread]| -> Vec<ObjectId> {
+            threads
+                .iter()
+                .flat_map(|thread| std::iter::once(&thread.id).chain(thread.comments.iter().map(|comment| &comment.id)))
+                .map(ObjectId::from_string)
+                .collect()
+        };
+        let changed: BTreeSet<ObjectId> = ids(&now).into_iter().chain(ids(&then)).collect();
+        let ((), wrote) = self
+            .kdm_state
+            .transact_unless_unchanged(&Origin::system("comments"), |tx| {
+                crate::comments::write_changes(tx, &now, &then)?;
+                in_step(tx, &changed)
+            })
+            .map_err(kit_err)?;
+        if !wrote {
+            return Ok(Damage::None);
+        }
+        let changed = self.kdm_state.take_changed();
+        self.took(None, &changed)
+    }
+
     /// After a merge or a restore that wrote `changed` as one step of `scope` (`None`: no step):
     /// the blob index and log follow, the blobs added for it are kept by the step, and the view
     /// is patched.

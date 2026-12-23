@@ -78,3 +78,129 @@ async fn a_thread_keeps_its_author_through_the_mirror_part() {
     second.shutdown().await;
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A new, empty workspace folder of this test run.
+fn workspace(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("kition-photo-document-data-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::canonicalize(dir).unwrap()
+}
+
+/// An agent's run of `steps` on `file`, by the tool an agent calls: each step's result.
+async fn run(kits: &KitManager, file: &str, steps: Value) -> Vec<Value> {
+    let answer = kition_kits::tools::call(kits, "photo_run", &json!({ "path": file, "steps": steps }))
+        .await
+        .unwrap()
+        .unwrap_or_else(|error| panic!("{steps}: {error:?}"))
+        .output;
+    assert_eq!(answer["saved"], true, "{answer}");
+    answer["completed"].as_array().unwrap().iter().map(|step| step["result"].clone()).collect()
+}
+
+/// The threads an agent lists on `file` in a session of its own, which it ends.
+async fn listed(dir: &Path, file: &str) -> Vec<Value> {
+    let kits = kits(dir);
+    let answer = run(&kits, file, json!([{ "command": "comment.list" }])).await;
+    kits.shutdown().await;
+    answer[0]["threads"].as_array().cloned().unwrap()
+}
+
+/// A PSD's note holds one text at a point: what it has no place for (the layers a thread is about,
+/// its label, that it is resolved, its replies apart) is in the comments part beside the file, and
+/// the next session gives it back. Before, a thread on a layer came back on the whole image, its
+/// replies as paragraphs of one comment, open again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thread_on_a_layer_of_a_psd_is_still_on_it_in_the_next_session() {
+    for file in ["Plan.psd", "Plan.kphoto"] {
+        let dir = workspace(&file.replace('.', "-"));
+        let first = kits(&dir);
+        first.create_at(Caller::Agent, file, Map::new()).await.unwrap();
+        let made = run(
+            &first,
+            file,
+            json!([{ "command": "layer.add", "params": { "kind": "raster", "name": "Spot" } }, { "command": "layer.add", "params": { "kind": "raster", "name": "Glow" } }]),
+        )
+        .await;
+        let layers = json!([made[0]["id"], made[1]["id"]]);
+        first.shutdown().await;
+
+        let second = kits(&dir);
+        let anchor = json!({ "ids": layers, "point": { "x": 5.5, "y": 6.5 }, "label": "Here" });
+        let thread = run(&second, file, json!([{ "command": "comment.add", "params": { "anchor": anchor, "body": "Look" } }])).await[0]["id"].clone();
+        second.shutdown().await;
+        let threads = listed(&dir, file).await;
+        assert_eq!(threads.len(), 1, "{file}: {threads:?}");
+        assert_eq!(threads[0]["anchor"], anchor, "{file}: the thread is where it was made: {threads:?}");
+
+        // Each in a session of its own: a reply, and that it is resolved.
+        for step in [
+            json!({ "command": "comment.reply", "params": { "id": thread, "body": "Done" } }),
+            json!({ "command": "comment.resolve", "params": { "id": thread } }),
+            json!({ "command": "layer.set", "params": { "ids": [layers[0]], "opacity": 0.5 } }),
+        ] {
+            let kits = kits(&dir);
+            run(&kits, file, json!([step])).await;
+            kits.shutdown().await;
+        }
+        let threads = listed(&dir, file).await;
+        assert_eq!(threads.len(), 1, "{file}: {threads:?}");
+        assert_eq!((&threads[0]["id"], &threads[0]["anchor"], &threads[0]["resolved"]), (&thread, &anchor, &json!(true)), "{file}: {threads:?}");
+        let bodies: Vec<&Value> = threads[0]["comments"].as_array().unwrap().iter().map(|comment| &comment["body"]).collect();
+        assert_eq!(bodies, [&json!("Look"), &json!("Done")], "{file}");
+
+        // Reading wrote nothing.
+        let bytes = std::fs::read(dir.join(file)).unwrap();
+        listed(&dir, file).await;
+        assert!(std::fs::read(dir.join(file)).unwrap() == bytes, "{file}: listing the comments writes nothing");
+
+        // A layer deleted: the thread stays on the other; both gone, it says it lost its place.
+        for (gone, orphaned) in [(0, false), (1, true)] {
+            let kits = kits(&dir);
+            run(&kits, file, json!([{ "command": "edit.delete", "params": { "ids": [layers[gone]] } }])).await;
+            kits.shutdown().await;
+            let threads = listed(&dir, file).await;
+            assert_eq!(threads.len(), 1, "{file}: {threads:?}");
+            assert_eq!(threads[0]["orphaned"] == json!(true), orphaned, "{file}: {threads:?}");
+            if !orphaned {
+                assert!(threads[0]["anchor"]["ids"].as_array().unwrap().contains(&layers[1]), "{file}: {threads:?}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The file decides what its threads say: a note another program changed since the part was
+/// written is read as the file has it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_psd_whose_note_changed_outside_is_read_as_the_file_has_it() {
+    use kition_kit::KitDocument;
+    use kition_photo_kit::PhotoDocument;
+    let dir = workspace("outside");
+    let first = kits(&dir);
+    first.create_at(Caller::Agent, FILE, Map::new()).await.unwrap();
+    let layer = run(&first, FILE, json!([{ "command": "layer.add", "params": { "kind": "raster", "name": "Spot" } }])).await[0]["id"].clone();
+    let anchor = json!({ "ids": [layer], "point": { "x": 5, "y": 5 } });
+    run(&first, FILE, json!([{ "command": "comment.add", "params": { "anchor": anchor, "body": "Look" } }])).await;
+    first.shutdown().await;
+
+    // Another program of the person's: its own session, without the part beside the file.
+    let mut elsewhere = PhotoDocument::open(FILE, &std::fs::read(dir.join(FILE)).unwrap()).unwrap();
+    let thread = elsewhere.execute("comment.list", json!({})).unwrap()["threads"][0].clone();
+    let author = thread["comments"][0]["author"].clone();
+    let edit = json!({ "id": thread["id"], "comment": thread["comments"][0]["id"], "body": "Look again", "author": author });
+    elsewhere.execute("comment.edit", edit).unwrap();
+    std::fs::write(dir.join(FILE), elsewhere.save(Some(FILE)).unwrap()).unwrap();
+
+    // The agent is told once that the file changed outside its calls; its next run reads it.
+    let second = kits(&dir);
+    let list = json!([{ "command": "comment.list" }]);
+    let told = kition_kits::tools::call(&second, "photo_run", &json!({ "path": FILE, "steps": list })).await.unwrap();
+    assert!(told.is_err_and(|error| error.output.is_some_and(|output| output["changedOutside"].is_object())), "the change is said");
+    let threads = run(&second, FILE, list).await[0]["threads"].as_array().cloned().unwrap();
+    second.shutdown().await;
+    assert_eq!(threads.len(), 1, "{threads:?}");
+    assert_eq!(threads[0]["comments"][0]["body"], "Look again", "{threads:?}");
+    assert_eq!(threads[0]["anchor"]["ids"], json!(["image"]), "the changed note says only its point: {threads:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

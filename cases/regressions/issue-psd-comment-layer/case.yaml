@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-psd-comment-layer
+feature: photo.review.comments
+intent: >-
+  A comment on a layer of a PSD is still on that layer in the next session, with its label, its
+  replies and whether it is resolved: the file holds the note at a point, and what a PSD cannot hold
+  comes back from the comments part beside it, which names the layer by its number. A layer deleted
+  since leaves the comment orphaned. A note another program changed in the file is read as the file
+  has it.
+layer: gate
+source: { kind: issue, from: bindings/headless/tests/document_data.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: document_data, filter: psd }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

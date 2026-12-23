@@ -56,7 +56,7 @@ land work, then this list. The comparison with the target application is in
 
 ## Differences on working features
 
-- `photo.review.comments`: A PSD note holds no replies: a thread saved as a PSD keeps its replies as paragraphs of its one note's text, and opens again as one comment. A pin is not dragged to another point (comment.move does it); pins on one spot step aside rather than gather into a count.
+- `photo.review.comments`: A PSD note holds no replies, layers, area, quote or label: a PSD opened without the comments part beside it (sent to someone, opened elsewhere) has a thread's replies as paragraphs of its one note's text, at the note's point on the image. A pin is not dragged to another point (comment.move does it); pins on one spot step aside rather than gather into a count.
 - `photo.layer.basics`: PSD stores opacity and fill in one byte each; a reopened file numbers its layers afresh.
 - `photo.type.point-text`: EngineData stores numbers with five decimals; a run without a PostScript name gets the one its family and weight give.
 - `photo.layer.object-layer-basics`: A reopened placed layer is linked to the uuid of the file the PSD carries for it, embedded or not; it should show as embedded.

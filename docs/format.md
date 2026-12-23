@@ -113,7 +113,11 @@ styles, the slices, the variables and data sets and the timeline. **Guides** are
 A **comment thread** is the shared `CommentThread` (KitCommon), its anchor the shared
 `kdm.CommentAnchor`: the image (`"image"`) or layers by their object ids, and a point in pixels,
 `{ "ids": ["image"], "point": { "x": 12, "y": 30 }, "label": "Sky" }`. The kit adds the colour
-and popup rectangle a `.psd` note shows it with.
+and popup rectangle a `.psd` note shows it with. A note is one text at a point: what else a thread
+has (its layers, area, quote, label, replies apart, and that it is resolved) a `.psd` leaves to the
+document's comments part, which names a layer by its number in the file (`anchor.layers`), since a
+layer read from a `.psd` gets a new object id. The file decides which threads there are and what
+their notes say; the part gives the rest back to a note that is as it was.
 
 Fixed-length arrays of numbers of one meaning, in the order given: a colour's `c`, a transform's
 `m` (`[a, b, c, d, e, f]`), a box `[x, y, width, height]` (a live shape) or `[x0, y0, x1, y1]` (a

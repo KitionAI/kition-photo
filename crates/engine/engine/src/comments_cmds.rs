@@ -121,12 +121,19 @@ pub fn thread_json(thread: &CommentThread, orphaned: bool) -> Value {
     out
 }
 
-/// The layers' object ids of the active document's KDM state (none before it has one).
-fn layer_objects(s: &Session) -> std::collections::HashSet<String> {
+/// The layers' object ids of the active document's KDM state (none before it has one), each with
+/// its layer's number.
+fn layer_objects(s: &Session) -> std::collections::HashMap<String, u64> {
     let Some(st) = s.active() else { return Default::default() };
     let Some(kdm) = st.kdm() else { return Default::default() };
     let ids = kdm.model().ids();
-    st.doc.walk().into_iter().filter_map(|(_, _, layer)| ids.object(layer.id).map(|id| id.as_str().to_owned())).collect()
+    st.doc.walk().into_iter().filter_map(|(_, _, layer)| ids.object(layer.id).map(|id| (id.as_str().to_owned(), layer.id.0))).collect()
+}
+
+/// The numbers of the layers `ids` names, in its order: what a PSD keeps of a layer, where its
+/// object id is new each time the file is read.
+fn layer_numbers(ids: &[String], layers: &std::collections::HashMap<String, u64>) -> Vec<u64> {
+    ids.iter().filter_map(|id| layers.get(id).copied()).collect()
 }
 
 /// Moves the point of each thread on a layer as its layer changed from `before` to `after`: the
@@ -178,8 +185,8 @@ pub(crate) fn follow_layers(
 }
 
 /// Whether every layer `thread` names is gone (a thread on the image never is).
-fn orphaned(thread: &CommentThread, layers: &std::collections::HashSet<String>) -> bool {
-    !thread.anchor.ids.iter().any(|id| id == IMAGE_OBJECT || layers.contains(id))
+fn orphaned(thread: &CommentThread, layers: &std::collections::HashMap<String, u64>) -> bool {
+    !thread.anchor.ids.iter().any(|id| id == IMAGE_OBJECT || layers.contains_key(id))
 }
 
 fn list(s: &mut Session, p: &Value) -> Result<Value> {
@@ -202,7 +209,16 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .filter(|thread| resolved.is_none_or(|wanted| thread.resolved == wanted))
         .filter(|thread| author.is_none_or(|author| thread.comments.iter().any(|comment| comment.author == author)))
-        .map(|thread| thread_json(thread, orphaned(thread, &layers)))
+        .map(|thread| {
+            let mut out = thread_json(thread, orphaned(thread, &layers));
+            // The comments part a host keeps beside a PSD is this list: the numbers find the
+            // layers again in the file read anew (`kdm_model::PhotoSession::restore_threads`).
+            let numbers = layer_numbers(&thread.anchor.ids, &layers);
+            if let (false, Some(anchor)) = (numbers.is_empty(), out["anchor"].as_object_mut()) {
+                anchor.insert("layers".into(), json!(numbers));
+            }
+            out
+        })
         .collect();
     Ok(json!({ "threads": threads }))
 }
@@ -332,13 +348,14 @@ fn new_comment(p: &Value, cmd: &str, caller: &Caller) -> Result<Comment> {
 /// A Photo anchor: `{ ids?, point, area?, quote?, label? }`, `ids` the image's id (the default) or
 /// layers' object ids, `point` `[x, y]` or `{ x, y }` in document pixels, `area` `{ x, y, width,
 /// height }` in document pixels (the part of the image a thread is about), `quote` a type layer's
-/// words.
+/// words. An anchor `comment.list` read goes back as it is, so its `layers` (the numbers of the
+/// layers `ids` names) are taken where they agree with `ids`.
 fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor> {
     let Some(Value::Object(fields)) = value else {
         return Err(bad(cmd, "`anchor` must be { ids?, point, area?, quote?, label? }"));
     };
     for key in fields.keys() {
-        if !matches!(key.as_str(), "ids" | "point" | "area" | "quote" | "label") {
+        if !matches!(key.as_str(), "ids" | "layers" | "point" | "area" | "quote" | "label") {
             return Err(bad(cmd, format!("`anchor.{key}` is not part of an image anchor (ids, point, area, quote, label)")));
         }
     }
@@ -352,7 +369,7 @@ fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor>
             }
             for item in items {
                 let id = item.as_str().ok_or_else(|| bad(cmd, "`anchor.ids` must hold object ids (strings)"))?;
-                if id != IMAGE_OBJECT && !layers.contains(id) {
+                if id != IMAGE_OBJECT && !layers.contains_key(id) {
                     return Err(bad(cmd, format!("no layer or image {id}: `anchor.ids` names \"image\" or layers by their object ids")));
                 }
                 if !ids.iter().any(|known| known == id) {
@@ -361,6 +378,11 @@ fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor>
             }
         }
         Some(_) => return Err(bad(cmd, "`anchor.ids` must be a list of object ids")),
+    }
+    if let Some(numbers) = fields.get("layers").filter(|value| !value.is_null())
+        && *numbers != json!(layer_numbers(&ids, &layers))
+    {
+        return Err(bad(cmd, format!("`anchor.layers` is {numbers}, not the numbers of the layers `anchor.ids` names: name layers by `ids`")));
     }
     if ids.is_empty() {
         ids.push(IMAGE_OBJECT.to_owned());
@@ -627,7 +649,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Comments",
             menu: &[],
             shortcut: None,
-            params: r#"{"resolved":bool?,"author":str?} → threads (id, anchor, resolved, comments: id, author, name, body, created, mentions; orphaned)"#,
+            params: r#"{"resolved":bool?,"author":str?} → threads (id, anchor with the numbers of its `layers`, resolved, comments: id, author, name, body, created, mentions; orphaned)"#,
             enabled: has_doc,
             run: list,
             journal: false,

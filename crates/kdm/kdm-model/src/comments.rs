@@ -11,7 +11,9 @@
 
 use std::collections::{HashMap, HashSet};
 
+use kition_kit::comments::{COMMENT, THREAD};
 use kition_kit::kdm::comment::{self, COMMENT_THREAD_TYPE, COMMENT_TYPE};
+use kition_kit::kdm::comments_part::KitionComments;
 use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
 use kition_photo_doc::comments::{DEFAULT_THREAD_COLOR, IMAGE_OBJECT, sort_threads};
 use kition_photo_doc::{Color, Comment, CommentThread, ThreadAnchor};
@@ -57,6 +59,56 @@ pub fn anchor_of(value: &Value) -> ThreadAnchor {
         quote: value.get("quote").and_then(Value::as_str).map(str::to_owned),
         label: value.get("label").and_then(Value::as_str).map(str::to_owned),
     }
+}
+
+/// The threads of `now` (the document's, as its file's notes gave them) with what a note cannot hold
+/// given back from the comments part `part` the host stored with the file: each thread the part
+/// holds under the same id, still written as the same note
+/// (`kition_photo_io::annotations_map::keep_stored_threads`), takes its anchor (layers, area,
+/// quote, label), whether it is resolved, and its comments apart. `object_of` gives the object id
+/// of the layer a number names, for a layer whose object id the part knew is not in this KDM state
+/// (a PSD read anew gives its layers new ones, and keeps their numbers); a thread whose layers are
+/// all gone keeps the ids it had and reads as orphaned.
+pub(crate) fn given_back(
+    now: &[CommentThread],
+    part: &KitionComments,
+    known: impl Fn(&str) -> bool,
+    object_of: impl Fn(u64) -> Option<String>,
+) -> Vec<CommentThread> {
+    let stored: Vec<CommentThread> = part
+        .threads
+        .iter()
+        .filter_map(|thread| {
+            // The note's own colour and popup are the file's.
+            let read = now.iter().find(|read| thread.id.strip_prefix(THREAD) == Some(read.id.as_str()))?;
+            let mut anchor = anchor_of(&thread.anchor);
+            if !anchor.ids.iter().all(|id| id == IMAGE_OBJECT || known(id)) {
+                let numbers = thread.anchor.get("layers").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64);
+                let found: Vec<String> = numbers.filter_map(&object_of).collect();
+                if !found.is_empty() {
+                    anchor.ids = found;
+                }
+            }
+            let comments = thread
+                .comments
+                .iter()
+                .map(|comment| {
+                    Some(Comment {
+                        id: comment.id.strip_prefix(COMMENT)?.to_owned(),
+                        author: comment.author.clone(),
+                        name: comment.name.clone(),
+                        body: comment.body.clone(),
+                        created: comment.created.clone(),
+                        mentions: comment.mentions.clone(),
+                    })
+                })
+                .collect::<Option<Vec<Comment>>>()?;
+            Some(CommentThread { id: read.id.clone(), anchor, resolved: thread.resolved, comments, color: read.color, popup: read.popup })
+        })
+        .collect();
+    let mut after = now.to_vec();
+    kition_photo_io::annotations_map::keep_stored_threads(&stored, &mut after);
+    after
 }
 
 fn thread_fields(thread: &CommentThread) -> KdmResult<Map<String, Value>> {

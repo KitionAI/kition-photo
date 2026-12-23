@@ -516,8 +516,10 @@ impl Session {
 
     /// Brings the active document's comment threads in line with the comments part the host
     /// stored (`reconcileComments`, `kdm_model::PhotoSession::reconcile_comments`): the part of a
-    /// PSD or `.kphoto` is a mirror and only gives back user ids. The document follows the KDM
-    /// state; no history step. A document without a KDM state and without threads, given a part
+    /// PSD or `.kphoto` is a mirror and gives back what the file cannot hold: the user ids, and for
+    /// a PSD what a note has no place for (`kdm_model::PhotoSession::restore_threads`: a thread's
+    /// layers, area, quote, label, `resolved` and replies). The document follows the KDM state; no
+    /// history step. A document without a KDM state and without threads, given a part
     /// without threads, changes nothing and makes none.
     pub fn reconcile_comments(&mut self, part: &kdm_model::kition_kit::kdm::comments_part::KitionComments) -> Result<Damage> {
         if self.active_job().is_some() {
@@ -527,9 +529,22 @@ impl Session {
         if part.threads.is_empty() && st.kdm().is_none() && st.doc.comments.is_empty() {
             return Ok(Damage::None);
         }
-        let damage = self.active_kdm()?.reconcile_comments(part).map_err(kdm_error)?;
-        if damage != Damage::None {
-            self.active_mut().ok_or(EngineError::NoDocument)?.follow_kdm();
+        let notes = st.psd_values;
+        let clean = !st.is_dirty();
+        let kdm = self.active_kdm()?;
+        let version = kdm.version();
+        let mut damage = kdm.reconcile_comments(part).map_err(kdm_error)?;
+        if notes {
+            damage = damage.merge(kdm.restore_threads(part).map_err(kdm_error)?);
+        }
+        // Threads draw nothing, so a change of them alone is no damage: the version tells it.
+        if kdm.version() != version {
+            let st = self.active_mut().ok_or(EngineError::NoDocument)?;
+            st.follow_kdm();
+            // What is stored beside the file is nothing to save.
+            if clean {
+                st.saved_revision = st.revision;
+            }
         }
         Ok(damage)
     }

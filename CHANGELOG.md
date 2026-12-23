@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A comment on a layer of a PSD is still on that layer in the next session. A PSD's note holds a
+  text at a point, so the comment came back on the whole image, its replies as paragraphs of one
+  comment, open again when it was resolved. Its layers, area, quoted words, label, replies and
+  whether it is resolved now come back from the comments part beside the file, which names a layer
+  by its number (`layers` in the anchors `comment.list` answers the editor). A note changed in
+  another program is read as the file has it.
 - `kit.json` claims conformance level `agent-ready`: `file.render` answers `scale` as one number
   (`0.5`; was `[0.5, 0.5]`), the form a preview's answer has. `mapping` still gives each axis.
 - A gradient's colour stops are stored as `{position, color}`, a gradient map's too, and its

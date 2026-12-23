@@ -1164,6 +1164,10 @@ pub fn comment_answer(st: &DocState, command: &str, answer: Value) -> Value {
                         *id = json!(typed(kition_photo_engine::doc::LayerId(*n)));
                     }
                 }
+                // The typed ids say the numbers.
+                if let Some(anchor) = thread["anchor"].as_object_mut() {
+                    anchor.remove("layers");
+                }
             }
             answer
         }
