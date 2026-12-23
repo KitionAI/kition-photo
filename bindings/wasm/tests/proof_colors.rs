@@ -67,6 +67,12 @@ fn gamut_warning_marks_what_the_proof_cannot_print() {
     let answer = doc.execute("view.gamutWarning", json!({})).unwrap();
     assert_eq!(answer["on"], true);
     assert_eq!(shown(&doc), [0x80, 0x80, 0x80, 255], "the warning's gray");
+    // Its colour and how much it covers are the person's (Transparency & Gamut).
+    doc.execute("prefs.set", json!({ "path": "transparencyAndGamut.gamutWarningColor", "value": { "rgb": "#ff00ff" } })).unwrap();
+    assert_eq!(shown(&doc), [0xff, 0, 0xff, 255], "the colour chosen");
+    doc.execute("prefs.set", json!({ "path": "transparencyAndGamut.gamutWarningOpacity", "value": 50 })).unwrap();
+    let half = shown(&doc);
+    assert!((100..200).contains(&half[0]) && (40..140).contains(&half[1]), "half of it: {half:?}");
     // A colour the press can print stays as it is.
     doc.execute("edit.selectAll", json!({})).unwrap();
     doc.execute("edit.fill", json!({ "color": { "rgb": "#9a8a80" } })).unwrap();
