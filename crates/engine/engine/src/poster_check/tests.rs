@@ -289,6 +289,34 @@ fn lettering_painted_by_an_overlay_or_a_clipped_layer_is_measured_as_it_shows() 
     }
 }
 
+/// An outline that lettering stands out from is what it is read by, and the shaded side of a bevel is not
+/// its colour. An outline that is switched off, or close to the lettering's colour, changes nothing.
+#[test]
+fn lettering_with_an_outline_or_a_bevel_is_measured_by_its_own_colour() {
+    for (what, own, effect, flagged) in [
+        ("no outline", "#ffd23f", None, true),
+        ("a dark outline", "#ffd23f", Some(("stroke", json!({"width": 3, "position": "outside", "color": {"rgb": "#111111"}}))), false),
+        (
+            "an outline switched off",
+            "#ffd23f",
+            Some(("stroke", json!({"width": 3, "position": "outside", "color": {"rgb": "#111111"}, "hidden": true}))),
+            true,
+        ),
+        ("a pale outline", "#ffd23f", Some(("stroke", json!({"width": 3, "position": "outside", "color": {"rgb": "#fff6d8"}}))), true),
+        ("a bevel on dark type", "#333333", Some(("bevelEmboss", json!({"style": "innerBevel", "size": 8, "depth": 1.8}))), false),
+        ("a bevel on pale type", "#ffd23f", Some(("bevelEmboss", json!({"style": "innerBevel", "size": 8, "depth": 1.8}))), true),
+    ] {
+        let mut s = image();
+        let id = add(&mut s, 38, 50, own);
+        if let Some((kind, mut effect)) = effect {
+            effect["layer"] = json!(id.0);
+            s.execute(&format!("layer.layerStyle.{kind}"), effect).unwrap();
+        }
+        let ds = report(&reopen(&s));
+        assert_eq!(ds.iter().any(|d| d.code == "photo.text-low-contrast"), flagged, "{what}: {ds:?}");
+    }
+}
+
 /// A card or a button behind type is a panel with an edge of its own (rounded corners, a stroke, a
 /// shadow), not a scrim whose edge was meant to disappear; an effect that is switched off draws
 /// no edge.

@@ -6,7 +6,9 @@ intent: >-
   colour or pattern overlay and a layer clipped to the type are the lettering's colour: a headline
   painted by one was compared with itself and reported at 1.0:1 however clear it was. Such a headline
   that stands out is no longer reported; one that does not still is, without a repair that recolours
-  the type underneath, which would change nothing.
+  the type underneath, which would change nothing. The colour measured is the lettering's own, not
+  the dark or light side of a bevel or an inner shadow, and lettering that stands out from an outline
+  around it is legible whatever lies behind; an outline that is switched off or pale does not help.
 layer: gate
 source:
   kind: probe
@@ -15,6 +17,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-photo-engine, filter: "lettering_painted_by_an_overlay_or_a_clipped_layer_is_measured_as_it_shows" }
+  - cargo-test: { package: kition-photo-engine, filter: "lettering_with_an_outline_or_a_bevel_is_measured_by_its_own_colour" }
 expected:
   - actual: out:cargo-test
     compare: exit

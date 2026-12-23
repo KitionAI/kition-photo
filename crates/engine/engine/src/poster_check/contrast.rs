@@ -3,7 +3,7 @@
 use super::{Diagnostic, Document, Layer, Rect, Severity, json, on, reflow};
 use kition_photo_color::convert::srgb_to_linear;
 use kition_photo_compose::adjust::Transfer;
-use kition_photo_doc::{Effect, StrokePosition};
+use kition_photo_doc::{Effect, FxPaint, StrokePosition};
 use kition_photo_raster::Surface;
 
 const TARGET: f32 = 4.5;
@@ -45,6 +45,32 @@ fn over_type(effect: &Effect) -> bool {
     }
 }
 
+/// The document with the lettering of `layer` in its own colour. A bevel, an inner shadow, an inner glow
+/// and satin shade its edges: the dark side of a bevel is not the colour the word is read by.
+fn unshaded(doc: &Document, layer: &Layer) -> Option<Document> {
+    let mut lettering = doc.clone();
+    lettering
+        .layer_mut(layer.id)?
+        .effects
+        .items
+        .retain(|effect| !matches!(effect, Effect::BevelEmboss(_) | Effect::InnerShadow(_) | Effect::InnerGlow(_) | Effect::Satin(_)));
+    Some(lettering)
+}
+
+/// The luminance of an outline drawn around the lettering, which stands between it and the backdrop.
+fn outline(doc: &Document, layer: &Layer) -> Option<f32> {
+    let effects = layer.effects.enabled.then_some(&layer.effects.items)?;
+    effects.iter().find_map(|effect| match effect {
+        Effect::Stroke(stroke)
+            if stroke.position != StrokePosition::Inside && !stroke.common.hidden && stroke.common.opacity >= 0.9 && stroke.size >= 1.0 =>
+        {
+            let FxPaint::Color(color) = &stroke.paint else { return None };
+            Some(luminance(color.to_rgb(), Transfer::for_document(doc.mode, doc.depth)))
+        }
+        _ => None,
+    })
+}
+
 /// The document without the lettering of `layer`, and whether something other than its own colour paints
 /// that lettering. Fill opacity hides only that colour: the effects over the type and the layers clipped
 /// to it would stay, and lettering coloured by a gradient overlay would be compared with itself.
@@ -81,7 +107,7 @@ struct Contrast {
     white: f32,
 }
 
-fn measure(doc: &Document, backdrop: &Document, ink: &Surface, visible: Rect) -> Option<Contrast> {
+fn measure(doc: &Document, backdrop: &Document, outline: Option<f32>, ink: &Surface, visible: Rect) -> Option<Contrast> {
     let transfer = Transfer::for_document(doc.mode, doc.depth);
     let mut ratios = Vec::new();
     let mut backgrounds = Vec::new();
@@ -106,7 +132,9 @@ fn measure(doc: &Document, backdrop: &Document, ink: &Surface, visible: Rect) ->
                 let color = std::array::from_fn(|i| bg[i] + (fg[i] - bg[i]) / coverage);
                 let bg_luma = luminance([bg[0], bg[1], bg[2]], transfer);
                 backgrounds.push(bg_luma);
-                ratios.push(ratio(luminance(color, transfer), bg_luma));
+                let luma = luminance(color, transfer);
+                // Lettering that stands out from its outline is read by it, whatever lies behind.
+                ratios.push(ratio(luma, bg_luma).max(outline.map_or(0.0, |edge| ratio(luma, edge))));
             }
         }
     }
@@ -124,7 +152,8 @@ pub(super) fn check(doc: &Document, layer: &Layer, ink: &Surface, visible: Rect,
         return None;
     }
     let (backdrop, painted) = without_type(doc, layer)?;
-    let Contrast { low, black, white } = measure(doc, &backdrop, ink, visible)?;
+    let (lettering, edge) = (unshaded(doc, layer)?, outline(doc, layer));
+    let Contrast { low, black, white } = measure(&lettering, &backdrop, edge, ink, visible)?;
     if low >= TARGET {
         return None;
     }
@@ -137,11 +166,11 @@ pub(super) fn check(doc: &Document, layer: &Layer, ink: &Surface, visible: Rect,
         return Some(reflow(d));
     }
     if layer.opacity * layer.fill_opacity < 1.0 {
-        let mut opaque = doc.clone();
+        let mut opaque = lettering;
         let type_layer = opaque.layer_mut(layer.id)?;
         type_layer.opacity = 1.0;
         type_layer.fill_opacity = 1.0;
-        if measure(&opaque, &backdrop, ink, visible).is_some_and(|sample| sample.low >= TARGET) {
+        if measure(&opaque, &backdrop, edge, ink, visible).is_some_and(|sample| sample.low >= TARGET) {
             d = d.fix("layer.setProps", Some(json!({"layer":layer.id.0,"fillOpacity":1,"opacity":1})));
         }
     } else if !painted && white.max(black) >= TARGET {
