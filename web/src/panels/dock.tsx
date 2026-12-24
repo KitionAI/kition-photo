@@ -12,6 +12,8 @@ import { PropertiesPanel } from './PropertiesPanel'
 import { ADJUSTMENT_CONTROLS, AdjustmentsPanel } from './AdjustmentsPanel'
 import { ColorPanel } from './ColorPanel'
 import { SwatchesPanel } from './SwatchesPanel'
+import { GradientsPanel } from './GradientsPanel'
+import { PatternsPanel } from './PatternsPanel'
 import { NavigatorPanel } from './NavigatorPanel'
 import { HistogramPanel } from './HistogramPanel'
 import { InfoPanel } from './InfoPanel'
@@ -176,6 +178,22 @@ export const PANEL_CONTROLS: KitUiItem[] = [
     ['delete', 'swatch.delete'],
   ].map(([id, label]) => ({ id: `control:swatch.${id}`, label, parent: 'panel:swatches' })),
   ...[
+    ['list', 'Gradients'],
+    ['size', 'Thumbnail size (smallest: list)'],
+    ['newGroup', 'Create new group'],
+    ['new', 'Create new gradient'],
+    ['delete', 'Delete'],
+    ['menu', 'gradient.presets'],
+  ].map(([id, label]) => ({ id: `control:gradient.presets.${id}`, label, parent: 'panel:gradients' })),
+  ...[
+    ['list', 'Patterns'],
+    ['size', 'Thumbnail size (smallest: list)'],
+    ['newGroup', 'Create new group'],
+    ['new', 'Create new pattern from the selection'],
+    ['delete', 'Delete'],
+    ['menu', 'gradient.presets'],
+  ].map(([id, label]) => ({ id: `control:pattern.presets.${id}`, label, parent: 'panel:patterns' })),
+  ...[
     ['preview', 'Navigator'],
     ['zoom', 'Zoom'],
   ].map(([id, label]) => ({ id: `control:navigator.${id}`, label, parent: 'panel:navigator' })),
@@ -303,6 +321,8 @@ export function PhotoDock({ state, windows, dock }: { state: DockState; windows:
     history: () => <HistoryPanel info={state.info} />,
     color: () => <ColorPanel colors={state.colors} />,
     swatches: () => <SwatchesPanel colors={state.colors} />,
+    gradients: () => <GradientsPanel info={state.info} colors={state.colors} />,
+    patterns: () => <PatternsPanel info={state.info} />,
     navigator: () => <NavigatorPanel info={state.info} view={state.view} canvas={state.canvas} />,
     histogram: () => <HistogramPanel info={state.info} />,
     info: () => <InfoPanel info={state.info} pointer={state.pointer} />,

@@ -1,7 +1,7 @@
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, Checkbox, Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
-import { useState } from 'react'
 import { AirbrushIcon, PressureOpacityIcon, PressureSizeIcon, SymmetryIcon } from '../tools/icons'
+import { usePresets } from '../presets/usePresets'
 import { controlOf } from './controls'
 import { BlendMode, Check, Choice, FillSampling, Hint, Icon, Icons, Num, Opt, Sep, Toggle, fill, useBar } from './fields'
 
@@ -212,8 +212,8 @@ type PatternList = { groups: { name: string; patterns: { id: string; name: strin
 /** The pattern the fills, the Pattern Stamp and new pattern layers take: the engine's current one, chosen here. */
 export function PatternChoice() {
   const { phrase, query } = useKitEditor()
-  const [asked, setAsked] = useState(0)
-  const list = useEngineQuery<PatternList>('pattern.presets.list', undefined, asked)
+  const { version, changed } = usePresets()
+  const list = useEngineQuery<PatternList>('pattern.presets.list', undefined, version)
   const patterns = list?.groups.flatMap((group) => group.patterns) ?? []
   const current = typeof list?.current === 'object' ? list?.current?.id : list?.current
   const value = patterns.find((pattern) => pattern.id === current || pattern.name === current)?.id ?? patterns[0]?.id ?? ''
@@ -224,7 +224,7 @@ export function PatternChoice() {
         value={value}
         disabled={!patterns.length}
         choices={patterns.length ? patterns.map((pattern) => [pattern.id, pattern.name] as const) : [['', phrase('No patterns')]]}
-        onChange={(pattern) => void query('pattern.presets.select', { pattern, applyToLayer: false }).then(() => setAsked((count) => count + 1))}
+        onChange={(pattern) => void query('pattern.presets.select', { pattern, applyToLayer: false }).then(changed)}
         testId="photo-option-pattern"
       />
     </Opt>

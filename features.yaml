@@ -1032,3 +1032,14 @@ features:
     gap: "A custom shape shows its box until the release; a click with a shape tool does not ask for a size; the Lasso's Alt draws no straight sides; Alt with the right button does not resize the brush (Ctrl and Alt with the left one do, on every system)."
     cases: [photo.editor.canvas-gestures/canvas-gestures, photo.editor.canvas-gestures/arithmetic]
     since: "2026-12-24"
+  - id: photo.editor.presets
+    title: "The Gradients and Patterns panels: each library in its groups, drawn as it looks; a click makes a preset the one the tools paint with and gives it to a selected fill layer, a double click or a drop on the canvas adds a fill layer; presets and groups are made, named in place, moved and deleted from the menu, the footer or the keyboard; the pictures' size, down to a list with names; the gradient library kept between sessions and shared by every Photo tab, and its defaults restored"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [gradient.presets.list, gradient.presets.select, gradient.presets.apply, gradient.presets.new, gradient.presets.edit, gradient.presets.reset, pattern.presets.list, pattern.presets.select, pattern.presets.apply, pattern.presets.new, pattern.presets.edit]
+    paths: [web/src/presets/library.ts, web/src/presets/usePresets.ts, web/src/presets/pictures.ts, web/src/presets/PresetBrowser.tsx, web/src/panels/GradientsPanel.tsx, web/src/panels/PatternsPanel.tsx, bindings/wasm/src/panels.rs, web/tests/presets.mjs]
+    target: "Photoshop"
+    gap: "The Window menu has no rows for the two panels (they are tabs beside Color); patterns a person defines stay with the session, not kept for the next one (an image keeps those it uses); no import or export of a library from the panels."
+    cases: [photo.editor.presets/presets, photo.editor.presets/library, photo.editor.presets/pictures]
+    since: "2026-12-24"

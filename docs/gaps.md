@@ -84,7 +84,8 @@ land work, then this list. The comparison with the target application is in
 - `photo.editor.free-transform`: Type and shape layers take scale, turn and slant only until they are rasterized (the engine's rule); several selected layers are not transformed together; a corner keeps its proportions only while Shift is held unless Preferences › General says otherwise.
 - `photo.editor.gradient-canvas`: The opacity stops are not on the canvas (they are in the gradient editor and in Properties); the bar's Opacity is a new gradient's, the selected layer's is in the Layers panel.
 - `photo.editor.canvas-gestures`: A custom shape shows its box until the release; a click with a shape tool does not ask for a size; the Lasso's Alt draws no straight sides; Alt with the right button does not resize the brush (Ctrl and Alt with the left one do, on every system).
+- `photo.editor.presets`: The Window menu has no rows for the two panels (they are tabs beside Color); patterns a person defines stay with the session, not kept for the next one (an image keeps those it uses); no import or export of a library from the panels.
 
 ## Catalogue
 
-The catalogue has 104 features: 58 `has`, 46 not yet.
+The catalogue has 105 features: 59 `has`, 46 not yet.

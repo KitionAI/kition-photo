@@ -133,6 +133,37 @@ impl PhotoDocument {
         Ok(thumbnail(width, height, side, |x, y| sample(&composite, width, height, x, y)))
     }
 
+    /// A picture of pattern `key` (its id or name; the open document's patterns first, then the
+    /// library's) for the Patterns panel, encoded like [`Self::layer_thumbnail`]: one tile of it,
+    /// its longer side `max`, or, when the tile is smaller than that, the tile repeated at its own
+    /// size over a `max` × `max` square, as the pattern looks laid out.
+    pub fn pattern_thumbnail(&self, key: &str, max: u32) -> Result<Vec<u8>, String> {
+        let found = kition_photo_engine::pattern_cmds::resolve(&self.session, key)
+            .filter(|_| !key.is_empty())
+            .ok_or_else(|| format!("no pattern `{key}`"))?;
+        let max = max.clamp(1, MAX_THUMBNAIL_SIDE);
+        let (tile_w, tile_h) = (found.width.max(1), found.height.max(1));
+        let (width, height) = if tile_w.max(tile_h) < max { (max, max) } else { (tile_w, tile_h) };
+        let surface = &found.surface;
+        let mut px = [0.0f32; 8];
+        Ok(thumbnail(width, height, max, |x, y| {
+            let n = surface.channels().min(px.len());
+            surface.read_pixel(x.rem_euclid(tile_w as i32), y.rem_euclid(tile_h as i32), &mut px[..n]);
+            kition_photo_raster::to_rgba(&surface.format(), &px[..n]).map(byte)
+        }))
+    }
+
+    /// The selection in gray (white selected, black not), encoded like [`Self::layer_thumbnail`]:
+    /// the small picture a selecting dialog shows of what its settings take. All black with no
+    /// selection.
+    pub fn selection_thumbnail(&self, max: u32) -> Result<Vec<u8>, String> {
+        let doc = &self.state()?.doc;
+        Ok(thumbnail(doc.size.width, doc.size.height, max, |x, y| {
+            let v = doc.selection.as_ref().map_or(0, |mask| byte(mask.sample_channel(x, y, 0)));
+            [v, v, v, 255]
+        }))
+    }
+
     /// The commands the editor aims at a targeted layer mask (`"target": "mask"`, the engine's
     /// [`kition_photo_engine::channel_cmds::follows_target`]), and those of them that cannot run so
     /// aimed now (a layer without a mask, say), as JSON `{follows: [id], disabled: [id]}`: the
@@ -311,6 +342,33 @@ mod tests {
         let tall = PhotoDocument::create("tall.psd", 30, 90).unwrap();
         let background = tall.inspect().unwrap()["layers"][0]["id"].as_u64().unwrap() as u32;
         assert_eq!(size(&tall.layer_thumbnail(background, 64).unwrap()), (21, 64));
+    }
+
+    #[test]
+    fn pictures_a_pattern_and_the_selection() {
+        let mut doc = PhotoDocument::create("new.psd", 200, 100).unwrap();
+        let list = doc.execute("pattern.presets.list", json!({})).unwrap();
+        let first = list["groups"][0]["patterns"][0].clone();
+        let (id, width, height) =
+            (first["id"].as_str().unwrap().to_string(), first["width"].as_u64().unwrap() as u32, first["height"].as_u64().unwrap() as u32);
+        let side = width.max(height) * 2;
+        let laid = doc.pattern_thumbnail(&id, side).unwrap();
+        assert_eq!(size(&laid), (side, side), "a small tile repeats at its own size");
+        let at = |x: u32, y: u32| laid[8 + ((y * side + x) * 4) as usize..][..4].to_vec();
+        assert!((0..height).all(|y| (0..width).all(|x| at(x, y) == at(x + width, y))), "the next tile is the same");
+        let (w, h) = size(&doc.pattern_thumbnail(&id, width.max(height) / 2).unwrap());
+        assert_eq!(w.max(h), width.max(height) / 2, "a larger tile is one reduced tile");
+        assert!(doc.pattern_thumbnail("no such pattern", 32).is_err());
+        assert!(doc.pattern_thumbnail("", 32).is_err());
+
+        assert!(pixels(&doc.selection_thumbnail(20).unwrap()).all(|p| p == [0, 0, 0, 255]), "nothing selected is black");
+        doc.execute("select.rect", json!({ "x": 0, "y": 0, "width": 100, "height": 100 })).unwrap();
+        let mask = doc.selection_thumbnail(20).unwrap();
+        assert_eq!(size(&mask), (20, 10));
+        assert!(
+            pixels(&mask).enumerate().all(|(i, p)| p == if i % 20 < 10 { [255, 255, 255, 255] } else { [0, 0, 0, 255] }),
+            "the left half is white"
+        );
     }
 
     fn active(doc: &PhotoDocument) -> u32 {

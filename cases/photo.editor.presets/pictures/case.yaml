@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.presets/pictures
+feature: photo.editor.presets
+intent: >-
+  A small pattern's picture repeats its tile at its own size, a large one is one reduced tile, an unknown
+  pattern is refused; the selection's picture is white where it is selected and black elsewhere.
+layer: gate
+source:
+  kind: probe
+  from: bindings/wasm/src/panels.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-kit, --lib, panels::tests::pictures_a_pattern_and_the_selection]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 600
+since: "2026-12-24"

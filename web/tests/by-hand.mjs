@@ -32,8 +32,16 @@ export async function openByHand(which, { locale = 'en-US', width = 1440, height
   }
   if (!snapping) await snapOff(page)
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=${locale}`)
-  await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60_000 })
-  await page.waitForTimeout(800)
+  const ready = async () => {
+    await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60_000 })
+    await page.waitForTimeout(800)
+  }
+  await ready()
+  /** Loads the page again: the picture as it was at first, with what the editor keeps between sessions. */
+  const reopen = async () => {
+    await page.reload()
+    await ready()
+  }
   const kit = page.frameLocator('#kit')
   const surface = kit.getByTestId('kit-canvas-surface')
   const workspace = kit.getByTestId('photo-workspace')
@@ -137,7 +145,7 @@ export async function openByHand(which, { locale = 'en-US', width = 1440, height
     await server.close()
     return failures
   }
-  return { page, kit, surface, workspace, step, until, inspect, details, run, view, at, seen, patch, settle, press, release, drag, hover, click, tool, cursor, shot, close }
+  return { page, kit, surface, workspace, step, until, inspect, details, run, view, at, seen, patch, settle, press, release, drag, hover, click, tool, cursor, shot, reopen, close }
 }
 
 /** Two colours a person would call the same: each channel within `off`. */

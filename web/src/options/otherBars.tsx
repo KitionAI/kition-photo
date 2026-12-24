@@ -9,12 +9,13 @@ import { PatternChoice } from './brushBars'
 import { StraightenIcon } from '../tools/icons'
 import { useFontChoices } from './typeLayer'
 import { useDialogs } from '../dialogs/DialogHost'
+import { usePresets } from '../presets/usePresets'
 import { useTypeStyle } from '../panels/useTypeStyle'
 import { antiAliasChoices } from '../panels/TypeSections'
 import { ColorSwatch } from '../panels/PropsParts'
 import { ColorWell } from '../color/ColorWell'
 import { AngleGradientIcon, DiamondGradientIcon, LinearGradientIcon, RadialGradientIcon, ReflectedGradientIcon } from '../tools/icons'
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
 import { bakeMidpoints, cssGradient, fromEngine, toEngine as engineGradient, type EngineGradient } from '../gradient/gradient'
 import { draftOf } from '../gradient/onCanvas'
@@ -53,8 +54,8 @@ function GradientSwatch() {
   const { phrase, t, query, run } = useKitEditor()
   const { o, foreground, background, gradient } = useBar()
   const editGradient = useGradientEditor()
-  const [asked, setAsked] = useState(0)
-  const current = useEngineQuery<{ current: EngineGradient }>('gradient.presets.list', undefined, asked)?.current
+  const presets = usePresets()
+  const current = useEngineQuery<{ current: EngineGradient }>('gradient.presets.list', undefined, presets.version)?.current
   const draft = gradient ? draftOf(gradient) : fromEngine(current ?? { stops: [[0, 'foreground'], [1, 'background']], opacityStops: [] })
   const title = editGradient ? t('gradient.edit') : phrase('The current gradient (pick one in Window › Gradients)')
   return (
@@ -71,7 +72,7 @@ function GradientSwatch() {
           if (!chosen) return
           const baked = bakeMidpoints(chosen, foreground, background)
           await query('gradient.presets.select', { stops: baked.stops, opacityStops: baked.opacityStops, applyToLayer: false })
-          setAsked((count) => count + 1)
+          presets.changed()
           if (gradient) await run('gradient.fill.set', { layer: gradient.layer, midpoints: [], ...engineGradient(chosen) })
         })
       }}

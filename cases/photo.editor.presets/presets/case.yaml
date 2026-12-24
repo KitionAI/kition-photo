@@ -1,0 +1,26 @@
+format: 1
+id: photo.editor.presets/presets
+feature: photo.editor.presets
+intent: >-
+  Real clicks and drags in both panels: groups open, a click changes the current gradient and the options bar
+  with it, a double click adds a fill layer and a click recolours the selected one, one history step each; a
+  gradient dropped on the canvas adds a layer and Escape lets go of it; a preset is kept, named, moved,
+  refused a name in use and deleted; the smallest size is a list; a pattern of the selection is made and
+  deleted; the library is there again after the page is loaded anew, and the defaults come back.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/presets.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/presets.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

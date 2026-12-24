@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.presets/library
+feature: photo.editor.presets
+intent: >-
+  The libraries' arithmetic: the groups open and closed, the names in use, a stored view and a stored library
+  read back whole or not at all, and the commands that turn one library into another.
+layer: gate
+source:
+  kind: probe
+  from: web/src/presets/library.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/presets/library.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

@@ -8,7 +8,8 @@
 //! [`PhotoDocument`] implements the Kition SDK's [`KitDocument`] contract and is exported with
 //! [`kition_kit::export_kit_document!`]; the native tests check it with
 //! [`kition_kit::testing::check_contract`]. Photo's own extras (`selectionOutline`, and the panels'
-//! `layerThumbnail`, `maskThumbnail`, `channelThumbnails`, `maskTargetCommands`, `histogram`,
+//! `layerThumbnail`, `maskThumbnail`, `channelThumbnails`, `patternThumbnail`, `selectionThumbnail`,
+//! `maskTargetCommands`, `histogram`,
 //! `navigatorImage`, `viewState`, the person's view for the host's `view-state` store, and the
 //! canvas's live strokes `strokeBegin`, `strokePush`, `strokePushTimed`, `strokeEnd`, `strokeCancel` and `omitLayer`,
 //! see [`stroke`], its dragged moves `dragShow` and `dragEnd`, see [`drag`], `addFace`, the Type tool's fonts loaded on demand, and `savePackage`, a
@@ -1149,6 +1150,18 @@ pub mod web {
         #[wasm_bindgen(js_name = channelThumbnails)]
         pub fn channel_thumbnails(&self, max: u32) -> Result<Vec<u8>, JsError> {
             self.0.channel_thumbnails(max).map_err(error)
+        }
+
+        /// Pattern `key`'s picture, encoded like `layerThumbnail`.
+        #[wasm_bindgen(js_name = patternThumbnail)]
+        pub fn pattern_thumbnail(&self, key: &str, max: u32) -> Result<Vec<u8>, JsError> {
+            self.0.pattern_thumbnail(key, max).map_err(error)
+        }
+
+        /// The selection in gray, encoded like `layerThumbnail`.
+        #[wasm_bindgen(js_name = selectionThumbnail)]
+        pub fn selection_thumbnail(&self, max: u32) -> Result<Vec<u8>, JsError> {
+            self.0.selection_thumbnail(max).map_err(error)
         }
 
         /// The commands a targeted layer mask aims, and those of them that cannot run so aimed, as JSON.

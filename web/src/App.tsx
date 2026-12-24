@@ -69,6 +69,7 @@ import { useToolOptions } from './options/store'
 import { PhotoDock, dockGroupId } from './panels/dock'
 import { createLive, trackPointer, useLive, type DocPoint } from './panels/live'
 import { usePhotoColors } from './colors'
+import { PresetsProvider, usePhotoPresets } from './presets/usePresets'
 import { useMaskTarget } from './panels/useMaskTarget'
 import { pendingFontChoices, pendingTypeFont } from './panels/useTypeStyle'
 import { TextField, type TextDraft, type TextFieldActions } from './TextField'
@@ -408,6 +409,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The foreground and background colours live in the engine (`usePhotoColors`).
   const sayLocalSwatches = useCallback(() => toast('info', t('swatches.local')), [t])
   const colors = usePhotoColors(doc, change.revision, query, sayLocalSwatches)
+  // The gradient and pattern libraries: the panels and the options bar read them again as they change.
+  const presets = usePhotoPresets(doc, query)
   // The pointer over the document and the canvas's view change on every move: the panels that
   // read them (Info, Navigator) subscribe, the editor does not redraw.
   const pointer = useMemo(() => createLive<DocPoint>(null), [])
@@ -2013,6 +2016,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       <PhotoCommentsContext.Provider value={photoComments}>
       <DialogsProvider value={dialogs}>
       <ColorPickerProvider sample={sampleAt}>
+      <PresetsProvider value={presets}>
       <GradientEditorProvider colors={colors}>
         <PhotoFrame
           // An edit saves itself a moment later (KitCommon CM-S11): the top bar says Saved, and Save
@@ -2203,6 +2207,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           <CanvasMenu at={canvasMenu?.at ?? null} rows={canvasMenu?.rows ?? []} phrase={phrase} onChoose={(row) => chooseFromCanvasMenuNow.current(row, canvasMenu?.point ?? null)} onClose={() => setCanvasMenu(null)} />
         </PhotoFrame>
       </GradientEditorProvider>
+      </PresetsProvider>
       </ColorPickerProvider>
       </DialogsProvider>
       </PhotoCommentsContext.Provider>

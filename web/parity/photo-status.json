@@ -39,14 +39,14 @@
     ]
   },
   "dock:color/gradients": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "A library panel (gradient and pattern presets, actions, layer comps) with its own dialogs (Gradient Editor, New Action, New Layer Comp): the engine has its commands; the panel comes with wave 2's dialogs. The tab says it comes later."
+    "status": "done",
+    "wave": 3,
+    "note": "The gradient library in its groups (gradient.presets.*): a click selects and recolours a selected gradient fill layer, a double-click or a drop on the canvas adds one; new, rename, move, delete, groups, thumbnail size, restore the defaults. Kept in Kit UI's kit store (kit:kit.photo:gradients)."
   },
   "dock:color/patterns": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "A library panel (gradient and pattern presets, actions, layer comps) with its own dialogs (Gradient Editor, New Action, New Layer Comp): the engine has its commands; the panel comes with wave 2's dialogs. The tab says it comes later."
+    "status": "done",
+    "wave": 3,
+    "note": "The pattern library in its groups (pattern.presets.*), as the Gradients panel; New makes a pattern of the selection. The library stays with the session."
   },
   "dock:color/swatches": {
     "status": "done",

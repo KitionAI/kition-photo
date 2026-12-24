@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { presetLabel } from '../presets/library'
 import { Button, GradientSlider, PreviewDialog, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
 import { DIALOG_BUTTONS } from '../dialogs/DialogFrame'
 import { SwatchButton } from '@kition/tessera/ui'
@@ -141,8 +142,8 @@ export function GradientEditorDialog({ title, value, midpoints, onLive, foregrou
                 role="option"
                 aria-selected={false}
                 className="photo-gradient-preset"
-                title={phrase(preset.name)}
-                aria-label={phrase(preset.name)}
+                title={presetLabel(preset.name, phrase)}
+                aria-label={presetLabel(preset.name, phrase)}
                 onClick={() => {
                   setDraft(fromEngine(preset as EngineGradient))
                   setSelected({ which: 'color', index: 0 })
