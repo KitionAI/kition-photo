@@ -402,6 +402,25 @@ try {
     step('a click away from the text commits it', committed && (await info(twoLines)).text === 'HeQXllo\nWorld中文', JSON.stringify({ committed }))
   }
 
+  // Large new type near the right edge: the field is as wide as its words and runs past the edge;
+  // the browser must not scroll the canvas, and the picture with it, to show the caret.
+  {
+    const { width } = await details()
+    await kit.getByTestId('photo-option-fontSize').locator('input').fill('160')
+    await kit.getByTestId('photo-option-fontSize').locator('input').press('Enter')
+    const before = await surface.boundingBox()
+    await click(width - 60, 300)
+    await until(async () => (await field.count()) === 1, 50)
+    await page.keyboard.type('Wide words')
+    await page.waitForTimeout(300)
+    const during = await surface.boundingBox()
+    const wide = (await field.boundingBox()).width
+    await field.fill('i')
+    const narrow = (await field.boundingBox()).width
+    await field.press('Escape')
+    step('large new type past the edge leaves the picture in place, in a field as wide as its words', during.x === before.x && during.y === before.y && narrow < wide / 5, JSON.stringify({ before: before.x, during: during.x, wide, narrow }))
+  }
+
   step('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally {
   await browser.close()

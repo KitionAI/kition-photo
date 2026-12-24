@@ -874,13 +874,41 @@
   font-size: var(--kui-font-size-sm);
 }
 
-.photo-text-field {
+/* What is typed may run past the edge: the browser must not scroll the canvas (and the picture with it) to show it. */
+.photo-workspace .kui-canvas {
+  overflow: clip;
+}
+
+/* New point text: the field lies over an unseen copy of its words, which gives the box its width. */
+.photo-text-box {
   position: absolute;
-  min-width: 160px;
+  display: inline-grid;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: pre;
+}
+
+.photo-text-box > * {
+  grid-area: 1 / 1;
+}
+
+.photo-text-box > span {
+  padding: 0 0.1em 0 2px;
+  border: 1px solid transparent;
+  visibility: hidden;
+}
+
+.photo-text-field {
+  /* Its own width (twenty letters) must not count: the words' does. */
+  width: 0;
+  min-width: 100%;
+  color: inherit;
+  font: inherit;
   padding: 0 2px;
   border: 1px dashed var(--kit-primary);
   border-radius: var(--kui-radius-xs);
   background: transparent;
+  letter-spacing: inherit;
   line-height: 1;
   outline: none;
 }

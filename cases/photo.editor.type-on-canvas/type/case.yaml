@@ -10,7 +10,8 @@ intent: >-
   colour changes that word only; Escape after typing puts the text back with no history step; copy, paste and cut
   go through the clipboard events; a dragged box makes paragraph text that wraps and its handle widens it while
   editing, in one step; Escape on new paragraph text removes it; the Move tool's double click and a type
-  thumbnail's double click start editing; a click away from the text commits it.
+  thumbnail's double click start editing; a click away from the text commits it; large new type that runs past the edge
+  leaves the picture where it is.
 layer: gate
 source:
   kind: probe

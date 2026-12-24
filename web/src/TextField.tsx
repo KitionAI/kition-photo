@@ -69,39 +69,42 @@ export function TextField({ draft, submitting, focusOnMount, size, font, fontSty
   // the same draft again; only a successful command removes the component from the editor.
   if (submitting) return null
   return (
-    <input
-      autoFocus={focusOnMount}
-      value={text}
-      readOnly={!allowed}
-      onChange={(event) => {
-        setText(event.target.value)
-        onTextChange(event.target.value)
-      }}
-      onKeyDown={(event) => {
-        event.stopPropagation()
-        // Candidate confirmation/cancellation belongs to the IME. WebKit can report 229
-        // with isComposing=false on the key that ends a composition.
-        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-        if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
-          event.preventDefault()
-          if (!ui.state('action:save').denied && !editor.host.readOnly) {
-            // App's shared Save finishes the draft before asking the host to write it.
-            void editor.save()
+    <span className="photo-text-box" style={{ left, top: baseline - shown, fontSize: shown, color, fontFamily: `"${font}", system-ui, sans-serif`, ...faceCss(fontStyle) }}>
+      {/* The same words, unseen: they make the field as wide as its text. */}
+      <span aria-hidden>{text || placeholder}</span>
+      <input
+        autoFocus={focusOnMount}
+        value={text}
+        readOnly={!allowed}
+        onChange={(event) => {
+          setText(event.target.value)
+          onTextChange(event.target.value)
+        }}
+        onKeyDown={(event) => {
+          event.stopPropagation()
+          // Candidate confirmation/cancellation belongs to the IME. WebKit can report 229
+          // with isComposing=false on the key that ends a composition.
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+          if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
+            event.preventDefault()
+            if (!ui.state('action:save').denied && !editor.host.readOnly) {
+              // App's shared Save finishes the draft before asking the host to write it.
+              void editor.save()
+            }
+            return
           }
-          return
-        }
-        if (event.key === 'Enter') finish(true, !(event.metaKey || event.ctrlKey) && event.code !== 'NumpadEnter')
-        if (event.key === 'Escape') cancel()
-      }}
-      // The options bar's fields change the text being typed: moving to them keeps it open.
-      onBlur={(event) => {
-        if (!(event.relatedTarget as Element | null)?.closest('.kui-options-bar')) finish(false)
-      }}
-      placeholder={placeholder}
-      aria-label={label}
-      className="photo-text-field"
-      style={{ left, top: baseline - shown, fontSize: shown, color, fontFamily: `"${font}", system-ui, sans-serif`, ...faceCss(fontStyle) }}
-      data-testid="photo-text-field"
-    />
+          if (event.key === 'Enter') finish(true, !(event.metaKey || event.ctrlKey) && event.code !== 'NumpadEnter')
+          if (event.key === 'Escape') cancel()
+        }}
+        // The options bar's fields change the text being typed: moving to them keeps it open.
+        onBlur={(event) => {
+          if (!(event.relatedTarget as Element | null)?.closest('.kui-options-bar')) finish(false)
+        }}
+        placeholder={placeholder}
+        aria-label={label}
+        className="photo-text-field"
+        data-testid="photo-text-field"
+      />
+    </span>
   )
 }
