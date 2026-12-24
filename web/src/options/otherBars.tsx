@@ -405,7 +405,7 @@ export function PenBar() {
       <Act field="makeMask" label={phrase('Mask')} title={phrase('Create Vector Mask')} disabled={!workPath || !enabled('layer.vectorMask.fromPath')} onClick={() => void run('layer.vectorMask.fromPath', { name: 'work' })} />
       <Act field="makeShape" label={phrase('Shape')} title={t('path.makeShape')} disabled={!workPath} onClick={() => void makeShape()} />
       <Sep />
-      <Hint>{fill(phrase('Click: corner · Drag: smooth · Click first point: close · {key} finish · Esc cancel'), { key: 'Enter' })}</Hint>
+      <Hint>{phrase('Click: corner · Drag: smooth · Click first point: close · Backspace: undo a point · Enter or Esc: finish')}</Hint>
     </>
   )
 }

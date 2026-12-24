@@ -4,12 +4,15 @@ import { DialogFrame } from './DialogFrame'
 import { CheckRow, ChoiceRow, SliderRow } from './controls'
 import { dialogTitle } from './labels'
 import { storedRatio } from '../percent'
+import { toEngine } from '../engineColor'
+import { AdjustmentFields } from '../panels/AdjustmentSettings'
+import type { CurrentColors } from './params'
 import { curvesParams, LEVELS_IDENTITY, levelsParams, type Levels, type RgbChannel } from './levels'
 import { CurvesEditor, LevelsEditor, type Histograms } from './ToneEditors'
 
 /**
- * The adjustments' own dialogs: Levels, Curves, Hue/Saturation, Brightness/Contrast
- * and Color Balance, each previewing on the canvas. The same dialog serves Image › Adjustments
+ * The adjustments' own dialogs: Levels, Curves, Hue/Saturation, Brightness/Contrast,
+ * Color Balance, and Channel Mixer, Gradient Map and Selective Color, each previewing on the canvas. The same dialog serves Image › Adjustments
  * (destructive) and Layer › New Adjustment Layer (the layer's settings): the command differs, the
  * values are the same. Each opens with the values last OK'd for that kind in this session.
  */
@@ -124,6 +127,20 @@ export function HueSaturationDialog({ command, onClose }: Props) {
           <div className="photo-hue-bar" style={{ background: tintBar }} />
         </div>
       </div>
+    </DialogFrame>
+  )
+}
+
+/** Channel Mixer, Gradient Map and Selective Color: the settings the Properties panel shows for such a layer, kept here until OK. */
+export function AdjustmentFieldsDialog({ command, colors, onClose }: Props & { colors: CurrentColors }) {
+  const words = useKitEditor()
+  const kind = command.id.slice(command.id.lastIndexOf('.') + 1)
+  // A new gradient map runs from the foreground to the background colour; the others start with no change.
+  const initial = (): Record<string, unknown> => (kind === 'gradientMap' ? { stops: [[0, toEngine(colors.foreground)], [1, toEngine(colors.background)]] } : {})
+  const [params, setParams, keep] = useKept(kind, initial)
+  return (
+    <DialogFrame command={command.id} title={dialogTitle(words, command.title)} params={params} previewing onReset={() => setParams(initial())} onClose={closeWith(keep, onClose)}>
+      <AdjustmentFields kind={kind} params={params} live set={(patch) => setParams((current) => ({ ...current, ...patch }))} foreground={colors.foreground} background={colors.background} />
     </DialogFrame>
   )
 }

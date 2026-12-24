@@ -81,7 +81,8 @@ const dragged = (start: KitPointer, pointer: KitPointer, zoom: number) => Math.h
  * Direct Selection: a press on a selected anchor's direction point
  * drags it (a smooth point keeps its direction lines in line; Alt breaks them); on an anchor
  * selects it (Shift adds or takes it away) and a drag moves the selected anchors; on a segment
- * selects its two anchors, a drag bends it; elsewhere a drag selects the anchors inside its box.
+ * selects its two anchors, a drag bends it; Alt on an anchor or a segment selects its whole subpath,
+ * and a drag moves that; elsewhere a drag selects the anchors inside its box.
  * Works on the work path and the active shape layer's path; each drag is one history step.
  */
 export function directGesture(env: PhotoToolEnv, start: KitPointer, { overlay, viewport }: Context, tool = 'DirectSelection'): KitGesture {
@@ -102,6 +103,7 @@ export function directGesture(env: PhotoToolEnv, start: KitPointer, { overlay, v
     for (const target of targets) {
       const anchor = hitAnchor(target.path, p, reach)
       if (!anchor) continue
+      if (start.alt) return { kind: 'anchor', target, anchor, anchors: subpathAnchors(target.path, anchor[0]) }
       const chosen = view ? selectedOn(view, target) : []
       const has = chosen.some(([s, k]) => s === anchor[0] && k === anchor[1])
       // A press on a selected anchor drags them all; Shift adds one (or takes it away on a click); else it alone.
@@ -110,6 +112,7 @@ export function directGesture(env: PhotoToolEnv, start: KitPointer, { overlay, v
     }
     for (const target of targets) {
       const segment = hitSegment(target.path, p, reach)
+      if (segment && start.alt) return { kind: 'anchor', target, anchor: [segment.subpath, segment.knot], anchors: subpathAnchors(target.path, segment.subpath) }
       if (segment) return { kind: 'segment', target, ...segment }
     }
     return { kind: 'marquee', targets }

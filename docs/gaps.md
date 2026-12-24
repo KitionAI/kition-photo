@@ -87,7 +87,13 @@ land work, then this list. The comparison with the target application is in
 - `photo.editor.presets`: The Window menu has no rows for the two panels (they are tabs beside Color); patterns a person defines stay with the session, not kept for the next one (an image keeps those it uses); no import or export of a library from the panels.
 - `photo.editor.color-range`: No Skin Tones, and no saving or loading of the settings; with the dialog's Preview off the picture shows only the image.
 - `photo.editor.words`: The built-in names and the titles no menu holds are translated to Chinese only; the other languages show them in English.
+- `photo.editor.mask-by-hand`: The veil of a layer mask is always half red (the Quick Mask's colour and opacity are its own options); a single channel shows in gray, never in its colour; a vector mask is not a target.
+- `photo.editor.menu-rows`: Edit Contents of an object layer is left out until it can open in a tab of its own that writes back; a copy is made without the fonts a host lends.
+- `photo.text.search`: The dictionary is English; words of other scripts are passed over, and a word added to it is kept for the session only.
+- `photo.editor.layer-rows`: An effect's row is not dragged to another layer, and an object layer's filters have no rows of their own.
+- `photo.editor.adjustment-dialogs`: Black & White, Photo Filter and Color Lookup still use the dialog drawn from their parameters; Color Lookup's own look file is chosen in the Properties panel of its layer; the bar of hues of Hue/Saturation is not there.
+- `photo.editor.sources`: The sources are the open document's: the editor holds one document, so another file's layer is placed first.
 
 ## Catalogue
 
-The catalogue has 107 features: 61 `has`, 46 not yet.
+The catalogue has 113 features: 67 `has`, 46 not yet.

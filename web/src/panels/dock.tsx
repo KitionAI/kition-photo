@@ -226,7 +226,7 @@ export const PANEL_CONTROLS: KitUiItem[] = [
 export type DockState = {
   info: PhotoInfo
   maskTarget: boolean
-  onMaskTarget: (on: boolean) => void
+  onMaskTarget: (on: boolean, layer?: number) => void
   /** The foreground and background colours (the engine's). */
   colors: PhotoColorStore
   /** The Type tool's options, and their setter (the Properties, Character, and Paragraph panels' type fields set them). */
@@ -312,7 +312,7 @@ export function PhotoDock({ state, windows, dock }: { state: DockState; windows:
     setForeground: (foreground) => state.colors.set({ foreground }),
   }
   const content: Record<string, () => ReactNode> = {
-    layers: () => <LayersPanel info={state.info} maskTarget={state.maskTarget} onMaskTarget={state.onMaskTarget} />,
+    layers: () => <LayersPanel info={state.info} maskTarget={state.maskTarget} onMaskTarget={state.onMaskTarget} onProperties={() => dock.current?.showTab('properties')} />,
     channels: () => <ChannelsPanel info={state.info} maskTarget={state.maskTarget} onMaskTarget={state.onMaskTarget} />,
     paths: () => <PathsPanel info={state.info} foreground={state.colors.foreground} />,
     properties: () => <PropertiesPanel info={state.info} foreground={state.colors.foreground} background={state.colors.background} typeTarget={typeTarget} />,

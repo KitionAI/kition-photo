@@ -275,7 +275,8 @@ const GRADIENT_EVERY_MS = 60
 
 /**
  * The Gradient: a drag makes a Gradient Fill layer of the current gradient (upstream's live
- * "Gradient"), or with "Classic gradient" paints it into the pixels. The gradient shows while the
+ * "Gradient"), or with "Classic gradient" paints it into the pixels; a targeted mask, alpha channel
+ * or Quick Mask is painted either way, as it holds no layers. The gradient shows while the
  * drag runs (the editor previews the command with the line so far, one
  * history step for the drag); Shift holds it to 45° steps, Escape takes it away. While a gradient
  * fill layer is selected its gradient stays on the canvas: a press on it edits it
@@ -289,7 +290,8 @@ export function gradientTool(env: PhotoToolEnv): KitTool {
       const selected = env.options.gradientClassic ? null : (env.gradient?.get().gradient ?? null)
       const grab = selected && gradientUnder(env, start, (x, y) => viewport.toScreen(x, y))
       if (grab) return gradientEditGesture(env, grab, start, viewport.view.zoom)
-      const command = selected ? 'gradient.fill.set' : env.options.gradientClassic ? 'paint.gradient' : 'gradient.fill.add'
+      const pixels = env.options.gradientClassic || !env.paintsLayer()
+      const command = selected ? 'gradient.fill.set' : pixels ? 'paint.gradient' : 'gradient.fill.add'
       const endOf = (pointer: KitPointer) => (pointer.shift ? snap45(start, pointer) : { x: pointer.x, y: pointer.y })
       const params = (pointer: KitPointer) => {
         const end = endOf(pointer)

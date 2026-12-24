@@ -1,0 +1,20 @@
+format: 1
+id: photo.text.search/other-scripts
+feature: photo.text.search
+intent: >-
+  The English speller passes over words of other scripts, and checks the English ones between them.
+layer: gate
+source:
+  kind: probe
+  from: crates/support/text/src/spell.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-text, --lib, other_scripts_are_passed_over]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 900
+since: "2026-12-24"

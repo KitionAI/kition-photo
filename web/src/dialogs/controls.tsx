@@ -41,10 +41,10 @@ export function FieldRow({ label, children, htmlFor }: { label: string; children
 }
 
 export function ColorRow({ label, value, onChange, disabled, testId }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean; testId?: string }) {
-  // The chip opens the Color Picker over the dialog.
+  // The chip opens the Color Picker over the dialog, whose preview follows the colour picked.
   return (
     <FieldRow label={label}>
-      <ColorWell value={value} label={label} disabled={disabled} onChange={(next) => onChange(next)} testId={testId} />
+      <ColorWell live value={value} label={label} disabled={disabled} onChange={(next) => onChange(next)} testId={testId} />
     </FieldRow>
   )
 }

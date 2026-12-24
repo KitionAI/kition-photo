@@ -1,0 +1,21 @@
+format: 1
+id: photo.paint.tools/healing-at-the-edge
+feature: photo.paint.tools
+intent: >-
+  A Healing Brush stroke over the picture's edge keeps the colour there: past the edge there is nothing to
+  match, not black.
+layer: gate
+source:
+  kind: probe
+  from: crates/engine/engine/src/retouch_cmds/tests.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-engine, --lib, healing_brush_over_the_edge_keeps_the_colour_there]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 1800
+since: "2026-12-24"

@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.sources/fields
+feature: photo.editor.sources
+intent: >-
+  What the three dialogs send, run by the engine: a layer's channel, its inverse, a saved channel, a mask, Add
+  and Subtract with their scale and offset, and every blending offered.
+layer: gate
+source:
+  kind: probe
+  from: web/src/dialogs/sources.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/dialogs/sources.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 120
+since: "2026-12-24"

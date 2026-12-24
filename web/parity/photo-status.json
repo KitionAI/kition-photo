@@ -576,8 +576,9 @@
     "wave": 2
   },
   "menu:File/Generate/file.generate.imageAssets": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 2,
+    "reason": "Writes files beside the document when it is saved, which the host does not let the engine do."
   },
   "menu:File/Import/file.import.notes": {
     "status": "hidden",
@@ -1136,8 +1137,9 @@
     "wave": 2
   },
   "menu:Image/Analysis/image.analysis.recordMeasurements": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 2,
+    "reason": "Measurement needs the Measurement Log panel, cut for the launch."
   },
   "menu:Image/Analysis/image.analysis.rulerTool": {
     "status": "done",
@@ -1763,8 +1765,9 @@
     "wave": 1
   },
   "menu:Layer/Object Layers/layer.objectLayers.editContents": {
-    "status": "done",
-    "wave": 1
+    "status": "todo",
+    "wave": 2,
+    "reason": "The engine opens the contents in place of the image; a tab of their own that writes back is not built yet."
   },
   "menu:Layer/Object Layers/layer.objectLayers.exportContents": {
     "status": "todo",

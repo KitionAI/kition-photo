@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KitEngine, RasterRect } from '@kition/sdk/editor'
 import type { PhotoInfo } from '../photo'
-import { disabledWithMaskTarget, maskTargetApplies, withMaskTarget, type MaskTargetCommands } from './maskTarget'
+import { NO_REPAINT } from '../tools/canvas/common'
+import { disabledWithMaskTarget, maskAdded, maskedLayers, maskTargetApplies, maskTargeted, usesUpSelection, withMaskTarget, type MaskChoice, type MaskTargetCommands } from './maskTarget'
 
 type Session = { doc: KitEngine | null; state: PhotoInfo | null; run: (command: string, params?: Record<string, unknown>, damage?: RasterRect | null) => Promise<unknown> }
 
@@ -22,23 +23,38 @@ async function aimed(doc: KitEngine): Promise<MaskTargetCommands> {
  * The mask target, and the session the editor runs through: every command it runs (canvas tools,
  * menus, keys, dialogs) is aimed at the active layer's mask while the mask is the target, as
  * upstream's central `run` does, and its enabled checks ask the engine with that aim (a targeted
- * mask enables Invert on an adjustment layer). Viewing a mask targets it too. The agent's runs
+ * mask enables Invert on an adjustment layer). A mask just added is the target, and so is an
+ * adjustment or fill layer's own (they have no pixels); selecting another layer starts over from
+ * there. Viewing a mask targets it too. The agent's runs
  * (`ai/run`) are not aimed: they name their own target. The checks are asked again after every change, and every way the target
  * changes (a thumbnail or channel click) runs a command first.
  */
 export function useMaskTarget<S extends Session>(session: S) {
-  const [maskTarget, setMaskTarget] = useState(false)
+  const [choice, setChoice] = useState<MaskChoice | null>(null)
   const { doc } = session
   const documentNow = useRef(doc)
   documentNow.current = doc
-  useLayoutEffect(() => { setMaskTarget(false) }, [doc])
+  const active = session.state?.activeLayer
+  const activeNow = useRef(active)
+  activeNow.current = active
+  /** Targets the mask (or the pixels) of `layer`, the active one unless the caller is just selecting it. */
+  const setMaskTarget = useCallback((mask: boolean, layer = activeNow.current) => setChoice(layer == null ? null : { layer, mask }), [])
+  useLayoutEffect(() => { setChoice(null) }, [doc])
+  // Another layer became the active one: the pick was for the last.
+  useLayoutEffect(() => { setChoice((kept) => (kept && kept.layer === active ? kept : null)) }, [active])
+  const masks = useRef<{ doc: KitEngine | null; masked: ReadonlyMap<number, boolean> }>({ doc: null, masked: new Map() })
+  useLayoutEffect(() => {
+    const added = masks.current.doc === doc ? maskAdded(masks.current.masked, session.state) : null
+    masks.current = { doc, masked: maskedLayers(session.state) }
+    if (added !== null) setChoice({ layer: added, mask: true })
+  }, [doc, session.state])
   // Viewing a layer mask (Alt-click, the Channels mask eye, or anything else that sets the view) targets it, as upstream's `sync_mask_targets`.
   const view = session.state?.channels?.layerMaskView
   const viewKey = view ? `${view.layer}:${view.mode}` : null
   useEffect(() => {
     if (viewKey) setMaskTarget(true)
-  }, [doc, viewKey])
-  const applies = maskTargetApplies(maskTarget, session.state)
+  }, [doc, viewKey, setMaskTarget])
+  const applies = maskTargetApplies(maskTargeted(choice, session.state), session.state)
   const appliesNow = useRef(applies)
   appliesNow.current = applies
   // The commands that follow the target are the engine's, fixed for its build: asked once per document.
@@ -76,7 +92,13 @@ export function useMaskTarget<S extends Session>(session: S) {
   const run = useCallback(
     async (command: string, params: Record<string, unknown> = {}, damage: RasterRect | null = null) => {
       const aimed = await aim(command, params)
-      return aimed ? baseRun(command, aimed, damage) : null
+      if (!aimed) return null
+      const open = documentNow.current
+      if (!open || !usesUpSelection(command, aimed) || (await open.disabledCommands()).includes('edit.deselectAll')) return baseRun(command, aimed, damage)
+      const coalesce = typeof aimed.coalesce === 'string' ? aimed.coalesce : `photo-selection-to-mask-${Date.now()}`
+      const answer = await baseRun(command, { ...aimed, coalesce }, damage)
+      if (answer !== null && documentNow.current === open) await baseRun('edit.deselectAll', { coalesce }, NO_REPAINT)
+      return answer
     },
     [aim, baseRun],
   )

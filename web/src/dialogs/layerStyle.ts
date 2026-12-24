@@ -48,9 +48,13 @@ export function contourLabel(word: string): string | null {
   return CONTOUR_LABELS[word] ?? null
 }
 
-/** A field of an effect: a slider (with its unit), a choice, a check box, a colour, a pattern, or the gradient. */
+/**
+ * A field of an effect: a slider (with its unit), a choice, a check box, a colour, a pattern, or the
+ * gradient. A slider with `of` belongs to that field: it shows while the field is set, and stands at
+ * `unset` (as the engine stores it) until the effect has a value of its own.
+ */
 export type FxField =
-  | { key: string; kind: 'slider'; min: number; max: number; softMax?: number; unit: string }
+  | { key: string; kind: 'slider'; min: number; max: number; softMax?: number; unit: string; of?: string; unset?: number }
   | { key: string; kind: 'choice'; options: readonly string[] }
   | { key: string; kind: 'check' }
   | { key: string; kind: 'color' }
@@ -58,6 +62,8 @@ export type FxField =
   | { key: string; kind: 'gradient' }
 
 const slider = (key: string, min: number, max: number, unit: string, softMax?: number): FxField => ({ key, kind: 'slider', min, max, unit, softMax })
+/** `field`, shown while `of` is set, at `unset` (the engine's own default) until it has a value. */
+const partOf = (of: string, unset: number, field: FxField): FxField => ({ ...field, of, unset }) as FxField
 const choice = (key: string, options: readonly string[]): FxField => ({ key, kind: 'choice', options })
 const check = (key: string): FxField => ({ key, kind: 'check' })
 const color = (key: string): FxField => ({ key, kind: 'color' })
@@ -86,10 +92,10 @@ export const EFFECT_FIELDS: Readonly<Record<EffectKind, readonly FxField[]>> = {
     slider('altitude', 0, 90, '°'),
     check('useGlobalLight'),
     check('contour'),
-    slider('contourRange', 1, 100, '%'),
+    partOf('contour', 0.5, slider('contourRange', 1, 100, '%')),
     { key: 'texture', kind: 'pattern', optional: true },
-    slider('textureScale', 1, 1000, '%', 200),
-    slider('textureDepth', -1000, 1000, '%'),
+    partOf('texture', 1, slider('textureScale', 1, 1000, '%', 200)),
+    partOf('texture', 1, slider('textureDepth', -1000, 1000, '%')),
   ],
   satin: [BLEND, color('color'), OPACITY, ANGLE, DISTANCE, SIZE, check('invert')],
   colorOverlay: [BLEND, color('color'), OPACITY],

@@ -1,0 +1,24 @@
+format: 1
+id: photo.editor.layer-rows/by-hand
+feature: photo.editor.layer-rows
+intent: >-
+  In the browser: the Layer menu's row hides the chosen layer and then shows it again; the chain unlinks and links the mask in one step each, a double click on an effect's row
+  opens Layer Style at it, its eye opens nothing, the contour's range stands at the engine's 50 % and is
+  what OK keeps, and a double click on a solid fill's picture opens the Color Picker, which the layer follows, as one step.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/layer-rows.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/layer-rows.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

@@ -7,8 +7,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHOTO_MENUS } from '../menus/catalog.ts'
 import { isHiddenInMenus } from '../menus/hidden.ts'
-import { CATALOGS } from '../strings.ts'
-import { blendLabel, humanize, initialValues, paramFields, paramsOf } from './params.ts'
+import { CATALOGS, PHRASES } from '../strings.ts'
+import { optionLabel, paramLabel } from './labels.ts'
+import { blendLabel, humanize, initialValues, paramFields, paramsOf, withValue } from './params.ts'
 import { dialogFor, isEllipsis } from './routes.ts'
 
 const engineDir = new URL('../../public/engine/', import.meta.url)
@@ -66,6 +67,19 @@ test("every generic dialog's control and choice has a Chinese label (the editor'
   assert.deepEqual(own(zh), own(en))
 })
 
+test('a word with two meanings is translated for the dialog it stands in', () => {
+  const zh = CATALOGS['zh-CN']
+  // Upstream's catalog gives "Type" the Type menu's word, "Zoom" the Zoom tool's.
+  const words = { t: (key) => zh[key] ?? key, phrase: (english) => PHRASES['zh-CN'][english] ?? `upstream: ${english}` }
+  assert.equal(paramLabel(words, 'kind', 'filter.distort.wave'), '类型')
+  assert.equal(paramLabel(words, 'count', 'filter.stylize.tiles'), '拼贴数')
+  assert.equal(paramLabel(words, 'elevation', 'filter.render.lightingEffects'), '仰角')
+  assert.notEqual(paramLabel(words, 'height', 'filter.render.lightingEffects'), paramLabel(words, 'elevation', 'filter.render.lightingEffects'))
+  assert.deepEqual(['spot', 'point', 'infinite'].map((kind) => optionLabel(words, kind, 'filter.render.lightingEffects', 'lightType')), ['聚光灯', '点光', '无限光'])
+  assert.equal(optionLabel(words, 'zoom', 'filter.render.lensFlare', 'lens'), '50-300 毫米变焦')
+  assert.equal(optionLabel(words, 'zoom', 'filter.blur.radialBlur', 'method'), 'upstream: Zoom')
+})
+
 /** A document with a painted, selected layer: what most dialogs act on. */
 function paintedDocument() {
   const doc = sdk.PhotoDocument.create('Untitled', 64, 64)
@@ -101,6 +115,74 @@ test("every generic dialog's starting values run in the engine (the rows that fa
   }
   assert.deepEqual(refused, [], 'dialogs whose starting values the engine refuses')
   assert.ok(ran > 100, `ran ${ran}`)
+})
+
+/** A picture with colour, shade and an edge everywhere, on a layer of its own, and the editor's colours set to neither black nor white. */
+function colourfulDocument(command) {
+  const doc = sdk.PhotoDocument.create('Untitled', 96, 64)
+  const run = (id, params) => doc.execute(id, JSON.stringify(params))
+  run('layer.new.layer', {})
+  for (const [x, y, width, height, rgb] of [[0, 0, 96, 64, '#7a94b8'], [6, 6, 40, 30, '#d8602c'], [36, 24, 44, 34, '#3c8a4e'], [60, 4, 30, 26, '#e8d890'], [16, 40, 14, 18, '#402848']]) {
+    run('select.rect', { x, y, width, height })
+    run('edit.fill', { contents: 'color', color: { rgb } })
+  }
+  run('edit.deselectAll', {})
+  run('tool.setColors', { foreground: { rgb: '#c03060' }, background: { rgb: '#30a0c0' } })
+  if (/^select\.modify|smartFill|saveSelection|crop/i.test(command)) run('select.rect', { x: 20, y: 14, width: 50, height: 36 })
+  return doc
+}
+
+test('a generic dialog left as it opened does what its command does by itself', { skip }, () => {
+  const colors = { foreground: '#c03060', background: '#30a0c0' }
+  const differ = []
+  let compared = 0
+  for (const { command, kind } of rows()) {
+    if (kind !== 'params') continue
+    const fields = paramFields(command, colors)
+    const [bare, dialog] = [{}, paramsOf(fields, initialValues(fields))].map((params) => {
+      const doc = colourfulDocument(command.id)
+      try {
+        doc.execute(command.id, JSON.stringify(params))
+        return Buffer.from(doc.render(0, 0, 1, 96, 64))
+      } catch {
+        return null
+      } finally {
+        doc.free()
+      }
+    })
+    // A command that needs a value refuses to run bare: its dialog has nothing to agree with.
+    if (!bare) continue
+    compared += 1
+    // Two levels of a channel: a colour the engine keeps as fractions is written in 8 bits here.
+    const off = dialog ? dialog.reduce((most, value, index) => Math.max(most, Math.abs(value - bare[index])), 0) : 255
+    if (off > 2) differ.push(`${command.id}: off by ${off}`)
+  }
+  assert.deepEqual(differ, [], 'dialogs whose untouched OK is not the command\'s own default')
+  assert.ok(compared > 100, `compared ${compared}`)
+})
+
+test("a photo filter's colour is the chosen filter's until the person picks another", { skip }, () => {
+  for (const id of ['image.adjustments.photoFilter', 'layer.newAdjustmentLayer.photoFilter']) {
+    const command = engine.get(id)
+    const fields = paramFields(command)
+    const density = fields.find((field) => field.key === 'density')
+    assert.deepEqual([density.min, density.max, density.initial], [0, 100, 25], `${id}: density in percent`)
+    const drawn = (params) => {
+      const doc = colourfulDocument(id)
+      doc.execute(id, JSON.stringify(params))
+      const pixels = Buffer.from(doc.render(0, 0, 1, 96, 64)).toString('base64')
+      doc.free()
+      return pixels
+    }
+    const start = initialValues(fields)
+    for (const filter of fields.find((field) => field.key === 'filter').options) {
+      const values = withValue(fields, start, 'filter', filter)
+      assert.equal(drawn(paramsOf(fields, values)), drawn({ filter }), `${id}: ${filter}`)
+    }
+    const own = withValue(fields, withValue(fields, start, 'filter', 'green'), 'color', '#ff00ff')
+    assert.equal(own.color, '#ff00ff')
+    assert.equal(own.filter, 'green')
+  }
 })
 
 /** The rows upstream labels without "…" that ask before they run, and Refine Selection…. */
@@ -163,4 +245,21 @@ test('no row the menus draw is refused for want of a value it never asks for', {
       doc.free()
     }
   assert.deepEqual([...refused], [], 'rows that fail unless something asks for a value')
+})
+
+test('Smart Scale asks for the size in percent, and changes nothing until it is set', { skip }, () => {
+  const command = engine.get('edit.smartScale')
+  const fields = paramFields(command)
+  assert.equal(dialogFor({ id: command.id, title: command.title, asks: fields.length > 0 }), 'params')
+  assert.deepEqual(fields.map((field) => field.key).sort(), ['amount', 'protectSkinTones', 'scaleX', 'scaleY'])
+  const size = (values) => {
+    const doc = colourfulDocument(command.id)
+    try {
+      return JSON.parse(doc.execute(command.id, JSON.stringify(paramsOf(fields, { ...initialValues(fields), ...values })))).to
+    } finally {
+      doc.free()
+    }
+  }
+  assert.deepEqual(size({}), [96, 64])
+  assert.deepEqual(size({ scaleX: 50 }), [48, 64])
 })

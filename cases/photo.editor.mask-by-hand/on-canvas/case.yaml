@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.mask-by-hand/on-canvas
+feature: photo.editor.mask-by-hand
+intent: >-
+  The canvas's pixels show the Quick Mask as a red veil, a layer mask alone in gray or as a veil, and the
+  picture without the channels that are off, zoomed in, out and in a corner, and the plain picture otherwise.
+layer: gate
+source:
+  kind: probe
+  from: bindings/wasm/src/channel_view.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-kit, --lib, channel_view]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 1800
+since: "2026-12-24"

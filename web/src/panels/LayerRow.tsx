@@ -72,6 +72,10 @@ export type LayerRowProps = {
     disclosure: (all: boolean) => void
     effects: (all: boolean) => void
     effectEye: (index: number | null, visible: boolean) => void
+    /** A press on one of the layer's effect rows chooses the layer. */
+    effectClick: () => void
+    /** A double click on an effect row opens the Layer Style dialog at that effect (`key`: its command's last word). */
+    effectOpen: (key: string) => void
     rename: (text: string) => void
     renamed: (commit: boolean) => void
   }
@@ -143,7 +147,9 @@ export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, d
         </span>
         {layer.hasMask ? (
           <>
-            {layer.maskLinked ? <Link size={10} className="photo-layer-chain" aria-hidden="true" /> : <span className="photo-layer-chain" />}
+            <span className="photo-layer-chain" data-part="chain" data-linked={layer.maskLinked} title={readOnly ? undefined : label(layer.maskLinked ? 'Unlink Layer Mask' : 'Link Layer Mask')} data-testid={`photo-layer-chain-${id}`}>
+              <Link size={10} aria-hidden="true" />
+            </span>
             <span className="photo-layer-thumb" data-part="mask" data-target={primary && maskTarget} data-disabled={!layer.maskEnabled} data-testid={`photo-layer-mask-${id}`}>
               <Thumbnail image={maskImage} size={THUMB} />
             </span>
@@ -197,9 +203,9 @@ export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, d
       </div>
       {layer.effects && effectsOpen ? (
         <ul className="photo-effects" style={{ paddingLeft: 30 + layer.depth * 14 + THUMB + 10 }}>
-          {[{ name: label('Effects'), on: layer.effects.enabled, index: null as number | null }, ...layer.effects.items.map((item, index) => ({ name: label(item.kind), on: item.enabled, index }))].map((row) => (
-            <li key={row.index ?? 'all'} className="photo-effect" data-off={!row.on}>
-              <span className="photo-layer-eye photo-effect-eye">
+          {[{ name: label('Effects'), on: layer.effects.enabled, index: null as number | null, key: 'blendingOptions' }, ...layer.effects.items.map((item, index) => ({ name: label(item.kind), on: item.enabled, index, key: item.key }))].map((row) => (
+            <li key={row.index ?? 'all'} className="photo-effect" data-off={!row.on} onClick={on.effectClick} onDoubleClick={() => on.effectOpen(row.key)} data-testid={`photo-effect-${id}-${row.index ?? 'all'}`}>
+              <span className="photo-layer-eye photo-effect-eye" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
                 {readOnly ? null : (
                   <KitElement id="control:layers.visibility">
                     <EyeButton visible={row.on} label={label('Toggle visibility')} onPress={() => on.effectEye(row.index, !row.on)} tabIndex={-1} testId={`photo-effect-visibility-${id}-${row.index ?? 'all'}`} />

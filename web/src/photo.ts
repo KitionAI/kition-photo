@@ -1,5 +1,9 @@
 import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
 import { EFFECT_LABELS, isEffectKind } from './dialogs/layerStyle.ts'
+import { hexOf } from './engineColor.ts'
+
+/** The command that gives a solid colour fill layer another colour. */
+export const SOLID_COLOR = 'layer.fill.setSolidColor'
 
 /** A layer's locks (Layers panel Lock buttons). */
 export type PhotoLocks = { transparentPixels: boolean; pixels: boolean; position: boolean; artboard: boolean; all: boolean }
@@ -46,6 +50,8 @@ export type PhotoLayer = {
   artboard: boolean
   /** A type layer's font family (its first run's), for the Type tool's served fonts; undefined for other layers. */
   font?: string
+  /** A solid colour fill layer's colour; null for every other layer. */
+  fillColor: string | null
 }
 
 /** A channel as the Channels panel lists it. */
@@ -112,6 +118,8 @@ type InspectedLayer = {
   area?: PhotoArea
   locks?: Partial<PhotoLocks>
   effects?: { hidden?: boolean; items?: { kind?: string; hidden?: boolean }[] }
+  /** What a fill layer fills with: a colour object, a gradient, or a pattern. */
+  fillContent?: unknown
   adjustment?: { kind?: string; name?: string } | null
   adjustmentKind?: string
   adjustmentParams?: Record<string, unknown>
@@ -184,6 +192,7 @@ function flatten(layers: readonly InspectedLayer[] | undefined, depth: number, f
       adjustment: layer.adjustmentKind ? adjustmentOf(layer) : null,
       artboard: layer.artboard != null,
       font: layer.text?.fontFamily,
+      fillColor: layer.kind === 'fill' ? hexOf(layer.fillContent) : null,
     })
     flatten(layer.children, depth + 1, folded || layer.expanded === false, out)
   }

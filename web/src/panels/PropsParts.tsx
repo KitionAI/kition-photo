@@ -71,6 +71,6 @@ export function EditingControls({ children }: { children: ReactNode }) {
 }
 
 export function ColorSwatch({ label, value, disabled, onChange, testId }: { label: string; value: string; disabled?: boolean; onChange: (value: string, final: boolean) => void; testId?: string }) {
-  // The chip opens the Color Picker: its OK is one final change.
-  return <ColorWell value={value} label={label} disabled={disabled} onChange={onChange} testId={testId} />
+  // The chip opens the Color Picker: its session is one history step, like a slider's drag.
+  return <ColorWell live value={value} label={label} disabled={disabled} onChange={onChange} testId={testId} />
 }

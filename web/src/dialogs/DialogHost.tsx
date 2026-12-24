@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useKitEditor, useUi, type KitCommand } from '@kition/sdk/editor'
 import type { PhotoInfo } from '../photo'
-import { BrightnessContrastDialog, ColorBalanceDialog, CurvesDialog, HueSaturationDialog, LevelsDialog } from './AdjustmentDialogs'
+import { AdjustmentFieldsDialog, BrightnessContrastDialog, ColorBalanceDialog, CurvesDialog, HueSaturationDialog, LevelsDialog } from './AdjustmentDialogs'
 import { FillDialog, StrokeDialog } from './FillStrokeDialogs'
 import { NewDocumentDialog } from './NewDocumentDialog'
 import { PreferencesDialog } from './PreferencesDialog'
@@ -15,6 +15,7 @@ import type { Matte } from './colorRange'
 import type { Live } from '../panels/live'
 import { RGB_CHANNELS } from './levels'
 import type { Histograms } from './ToneEditors'
+import { FindTextDialog, SpellingDialog } from './TextDialogs'
 import { LayerStyleDialog, type LayerStyleStart } from './LayerStyleDialog'
 import { EFFECT_KINDS, isEffectKind, type StyleAnswer } from './layerStyle'
 
@@ -160,6 +161,8 @@ export function PhotoDialogs({ api, onShown, info, colors, prefs, onPlace, color
         return <BrightnessContrastDialog {...props} />
       case 'colorBalance':
         return <ColorBalanceDialog {...props} />
+      case 'adjustment':
+        return <AdjustmentFieldsDialog {...props} colors={colors} />
       case 'imageSize':
         return <ImageSizeDialog {...props} info={info} />
       case 'canvasSize':
@@ -170,6 +173,10 @@ export function PhotoDialogs({ api, onShown, info, colors, prefs, onPlace, color
         return <StrokeDialog {...props} info={info} colors={colors} />
       case 'colorRange':
         return <ColorRangeDialog {...props} info={info} {...colorRange} />
+      case 'spelling':
+        return <SpellingDialog {...props} info={info} />
+      case 'findText':
+        return <FindTextDialog {...props} info={info} />
       case 'layerStyle': {
         const layer = info.layers.find((item) => item.id === info.activeLayer)
         return layer && open.style ? <LayerStyleDialog {...props} layer={layer} start={open.style} /> : null
@@ -180,7 +187,7 @@ export function PhotoDialogs({ api, onShown, info, colors, prefs, onPlace, color
       case 'frame':
         return null
       case 'params':
-        return <ParamsDialog {...props} info={info} values={open.values} />
+        return <ParamsDialog {...props} info={info} colors={colors} values={open.values} />
     }
   })()
   // A new dialog (its serial) starts from its own values, never the last one's.

@@ -1,0 +1,23 @@
+/** Photo Filter's presets (`adjust_params::PHOTO_FILTERS`): id, label, and colour. */
+export const PHOTO_FILTERS = [
+  ['warming85', 'Warming Filter (85)', '#ec8a00'],
+  ['warmingLBA', 'Warming Filter (LBA)', '#fa9600'],
+  ['warming81', 'Warming Filter (81)', '#ebb113'],
+  ['cooling80', 'Cooling Filter (80)', '#006dff'],
+  ['coolingLBB', 'Cooling Filter (LBB)', '#005dff'],
+  ['cooling82', 'Cooling Filter (82)', '#00b5ff'],
+  ['red', 'Red', '#ea1a1a'],
+  ['orange', 'Orange', '#f38417'],
+  ['yellow', 'Yellow', '#f9e31c'],
+  ['green', 'Green', '#19c919'],
+  ['cyan', 'Cyan', '#1dcbea'],
+  ['blue', 'Blue', '#1d35ea'],
+  ['violet', 'Violet', '#9b1dea'],
+  ['magenta', 'Magenta', '#e318e3'],
+  ['sepia', 'Sepia', '#ac7a33'],
+  ['deepRed', 'Deep Red', '#ff0000'],
+  ['deepBlue', 'Deep Blue', '#0022cd'],
+  ['deepEmerald', 'Deep Emerald', '#008c00'],
+  ['deepYellow', 'Deep Yellow', '#ffd500'],
+  ['underwater', 'Underwater', '#00c2b1'],
+] as const

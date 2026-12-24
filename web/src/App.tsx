@@ -73,6 +73,7 @@ import { PhotoDock, dockGroupId } from './panels/dock'
 import { createLive, trackPointer, useLive, type DocPoint } from './panels/live'
 import { usePhotoColors } from './colors'
 import { PresetsProvider, usePhotoPresets } from './presets/usePresets'
+import { paintsLayer } from './panels/maskTarget'
 import { useMaskTarget } from './panels/useMaskTarget'
 import { pendingFontChoices, pendingTypeFont } from './panels/useTypeStyle'
 import { TextField, type TextDraft, type TextFieldActions } from './TextField'
@@ -1072,6 +1073,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             return prefsNow.current.proportionalTransform
           },
         },
+        paintsLayer: () => paintsLayer(stateNow.current, maskTargetNow.current),
         preview: (command) => livePreview(previewEngine(command, (name, params) => sessionRunNow.current(name, params), revisionNow), () => toast('error', t('commandFailed'))),
         setCursor: setToolCursor,
         get selectionOutline() {
@@ -1337,11 +1339,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     workspace.current?.focus()
     updateCrop(null, true)
   }
-  /** Edit › Free Transform (Cmd+T), and Edit › Transform's Scale, Rotate, Skew, Distort, Perspective and Warp (`mode`). */
-  const startTransform = async (mode?: TransformMode | 'warp') => {
+  /** Edit › Free Transform (Cmd+T), and Edit › Transform's Scale, Rotate, Skew, Distort, Perspective and Warp (`mode`); of the selection's outline for Select › Transform Selection. */
+  const startTransform = async (mode?: TransformMode | 'warp', selection = false) => {
     if (readOnly) return
-    try { await holdTransform() } catch { releaseTransform(); return }
-    if (!transformNow.current.start(mode)) { releaseTransform(); return }
+    // The outline is this person's own: no layer to hold.
+    if (!selection) try { await holdTransform() } catch { releaseTransform(); return }
+    if (!transformNow.current.start(mode, selection)) { releaseTransform(); return }
     workspace.current?.focus({ preventScroll: true })
   }
   // View's zoom rows, as upstream's (`menus.rs`, `view_cmds.rs`); Print Size assumes a 72 ppi screen.
@@ -1388,6 +1391,22 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const dialogApi = useRef<Dialogs | null>(null)
   // A dialog of `PhotoDialogs` is open (autosave waits).
   const [dialogShown, setDialogShown] = useState(false)
+  // Its preview is looked at close up: View's zoom keys work while a dialog holds the keyboard.
+  const viewCommandNow = useRef(viewCommand)
+  viewCommandNow.current = viewCommand
+  useEffect(() => {
+    if (!dialogShown) return
+    const zoom = (event: globalThis.KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+      const row = new Map([['=', 'view.zoomIn'], ['+', 'view.zoomIn'], ['-', 'view.zoomOut'], ['0', 'view.fitOnScreen'], ['1', 'view.actualPixels']]).get(event.key)
+      if (!row) return
+      event.preventDefault()
+      event.stopPropagation()
+      viewCommandNow.current(`kit:${row}`)
+    }
+    window.addEventListener('keydown', zoom, true)
+    return () => window.removeEventListener('keydown', zoom, true)
+  }, [dialogShown])
   const runNow = useRef(run)
   runNow.current = run
   // Files in and out: Place Embedded picks through the host, Copy also
@@ -1403,6 +1422,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         // Edit › Transform › Scale, Rotate, Skew, Distort, Perspective, Warp: Free Transform's box in that mode.
         const mode = TRANSFORM_MODE_ROWS[command]
         if (mode) return startTransformNow.current(mode)
+        if (command === 'select.transformSelection') return startTransformNow.current(undefined, true)
         // While the box is open, a turn or a flip is the box's, and Undo and Redo step through its changes.
         if (transformNow.current.boxNow.current) {
           const turn = TRANSFORM_TURN_ROWS[command]
@@ -1500,12 +1520,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // A viewer's menus leave out the rows that edit (View's guides and slices) and the Window rows of
   // panels and bars it does not have.
   const viewerHides = useMemo(() => (readOnly ? (command: string) => editorOnlyRow(command) || byId.get(command)?.mutates === true : undefined), [readOnly, byId])
+  const layersHidden = state != null && state.layers.some((layer) => layer.selected) && state.layers.every((layer) => !layer.selected || !layer.visible)
   const menuTabs = useMemo(
     () =>
-      photoMenuTabs({ windows, dock: dockTabs, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions, phrase, viewChecked: viewCheck, viewerHides }).map((tab) =>
+      photoMenuTabs({ layersHidden, windows, dock: dockTabs, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions, phrase, viewChecked: viewCheck, viewerHides }).map((tab) =>
         tab.id === 'File' ? photoFileTab({ byId, host, t }, { phrase, t, onKitCommand: runKitCommand, onCommand: dialogs.invoke, before: fileActions.File }) : tab,
       ),
-    [windows, dockTabs, runKitCommand, dialogs, fileActions, phrase, viewCheck, viewerHides, byId, host, t],
+    [windows, dockTabs, runKitCommand, dialogs, fileActions, phrase, viewCheck, viewerHides, layersHidden, byId, host, t],
   )
   // Home's tool buttons choose as the rail does (the latest `chooseTool`); the tabs are built again when the tool changes, for its pressed state.
   const chooseToolNow = useRef(chooseTool)
@@ -2067,8 +2088,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                         setInterpolation: transform.setInterpolation,
                         warp: transform.box.warp,
                         canWarp: !transform.box.whole,
+                        outline: transform.box.layer === null,
                         switchWarp: () => {
-                          transform.start(transform.box?.warp ? transform.box.mode : 'warp')
+                          transform.start(transform.box?.warp ? transform.box.mode : 'warp', transform.box?.layer === null)
                           workspace.current?.focus({ preventScroll: true })
                         },
                         setStyle: transform.setStyle,

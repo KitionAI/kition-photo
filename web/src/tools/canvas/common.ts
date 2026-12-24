@@ -42,7 +42,8 @@ export type Interpolation = 'bicubic' | 'bilinear' | 'nearest'
  * and a grid need pixels).
  */
 export type TransformBox = {
-  layer: number
+  /** The layer it changes; null when it changes the selection's outline (Select › Transform Selection). */
+  layer: number | null
   whole: boolean
   rect: [number, number, number, number]
   quad: Quad
@@ -173,6 +174,8 @@ export type PhotoToolEnv = {
   measures?: Live<MeasureView>
   /** The selected gradient fill layer's gradient on the canvas, which the Gradient tool drags; absent where a tool runs on its own. */
   gradient?: GradientControl
+  /** Whether a paint lands on the layer's own pixels: not on a targeted mask, an alpha channel or the Quick Mask. */
+  paintsLayer: () => boolean
   /** A layer's kind (`Shape`, `Pixel`…) by id, or null: Path Selection picks a shape layer under the press. */
   layerKind?: (layer: number) => string | null
   /** Snapping: absent or off, points and boxes stay where they are. */

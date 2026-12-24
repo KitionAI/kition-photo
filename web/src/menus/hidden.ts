@@ -100,11 +100,14 @@ const NOT_BUILT: Readonly<Record<string, string>> = {
     ['integrations', 'interface', 'workspace', 'tools', 'fileHandling', 'export', 'performance', 'scratchDisks', 'cursors', 'transparencyAndGamut', 'unitsAndRulers', 'guidesGridAndSlices', 'plugIns', 'type', 'enhancedControls', 'rawDefaults'].map((page) => [`edit.preferences.${page}`, PREFERENCES]),
   ),
   'file.export.exportPreferences': PREFERENCES,
+  'edit.search': 'There is no search window (Cmd+K is Preferences): Select › Find Layers finds a layer, Editor Commands a command.',
   'edit.keyboardShortcuts': 'The keyboard shortcut editor is not built yet (Help › Keyboard Shortcuts lists them).',
   'edit.menus': 'The menu editor is not built yet; Customize hides and shows rows.',
   'edit.toolbar': 'The toolbar editor is not built yet; Customize hides and shows tools.',
   'edit.presets.presetManager': 'The preset manager is not built yet.',
   'edit.presets.exportImportPresets': 'The preset manager is not built yet.',
+  'file.generate.imageAssets': 'Writes files beside the document when it is saved, which the host does not let the engine do.',
+  'image.analysis.recordMeasurements': MEASUREMENT,
   'file.export.saveForWebLegacy': 'Writes files to a local folder; exporting through the host is not built yet.',
   'file.scripts.scriptEventsManager': 'Scripts run from local files, which a browser editor cannot.',
   'image.variables.define': VARIABLES,
@@ -153,6 +156,7 @@ const NOT_BUILT: Readonly<Record<string, string>> = {
   'view.patternPreview': 'Pattern Preview is not in the web engine.',
   'view.pixelArtPreview': 'Pixel Art Preview is not in the web engine.',
   // "…" rows whose values the generic dialog cannot ask (a file, a JSON map): without a dialog of their own they would run bare.
+  'layer.objectLayers.editContents': "The engine opens the contents in place of this image, and saving would write them over its file; a tab of their own that writes back is not built yet.",
   'layer.objectLayers.replaceContents': 'Needs a file picker for the new contents, not built yet.',
   'layer.objectLayers.exportContents': 'Writes the contents to a local file; exporting through the host is not built yet.',
   'layer.objectLayers.convertToLinked': 'Links the contents to a local file, which a browser editor cannot.',
@@ -185,6 +189,17 @@ const NOT_BUILT: Readonly<Record<string, string>> = {
   ),
 }
 
+/** Whole submenus with nothing behind any of their rows, which stood grey for good: by the start of their commands' names. */
+const NOT_BUILT_GROUPS: readonly (readonly [string, string])[] = [
+  ['window.arrange.', 'The editor shows one image; the host keeps its tabs and windows.'],
+  ['window.workspace.', 'Named workspaces are not built yet; the panels stay where a person put them.'],
+  ['type.fontPreviewSize.', 'The font list has one size.'],
+  ['type.languageOptions.', 'The text engine picks the features of a script by itself.'],
+  ['type.panels.glyphs', 'Glyphs are cut for the launch.'],
+  ['type.panels.characterStyles', 'Type styles are cut for the launch.'],
+  ['type.panels.paragraphStyles', 'Type styles are cut for the launch.'],
+]
+
 /**
  * Upstream rows a Kition row of its own stands for, with why, so a row the engine lacks is not
  * drawn twice. (Edit › Free Transform is a takeover in place: `kitMenus.ts`.)
@@ -206,7 +221,7 @@ export function kitOwnReason(command: string): string | null {
 
 /** Why the menus leave out `command` until its dialog or panel is built, or null. */
 export function notBuiltReason(command: string): string | null {
-  return NOT_BUILT[command] ?? null
+  return NOT_BUILT[command] ?? NOT_BUILT_GROUPS.find(([start]) => command.startsWith(start))?.[1] ?? null
 }
 
 /** Whether the menus leave out `command`: never shown on the web, or not built yet. */

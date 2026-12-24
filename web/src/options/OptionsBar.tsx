@@ -96,7 +96,7 @@ export function OptionsBar(props: BarProps) {
       <KitElement id="control:options">
         <div className="photo-options" data-testid="photo-options-bar" data-transform="" onKeyDown={fieldKeys}>
           <strong className="photo-options-tool" data-testid="photo-options-tool" data-tool="FreeTransform">
-            {phrase('Free Transform')}
+            {phrase(transform.outline ? 'Transform Selection' : 'Free Transform')}
           </strong>
           <BarSeparator />
           <TransformBar transform={props.transform} />

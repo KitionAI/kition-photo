@@ -313,7 +313,7 @@ export function transformGesture(env: PhotoToolEnv, grabbed: Handle, start: KitP
   const snapped = (pointer: KitPointer): KitPointer => {
     if (!env.snap || handle === 'rotate' || handle === 'centre') return pointer
     if (handle === 'inside') {
-      const moved = env.snap.move(bbox, pointer.x - from.x, pointer.y - from.y, zoom, new Set([box.layer]))
+      const moved = env.snap.move(bbox, pointer.x - from.x, pointer.y - from.y, zoom, new Set(box.layer === null ? [] : [box.layer]))
       return { ...pointer, x: from.x + moved.dx, y: from.y + moved.dy }
     }
     const at = env.snap.point({ x: pointer.x, y: pointer.y }, zoom)

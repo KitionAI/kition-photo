@@ -1170,6 +1170,9 @@ try {
   )
   await page.keyboard.press('x')
   await page.keyboard.press('d')
+  // Adjustments used up the selection there was (it became the Levels layer's mask): another to feather.
+  await page.keyboard.press('ControlOrMeta+a')
+  await until(async () => (await details()).hasSelection === true, 30)
   // Feather's key is upstream's (the engine binds none): the editor runs it as the menu row does.
   const unfeathered = (await inspect()).revision
   await kit.getByTestId('photo-tool-Brush').click()

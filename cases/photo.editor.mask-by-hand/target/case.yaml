@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.mask-by-hand/target
+feature: photo.editor.mask-by-hand
+intent: >-
+  What is painted: the person's pick for a layer, else the mask of an adjustment or fill layer; which commands
+  use the selection up; and that the engine names the commands that follow a targeted mask.
+layer: gate
+source:
+  kind: probe
+  from: web/src/panels/maskTarget.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/panels/maskTarget.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

@@ -3,6 +3,7 @@ import { BLEND_MODES as LAYER_BLEND_MODES } from '../tools/options.ts'
 import { shownAngle, storedAngle } from '../angles.ts'
 import { hexOf, toEngine } from '../engineColor.ts'
 import { shownPercent, storedRatio } from '../percent.ts'
+import { PHOTO_FILTERS } from '../photoFilters.ts'
 
 /**
  * A command's parameters as the generic dialog's fields: a slider for a
@@ -39,6 +40,9 @@ export const GIVEN_KEYS: Readonly<Record<string, readonly string[]>> = {
   'slice.divide': ['slice', 'number'],
 }
 
+/** Values a dialog has no control for: a gradient fill layer's end colour is its gradient's, set in the gradient editor; Smart Scale's size is asked in percent alone; one document is open, and Apply Image's sources are asked with its layers (`sources.ts`). */
+const NOT_ASKED: Readonly<Record<string, readonly string[]>> = { 'layer.newFillLayer.gradient': ['to'], 'edit.smartScale': ['width', 'height'], 'image.applyImage': ['sourceDocument', 'sourceInvert', 'maskDocument', 'maskInvert'] }
+
 /** The part of `given` that names what the command acts on (`GIVEN_KEYS`), for its params. */
 export function givenTarget(command: string, given: Readonly<Record<string, unknown>> | undefined): Record<string, unknown> {
   return Object.fromEntries(Object.entries(given ?? {}).filter(([key, value]) => value !== undefined && GIVEN_KEYS[command]?.includes(key)))
@@ -49,7 +53,11 @@ export type ParamField =
   | { key: string; kind: 'number'; min: number; max: number; decimals: number; initial: number | null; counterClockwise?: true; percent?: true }
   | { key: string; kind: 'choice'; options: readonly string[]; initial: string }
   | { key: string; kind: 'check'; initial: boolean }
-  | { key: string; kind: 'color'; initial: string }
+  /**
+   * `current`: it starts at the editor's foreground or background colour each time, never at the
+   * last OK's. `follows`: choosing another option of that field gives it the option's colour.
+   */
+  | { key: string; kind: 'color'; initial: string; current?: true; follows?: { key: string; colors: Readonly<Record<string, string>> } }
   | { key: string; kind: 'text'; initial: string }
 
 const NUMBER = String.raw`-?\d+(?:\.\d+)?`
@@ -91,7 +99,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 /**
  * Starting values for parameters whose engine default asks nothing useful:
  * New Guide has no default position, New Guide Layout's zero columns make no guides, and a warp has
- * no default style (its first, Custom, bends nothing), and one part down and across divides no slice; these dialogs start with a value.
+ * no default style (its first, Custom, bends nothing), one part down and across divides no slice,
+ * and a flame's own colour has no default; these dialogs start with a value.
  */
 // Written as [key, value] pairs: the engine's preferences scan (`prefs_usage.rs`) reads a key written
 // as an object member in any web source as a preference being read.
@@ -102,12 +111,47 @@ const STARTING: Readonly<Record<string, Readonly<Record<string, number | string>
     ['edit.transform.warp', [['style', 'arc']]],
     ['layer.objectLayers.warp', [['style', 'arc']]],
     ['slice.divide', [['horizontal', 2], ['vertical', 2]]],
+    // Its colour is used only with Use Custom Color, and has no default: a flame's orange, not black.
+    ['filter.render.flame', [['color', '#ff8c1a']]],
+    // Left out, the filter keeps its own; a dialog's slider shows it whole.
+    ['layer.editableFilter.blendingOptions', [['opacity', 1]]],
   ] as const).map(([command, values]) => [command, Object.fromEntries(values)]),
 )
 
+/** The editor's colours, for the parameters that default to one of them. */
+export type CurrentColors = { foreground: string; background: string }
+const PLAIN_COLORS: CurrentColors = { foreground: '#000000', background: '#ffffff' }
+
+/** Colours that belong to another parameter's choice: a photo filter's own. */
+const PHOTO_FILTER_COLOR = { color: { key: 'filter', colors: Object.fromEntries(PHOTO_FILTERS.map(([id, , color]) => [id, color])) } }
+const FOLLOWS: Readonly<Record<string, Readonly<Record<string, { key: string; colors: Readonly<Record<string, string>> }>>>> = {
+  'image.adjustments.photoFilter': PHOTO_FILTER_COLOR,
+  'layer.newAdjustmentLayer.photoFilter': PHOTO_FILTER_COLOR,
+}
+
+/**
+ * A colour's field. It starts where the engine's default is, which the schema gives in words
+ * (`default {"rgb":"#FFFFFF"}`, `default foreground`): a dialog left as it opened does what the
+ * command does by itself.
+ */
+function colorField(command: ParamsCommand, key: string, node: SchemaNode, colors: CurrentColors): ParamField {
+  const follows = FOLLOWS[command.id]?.[key]
+  if (follows) {
+    const choices = (command.schema as Record<string, SchemaNode> | null)?.[follows.key]
+    const first = choices?.default ?? choices?.enum?.[0]
+    return { key, kind: 'color', initial: (typeof first === 'string' ? follows.colors[first] : undefined) ?? '#000000', follows }
+  }
+  const starting = STARTING[command.id]?.[key]
+  if (typeof starting === 'string') return { key, kind: 'color', initial: starting }
+  const said = /\bdefault (?:the )?(?:(foreground|background)|\{"rgb":"(#[0-9a-f]{6})"\})/i.exec(node.description ?? '')
+  if (said?.[1]) return { key, kind: 'color', initial: colors[said[1].toLowerCase() as keyof CurrentColors], current: true }
+  const plain = typeof node.default === 'string' && /^#[0-9a-f]{6}$/i.test(node.default) ? node.default : null
+  return { key, kind: 'color', initial: plain ?? hexOf(node.default) ?? said?.[2]?.toLowerCase() ?? '#000000' }
+}
+
 /** One key's field, or null when the dialog does not ask for it. */
-export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode): ParamField | null {
-  if (SHARED_KEYS.has(key) || GIVEN_KEYS[command.id]?.includes(key)) return null
+export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode, colors: CurrentColors = PLAIN_COLORS): ParamField | null {
+  if (SHARED_KEYS.has(key) || GIVEN_KEYS[command.id]?.includes(key) || NOT_ASKED[command.id]?.includes(key)) return null
   const starting = STARTING[command.id]?.[key]
   if (node.enum?.length && node.enum.every((value) => typeof value === 'string')) {
     const options = node.enum as string[]
@@ -130,13 +174,15 @@ export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode):
     return { key, kind: 'number', min: node.minimum ?? -1_000_000, max: node.maximum ?? 1_000_000, decimals: integer ? 0 : 2, initial: fallback ?? null }
   }
   if (node.type === 'string') {
-    if (/colou?r$/i.test(key)) return { key, kind: 'color', initial: typeof node.default === 'string' && /^#[0-9a-f]{6}$/i.test(node.default) ? node.default : '#000000' }
+    if (/colou?r$/i.test(key)) return colorField(command, key, node, colors)
     // A free blend-mode name ("normal", "multiply", …) reads as a choice of the modes.
-    if (key === 'mode' || key === 'blend' || key === 'blending') return { key, kind: 'choice', options: BLEND_MODES, initial: typeof node.default === 'string' && BLEND_MODES.includes(node.default) ? node.default : 'normal' }
+    // `blending` works channel by channel (Apply Image, Calculations): it has two sums of its own and no mode of whole colours.
+    if (key === 'blending') return { key, kind: 'choice', options: CHANNEL_BLENDING, initial: typeof node.default === 'string' && CHANNEL_BLENDING.includes(node.default) ? node.default : 'normal' }
+    if (key === 'mode' || key === 'blend') return { key, kind: 'choice', options: BLEND_MODES, initial: typeof node.default === 'string' && BLEND_MODES.includes(node.default) ? node.default : 'normal' }
     return { key, kind: 'text', initial: typeof node.default === 'string' ? node.default : '' }
   }
   // A colour (`kdm.Color`, an object in the schema) shows as a colour field; it sends the object.
-  if ((node.type === 'json' || node.type === 'object') && /colou?r$/i.test(key)) return { key, kind: 'color', initial: hexOf(node.default) ?? '#000000' }
+  if ((node.type === 'json' || node.type === 'object') && /colou?r$/i.test(key)) return colorField(command, key, node, colors)
   // Arrays, objects, JSON and either-or values keep the engine's defaults.
   return null
 }
@@ -185,11 +231,11 @@ function inPercent(field: ParamField): ParamField {
 }
 
 /** The fields the generic dialog shows for `command`, in the schema's order. */
-export function paramFields(command: ParamsCommand): ParamField[] {
+export function paramFields(command: ParamsCommand, colors: CurrentColors = PLAIN_COLORS): ParamField[] {
   const schema = (command.schema ?? {}) as Record<string, SchemaNode>
   const turned = COUNTER_CLOCKWISE[command.id] ?? []
   return Object.entries(schema).flatMap(([key, node]) => {
-    const field = fieldFor(command, key, node)
+    const field = fieldFor(command, key, node, colors)
     if (!field) return []
     if (node.unit === 'ratio') return [inPercent(field)]
     return [turned.includes(key) ? counterClockwise(field) : field]
@@ -206,6 +252,21 @@ export function initialValues(fields: readonly ParamField[], remembered: Readonl
       return [field.key, fits(field, kept) ? (kept as string | number | boolean | null) : field.initial]
     }),
   )
+}
+
+/** The values a dialog keeps for the next time: not the ones that start at the editor's current colours. */
+export function keptValues(fields: readonly ParamField[], values: ParamValues): ParamValues {
+  const current = new Set(fields.filter((field) => field.kind === 'color' && field.current).map((field) => field.key))
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !current.has(key)))
+}
+
+/** The values with `key` set, and every colour that follows it set to the new choice's own. */
+export function withValue(fields: readonly ParamField[], values: ParamValues, key: string, value: ParamValues[string]): ParamValues {
+  const followed = fields.flatMap((field) => {
+    const color = field.kind === 'color' && field.follows?.key === key && typeof value === 'string' ? field.follows.colors[value] : undefined
+    return color ? [[field.key, color] as const] : []
+  })
+  return { ...values, [key]: value, ...Object.fromEntries(followed) }
 }
 
 /** Whether `value` is one `field` can show. */
@@ -241,6 +302,9 @@ export function paramsOf(fields: readonly ParamField[], values: ParamValues): Re
 
 /** The layer blend modes, as the engine names them (upstream's list, `tools/options.ts`). */
 export const BLEND_MODES: string[] = LAYER_BLEND_MODES.map(([mode]) => mode)
+
+/** The blends of Apply Image and Calculations: the layer modes that work on one channel, and Add beside Subtract. */
+export const CHANNEL_BLENDING: string[] = BLEND_MODES.filter((mode) => !['dissolve', 'darkerColor', 'lighterColor', 'hue', 'saturation', 'color', 'luminosity'].includes(mode)).flatMap((mode) => (mode === 'subtract' ? ['add', mode] : [mode]))
 
 /** A blend mode's English label ("Linear Dodge (Add)"), or null for another word. */
 export function blendLabel(mode: string): string | null {

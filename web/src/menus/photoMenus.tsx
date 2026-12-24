@@ -17,6 +17,15 @@ const VIEW_MENUS = ['View', 'Window', 'Help']
 const unbound = (row: MenuRow, engine: ReadonlyMap<string, KitCommand>) =>
   Boolean(row.shortcut) && row.command !== '---' && !isHiddenInMenus(row) && (row.command.startsWith(KIT) || (engine.has(row.command) && engine.get(row.command)!.shortcut !== row.shortcut))
 
+/** Commands on a key with no modifier that the editor's own keys answer: the colours and the brush's size. */
+const EDITOR_KEYS: ReadonlySet<string> = new Set(['tool.swapColors', 'tool.defaultColors', 'tool.decreaseBrushSize', 'tool.increaseBrushSize'])
+
+/** Whether `command` is on a key with no modifier (Q, \\) that nothing else answers: the shell binds none of them. */
+export const onBareKey = (command: Pick<KitCommand, 'id' | 'shortcut'>) => command.shortcut?.length === 1 && !EDITOR_KEYS.has(command.id) && !isHiddenCommand(command.id)
+
+/** Upstream's catalog while every selected layer is hidden: Hide Layers is the way back. */
+const MENUS_WHILE_HIDDEN: typeof PHOTO_MENUS = PHOTO_MENUS.map((row) => (row.command === 'layer.hideLayers' ? { ...row, label: 'Show Layers', command: 'layer.showLayers' } : row))
+
 /** The rows each menu tab's ribbon shows (the most-used), by menu; `kit:` rows keep their prefix. */
 const PHOTO_PRIMARY: Record<string, readonly string[]> = {
   Edit: ['edit.undo', 'edit.redo', 'edit.fill', 'edit.stroke', 'edit.transform.again', 'edit.transform.flipHorizontal'],
@@ -34,11 +43,12 @@ const PHOTO_PRIMARY: Record<string, readonly string[]> = {
  * zoom rows; Help). An engine row runs through `onCommand` (the dialog host's `invoke`, so a "…"
  * row asks first); `before` puts Kition's own actions at the top of a menu (File › New…).
  */
-export function photoMenuTabs({ windows, dock, onKitCommand, onCommand, before, phrase, viewChecked, viewerHides }: { windows: WindowState; dock: DockTabs; onKitCommand: (command: string) => void; onCommand: (command: string) => void; before?: Readonly<Record<string, readonly MenuAction[]>>; phrase: Phrases; viewChecked?: (command: string) => boolean | undefined; viewerHides?: (command: string) => boolean }): FrameTab[] {
+export function photoMenuTabs({ windows, dock, onKitCommand, onCommand, before, phrase, viewChecked, viewerHides, layersHidden = false }: { windows: WindowState; dock: DockTabs; onKitCommand: (command: string) => void; onCommand: (command: string) => void; before?: Readonly<Record<string, readonly MenuAction[]>>; phrase: Phrases; viewChecked?: (command: string) => boolean | undefined; viewerHides?: (command: string) => boolean; layersHidden?: boolean }): FrameTab[] {
   // `viewChecked`: the check marks of View's rows the editor answers (Rulers, Show, Snap).
   // `viewerHides`: in a read-only document, the rows that edit, left out rather than greyed.
+  // `layersHidden`: every selected layer is hidden.
   const hidden = viewerHides ? (row: MenuRow) => isHiddenInMenus(row) || viewerHides(row.command) : isHiddenInMenus
-  return catalogTabs(PHOTO_MENUS, { phrase, hidden, onKitCommand, onCommand, before, checked: (command) => windowShown(windows, command, dock) ?? viewChecked?.(command), view: VIEW_MENUS }).map((tab) =>
+  return catalogTabs(layersHidden ? MENUS_WHILE_HIDDEN : PHOTO_MENUS, { phrase, hidden, onKitCommand, onCommand, before, checked: (command) => windowShown(windows, command, dock) ?? viewChecked?.(command), view: VIEW_MENUS }).map((tab) =>
     PHOTO_PRIMARY[tab.id] && tab.menu ? { ...tab, ribbon: <PhotoMenuRibbon tab={tab} tree={tab.menu} primary={PHOTO_PRIMARY[tab.id]} onCommand={onCommand} /> } : tab,
   )
 }
@@ -96,8 +106,8 @@ export function photoFileTab(editor: Pick<KitEditor, 'byId' | 'host' | 't'>, { p
 }
 
 /**
- * Answers the catalog shortcuts the shell does not bind (F7 Layers, Cmd+Alt+I Image Size) through
- * `keys`, refusing what the host denies, and every shortcut of a command that asks first (Cmd+L
+ * Answers the catalog shortcuts the shell does not bind (F7 Layers, Cmd+Alt+I Image Size; Q Quick
+ * Mask, a key with no modifier) through `keys`, refusing what the host denies, and every shortcut of a command that asks first (Cmd+L
  * Levels, Shift+F5 Fill, Shift+F6 Feather): it opens the dialog instead of the shell running the
  * command with the engine's defaults. The keys of commands hidden on the web (Cmd+Alt+W Close
  * All) are the shell's to skip (`hiddenCommands`), so a host button can still take them. It draws
@@ -119,14 +129,14 @@ export function PhotoMenuKeys({ onKitCommand, keys, dialogs, showShortcuts }: { 
         return true
       }
       const row = PHOTO_MENUS.find((item) => unbound(item, byId) && shortcutMatches(item.shortcut!, event, undefined, true))
-      if (!row) return false
-      if (row.command.startsWith(KIT)) {
+      if (row?.command.startsWith(KIT)) {
         if (ui.state(`control:${row.command.slice(KIT.length)}`, row.path).denied) return false
         onKitCommand(row.command)
         return true
       }
-      if (!enabled(row.command) || ui.state(`command:${row.command}`, row.path).denied) return false
-      void run(row.command)
+      const command = row?.command ?? commands.find((item) => onBareKey(item) && shortcutMatches(item.shortcut!, event, undefined, true))?.id
+      if (!command || !enabled(command) || ui.state(`command:${command}`, row?.path).denied) return false
+      void run(command)
       return true
     }
   })

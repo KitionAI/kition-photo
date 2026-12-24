@@ -1,0 +1,24 @@
+format: 1
+id: photo.editor.mask-by-hand/by-hand
+feature: photo.editor.mask-by-hand
+intent: >-
+  In the browser: a new adjustment layer and a new mask take the next gradient and stroke, the selection goes
+  in the same step and comes back with Undo, and Q, Alt-click and the backslash key show their masks on the
+  canvas.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/mask-by-hand.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/mask-by-hand.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

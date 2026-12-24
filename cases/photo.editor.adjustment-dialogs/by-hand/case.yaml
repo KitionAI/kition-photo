@@ -1,0 +1,25 @@
+format: 1
+id: photo.editor.adjustment-dialogs/by-hand
+feature: photo.editor.adjustment-dialogs
+intent: >-
+  In the browser: Channel Mixer mixes two output channels, Gradient Map takes a preset and a stop added in the
+  gradient editor, Selective Color changes two ranges in one step; the canvas shows each as bright as OK
+  leaves it, and Cancel leaves the picture. With a dialog open the wheel and the zoom keys move the canvas, and a
+  colour shows on it while it is being picked.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/adjustment-dialogs.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/adjustment-dialogs.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

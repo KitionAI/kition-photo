@@ -1,0 +1,23 @@
+format: 1
+id: photo.editor.menu-rows/by-hand
+feature: photo.editor.menu-rows
+intent: >-
+  In the browser: Transform Selection scales and warps the outline and no pixel, one step each, and Escape
+  leaves it; Smart Scale previews the width asked for; Duplicate gives the host the copy with every layer.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/menu-rows.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/menu-rows.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

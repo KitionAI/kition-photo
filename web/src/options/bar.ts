@@ -59,6 +59,8 @@ export type TransformBar = {
   warp: BoxWarp | null
   /** Whether the layer can be warped (type and shapes only once rasterized). */
   canWarp: boolean
+  /** The box is the selection's outline (Select › Transform Selection), not a layer's. */
+  outline: boolean
   switchWarp: () => void
   setStyle: (style: WarpStyle) => void
   setNumbers: (patch: { bend?: number; horizontal?: number; vertical?: number; upright?: boolean }) => void

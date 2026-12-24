@@ -40,6 +40,7 @@ export function DialogFrame({
   okLabel,
   okDisabled,
   unchanged = false,
+  onRun,
   children,
 }: {
   command: string
@@ -54,6 +55,8 @@ export function DialogFrame({
   okDisabled?: boolean
   /** The values change nothing (a size the image already has): OK closes without a step. */
   unchanged?: boolean
+  /** What OK does instead of running the command in the editor (`otherDocument.ts`). */
+  onRun?: () => Promise<void>
   children: ReactNode
 }) {
   const run = useCommandPreview(command, params, previewing)
@@ -70,7 +73,7 @@ export function DialogFrame({
       okDisabled={okDisabled}
       onOk={async () => {
         if (unchanged) await run.cancel()
-        else await run.ok()
+        else await (onRun ?? run.ok)()
         onClose(!unchanged)
       }}
       onCancel={async () => {

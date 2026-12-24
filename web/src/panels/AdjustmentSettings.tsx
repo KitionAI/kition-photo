@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, Choice, Hint, NumberField, toast, useEngineQuery, useHostPick, useKitEditor } from '@kition/sdk/editor'
+import { SwatchButton } from '@kition/tessera/ui'
 import type { PhotoLayer } from '../photo'
 import { hexOf, toEngine } from '../engineColor'
 import { shownPercent, storedRatio } from '../percent'
@@ -7,17 +8,23 @@ import { useGestures } from './gesture'
 import { ColorSwatch, Row } from './PropsParts'
 import { CurvesEditor, LevelsEditor, type Histograms } from '../dialogs/ToneEditors'
 import { fromEngineCurve, levelsFrom, RGB_CHANNELS, toEngineCurve, type RgbChannel } from '../dialogs/levels'
+import { PHOTO_FILTERS } from '../photoFilters'
+import { useGradientEditor } from '../gradient/GradientEditorHost'
+import { bakeMidpoints, cssGradient, fromEngine } from '../gradient/gradient'
 
 /**
  * An adjustment layer's settings in the Properties panel (upstream `adjust_editors::layer_editor`
  * and `adjust_ui`'s Selective Color and Color Lookup editors), as slider rows, drop-downs, and
  * check boxes: each change runs `layer.setAdjustment` with only what changed (the engine merges it
  * over the layer's settings), one history step per gesture. Levels and Curves use the editors of
- * their dialogs (`dialogs/ToneEditors.tsx`: the histogram, Levels' handles, the Curves graph);
- * the hue-range bar and gradient stops come in a later version.
+ * their dialogs (`dialogs/ToneEditors.tsx`: the histogram, Levels' handles, the Curves graph), and
+ * Gradient Map's gradient opens the gradient editor. The hue-range bar comes in a later version.
+ * `AdjustmentFields` is the settings alone: the dialogs of Channel Mixer, Gradient Map and
+ * Selective Color show the same ones (`dialogs/AdjustmentDialogs.tsx`).
  */
 
 type Params = Record<string, unknown>
+/** One change: what it sets, the field it came from, and whether the gesture ends with it. */
 type Set = (patch: Params, field: string, final: boolean) => void
 
 const num = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
@@ -39,30 +46,6 @@ const COLOR_RANGES = [...HUE_RANGES, ['whites', 'Whites'], ['neutrals', 'Neutral
 /** Black & White's default weights, ratios (`adjust_params::BW_DEFAULTS`). */
 const BW_DEFAULTS = [0.4, 0.6, 0.4, 0.6, 0.2, 0.8]
 
-/** Photo Filter's presets (`adjust_params::PHOTO_FILTERS`): id, label, and colour. */
-export const PHOTO_FILTERS = [
-  ['warming85', 'Warming Filter (85)', '#ec8a00'],
-  ['warmingLBA', 'Warming Filter (LBA)', '#fa9600'],
-  ['warming81', 'Warming Filter (81)', '#ebb113'],
-  ['cooling80', 'Cooling Filter (80)', '#006dff'],
-  ['coolingLBB', 'Cooling Filter (LBB)', '#005dff'],
-  ['cooling82', 'Cooling Filter (82)', '#00b5ff'],
-  ['red', 'Red', '#ea1a1a'],
-  ['orange', 'Orange', '#f38417'],
-  ['yellow', 'Yellow', '#f9e31c'],
-  ['green', 'Green', '#19c919'],
-  ['cyan', 'Cyan', '#1dcbea'],
-  ['blue', 'Blue', '#1d35ea'],
-  ['violet', 'Violet', '#9b1dea'],
-  ['magenta', 'Magenta', '#e318e3'],
-  ['sepia', 'Sepia', '#ac7a33'],
-  ['deepRed', 'Deep Red', '#ff0000'],
-  ['deepBlue', 'Deep Blue', '#0022cd'],
-  ['deepEmerald', 'Deep Emerald', '#008c00'],
-  ['deepYellow', 'Deep Yellow', '#ffd500'],
-  ['underwater', 'Underwater', '#00c2b1'],
-] as const
-
 type Stop = [number, string]
 
 /** Gradient Map's presets (upstream `gradient_map`); Foreground to Background takes the editor's colours. */
@@ -74,13 +57,6 @@ function gradientPresets(foreground: string, background: string): (readonly [str
     ['Blue, Red, Yellow', [[0, '#0a00b2'], [0.5, '#ff0000'], [1, '#fffc00']]],
     ['Copper', [[0, '#97461a'], [0.4, '#fbd8c5'], [0.7, '#6c2e16'], [1, '#efdbcd']]],
   ]
-}
-
-/** A CSS gradient through `stops`, reversed with Reverse. */
-export function stopsCss(stops: readonly Stop[], reverse: boolean) {
-  const sorted = [...stops].sort((a, b) => a[0] - b[0]).map(([at, color]) => [reverse ? 1 - at : at, color] as const)
-  if (reverse) sorted.reverse()
-  return `linear-gradient(to right, ${sorted.map(([at, color]) => `${color} ${Math.round(at * 1000) / 10}%`).join(', ')})`
 }
 
 /**
@@ -97,22 +73,30 @@ function Swatch({ field, label, value, disabled, set, patch }: { field: string; 
 }
 
 export function AdjustmentSettings({ layer, foreground, background }: { layer: PhotoLayer; foreground: string; background: string }) {
-  const { run, phrase, t } = useKitEditor()
+  const { run } = useKitEditor()
   const gestures = useGestures(`adjustment-${layer.id}`)
+  /** Runs one change; a gesture's changes (and a picker's ending, `{}`) share its key. */
+  const set: Set = (patch, field, final) => {
+    const coalesce = gestures.key(field, final)
+    if (Object.keys(patch).length) void run('layer.setAdjustment', { layer: layer.id, ...patch, coalesce })
+  }
+  return <AdjustmentFields kind={layer.adjustment?.kind ?? ''} params={layer.adjustment?.params ?? {}} lookup={layer.adjustment?.lookup ?? ''} set={set} foreground={foreground} background={background} />
+}
+
+/**
+ * The settings of an adjustment of `kind` whose values are `params`; each change goes to `set`.
+ * `live`: the gradient shows as it is edited (a dialog's preview, which leaves no history steps).
+ */
+export function AdjustmentFields({ kind, params: p, lookup = '', live = false, set, foreground, background }: { kind: string; params: Params; lookup?: string; live?: boolean; set: Set; foreground: string; background: string }) {
+  const { phrase, t } = useKitEditor()
+  const editGradient = useGradientEditor()
   const [range, setRange] = useState(0)
   const [tone, setTone] = useState('midtones')
   const [output, setOutput] = useState(0)
   const [selective, setSelective] = useState(0)
   const [channel, setChannel] = useState<RgbChannel>('rgb')
   const [useColor, setUseColor] = useState<boolean | null>(null)
-  const kind = layer.adjustment?.kind ?? ''
   const histograms = useHistograms(kind === 'levels' || kind === 'curves')
-  const p = layer.adjustment?.params ?? {}
-  /** Runs one change; a gesture's changes (and a picker's ending, `{}`) share its key. */
-  const set: Set = (patch, field, final) => {
-    const coalesce = gestures.key(field, final)
-    if (Object.keys(patch).length) void run('layer.setAdjustment', { layer: layer.id, ...patch, coalesce })
-  }
   const check = (field: string, label: string, checked: boolean, patch: (on: boolean) => Params) => (
     <Checkbox label={label} checked={checked} onChange={(on) => set(patch(on), field, true)} testId={`photo-adjustment-${field}`} />
   )
@@ -302,13 +286,13 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
     case 'threshold':
       return <div className="photo-props-fields">{field('level', phrase('Threshold Level'), 1, 255, 128)}</div>
     case 'gradientMap': {
-      // The engine's stops are [location, colour object]; the preview and the presets hold `#rrggbb`.
-      const stops = (Array.isArray(p.stops) ? p.stops : []).flatMap((stop): Stop[] => {
-        const color = Array.isArray(stop) && typeof stop[0] === 'number' ? hexOf(stop[1]) : null
-        return color ? [[stop[0] as number, color]] : []
-      })
       const reverse = flag(p.reverse, false)
       const presets = gradientPresets(foreground, background)
+      const engineStops = (stops: readonly Stop[]) => stops.map(([at, color]): [number, ReturnType<typeof toEngine>] => [at, toEngine(color)])
+      // The engine's stops are [location, colour object]; without any it maps black to white.
+      const kept = Array.isArray(p.stops) && p.stops.length >= 2 ? (p.stops as ReturnType<typeof engineStops>) : engineStops(presets[0][1])
+      const draft = fromEngine({ stops: kept, opacityStops: [[0, 1], [1, 1]] })
+      const apply = (next: typeof draft) => set({ stops: bakeMidpoints(next, foreground, background).stops.map(([at, color]) => [at, typeof color === 'string' ? toEngine(color) : color]) }, 'stops', true)
       return (
         <div className="photo-props-fields">
           <Choice
@@ -317,12 +301,26 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
             choices={[['custom', phrase('Custom')], ...presets.map(([label], index) => [String(index), phrase(label)] as const)]}
             onChange={(value) => {
               const chosen = presets[Number(value)]
-              if (chosen) set({ stops: chosen[1].map(([at, color]) => [at, toEngine(color)]) }, 'preset', true)
+              if (chosen) set({ stops: engineStops(chosen[1]) }, 'preset', true)
             }}
             testId="photo-adjustment-preset"
           />
-          <div className="photo-gradient-preview" style={{ background: stopsCss(stops.length >= 2 ? stops : presets[0][1], reverse) }} data-testid="photo-adjustment-gradient" />
-          <Hint>{t('properties.stopsLater')}</Hint>
+          <SwatchButton
+            color={null}
+            paint={cssGradient(draft, foreground, background, reverse)}
+            className="photo-gradient-preview"
+            title={t('gradient.edit')}
+            aria-label={t('gradient.edit')}
+            disabled={!editGradient}
+            onClick={() => {
+              if (!editGradient) return
+              void editGradient({ title: t('gradient.title'), value: draft, midpoints: false, onLive: live ? apply : undefined }).then((chosen) => {
+                if (chosen) apply(chosen)
+                else if (live) apply(draft)
+              })
+            }}
+            data-testid="photo-adjustment-gradient"
+          />
           <Row>
             {check('reverse', phrase('Reverse'), reverse, (on) => ({ reverse: on }))}
             {check('dither', phrase('Dither'), flag(p.dither, false), (on) => ({ dither: on }))}
@@ -353,7 +351,7 @@ export function AdjustmentSettings({ layer, foreground, background }: { layer: P
       )
     }
     case 'colorLookup':
-      return <ColorLookupSettings lookup={layer.adjustment?.lookup ?? ''} params={p} set={set} />
+      return <ColorLookupSettings lookup={lookup} params={p} set={set} />
     default:
       // An adjustment kept as imported (upstream `Unsupported`): nothing to edit.
       return <Hint>{t('properties.unsupported')}</Hint>

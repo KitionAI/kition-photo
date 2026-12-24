@@ -387,7 +387,9 @@
 }
 
 .photo-gradient-preview {
+  width: 100%;
   height: 18px;
+  padding: 0;
   border: 1px solid var(--kit-border);
   border-radius: var(--kui-radius-sm);
 }
@@ -695,9 +697,21 @@
 }
 
 .photo-layer-chain {
+  display: flex;
   flex: none;
+  align-items: center;
+  align-self: stretch;
   width: 10px;
   color: var(--kit-text-muted);
+}
+
+/* An unlinked mask: no chain, and a faint one where a click links it again. */
+.photo-layer-chain[data-linked='false'] svg {
+  opacity: 0;
+}
+
+.photo-layer-chain[data-linked='false']:hover svg {
+  opacity: 0.4;
 }
 
 .photo-layer-name {
@@ -1610,6 +1624,11 @@
   font-size: var(--kui-font-size-xs);
 }
 
+/* A dialog about the picture leaves it as bright as it is: what a preview shows, and a colour chosen beside it, are the colours OK gives. */
+.kui-dialog-backdrop:has([data-kit-ui-id='control:dialog.ok']) {
+  background: transparent;
+}
+
 /* Over the canvas while Color Range picks: the eyedropper's cross, and + or − by it. */
 html[data-photo-picks] .kui-dialog-backdrop {
   cursor: crosshair;
@@ -1659,6 +1678,30 @@ html[data-photo-picks] .kui-dialog-backdrop {
 .photo-dialog-warning {
   color: var(--kit-danger);
   font-size: var(--kui-font-size-sm);
+}
+
+/* Check Spelling and Find and Replace Text (`dialogs/TextDialogs.tsx`): their buttons, and the words around a place. */
+.photo-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.photo-dialog-place {
+  padding: 6px 8px;
+  border: 1px solid var(--kit-border);
+  border-radius: 6px;
+}
+
+.photo-dialog-place > p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.photo-dialog-place mark {
+  border-radius: 2px;
+  background: var(--kit-primary-soft);
+  color: inherit;
 }
 
 /* Levels and Curves (`dialogs/ToneEditors.tsx`), in a dialog and in Properties. */

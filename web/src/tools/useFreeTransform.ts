@@ -12,15 +12,15 @@ type Run = (command: string, params: Record<string, unknown>) => Promise<unknown
 /** The layers that only move, scale, turn and slant: a corner of their own, or a grid, needs pixels. */
 const WHOLE_KINDS: ReadonlySet<string> = new Set(['Type', 'Shape'])
 
-/** The engine's command for a box: its source frame and where the corners go, or with Warp on its grid. */
+/** The engine's command for a box: its source frame and where the corners go, or with Warp on its grid. The selection's own box names no layer. */
 export const transformParams = (box: TransformBox) => ({
-  layer: box.layer,
+  ...(box.layer === null ? {} : { layer: box.layer }),
   interpolation: box.interpolation,
   ...(box.warp
     ? warpParams(box.warp, box.rect, box.quad)
     : { frame: { x: box.rect[0], y: box.rect[1], width: box.rect[2] - box.rect[0], height: box.rect[3] - box.rect[1] }, quad: box.quad.map((p) => [p.x, p.y]) }),
 })
-const commandOf = (params: Record<string, unknown>) => ('quad' in params ? 'edit.transform' : 'edit.transform.warp')
+const commandOf = (params: Record<string, unknown>) => (!('layer' in params) ? 'select.transformSelection' : 'quad' in params ? 'edit.transform' : 'edit.transform.warp')
 
 /** Whether the box leaves its layer as it is. */
 const untouched = (box: TransformBox) => (box.warp ? isUnbent(box.warp, box.rect, box.quad) : sameQuad(box.quad, rectQuad(...box.rect)))
@@ -52,7 +52,8 @@ export type WarpNumbers = { bend: number; horizontal: number; vertical: number }
  * grid that bends the layer. Every drag previews on the canvas, one history step for the whole box;
  * Enter (or a double click inside, or choosing another tool) commits it, Escape takes it back, and
  * Undo and Redo step through what was done to the box while it is open. An untouched box commits
- * nothing.
+ * nothing. Select › Transform Selection opens the same box on the selection: the outline changes,
+ * no pixel does.
  */
 export function useFreeTransform({ info, run, revision, say, redraw, release }: { release: () => void; info: () => PhotoInfo | null | undefined; run: Run; revision: () => number; say: (key: string) => void; redraw: () => void }) {
   const [box, setBox] = useState<TransformBox | null>(null)
@@ -117,7 +118,7 @@ export function useFreeTransform({ info, run, revision, say, redraw, release }: 
   )
   const enterWarp = (open: TransformBox): TransformBox => ({ ...open, warp: { style: 'custom', bend: 50, horizontal: 0, vertical: 0, upright: false, mesh: boxMesh(open.quad), split: null } })
   const start = useCallback(
-    (mode?: TransformMode | 'warp') => {
+    (mode?: TransformMode | 'warp', selection = false) => {
       const open = boxNow.current
       const refused = (whole: boolean) => {
         if (!whole || (mode !== 'warp' && mode !== 'distort' && mode !== 'perspective')) return false
@@ -135,16 +136,16 @@ export function useFreeTransform({ info, run, revision, say, redraw, release }: 
       const now = info()
       const active = now?.layers.find((layer) => layer.id === now.activeLayer)
       if (!now || !active || active.id == null) return false
-      const whole = WHOLE_KINDS.has(active.kind)
+      const whole = !selection && WHOLE_KINDS.has(active.kind)
       if (refused(whole)) return false
-      if (active.background || active.locks.position || active.locks.all) {
+      if (!selection && (active.background || active.locks.position || active.locks.all)) {
         say('transform.locked')
         return false
       }
       const bounds = now.activeBounds
       const selected = now.selectionBounds
-      let rect: [number, number, number, number] | null = bounds ? [bounds.x0, bounds.y0, bounds.x1, bounds.y1] : null
-      if (rect && selected) rect = [Math.max(rect[0], selected[0]), Math.max(rect[1], selected[1]), Math.min(rect[2], selected[0] + selected[2]), Math.min(rect[3], selected[1] + selected[3])]
+      let rect: [number, number, number, number] | null = selection ? (selected ? [selected[0], selected[1], selected[0] + selected[2], selected[1] + selected[3]] : null) : bounds ? [bounds.x0, bounds.y0, bounds.x1, bounds.y1] : null
+      if (rect && selected && !selection) rect = [Math.max(rect[0], selected[0]), Math.max(rect[1], selected[1]), Math.min(rect[2], selected[0] + selected[2]), Math.min(rect[3], selected[1] + selected[3])]
       if (!rect || rect[2] <= rect[0] || rect[3] <= rect[1]) {
         say('transform.empty')
         return false
@@ -152,7 +153,7 @@ export function useFreeTransform({ info, run, revision, say, redraw, release }: 
       const quad = rectQuad(...rect)
       ours.current = null
       live.current = livePreview(previewEngine(commandOf, tracked, revision), () => say('transform.failed'))
-      const opened: TransformBox = { layer: active.id, whole, rect, quad, reference: quadCentre(quad), mode: mode && mode !== 'warp' ? mode : 'free', interpolation: 'bicubic', warp: null }
+      const opened: TransformBox = { layer: selection ? null : active.id, whole, rect, quad, reference: quadCentre(quad), mode: mode && mode !== 'warp' ? mode : 'free', interpolation: 'bicubic', warp: null }
       past.current = []
       future.current = []
       rest.current = mode === 'warp' ? enterWarp(opened) : opened

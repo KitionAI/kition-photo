@@ -6,7 +6,7 @@ import { near, openByHand } from './by-hand.mjs'
 const which = process.argv[2] ?? 'chromium'
 const hand = await openByHand(which)
 const { page, kit, workspace, step, until, details, seen, at, shot, settle, tool } = hand
-// The dialog's backdrop dims the canvas a little, so a colour there is known by which part of it leads.
+// A colour on the canvas is known by which part of it leads.
 const isRed = ([r, g, b]) => r > 120 && r > g * 3 && r > b * 3
 const isGreen = ([r, g, b]) => g > 90 && g > r * 2 && g > b * 1.5
 const say = (...values) => values.map((value) => JSON.stringify(value)).join(' ')

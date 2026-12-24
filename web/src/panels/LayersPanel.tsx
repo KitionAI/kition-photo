@@ -2,7 +2,7 @@ import { useThumbnailRevision } from './tileArrivals'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, Choice, ContextMenu, IconButton, KitElement, MenuButton, TextInput, MenuItem, MenuSeparator, NumberField, PanelFooter, deviceScale, useKitEditor, useLeases, useReadOnly, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
-import type { PhotoInfo, PhotoLayer, PhotoLocks } from '../photo'
+import { SOLID_COLOR, type PhotoInfo, type PhotoLayer, type PhotoLocks } from '../photo'
 import { BLEND_MODES } from '../tools/options'
 import { hiddenReason } from '../menus/hidden'
 import { ICON_KINDS, LayerRow, THUMB, kindLine, partOf } from './LayerRow'
@@ -13,6 +13,8 @@ import { layersLeasedByOthers, useLayerObjectIds } from '../layerLeases'
 import { gestureKey } from './gesture'
 import { useDialogs } from '../dialogs/DialogHost'
 import { useTypeEditing } from '../type/context'
+import { useColorPicker } from '../color/ColorPickerHost'
+import { toEngine } from '../engineColor'
 
 
 const AppWindow = TesseraIcons.AppWindowIcon
@@ -132,9 +134,10 @@ function menuEntries(layer: PhotoLayer, multi: boolean, hasSelection: boolean): 
 /** How near (CSS pixels) the line between two rows Alt must be to clip. */
 const CLIP_REACH = 4
 
-export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInfo; maskTarget: boolean; onMaskTarget: (on: boolean) => void }) {
+export function LayersPanel({ info, maskTarget, onMaskTarget, onProperties }: { onProperties: () => void; info: PhotoInfo; maskTarget: boolean; onMaskTarget: (on: boolean, layer?: number) => void }) {
   const { run, ask, enabled, byId, phrase, t, session } = useKitEditor()
   const typeEditing = useTypeEditing()
+  const pickColor = useColorPicker()
   const dialogs = useDialogs()
   /** A "…" command's dialog (with its live preview), or the generic form for one the dialog host has none for. */
   const askFirst = (command: string) => {
@@ -224,22 +227,37 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
     if (command && part === 'mask') return void run('select.loadSelection', { channel: 'mask', layer: layer.id, operation: loadOperation(event) })
     // Shift-click a mask disables or enables it; Alt-click views it.
     if (part === 'mask' && event.shiftKey && !readOnly) return void run('layer.layerMask.enabled', { layer: layer.id })
+    // The chain between the thumbnails: whether the mask moves with the layer.
+    if (part === 'chain') return readOnly ? undefined : void run('layer.layerMask.linked', { layer: layer.id })
     if (part === 'mask' && event.altKey) return void run('view.layerMask', { layer: layer.id, mode: 'toggleGray' })
     // Clicking a thumbnail picks what painting targets; adjustment and fill layers target their mask.
     // The target changes once the selection has (a host that refuses it leaves both as they were).
     const primary = layer.id === info.activeLayer
     const target = part === 'mask' || ((layer.kind === 'Adjustment' || layer.kind === 'Fill') && layer.hasMask && part !== 'thumb') ? true : part === 'thumb' || !primary ? false : null
     void run('layer.select', { layer: layer.id, mode: selectMode(event) }).then((done) => {
-      if (done != null && target != null) onMaskTarget(target)
+      if (done != null && target != null) onMaskTarget(target, layer.id)
+    })
+  }
+
+  const openContents = (layer: number, color: string | null) => {
+    onProperties()
+    if (!color || !pickColor || !enabled(SOLID_COLOR)) return
+    // The layer follows the picker; the whole session is one history step.
+    const coalesce = gestureKey(`solid-fill-${layer}`)
+    const set = (hex: string) => void run(SOLID_COLOR, { layer, color: toEngine(hex), coalesce })
+    void pickColor({ title: phrase('Solid Color'), value: color, onLive: set }).then((chosen) => {
+      if (chosen && chosen !== color) set(chosen)
     })
   }
 
   const doubleClickRow = (event: ReactMouseEvent<HTMLElement>, layer: PhotoLayer) => {
     if (listDisabled || readOnly) return
     const part = partOf(event)
-    if (part === 'mask' || part === 'eye') return
+    if (part === 'mask' || part === 'eye' || part === 'chain') return
     // A type layer's thumbnail edits its text on the canvas, all of it selected.
     if (part === 'thumb' && layer.kind === 'Type' && typeEditing && layer.id != null) return typeEditing.editLayer(layer.id)
+    // An adjustment's or a fill's thumbnail opens what it is made of: a solid colour in the Color Picker, the rest in Properties.
+    if (part === 'thumb' && (layer.kind === 'Adjustment' || layer.kind === 'Fill') && layer.id != null) return openContents(layer.id, layer.fillColor)
     // The Background becomes a normal layer; a name renames in place; elsewhere opens Blending Options.
     if (layer.background) void run('layer.new.layerFromBackground', {})
     else if (part === 'name') setRenaming({ key: layer.id!, text: layer.name })
@@ -443,6 +461,13 @@ export function LayersPanel({ info, maskTarget, onMaskTarget }: { info: PhotoInf
                   disclosure: (all) => void run('layer.setExpanded', { layer: id, expanded: !layer.expanded, all }),
                   effects: (all) => void run('layer.setEffectsExpanded', { layer: id, expanded: info.effectsCollapsed.includes(id), all }),
                   effectEye: (index, visible) => void run('layer.setEffectsVisible', { layer: id, hidden: !visible, ...(index == null ? {} : { index }) }),
+                  effectClick: () => {
+                    if (!listDisabled && id !== info.activeLayer) void run('layer.select', { layer: id, mode: 'replace' })
+                  },
+                  effectOpen: (key) => {
+                    const command = `layer.layerStyle.${key}`
+                    if (!listDisabled && !readOnly && enabled(command)) askFirst(command)
+                  },
                   rename: (text) => setRenaming({ key: id, text }),
                   renamed: finishRename,
                 }}

@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.menu-rows/run
+feature: photo.editor.menu-rows
+intent: >-
+  Every row that runs at once changes something in some state it is offered in, or is listed with why not; and
+  no row with its dialog's starting values swaps the open document for another.
+layer: gate
+source:
+  kind: probe
+  from: web/src/dialogs/menuRowsRun.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/dialogs/menuRowsRun.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 300
+since: "2026-12-24"

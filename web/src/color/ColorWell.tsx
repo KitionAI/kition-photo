@@ -9,7 +9,8 @@ import { useColorPicker } from './ColorPickerHost'
  *
  * `onChange` gets the chosen colour once, on OK (`final` true), or each colour a fill gives the
  * input (`final` false, then true when the input lets go); `onLive` the colours the person moves
- * through in the picker, and the starting one back on Cancel.
+ * through in the picker, and the starting one back on Cancel. With `live`, `onChange` gets those
+ * too (`final` false), then the one kept (`final` true): the picture shows the colour under the hand.
  */
 export function ColorWell({
   value,
@@ -17,6 +18,7 @@ export function ColorWell({
   title = label,
   onChange,
   onLive,
+  live = false,
   disabled,
   className = 'photo-swatch',
   style,
@@ -29,6 +31,7 @@ export function ColorWell({
   title?: string
   onChange: (value: string, final: boolean) => void
   onLive?: (value: string) => void
+  live?: boolean
   disabled?: boolean
   className?: string
   style?: CSSProperties
@@ -48,8 +51,14 @@ export function ColorWell({
     // The browser's own picker never opens: the editor's does.
     event.preventDefault()
     if (disabled) return
-    void pick({ title, value, onLive }).then((chosen) => {
-      if (chosen && chosen !== value.toLowerCase()) onChange(chosen, true)
+    let moved = false
+    const show = (hex: string) => {
+      moved = true
+      onChange(hex, false)
+    }
+    void pick({ title, value, onLive: live ? show : onLive }).then((chosen) => {
+      if (moved) onChange(chosen ?? value, true)
+      else if (chosen && chosen !== value.toLowerCase()) onChange(chosen, true)
     })
   }
   return (

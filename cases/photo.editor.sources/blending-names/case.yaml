@@ -1,0 +1,20 @@
+format: 1
+id: photo.editor.sources/blending-names
+feature: photo.editor.sources
+intent: >-
+  Apply Image and Calculations take every blend mode their parameter text names, by that name.
+layer: gate
+source:
+  kind: probe
+  from: crates/engine/engine/src/channel_cmds/tests.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-engine, --lib, apply_image_takes_every_blending_it_names]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 900
+since: "2026-12-24"

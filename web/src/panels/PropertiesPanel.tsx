@@ -4,7 +4,7 @@ import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, Checkbox, Choice, IconButton, KitElement, NumberField, TextInput, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import type { PhotoInfo, PhotoLayer } from '../photo'
-import { hiddenReason } from '../menus/hidden'
+import { isHiddenCommand } from '../menus/hidden'
 import { ADJUSTMENTS } from './AdjustmentsPanel'
 import { AdjustmentSettings } from './AdjustmentSettings'
 import { useGestures } from './gesture'
@@ -18,6 +18,7 @@ import { cssGradient, fromEngine, toEngine } from '../gradient/gradient'
 import { hexOf, toEngine as toEngineColor } from '../engineColor'
 import { shownPercent, storedRatio } from '../percent'
 import { shownAngle, storedAngle } from '../angles'
+import { SOLID_COLOR } from '../photo'
 
 const AlignCenterHorizontal = TesseraIcons.AlignCenterHorizontalIcon
 const AlignCenterVertical = TesseraIcons.AlignCenterVerticalIcon
@@ -154,7 +155,7 @@ function LayerProperties({ layer, info, foreground, background, typeTarget }: Pr
   const KindIcon = KIND_ICONS[layer.kind] ?? Image
   const adjustmentLabel = layer.adjustment ? (ADJUSTMENTS.find(([kind]) => kind === layer.adjustment!.kind)?.[2] ?? null) : null
   const box: Box | null = info.activeBounds ? [info.activeBounds.x0, info.activeBounds.y0, info.activeBounds.x1, info.activeBounds.y1] : null
-  const actions = (QUICK_ACTIONS[layer.kind] ?? []).filter(([, command]) => byId.has(command) && !hiddenReason(command) && enabled(command))
+  const actions = (QUICK_ACTIONS[layer.kind] ?? []).filter(([, command]) => byId.has(command) && !isHiddenCommand(command) && enabled(command))
   return (
     <>
       <div className="photo-props-header" data-testid="photo-props-header">
@@ -184,6 +185,7 @@ function LayerProperties({ layer, info, foreground, background, typeTarget }: Pr
           {layer.hasMask ? <MaskSection layer={layer} /> : null}
           {layer.kind === 'Type' ? <TypeProperties target={typeTarget} /> : null}
           {layer.kind === 'Shape' ? <ShapeSections layer={id} /> : null}
+          {layer.fillColor ? <SolidFillSection layer={id} color={layer.fillColor} /> : null}
           {layer.kind === 'Fill' ? <GradientFillSection layer={id} foreground={foreground} background={background} /> : null}
           <Section id="align" title={phrase('Align and Distribute')}>
             <Row>
@@ -421,6 +423,20 @@ function ShapeSections({ layer }: { layer: number }) {
         </Section>
       ) : null}
     </>
+  )
+}
+
+/** A solid colour fill layer's colour: its chip opens the Color Picker, and the layer follows it (one `layer.fill.setSolidColor` step). */
+function SolidFillSection({ layer, color }: { layer: number; color: string }) {
+  const { run, phrase, t } = useKitEditor()
+  const gestures = useGestures(`solid-fill-${layer}`)
+  return (
+    <Section id="solidFill" title={phrase('Solid Color')}>
+      <Row>
+        <span className="photo-props-label">{t('dialog.color')}</span>
+        <ColorSwatch label={t('dialog.color')} value={color} onChange={(next, final) => void run(SOLID_COLOR, { layer, color: toEngineColor(next), coalesce: gestures.key('color', final) })} testId="photo-props-solid-fill" />
+      </Row>
+    </Section>
   )
 }
 

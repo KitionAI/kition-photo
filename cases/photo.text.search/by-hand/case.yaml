@@ -1,0 +1,23 @@
+format: 1
+id: photo.text.search/by-hand
+feature: photo.text.search
+intent: >-
+  In the browser: the speller stops at a wrong word, offers a better one and changes it; Find goes from match
+  to match over the layers and replaces one or all.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/text-search.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/text-search.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

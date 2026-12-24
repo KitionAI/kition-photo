@@ -506,8 +506,8 @@ features:
     priority: P1
     status: partial
     commands: [tool.setColors, tool.swapColors, tool.defaultColors, paint.setSymmetry, paint.symmetryFromPath, paint.symmetryDisable, paint.pencil, paint.mixerBrush, paint.colorReplacement, brush.defineFromSelection, brush.get, tool.setBrush, paint.magicEraser, paint.backgroundEraser, paint.cloneStamp, paint.patternStamp, paint.healingBrush, paint.spotHealing, paint.patch, paint.smartMove, paint.dodge, paint.burn, paint.sponge, paint.blur, paint.sharpen, paint.smudge, paint.historyBrush, paint.redEye, paint.bucket, paint.gradient, tool.decreaseBrushSize, tool.increaseBrushSize, tool.decreaseBrushHardness, tool.increaseBrushHardness, brush.texturePattern, cloneSource.list, cloneSource.select, cloneSource.set, cloneSource.resetTransform, cloneSource.overlay]
-    paths: [crates/engine/engine/src/hidden_target.rs, crates/engine/engine/src/channel_cmds.rs, crates/engine/engine/src/retouch_cmds.rs, crates/engine/engine/src/brush_cmds.rs, web/src/tools/catalog.ts]
-    cases: [regressions/issue-parity-node-imports]
+    paths: [crates/engine/engine/src/hidden_target.rs, crates/engine/engine/src/channel_cmds.rs, crates/engine/engine/src/retouch_cmds.rs, crates/engine/engine/src/brush_cmds.rs, web/src/tools/catalog.ts, crates/engine/algo/src/poisson.rs]
+    cases: [regressions/issue-parity-node-imports, photo.paint.tools/healing-at-the-edge]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -1064,4 +1064,70 @@ features:
     target: "Photoshop"
     gap: "The built-in names and the titles no menu holds are translated to Chinese only; the other languages show them in English."
     cases: [photo.editor.words/phrases]
+    since: "2026-12-24"
+  - id: photo.editor.mask-by-hand
+    title: "Masks by hand: a mask just made, and an adjustment or fill layer's own, is what the brush and the Gradient paint next; the selection a mask was made from is used up in the same step; the Quick Mask (Q), a channel alone or without another, and a layer mask alone (Alt-click its thumbnail) or as a red veil (\\) show on the canvas"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [view.layerMask, layer.toggleMaskOverlay, select.editInQuickMaskMode, channel.setVisible, layer.layerMask.revealSelection, paint.gradient]
+    paths: [bindings/wasm/src/channel_view.rs, web/src/panels/maskTarget.ts, web/src/panels/useMaskTarget.ts, web/src/tools/canvas/paint.ts, web/src/menus/photoMenus.tsx, web/tests/mask-by-hand.mjs]
+    target: "Photoshop"
+    gap: "The veil of a layer mask is always half red (the Quick Mask's colour and opacity are its own options); a single channel shows in gray, never in its colour; a vector mask is not a target."
+    cases: [photo.editor.mask-by-hand/by-hand, photo.editor.mask-by-hand/target, photo.editor.mask-by-hand/on-canvas]
+    since: "2026-12-24"
+  - id: photo.editor.menu-rows
+    title: "Every row the menus draw does what it says: none is clicked in vain or puts another document in place of the open one; Transform Selection opens the transform box on the outline, Smart Scale asks for the size, and Duplicate and Calculations into a new document hand the host a file of its own"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [select.transformSelection, edit.smartScale, image.duplicate, image.calculations]
+    paths: [web/src/menus/hidden.ts, web/src/dialogs/routes.ts, web/src/dialogs/otherDocument.ts, web/src/tools/useFreeTransform.ts, web/tests/menu-rows.mjs]
+    target: "Photoshop"
+    gap: "Edit Contents of an object layer is left out until it can open in a tab of its own that writes back; a copy is made without the fonts a host lends."
+    cases: [photo.editor.menu-rows/run, photo.editor.menu-rows/by-hand]
+    since: "2026-12-24"
+  - id: photo.text.search
+    title: "Check Spelling and Find and Replace Text: a dialog that goes from one word or match to the next across the type layers, shows it in its line, and changes one or all"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [edit.checkSpelling, edit.findAndReplaceText]
+    paths: [crates/support/text/src/spell.rs, web/src/dialogs/TextDialogs.tsx, web/src/dialogs/textExcerpt.ts, web/tests/text-search.mjs]
+    target: "Photoshop"
+    gap: "The dictionary is English; words of other scripts are passed over, and a word added to it is kept for the session only."
+    cases: [photo.text.search/by-hand, photo.text.search/excerpt, photo.text.search/other-scripts]
+    since: "2026-12-24"
+  - id: photo.editor.layer-rows
+    title: "A layer's row by hand: the chain between its picture and its mask links and unlinks them, an effect's row chooses the layer and opens Layer Style at that effect, the Layer menu's row hides the chosen layers and shows them again, a fill's or an adjustment's picture opens what it is made of (a solid colour in the Color Picker, which the layer follows), and Bevel & Emboss shows its contour's and texture's settings while it has one"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [layer.hideLayers, layer.showLayers, layer.fill.setSolidColor, layer.layerMask.linked, layer.layerStyle.bevelEmboss, layer.layerStyle.stroke]
+    paths: [web/src/menus/photoMenus.tsx, web/src/panels/LayerRow.tsx, web/src/panels/LayersPanel.tsx, web/src/panels/PropertiesPanel.tsx, web/src/dialogs/LayerStyleDialog.tsx, web/tests/layer-rows.mjs]
+    target: "Photoshop"
+    gap: "An effect's row is not dragged to another layer, and an object layer's filters have no rows of their own."
+    cases: [photo.editor.layer-rows/by-hand]
+    since: "2026-12-24"
+  - id: photo.editor.adjustment-dialogs
+    title: "Channel Mixer, Gradient Map and Selective Color ask for all they have, in the settings the Properties panel shows: each output channel's mix, the gradient in the gradient editor, and every colour range at once; a dialog about the picture never dims it, so its preview is the colour OK gives; the wheel and the zoom keys are the canvas's while a dialog is open; and the canvas shows a colour while it is being picked"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [image.adjustments.channelMixer, image.adjustments.gradientMap, image.adjustments.selectiveColor, layer.newAdjustmentLayer.channelMixer, layer.newAdjustmentLayer.gradientMap, layer.newAdjustmentLayer.selectiveColor]
+    paths: [web/src/panels/AdjustmentSettings.tsx, web/src/dialogs/AdjustmentDialogs.tsx, web/src/dialogs/routes.ts, web/src/color/ColorWell.tsx, web/src/PhotoCanvas.tsx, web/src/App.tsx, web/src/app.css, web/tests/adjustment-dialogs.mjs]
+    target: "Photoshop"
+    gap: "Black & White, Photo Filter and Color Lookup still use the dialog drawn from their parameters; Color Lookup's own look file is chosen in the Properties panel of its layer; the bar of hues of Hue/Saturation is not there."
+    cases: [photo.editor.adjustment-dialogs/by-hand]
+    since: "2026-12-24"
+  - id: photo.editor.sources
+    title: "Apply Image, Calculations and Match Color ask which layer (or the merged picture) and which channel they read, inverted or not, and a mask to work through"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [image.applyImage, image.calculations, image.adjustments.matchColor]
+    paths: [web/src/dialogs/sources.ts, web/src/dialogs/ParamsDialog.tsx, crates/engine/engine/src/channel_cmds.rs, web/src/dialogs/sources.test.mjs]
+    target: "Photoshop"
+    gap: "The sources are the open document's: the editor holds one document, so another file's layer is placed first."
+    cases: [photo.editor.sources/fields, photo.editor.sources/blending-names]
     since: "2026-12-24"

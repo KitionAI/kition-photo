@@ -96,7 +96,8 @@ export function LayerStyleDialog({ command, layer, start, onClose }: { command: 
     const name = paramLabel(words, field.key, `layer.layerStyle.${entry.kind}`)
     switch (field.kind) {
       case 'slider': {
-        const number = typeof value === 'number' ? value : Number(value ?? 0)
+        if (field.of && !entry.params[field.of]) return null
+        const number = typeof value === 'number' ? value : Number(value ?? field.unset ?? 0)
         // An effect's angle is stored clockwise and shown counter-clockwise (`angles.ts`).
         const angle = field.key === 'angle'
         // A percentage field holds a stored ratio (`percent.ts`).

@@ -24,6 +24,10 @@ type CanvasProps = ComponentProps<typeof KitDocumentCanvas> & {
   /** The canvas's viewport, as the tools last saw it (for the wheel's zoom about the pointer). */
   viewport: MutableRefObject<Parameters<KitTool['begin']>[1]['viewport'] | null>
 }
+/** `event` once more, for another element, with `change`. */
+const wheelAgain = ({ deltaX, deltaY, deltaMode, clientX, clientY, ctrlKey, metaKey, altKey, shiftKey }: WheelEvent, change: WheelEventInit = {}) =>
+  new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX, deltaY, deltaMode, clientX, clientY, ctrlKey, metaKey, altKey, shiftKey, ...change })
+
 type Context = Parameters<KitTool['begin']>[1]
 type Gesture = Exclude<ReturnType<KitTool['begin']>, void>
 /** A gesture that moves its own shape while Space is held (a marquee's box), by document pixels, instead of the view panning. */
@@ -184,13 +188,29 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, r
       if (!(target instanceof Element) || target.getAttribute('data-testid') !== 'kit-canvas-surface') return
       if (!(event.ctrlKey || event.metaKey || event.altKey || (wheelZoomsNow.current && !event.shiftKey && event.deltaY))) return
       const view = viewport.current
-      if (!view) return
+      // Before any tool has seen the canvas (a dialog opened first), the shared canvas zooms about the pointer itself, with Ctrl.
+      if (!view && (event.ctrlKey || event.metaKey)) return
       event.preventDefault()
       event.stopPropagation()
+      if (!view) return void target.dispatchEvent(wheelAgain(event, { ctrlKey: true }))
       view.zoomTo(view.view.zoom * wheelZoomFactor(event.deltaY || (event.altKey ? event.deltaX : 0), event.deltaMode), event.clientX, event.clientY)
     }
+    // A dialog leaves the picture in sight, under its backdrop: the wheel there is the canvas's, so a
+    // preview can be looked at close up.
+    const underDialog = (event: WheelEvent) => {
+      if (!(event.target instanceof Element) || !event.target.matches('.kui-dialog-backdrop')) return
+      const surface = document.querySelector('[data-testid="kit-canvas-surface"]')
+      const box = surface?.getBoundingClientRect()
+      if (!surface || !box || event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) return
+      event.preventDefault()
+      surface.dispatchEvent(wheelAgain(event))
+    }
+    window.addEventListener('wheel', underDialog, { capture: true, passive: false })
     window.addEventListener('wheel', wheel, { capture: true, passive: false })
-    return () => window.removeEventListener('wheel', wheel, { capture: true })
+    return () => {
+      window.removeEventListener('wheel', underDialog, { capture: true })
+      window.removeEventListener('wheel', wheel, { capture: true })
+    }
   }, [viewport])
 
   const { decorate } = props

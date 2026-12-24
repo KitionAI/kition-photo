@@ -1,0 +1,20 @@
+format: 1
+id: photo.text.search/excerpt
+feature: photo.text.search
+intent: >-
+  The words around a match that the dialogs show: whole words of its line, cut at the ends of a long one.
+layer: gate
+source:
+  kind: probe
+  from: web/src/dialogs/textExcerpt.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/dialogs/textExcerpt.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"
