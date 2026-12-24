@@ -11,6 +11,7 @@ import {
   TOOL_FIELDS,
   cropRatioKey,
   cropRatioSize,
+  fitRatio,
   defaultOptions,
   fasteningSpacing,
   marqueeEnd,
@@ -155,6 +156,13 @@ test('marquee styles: fixed size, fixed ratio, and Shift squares', () => {
   assert.deepEqual(marqueeEnd('normal', 1, 1, true, start, { x: 30, y: 15 }), { x: 30, y: 30 })
   assert.deepEqual(marqueeEnd('normal', 1, 1, false, start, { x: 30, y: 15 }), { x: 30, y: 15 })
   assert.deepEqual(pixelArea({ x: 10.5, y: 3 }, { x: 2.2, y: 8.1 }), { x: 2, y: 3, width: 9, height: 6 })
+})
+
+test('a crop ratio fits the largest frame round the same centre', () => {
+  assert.deepEqual(fitRatio({ x: 0, y: 0, width: 1500, height: 1000, angle: 0 }, [4, 5]), { x: 350, y: 0, width: 800, height: 1000, angle: 0 })
+  assert.deepEqual(fitRatio({ x: 0, y: 0, width: 1500, height: 1000 }, [16, 9]), { x: 0, y: 78, width: 1500, height: 844 })
+  assert.deepEqual(fitRatio({ x: 100, y: 50, width: 400, height: 200 }, [1, 1]), { x: 200, y: 50, width: 200, height: 200 })
+  assert.deepEqual(fitRatio({ x: 5, y: 6, width: 1, height: 1 }, [1, 99999]), { x: 5, y: 6, width: 1, height: 1 })
 })
 
 test('crop ratios: presets, the original, typed numbers', () => {

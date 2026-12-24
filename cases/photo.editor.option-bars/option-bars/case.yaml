@@ -6,7 +6,8 @@ intent: >-
   edges moves the layer to the selection's edge; with the airbrush on, paint builds up while the pointer rests
   and the release keeps it; the Pattern Stamp shows its pattern and its Opacity thins it; a shape takes the
   bar's fill and stroke colours; a closed Pen path becomes a shape layer and a selection; Fill Screen covers
-  the canvas and Fit Screen shows the whole image.
+  the canvas and Fit Screen shows the whole image; a Crop ratio typed in the bar shapes the open frame to the
+  largest of that ratio, and Clear frees it.
 layer: gate
 source:
   kind: probe

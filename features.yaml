@@ -989,11 +989,11 @@ features:
     cases: [photo.editor.measuring/measuring, photo.editor.measuring/marks]
     since: "2026-12-24"
   - id: photo.editor.option-bars
-    title: "The options bars carry what each tool does: Move's six align buttons; Brush Settings, the airbrush (paint builds up while the pointer rests, live), pressure for size and opacity and the painting symmetry on the brushes; mode, opacity and flow on the Clone Stamp and the Pattern Stamp, with the pattern to stamp; Straighten and the overlay (thirds, grid, diagonal, golden ratio) on Crop; the fill's and stroke's colours on the shape tools; Selection, Mask and Shape on the Pen for the path drawn; Fill Screen on the Hand and Zoom tools; and icons of the editor's own where the shared set has none (the gradient styles, the marquees, the stamps, the erasers, Quick Mask, the colour swap)"
+    title: "The options bars carry what each tool does: Move's six align buttons; Brush Settings, the airbrush (paint builds up while the pointer rests, live), pressure for size and opacity and the painting symmetry on the brushes; mode, opacity and flow on the Clone Stamp and the Pattern Stamp, with the pattern to stamp; Straighten, the overlay (thirds, grid, diagonal, golden ratio) and a ratio, chosen or typed, that shapes the open frame at once on Crop; the fill's and stroke's colours on the shape tools; Selection, Mask and Shape on the Pen for the path drawn; Fill Screen on the Hand and Zoom tools; and icons of the editor's own where the shared set has none (the gradient styles, the marquees, the stamps, the erasers, Quick Mask, the colour swap)"
     dimension: [function]
     priority: P1
     status: has
-    commands: [paint.stroke, paint.cloneStamp, paint.patternStamp, paint.historyBrush, pattern.presets.select, path.toSelection, layer.vectorMask.fromPath, shape.add, layer.align.leftEdges]
+    commands: [paint.stroke, paint.cloneStamp, paint.patternStamp, paint.historyBrush, pattern.presets.select, path.toSelection, layer.vectorMask.fromPath, shape.add, layer.align.leftEdges, image.crop]
     paths: [web/src/options/OptionsBar.tsx, web/src/options/brushBars.tsx, web/src/options/otherBars.tsx, web/src/options/addedBars.tsx, web/src/options/controls.ts, web/src/tools/options.ts, web/src/tools/icons.ts, web/src/tools/canvas/paint.ts, web/src/tools/canvas/stroke.ts, bindings/wasm/src/stroke.rs, web/tests/option-bars.mjs]
     target: "Photoshop"
     gap: "The Pattern Stamp has no Impressionist; the crop overlay has no golden spiral or triangle; the airbrush applies to the Brush and the Eraser only; the Pen's buttons run with their defaults instead of asking."

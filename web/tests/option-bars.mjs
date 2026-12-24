@@ -6,7 +6,7 @@ import { near, openByHand } from './by-hand.mjs'
 
 const which = process.argv[2] ?? 'chromium'
 const hand = await openByHand(which)
-const { page, kit, workspace, step, until, details, seen, press, release, drag, hover, click, tool, view, shot, settle } = hand
+const { page, kit, workspace, step, until, run, details, seen, press, release, drag, hover, click, tool, view, shot, settle } = hand
 const field = (name) => kit.getByTestId(name)
 const setNumber = async (name, value) => {
   const input = field(`photo-option-${name}`).locator('input')
@@ -123,6 +123,43 @@ try {
   const filled = await view()
   const covers = width * filled.zoom >= filled.box.width - 1 && height * filled.zoom >= filled.box.height - 1
   step('Fill Screen covers the canvas with the image, Fit Screen shows all of it', covers && fitted.zoom < filled.zoom, `${fitted.zoom} -> ${filled.zoom}`)
+
+  // ---------------------------------------------------------------- the Crop tool's ratio
+  await field('photo-option-fitScreen').click()
+  const whole = await details()
+  /** Crops to the open frame, answers the size it made and takes it back. */
+  const cropAndUndo = async () => {
+    await field('photo-crop-apply').click()
+    await until(async () => (await details()).width !== whole.width || (await details()).height !== whole.height, 40)
+    const made = await details()
+    await run('edit.undo', {})
+    await until(async () => (await details()).width === whole.width && (await details()).height === whole.height, 40)
+    return { width: made.width, height: made.height }
+  }
+  const largest = (a, b) => {
+    const scale = Math.min(whole.width / a, whole.height / b)
+    return { width: Math.round(a * scale), height: Math.round(b * scale) }
+  }
+  const same = (a, b) => a.width === b.width && a.height === b.height
+  await tool('Crop')
+  step('the Crop tool starts with nothing to apply', await field('photo-crop-apply').isDisabled())
+  await setNumber('width', 4)
+  await setNumber('height', 5)
+  step('a typed ratio shapes the open frame at once', await until(async () => field('photo-crop-apply').isEnabled(), 30))
+  await field('photo-option-swapSize').click()
+  await field('photo-option-swapSize').click()
+  await shot('crop-ratio')
+  const portrait = await cropAndUndo()
+  step('it is the largest 4 : 5 of the picture, however often the ratio changed', same(portrait, largest(4, 5)), `${JSON.stringify(portrait)}, expected ${JSON.stringify(largest(4, 5))}`)
+  await tool('Move')
+  await tool('Crop')
+  step('choosing the tool again starts with a frame of that ratio', (await field('photo-crop-apply').isEnabled()) && same(await cropAndUndo(), largest(4, 5)))
+  await tool('Move')
+  await tool('Crop')
+  await field('photo-option-clear').click()
+  await tool('Move')
+  await tool('Crop')
+  step('Clear frees it: the frame is the whole picture again', await field('photo-crop-apply').isDisabled())
 } catch (error) {
   step('the script ran to its end', false, String(error.stack ?? error).split('\n').slice(0, 3).join(' '))
 }

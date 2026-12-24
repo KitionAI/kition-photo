@@ -512,6 +512,14 @@ export function cropRatioSize(key: string, documentWidth: number, documentHeight
   return a > 0 && b > 0 ? [a, b] : null
 }
 
+/** The largest area of the ratio inside `area`, round the same centre, in whole pixels. */
+export function fitRatio<A extends { x: number; y: number; width: number; height: number }>(area: A, [a, b]: readonly [number, number]): A {
+  const scale = Math.min(area.width / a, area.height / b)
+  const width = Math.max(1, Math.round(a * scale))
+  const height = Math.max(1, Math.round(b * scale))
+  return { ...area, x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height }
+}
+
 /** A crop ratio key from typed width and height (upstream writes `w:h`), or none when either is not positive. */
 export function cropRatioKey(width: number, height: number) {
   return width > 0 && height > 0 ? `${+width.toFixed(3)}:${+height.toFixed(3)}` : ''

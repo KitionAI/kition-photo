@@ -15,7 +15,7 @@ import { antiAliasChoices } from '../panels/TypeSections'
 import { ColorSwatch } from '../panels/PropsParts'
 import { ColorWell } from '../color/ColorWell'
 import { AngleGradientIcon, DiamondGradientIcon, LinearGradientIcon, RadialGradientIcon, ReflectedGradientIcon } from '../tools/icons'
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
 import { bakeMidpoints, cssGradient, fromEngine, toEngine as engineGradient, type EngineGradient } from '../gradient/gradient'
 import { draftOf } from '../gradient/onCanvas'
@@ -146,21 +146,29 @@ export function CropBar() {
   const { o, set, crop } = useBar()
   const doc = session.doc
   // The preset's numbers, or the typed ones (upstream shows them in the ratio fields).
-  const [width, height] = cropRatioSize(o.cropRatio, doc?.width ?? 0, doc?.height ?? 0) ?? [0, 0]
+  const ratio = cropRatioSize(o.cropRatio, doc?.width ?? 0, doc?.height ?? 0)
+  // One number typed with the other still empty: it waits in its field for the second.
+  const [half, setHalf] = useState<readonly [number, number] | null>(null)
+  const [width, height] = ratio ?? half ?? [0, 0]
+  const setRatio = (w: number, h: number) => {
+    const whole = w > 0 && h > 0
+    setHalf(whole ? null : [w, h])
+    set({ cropRatio: cropRatioKey(w, h) })
+  }
   const preset = CROP_RATIOS.some(([key]) => key === o.cropRatio)
   const step = Number.isInteger(width) && Number.isInteger(height) ? 1 : 0.01
   return (
     <>
       <Choice k="cropRatio" label={phrase('Ratio')} quiet choices={[...CROP_RATIOS.map(([key, label]) => [key, phrase(label)] as const), ...(preset ? [] : ([[o.cropRatio, o.cropRatio.replace(':', ' : ')]] as const))]} />
       <Opt field="width">
-        <NumberField label={bare(phrase('Width'))} value={width} min={0} max={99999} step={step} onChange={(next) => set({ cropRatio: cropRatioKey(next, height) })} testId="photo-option-width" />
+        <NumberField label={bare(phrase('Width'))} value={width} min={0} max={99999} step={step} onChange={(next) => setRatio(next, height)} testId="photo-option-width" />
       </Opt>
-      <Icon field="swapSize" icon={ArrowLeftRight} label={phrase('Swaps height and width')} onClick={() => set({ cropRatio: cropRatioKey(height, width) })} />
+      <Icon field="swapSize" icon={ArrowLeftRight} label={phrase('Swaps height and width')} onClick={() => setRatio(height, width)} />
       <Opt field="height">
-        <NumberField label={bare(phrase('Height'))} value={height} min={0} max={99999} step={step} onChange={(next) => set({ cropRatio: cropRatioKey(width, next) })} testId="photo-option-height" />
+        <NumberField label={bare(phrase('Height'))} value={height} min={0} max={99999} step={step} onChange={(next) => setRatio(width, next)} testId="photo-option-height" />
       </Opt>
       <Sep />
-      <Act field="clear" label={phrase('Clear')} onClick={() => set({ cropRatio: '' })} />
+      <Act field="clear" label={phrase('Clear')} onClick={() => setRatio(0, 0)} />
       <Icon field="straighten" icon={StraightenIcon} label={phrase('Straighten the image by drawing a line on it')} pressed={crop.straightening} onClick={crop.straighten} />
       <Toggle k="cropOverlay" icon={Grid3x3} label={phrase('Set the overlay options for the Crop tool')} />
       <Choice

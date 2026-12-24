@@ -62,7 +62,7 @@ import { SHIFT_SWITCH, usePhotoPrefs, type PhotoPrefs } from './prefs'
 import { ensureFamily, loadCatalog, type FontEngine } from './fonts/served'
 import { paintsPixels, rasterizeNeeded, rasterizeThenPaint, withRasterizePrompt, type RasterizeAsk } from './tools/rasterize'
 import { RasterizePrompt } from './tools/RasterizePrompt'
-import { optionsFor, pressMode, toolFields, toolParams, type SelectionMode, type ToolOptions } from './tools/options'
+import { cropRatioSize, fitRatio, optionsFor, pressMode, toolFields, toolParams, type SelectionMode, type ToolOptions } from './tools/options'
 import { DefaultColorsIcon, QuickMaskIcon, SwapColorsIcon } from './tools/icons'
 import { PhotoToolRail, type ToolKeys } from './tools/PhotoToolRail'
 import { toolFor, type PhotoToolId } from './tools/catalog'
@@ -298,6 +298,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // adjustment, the frame before each settled change (null: there was none).
   const cropSteps = useRef<(CropFrame | null)[]>([])
   const cropSettled = useRef<CropFrame | null>(null)
+  const updateCropNow = useRef<(frame: CropFrame, settled: boolean) => void>(() => undefined)
+  const atCropRatioNow = useRef<(frame: CropFrame) => CropFrame>((frame) => frame)
   const [textDraft, setTextDraft] = useState<TextDraft | null>(null)
   const [textPending, setTextPending] = useState(false)
   const [textDirty, setTextDirty] = useState(false)
@@ -560,6 +562,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     return quote ? { layer, quote: quote.slice(0, 500) } : null
   }
   optionsNow.current = options
+  // A ratio chosen, typed or swapped in the Crop bar shapes the open frame at once.
+  useEffect(() => {
+    const frame = cropNow.current
+    if (frame) updateCropNow.current(atCropRatioNow.current(frame), true)
+  }, [options.cropRatio])
   const activeLayer = state?.layers.find((layer) => layer.id === state.activeLayer)
   const quickMask = state?.channels?.quickMask != null
   // The canvas's marks (crop frame, transform box, the selected layer's mark), read on every frame.
@@ -930,6 +937,21 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     updateCrop(steps.pop() ?? null, true, true)
   }
   const applyCropNow = useRef<() => void>(() => undefined)
+  /** The frame the bar's ratio was last fitted in, and the frame it made (the next ratio fits in the first, so trying several never shrinks it). */
+  const cropFitted = useRef<{ from: CropFrame; to: CropFrame } | null>(null)
+  /** `frame` at the bar's ratio, when it has one: the untouched frame stays untouched if it is the whole canvas already. */
+  const atCropRatio = (frame: CropFrame): CropFrame => {
+    const size = stateNow.current
+    const ratio = size && cropRatioSize(optionsNow.current.cropRatio, size.width, size.height)
+    if (!ratio) return frame
+    const from = cropFitted.current?.to === frame ? cropFitted.current.from : frame
+    const fitted = fitRatio(from, ratio)
+    const to = { ...fitted, initial: from.initial && fitted.width === from.width && fitted.height === from.height }
+    cropFitted.current = { from, to }
+    return to
+  }
+  updateCropNow.current = updateCrop
+  atCropRatioNow.current = atCropRatio
 
   // The Type tools' presses and the Move tool's double click on type (defined below, read when they act).
   type TypeContextArg = Parameters<KitTool['begin']>[1]
@@ -1318,9 +1340,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (navigation !== textNavigation.current) return
     setTool(next)
     setToolCursor(null)
-    // The Crop tool starts with a frame round the whole canvas.
+    // The Crop tool starts with a frame round the whole canvas, or the most of it the bar's ratio takes.
     const size = stateNow.current
-    updateCrop(next === 'Crop' && size ? { x: 0, y: 0, width: size.width, height: size.height, angle: 0, initial: true } : null, true)
+    updateCrop(next === 'Crop' && size ? atCropRatio({ x: 0, y: 0, width: size.width, height: size.height, angle: 0, initial: true }) : null, true)
   }
   const applyCrop = async () => {
     const frame = cropNow.current
