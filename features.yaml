@@ -1055,13 +1055,13 @@ features:
     cases: [photo.editor.color-range/color-range, photo.editor.color-range/parameters]
     since: "2026-12-24"
   - id: photo.editor.words
-    title: "The editor's words in the person's language: a word keeps its plain meaning where a dictionary also has one for a single context (Black the colour, not Black the weight of a typeface), and the built-in brushes, shapes and swatches show their names in Chinese"
+    title: "The editor's words in the person's language: a word keeps its plain meaning where a dictionary also has one for a single context (Black the colour, not Black the weight of a typeface), and the built-in brushes, shapes and swatches, the changes the History panel lists, and the keyboard shortcuts show their names in Chinese"
     dimension: [function]
     priority: P1
     status: has
     commands: []
-    paths: [web/src/i18n/phrases.ts, web/src/strings.ts, web/src/main.tsx]
+    paths: [web/src/i18n/phrases.ts, web/src/i18n/commandTitles.ts, web/src/strings.ts, web/src/main.tsx]
     target: "Photoshop"
-    gap: "The built-in names are translated to Chinese only; the other languages show them in English."
+    gap: "The built-in names and the titles no menu holds are translated to Chinese only; the other languages show them in English."
     cases: [photo.editor.words/phrases]
     since: "2026-12-24"

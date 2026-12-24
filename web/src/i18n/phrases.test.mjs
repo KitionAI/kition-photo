@@ -1,6 +1,6 @@
 // The editor's phrases: a word's plain translation beats the one it has in a single context, and
 // every name the engine's own libraries hold is drawn in Chinese.
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { plainCatalogs, plainLast } from './phrases.ts'
@@ -33,6 +33,26 @@ test('a word with a meaning of its own is not shown as the one it has in a singl
     assert.deepEqual([...plain].filter(([english, text]) => shown.get(english) !== text), [], name)
     assert.equal(shown.size, words(catalog).size, name)
   }
+})
+
+const engineDir = at('../../public/engine/')
+const engine = existsSync(new URL('kition_photo_kit_bg.wasm', engineDir))
+  ? await (async () => {
+      const module = await import(new URL('kition_photo_kit.js', engineDir).href)
+      module.initSync({ module: readFileSync(new URL('kition_photo_kit_bg.wasm', engineDir)) })
+      return module
+    })()
+  : null
+
+test('every change the History panel can list has its Chinese', { skip: engine ? false : 'the web engine is not built' }, () => {
+  const chinese = words(plainLast(readFileSync(at('./upstream/zh-hans.tsv'), 'utf8')))
+  // The same in both languages.
+  const same = new Set(['180°', 'HSB/HSL', 'Windows', 'Windows LCD'])
+  const titles = JSON.parse(engine.PhotoDocument.create('Untitled', 16, 16).commands())
+    .filter((command) => command.mutates || command.shortcut)
+    .map((command) => command.title)
+  assert.ok(titles.length > 600, `${titles.length} titles`)
+  assert.deepEqual([...new Set(titles)].filter((title) => !(title in PHRASES['zh-CN']) && !chinese.has(title) && !same.has(title)), [])
 })
 
 test("every name in the engine's own brushes, shapes and swatches has its Chinese", () => {

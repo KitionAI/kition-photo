@@ -102,7 +102,7 @@ export function ChannelsPanel({ info, maskTarget, onMaskTarget }: { info: PhotoI
       case 'composite':
         return { name: channels!.composite, visible: channels!.compositeVisible && !grayView, selected: composite, slot: 2 }
       case 'color':
-        return { name: colors[row.index].name, visible: !colors[row.index].hidden && !grayView, selected: composite || (target.kind === 'color' && target.index === row.index), slot: 3 + row.index }
+        return { name: label(colors[row.index].name), visible: !colors[row.index].hidden && !grayView, selected: composite || (target.kind === 'color' && target.index === row.index), slot: 3 + row.index }
       case 'alpha': {
         const slot = 3 + (colors.length > 1 ? colors.length : 0) + row.index
         return { name: alpha?.name ?? '', visible: alpha ? !alpha.hidden : false, selected: target.kind === 'alpha' && target.index === row.index, slot: slot <= 9 ? slot : null }

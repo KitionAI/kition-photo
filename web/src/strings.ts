@@ -1,4 +1,5 @@
 import type { Catalog } from '@kition/sdk/editor'
+import { COMMAND_TITLES_ZH } from './i18n/commandTitles.ts'
 
 /**
  * The generic parameter dialog's words: a parameter's label
@@ -970,6 +971,7 @@ export const CATALOGS: Record<string, Catalog> = { 'en-US': enUS, 'zh-CN': zhCN 
 /** Translations of English labels upstream's catalogs lack: Kition's own menu rows, two tool names, a few options-bar labels, the status bar's mode and depth and three tool hints, the Channels and Paths panels' row menus, the Properties panel's Photo Filter and Color Lookup presets, the Histogram panel's RGB channel, and the "Rasterize?" prompt's questions (English labels pass through). */
 export const PHRASES: Record<string, Record<string, string>> = {
   'zh-CN': {
+    ...COMMAND_TITLES_ZH,
     'Status Bar': '状态栏',
     // The built-in gradients and patterns (their panels, the gradient editor).
     'Restore Default Gradients': '恢复默认渐变',

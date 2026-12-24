@@ -3,7 +3,8 @@ id: photo.editor.words/phrases
 feature: photo.editor.words
 intent: >-
   In every upstream catalog a word's plain translation wins over the one for a single context, and no built-in
-  brush, shape or swatch name lacks its Chinese.
+  brush, shape or swatch name, no change the History panel can list, and no command with a key lacks its
+  Chinese.
 layer: gate
 source:
   kind: probe
