@@ -4,7 +4,7 @@
 
 use crate::model::{Affine, Align, Point, Reader, Text, TextRun, rect};
 use crate::paint::{self, Paint};
-use crate::stream::{ObjId, Value};
+use kition_affinity::stream::{ObjId, Value};
 
 /// Characters read per text node (stories are split into blocks; this caps hostile ones).
 const MAX_CHARS: usize = 1 << 20;
@@ -75,7 +75,7 @@ pub(crate) fn read(r: &mut Reader, id: ObjId, world: Affine) -> Option<Text> {
         if s.objs(frame, b"ColW").len() > 1 || matches!(s.field(frame, b"ColW"), Some(Value::Array(a)) if a.len() > 1) {
             r.warn("text frames with several columns (imported as one column)");
         }
-        if s.class(id) == Some(crate::stream::Tag::of(b"TxtC")) {
+        if s.class(id) == Some(kition_affinity::stream::Tag::of(b"TxtC")) {
             r.warn("text frames with a curved outline (imported as rectangular frames)");
         }
     }

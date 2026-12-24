@@ -1,9 +1,9 @@
 # kition-photo-affinity
 
-An independent, bounded Rust reader for native Affinity documents: `.af` from Affinity 3 and
-`.afdesign`, `.afphoto` and `.afpub` from Affinity 1 and 2 (container versions 8 to 12). It reads
-the archive, the tagged object stream in `doc.dat` and the part of the document model listed below,
-and hands `kition-photo-io` a document in pixels with every transform composed. It does not write
+Maps native Affinity documents to what the import reads: `.af` from Affinity 3 and
+`.afdesign`, `.afphoto` and `.afpub` from Affinity 1 and 2 (container versions 8 to 12). The
+archive, the tagged object stream in `doc.dat` and the embedded preview are read by kition-sdk's
+`kition-affinity`; this crate reads the part of the document model listed below from them and hands `kition-photo-io` a document in pixels with every transform composed. It does not write
 Affinity files.
 
 ## What is imported
@@ -46,27 +46,6 @@ the embedded PNG preview instead, as one pixel layer named â€œAffinity previewâ€
 that names the reason. That preview can't be placed or used by imports that can't show the
 warning (object-layer decoding, stacks, batch, displacement maps, variables).
 
-## Embedded preview
-
-`preview(bytes)` reads only the thumbnail record the header's offset 24 points to (the same in
-container versions 8 to 12); it never scans for PNG signatures. All integers are little-endian.
-
-| Record offset | Size | Observed value |
-|---|---:|---|
-| 0 | 8 | `ffffffff` followed by `Thmb` |
-| 8 | 4 | Record version 1 |
-| 12 | 4 | PNG byte length + 13 |
-| 16 | 4 | PNG start offset 29 |
-| 20 | 4 | Zero |
-| 24 | 4 | PNG byte length |
-| 28 | 1 | PNG encoding 1 |
-| 29 | declared length | Exactly one PNG |
-
-The PNG is limited to 16 MiB and 4096 pixels a side. IHDR must come first and be unique, IDAT
-chunks contiguous, an optional PLTE unique and before IDAT, every chunk CRC must match and IEND must
-end the file; compressed metadata (`zTXt`, `iTXt`, `iCCP`), APNG chunks and unknown critical chunks
-are rejected. The I/O adapter decodes it with a 128 MiB allocation limit.
-
 ## Provenance
 
 Affinity has no published file-format specification, so this reader is built only from a public
@@ -102,13 +81,11 @@ Nikon's compression tables by black-box analysis of CC0 sample files (see their 
 * **Read-only.** Nothing is written in Affinity's format; export waits until someone can check
   written files in Affinity itself.
 
-The same reader is shared, as an independent copy, with Kition Vector's `kition-vector-affinity`.
-
 ## Validation
 
-* Unit tests on synthetic containers built by the `synth` feature (stored, zlib and zstd entries,
-  checksums, budgets, cycles, hostile streams, every truncation) and property tests of random
-  mutations, here and in `kition-photo-io`'s `tests/affinity.rs`.
+* Tests on synthetic documents built by the `synth` feature of `kition-affinity`, and property tests of
+  random mutations of them, in `kition-photo-io`'s `tests/affinity.rs`; the archive's and the
+  stream's own tests are in `kition-affinity`.
 * `cargo xtask corpus --affinity` fetches 21 public CC0/MIT documents, including the four
   Affinity 3 `.af` files of [samuel-etver/vector-art](https://github.com/samuel-etver/vector-art)
   (CC0), at pinned commits, each checked against `tools/xtask/affinity-corpus.sha256`. `tests/real_files.rs`
@@ -132,14 +109,12 @@ test fixtures, not an exporter.
 
 ## Safety limits
 
-Every size is checked before it is allocated: 256 MiB per archive entry and 1 GiB per import by
-default (`Limits`), a 64 MiB zstd window, 4096 saved revisions, array lengths no longer than the
-bytes left, 16 777 216 decoded values per document stream (fields and array elements together, counted before
-anything is allocated: a value takes about 40 bytes in memory however few it took in the file; the largest of
-those 189 public documents uses 3.3 million), 384 levels of object nesting, 128 levels of layers, 500 000 layers, four million curve
+The archive and the object stream are read within the limits of kition-sdk's `kition-affinity`
+(its README; the largest of those 189 public documents uses 3.3 million of the 16 777 216 values a
+stream may hold). This crate adds 128 levels of layers, 500 000 layers, four million curve
 nodes per curve, 64 megapixels per pixel layer (cropped to its content first) and 1024 gradient
 stops; `kition-photo-io` adds 300 000 pixels a side per document and 64 megapixels per image on the
-canvas. Every archive entry's CRC-32 and size must match. Malformed input returns an `Error`; the
+canvas. Malformed input returns an `Error`; the
 crate has no panics outside tests.
 
 ## Privacy

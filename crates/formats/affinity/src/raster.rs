@@ -4,9 +4,9 @@
 
 use std::collections::HashMap;
 
-use crate::Error;
 use crate::model::{Affine, Image, Pixels, Reader};
-use crate::stream::{self, ObjId, Tag, Value};
+use kition_affinity::Error;
+use kition_affinity::stream::{self, ObjId, Tag, Value};
 
 /// Pixels decoded per layer (the content's bounding box, not the canvas).
 const MAX_PIXELS: u64 = 64 << 20;

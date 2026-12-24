@@ -46,7 +46,7 @@ flate2 = { workspace = true }
 js-sys = "0.3"
 
 [dev-dependencies]
-kition-photo-affinity = { workspace = true, features = ["synth"] }
+kition-affinity = { workspace = true, features = ["synth"] }
 # Synthetic raw camera files for the open tests.
 kition-photo-raw = { workspace = true, features = ["testgen"] }
 # WebAssembly text -> binary for plug-in test modules (Apache-2.0 WITH LLVM-exception).

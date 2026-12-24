@@ -5,8 +5,8 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::paint::{self, Paint, Stroke};
-use crate::stream::{ObjId, Stream, Tag};
-use crate::{Archive, Error, Limits, stream};
+use kition_affinity::stream::{ObjId, Stream, Tag};
+use kition_affinity::{Archive, Error, Limits, stream};
 
 /// Affine map `x' = a·x + c·y + e`, `y' = b·x + d·y + f` (kurbo's coefficient order).
 #[derive(Debug, Clone, Copy, PartialEq)]

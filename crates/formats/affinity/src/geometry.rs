@@ -2,7 +2,7 @@
 //! node space.
 
 use crate::model::{Affine, Path, Point, Reader, SubPath};
-use crate::stream::{ObjId, Tag, Value};
+use kition_affinity::stream::{ObjId, Tag, Value};
 
 /// Nodes per curve object.
 const MAX_NODES: usize = 4_000_000;

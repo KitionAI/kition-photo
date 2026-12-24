@@ -28,6 +28,7 @@ kition-photo-algo = { workspace = true }
 kition-photo-psd = { workspace = true }
 kition-photo-codecs = { workspace = true }
 kition-photo-raw = { workspace = true }
+kition-affinity = { workspace = true }
 kition-photo-affinity = { workspace = true }
 kition-photo-text = { workspace = true }
 kition-photo-paint = { workspace = true }
@@ -48,7 +49,7 @@ resvg = { version = "0.45", default-features = false, features = ["text", "raste
 
 [dev-dependencies]
 crc32fast = "1.5"
-kition-photo-affinity = { workspace = true, features = ["synth"] }
+kition-affinity = { workspace = true, features = ["synth"] }
 flate2 = { workspace = true }
 kition-photo-psd = { workspace = true, features = ["testgen"] }
 kition-photo-raw = { workspace = true, features = ["testgen"] }

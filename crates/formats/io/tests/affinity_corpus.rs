@@ -112,7 +112,7 @@ fn public_affinity_documents_match_their_render_reference() {
             };
             kition_photo_codecs::decode(&corpus(&path)).unwrap()
         } else {
-            kition_photo_codecs::decode(kition_photo_affinity::preview(&bytes).unwrap().png).unwrap()
+            kition_photo_codecs::decode(kition_affinity::preview(&bytes).unwrap().png).unwrap()
         };
         let (tw, th) = reference.dimensions();
         let png = export(&r.document, "x.png", &ExportOptions::default()).unwrap().bytes;

@@ -4,7 +4,7 @@
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use crate::model::{Affine, Path, Point, Reader, SubPath};
-use crate::stream::{ObjId, Tag, Value};
+use kition_affinity::stream::{ObjId, Tag, Value};
 
 /// Handle length of a quarter circle of radius 1.
 const KAPPA: f64 = 0.552_284_749_830_793_4;

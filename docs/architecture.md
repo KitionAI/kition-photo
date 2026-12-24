@@ -134,7 +134,7 @@ kition-photo/
 │  │  ├─ psd/                  kition-photo-psd       PSD/PSB read + write; its OWN format-level model; depends on nothing in this workspace
 │  │  ├─ codecs/               kition-photo-codecs    flat raster decode/encode at format-supported depths; AVIF encode only (feature `avif`), HEIF/HEIC decode only (feature `heif`); no JPEG XL
 │  │  ├─ heif/                 kition-photo-heif      optional HEIF/HEIC decoder (heic-rs, pure Rust); used only by codecs behind its `heif` feature (standalone)
-│  │  ├─ affinity/             kition-photo-affinity  bounded native Affinity reader: archive, object stream, layers, vectors, text, pixels (standalone; read only)
+│  │  ├─ affinity/             kition-photo-affinity  native Affinity documents to layers, vectors, text and pixels, over kition-sdk's `kition-affinity` (standalone; read only)
 │  │  ├─ raw/                  kition-photo-raw       raw camera file decode (DNG, CR2, TIFF/EP) + develop pipeline (standalone, like psd)
 │  │  ├─ format/               kition-photo-format    the .kphoto file (kition-container), packages, the tile codec, the host's files
 │  │  └─ io/                   kition-photo-io        import/export orchestration; doc ⇄ PSD mapping

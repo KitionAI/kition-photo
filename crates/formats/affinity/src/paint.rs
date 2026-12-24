@@ -2,7 +2,7 @@
 //! `LSty` stroke style) and Affinity 2/3 (`BFFl`, `LIFl` and `LILn` lists with a current index).
 
 use crate::model::{Affine, Reader};
-use crate::stream::{ObjId, Value};
+use kition_affinity::stream::{ObjId, Value};
 
 /// A colour as stored: RGB and grey values are encoded in the document's RGB space (sRGB unless
 /// the document embeds another profile), CMYK values go through its CMYK profile. Alpha is straight.

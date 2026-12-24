@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use kition_photo_affinity::{Archive, Limits, stream};
+use kition_affinity::{Archive, Limits, stream};
 
 fn files(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -13,7 +13,7 @@ fn files(dir: &Path, out: &mut Vec<PathBuf>) {
         if p.is_dir() {
             files(&p, out);
         } else if p.extension().and_then(|e| e.to_str()).is_some_and(|e| ["af", "afdesign", "afphoto", "afpub", "aftemplate"].contains(&e))
-            && std::fs::read(&p).is_ok_and(|b| b.starts_with(kition_photo_affinity::MAGIC))
+            && std::fs::read(&p).is_ok_and(|b| b.starts_with(kition_affinity::MAGIC))
         {
             out.push(p);
         }
@@ -60,7 +60,7 @@ fn public_documents_map_to_the_model() {
     }
     for p in &paths {
         let bytes = std::fs::read(p).unwrap();
-        if !bytes.starts_with(kition_photo_affinity::MAGIC) {
+        if !bytes.starts_with(kition_affinity::MAGIC) {
             continue;
         }
         match kition_photo_affinity::read(&bytes, Limits::default()) {

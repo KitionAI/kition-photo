@@ -1,6 +1,6 @@
 [package]
 name = "kition-photo-affinity"
-description = "Bounded reader for native Affinity documents: archive, object stream and document model"
+description = "Maps native Affinity documents to the document model the importer reads"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -10,14 +10,8 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
-[features]
-# Synthetic-container builders for tests and fuzz seeds; not an Affinity exporter.
-synth = []
-
 [dependencies]
-crc32fast = "1.5"
-flate2 = { workspace = true }
-ruzstd = "0.9"
+kition-affinity = { workspace = true }
 
 [dev-dependencies]
-proptest = { workspace = true }
+kition-affinity = { workspace = true, features = ["synth"] }

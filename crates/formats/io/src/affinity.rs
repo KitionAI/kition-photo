@@ -20,7 +20,7 @@ use kition_photo_raster::Surface;
 
 use crate::{ImportResult, IoError};
 
-pub use kition_photo_affinity::is_affinity;
+pub use kition_affinity::is_affinity;
 
 /// Extensions recognized as Affinity documents.
 pub const EXTENSIONS: &[&str] = &["af", "afphoto", "afdesign", "afpub"];
@@ -35,7 +35,7 @@ pub fn has_extension(name: &str) -> bool {
 }
 
 pub(crate) fn import(name: &str, bytes: &[u8]) -> Result<ImportResult, IoError> {
-    match kition_photo_affinity::read(bytes, kition_photo_affinity::Limits::default()) {
+    match kition_photo_affinity::read(bytes, kition_affinity::Limits::default()) {
         Ok(d) => {
             let mut b = Builder::new(name, &d)?;
             b.document(&d)?;
@@ -53,9 +53,9 @@ pub(crate) fn import(name: &str, bytes: &[u8]) -> Result<ImportResult, IoError> 
 }
 
 /// The embedded preview, for files whose native document can't be read.
-fn preview(name: &str, bytes: &[u8], native: &kition_photo_affinity::Error) -> Result<ImportResult, IoError> {
-    let p = kition_photo_affinity::preview(bytes)
-        .map_err(|e| IoError::Unsupported(format!("{native}; its embedded preview can't be read either ({e})")))?;
+fn preview(name: &str, bytes: &[u8], native: &kition_affinity::Error) -> Result<ImportResult, IoError> {
+    let p =
+        kition_affinity::preview(bytes).map_err(|e| IoError::Unsupported(format!("{native}; its embedded preview can't be read either ({e})")))?;
     let opts = kition_photo_codecs::DecodeOptions {
         limits: kition_photo_codecs::Limits { max_width: 4096, max_height: 4096, max_pixels: 4096 * 4096, max_alloc: 128 << 20 },
         ..Default::default()
