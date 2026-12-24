@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cacheLevel, centredOn, retryDelay, cmykOf, formatLength, histogramStats, navigatorImage, navigatorViewBox, sliderOfZoom, zoomOfSlider } from './readouts.ts'
-import { TOOL_FIELDS, alignOf, kerningLabel, parseKerning, shownSize, typeEdit, typeLayerOf, typeValuesOf } from '../options/typeStyle.ts'
+import { TOOL_FIELDS, alignOf, kerningLabel, kerningShown, parseKerning, shownSize, typeEdit, typeLayerOf, typeValuesOf } from '../options/typeStyle.ts'
 
 const hex = (rgb) => `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`
 import { DEFAULT_OPTIONS } from '../tools/options.ts'
@@ -151,4 +151,10 @@ test('an edit becomes text.setStyle keys (sizes divided by the scale), and sets 
 
 test('a failed ask backs off (250 ms, 1 s, 4 s), then waits for the next change', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 9].map(retryDelay), [0, 250, 1000, 4000, null, null])
+})
+
+test('the kerning modes read in the person\'s language and are typed in it or in English', () => {
+  const phrase = (english) => ({ Metrics: '度量', Optical: '视觉' })[english] ?? english
+  assert.deepEqual(['Metrics', 'Optical', '-25'].map((label) => kerningShown(label, phrase)), ['度量', '视觉', '-25'])
+  assert.deepEqual([' 视觉 ', 'optical', '度量', '-25', '宽'].map((text) => parseKerning(text, phrase)), ['Optical', 'Optical', 'Metrics', -25, null])
 })
