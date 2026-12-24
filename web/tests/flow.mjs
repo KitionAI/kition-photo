@@ -1016,6 +1016,12 @@ try {
   await kit.getByTestId('photo-character-kerning-input').press('Enter')
   const kerned = await until(async () => (await styleOf()).kerning === 'optical', 40)
   step('Character sets size, tracking, kerning, and Faux Bold on a type layer', characterSized && tracked && bolded && kerned, JSON.stringify(await styleOf(), ['fontSize', 'tracking', 'fauxBold', 'kerning']))
+  // The kerning's list is as wide as its button: it does not lie over the tracking field beside it.
+  const kerning = await kit.getByTestId('photo-character-kerning').evaluate((field) => {
+    const { left, right } = field.getBoundingClientRect()
+    return { left, right, controls: [...field.querySelectorAll('input, select')].map((control) => { const box = control.getBoundingClientRect(); return [box.left, box.right] }) }
+  })
+  step('The kerning field keeps its text and its list inside its own half of the row', kerning.controls.length === 2 && kerning.controls.every(([from, to]) => from >= kerning.left - 0.5 && to <= kerning.right + 0.5) && kerning.controls[0][1] <= kerning.controls[1][0], JSON.stringify(kerning))
   await tab('paragraph').click()
   await kit.getByTestId('photo-paragraph').waitFor()
   await checkIds()

@@ -1406,18 +1406,20 @@
   min-width: 0;
 }
 
-.photo-kerning-input {
+.photo-kerning .photo-kerning-input {
   flex: 1;
   min-width: 0;
   width: 100%;
+  font-size: inherit;
 }
 
 .photo-kerning-presets {
   flex: none;
 }
 
-/* Only the chevron shows on the presets drop-down (it has no value of its own). */
-.photo-kerning-presets select {
+/* Only the chevron shows on the presets drop-down (it has no value of its own), as wide as the box it is given. */
+.photo-kerning .kui-select.photo-kerning-presets select {
+  width: 100%;
   padding: 0;
 }
 
