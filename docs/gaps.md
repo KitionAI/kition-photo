@@ -86,7 +86,8 @@ land work, then this list. The comparison with the target application is in
 - `photo.editor.canvas-gestures`: A custom shape shows its box until the release; a click with a shape tool does not ask for a size; the Lasso's Alt draws no straight sides; Alt with the right button does not resize the brush (Ctrl and Alt with the left one do, on every system).
 - `photo.editor.presets`: The Window menu has no rows for the two panels (they are tabs beside Color); patterns a person defines stay with the session, not kept for the next one (an image keeps those it uses); no import or export of a library from the panels.
 - `photo.editor.color-range`: No Skin Tones, and no saving or loading of the settings; with the dialog's Preview off the picture shows only the image.
+- `photo.editor.words`: The built-in names are translated to Chinese only; the other languages show them in English.
 
 ## Catalogue
 
-The catalogue has 106 features: 60 `has`, 46 not yet.
+The catalogue has 107 features: 61 `has`, 46 not yet.

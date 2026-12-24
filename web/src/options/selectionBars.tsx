@@ -97,7 +97,13 @@ export function LassoBar() {
         </>
       ) : null}
       <RefineSelection />
-      {tool === 'MagneticLasso' ? null : <Hint>{fill(phrase('Drag or click polygon points · hold Alt during lasso for straight segments · {add} add · {sub} before drawing subtracts'), { add: 'Shift', sub: 'Alt' })}</Hint>}
+      {tool === 'SingleRowMarquee' ? (
+        <Hint>{fill(phrase('Click to select the row of pixels under the pointer  ·  {add} add  ·  {sub} subtract'), { add: 'Shift', sub: 'Alt' })}</Hint>
+      ) : tool === 'SingleColumnMarquee' ? (
+        <Hint>{fill(phrase('Click to select the column of pixels under the pointer  ·  {add} add  ·  {sub} subtract'), { add: 'Shift', sub: 'Alt' })}</Hint>
+      ) : tool === 'MagneticLasso' ? null : (
+        <Hint>{fill(phrase('Drag or click polygon points · hold Alt during lasso for straight segments · {add} add · {sub} before drawing subtracts'), { add: 'Shift', sub: 'Alt' })}</Hint>
+      )}
     </>
   )
 }

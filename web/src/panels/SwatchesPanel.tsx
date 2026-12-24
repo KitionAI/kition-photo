@@ -37,8 +37,8 @@ export function SwatchesPanel({ colors }: { colors: PhotoColorStore }) {
       <KitElement id="control:swatch.list">
         <div className="photo-swatches-groups">
           {(list?.groups ?? []).map((group) => (
-            <section key={group.name} className="photo-swatches-group" aria-label={group.name}>
-              {list && list.groups.length > 1 ? <h3 className="photo-swatches-name">{group.name}</h3> : null}
+            <section key={group.name} className="photo-swatches-group" aria-label={phrase(group.name)}>
+              {list && list.groups.length > 1 ? <h3 className="photo-swatches-name">{phrase(group.name)}</h3> : null}
               <div className="photo-swatches-grid">
                 {group.swatches.map((swatch) => {
                   const at = index++
@@ -48,8 +48,8 @@ export function SwatchesPanel({ colors }: { colors: PhotoColorStore }) {
                       key={at}
                       color={shown}
                       className="photo-swatches-cell"
-                      title={swatch.name}
-                      aria-label={swatch.name}
+                      title={phrase(swatch.name)}
+                      aria-label={phrase(swatch.name)}
                       aria-pressed={selected === at}
                       onClick={(event) => pick(at, event, false)}
                       onContextMenu={(event) => pick(at, event, true)}

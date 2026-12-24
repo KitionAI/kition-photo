@@ -223,7 +223,7 @@ export function PatternChoice() {
         label={phrase('Pattern')}
         value={value}
         disabled={!patterns.length}
-        choices={patterns.length ? patterns.map((pattern) => [pattern.id, pattern.name] as const) : [['', phrase('No patterns')]]}
+        choices={patterns.length ? patterns.map((pattern) => [pattern.id, phrase(pattern.name)] as const) : [['', phrase('No patterns')]]}
         onChange={(pattern) => void query('pattern.presets.select', { pattern, applyToLayer: false }).then(changed)}
         testId="photo-option-pattern"
       />

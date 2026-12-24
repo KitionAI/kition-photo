@@ -4,6 +4,7 @@ import '@kition/sdk/editor/styles.css'
 import './app.css'
 import './commandIcons'
 import { App } from './App'
+import { plainCatalogs } from './i18n/phrases'
 import { CATALOGS, PHRASES } from './strings'
 import manifest from '../../kit.json'
 import { PHOTO_UI } from './photoUi'
@@ -17,7 +18,7 @@ const alone = window.setTimeout(() => {
 }, 3000)
 
 // Upstream's translations of its English labels and command titles (Photo's own for labels upstream lacks).
-const UPSTREAM = import.meta.glob('./i18n/upstream/*.tsv', { query: '?raw', import: 'default' })
+const UPSTREAM = plainCatalogs(import.meta.glob('./i18n/upstream/*.tsv', { query: '?raw', import: 'default' }))
 
 // `kdm-state`: in a host that keeps KDM states, a PSD keeps its KDM state (identity, collaboration)
 // across saves; elsewhere the editor opens and saves files as before. `view-state`: the host keeps

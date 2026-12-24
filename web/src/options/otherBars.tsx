@@ -374,7 +374,7 @@ export function ShapeBar() {
       {tool === 'CustomShape' ? (
         <>
           <Sep />
-          <Choice k="customShape" label={t('options.customShape')} choices={(shapes.includes(o.customShape) ? shapes : [o.customShape, ...shapes]).map((name) => [name, name] as const)} />
+          <Choice k="customShape" label={t('options.customShape')} choices={(shapes.includes(o.customShape) ? shapes : [o.customShape, ...shapes]).map((name) => [name, phrase(name)] as const)} />
         </>
       ) : null}
     </>

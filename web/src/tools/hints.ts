@@ -5,6 +5,7 @@ export type ToolHint = { text: string; keys?: Readonly<Record<string, string>> }
 
 const MARQUEE: ToolHint = { text: 'Drag to select  ·  {add} add  ·  {sub} subtract  ·  {both} intersect  ·  click to deselect', keys: { add: 'Shift', sub: 'Alt', both: 'Shift+Alt' } }
 const LASSO: ToolHint = { text: 'Drag or click polygon points · hold Alt during lasso for straight segments · {add} add · {sub} before drawing subtracts', keys: { add: 'Shift', sub: 'Alt' } }
+const LINE_KEYS = { add: 'Shift', sub: 'Alt' }
 const TYPE: ToolHint = { text: 'Click to add text' }
 
 /**
@@ -15,6 +16,8 @@ const TYPE: ToolHint = { text: 'Click to add text' }
 export const TOOL_HINTS: Readonly<Partial<Record<PhotoToolId, ToolHint>>> = {
   RectMarquee: MARQUEE,
   EllipseMarquee: MARQUEE,
+  SingleRowMarquee: { text: 'Click to select the row of pixels under the pointer  ·  {add} add  ·  {sub} subtract', keys: LINE_KEYS },
+  SingleColumnMarquee: { text: 'Click to select the column of pixels under the pointer  ·  {add} add  ·  {sub} subtract', keys: LINE_KEYS },
   Move: { text: 'Drag to move the active layer' },
   Eyedropper: { text: 'Click to sample the foreground colour  ·  {key}-click for background', keys: { key: 'Alt' } },
   Zoom: { text: 'Click to zoom in  ·  {key}-click to zoom out  ·  drag right/left to zoom in/out', keys: { key: 'Alt' } },
