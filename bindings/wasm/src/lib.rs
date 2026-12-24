@@ -19,6 +19,7 @@
 
 pub mod acts;
 pub mod agent;
+mod channel_view;
 mod collab;
 mod comments;
 mod content;
@@ -129,6 +130,14 @@ impl PhotoDocument {
 
     fn state(&self) -> Result<&kition_photo_engine::DocState, String> {
         self.session.active().ok_or_else(|| "no document is open".to_owned())
+    }
+
+    /// `area` of `doc` reduced to `width` × `height`, as the canvas shows it.
+    fn canvas_pixels(&self, doc: &kition_photo_engine::doc::Document, area: Rect, width: u32, height: u32) -> Result<Vec<u8>, String> {
+        let mut pixels = self.on_canvas(doc, &kition_photo_compose::render_reduced_rect(doc, area, width, height))?;
+        let grid = channel_view::Grid { area, width: width as usize, height: height as usize };
+        channel_view::show(self.state()?, doc, grid, &mut pixels);
+        Ok(pixels)
     }
 
     /// Whether the session's gate, if any, lets the command run at all (with no parameters).
@@ -627,7 +636,8 @@ impl KitDocument for PhotoDocument {
 
     /// Draws what the canvas shows: with a live stroke so far, without a layer a drag leaves out
     /// ([`stroke`]); the document itself otherwise. View › Proof Colors, Gamut Warning and 32-bit
-    /// Preview Options show in it ([`proof`]).
+    /// Preview Options show in it ([`proof`]), and so do the Quick Mask, the channels and the layer
+    /// mask the person looks at ([`channel_view`]).
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         let shown = self.shown()?;
         let doc: &kition_photo_engine::doc::Document = &shown;
@@ -639,12 +649,14 @@ impl KitDocument for PhotoDocument {
         let span_y = ((f64::from(height) / scale).ceil() as i32).max(1);
         let area = Rect::new(x0, y0, x0.saturating_add(span_x), y0.saturating_add(span_y));
         if scale <= 1.0 {
-            return self.on_canvas(doc, &kition_photo_compose::render_reduced_rect(doc, area, width, height));
+            return self.canvas_pixels(doc, area, width, height);
         }
         // Enlarge exact pixels: render the small area once, then repeat each pixel.
         let source = kition_photo_compose::render(doc, area);
         let (sw, sh) = (source.rect.width() as usize, source.rect.height() as usize);
-        let source = self.on_canvas(doc, &source)?;
+        let grid = channel_view::Grid { area: source.rect, width: sw, height: sh };
+        let mut source = self.on_canvas(doc, &source)?;
+        channel_view::show(self.state()?, doc, grid, &mut source);
         let mut out = vec![0u8; width as usize * height as usize * 4];
         let fx = x - f64::from(x0);
         let fy = y - f64::from(y0);
@@ -673,7 +685,7 @@ impl KitDocument for PhotoDocument {
         let doc: &kition_photo_engine::doc::Document = &shown;
         let (width, height) = (width.clamp(1, MAX_RENDER_SIDE), height.clamp(1, MAX_RENDER_SIDE));
         let area = Rect::new(x0, y0, x1.max(x0.saturating_add(1)), y1.max(y0.saturating_add(1)));
-        self.on_canvas(doc, &kition_photo_compose::render_reduced_rect(doc, area, width, height))
+        self.canvas_pixels(doc, area, width, height)
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {

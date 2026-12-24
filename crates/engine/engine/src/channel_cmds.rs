@@ -435,7 +435,7 @@ impl Blending {
         let name = p.get("blending").and_then(Value::as_str).unwrap_or("multiply");
         let scale = p.get("scale").and_then(Value::as_f64).unwrap_or(1.0).clamp(1.0, 2.0) as f32;
         let offset = p.get("offset").and_then(Value::as_f64).unwrap_or(0.0).clamp(-255.0, 255.0) as f32 / 255.0;
-        match name.to_ascii_lowercase().as_str() {
+        match name {
             "add" => Ok(Blending::Add { scale, offset }),
             "subtract" => Ok(Blending::Subtract { scale, offset }),
             other => match crate::commands::blend_from_str(other) {

@@ -419,7 +419,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "image.adjustments.replaceColor",
             "Replace Color…",
             ["Image", "Adjustments"],
-            r##"{"color":json,"fuzziness":0..200=40,"hue":-180..180=0,"saturation":-1..1=0,"lightness":-1..1=0} (color: object, default the foreground colour; saturation and lightness are ratios)"##,
+            r##"{"color":object=foreground,"fuzziness":0..200=40,"hue":-180..180=0,"saturation":-1..1=0,"lightness":-1..1=0} (saturation and lightness are ratios)"##,
             has_pixels,
             replace_color
         ),

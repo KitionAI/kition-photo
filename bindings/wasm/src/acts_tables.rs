@@ -738,6 +738,7 @@ pub const REGION: &[&str] = &[
     "pattern.presets.new",
     "plugin.run",
     "select.convertToShape",
+    "select.editInQuickMaskMode",
 ];
 /// Commands that use the foreground or background color.
 pub const COLORS: &[&str] = &[

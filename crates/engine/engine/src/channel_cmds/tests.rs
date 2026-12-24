@@ -362,6 +362,22 @@ fn apply_image_hand_computed() {
     assert!(s.execute("image.applyImage", json!({"blending": "hue"})).is_err());
 }
 
+/// Every mode the parameter text names is taken by that name, and so is every other mode that
+/// works channel by channel.
+#[test]
+fn apply_image_takes_every_blending_it_names() {
+    let mut s = session();
+    let text = specs().into_iter().find(|c| c.id == "image.applyImage").unwrap().params;
+    let named = text.split("\"blending\":\"").nth(1).and_then(|rest| rest.split('"').next()).unwrap();
+    let modes: Vec<&str> =
+        named.split('|').filter(|mode| *mode != "…").chain(["vividLight", "linearLight", "pinLight", "hardMix", "divide"]).collect();
+    assert!(modes.contains(&"softLight") && modes.len() > 18, "{modes:?}");
+    for mode in modes {
+        s.execute("image.applyImage", json!({"blending": mode})).unwrap_or_else(|e| panic!("{mode}: {e}"));
+        s.execute("image.calculations", json!({"blending": mode, "result": "selection"})).unwrap_or_else(|e| panic!("{mode}: {e}"));
+    }
+}
+
 #[test]
 fn apply_image_onto_transparent_layer() {
     for depth in [8, 16, 32] {

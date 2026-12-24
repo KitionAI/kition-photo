@@ -1066,17 +1066,17 @@ fn build() -> Vec<CommandSpec> {
         (
             "blackWhite",
             "Black & White…",
-            r##"{"reds":-2..3=0.4,"yellows":-2..3=0.6,"greens":-2..3=0.4,"cyans":-2..3=0.6,"blues":-2..3=0.2,"magentas":-2..3=0.8,"tint":bool=false,"tintColor":object} (weights are ratios, 1 is 100%)"##,
+            r##"{"reds":-2..3=0.4,"yellows":-2..3=0.6,"greens":-2..3=0.4,"cyans":-2..3=0.6,"blues":-2..3=0.2,"magentas":-2..3=0.8,"tint":bool=false,"tintColor":object? (default {"rgb":"#E1D3B3"})} (weights are ratios, 1 is 100%)"##,
         ),
         (
             "photoFilter",
             "Photo Filter…",
-            r##"{"filter":"warming85|warmingLBA|warming81|cooling80|coolingLBB|cooling82|red|orange|yellow|green|cyan|blue|violet|magenta|sepia|deepRed|deepBlue|deepEmerald|deepYellow|underwater","color":object,"density":0..100=25,"preserveLuminosity":bool=true}"##,
+            r##"{"filter":"warming85|warmingLBA|warming81|cooling80|coolingLBB|cooling82|red|orange|yellow|green|cyan|blue|violet|magenta|sepia|deepRed|deepBlue|deepEmerald|deepYellow|underwater"="warming85","color":object? (default the filter's own colour),"density":0..1=0.25,"preserveLuminosity":bool=true} (density is a ratio, 1 is 100%)"##,
         ),
         (
             "channelMixer",
             "Channel Mixer…",
-            r##"{"red":json,"green":json,"blue":json,"gray":json,"monochrome":bool=false} (per output channel [red %, green %, blue %, constant %] in -200..200; gray = the monochrome mix)"##,
+            r##"{"red":json,"green":json,"blue":json,"gray":json,"monochrome":bool=false} (per output channel [red, green, blue, constant], ratios -2..2, 1 is 100%; gray = the monochrome mix)"##,
         ),
         ("invert", "Invert", "{}"),
         ("posterize", "Posterize…", r##"{"levels":2..255=4}"##),

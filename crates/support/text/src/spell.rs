@@ -7,7 +7,8 @@
 //! Case rules follow common spell checkers: a lowercase dictionary word may be written
 //! capitalised or in all caps; a capitalised entry (proper noun) must keep its capital. Trailing
 //! possessive `'s` is ignored, typographic apostrophes count as `'`, and tokens containing digits
-//! are skipped.
+//! are skipped. So are the words of other scripts (Chinese, Cyrillic, …): an English dictionary has
+//! nothing to say about them.
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -90,7 +91,7 @@ impl Dictionary {
         let w = normalize(word);
         let w = w.strip_suffix("'s").filter(|b| !b.is_empty()).unwrap_or(&w);
         let w = w.trim_matches('\'');
-        if w.is_empty() || w.chars().any(|c| c.is_numeric()) || !w.chars().any(char::is_alphabetic) {
+        if w.is_empty() || w.chars().any(|c| c.is_numeric() || other_script(c)) || !w.chars().any(char::is_alphabetic) {
             return true;
         }
         let lower = w.to_lowercase();
@@ -188,18 +189,33 @@ fn capitalize(w: &str) -> String {
     }
 }
 
-/// Byte ranges of the words in `text`: letters/digits with inner apostrophes (hyphens split).
+/// Whether `c` is a letter of a script other than Latin.
+fn other_script(c: char) -> bool {
+    c.is_alphabetic()
+        && !matches!(c, 'A'..='Z' | 'a'..='z' | '\u{00AA}' | '\u{00BA}' | '\u{00C0}'..='\u{024F}' | '\u{1E00}'..='\u{1EFF}' | '\u{FB00}'..='\u{FB06}')
+}
+
+/// Byte ranges of the words in `text`: letters/digits with inner apostrophes (hyphens split, and so
+/// does a change of script: English set in Chinese text without a space is a word of its own).
 pub fn words(text: &str) -> Vec<(usize, usize)> {
     let is_apos = |c: char| matches!(c, '\'' | '\u{2019}' | '\u{02BC}');
     let mut out = Vec::new();
     let mut start: Option<usize> = None;
+    // The script of the word being read: whether it is another than Latin; None while it has only digits.
+    let mut script: Option<bool> = None;
     let chars: Vec<(usize, char)> = text.char_indices().collect();
     for (i, &(b, c)) in chars.iter().enumerate() {
         let inner_apos = is_apos(c) && start.is_some() && chars.get(i + 1).is_some_and(|(_, n)| n.is_alphabetic());
         if c.is_alphanumeric() || inner_apos {
+            let here = c.is_alphabetic().then(|| other_script(c));
+            if here.is_some() && script.is_some() && here != script {
+                out.extend(start.take().map(|s| (s, b)));
+            }
+            script = here.or(script);
             start.get_or_insert(b);
         } else if let Some(s) = start.take() {
             out.push((s, b));
+            script = None;
         }
     }
     if let Some(s) = start {
@@ -292,6 +308,17 @@ mod tests {
         assert_eq!(d.misspellings(text, &user).len(), 2);
         let mm = &d.misspellings(text, &none())[0];
         assert_eq!(&text[mm.start..mm.end], "wrld");
+    }
+
+    #[test]
+    fn other_scripts_are_passed_over() {
+        let d = Dictionary::english();
+        let text = "春天brwon狗, Привет мир, καλημέρα, the dog 你好 2026年 café";
+        let found: Vec<String> = d.misspellings(text, &none()).into_iter().map(|m| m.word).collect();
+        assert_eq!(found, vec!["brwon"]);
+        let t = "春天brwon狗 2026年 don't";
+        let w: Vec<&str> = words(t).into_iter().map(|(a, b)| &t[a..b]).collect();
+        assert_eq!(w, vec!["春天", "brwon", "狗", "2026年", "don't"]);
     }
 
     /// `cargo test --release -p kition-photo-text -- --ignored --nocapture spell_timing`

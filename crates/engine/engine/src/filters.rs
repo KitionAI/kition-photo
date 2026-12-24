@@ -472,7 +472,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "filter.distort.ripple",
             "Ripple…",
             ["Filter", "Distort"],
-            r##"{"amount":-999..999=100 (strength, not a share),"size":"small|medium|large"}"##
+            r##"{"amount":-999..999=100 (strength, not a share),"size":"small|medium|large"="medium"}"##
         ),
         filter_cmd!(
             "filter.distort.polarCoordinates",

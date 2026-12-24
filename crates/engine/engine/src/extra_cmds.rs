@@ -837,7 +837,8 @@ pub fn specs() -> Vec<CommandSpec> {
             },
             ungroup
         ),
-        spec!("layer.hideLayers", "Hide Layers", &["Layer"], Some("Cmd+,"), r##"{"layer":id?}"##, has_layer, |s, p| set_visible(s, p, false)),
+        // Upstream's Cmd+, opens the host's settings in every Kition editor (the SDK's reserved shortcuts), so the row has no key.
+        spec!("layer.hideLayers", "Hide Layers", &["Layer"], None, r##"{"layer":id?}"##, has_layer, |s, p| set_visible(s, p, false)),
         spec!("layer.showLayers", "Show Layers", &[], None, r##"{"layer":id?}"##, has_layer, |s, p| set_visible(s, p, true)),
         spec!(
             "layer.showOnly",
