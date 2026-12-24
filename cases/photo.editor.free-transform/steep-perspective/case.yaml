@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.free-transform/steep-perspective
+feature: photo.editor.free-transform
+intent: >-
+  A perspective steep enough for its horizon to cross the picture keeps every row of it, in each
+  interpolation.
+layer: gate
+source:
+  kind: probe
+  from: crates/engine/algo/src/transform.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, --offline, -p, kition-photo-algo, --lib, transform::tests::a_steep_perspective_keeps_every_row_of_the_picture]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 900
+since: "2026-12-24"

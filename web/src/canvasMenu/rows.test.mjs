@@ -89,3 +89,16 @@ test('every command a row runs is one the engine has', { skip: built ? false : '
   const unknown = [...new Set(allRows().map(rowCommand).filter(Boolean))].filter((command) => !engine.has(command))
   assert.deepEqual(unknown, [])
 })
+
+test("while Free Transform's box is open: its modes, Warp's splits with the grid on, the turns and flips; type and shapes take no corners", () => {
+  const rows = canvasMenuRows({ ...base, tool: 'Move', layersOnly: true, transform: { mode: 'skew', whole: false } })
+  const modes = rows.filter((row) => row.action?.own === 'transformMode')
+  assert.deepEqual(modes.map((row) => row.action.value), ['free', 'scale', 'rotate', 'skew', 'distort', 'perspective', 'warp'])
+  assert.deepEqual(modes.filter((row) => row.checked).map((row) => row.label), ['Skew'])
+  assert.equal(rows.some((row) => row.action?.own === 'warpSplit'), false)
+  assert.deepEqual(rows.filter((row) => row.action?.own === 'transformTurn').map((row) => row.action.value), ['rotate180', 'rotate90Cw', 'rotate90Ccw', 'flipHorizontal', 'flipVertical'])
+  const warping = canvasMenuRows({ ...base, transform: { mode: 'warp', whole: false } })
+  assert.deepEqual(warping.filter((row) => row.action?.own === 'warpSplit').map((row) => row.action.value), ['horizontally', 'vertically', 'crosswise', 'remove'])
+  const whole = canvasMenuRows({ ...base, transform: { mode: 'free', whole: true } })
+  assert.deepEqual(whole.filter((row) => row.disabled).map((row) => row.label), ['Distort', 'Perspective', 'Warp'])
+})

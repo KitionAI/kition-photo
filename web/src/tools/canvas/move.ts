@@ -1,9 +1,10 @@
 import type { KitPointer, KitTool } from '@kition/sdk/editor'
 import { NO_REPAINT, accent, dashed, drawReadout, type KitGesture, type KitViewport, type PhotoToolEnv, type TransformBox } from './common'
-import { constrainEight, dragTransform, handleAt, handleCursor, quadAngle, quadCentre, rectQuad, type Handle, type Point, type Quad } from './geometry'
+import { constrainEight, dragTransform, handleAt, handleCursor, isParallelogram, quadAngle, quadCentre, rectQuad, transformFields, type Handle, type Point, type Quad } from './geometry'
 import type { LiveMove } from './liveMove'
 import { boxAround, layersInFrame, movingLayers, pressTakes, type MoveLayer } from './moveChoice'
 import { drawMovedAnts } from './select'
+import { warpGesture, warpHover } from './warpTool'
 import type { Box } from '../../guides/snap'
 
 type Overlay = Parameters<KitTool['begin']>[1]['overlay']
@@ -121,7 +122,7 @@ export function moveTool(env: PhotoToolEnv): KitTool {
     begin: (start, { overlay, viewport }) => {
       forget()
       const handle = boxHandle(env, start, (x, y) => viewport.toScreen(x, y))
-      if (handle && env.transform.start()) return transformGesture(env, handle, start, viewport.view.zoom)
+      if (handle && env.transform.start()) return transformGesture(env, handle, start, viewport.view.zoom, overlay)
       // With a selection the selected pixels move: Auto-Select does not pick another layer.
       const pixels = env.selection != null && env.layer?.kind === 'Pixel'
       if (pixels || !picksLayer(env, start)) return moveGesture(env, start, overlay, viewport, pixels)
@@ -265,24 +266,46 @@ function moveGesture(env: PhotoToolEnv, start: KitPointer, overlay: Overlay, vie
   }
 }
 
+/** What a drag on the box changes, by the pointer: the new size in %, the turn, or the distance. */
+function transformReadout(box: TransformBox, handle: Handle, start: Quad, quad: Quad, reference: Point): string | null {
+  const number = (value: number, digits = 1) => String(Number(value.toFixed(digits)))
+  if (handle === 'inside') return `ΔX: ${number(quad[0].x - start[0].x)} px   ΔY: ${number(quad[0].y - start[0].y)} px`
+  // A distorted box has no one width, height or turn.
+  if (handle === 'centre' || !isParallelogram(quad)) return null
+  const fields = transformFields(quad, box.rect, reference)
+  return handle === 'rotate' ? `${number(fields.angle)}°` : `W: ${number(fields.w)}%   H: ${number(fields.h)}%`
+}
+
 /**
  * One drag on Free Transform's box: a handle scales (Shift proportional, Alt about the reference
- * point; Cmd moves a corner alone or slides an edge), inside moves, outside rotates (Shift: 15°),
- * the reference point moves itself. The layer follows live (the editor previews `edit.transform`).
+ * point; Cmd moves a corner alone or slides an edge; Cmd, Alt and Shift on a corner give
+ * perspective), inside moves, outside rotates (Shift: 15°), the reference point moves itself, and
+ * Alt away from the handles puts it under the pointer. The layer follows live (the editor previews
+ * `edit.transform`), with the numbers by the pointer.
  */
-export function transformGesture(env: PhotoToolEnv, grabbed: Handle, start: KitPointer, zoom = 1): KitGesture | void {
+export function transformGesture(env: PhotoToolEnv, grabbed: Handle, start: KitPointer, zoom = 1, overlay: Overlay | null = null): KitGesture | void {
   const box = env.transform.box
   if (!box) return
+  // Alt away from the handles takes the reference point there.
+  const fetched = start.alt && !start.meta && (grabbed === 'inside' || grabbed === 'rotate')
   // Edit › Transform's modes: Rotate turns from any handle, Scale never turns.
-  const handle = modeHandle(box.mode, grabbed)
+  const handle = fetched ? 'centre' : modeHandle(box.mode, grabbed)
   if (!handle) return
   const from = { x: start.x, y: start.y }
   const startQuad = box.quad
   const startReference = box.reference
   // A reference point left at the centre stays at the centre of the box.
   const centred = Math.hypot(startReference.x - quadCentre(startQuad).x, startReference.y - quadCentre(startQuad).y) < 1e-6
-  // Distort moves a corner or an edge alone, Skew slides an edge (its corners scale as Free Transform's), as Cmd does.
-  const modeKeys = box.mode === 'distort' || (box.mode === 'skew' && EDGE_HANDLES.has(handle))
+  const corner = !EDGE_HANDLES.has(handle) && handle !== 'inside' && handle !== 'rotate' && handle !== 'centre'
+  /** The keys a drag acts by: Distort moves a corner or an edge alone, Skew slides an edge (its corners scale as Free Transform's), Perspective moves a side's two corners, as the keys do. */
+  const keysOf = (pointer: KitPointer) => {
+    if (box.mode === 'perspective' && corner) return { shift: true, alt: true, meta: true }
+    const meta = pointer.meta || box.mode === 'distort' || (box.mode === 'skew' && EDGE_HANDLES.has(handle))
+    // Preferences may ask corners to keep the proportions, Shift then freeing them.
+    return { shift: pointer.shift !== (corner && !meta && env.transform.proportional), alt: pointer.alt, meta }
+  }
+  // Type and shapes keep their corners square to each other until they are rasterized.
+  if (corner && box.whole && keysOf(start).meta) return env.say('transform.needsPixels')
   let quad = startQuad
   let reference = startReference
   const bbox = { x0: Math.min(...startQuad.map((p) => p.x)), y0: Math.min(...startQuad.map((p) => p.y)), x1: Math.max(...startQuad.map((p) => p.x)), y1: Math.max(...startQuad.map((p) => p.y)) }
@@ -302,22 +325,31 @@ export function transformGesture(env: PhotoToolEnv, grabbed: Handle, start: KitP
       return
     }
     const pointer = snapped(raw)
-    quad = dragTransform(startQuad, startReference, handle, from, pointer, { shift: pointer.shift, alt: pointer.alt, meta: pointer.meta || modeKeys })
+    quad = dragTransform(startQuad, startReference, handle, from, pointer, keysOf(pointer))
     if (centred) reference = quadCentre(quad)
     else if (handle === 'inside') reference = { x: startReference.x + (quad[0].x - startQuad[0].x), y: startReference.y + (quad[0].y - startQuad[0].y) }
+  }
+  if (fetched) {
+    place(start)
+    env.transform.update(quad, reference, false)
   }
   return {
     move: (pointer) => {
       place(pointer)
       env.transform.update(quad, reference, false)
+      const text = transformReadout(box, handle, startQuad, quad, reference)
+      if (text) overlay?.draw((canvas) => drawReadout(canvas, text, { x: pointer.canvasX + 6, y: pointer.canvasY + 6 }))
+      else overlay?.clear()
     },
     end: (pointer) => {
       place(pointer)
       env.snap?.done()
+      overlay?.clear()
       env.transform.update(quad, reference, true)
     },
     cancel: () => {
       env.snap?.done()
+      overlay?.clear()
       env.transform.update(startQuad, startReference, true)
     },
   }
@@ -333,30 +365,38 @@ export function modeHandle(mode: TransformBox['mode'], handle: Handle): Handle |
 }
 
 /**
- * The canvas while Free Transform's box is open: drags on it (see `transformGesture`), the
- * handles' cursors, and a double click inside commits (as Enter does).
+ * The canvas while Free Transform's box is open: drags on it (see `transformGesture`), or with Warp
+ * on, on its grid (`warpGesture`); the handles' cursors, and a double click inside commits (as Enter
+ * does).
  */
 export function transformTool(env: PhotoToolEnv, commit: () => void): KitTool {
-  const handleOf = (pointer: KitPointer, toScreen: (x: number, y: number) => Point) => {
+  const handleOf = (pointer: KitPointer, toScreen: ToScreen) => {
     const box = env.transform.box
-    if (!box) return null
+    if (!box || box.warp) return null
     const screen = box.quad.map((p) => toScreen(p.x, p.y)) as Quad
     return handleAt(screen, toScreen(box.reference.x, box.reference.y), { x: pointer.canvasX, y: pointer.canvasY })
   }
   return {
     id: 'FreeTransform',
     cursor: 'default',
-    begin: (pointer, { viewport }) => {
-      const handle = handleOf(pointer, (x, y) => viewport.toScreen(x, y))
-      return handle ? transformGesture(env, handle, pointer, viewport.view.zoom) : undefined
+    begin: (pointer, { viewport, overlay }) => {
+      const toScreen: ToScreen = (x, y) => viewport.toScreen(x, y)
+      if (env.transform.box?.warp) return warpGesture(env, pointer, toScreen, overlay)
+      const handle = handleOf(pointer, toScreen)
+      return handle ? transformGesture(env, handle, pointer, viewport.view.zoom, overlay) : undefined
     },
-    hover: (pointer, { viewport }) => {
-      const handle = handleOf(pointer, (x, y) => viewport.toScreen(x, y))
+    hover: (pointer, { viewport, overlay }) => {
+      const toScreen: ToScreen = (x, y) => viewport.toScreen(x, y)
+      if (env.transform.box?.warp) return warpHover(env, pointer, toScreen, overlay)
+      const handle = handleOf(pointer, toScreen)
       const box = env.transform.box
       const acts = handle && box ? modeHandle(box.mode, handle) : null
-      env.setCursor(acts && box ? handleCursor(acts, quadAngle(box.quad)) : null)
+      env.setCursor(acts && box ? (pointer.alt && !pointer.meta && (acts === 'inside' || acts === 'rotate') ? handleCursor('centre', 0) : handleCursor(acts, quadAngle(box.quad))) : null)
     },
-    leave: () => env.setCursor(null),
+    leave: ({ overlay }) => {
+      env.setCursor(null)
+      if (env.transform.box?.warp) overlay.clear()
+    },
     doubleClick: (pointer, { viewport }) => {
       if (handleOf(pointer, (x, y) => viewport.toScreen(x, y)) === 'inside') commit()
     },

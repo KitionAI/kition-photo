@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import { toEngine } from './engineColor'
+import { answerOf } from './answer'
 import { TesseraIcons, getAsset, hostKeepsAssets, putAsset } from '@kition/sdk/editor'
 import {
   IconButton,
@@ -41,7 +42,8 @@ import { CATALOGS } from './strings'
 import { describe, pictureArea, picturePanBounds, type PhotoLayer } from './photo'
 import { CanvasScrollbars } from './CanvasScrollbars'
 import { dashed, forgetStrokeEnd, photoCanvasTool, transformTool, ALT_PICKS, type CropFrame, type PendingClicks, type PhotoToolEnv, type TransformMode } from './tools/canvas'
-import { brushSizeStep, cropParams, digitPercent, hardnessStep, nudgeStep, type DigitEntry } from './tools/canvas/geometry'
+import { brushSizeStep, cropParams, digitPercent, hardnessStep, nudgeStep, type BoxTurn, type DigitEntry } from './tools/canvas/geometry'
+import type { SplitKind } from './tools/canvas/warp'
 import { livePreview } from './tools/canvas/live'
 import { createHeldKeys } from './tools/held'
 import { BrushCursor, outlineDiameter, type CanvasPoint } from './tools/BrushCursor'
@@ -85,6 +87,9 @@ import { DialogsProvider, PhotoDialogs, type Dialogs } from './dialogs/DialogHos
 import { ColorPickerOutlet, ColorPickerProvider, type SampleAt } from './color/ColorPickerHost'
 import { ColorWell } from './color/ColorWell'
 import { GradientEditorOutlet, GradientEditorProvider } from './gradient/GradientEditorHost'
+import { canvasGradient, type CanvasGradient } from './gradient/onCanvas'
+import { NO_GRADIENT, type GradientView } from './gradient/onCanvasTool'
+import { StopColor, type StopAsk } from './gradient/StopColor'
 import { BrushPickerPopover, BrushPresets, BrushSettingsPanel, type BrushOptions } from './brushes/BrushPicker'
 import { SMOOTHING_TOOLS } from './tools/options'
 import manifest from '../../kit.json'
@@ -119,18 +124,6 @@ import { installFocusGuard } from './focusGuard'
  */
 const ZOOM_CONTROL = { min: 0.01, max: 32 } as const
 
-/** A command's answer as an object (the session answers JSON text), or null. */
-function answerOf(answer: unknown): Record<string, unknown> | null {
-  if (answer && typeof answer === 'object') return answer as Record<string, unknown>
-  if (typeof answer !== 'string') return null
-  try {
-    const parsed: unknown = JSON.parse(answer)
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
-  } catch {
-    return null
-  }
-}
-
 /** Tools whose Cmd (Ctrl) is their own, so holding it does not turn a press into the Move tool's (upstream's list). */
 const CMD_IS_OWN: ReadonlySet<PhotoToolId> = new Set<PhotoToolId>(['Move', 'Type', 'VerticalType', 'Hand', 'Zoom', 'Crop', 'Slice', 'SliceSelect', 'Pen', 'PathSelection', 'DirectSelection', 'Rectangle', 'EllipseShape', 'Triangle', 'Polygon', 'Line', 'CustomShape'])
 /** Tools whose arrow keys nudge the selection's outline while there is one. */
@@ -141,8 +134,12 @@ const OWN_KEYS = 'input, select, textarea, [role="menu"], [role="menubar"], [rol
 /** The tools whose arrow keys and Delete act on the selected anchors of a path. */
 const PATH_EDIT_TOOLS: ReadonlySet<string> = new Set(['Pen', 'PathSelection', 'DirectSelection', 'ConvertPoint'])
 /** The menu rows View answers itself, with their keys (Cmd+R Rulers, Cmd+; Guides, Cmd+' Grid…). */
-/** Edit › Transform's rows the editor answers with Free Transform's box in that mode (the engine has no command for them). */
-const TRANSFORM_MODE_ROWS: Readonly<Record<string, TransformMode>> = { 'edit.transform.scale': 'scale', 'edit.transform.rotate': 'rotate', 'edit.transform.skew': 'skew', 'edit.transform.distort': 'distort' }
+/** Edit › Transform's rows the editor answers with Free Transform's box in that mode (Warp: with its grid). */
+const TRANSFORM_MODE_ROWS: Readonly<Record<string, TransformMode | 'warp'>> = { 'edit.transform.scale': 'scale', 'edit.transform.rotate': 'rotate', 'edit.transform.skew': 'skew', 'edit.transform.distort': 'distort', 'edit.transform.perspective': 'perspective', 'edit.transform.warp': 'warp' }
+/** The modes that move corners or points alone, which type and shapes take only rasterized (the engine's rule). */
+const PIXEL_MODES: ReadonlySet<string> = new Set(['distort', 'perspective', 'warp'])
+/** Edit › Transform's turns and flips: with the box open they turn the box, about its reference point. */
+const TRANSFORM_TURN_ROWS: Readonly<Record<string, BoxTurn>> = { 'edit.transform.rotate180': 'rotate180', 'edit.transform.rotate90Cw': 'rotate90Cw', 'edit.transform.rotate90Ccw': 'rotate90Ccw', 'edit.transform.flipHorizontal': 'flipHorizontal', 'edit.transform.flipVertical': 'flipVertical' }
 const VIEW_KEY_ROWS = PHOTO_MENUS.filter((row) => row.shortcut && VIEW_SETTING_ROWS.has(row.command))
 /** Select › Find Layers' key (the engine's row). */
 const FIND_LAYERS_KEY = PHOTO_MENUS.find((row) => row.command === 'select.findLayers')?.shortcut ?? 'Cmd+Alt+Shift+F'
@@ -253,6 +250,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const [optionsState, setToolOptions] = useToolOptions()
   // Preferences › General (Cmd+K): saved, Show Transform Controls goes to the Move tool at once.
   const [prefs, setPrefs] = usePhotoPrefs()
+  const prefsNow = useRef(prefs)
+  prefsNow.current = prefs
   // Use Shift Key for Tool Switch is the engine's preference (the tool keys read it): saved, it goes
   // to the engine at once, and to each document's engine opened while it differs from the engine's
   // default (on).
@@ -567,6 +566,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const pathTool = PATH_TOOLS.has(tool)
   // What the measuring tools show and drag: the ruler, the count marks, the slices.
   const measures = useMemo(() => createLive<MeasureView>(NO_MEASURES), [])
+  // The selected gradient fill layer's gradient, which the Gradient tool shows on the canvas and
+  // drags (`gradientView`), as the document has it (`layerGradient`: the bar's settings).
+  const gradientView = useMemo(() => createLive<GradientView>(NO_GRADIENT), [])
+  const [layerGradient, setLayerGradient] = useState<CanvasGradient | null>(null)
+  const [gradientReads, readGradient] = useReducer((count: number) => count + 1, 0)
+  const gradientHeld = useRef(false)
+  const [stopAsk, setStopAsk] = useState<StopAsk | null>(null)
   const symmetry = SYMMETRY_TOOLS.has(tool) ? (state?.symmetry ?? null) : null
   // View's extras as the canvas draws them, set as the editor renders; a change of them gives the
   // canvas a new decoration, which it draws at once (even before any pointer has been over it).
@@ -578,12 +584,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     resolution: state?.resolution ?? 72,
     paths: pathTool ? paths : null,
     measures: MEASURE_TOOLS.has(tool) ? measures : null,
+    gradient: tool === 'Gradient' ? gradientView : null,
     symmetry,
     tool,
     layerEdges: activeBounds ? { x0: activeBounds.x0, y0: activeBounds.y0, x1: activeBounds.x1, y1: activeBounds.y1 } : null,
   }
   const [guideDraftShown, setGuideDraftShown] = useState<GuideDraft | null>(null)
-  const extrasVersion = JSON.stringify([viewSettings, guides, state?.resolution, pathTool, tool, symmetry, activeBounds, guideDraftShown])
+  const extrasVersion = JSON.stringify([viewSettings, guides, state?.resolution, pathTool, tool, symmetry, activeBounds, guideDraftShown, layerGradient])
   const overlays = usePhotoOverlays(doc, change, state?.hasSelection ?? false, zoom, marks, extras, extrasVersion)
   /** A guide being dragged (out of a ruler, or moved), drawn at once (the ruler's drag may come before the canvas has seen the pointer, so the canvas is also given a new decoration). */
   const setGuideDraft = useCallback(
@@ -645,6 +652,24 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       current = false
     }
   }, [doc, change.revision, tool, measures])
+  useEffect(() => gradientView.subscribe(redraw), [gradientView, redraw])
+  const activeRow = state?.layers.find((layer) => layer.id === state.activeLayer)
+  const gradientLayer = tool === 'Gradient' && !options.gradientClassic && activeRow?.kind === 'Fill' && activeRow.visible ? activeRow.id : null
+  // Read again after every change, but not over a drag that holds it.
+  useEffect(() => {
+    let current = true
+    const show = (gradient: CanvasGradient | null) => {
+      if (!current || gradientHeld.current) return
+      gradientView.set(gradient ? { gradient, grab: null } : NO_GRADIENT)
+      setLayerGradient(gradient)
+    }
+    if (!doc || gradientLayer == null) show(null)
+    // A solid colour or a pattern has no gradient: the command refuses it.
+    else void doc.execute('gradient.fill.get', { layer: gradientLayer }).then((answer) => show(canvasGradient(JSON.parse(answer))), () => show(null))
+    return () => {
+      current = false
+    }
+  }, [doc, change.revision, gradientLayer, gradientReads, gradientView])
   // Whether there is a work path (or the active shape's, which `path.*` takes in its place): the Pen's
   // Selection, Mask and Shape, and the brushes' symmetry on it.
   const [hasWorkPath, setHasWorkPath] = useState(false)
@@ -848,9 +873,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const next: CanvasMarks = {
       crop: markNow.current.tool === 'Crop' && frame ? { frame, guide: markNow.current.guide } : null,
       transform: box
-        ? { quad: box.quad, handles: true, reference: box.reference }
+        ? { quad: box.quad, handles: true, reference: box.reference, warp: box.warp }
         : markLayer
-          ? { quad: [{ x: bounds.x0, y: bounds.y0 }, { x: bounds.x1, y: bounds.y0 }, { x: bounds.x1, y: bounds.y1 }, { x: bounds.x0, y: bounds.y1 }], handles: markNow.current.handles && !active.locks.position && !active.locks.all, reference: null }
+          ? { quad: [{ x: bounds.x0, y: bounds.y0 }, { x: bounds.x1, y: bounds.y0 }, { x: bounds.x1, y: bounds.y1 }, { x: bounds.x0, y: bounds.y1 }], handles: markNow.current.handles && !active.locks.position && !active.locks.all, reference: null, warp: null }
           : null,
       hideAnts: marks.current.hideAnts,
     }
@@ -1020,6 +1045,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             return started
           },
           update: (quad, reference, settled) => transformNow.current.update(quad, reference, settled),
+          bend: (warp, settled) => transformNow.current.bend(warp, settled),
+          split: (kind, at) => transformNow.current.splitAt(kind, at),
+          get proportional() {
+            return prefsNow.current.proportionalTransform
+          },
         },
         preview: (command) => livePreview(previewEngine(command, (name, params) => sessionRunNow.current(name, params), revisionNow), () => toast('error', t('commandFailed'))),
         setCursor: setToolCursor,
@@ -1078,12 +1108,24 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         },
         paths,
         measures,
+        gradient: {
+          get: gradientView.get,
+          show: (view) => {
+            gradientHeld.current = true
+            gradientView.set(view)
+          },
+          done: () => {
+            gradientHeld.current = false
+            readGradient()
+          },
+          recolor: (gradient, stop) => setStopAsk({ layer: gradient.layer, index: stop, color: gradient.stops[stop].color }),
+        },
         layerKind: (layer) => stateNow.current?.layers.find((item) => item.id === layer)?.kind ?? null,
         snap: snapper,
     }),
     // The getters read refs; what is passed by value is in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cloneSource, query, runTool, toolGeneration, updateCrop, revisionNow, say, redraw, t, overlays.outline, overlays.hold, aim, paths, measures, snapper],
+    [cloneSource, query, runTool, toolGeneration, updateCrop, revisionNow, say, redraw, t, overlays.outline, overlays.hold, aim, paths, measures, gradientView, snapper],
   )
   const transformOpen = transform.box != null
   // While Free Transform's box is open the canvas is the box's: asked on every press, so a box a
@@ -1236,8 +1278,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     workspace.current?.focus()
     updateCrop(null, true)
   }
-  /** Edit › Free Transform (Cmd+T), and Edit › Transform's Scale, Rotate, Skew and Distort (`mode`). */
-  const startTransform = async (mode?: TransformMode) => {
+  /** Edit › Free Transform (Cmd+T), and Edit › Transform's Scale, Rotate, Skew, Distort, Perspective and Warp (`mode`). */
+  const startTransform = async (mode?: TransformMode | 'warp') => {
     if (readOnly) return
     try { await holdTransform() } catch { releaseTransform(); return }
     if (!transformNow.current.start(mode)) { releaseTransform(); return }
@@ -1299,9 +1341,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     () => ({
       invoke: (command) => {
         if (VIEW_SETTING_ROWS.has(command)) return viewRowNow.current(command)
-        // Edit › Transform › Scale, Rotate, Skew, Distort: Free Transform's box in that mode.
+        // Edit › Transform › Scale, Rotate, Skew, Distort, Perspective, Warp: Free Transform's box in that mode.
         const mode = TRANSFORM_MODE_ROWS[command]
         if (mode) return startTransformNow.current(mode)
+        // While the box is open, a turn or a flip is the box's, and Undo and Redo step through its changes.
+        if (transformNow.current.boxNow.current) {
+          const turn = TRANSFORM_TURN_ROWS[command]
+          if (turn) return transformNow.current.turn(turn)
+          if (command === 'edit.undo' || command === 'edit.redo') return transformNow.current.step(command === 'edit.redo')
+        }
         // Select › Find Layers: the Layers panel's name search.
         if (command === 'select.findLayers') return findLayersNow.current()
         // Select › Subject says so when it finds none (the selection goes, as the engine's replace does).
@@ -1670,7 +1718,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     },
   }
   openCanvasMenuNow.current = (at, meta) => {
-    if (brushLikeNow.current && !meta) return setBrushPicker(at)
+    const box = transformNow.current.boxNow.current
+    if (brushLikeNow.current && !meta && !box) return setBrushPicker(at)
     const serial = ++menuSerial.current
     const point = documentAt(at.x, at.y)
     const now = stateNow.current
@@ -1694,6 +1743,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         penOpen: tool === 'Pen' && pending.current?.tool === 'Pen',
         cropping: cropNow.current != null && !cropNow.current.initial,
         sampleSize: optionsFor(optionsState, 'Eyedropper').sampleSize,
+        transform: box ? { mode: box.warp ? 'warp' : box.mode, whole: box.whole } : null,
       }
       // New Comment, last, for a person who may comment: at the point the menu opened at, in every
       // tool's menu (plan 5.2 D10). Not in the list of the layers under the pointer (Cmd held),
@@ -1715,6 +1765,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if ('layer' in action) return void run('layer.select', { layer: action.layer, mode: 'replace' })
     if ('command' in action) return action.params ? void run(action.command, action.params) : dialogs.invoke(action.command)
     if (action.own === 'freeTransform') return startTransform()
+    if (action.own === 'transformMode') return startTransform(action.value as TransformMode | 'warp')
+    if (action.own === 'transformTurn') return transform.turn(action.value as BoxTurn)
+    if (action.own === 'warpSplit') return transform.splitAt(action.value as SplitKind | 'remove', point ?? undefined)
     if (action.own === 'editType') {
       const layer = stateNow.current?.activeLayer
       return layer != null ? void editLayerTextNow.current(layer, (length) => [0, length]) : undefined
@@ -1750,7 +1803,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const [dx, dy] = [arrow[0] * step, arrow[1] * step]
     const box = transformNow.current.boxNow.current
     if (box) {
-      transformNow.current.update(box.quad.map((p) => ({ x: p.x + dx, y: p.y + dy })) as typeof box.quad, { x: box.reference.x + dx, y: box.reference.y + dy }, true)
+      transformNow.current.move(dx, dy)
       return true
     }
     const frame = cropNow.current
@@ -1832,6 +1885,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const frame = cropNow.current
     if (box && key === 'enter') void transformNow.current.commit()
     else if (box && key === 'escape') void transformNow.current.cancel()
+    else if (box && command && !event.altKey && key === 'z') transformNow.current.step(event.shiftKey)
     else if (command && !event.altKey && !event.shiftKey && key === 't') startTransform()
     else if (frame && !frame.initial && command && !event.altKey && !event.shiftKey && key === 'z') undoCrop()
     else if (menuKeys.current?.(event)) return true
@@ -1887,16 +1941,27 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const editorEnabled = editor.enabled
   // Image › Crop crops to the selection: without one it is greyed out rather than failing.
   const hasSelection = state?.hasSelection ?? false
-  // Edit › Transform › Distort moves corners alone, which type and shapes take only rasterized (the engine's rule; the row is greyed otherwise).
+  // Edit › Transform › Distort, Perspective and Warp move corners alone, which type and shapes take only rasterized (the engine's rule; the rows are greyed otherwise).
   const photoEnabled = useCallback(
     (command: string) =>
       VIEW_SETTING_ROWS.has(command) ||
-      (command in TRANSFORM_MODE_ROWS ? command !== 'edit.transform.distort' || (activeKind !== 'Shape' && activeKind !== 'Type') : editorEnabled(command) && (command !== 'image.crop' || hasSelection)),
+      (command in TRANSFORM_MODE_ROWS ? !PIXEL_MODES.has(TRANSFORM_MODE_ROWS[command]) || (activeKind !== 'Shape' && activeKind !== 'Type') : editorEnabled(command) && (command !== 'image.crop' || hasSelection)),
     [editorEnabled, hasSelection, activeKind],
   )
   const surfaceBox = useCallback(() => workspace.current?.querySelector('[data-testid="kit-canvas-surface"]')?.getBoundingClientRect() ?? null, [])
   const dropGuide = useCallback((orientation: 'horizontal' | 'vertical', position: number) => void typeRun.current('view.newGuide', { orientation, position }), [])
   const rulerLabel = useCallback((side: 'top' | 'left') => t(side === 'top' ? 'ruler.top' : 'ruler.left'), [t])
+
+  // The Gradient tool's bar shows the selected gradient layer's settings, and changes them with the tool's own.
+  const barOptions = layerGradient ? { ...options, gradientStyle: layerGradient.style, reverse: layerGradient.reverse, dither: layerGradient.dither, gradientMode: activeLayer?.blend ?? options.gradientMode } : options
+  const setBarOptions = (patch: Partial<typeof options>) => {
+    setToolOptions(tool, patch)
+    if (!layerGradient) return
+    const { layer } = layerGradient
+    const edit = { ...(patch.gradientStyle != null && { style: patch.gradientStyle }), ...(patch.reverse != null && { reverse: patch.reverse }), ...(patch.dither != null && { dither: patch.dither }) }
+    if (Object.keys(edit).length) void run('gradient.fill.set', { layer, ...edit })
+    if (patch.gradientMode != null) void run('layer.setProps', { layer, blend: patch.gradientMode })
+  }
 
   return (
     <KitEditorProvider editor={{ ...editor, enabled: photoEnabled, save: saveWithText, session: { ...session, dirty: session.dirty || textDirty } }}>
@@ -1918,8 +1983,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             windows.options ? (
               <OptionsBar
                 tool={tool}
-                o={options}
-                set={(patch) => setToolOptions(tool, patch)}
+                o={barOptions}
+                set={setBarOptions}
                 foreground={fg}
                 background={bg}
                 setForeground={(value) => colors.set({ foreground: value })}
@@ -1930,7 +1995,32 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 symmetry={state?.symmetry?.mode ?? null}
                 workPath={hasWorkPath}
                 measures={measures}
-                transform={transform.fields ? { fields: transform.fields, set: transform.setFields, commit: () => void transform.commit(), cancel: () => void transform.cancel(), release: () => workspace.current?.focus({ preventScroll: true }) } : null}
+                gradient={layerGradient}
+                transform={
+                  transform.box && transform.fields
+                    ? {
+                        fields: transform.fields,
+                        set: transform.setFields,
+                        linked: transform.linked,
+                        link: transform.setLinked,
+                        interpolation: transform.box.interpolation,
+                        setInterpolation: transform.setInterpolation,
+                        warp: transform.box.warp,
+                        canWarp: !transform.box.whole,
+                        switchWarp: () => {
+                          transform.start(transform.box?.warp ? transform.box.mode : 'warp')
+                          workspace.current?.focus({ preventScroll: true })
+                        },
+                        setStyle: transform.setStyle,
+                        setNumbers: transform.setNumbers,
+                        setGrid: transform.setGrid,
+                        armSplit: transform.armSplit,
+                        commit: () => void transform.commit(),
+                        cancel: () => void transform.cancel(),
+                        release: () => workspace.current?.focus({ preventScroll: true }),
+                      }
+                    : null
+                }
                 text={{
                   editing: textDraft != null || typeEditing,
                   submitting: textPending,
@@ -2008,6 +2098,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} />
           <GradientEditorOutlet />
           <ColorPickerOutlet />
+          <StopColor ask={stopAsk} onDone={() => setStopAsk(null)} />
           <div className="kui-row photo-workspace" ref={workspace} tabIndex={-1} data-testid="photo-workspace" data-rulers={viewSettings.rulers ? '' : undefined} data-guides={JSON.stringify(guides)} data-ants={overlays.animated ? '' : undefined}>
             {viewSettings.rulers ? <Rulers view={view} pointer={canvasPointer} surface={surfaceBox} onDraft={setGuideDraft} onDrop={dropGuide} label={rulerLabel} editable={!readOnly} /> : null}
             <PhotoCanvas

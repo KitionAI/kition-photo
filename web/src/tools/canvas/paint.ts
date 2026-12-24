@@ -2,7 +2,8 @@ import type { KitPointer, KitTool } from '@kition/sdk/editor'
 import type { PhotoToolId } from '../catalog'
 import { selectionModeFor, toolParams } from '../options'
 import { NO_REPAINT, accentTint, clipToDocument, dashed, strokeArea, tracePolyline, type KitGesture, type PhotoToolEnv } from './common'
-import { lockAxis } from './geometry'
+import { lockAxis, snap45 } from './geometry'
+import { NO_GRADIENT, gradientDoubleClick, gradientEditGesture, gradientHover, gradientUnder } from '../../gradient/onCanvasTool'
 import { picksColour } from '../altPicks'
 import { toEngine } from '../../engineColor'
 import type { LivePreview } from './live'
@@ -253,15 +254,25 @@ const GRADIENT_EVERY_MS = 60
  * The Gradient: a drag makes a Gradient Fill layer of the current gradient (upstream's live
  * "Gradient"), or with "Classic gradient" paints it into the pixels. The gradient shows while the
  * drag runs (the editor previews the command with the line so far, one
- * history step for the drag); Escape takes it away.
+ * history step for the drag); Shift holds it to 45° steps, Escape takes it away. While a gradient
+ * fill layer is selected its gradient stays on the canvas: a press on it edits it
+ * (`gradientEditGesture`), and a drag elsewhere draws that gradient again instead of a second one.
  */
 export function gradientTool(env: PhotoToolEnv): KitTool {
   return {
     id: 'Gradient',
     cursor: 'crosshair',
-    begin: (start, { overlay }) => {
-      const command = env.options.gradientClassic ? 'paint.gradient' : 'gradient.fill.add'
-      const params = (end: KitPointer) => ({ from: [start.x, start.y], to: [end.x, end.y], ...toolParams('Gradient', env.options) })
+    begin: (start, { overlay, viewport }) => {
+      const selected = env.options.gradientClassic ? null : (env.gradient?.get().gradient ?? null)
+      const grab = selected && gradientUnder(env, start, (x, y) => viewport.toScreen(x, y))
+      if (grab) return gradientEditGesture(env, grab, start, viewport.view.zoom)
+      const command = selected ? 'gradient.fill.set' : env.options.gradientClassic ? 'paint.gradient' : 'gradient.fill.add'
+      const endOf = (pointer: KitPointer) => (pointer.shift ? snap45(start, pointer) : { x: pointer.x, y: pointer.y })
+      const params = (pointer: KitPointer) => {
+        const end = endOf(pointer)
+        const line = { from: [start.x, start.y], to: [end.x, end.y] }
+        return selected ? { layer: selected.layer, ...line } : { ...line, ...toolParams('Gradient', env.options) }
+      }
       let live: LivePreview | null = null
       let shownAt = 0
       let latest: KitPointer | null = null
@@ -278,7 +289,11 @@ export function gradientTool(env: PhotoToolEnv): KitTool {
         later = null
         latest = null
       }
-      const line = (end: KitPointer) =>
+      const line = (pointer: KitPointer) => {
+        const end = endOf(pointer)
+        // The gradient drawn again moves with its stops; a new one is a line until it is there.
+        env.gradient?.show(selected ? { gradient: { ...selected, from: { x: start.x, y: start.y }, to: end }, grab: { part: 'to' } } : NO_GRADIENT)
+        if (selected) return
         overlay.draw((context, toScreen) => {
           tracePolyline(context, toScreen, [
             [start.x, start.y],
@@ -286,6 +301,9 @@ export function gradientTool(env: PhotoToolEnv): KitTool {
           ])
           dashed(context)
         })
+      }
+      /** The gradient on the canvas is the document's again, once the drag's last run is in. */
+      const settled = (run: Promise<unknown> | undefined) => void Promise.resolve(run).then(() => env.gradient?.done())
       return {
         move: (pointer) => {
           line(pointer)
@@ -299,16 +317,27 @@ export function gradientTool(env: PhotoToolEnv): KitTool {
         cancel: () => {
           stop()
           overlay.clear()
-          void live?.cancel()
+          if (selected) env.gradient?.show({ gradient: selected, grab: null })
+          settled(live?.cancel())
         },
         end: (pointer) => {
           stop()
           overlay.clear()
-          if (Math.hypot(pointer.x - start.x, pointer.y - start.y) < 1) return void live?.cancel()
-          if (live) void live.finish(params(pointer))
-          else void env.run(command, params(pointer))
+          if (Math.hypot(pointer.x - start.x, pointer.y - start.y) < 1) {
+            if (selected) env.gradient?.show({ gradient: selected, grab: null })
+            return settled(live?.cancel())
+          }
+          if (selected) env.gradient?.show({ gradient: { ...selected, from: { x: start.x, y: start.y }, to: endOf(pointer) }, grab: null })
+          settled(live ? live.finish(params(pointer)) : env.run(command, params(pointer)))
         },
       }
+    },
+    hover: (pointer, { viewport }) => {
+      if (!env.options.gradientClassic) gradientHover(env, pointer, (x, y) => viewport.toScreen(x, y))
+    },
+    leave: () => env.setCursor(null),
+    doubleClick: (pointer, { viewport }) => {
+      if (!env.options.gradientClassic) gradientDoubleClick(env, pointer, (x, y) => viewport.toScreen(x, y))
     },
   }
 }

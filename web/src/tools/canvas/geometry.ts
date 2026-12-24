@@ -239,20 +239,6 @@ export function handleCursor(handle: Handle, angle: number): string {
   return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][octant % 4]
 }
 
-type Affine = { a: number; b: number; c: number; d: number; e: number; f: number }
-const apply = (m: Affine, p: Point): Point => ({ x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f })
-
-/** The box's frame: its own square (0–1) to the document, by its top-left, top-right and bottom-left corners. */
-function frameOf(quad: Quad): Affine {
-  return { a: quad[1].x - quad[0].x, b: quad[1].y - quad[0].y, c: quad[3].x - quad[0].x, d: quad[3].y - quad[0].y, e: quad[0].x, f: quad[0].y }
-}
-
-function invert(m: Affine): Affine | null {
-  const det = m.a * m.d - m.b * m.c
-  if (Math.abs(det) < 1e-12) return null
-  return { a: m.d / det, b: -m.b / det, c: -m.c / det, d: m.a / det, e: (m.c * m.f - m.d * m.e) / det, f: (m.b * m.e - m.a * m.f) / det }
-}
-
 /** The box's turn, in radians: the angle of its top edge. */
 export const quadAngle = (quad: Quad) => Math.atan2(quad[1].y - quad[0].y, quad[1].x - quad[0].x)
 
@@ -262,14 +248,91 @@ export const rotatePoint = (p: Point, about: Point, angle: number): Point => {
   return { x: about.x + dx * cos - dy * sin, y: about.y + dx * sin + dy * cos }
 }
 
+/**
+ * The map that takes a square's own coordinates (0 to 1 across and down) to a box with these corners,
+ * straight lines staying straight (a distorted box's perspective), and its inverse; null when the
+ * corners make no box.
+ */
+export function boxMap(quad: Quad): { to: (s: number, t: number) => Point; from: (p: Point) => Point } | null {
+  const [p0, p1, p2, p3] = quad
+  const sx = p0.x - p1.x + p2.x - p3.x, sy = p0.y - p1.y + p2.y - p3.y
+  const dx1 = p1.x - p2.x, dy1 = p1.y - p2.y, dx2 = p3.x - p2.x, dy2 = p3.y - p2.y
+  const size = Math.max(...quad.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))), 1)
+  let g = 0, h = 0
+  if (Math.abs(sx) > 1e-12 * size || Math.abs(sy) > 1e-12 * size) {
+    const det = dx1 * dy2 - dx2 * dy1
+    if (Math.abs(det) < 1e-12) return null
+    g = (sx * dy2 - dx2 * sy) / det
+    h = (dx1 * sy - sx * dy1) / det
+  }
+  const a = p1.x - p0.x + g * p1.x, b = p3.x - p0.x + h * p3.x, c = p0.x
+  const d = p1.y - p0.y + g * p1.y, e = p3.y - p0.y + h * p3.y, f = p0.y
+  // The inverse, by the cofactors.
+  const A = e - f * h, B = c * h - b, C = b * f - c * e
+  const D = f * g - d, E = a - c * g, F = c * d - a * f
+  const G = d * h - e * g, H = b * g - a * h, I = a * e - b * d
+  if (Math.abs(a * A + b * D + c * G) < 1e-12) return null
+  return {
+    to: (s, t) => {
+      const w = g * s + h * t + 1
+      return { x: (a * s + b * t + c) / w, y: (d * s + e * t + f) / w }
+    },
+    from: (p) => {
+      const w = G * p.x + H * p.y + I
+      return { x: (A * p.x + B * p.y + C) / w, y: (D * p.x + E * p.y + F) / w }
+    },
+  }
+}
+
+/** The turn at each of a box's corners (cross products of the sides): all of one sign for a convex box. */
+const turns = (quad: Quad) =>
+  quad.map((a, index) => {
+    const b = quad[(index + 1) % 4], c = quad[(index + 2) % 4]
+    return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
+  })
+
+/** How much of a corner's room a distortion leaves: nearer to a line, all of the picture but its soft edge is squeezed out of sight. */
+const LEAST_CORNER = 0.05
+
+/**
+ * A box dragged from `from` to `to`, stopped short of where it would fold over itself or go hollow
+ * (such a box cannot be drawn as a view of the layer). One that is not convex to begin with is left free.
+ */
+export function keepConvex(from: Quad, to: Quad): Quad {
+  const start = turns(from)
+  const sign = Math.sign(start[0])
+  const least = Math.min(...start.map(Math.abs)) * LEAST_CORNER
+  const convex = (quad: Quad, over: number) => turns(quad).every((turn) => turn * sign > over)
+  if (!(least > 0) || !convex(from, 0) || convex(to, least)) return to
+  const between = (k: number) => from.map((p, index) => ({ x: p.x + (to[index].x - p.x) * k, y: p.y + (to[index].y - p.y) * k })) as Quad
+  let low = 0, high = 1
+  for (let step = 0; step < 40; step += 1) {
+    const middle = (low + high) / 2
+    if (convex(between(middle), least)) low = middle
+    else high = middle
+  }
+  return between(low)
+}
+
+/** Whether a box's opposite sides are still parallel (scaled, turned or slanted, not distorted). */
+export function isParallelogram(quad: Quad): boolean {
+  const size = Math.max(...quad.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))), 1)
+  return Math.hypot(quad[0].x - quad[1].x + quad[2].x - quad[3].x, quad[0].y - quad[1].y + quad[2].y - quad[3].y) < 1e-6 * size
+}
+
 export type TransformKeys = { shift: boolean; alt: boolean; meta: boolean }
+
+/** The corner that moves the opposite way in a perspective drag: across the box's side for a drag along it, up or down it otherwise. */
+const PERSPECTIVE_PAIR = { across: [1, 0, 3, 2], along: [3, 2, 1, 0] } as const
 
 /**
  * Free Transform: the box after dragging `handle` from `from` to `to` (document points), starting
  * from box `start` with reference point `reference`, as a classic transform: a corner or
  * edge scales (Shift keeps the proportions, Alt about the reference point), Cmd on a corner moves
- * it alone (distort) and on an edge slides it along itself (skew); inside moves (Shift: eight
- * directions); outside rotates about the reference point (Shift: 15° steps).
+ * it alone (distort) and on an edge slides it along itself (skew; with Alt the opposite edge slides
+ * the other way); Cmd, Alt and Shift on a corner give perspective (the corner beside it mirrors the
+ * drag); inside moves (Shift: eight directions); outside rotates about the reference point (Shift:
+ * 15° steps). A corner stops where the box would fold over itself.
  */
 export function dragTransform(start: Quad, reference: Point, handle: Handle, from: Point, to: Point, keys: TransformKeys): Quad {
   const dx = to.x - from.x
@@ -291,8 +354,14 @@ export function dragTransform(start: Quad, reference: Point, handle: Handle, fro
   const corner = (CORNERS as readonly string[]).indexOf(handle)
   if (keys.meta && corner >= 0) {
     const out = start.map((p) => ({ ...p })) as Quad
-    out[corner] = { x: start[corner].x + dx, y: start[corner].y + dy }
-    return out
+    if (keys.alt && keys.shift) {
+      const across = Math.abs(dx) >= Math.abs(dy)
+      const [mx, my] = across ? [dx, 0] : [0, dy]
+      const pair = PERSPECTIVE_PAIR[across ? 'across' : 'along'][corner]
+      out[corner] = { x: start[corner].x + mx, y: start[corner].y + my }
+      out[pair] = { x: start[pair].x - mx, y: start[pair].y - my }
+    } else out[corner] = { x: start[corner].x + dx, y: start[corner].y + dy }
+    return keepConvex(start, out)
   }
   if (keys.meta) {
     // Skew: the edge's two corners slide along the edge.
@@ -305,15 +374,16 @@ export function dragTransform(start: Quad, reference: Point, handle: Handle, fro
     const out = start.map((p) => ({ ...p })) as Quad
     out[a] = { x: start[a].x + shift.x, y: start[a].y + shift.y }
     out[b] = { x: start[b].x + shift.x, y: start[b].y + shift.y }
-    return out
+    if (keys.alt) for (const other of [(edge + 2) % 4, (edge + 3) % 4]) out[other] = { x: start[other].x - shift.x, y: start[other].y - shift.y }
+    return keepConvex(start, out)
   }
   // Scale in the box's own square: the handle follows the pointer, the anchor stays.
-  const frame = frameOf(start)
-  const back = invert(frame)
-  if (!back) return start
+  const frame = boxMap(start)
+  if (!frame) return start
   const [hs, ht] = HANDLE_AT[handle as keyof typeof HANDLE_AT]
-  const anchor = keys.alt ? apply(back, reference) : { x: 1 - hs, y: 1 - ht }
-  const local = apply(back, { x: from.x + dx + (quadPoint(start, hs, ht).x - from.x), y: from.y + dy + (quadPoint(start, hs, ht).y - from.y) })
+  const anchor = keys.alt ? frame.from(reference) : { x: 1 - hs, y: 1 - ht }
+  const grip = quadPoint(start, hs, ht)
+  const local = frame.from({ x: grip.x + dx, y: grip.y + dy })
   let sx = hs === 0.5 ? 1 : (local.x - anchor.x) / (hs - anchor.x || 1)
   let sy = ht === 0.5 ? 1 : (local.y - anchor.y) / (ht - anchor.y || 1)
   if (keys.shift) {
@@ -325,42 +395,90 @@ export function dragTransform(start: Quad, reference: Point, handle: Handle, fro
       sy = Math.sign(sy || 1) * most
     }
   }
-  // Never collapse the box to a line.
-  const least = 1e-3
-  if (Math.abs(sx) < least) sx = Math.sign(sx || 1) * least
-  if (Math.abs(sy) < least) sy = Math.sign(sy || 1) * least
-  return start.map((p) => {
-    const q = apply(back, p)
-    return apply(frame, { x: anchor.x + (q.x - anchor.x) * sx, y: anchor.y + (q.y - anchor.y) * sy })
-  }) as Quad
+  return scaleQuad(start, anchor, sx, sy)
 }
 
-/** The options bar's numbers for a box over source `rect` [x0, y0, x1, y1]: its reference point, its width and height in % of the source's, and its turn in degrees. */
+/** Never collapse a box to a line. */
+const LEAST_SCALE = 1e-3
+
+/** A box scaled in its own square about `anchor` (its own coordinates): a turned or slanted box along its own sides. */
+function scaleQuad(quad: Quad, anchor: Point, sx: number, sy: number): Quad {
+  const frame = boxMap(quad)
+  if (!frame) return quad
+  const kept = (scale: number) => (Math.abs(scale) < LEAST_SCALE ? Math.sign(scale || 1) * LEAST_SCALE : scale)
+  const x = (s: number) => anchor.x + (s - anchor.x) * kept(sx)
+  const y = (t: number) => anchor.y + (t - anchor.y) * kept(sy)
+  const out = [frame.to(x(0), y(0)), frame.to(x(1), y(0)), frame.to(x(1), y(1)), frame.to(x(0), y(1))] as Quad
+  // A mirrored box turns the other way round; a distorted one enlarged past its horizon would fold.
+  return isParallelogram(quad) || turns(out).every((turn) => turn * Math.sign(turns(quad)[0]) * Math.sign(sx * sy) > 0) ? out : quad
+}
+
+/**
+ * The options bar's numbers for a box over source `rect` [x0, y0, x1, y1]: its reference point, its
+ * width and height in % of the source's (one of them negative for a mirrored box, whichever leaves
+ * the smaller turn), and its turn in degrees.
+ */
 export function transformFields(quad: Quad, rect: readonly [number, number, number, number], reference: Point) {
-  const width = Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y)
-  const height = Math.hypot(quad[3].x - quad[0].x, quad[3].y - quad[0].y)
-  const degrees = (quadAngle(quad) * 180) / Math.PI
-  return {
-    x: reference.x,
-    y: reference.y,
-    w: (width / Math.max(1e-9, rect[2] - rect[0])) * 100,
-    h: (height / Math.max(1e-9, rect[3] - rect[1])) * 100,
-    angle: Math.abs(degrees) < 1e-9 ? 0 : degrees,
+  const across = { x: quad[1].x - quad[0].x, y: quad[1].y - quad[0].y }
+  const down = { x: quad[3].x - quad[0].x, y: quad[3].y - quad[0].y }
+  let w = (Math.hypot(across.x, across.y) / Math.max(1e-9, rect[2] - rect[0])) * 100
+  let h = (Math.hypot(down.x, down.y) / Math.max(1e-9, rect[3] - rect[1])) * 100
+  let degrees = (quadAngle(quad) * 180) / Math.PI
+  if (across.x * down.y - across.y * down.x < 0) {
+    if (Math.abs(degrees) > 90) {
+      w = -w
+      degrees -= Math.sign(degrees) * 180
+    } else h = -h
   }
+  return { x: reference.x, y: reference.y, w, h, angle: Math.abs(degrees) < 1e-9 ? 0 : degrees }
+}
+
+export type TransformNumbers = ReturnType<typeof transformFields>
+
+/** The smallest W or H (%) a field can leave a box with; 0 itself would be a line. */
+const LEAST_PERCENT = 0.1
+
+/**
+ * The box after typing `patch` in the options bar: X and Y move it with its reference point, W and H
+ * scale it along its own sides and the angle turns it, both about the reference point, so a slanted
+ * or distorted box keeps its shape. `linked`: W takes H with it, and H takes W.
+ */
+export function typedTransform(quad: Quad, rect: readonly [number, number, number, number], reference: Point, patch: Partial<TransformNumbers>, linked: boolean): { quad: Quad; reference: Point } {
+  const now = transformFields(quad, rect, reference)
+  const dx = (patch.x ?? now.x) - now.x
+  const dy = (patch.y ?? now.y) - now.y
+  let next = quad.map((p) => ({ x: p.x + dx, y: p.y + dy })) as Quad
+  const about = { x: reference.x + dx, y: reference.y + dy }
+  const factor = (wanted: number | undefined, have: number) => (wanted === undefined ? 1 : (Math.abs(wanted) < LEAST_PERCENT ? Math.sign(wanted || have) * LEAST_PERCENT : wanted) / have)
+  let kx = factor(patch.w, now.w)
+  let ky = factor(patch.h, now.h)
+  if (linked && patch.h === undefined) ky = kx
+  else if (linked && patch.w === undefined) kx = ky
+  const anchor = kx === 1 && ky === 1 ? null : boxMap(next)?.from(about)
+  if (anchor) next = scaleQuad(next, anchor, kx, ky)
+  if (patch.angle !== undefined && patch.angle !== now.angle) next = turnQuad(next, about, patch.angle - now.angle)
+  return { quad: next, reference: about }
+}
+
+/** A box turned by `degrees` clockwise about `about`. */
+export const turnQuad = (quad: Quad, about: Point, degrees: number): Quad => quad.map((p) => rotatePoint(p, about, (degrees * Math.PI) / 180)) as Quad
+
+/** The turns and flips Edit › Transform offers at once, as the open box makes them about its reference point. */
+export type BoxTurn = 'rotate180' | 'rotate90Cw' | 'rotate90Ccw' | 'flipHorizontal' | 'flipVertical'
+
+/** Where `turn` about `about` takes a point. */
+export function turnedPoint(p: Point, about: Point, turn: BoxTurn): Point {
+  const dx = p.x - about.x, dy = p.y - about.y
+  if (turn === 'rotate180') return { x: about.x - dx, y: about.y - dy }
+  if (turn === 'rotate90Cw') return { x: about.x - dy, y: about.y + dx }
+  if (turn === 'rotate90Ccw') return { x: about.x + dy, y: about.y - dx }
+  return turn === 'flipHorizontal' ? { x: about.x - dx, y: p.y } : { x: p.x, y: about.y - dy }
 }
 
 /** The box the options bar's numbers describe: the source scaled by `w` and `h` %, turned by `angle`°, its centre at (`x`, `y`). */
-export function quadFromFields(rect: readonly [number, number, number, number], fields: { x: number; y: number; w: number; h: number; angle: number }): Quad {
-  const halfW = ((rect[2] - rect[0]) * fields.w) / 200
-  const halfH = ((rect[3] - rect[1]) * fields.h) / 200
-  const centre = { x: fields.x, y: fields.y }
-  const turn = (fields.angle * Math.PI) / 180
-  return [
-    { x: centre.x - halfW, y: centre.y - halfH },
-    { x: centre.x + halfW, y: centre.y - halfH },
-    { x: centre.x + halfW, y: centre.y + halfH },
-    { x: centre.x - halfW, y: centre.y + halfH },
-  ].map((p) => rotatePoint(p, centre, turn)) as Quad
+export function quadFromFields(rect: readonly [number, number, number, number], fields: TransformNumbers): Quad {
+  const source = rectQuad(...rect)
+  return typedTransform(source, rect, quadCentre(source), fields, false).quad
 }
 
 /** Whether a box is still its source rectangle (an untouched transform commits nothing). */

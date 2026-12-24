@@ -1,0 +1,26 @@
+format: 1
+id: photo.editor.free-transform/transform
+feature: photo.editor.free-transform
+intent: >-
+  Free Transform by hand, read from the colours on the screen and the document: W typed takes H with it while
+  the two are linked and changes alone when not; Undo and Redo work inside the open box; Alt-click puts the
+  reference point; the right-click menu flips the box and chooses Perspective, which moves two corners and
+  stops before the box folds; Warp's grid bends the picture by a point, is split and evened out, and the
+  preset styles arch it; Enter leaves one history step and Escape none.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/transform.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/transform.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

@@ -6,7 +6,8 @@ import { DIALOG_BUTTONS, DIALOG_TEST_ID, useDialogPlace } from './DialogFrame'
 
 /**
  * Edit › Preferences › General… (Cmd+K): the painting cursor, zooming with the scroll wheel, Use Shift
- * Key for Tool Switch, and the Move tool's Show Transform Controls. OK keeps them (no history step: they are the person's, not
+ * Key for Tool Switch, the Move tool's Show Transform Controls, and whether Free Transform's corners
+ * keep the proportions. OK keeps them (no history step: they are the person's, not
  * the document's); Cancel changes nothing.
  */
 export function PreferencesDialog({ prefs, onSave, onClose }: { prefs: PhotoPrefs; onSave: (next: PhotoPrefs) => void; onClose: () => void }) {
@@ -51,6 +52,7 @@ export function PreferencesDialog({ prefs, onSave, onClose }: { prefs: PhotoPref
         <CheckRow label={t('prefs.zoomWithWheel')} checked={draft.zoomWithWheel} onChange={(zoomWithWheel) => setDraft({ ...draft, zoomWithWheel })} testId="photo-dialog-pref-zoomWithWheel" />
         <CheckRow label={t('prefs.shiftToolSwitch')} checked={draft.shiftToolSwitch} onChange={(shiftToolSwitch) => setDraft({ ...draft, shiftToolSwitch })} testId="photo-dialog-pref-shiftToolSwitch" />
         <CheckRow label={t('prefs.showTransform')} checked={draft.showTransform} onChange={(showTransform) => setDraft({ ...draft, showTransform })} testId="photo-dialog-pref-showTransform" />
+        <CheckRow label={t('prefs.proportionalTransform')} checked={draft.proportionalTransform} onChange={(proportionalTransform) => setDraft({ ...draft, proportionalTransform })} testId="photo-dialog-pref-proportionalTransform" />
       </div>
     </PreviewDialog>
   )

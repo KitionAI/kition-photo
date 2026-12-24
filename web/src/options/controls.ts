@@ -120,7 +120,17 @@ export const OPTION_CONTROLS = {
   transformY: 'transform.y',
   transformW: 'transform.w',
   transformH: 'transform.h',
+  transformLink: 'transform.link',
   transformAngle: 'transform.angle',
+  transformInterpolation: 'Interpolation',
+  transformWarp: 'transform.warpSwitch',
+  warpStyle: 'transform.warp',
+  warpVertical: 'Vertical',
+  warpBend: 'transform.bend',
+  warpHorizontal: 'transform.distortH',
+  warpVerticalDistortion: 'transform.distortV',
+  warpSplit: 'transform.split',
+  warpGrid: 'Grid',
 } as const
 
 export type OptionControl = keyof typeof OPTION_CONTROLS

@@ -15,7 +15,7 @@ import { convertPointTool } from './pathTools'
 import { typeTool } from './type'
 import { eyedropperTool, noteTool, zoomTool } from './view'
 
-export type { CropFrame, PendingClicks, PhotoToolEnv, TransformBox, TransformMode } from './common'
+export type { CropFrame, Interpolation, PendingClicks, PhotoToolEnv, TransformBox, TransformMode } from './common'
 export { dashed, drawCropProposal, drawPathOutline, drawSelectionAnts, drawTransformBox, type PathData } from './common'
 export { transformTool } from './move'
 export { forgetStrokeEnd } from './paint'

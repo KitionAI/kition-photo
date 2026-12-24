@@ -287,7 +287,7 @@
   "menu:Edit/Transform/edit.transform.distort": {
     "status": "todo",
     "wave": 3,
-    "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
+    "reason": "Works on the canvas: the editor opens Free Transform's box in this mode (photo.editor.free-transform). It stays on this list because the engine has no command of this name: the box commits as edit.transform."
   },
   "menu:Edit/Transform/edit.transform.flipHorizontal": {
     "status": "done",
@@ -300,17 +300,17 @@
   "menu:Edit/Transform/edit.transform.perspective": {
     "status": "todo",
     "wave": 3,
-    "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
+    "reason": "Works on the canvas: the editor opens Free Transform's box in this mode (photo.editor.free-transform). It stays on this list because the engine has no command of this name: the box commits as edit.transform."
   },
   "menu:Edit/Transform/edit.transform.removeWarpSplit": {
-    "status": "todo",
+    "status": "done",
     "wave": 3,
-    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
+    "note": "In Warp's options bar and right-click menu, where there is a grid to split; not in the menu."
   },
   "menu:Edit/Transform/edit.transform.rotate": {
     "status": "todo",
     "wave": 3,
-    "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
+    "reason": "Works on the canvas: the editor opens Free Transform's box in this mode (photo.editor.free-transform). It stays on this list because the engine has no command of this name: the box commits as edit.transform."
   },
   "menu:Edit/Transform/edit.transform.rotate180": {
     "status": "done",
@@ -327,32 +327,32 @@
   "menu:Edit/Transform/edit.transform.scale": {
     "status": "todo",
     "wave": 3,
-    "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
+    "reason": "Works on the canvas: the editor opens Free Transform's box in this mode (photo.editor.free-transform). It stays on this list because the engine has no command of this name: the box commits as edit.transform."
   },
   "menu:Edit/Transform/edit.transform.skew": {
     "status": "todo",
     "wave": 3,
-    "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
+    "reason": "Works on the canvas: the editor opens Free Transform's box in this mode (photo.editor.free-transform). It stays on this list because the engine has no command of this name: the box commits as edit.transform."
   },
   "menu:Edit/Transform/edit.transform.splitWarpCrosswise": {
-    "status": "todo",
+    "status": "done",
     "wave": 3,
-    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
+    "note": "In Warp's options bar and right-click menu, where there is a grid to split; not in the menu."
   },
   "menu:Edit/Transform/edit.transform.splitWarpHorizontally": {
-    "status": "todo",
+    "status": "done",
     "wave": 3,
-    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
+    "note": "In Warp's options bar and right-click menu, where there is a grid to split; not in the menu."
   },
   "menu:Edit/Transform/edit.transform.splitWarpVertically": {
-    "status": "todo",
+    "status": "done",
     "wave": 3,
-    "reason": "Splits a warp's grid, which the canvas does not draw yet; the row is left out until it does (menus/hidden.ts)."
+    "note": "In Warp's options bar and right-click menu, where there is a grid to split; not in the menu."
   },
   "menu:Edit/Transform/edit.transform.warp": {
     "status": "done",
     "wave": 3,
-    "note": "Opens the generic dialog: a style, its bend and distortions, previewed on the canvas; no warp grid to drag yet."
+    "note": "A grid on the canvas, with the preset styles, their bend and distortions in the bar."
   },
   "menu:Edit/edit.assignProfile": {
     "status": "todo",
@@ -427,9 +427,8 @@
     "wave": 2
   },
   "menu:Edit/edit.freeTransform": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Free Transform and its modes are transforms on the canvas (handles and a live preview), which the design places in wave 3. The row is drawn disabled until then."
+    "status": "done",
+    "wave": 3
   },
   "menu:Edit/edit.keyboardShortcuts": {
     "status": "todo",

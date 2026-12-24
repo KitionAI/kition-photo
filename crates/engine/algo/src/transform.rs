@@ -87,6 +87,13 @@ impl Homography {
         Some(Self::square_to_quad(quad)?.mul(&to_unit))
     }
 
+    /// Whether the line this map sends to infinity runs through `r` (never for an affine map).
+    fn crosses_horizon(&self, r: &Rect) -> bool {
+        let [.., g, h, i] = self.0;
+        let depth = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(|(x, y)| g * x as f64 + h * y as f64 + i);
+        !(depth.iter().all(|w| *w > 0.0) || depth.iter().all(|w| *w < 0.0))
+    }
+
     /// Approximate linear scale of the mapping near `(x, y)` (sqrt of the Jacobian determinant).
     pub fn local_scale(&self, x: f64, y: f64) -> f64 {
         let e = 0.5;
@@ -143,8 +150,13 @@ pub fn warp_surface(src: &Surface, src_rect: Rect, h: &Homography, interp: Inter
     let mut h = *h;
     let mut src_rect = src_rect;
     // Pre-reduce for large downscales (bicubic alone aliases below ~50%).
-    let (cx, cy) = ((src_rect.x0 + src_rect.x1) as f64 / 2.0, (src_rect.y0 + src_rect.y1) as f64 / 2.0);
-    let scale = h.local_scale(cx, cy);
+    // A perspective scales each part by its own amount: the part kept largest decides, or a steep
+    // one would lose the detail of its near end (its middle may be a fiftieth of that).
+    let (x0, y0, x1, y1) = (src_rect.x0 as f64, src_rect.y0 as f64, src_rect.x1 as f64, src_rect.y1 as f64);
+    let scale = [((x0 + x1) / 2.0, (y0 + y1) / 2.0), (x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        .map(|(x, y)| h.local_scale(x, y))
+        .into_iter()
+        .fold(0.0, f64::max);
     let reduced;
     if interp != Interp::Nearest && scale < 0.5 && scale > 0.0 {
         let f = 2f64.powf(scale.log2().ceil()).min(1.0); // remaining scale lands in [0.5, 1)
@@ -177,7 +189,9 @@ pub fn warp_surface(src: &Surface, src_rect: Rect, h: &Homography, interp: Inter
         let fy0 = tc.iter().map(|c| c.1).fold(f64::MAX, f64::min).floor() as i32 - 3;
         let fx1 = tc.iter().map(|c| c.0).fold(f64::MIN, f64::max).ceil() as i32 + 3;
         let fy1 = tc.iter().map(|c| c.1).fold(f64::MIN, f64::max).ceil() as i32 + 3;
-        let foot = Rect::new(fx0, fy0, fx1, fy1).intersect(&src_rect);
+        // Its corners bound it only on one side of the map's horizon; a tile the horizon crosses (the
+        // empty part beside a steep perspective's narrow end) may need any of the source.
+        let foot = if inv.crosses_horizon(t) { src_rect } else { Rect::new(fx0, fy0, fx1, fy1).intersect(&src_rect) };
         if foot.is_empty() || !src_ref.has_tiles_in(foot) {
             return None;
         }
@@ -325,6 +339,28 @@ mod tests {
         assert!(b.width().abs_diff(20) <= 2 && b.height().abs_diff(40) <= 2, "{b:?}");
         let p = rot.pixel(20, 10);
         assert!((p[0] - 0.2).abs() < 0.01 && p[3] > 0.99, "{p:?}");
+    }
+
+    #[test]
+    fn a_steep_perspective_keeps_every_row_of_the_picture() {
+        let r = Rect::new(160, 160, 460, 360);
+        let mut s = Surface::new(PixelFormat::RGBA8);
+        s.fill_rect(r, &[1.0, 0.0, 0.0, 1.0]);
+        // The top side shrunk to a fiftieth: the horizon is close above it, inside the first tiles.
+        let quad = [[307.0, 160.0], [313.0, 160.0], [460.0, 360.0], [160.0, 360.0]];
+        let h = Homography::rect_to_quad([160.0, 160.0, 460.0, 360.0], quad).unwrap();
+        for interp in [Interp::Nearest, Interp::Bilinear, Interp::Bicubic] {
+            let out = warp_surface(&s, r, &h, interp);
+            // The smoothing filters fade the last half source pixel out, which the near end spreads
+            // over its last twenty rows; Nearest keeps them whole.
+            let rows: &[i32] = if interp == Interp::Nearest { &[165, 200, 260, 330, 358] } else { &[165, 200, 260, 330] };
+            for &y in rows {
+                let row = out.read_region(Rect::new(140, y, 480, y + 1));
+                let covered: f32 = row.chunks_exact(4).map(|p| p[3]).sum();
+                let wide = 6.0 + 294.0 * (y as f32 + 0.5 - 160.0) / 200.0;
+                assert!((covered - wide).abs() < 2.0, "{interp:?}: row {y} covers {covered}, the quad {wide}");
+            }
+        }
     }
 
     #[test]

@@ -16,7 +16,8 @@ import { ColorWell } from '../color/ColorWell'
 import { AngleGradientIcon, DiamondGradientIcon, LinearGradientIcon, RadialGradientIcon, ReflectedGradientIcon } from '../tools/icons'
 import { useState, type CSSProperties } from 'react'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
-import { bakeMidpoints, cssGradient, fromEngine, type EngineGradient } from '../gradient/gradient'
+import { bakeMidpoints, cssGradient, fromEngine, toEngine as engineGradient, type EngineGradient } from '../gradient/gradient'
+import { draftOf } from '../gradient/onCanvas'
 import { Act, BlendMode, Check, Choice, FillSampling, Hint, Icon, Icons, Num, Opt, Sep, Toggle, bare, fill, useBar } from './fields'
 
 
@@ -45,15 +46,16 @@ const TextCursor = TesseraIcons.TextCursorIcon
 /**
  * The Gradient tool's swatch: the current gradient (the engine's, which both the live and the
  * classic gradient draw with), reversed with Reverse. A click opens the gradient editor on it;
- * OK makes the edited gradient the current one (`gradient.presets.select`).
+ * OK makes the edited gradient the current one (`gradient.presets.select`). While a gradient fill
+ * layer is selected the swatch is that layer's gradient, and OK changes the layer too.
  */
 function GradientSwatch() {
-  const { phrase, t, query } = useKitEditor()
-  const { o, foreground, background } = useBar()
+  const { phrase, t, query, run } = useKitEditor()
+  const { o, foreground, background, gradient } = useBar()
   const editGradient = useGradientEditor()
   const [asked, setAsked] = useState(0)
   const current = useEngineQuery<{ current: EngineGradient }>('gradient.presets.list', undefined, asked)?.current
-  const draft = fromEngine(current ?? { stops: [[0, 'foreground'], [1, 'background']], opacityStops: [] })
+  const draft = gradient ? draftOf(gradient) : fromEngine(current ?? { stops: [[0, 'foreground'], [1, 'background']], opacityStops: [] })
   const title = editGradient ? t('gradient.edit') : phrase('The current gradient (pick one in Window › Gradients)')
   return (
     <SwatchButton
@@ -65,11 +67,12 @@ function GradientSwatch() {
       disabled={!editGradient}
       onClick={() => {
         if (!editGradient) return
-        void editGradient({ title: t('gradient.title'), value: draft, midpoints: false }).then(async (chosen) => {
+        void editGradient({ title: t('gradient.title'), value: draft, midpoints: gradient != null }).then(async (chosen) => {
           if (!chosen) return
           const baked = bakeMidpoints(chosen, foreground, background)
           await query('gradient.presets.select', { stops: baked.stops, opacityStops: baked.opacityStops, applyToLayer: false })
           setAsked((count) => count + 1)
+          if (gradient) await run('gradient.fill.set', { layer: gradient.layer, midpoints: [], ...engineGradient(chosen) })
         })
       }}
       data-testid="photo-gradient-swatch"

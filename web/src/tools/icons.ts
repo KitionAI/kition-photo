@@ -20,8 +20,8 @@ const POINTER = 'M4.5 4.5l15 6-6.5 2.5-2.5 6.5z'
 const BANDAGE = 'M4.93 14.12l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.19 9.19a3.5 3.5 0 0 1-4.95-4.95z'
 const PAD = 'M8.11 10.94l2.83-2.83 4.95 4.95-2.83 2.83z'
 
-const GRADIENT_FRAME = 'M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z'
-const GradientFrame = icon('gradient', { paths: [GRADIENT_FRAME] })
+const SQUARE_FRAME = 'M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z'
+const GradientFrame = icon('gradient', { paths: [SQUARE_FRAME] })
 /** The Gradient tool: a square that fades from the icon's colour to nothing. */
 export const GradientToolIcon: IconComponent = function GradientToolIcon(props) {
   const id = useId()
@@ -29,7 +29,7 @@ export const GradientToolIcon: IconComponent = function GradientToolIcon(props) 
     GradientFrame,
     props as object,
     createElement('defs', null, createElement('linearGradient', { id }, createElement('stop', { offset: 0.05, stopColor: 'currentColor' }), createElement('stop', { offset: 0.95, stopColor: 'currentColor', stopOpacity: 0 }))),
-    createElement('path', { d: GRADIENT_FRAME, fill: `url(#${id})`, stroke: 'none' }),
+    createElement('path', { d: SQUARE_FRAME, fill: `url(#${id})`, stroke: 'none' }),
   )
 }
 export const HealingToolIcon = icon('healing', { paths: [BANDAGE, 'M8.11 10.94l4.95 4.95', 'M10.94 8.11l4.95 4.95', 'M12 12v.01'], accents: [PAD] })
@@ -111,3 +111,8 @@ export const RadialGradientIcon = styleIcon('radial', 'radial-gradient(circle cl
 export const AngleGradientIcon = styleIcon('angle', 'conic-gradient(from 90deg, currentColor, transparent)')
 export const ReflectedGradientIcon = styleIcon('reflected', 'linear-gradient(90deg, transparent, currentColor, transparent)')
 export const DiamondGradientIcon = styleIcon('diamond', [quarter('to top left', '0 0'), quarter('to top right', '100% 0'), quarter('to bottom left', '0 100%'), quarter('to bottom right', '100% 100%')].join(', '))
+
+/** The Warp bar's split tools: a new line of the grid upright, level, or both. */
+export const SplitWarpBothIcon = icon('split-warp-both', { paths: [SQUARE_FRAME, 'M12 4v16', 'M4 12h16'], fills: ['M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'] })
+export const SplitWarpUprightIcon = icon('split-warp-upright', { paths: [SQUARE_FRAME, 'M12 4v16'], fills: ['M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'] })
+export const SplitWarpLevelIcon = icon('split-warp-level', { paths: [SQUARE_FRAME, 'M4 12h16'], fills: ['M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'] })

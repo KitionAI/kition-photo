@@ -804,7 +804,7 @@ features:
     status: has
     paths: [web/src/PhotoCanvas.tsx, web/src/overlays.ts, web/src/CanvasScrollbars.tsx, web/src/PhotoStatus.tsx, web/src/tools/PhotoToolRail.tsx, web/src/tools/held.ts, web/src/tools/canvasKeys.ts, web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/live.ts, web/src/tools/canvas/move.ts, web/src/tools/canvas/crop.ts, web/src/tools/canvas/select.ts, web/src/tools/canvas/lasso.ts, web/src/tools/canvas/common.ts, web/src/options/OptionsBar.tsx, web/tests/handles.mjs, web/src/tools/canvas/liveMove.ts, web/src/tools/canvas/moveChoice.ts, web/src/tools/canvas/heldPreview.ts, web/src/tools/canvas/viewport.ts, bindings/wasm/src/drag.rs, web/tests/move-live.mjs]
     target: "Photoshop"
-    gap: "Warp and perspective are not there (the Transform submenu's Perspective and Warp stay greyed), nor crop presets with a size."
+    gap: "Crop presets with a size are not there."
     cases: [photo.editor.canvas-handles/handles, photo.editor.canvas-handles/geometry, photo.editor.canvas-handles/move-live, photo.editor.canvas-handles/held-preview]
     since: "2026-11-24"
   - id: photo.editor.brush-keys
@@ -889,7 +889,7 @@ features:
     commands: [gradient.presets.select, gradient.presets.list, gradient.fill.add, gradient.fill.get, gradient.fill.set, paint.gradient]
     paths: [web/src/gradient/gradient.ts, web/src/gradient/GradientEditorDialog.tsx, web/src/gradient/GradientEditorHost.tsx, web/src/options/otherBars.tsx, web/src/tools/canvas/paint.ts, web/src/panels/PropertiesPanel.tsx, web/tests/color.mjs]
     target: "Photoshop"
-    gap: "No noise gradients, smoothness, named saving of a new preset or preset management in the editor; targets other than a gradient fill layer keep no midpoints (the editor adds a stop at each bent midpoint instead); no on-canvas gradient controls after the drag."
+    gap: "No noise gradients, smoothness, named saving of a new preset or preset management in the editor; targets other than a gradient fill layer keep no midpoints (the editor adds a stop at each bent midpoint instead)."
     cases: [photo.editor.gradient-editor/model]
     since: "2026-11-25"
   - id: photo.editor.properties-masks
@@ -998,4 +998,26 @@ features:
     target: "Photoshop"
     gap: "The Pattern Stamp has no Impressionist; the crop overlay has no golden spiral or triangle; the airbrush applies to the Brush and the Eraser only; the Pen's buttons run with their defaults instead of asking."
     cases: [photo.editor.option-bars/option-bars, photo.editor.option-bars/airbrush]
+    since: "2026-12-24"
+  - id: photo.editor.free-transform
+    title: "Free Transform by hand: Edit › Transform's modes on one box (Scale, Rotate, Skew, Distort, Perspective: one corner takes its neighbour the other way, and the box stops before it folds over); W and H linked in the bar or apart, the reference point put anywhere by Alt-click and the typed numbers about it, the interpolation of the new pixels; Undo and Redo step back inside the open box; a right-click menu with the modes, the turns and the flips; Warp: a grid over the layer whose points, curve handles and cells drag, split crosswise, downwards or across where the person clicks, 3 × 3 to 5 × 5 grids, and the fifteen preset styles with bend and distortion, all shown on the canvas as they change and one history step on Enter"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [edit.freeTransform, edit.transform.distort, edit.transform.perspective, edit.transform.warp, edit.transform.warpGrid, edit.transform.splitWarpCrosswise, edit.transform.splitWarpHorizontally, edit.transform.splitWarpVertically, edit.transform.removeWarpSplit]
+    paths: [web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/warp.ts, web/src/tools/canvas/warpTool.ts, web/src/tools/canvas/move.ts, web/src/options/TransformBar.tsx, web/src/canvasMenu/rows.ts, crates/engine/algo/src/transform.rs, web/tests/transform.mjs]
+    target: "Photoshop"
+    gap: "Type and shape layers take scale, turn and slant only until they are rasterized (the engine's rule); several selected layers are not transformed together; a corner keeps its proportions only while Shift is held unless Preferences › General says otherwise."
+    cases: [photo.editor.free-transform/transform, photo.editor.free-transform/warp-grid, photo.editor.free-transform/steep-perspective]
+    since: "2026-12-24"
+  - id: photo.editor.gradient-canvas
+    title: "The gradient on the canvas: while a gradient fill layer is selected the Gradient tool shows its line (a circle for Radial and Angle, a diamond, the mirrored half for Reflected) with the ends, the colour stops and the midpoints; an end or the whole line drags (Shift: 45° steps), a click on the line adds a stop, a stop slides or is dragged off to delete it, a midpoint moves, a double click on a stop or an end opens the Color Picker; a drag elsewhere draws the same gradient again; the bar shows and changes that layer's style, colours, Reverse, Dither and mode; each is one history step and Escape takes a drag back"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [gradient.fill.add, gradient.fill.set, gradient.fill.stop, gradient.fill.get, layer.setProps]
+    paths: [web/src/gradient/onCanvas.ts, web/src/gradient/onCanvasTool.ts, web/src/gradient/StopColor.tsx, web/src/tools/canvas/paint.ts, web/src/overlays.ts, web/src/options/otherBars.tsx, web/tests/gradient.mjs]
+    target: "Photoshop"
+    gap: "The opacity stops are not on the canvas (they are in the gradient editor and in Properties); the bar's Opacity is a new gradient's, the selected layer's is in the Layers panel."
+    cases: [photo.editor.gradient-canvas/gradient, photo.editor.gradient-canvas/on-canvas]
     since: "2026-12-24"

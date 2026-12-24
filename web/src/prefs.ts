@@ -19,12 +19,14 @@ export type PhotoPrefs = {
    * the tool, Shift with it cycles the slot.
    */
   shiftToolSwitch: boolean
+  /** Free Transform's corners keep the proportions, and Shift frees them; off, Shift keeps them. */
+  proportionalTransform: boolean
 }
 
 /** The engine's preference behind Use Shift Key for Tool Switch (upstream's Preferences › Tools). */
 export const SHIFT_SWITCH = 'tools.useShiftKeyForToolSwitch'
 
-export const DEFAULT_PREFS: PhotoPrefs = { brushCursor: 'outline', zoomWithWheel: false, showTransform: false, shiftToolSwitch: true }
+export const DEFAULT_PREFS: PhotoPrefs = { brushCursor: 'outline', zoomWithWheel: false, showTransform: false, shiftToolSwitch: true, proportionalTransform: false }
 
 /** A stored value as preferences: each known field of the right kind, the default for the rest. */
 export function validPrefs(raw: unknown): PhotoPrefs | undefined {
@@ -35,6 +37,7 @@ export function validPrefs(raw: unknown): PhotoPrefs | undefined {
     zoomWithWheel: value.zoomWithWheel === true,
     showTransform: value.showTransform === true,
     shiftToolSwitch: value.shiftToolSwitch !== false,
+    proportionalTransform: value.proportionalTransform === true,
   }
 }
 

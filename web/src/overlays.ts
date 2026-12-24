@@ -2,25 +2,28 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { KitChange, KitEngine, RasterDecoration } from '@kition/sdk/editor'
 import { accent, drawCropProposal, drawReadout, drawSelectionAnts, drawTransformBox } from './tools/canvas/common'
 import type { CropBox, Point, Quad } from './tools/canvas/geometry'
+import type { BoxWarp } from './tools/canvas/warp'
+import { drawWarp } from './tools/canvas/warpTool'
 import { drawGrid, drawGuides, drawPixelGrid, type GuideDraft } from './guides/draw'
 import { drawSnapLines, NO_GUIDES, type Box, type Guides, type SnapLine } from './guides/snap'
 import { DEFAULT_VIEW, gridSpacing, shown, type ViewSettings } from './guides/view'
 import { drawPathEditing } from './paths/draw'
 import type { PathView } from './paths/store'
 import { drawMeasures, drawSymmetry } from './measure/draw'
+import { drawGradient, type GradientView } from './gradient/onCanvasTool'
 import type { PhotoSymmetry } from './photo'
 import type { MeasureView } from './measure/marks'
 
 /**
  * What the editor marks on the canvas besides the selection and the work path: the
- * Crop tool's frame, Free Transform's box (or Show Transform Controls', or the Move
+ * Crop tool's frame, Free Transform's box or its Warp grid (or Show Transform Controls', or the Move
  * tool's thin mark of the selected layer), and whether the selection's ants hide while a gesture
  * draws them moved. Kept in a ref the canvas reads on every frame, so a drag redraws it without
  * rendering the editor.
  */
 export type CanvasMarks = {
   crop: { frame: CropBox; guide: string | null } | null
-  transform: { quad: Quad; handles: boolean; reference: Point | null } | null
+  transform: { quad: Quad; handles: boolean; reference: Point | null; warp: BoxWarp | null } | null
   hideAnts: boolean
 }
 
@@ -40,6 +43,8 @@ export type CanvasExtras = {
   paths: { get: () => PathView } | null
   /** The ruler, the count marks and the slices, or null while no measuring tool is chosen. */
   measures: { get: () => MeasureView } | null
+  /** The selected gradient fill layer's gradient, or null while the Gradient tool is not chosen. */
+  gradient: { get: () => GradientView } | null
   tool: string
   /** The painting symmetry's axes, or null while it is off or no tool that mirrors is chosen. */
   symmetry: PhotoSymmetry | null
@@ -47,7 +52,7 @@ export type CanvasExtras = {
   snapLines: readonly SnapLine[]
 }
 
-export const NO_EXTRAS: CanvasExtras = { settings: DEFAULT_VIEW, guides: NO_GUIDES, guideDraft: null, resolution: 72, paths: null, measures: null, symmetry: null, tool: '', layerEdges: null, snapLines: [] }
+export const NO_EXTRAS: CanvasExtras = { settings: DEFAULT_VIEW, guides: NO_GUIDES, guideDraft: null, resolution: 72, paths: null, measures: null, gradient: null, symmetry: null, tool: '', layerEdges: null, snapLines: [] }
 
 /**
  * What Photo draws over the image: the selection's marching ants, traced by the engine at the
@@ -109,8 +114,10 @@ export function usePhotoOverlays(doc: KitEngine | null, change: KitChange, hasSe
         context.strokeStyle = accent()
         context.strokeRect(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5, Math.round(b.x - a.x), Math.round(b.y - a.y))
       }
+      if (more.gradient) drawGradient(context, toScreen, more.gradient.get())
       if (now.crop && doc) drawCropProposal(now.crop.frame, context, toScreen, { width: doc.width, height: doc.height }, now.crop.guide)
-      if (now.transform) drawTransformBox(now.transform.quad, context, toScreen, now.transform.handles, now.transform.reference)
+      if (now.transform?.warp) drawWarp(now.transform.warp, context, toScreen)
+      else if (now.transform) drawTransformBox(now.transform.quad, context, toScreen, now.transform.handles, now.transform.reference)
       if (shown(more.settings, 'guides') || more.guideDraft) drawGuides(context, toScreen, shown(more.settings, 'guides') ? more.guides : NO_GUIDES, more.guideDraft, more.settings.lockGuides)
       if (more.guideDraft) {
         const draft = more.guideDraft

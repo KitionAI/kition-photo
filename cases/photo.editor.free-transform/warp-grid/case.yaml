@@ -1,0 +1,22 @@
+format: 1
+id: photo.editor.free-transform/warp-grid
+feature: photo.editor.free-transform
+intent: >-
+  The warp grid's arithmetic: a grid fitted to the box draws it unchanged, a corner takes its handles along, a
+  cell bends about the point that is dragged, a split keeps the picture as it was, the presets become a grid,
+  and what the engine is given.
+layer: gate
+source:
+  kind: probe
+  from: web/src/tools/canvas/warp.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/tools/canvas/warp.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

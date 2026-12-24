@@ -1,0 +1,22 @@
+format: 1
+id: photo.editor.gradient-canvas/on-canvas
+feature: photo.editor.gradient-canvas
+intent: >-
+  The gradient control's arithmetic: what a press takes (an end before the stop on it, a stop, a midpoint, the
+  line, also reversed), what each drag asks the engine for, a stop passing another, the last two stops
+  staying, and a midpoint kept between its stops.
+layer: gate
+source:
+  kind: probe
+  from: web/src/gradient/onCanvas.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/gradient/onCanvas.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

@@ -12,7 +12,7 @@ export type CanvasMenuAction =
   | { own: OwnAction; value?: string }
 
 /** The editor's own actions a row can take (no engine command stands for them); `comment` is New Comment, which the editor adds for a person who may comment. */
-export type OwnAction = 'freeTransform' | 'editType' | 'commitType' | 'cancelType' | 'cropCommit' | 'cropCancel' | 'sampleSize' | 'view' | 'deleteAnchor' | 'addAnchor' | 'closePath' | 'comment'
+export type OwnAction = 'freeTransform' | 'editType' | 'commitType' | 'cancelType' | 'cropCommit' | 'cropCancel' | 'sampleSize' | 'view' | 'deleteAnchor' | 'addAnchor' | 'closePath' | 'comment' | 'transformMode' | 'transformTurn' | 'warpSplit'
 
 export type CanvasMenuRow =
   | { kind: 'separator' }
@@ -42,6 +42,8 @@ export type CanvasMenuContext = {
   cropping: boolean
   /** The Eyedropper's Sample Size option. */
   sampleSize: string
+  /** Free Transform's open box: how its handles act (`warp` while its grid is on), and whether the layer has corners of its own to move (`whole`: type and shapes do not). */
+  transform?: { mode: string; whole: boolean } | null
 }
 
 const SEP: CanvasMenuRow = { kind: 'separator' }
@@ -159,6 +161,33 @@ function pathRows(context: CanvasMenuContext): CanvasMenuRow[] {
   return [...point, ...layerRows()]
 }
 
+/** The menu while Free Transform's box is open: how its handles act, Warp's splits while its grid is on, and the turns and flips. */
+function transformRows({ mode, whole }: { mode: string; whole: boolean }): CanvasMenuRow[] {
+  const way = (label: string, value: string, pixels = false) => item(label, { own: 'transformMode', value }, { checked: mode === value, disabled: pixels && whole })
+  const turn = (label: string, value: string) => item(label, { own: 'transformTurn', value })
+  const split = (label: string, value: string) => item(label, { own: 'warpSplit', value })
+  return [
+    way('Free Transform', 'free'),
+    SEP,
+    way('Scale', 'scale'),
+    way('Rotate', 'rotate'),
+    way('Skew', 'skew'),
+    way('Distort', 'distort', true),
+    way('Perspective', 'perspective', true),
+    way('Warp', 'warp', true),
+    SEP,
+    ...(mode === 'warp'
+      ? [split('Split Warp Horizontally', 'horizontally'), split('Split Warp Vertically', 'vertically'), split('Split Warp Crosswise', 'crosswise'), split('Remove Warp Split', 'remove'), SEP]
+      : []),
+    turn('Rotate 180°', 'rotate180'),
+    turn('Rotate 90° Clockwise', 'rotate90Cw'),
+    turn('Rotate 90° Counter Clockwise', 'rotate90Ccw'),
+    SEP,
+    turn('Flip Horizontal', 'flipHorizontal'),
+    turn('Flip Vertical', 'flipVertical'),
+  ]
+}
+
 /** The Hand and Zoom tools' menu: the View menu's zoom rows (Kition's own view commands). */
 function viewRows(): CanvasMenuRow[] {
   return [
@@ -178,7 +207,8 @@ function viewRows(): CanvasMenuRow[] {
  */
 export function canvasMenuRows(context: CanvasMenuContext): CanvasMenuRow[] {
   let rows: CanvasMenuRow[]
-  if (context.layersOnly) rows = layersHereRows(context)
+  if (context.transform) rows = transformRows(context.transform)
+  else if (context.layersOnly) rows = layersHereRows(context)
   else if (context.tool === 'Move') rows = [...layersHereRows(context), SEP, ...layerRows()]
   else if (SELECTION_TOOLS.has(context.tool)) rows = selectionRows(context)
   else if (TYPE_TOOLS.has(context.tool)) rows = typeRows(context)

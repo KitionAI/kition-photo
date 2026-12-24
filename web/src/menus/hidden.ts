@@ -86,13 +86,14 @@ const VARIABLES = 'Variables need a data-set editor, not built yet; without one 
 const MEASUREMENT = 'Measurement needs the Measurement Log panel, cut for the launch.'
 const PLANES = 'Needs its planes drawn on the canvas, not built yet; without them the engine refuses the row.'
 const PINS = 'Needs its pins set on the canvas, not built yet; without them the row changes nothing.'
-const WARP_GRID = "Splits a warp's grid, which the canvas does not draw yet, so there is nothing to see or drag."
+const WARP_GRID = "Splits the grid of the warp under way: Warp's options bar and the canvas's right-click menu do it, where the grid is seen."
 
 /**
  * Rows a browser could run but the editor does not show yet, with why: a dialog-less run
  * would apply defaults or fail with the engine's English error, and nothing useful can be asked
  * for them yet. Unlike `HIDDEN`, these rows stay `todo` in the parity
- * status: they come back when their dialog or panel is built.
+ * status: they come back when their dialog or panel is built. (Splitting a warp is there, on the
+ * canvas, where the grid is seen; the menu has nothing to split.)
  */
 const NOT_BUILT: Readonly<Record<string, string>> = {
   ...Object.fromEntries(

@@ -2,12 +2,14 @@ import { dragRect, type KitPointer, type KitTool, type RasterRect } from '@kitio
 import type { ToolOptions } from '../options'
 import { CORNERS, CROP_GUIDES, EDGES, HANDLE_AT, cropQuad, quadPoint, snap45, type CropBox, type Point, type Quad } from './geometry'
 import type { LivePreview } from './live'
+import type { BoxWarp, SplitKind } from './warp'
 import type { LiveMove, MoveRequest } from './liveMove'
 import type { MoveLayer } from './moveChoice'
 import type { LiveStroke } from './stroke'
 import type { PathStore } from '../../paths/store'
 import type { Live } from '../../panels/live'
 import type { MeasureView } from '../../measure/marks'
+import type { GradientControl } from '../../gradient/onCanvasTool'
 import type { Snapper } from '../../guides/snap'
 
 /** An image area that needs no repaint: the change touched no pixels (selections, paths, notes). */
@@ -19,7 +21,7 @@ const ANT_DASH = [4, 4]
 export const HIT_RADIUS = 6
 
 export type Area = { x: number; y: number; width: number; height: number }
-type ToScreen = (x: number, y: number) => { x: number; y: number }
+export type ToScreen = (x: number, y: number) => { x: number; y: number }
 /** The canvas's preview layer a tool draws on. */
 export type KitOverlay = Parameters<KitTool['begin']>[1]['overlay']
 /** The canvas's view a tool draws through. */
@@ -30,23 +32,47 @@ export type KitGesture = Exclude<ReturnType<KitTool['begin']>, void>
 /** A tool that takes several clicks (Pen, Polygonal and Magnetic Lasso): Enter finishes it, Escape drops it, Backspace takes its last point back, `close` closes it (the canvas menu's Close Path). */
 export type PendingClicks = { tool: string; finish: () => void; cancel: () => void; back?: () => void; close?: () => void }
 
-/** Free Transform's box: the source rectangle [x0, y0, x1, y1], where its corners go, and the reference point. */
-export type TransformBox = { layer: number; rect: [number, number, number, number]; quad: Quad; reference: Point; mode: TransformMode }
+/** How a transformed picture's new pixels come from the old ones. */
+export type Interpolation = 'bicubic' | 'bilinear' | 'nearest'
+
+/**
+ * Free Transform's box: the source rectangle [x0, y0, x1, y1] of layer `layer`, where its corners go,
+ * and the reference point. `warp` is the grid that bends it instead of the box, while Warp is on.
+ * `whole`: the layer is type or a shape, which only moves, scales, turns and slants (its corners
+ * and a grid need pixels).
+ */
+export type TransformBox = {
+  layer: number
+  whole: boolean
+  rect: [number, number, number, number]
+  quad: Quad
+  reference: Point
+  mode: TransformMode
+  interpolation: Interpolation
+  warp: BoxWarp | null
+}
 
 /**
  * How the box's handles act: Free Transform's (`free`), or one of Edit › Transform's modes:
  * `scale` only scales and moves (no turning outside), `rotate` turns from any
- * handle, `skew` slides an edge along itself, `distort` moves a corner or an edge alone.
+ * handle, `skew` slides an edge along itself, `distort` moves a corner or an edge alone,
+ * `perspective` moves two corners of a side apart or together.
  */
-export type TransformMode = 'free' | 'scale' | 'rotate' | 'skew' | 'distort'
+export type TransformMode = 'free' | 'scale' | 'rotate' | 'skew' | 'distort' | 'perspective'
 
 /** Free Transform as the tools reach it: the open box (null when none), a drag's new box, and how to open one. */
 export type TransformControl = {
   readonly box: TransformBox | null
-  /** Opens the box on the active layer (or its selected part); false, saying why, when it cannot. A `mode` also sets an open box's. */
-  start: (mode?: TransformMode) => boolean
+  /** Opens the box on the active layer (or its selected part); false, saying why, when it cannot. A `mode` also sets an open box's; `warp` opens its grid. */
+  start: (mode?: TransformMode | 'warp') => boolean
   /** The box during a drag: drawn and previewed at once; `settled` on release (the options bar follows). */
   update: (quad: Quad, reference: Point, settled: boolean) => void
+  /** Warp's grid during a drag, as `update`. */
+  bend: (warp: BoxWarp, settled: boolean) => void
+  /** Splits Warp's grid at a document point. */
+  split: (kind: SplitKind, at: Point) => void
+  /** Whether a corner keeps the proportions unless Shift is held (Preferences), instead of only while it is. */
+  readonly proportional: boolean
 }
 
 /** The Crop tool's frame (`initial`: the whole canvas, not yet touched, which a drag inside replaces). */
@@ -143,6 +169,8 @@ export type PhotoToolEnv = {
   paths?: PathStore
   /** The ruler, the count marks and the slices the measuring tools show and drag; absent where a tool runs on its own. */
   measures?: Live<MeasureView>
+  /** The selected gradient fill layer's gradient on the canvas, which the Gradient tool drags; absent where a tool runs on its own. */
+  gradient?: GradientControl
   /** A layer's kind (`Shape`, `Pixel`…) by id, or null: Path Selection picks a shape layer under the press. */
   layerKind?: (layer: number) => string | null
   /** Snapping: absent or off, points and boxes stay where they are. */

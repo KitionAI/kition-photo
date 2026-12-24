@@ -4,13 +4,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  boxMap,
   BRUSH_SIZES,
-  DIGIT_PAIR_MS,
   brushSizeStep,
   centredBox,
   constrainEight,
   cropParams,
   cropQuad,
+  DIGIT_PAIR_MS,
   digitPercent,
   dragCrop,
   dragTransform,
@@ -18,15 +19,19 @@ import {
   handleAt,
   hardnessStep,
   insideOutline,
+  isParallelogram,
+  keepConvex,
   lockAxis,
   nudgeStep,
   quadFromFields,
   rectQuad,
   sameQuad,
-  straightenAngle,
   snap45,
+  straightenAngle,
   transformFields,
   turnedCrop,
+  turnedPoint,
+  typedTransform,
   wheelZoomFactor,
 } from './geometry.ts'
 
@@ -174,6 +179,60 @@ test("the options bar's numbers describe the box, and give it back", () => {
   const fields = transformFields(box, rect, { x: 60, y: 40 })
   assert.ok(near(fields.w, 200) && near(fields.h, 50) && near(fields.angle, 30) && fields.x === 60 && fields.y === 40, JSON.stringify(fields))
   assert.ok(sameQuad(quadFromFields(rect, { x: 50, y: 25, w: 100, h: 100, angle: 0 }), rectQuad(0, 0, 100, 50)))
+})
+
+test('perspective and the skew of both edges: the corner beside mirrors the drag, the opposite edge goes the other way', () => {
+  const box = rectQuad(0, 0, 100, 50)
+  const centre = { x: 50, y: 25 }
+  const perspective = { shift: true, alt: true, meta: true }
+  // Across: the top corners go in together. Down: the right corners apart.
+  assert.ok(nearQuad(dragTransform(box, centre, 'ne', { x: 100, y: 0 }, { x: 80, y: 6 }, perspective), [[20, 0], [80, 0], [100, 50], [0, 50]]))
+  assert.ok(nearQuad(dragTransform(box, centre, 'se', { x: 100, y: 50 }, { x: 98, y: 70 }, perspective), [[0, 0], [100, -20], [100, 70], [0, 50]]))
+  assert.ok(nearQuad(dragTransform(box, centre, 'n', { x: 50, y: 0 }, { x: 60, y: 9 }, { shift: false, alt: true, meta: true }), [[10, 0], [110, 0], [90, 50], [-10, 50]]))
+})
+
+test('a corner stops before the box folds over, and a scaled distorted box keeps its shape', () => {
+  const box = rectQuad(0, 0, 100, 100)
+  const centre = { x: 50, y: 50 }
+  const alone = { shift: false, alt: false, meta: true }
+  const folded = dragTransform(box, centre, 'nw', { x: 0, y: 0 }, { x: 200, y: 200 }, alone)
+  assert.ok(folded[0].x < 50.01 && folded[0].x > 45 && near(folded[0].x, folded[0].y), JSON.stringify(folded))
+  // A box that is hollow already is left free.
+  const hollow = [{ x: 60, y: 60 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]
+  assert.equal(keepConvex(hollow, box), box)
+  // Scaling a distorted box about its corner: the corner stays, the shape is a view of the same plane.
+  const slanted = [{ x: 20, y: 0 }, { x: 80, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]
+  assert.equal(isParallelogram(slanted), false)
+  const half = typedTransform(slanted, [0, 0, 100, 100], { x: 0, y: 100 }, { w: 30 }, false).quad
+  assert.ok(near(half[3].x, 0, 1e-6) && near(half[2].y, 100, 1e-6) && half[2].x < 60 && half[1].y === 0, JSON.stringify(half))
+  const map = boxMap(slanted)
+  for (const [s, t, at] of [[0, 0, slanted[0]], [1, 0, slanted[1]], [1, 1, slanted[2]], [0, 1, slanted[3]]]) {
+    const p = map.to(s, t)
+    const q = map.from(at)
+    assert.ok(near(p.x, at.x) && near(p.y, at.y) && near(q.x, s, 1e-9) && near(q.y, t, 1e-9))
+  }
+})
+
+test("the options bar's numbers change the open box about its reference point; mirrored ones are negative", () => {
+  const rect = [0, 0, 100, 50]
+  const box = rectQuad(0, 0, 100, 50)
+  const corner = { x: 0, y: 0 }
+  assert.ok(nearQuad(typedTransform(box, rect, corner, { w: 50 }, true).quad, [[0, 0], [50, 0], [50, 25], [0, 25]]))
+  assert.ok(nearQuad(typedTransform(box, rect, corner, { h: 200 }, false).quad, [[0, 0], [100, 0], [100, 100], [0, 100]]))
+  assert.ok(nearQuad(typedTransform(box, rect, corner, { angle: 90 }, true).quad, [[0, 0], [0, 100], [-50, 100], [-50, 0]]))
+  const moved = typedTransform(box, rect, corner, { x: 10 }, true)
+  assert.deepEqual([moved.reference, moved.quad[0]], [{ x: 10, y: 0 }, { x: 10, y: 0 }])
+  // A slant stays when the width changes.
+  const slanted = dragTransform(box, corner, 'n', { x: 50, y: 0 }, { x: 70, y: 0 }, { shift: false, alt: false, meta: true })
+  assert.ok(nearQuad(typedTransform(slanted, rect, { x: 0, y: 50 }, { w: 200 }, false).quad, [[20, 0], [220, 0], [200, 50], [0, 50]]))
+  const about = { x: 50, y: 25 }
+  const flipped = (turn) => transformFields(box.map((p) => turnedPoint(p, about, turn)), rect, about)
+  assert.deepEqual([flipped('flipHorizontal').w, flipped('flipHorizontal').h, flipped('flipHorizontal').angle], [-100, 100, 0])
+  assert.deepEqual([flipped('flipVertical').w, flipped('flipVertical').h, flipped('flipVertical').angle], [100, -100, 0])
+  assert.deepEqual([flipped('rotate90Cw').angle, flipped('rotate90Ccw').angle], [90, -90])
+  assert.ok(near(Math.abs(flipped('rotate180').angle), 180))
+  // Nothing scales a box to a line.
+  assert.ok(typedTransform(box, rect, corner, { w: 0 }, false).quad[1].x > 0.05)
 })
 
 test('the crop box: edges and corners in its turned axes, a held ratio, move, and Shift turns by 15°', () => {
