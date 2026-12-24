@@ -2926,9 +2926,8 @@
     "note": "Kition's Window toggle kit:window.toolbar."
   },
   "options:BackgroundEraser/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:BackgroundEraser/Limits:": {
     "status": "done",
@@ -2951,18 +2950,16 @@
     "wave": 1
   },
   "options:BackgroundEraser/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:BackgroundEraser/Tolerance:": {
     "status": "done",
     "wave": 1
   },
   "options:Blur/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Blur/Sample All Layers": {
     "status": "done",
@@ -2973,9 +2970,8 @@
     "wave": 1
   },
   "options:Blur/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Brush/Always use pressure for opacity": {
     "status": "done",
@@ -2986,14 +2982,12 @@
     "wave": 1
   },
   "options:Brush/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Brush/Enable airbrush-style build-up effects": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Upstream draws it without an action."
+    "status": "done",
+    "wave": 3
   },
   "options:Brush/Flow": {
     "status": "done",
@@ -3025,9 +3019,8 @@
     "reason": "Upstream draws it without an action."
   },
   "options:Brush/Set painting symmetry options": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Upstream draws it without an action; symmetry is set from the Brush Settings panel."
+    "status": "done",
+    "wave": 3
   },
   "options:Brush/Size": {
     "status": "done",
@@ -3038,14 +3031,12 @@
     "wave": 1
   },
   "options:Brush/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Burn/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Burn/Exposure:": {
     "status": "done",
@@ -3060,27 +3051,24 @@
     "wave": 1
   },
   "options:Burn/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:CloneStamp/Aligned": {
     "status": "done",
     "wave": 1
   },
   "options:CloneStamp/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:CloneStamp/Sample:": {
     "status": "done",
     "wave": 1
   },
   "options:CloneStamp/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:SmartMove/Color:": {
     "status": "done",
@@ -3100,42 +3088,35 @@
   },
   "options:Count/Clear": {
     "status": "done",
-    "wave": 1
+    "wave": 3
   },
   "options:Count/Create a new count group": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Count groups (read-out, groups, colour, sizes) come with the Count tool’s group editing."
+    "status": "done",
+    "wave": 3
   },
   "options:Count/Delete count group": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Count groups (read-out, groups, colour, sizes) come with the Count tool’s group editing."
+    "status": "done",
+    "wave": 3
   },
   "options:Count/Label Size": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Count groups (read-out, groups, colour, sizes) come with the Count tool’s group editing."
+    "status": "done",
+    "wave": 3
   },
   "options:Count/Marker Size": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Count groups (read-out, groups, colour, sizes) come with the Count tool’s group editing."
+    "status": "done",
+    "wave": 3
   },
   "options:Count/Toggle count group visibility": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Count groups (read-out, groups, colour, sizes) come with the Count tool’s group editing."
+    "status": "done",
+    "wave": 3
   },
   "options:Count/color": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Count groups (read-out, groups, colour, sizes) come with the Count tool’s group editing."
+    "status": "done",
+    "wave": 3
   },
   "options:Count/dropdown:count-group": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Count groups (read-out, groups, colour, sizes) come with the Count tool’s group editing."
+    "status": "done",
+    "wave": 3
   },
   "options:Crop/Cancel current crop operation  (Esc)": {
     "status": "done",
@@ -3190,9 +3171,8 @@
     "wave": 1
   },
   "options:Dodge/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Dodge/Exposure:": {
     "status": "done",
@@ -3207,9 +3187,8 @@
     "wave": 1
   },
   "options:Dodge/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:EllipseMarquee/Add to selection  ({key})": {
     "status": "done",
@@ -3277,14 +3256,12 @@
     "wave": 1
   },
   "options:Eraser/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Eraser/Enable airbrush-style build-up effects": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Upstream draws it without an action."
+    "status": "done",
+    "wave": 3
   },
   "options:Eraser/Flow": {
     "status": "done",
@@ -3316,9 +3293,8 @@
     "reason": "Upstream draws it without an action."
   },
   "options:Eraser/Set painting symmetry options": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Upstream draws it without an action; symmetry is set from the Brush Settings panel."
+    "status": "done",
+    "wave": 3
   },
   "options:Eraser/Size": {
     "status": "done",
@@ -3329,9 +3305,8 @@
     "wave": 1
   },
   "options:Eraser/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Gradient/Angle Gradient": {
     "status": "todo",
@@ -3392,28 +3367,24 @@
     "wave": 1
   },
   "options:Healing/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Healing/Sample:": {
     "status": "done",
     "wave": 1
   },
   "options:Healing/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:HistoryBrush/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:HistoryBrush/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Lasso/Add to selection  ({key})": {
     "status": "done",
@@ -3568,9 +3539,8 @@
     "wave": 1
   },
   "options:MixerBrush/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:MixerBrush/Flow": {
     "status": "done",
@@ -3589,9 +3559,8 @@
     "wave": 1
   },
   "options:MixerBrush/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:MixerBrush/Wet": {
     "status": "done",
@@ -3618,9 +3587,8 @@
     "wave": 1
   },
   "options:Move/Show Transform Controls": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Draws the active layer's box; its handles start Free Transform, a wave-3 canvas transform."
+    "status": "done",
+    "wave": 3
   },
   "options:Move/dropdown:move-target": {
     "status": "done",
@@ -3696,9 +3664,8 @@
     "wave": 1
   },
   "options:Pencil/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Pencil/Mode": {
     "status": "done",
@@ -3717,9 +3684,8 @@
     "wave": 1
   },
   "options:Pencil/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Polygon/Fill:": {
     "status": "done",
@@ -3767,9 +3733,8 @@
     "wave": 1
   },
   "options:QuickSelection/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:QuickSelection/Enhance Edge": {
     "status": "done",
@@ -3784,9 +3749,8 @@
     "wave": 1
   },
   "options:QuickSelection/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:RectMarquee/Add to selection  ({key})": {
     "status": "done",
@@ -3850,28 +3814,24 @@
     "wave": 1
   },
   "options:Ruler/A:": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Ruler read-outs (the measured line) come with the Info panel’s measurements."
+    "status": "done",
+    "wave": 3
   },
   "options:Ruler/Clear": {
     "status": "done",
     "wave": 1
   },
   "options:Ruler/H:": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Ruler read-outs (the measured line) come with the Info panel’s measurements."
+    "status": "done",
+    "wave": 3
   },
   "options:Ruler/L1:": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Ruler read-outs (the measured line) come with the Info panel’s measurements."
+    "status": "done",
+    "wave": 3
   },
   "options:Ruler/L2:": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Ruler read-outs (the measured line) come with the Info panel’s measurements."
+    "status": "done",
+    "wave": 3
   },
   "options:Ruler/Straighten Layer": {
     "status": "done",
@@ -3883,24 +3843,20 @@
     "reason": "Comes with the measurement scale (Image › Analysis)."
   },
   "options:Ruler/W:": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Ruler read-outs (the measured line) come with the Info panel’s measurements."
+    "status": "done",
+    "wave": 3
   },
   "options:Ruler/X:": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Ruler read-outs (the measured line) come with the Info panel’s measurements."
+    "status": "done",
+    "wave": 3
   },
   "options:Ruler/Y:": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Ruler read-outs (the measured line) come with the Info panel’s measurements."
+    "status": "done",
+    "wave": 3
   },
   "options:Sharpen/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Sharpen/Protect Detail": {
     "status": "done",
@@ -3915,9 +3871,8 @@
     "wave": 1
   },
   "options:Sharpen/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Slice/Slices From Guides": {
     "status": "done",
@@ -3928,34 +3883,28 @@
     "wave": 1
   },
   "options:SliceSelect/Delete": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Slice Select acts on a selected slice, and slice selection is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:SliceSelect/Divide…": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Slice Select acts on a selected slice, and slice selection is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:SliceSelect/Hide Auto Slices": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Slice Select acts on a selected slice, and slice selection is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:SliceSelect/Promote": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Slice Select acts on a selected slice, and slice selection is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:SliceSelect/Slice Options…": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Slice Select acts on a selected slice, and slice selection is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Smudge/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Smudge/Finger Painting": {
     "status": "done",
@@ -3970,32 +3919,28 @@
     "wave": 1
   },
   "options:Smudge/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Sponge/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:Sponge/Mode:": {
     "status": "done",
     "wave": 1
   },
   "options:Sponge/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:Sponge/Vibrance": {
     "status": "done",
     "wave": 1
   },
   "options:SpotHealing/Brush Preset picker": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "The Brush Preset picker (the preset library popover) comes with the brush presets; Size and Hardness sit in the bar meanwhile."
+    "status": "done",
+    "wave": 3
   },
   "options:SpotHealing/Smart Fill": {
     "status": "done",
@@ -4014,9 +3959,8 @@
     "wave": 1
   },
   "options:SpotHealing/Toggle the Brush Settings panel": {
-    "status": "todo",
-    "wave": 2,
-    "reason": "Shows the Brush Settings panel (F5), which is not built yet."
+    "status": "done",
+    "wave": 3
   },
   "options:SpotHealing/Type:": {
     "status": "done",
@@ -4162,9 +4106,8 @@
     "wave": 1
   },
   "tool:Count": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Runs count.add, but the canvas does not draw count marks yet; count marks come with the canvas extras (View › Show) in wave 3."
+    "status": "done",
+    "wave": 3
   },
   "tool:Crop": {
     "status": "done",
@@ -4292,23 +4235,20 @@
     "wave": 1
   },
   "tool:Ruler": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Runs image.analysis.rulerTool, but the canvas does not draw the ruler line yet; the ruler line comes with the canvas extras (View › Show) in wave 3."
+    "status": "done",
+    "wave": 3
   },
   "tool:Sharpen": {
     "status": "done",
     "wave": 1
   },
   "tool:Slice": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Runs slice.new, but the canvas does not draw slices yet; slices come with the canvas extras (View › Show) in wave 3."
+    "status": "done",
+    "wave": 3
   },
   "tool:SliceSelect": {
-    "status": "todo",
-    "wave": 3,
-    "reason": "Runs slice.set, but the canvas does not draw slices yet; slices come with the canvas extras (View › Show) in wave 3."
+    "status": "done",
+    "wave": 3
   },
   "tool:Smudge": {
     "status": "done",

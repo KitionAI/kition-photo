@@ -1,37 +1,11 @@
 import type { KitTool } from '@kition/sdk/editor'
 import { toolParams } from '../options'
-import { NO_REPAINT, lineDrag, rectDrag, type PhotoToolEnv } from './common'
+import { lineDrag, type PhotoToolEnv } from './common'
 import { lassoGesture } from './lasso'
 
 // Move lives in `move.ts` and Crop in `crop.ts`; Crop is also exported here, where it was.
 export { cropTool } from './crop'
 export { moveTool } from './move'
-
-/** Slice: the dragged area becomes a user slice. */
-export function sliceTool(env: PhotoToolEnv): KitTool {
-  return rectDrag('Slice', 'crosshair', (area) => {
-    if (area.width < 1 || area.height < 1) return false
-    void env.run('slice.new', { frame: { x: area.x, y: area.y, width: area.width, height: area.height } }, NO_REPAINT)
-  })
-}
-
-type Frame = { x: number; y: number; width: number; height: number }
-type SliceList = { slices: { number: number; origin: string; frame: Frame }[] }
-
-/** Slice Select: drags the slice under the press (the user's slices before the automatic ones). */
-export function sliceSelectTool(env: PhotoToolEnv): KitTool {
-  return lineDrag('SliceSelect', 'default', async (start, end) => {
-    const dx = Math.round(end.x - start.x)
-    const dy = Math.round(end.y - start.y)
-    if (!dx && !dy) return
-    const list = await env.query<SliceList>('slice.list')
-    const under = (list?.slices ?? []).filter(({ frame: { x, y, width, height } }) => start.x >= x && start.x < x + width && start.y >= y && start.y < y + height)
-    const slice = under.find((item) => item.origin === 'user') ?? under[0]
-    if (!slice) return
-    const { x, y, width, height } = slice.frame
-    void env.run('slice.set', { number: slice.number, frame: { x: x + dx, y: y + dy, width, height } }, NO_REPAINT)
-  })
-}
 
 /**
  * A patch drag's offset, limited so the dragged selection stays on the canvas, which the engine

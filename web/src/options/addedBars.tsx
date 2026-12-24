@@ -1,5 +1,5 @@
 import { TesseraIcons, useKitEditor } from '@kition/sdk/editor'
-import { BrushTip } from './brushBars'
+import { BrushTip, PatternChoice, StampStrength } from './brushBars'
 import { Check, Choice, Hint, Icons, Num, Sep } from './fields'
 
 const CircleDot = TesseraIcons.CircleDotIcon
@@ -49,12 +49,14 @@ export function ColorReplacementBar() {
   )
 }
 
-/** Pattern Stamp: the brush tip and Aligned; the pattern is the Patterns panel's current one. */
+/** Pattern Stamp: the brush tip, its strength, the pattern and Aligned. */
 export function PatternStampBar() {
   const { phrase } = useKitEditor()
   return (
     <>
       <BrushTip />
+      <StampStrength />
+      <PatternChoice />
       <Check k="aligned" label={phrase('Aligned')} />
     </>
   )

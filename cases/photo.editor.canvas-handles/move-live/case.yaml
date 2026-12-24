@@ -1,0 +1,27 @@
+format: 1
+id: photo.editor.canvas-handles/move-live
+feature: photo.editor.canvas-handles
+intent: >-
+  The Move tool as a person sees it, by the screen's colours: the layer a press would take is outlined under
+  the pointer and the outline goes with it; mid-drag the layer is at the pointer and its old place shows what
+  was behind it; the release changes nothing on the screen and is one history step; Escape puts the layer
+  back; Alt leaves the layer and moves a copy in one step; a frame dragged from the Background selects the
+  layers it touches and a click on one of them selects it alone; selected pixels leave a hole, move with the
+  pointer, and moved over other pixels and off again leave those whole.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/move-live.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/move-live.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

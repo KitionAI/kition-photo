@@ -251,6 +251,9 @@ pub struct DocState {
     /// A floating selection (`select.float`): the cut piece and where it floats, until dropped
     /// (view state: the document is unchanged until `select.drop`).
     pub floating: Option<float_cmds::Floating>,
+    /// The piece dropped last, which lifts again whole while the document stays as it left it
+    /// ([`float_cmds::lift`]).
+    pub(crate) dropped: Option<float_cmds::Floating>,
     /// The number the next layer made in this document takes, at least: above every layer id
     /// it ever held, so an id an agent noted never names another layer later in the session.
     pub(crate) next_layer: u64,
@@ -294,6 +297,7 @@ impl Clone for DocState {
             fx_collapsed: self.fx_collapsed.clone(),
             show_only: self.show_only.clone(),
             floating: self.floating.clone(),
+            dropped: self.dropped.clone(),
             next_layer: self.next_layer,
             psd_values: self.psd_values,
         }
@@ -342,6 +346,7 @@ impl DocState {
             fx_collapsed: Vec::new(),
             show_only: None,
             floating: None,
+            dropped: None,
             next_layer,
             psd_values: false,
         }

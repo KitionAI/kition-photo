@@ -339,3 +339,42 @@ fn a_commit_unlike_its_stroke_paints_it_and_keeps_the_preview() {
     assert_ne!(live.stroke_cancel(stroke), [0; 4]);
     assert_eq!(pixels(&live), pixels(&direct));
 }
+
+/// An airbrush held still: each timed point at the same place paints on, and the release leaves
+/// the preview's pixels, which are the command's own with the same times.
+#[test]
+fn an_airbrush_held_still_goes_on_painting() {
+    let params =
+        |points: Value| json!({ "size": 30, "hardness": 1, "flow": 0.05, "color": {"rgb": "#000000"}, "brush": {"buildUp": true}, "points": points });
+    let dark = |pixels: &[u8]| pixels[(50 * W as usize + 40) * 4];
+    let (mut live, ..) = image();
+    let before = dark(&pixels(&live));
+    let answer = live.stroke_begin("paint.stroke", params(json!([[40.0, 50.0, 1.0, 0, 0, 0, 0.0]]))).unwrap();
+    let stroke = u32::try_from(answer["stroke"].as_u64().unwrap()).unwrap();
+    let first = dark(&pixels(&live));
+    let mut last = first;
+    for time in [200.0, 400.0, 600.0] {
+        let damage = live.stroke_push_timed(stroke, &[40.0, 50.0, 1.0, time]).unwrap();
+        assert!(damage[2] > damage[0] && damage[3] > damage[1], "a point held still changes its area");
+        let now = dark(&pixels(&live));
+        assert!(now < last, "{time} ms: {now} is not darker than {last}");
+        last = now;
+    }
+    assert!(first < before);
+    assert!(live.stroke_push_timed(stroke, &[40.0, 50.0, 1.0]).is_err());
+    assert!(live.stroke_push_timed(stroke, &[40.0, 50.0, 1.0, f64::NAN]).is_err());
+    let shown = pixels(&live);
+    live.stroke_end(stroke).unwrap();
+    assert_eq!(pixels(&live), shown, "the release changes nothing on the screen");
+
+    let (mut direct, ..) = image();
+    let mut run = params(json!([
+        [40.0, 50.0, 1.0, 0, 0, 0, 0.0],
+        [40.0, 50.0, 1.0, 0, 0, 0, 200.0],
+        [40.0, 50.0, 1.0, 0, 0, 0, 400.0],
+        [40.0, 50.0, 1.0, 0, 0, 0, 600.0]
+    ]));
+    run["seed"] = answer["seed"].clone();
+    direct.execute("paint.stroke", run).unwrap();
+    assert_eq!(pixels(&direct), shown);
+}

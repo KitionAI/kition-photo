@@ -31,6 +31,8 @@ export type StrokeEngine = {
   begin: (command: string, params: Record<string, unknown>) => Promise<string>
   /** `strokePush`: the area that changed, `[x0, y0, x1, y1]`. */
   push: (stroke: number, points: Float64Array) => Promise<ArrayLike<number>>
+  /** `strokePushTimed`: as `push`, each point with its milliseconds since the press (an airbrush's stroke). */
+  pushTimed?: (stroke: number, points: Float64Array) => Promise<ArrayLike<number>>
   /** `strokeCancel`: the area the preview covered. */
   cancel: (stroke: number) => Promise<ArrayLike<number>>
   /** Draws `area` of the canvas again from the engine. */
@@ -40,7 +42,7 @@ export type StrokeEngine = {
 }
 
 export type LiveStroke = {
-  /** Adds a point `[x, y, pressure]`; the engine gets the frame's points together. */
+  /** Adds a point `[x, y, pressure]` (an airbrush's stroke: `[x, y, pressure, 0, 0, 0, time]`, as `timedPoint` makes it); the engine gets the frame's points together. */
   add: (point: readonly number[]) => void
   /** Whether the stroke shows no preview (the engine would not begin it, or a step failed): the tool draws its own line then. */
   readonly failed: boolean
@@ -52,6 +54,9 @@ export type LiveStroke = {
   /** Ends the preview: after the commit (`committed`), or without one, which draws the area again from the document. */
   close: (committed: boolean) => Promise<void>
 }
+
+/** A stroke's point with its milliseconds since the press, as the paint commands take one (tilt and rotation stand between). */
+export const timedPoint = (x: number, y: number, pressure: number, time: number): number[] => [x, y, pressure, 0, 0, 0, time]
 
 /** `[x0, y0, x1, y1]` as an area, or null when it holds no pixel. */
 export function areaOf(corners: ArrayLike<number> | null | undefined): RasterRect | null {
@@ -71,6 +76,8 @@ export function liveStroke(engine: StrokeEngine, command: string, params: Record
   let broken = false
   let closed = false
   let queue: number[] = []
+  // An airbrush's stroke carries times: its first point says so.
+  const timed = engine.pushTimed != null && ((params.points as readonly (readonly number[])[] | undefined)?.[0]?.length ?? 0) > 3
   let scheduled = false
   // The step under way (a push and its repaint); the next waits for it.
   let busy: Promise<void> | null = null
@@ -100,7 +107,7 @@ export function liveStroke(engine: StrokeEngine, command: string, params: Record
     const points = Float64Array.from(queue)
     queue = []
     run(async () => {
-      const area = areaOf(await engine.push(id, points))
+      const area = areaOf(await (timed ? engine.pushTimed! : engine.push)(id, points))
       if (area) await engine.repaint(area)
     })
   }
@@ -140,7 +147,7 @@ export function liveStroke(engine: StrokeEngine, command: string, params: Record
   return {
     add(point) {
       if (broken || closed) return
-      queue.push(point[0], point[1], point[2] ?? 1)
+      queue.push(point[0], point[1], point[2] ?? 1, ...(timed ? [point[6] ?? 0] : []))
       schedule()
     },
     get failed() {

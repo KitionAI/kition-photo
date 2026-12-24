@@ -104,6 +104,16 @@ try {
     await page.waitForTimeout(300)
     await workspace.focus()
   }
+  /** The pixel a person sees at a page point, whichever canvas drew it: [red, green, blue, alpha]. */
+  const screenPixel = async (point) => {
+    const bytes = await page.screenshot({ clip: { x: Math.round(point.x), y: Math.round(point.y), width: 1, height: 1 } })
+    return page.evaluate(async (encoded) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${encoded}`)).blob())
+      const context = new OffscreenCanvas(1, 1).getContext('2d')
+      context.drawImage(image, 0, 0)
+      return [...context.getImageData(0, 0, 1, 1).data]
+    }, bytes.toString('base64'))
+  }
   const overlayPixels = () =>
     kit.locator('.kui-canvas-overlay').evaluate((canvas) => {
       const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
@@ -132,15 +142,13 @@ try {
   {
     const a = await at(...centre)
     const b = await at(centre[0] - 300, centre[1] + 150)
+    const under = await screenPixel(b)
+    step('before the drag the picture under its end is not the layer', !(under[0] > 200 && under[2] < 160), JSON.stringify(under))
     await page.mouse.move(a.x, a.y)
     await page.mouse.down()
     await page.mouse.move(b.x, b.y, { steps: 12 })
     await page.waitForTimeout(400)
-    const drawn = await kit.locator('.kui-canvas-overlay').evaluate((canvas, [fx, fy]) => {
-      const x = Math.round(fx * canvas.width), y = Math.round(fy * canvas.height)
-      const pixel = canvas.getContext('2d').getImageData(x, y, 1, 1).data
-      return [...pixel]
-    }, [(b.x - (await surface.boundingBox()).x) / (await surface.boundingBox()).width, (b.y - (await surface.boundingBox()).y) / (await surface.boundingBox()).height])
+    const drawn = await screenPixel(b)
     await shot('move-mid-drag')
     step('mid-drag the layer itself shows under the pointer (its pixels, not a dashed box), and the engine is untouched', drawn[3] > 200 && drawn[0] > 200 && drawn[2] < 160 && (await inspect()).revision === revisionBefore, JSON.stringify(drawn))
     await page.mouse.up()

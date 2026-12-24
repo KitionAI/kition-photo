@@ -17,6 +17,8 @@ export const DEFAULT_OPTIONS = {
   mode: 'normal',
   opacity: 100,
   flow: 100,
+  /** The airbrush: paint builds up while the brush is held still. */
+  airbrush: false,
   pressureSize: true,
   pressureOpacity: false,
   wet: 50,
@@ -80,6 +82,8 @@ export const DEFAULT_OPTIONS = {
   cropRatio: '',
   deleteCropped: true,
   cropOverlay: true,
+  /** The lines the crop frame shows inside it, while its overlay is on. */
+  cropGuide: 'thirds',
   eraserOpacity: 100,
   bgSampling: 'continuous',
   bgLimits: 'contiguous',
@@ -208,6 +212,7 @@ const CHOICES: Partial<Record<OptionKey, readonly string[]>> = {
   camMode: ['move', 'extend'],
   bgSampling: ['continuous', 'once', 'backgroundSwatch'],
   bgLimits: ['discontiguous', 'contiguous', 'findEdges'],
+  cropGuide: ['thirds', 'grid', 'diagonal', 'goldenRatio'],
 }
 
 /** Free-form strings: their form, and a length cap. */
@@ -217,7 +222,7 @@ const PATTERNS: Partial<Record<OptionKey, RegExp>> = {
 }
 const MAX_TEXT = 200
 
-const BRUSH = ['size', 'hardness', 'mode', 'opacity', 'pressureOpacity', 'flow', 'smoothing', 'pressureSize'] as const
+const BRUSH = ['size', 'hardness', 'mode', 'opacity', 'pressureOpacity', 'flow', 'airbrush', 'smoothing', 'pressureSize'] as const
 const TIP = ['size', 'hardness'] as const
 const FILL_SAMPLING = ['tolerance', 'antiAlias', 'contiguous', 'sampleAllLayers'] as const
 const MARQUEE = ['selectionMode', 'feather', 'antiAlias', 'marqueeStyle', 'marqueeWidth', 'marqueeHeight'] as const
@@ -226,7 +231,7 @@ const SHAPE = ['shapeFill', 'strokeWidth'] as const
 const TYPE = ['font', 'fontStyle', 'fontSize', 'textAntiAlias', 'textAlign'] as const
 const SMUDGE_LIKE = [...TIP, 'strength', 'sampleAllLayers'] as const
 const TONE = [...TIP, 'range', 'exposure', 'protectTones'] as const
-const CLONE = [...TIP, 'aligned', 'cloneSample'] as const
+const CLONE = [...TIP, 'mode', 'opacity', 'flow', 'aligned', 'cloneSample'] as const
 
 /**
  * The options each tool's bar draws, in its order (upstream's `options_bar` arms). A test holds
@@ -242,7 +247,7 @@ export const TOOL_FIELDS: Record<UpstreamToolId, readonly OptionKey[]> = {
   ObjectSelection: ['sampleAllLayers'],
   QuickSelection: ['size', 'sampleAllLayers', 'enhanceEdge'],
   MagicWand: ['selectionMode', ...FILL_SAMPLING],
-  Crop: ['cropRatio', 'cropOverlay', 'deleteCropped'],
+  Crop: ['cropRatio', 'cropOverlay', 'cropGuide', 'deleteCropped'],
   Slice: [],
   SliceSelect: [],
   Eyedropper: ['sampleSize', 'eyedropperSample'],
@@ -257,7 +262,7 @@ export const TOOL_FIELDS: Record<UpstreamToolId, readonly OptionKey[]> = {
   Pencil: ['size', 'mode', 'opacity', 'smoothing', 'autoErase'],
   MixerBrush: [...TIP, 'wet', 'load', 'mix', 'mixerFlow', 'mixerSampleAll'],
   CloneStamp: CLONE,
-  HistoryBrush: TIP,
+  HistoryBrush: [...TIP, 'opacity', 'flow'],
   Eraser: BRUSH,
   BackgroundEraser: [...TIP, 'bgSampling', 'bgLimits', 'bgTolerance', 'protectForeground'],
   MagicEraser: [...FILL_SAMPLING, 'eraserOpacity'],
@@ -293,7 +298,7 @@ export const ADDED_TOOL_FIELDS: Record<AddedToolId, readonly OptionKey[]> = {
   SingleColumnMarquee: LASSO,
   RedEye: [],
   ColorReplacement: [...TIP, 'bgSampling', 'bgLimits', 'bgTolerance', 'antiAlias'],
-  PatternStamp: [...TIP, 'aligned'],
+  PatternStamp: [...TIP, 'mode', 'opacity', 'flow', 'aligned'],
   ConvertPoint: [],
 }
 
@@ -363,7 +368,10 @@ const fraction = (percent: number) => percent / 100
 const tip = (o: ToolOptions) => ({ size: o.size, hardness: fraction(o.hardness) })
 const smudgeLike = (o: ToolOptions) => ({ ...tip(o), strength: fraction(o.strength), sampleAllLayers: o.sampleAllLayers })
 const tone = (o: ToolOptions) => ({ ...tip(o), range: o.range, exposure: fraction(o.exposure), protectTones: o.protectTones })
-const clone = (o: ToolOptions) => ({ ...tip(o), aligned: o.aligned, sampleLayer: o.cloneSample })
+/** How a stamping stroke is laid down, where it differs from the commands' own defaults (Normal at full strength). */
+const opacityAndFlow = (o: ToolOptions) => ({ ...(o.opacity < 100 ? { opacity: Math.max(0.01, fraction(o.opacity)) } : {}), ...(o.flow < 100 ? { flow: fraction(o.flow) } : {}) })
+const laid = (o: ToolOptions) => ({ ...opacityAndFlow(o), ...(o.mode === 'normal' ? {} : { mode: o.mode }) })
+const clone = (o: ToolOptions) => ({ ...tip(o), ...laid(o), aligned: o.aligned, sampleLayer: o.cloneSample })
 const fillSampling = (o: ToolOptions) => ({ tolerance: o.tolerance, antiAlias: o.antiAlias, contiguous: o.contiguous, sampleAllLayers: o.sampleAllLayers })
 const brush = (o: ToolOptions) => ({
   size: o.size,
@@ -372,7 +380,7 @@ const brush = (o: ToolOptions) => ({
   flow: fraction(o.flow),
   mode: o.mode,
   smoothing: fraction(o.smoothing),
-  brush: { pressureSize: o.pressureSize, pressureOpacity: o.pressureOpacity },
+  brush: { pressureSize: o.pressureSize, pressureOpacity: o.pressureOpacity, ...(o.airbrush ? { buildUp: true } : {}) },
 })
 const lasso = (o: ToolOptions) => ({ feather: o.feather, antiAlias: o.antiAlias })
 /**
@@ -400,10 +408,10 @@ const PARAMS: Partial<Record<PhotoToolId, (o: ToolOptions) => Record<string, unk
   SingleRowMarquee: (o) => ({ feather: o.feather }),
   SingleColumnMarquee: (o) => ({ feather: o.feather }),
   ColorReplacement: (o) => ({ size: o.size, brush: { hardness: fraction(o.hardness) }, sampling: o.bgSampling, limits: o.bgLimits, tolerance: fraction(o.bgTolerance), antiAlias: o.antiAlias }),
-  PatternStamp: (o) => ({ size: o.size, hardness: fraction(o.hardness), aligned: o.aligned }),
+  PatternStamp: (o) => ({ size: o.size, hardness: fraction(o.hardness), ...laid(o), aligned: o.aligned }),
   Healing: clone,
   SpotHealing: (o) => ({ ...tip(o), kind: o.spotType, sampleAllLayers: o.sampleAllLayers }),
-  HistoryBrush: tip,
+  HistoryBrush: (o) => ({ ...tip(o), ...opacityAndFlow(o) }),
   Blur: smudgeLike,
   Sharpen: (o) => ({ ...smudgeLike(o), protectDetail: o.protectDetail }),
   Smudge: (o) => ({ ...smudgeLike(o), fingerPainting: o.fingerPainting }),

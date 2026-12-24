@@ -1,0 +1,22 @@
+format: 1
+id: photo.editor.measuring/marks
+feature: photo.editor.measuring
+intent: >-
+  The measuring marks' arithmetic: which part of the ruler a point is on, an end, the arm or the line dragged,
+  the length and the angle (with a second arm the angle between the two), the count mark and the slice under a
+  point (a person's slice before an automatic one), and the engine's answers read into marks.
+layer: gate
+source:
+  kind: probe
+  from: web/src/measure/marks.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/measure/marks.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

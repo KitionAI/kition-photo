@@ -6,7 +6,7 @@ import { lockAxis } from './geometry'
 import { picksColour } from '../altPicks'
 import { toEngine } from '../../engineColor'
 import type { LivePreview } from './live'
-import { LIVE_COMMANDS } from './stroke'
+import { LIVE_COMMANDS, timedPoint } from './stroke'
 
 /** Brush-like tools with no colour of their own show their reach in the accent at this opacity while painting. */
 const REACH_ALPHA = 0.35
@@ -16,6 +16,10 @@ const ERASE_TINT = '#f3f3f6'
 const COLOURED = new Set(['Brush', 'Pencil', 'MixerBrush', 'ColorReplacement'])
 /** Tools that sample from a source set with Alt-click. */
 const SOURCED = new Set(['CloneStamp', 'Healing'])
+
+/** The tools with the airbrush switch, and how often (ms) a resting one sprays. */
+const AIRBRUSHED = new Set(['Brush', 'Eraser'])
+const AIRBRUSH_EVERY_MS = 50
 
 /** What a tool adds to its stroke besides the brush options, or null when the press is not a stroke (Alt-click sets a source). */
 function strokeExtras(id: string, env: PhotoToolEnv, start: KitPointer): Record<string, unknown> | null {
@@ -56,7 +60,9 @@ export function forgetStrokeEnd() {
  * the stroke until the release paints it. The release runs the command once with every point;
  * Escape drops the stroke. Shift keeps a drag to the axis it set out along (after 3 screen pixels)
  * and a Shift-press starts with a straight line from the last stroke's end; Alt picks the
- * foreground colour on the tools that have no Alt of their own.
+ * foreground colour on the tools that have no Alt of their own. With the airbrush on, the paint
+ * builds up while the pointer rests: the stroke's points carry their time, and a resting pointer
+ * adds one every `AIRBRUSH_EVERY_MS`.
  */
 export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): KitTool {
   return {
@@ -71,7 +77,10 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
       // The options as the press found them: the preview and the commit paint with the same.
       const params = { ...toolParams(id, env.options), ...extras }
       const from = start.shift && strokeEnd ? strokeEnd : null
-      const points: number[][] = from ? [[from[0], from[1], from[2]], [start.x, start.y, start.pressure]] : [[start.x, start.y, start.pressure]]
+      const airbrush = env.options.airbrush && AIRBRUSHED.has(id)
+      const pressed = performance.now()
+      const pointAt = (x: number, y: number, pressure: number, time = airbrush ? Math.round(performance.now() - pressed) : 0) => (airbrush ? timedPoint(x, y, pressure, time) : [x, y, pressure])
+      const points: number[][] = from ? [pointAt(from[0], from[1], from[2], 0), pointAt(start.x, start.y, start.pressure, 0)] : [pointAt(start.x, start.y, start.pressure, 0)]
       // Shift's lock: from where the drag (or Shift, pressed mid-drag) began.
       let origin: { x: number; y: number } | null = null
       let locked: 'h' | 'v' | null = null
@@ -113,17 +122,34 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
         if (live && !live.failed) live.add(point)
         else segment(previous, point)
       }
+      // The airbrush sprays on where the pointer rests.
+      let resting: ReturnType<typeof setTimeout> | undefined
+      const rest = () => {
+        if (!airbrush) return
+        clearTimeout(resting)
+        resting = setTimeout(() => {
+          const [x, y, pressure] = lastPoint()
+          add(pointAt(x, y, pressure))
+          rest()
+        }, AIRBRUSH_EVERY_MS)
+      }
+      rest()
       return {
         move: (pointer, now) => {
           const at = place(pointer, now.viewport.view.zoom)
-          add([at.x, at.y, pointer.pressure])
+          add(pointAt(at.x, at.y, pointer.pressure))
+          rest()
         },
-        cancel: () => void live?.close(false),
+        cancel: () => {
+          clearTimeout(resting)
+          void live?.close(false)
+        },
         end: (pointer, now) => {
+          clearTimeout(resting)
           // Release may be newer than the last move; a click must still produce only one dab.
           const at = place(pointer, now.viewport.view.zoom)
           const last = lastPoint()
-          if (at.x !== last[0] || at.y !== last[1]) add([at.x, at.y, pointer.pressure])
+          if (at.x !== last[0] || at.y !== last[1]) add(pointAt(at.x, at.y, pointer.pressure))
           strokeEnd = lastPoint()
           // Effects on this layer, its group or a clipped layer can extend beyond the brush tip.
           const damage = env.hasLayerEffects ? null : strokeArea(points, size)

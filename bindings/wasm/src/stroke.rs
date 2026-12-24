@@ -18,7 +18,7 @@
 //! (not with Sample All Layers). The others (Spot Healing, Mixer Brush, Background Eraser) have
 //! no live preview in the engine and still paint on release.
 //!
-//! These are Photo's own methods beside the Kit SDK's contract (`strokeBegin`, `strokePush`,
+//! These are Photo's own methods beside the Kit SDK's contract (`strokeBegin`, `strokePush`, `strokePushTimed`,
 //! `strokeEnd`, `strokeCancel`, `omitLayer` in [`crate::web`]), not commands: nothing an agent
 //! runs, and nothing a host records.
 
@@ -86,7 +86,7 @@ impl Paint {
 
 /// Which document state a preview belongs to: it shows only while the document is still there.
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct Stamp {
+pub(crate) struct Stamp {
     doc: DocId,
     revision: u64,
 }
@@ -125,7 +125,7 @@ struct Offered {
 }
 
 /// `[x0, y0, x1, y1]`, the empty rectangle as `[0, 0, 0, 0]`.
-fn corners(rect: Rect) -> [i32; 4] {
+pub(crate) fn corners(rect: Rect) -> [i32; 4] {
     if rect.is_empty() { [0; 4] } else { [rect.x0, rect.y0, rect.x1, rect.y1] }
 }
 
@@ -143,7 +143,7 @@ fn given_points(command: &str, params: &Value) -> Result<Vec<Value>, String> {
 }
 
 impl PhotoDocument {
-    fn stamp(&self) -> Option<Stamp> {
+    pub(crate) fn stamp(&self) -> Option<Stamp> {
         let st = self.session.active()?;
         Some(Stamp { doc: st.doc.id, revision: st.revision })
     }
@@ -228,10 +228,24 @@ impl PhotoDocument {
     /// point off the coordinate range, a pressure that is not a number, or too many points refuse
     /// the whole call and leave the stroke as it was.
     pub fn stroke_push(&mut self, stroke: u32, points: &[f64]) -> Result<[i32; 4], String> {
-        if !points.len().is_multiple_of(3) {
+        let (triples, []) = points.as_chunks::<3>() else {
             return Err(invalid("points are [x, y, pressure] triples"));
-        }
-        let count = points.len() / 3;
+        };
+        self.push_points(stroke, triples.iter().map(|&[x, y, pressure]| (x, y, pressure, None)))
+    }
+
+    /// As [`Self::stroke_push`], each point with its milliseconds since the press (flat `[x, y,
+    /// pressure, time, …]` quadruples): an airbrush (`brush.buildUp`) goes on painting where the
+    /// pointer is held still.
+    pub fn stroke_push_timed(&mut self, stroke: u32, points: &[f64]) -> Result<[i32; 4], String> {
+        let (quadruples, []) = points.as_chunks::<4>() else {
+            return Err(invalid("timed points are [x, y, pressure, time] quadruples"));
+        };
+        self.push_points(stroke, quadruples.iter().map(|&[x, y, pressure, time]| (x, y, pressure, Some(time))))
+    }
+
+    fn push_points(&mut self, stroke: u32, points: impl ExactSizeIterator<Item = (f64, f64, f64, Option<f64>)>) -> Result<[i32; 4], String> {
+        let count = points.len();
         if count > MAX_PUSH {
             return Err(invalid(format!("at most {MAX_PUSH} points at a time")));
         }
@@ -241,17 +255,28 @@ impl PhotoDocument {
         }
         let mut stroke_points = Vec::with_capacity(count);
         let mut given = Vec::with_capacity(count);
-        for &[x, y, pressure] in points.as_chunks::<3>().0 {
+        for (x, y, pressure, time) in points {
             if !pressure.is_finite() {
                 return Err(invalid("a point's pressure must be a number from 0 to 1"));
             }
+            if time.is_some_and(|time| !time.is_finite() || time < 0.0) {
+                return Err(invalid("a point's time must be milliseconds since the press"));
+            }
             let pressure = pressure.clamp(0.0, 1.0);
-            stroke_points.push(StrokePoint::new(x, y, pressure as f32));
-            given.push((x, y, pressure));
+            let mut point = StrokePoint::new(x, y, pressure as f32);
+            // As the command takes a point: its tilt and rotation stand between pressure and time.
+            given.push(match time {
+                Some(time) => {
+                    point.time = time;
+                    json!([x, y, pressure, 0, 0, 0, time])
+                }
+                None => json!([x, y, pressure]),
+            });
+            stroke_points.push(point);
         }
         // The engine refuses a point off the coordinate range (or not a number) before it paints.
         let damage = live.paint.push(&stroke_points).map_err(crate::engine_error)?;
-        live.points.extend(given.into_iter().map(|(x, y, pressure)| json!([x, y, pressure])));
+        live.points.extend(given);
         Ok(corners(damage))
     }
 
@@ -347,14 +372,14 @@ impl PhotoDocument {
         Ok(())
     }
 
-    /// What the canvas shows: the document, with the live stroke so far, without the layer a
-    /// drag leaves out.
+    /// What the canvas shows: the document, with the live stroke so far, with a dragged move at
+    /// the pointer ([`crate::drag`]), without the layer a drag leaves out.
     pub(crate) fn shown(&self) -> Result<std::borrow::Cow<'_, Document>, String> {
         let st = self.state()?;
         let stamp = self.stamp();
         let doc: &Document = match &self.strokes.live {
             Some(live) if Some(live.stamp) == stamp => live.paint.doc(),
-            _ => &st.doc,
+            _ => self.dragged_document().unwrap_or(&st.doc),
         };
         match self.strokes.omitted {
             Some((layer, at)) if Some(at) == stamp && doc.layer(layer).is_some() => {

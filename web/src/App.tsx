@@ -47,13 +47,16 @@ import { createHeldKeys } from './tools/held'
 import { BrushCursor, outlineDiameter, type CanvasPoint } from './tools/BrushCursor'
 import { previewEngine, useFreeTransform } from './tools/useFreeTransform'
 import { Nudges, digitTarget } from './tools/canvasKeys'
-import { toBitmap } from './panels/thumbnails'
+import { NO_REPAINT } from './tools/canvas/common'
+import { liveMove } from './tools/canvas/liveMove'
+import { moveLayers, pressTakes } from './tools/canvas/moveChoice'
 import { liveStroke } from './tools/canvas/stroke'
 import { SHIFT_SWITCH, usePhotoPrefs, type PhotoPrefs } from './prefs'
 import { ensureFamily, loadCatalog, type FontEngine } from './fonts/served'
 import { paintsPixels, rasterizeNeeded, rasterizeThenPaint, withRasterizePrompt, type RasterizeAsk } from './tools/rasterize'
 import { RasterizePrompt } from './tools/RasterizePrompt'
 import { optionsFor, toolFields, toolParams, type ToolOptions } from './tools/options'
+import { DefaultColorsIcon, QuickMaskIcon, SwapColorsIcon } from './tools/icons'
 import { PhotoToolRail, type ToolKeys } from './tools/PhotoToolRail'
 import { toolFor, type PhotoToolId } from './tools/catalog'
 import { NO_EXTRAS, NO_MARKS, usePhotoOverlays, type CanvasExtras, type CanvasMarks } from './overlays'
@@ -101,12 +104,14 @@ import { VIEW_SETTING_ROWS, gridSpacing, shown as extraShown, viewChecked, viewR
 import type { GuideDraft } from './guides/draw'
 import { NO_PATHS, createPathStore, partAt as partAtPoint, prunedSelection } from './paths/store'
 import type { PathData } from './paths/bezier'
+import { NO_MEASURES, countsOf, rulerOf, slicesOf, type MeasureView } from './measure/marks'
+import { MEASURE_TOOLS, SYMMETRY_TOOLS } from './measure/draw'
+import { deleteChosenSlice } from './tools/canvas/measure'
 import { deleteSelectedAnchors, editPointAt, nudgeAnchors } from './tools/canvas/pathTools'
 import { PHOTO_MENUS } from './menus/catalog'
 import { installFocusGuard } from './focusGuard'
 
 
-const ArrowLeftRight = TesseraIcons.ArrowLeftRightIcon
 
 /**
  * The status bar's zoom control (KitCommon CM-S2): the canvas zooms from 1% to 3200%, upstream's
@@ -141,8 +146,6 @@ const TRANSFORM_MODE_ROWS: Readonly<Record<string, TransformMode>> = { 'edit.tra
 const VIEW_KEY_ROWS = PHOTO_MENUS.filter((row) => row.shortcut && VIEW_SETTING_ROWS.has(row.command))
 /** Select › Find Layers' key (the engine's row). */
 const FIND_LAYERS_KEY = PHOTO_MENUS.find((row) => row.command === 'select.findLayers')?.shortcut ?? 'Cmd+Alt+Shift+F'
-const RotateCcw = TesseraIcons.RotateCcwIcon
-const SquareDashed = TesseraIcons.SquareDashedIcon
 
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
   // Declared tool labels are upstream's English labels: a string Photo's catalogs lack is looked up in upstream's translations.
@@ -194,7 +197,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const tracked = !document.querySelector('.kui-dialog') && !id.startsWith('history.') && !(typeof params?.coalesce === 'string' && params.coalesce.startsWith('photo-dialog'))
     const job = tracked ? busy.begin(titleOf.current(id), id !== 'edit.undo' && id !== 'edit.redo') : null
     const before = photoRun.current.doc?.info.revision ?? 0
-    const command = photoSession.run(...args)
+    // Moved pixels land at once (one step): every read would drop them, after the canvas was drawn.
+    const command = id === 'select.float' ? photoSession.run(id, params, NO_REPAINT).then((answer) => (answer === null ? null : photoSession.run('select.drop', {}, args[2]).then(() => answer))) : photoSession.run(...args)
     pendingCommands.current.add(command)
     const finished = () => { pendingCommands.current.delete(command) }
     void command.then(finished, finished)
@@ -276,6 +280,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   }, [doc, typeFonts])
   // The Crop tool's frame: the whole canvas when the tool is chosen.
   const [crop, setCrop] = useState<CropFrame | null>(null)
+  // The Crop bar's Straighten: the next drag draws the line to level.
+  const [straightening, setStraightening] = useState(false)
+  const straighteningNow = useRef(false)
+  straighteningNow.current = straightening && tool === 'Crop'
   const cropNow = useRef<CropFrame | null>(null)
   cropNow.current = crop
   // The frame's own steps while it is open: Cmd+Z takes back its last
@@ -557,6 +565,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const extras = useRef<CanvasExtras>(NO_EXTRAS)
   const paths = useMemo(createPathStore, [])
   const pathTool = PATH_TOOLS.has(tool)
+  // What the measuring tools show and drag: the ruler, the count marks, the slices.
+  const measures = useMemo(() => createLive<MeasureView>(NO_MEASURES), [])
+  const symmetry = SYMMETRY_TOOLS.has(tool) ? (state?.symmetry ?? null) : null
   // View's extras as the canvas draws them, set as the editor renders; a change of them gives the
   // canvas a new decoration, which it draws at once (even before any pointer has been over it).
   const activeBounds = state?.activeBounds ?? null
@@ -566,11 +577,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     guides,
     resolution: state?.resolution ?? 72,
     paths: pathTool ? paths : null,
+    measures: MEASURE_TOOLS.has(tool) ? measures : null,
+    symmetry,
     tool,
     layerEdges: activeBounds ? { x0: activeBounds.x0, y0: activeBounds.y0, x1: activeBounds.x1, y1: activeBounds.y1 } : null,
   }
   const [guideDraftShown, setGuideDraftShown] = useState<GuideDraft | null>(null)
-  const extrasVersion = JSON.stringify([viewSettings, guides, state?.resolution, pathTool, tool, activeBounds, guideDraftShown])
+  const extrasVersion = JSON.stringify([viewSettings, guides, state?.resolution, pathTool, tool, symmetry, activeBounds, guideDraftShown])
   const overlays = usePhotoOverlays(doc, change, state?.hasSelection ?? false, zoom, marks, extras, extrasVersion)
   /** A guide being dragged (out of a ruler, or moved), drawn at once (the ruler's drag may come before the canvas has seen the pointer, so the canvas is also given a new decoration). */
   const setGuideDraft = useCallback(
@@ -602,6 +615,51 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }
   }, [doc, change.revision, pathTool, state?.activeLayer, activeKind, paths])
   useEffect(() => paths.subscribe(redraw), [paths, redraw])
+  useEffect(() => measures.subscribe(redraw), [measures, redraw])
+  // Read again after every change, and when a measuring tool is chosen.
+  useEffect(() => {
+    if (!doc || !MEASURE_TOOLS.has(tool)) {
+      const { ruler, counts, slices, autoHidden } = measures.get()
+      if (ruler || counts.length || slices.length) measures.set({ ...NO_MEASURES, autoHidden })
+      return undefined
+    }
+    let current = true
+    const read = tool === 'Ruler' ? 'image.analysis.rulerTool' : tool === 'Count' ? 'image.analysis.countTool' : 'slice.list'
+    void doc.execute(read, {}).then(
+      (text) => {
+        if (!current) return
+        const answer: unknown = JSON.parse(text)
+        const slices = read === 'slice.list' ? slicesOf(answer) : []
+        const { chosen, autoHidden } = measures.get()
+        measures.set({
+          autoHidden,
+          ruler: tool === 'Ruler' ? rulerOf(answer) : null,
+          counts: tool === 'Count' ? countsOf(answer) : [],
+          slices,
+          chosen: slices.some((slice) => slice.number === chosen) ? chosen : null,
+        })
+      },
+      () => undefined,
+    )
+    return () => {
+      current = false
+    }
+  }, [doc, change.revision, tool, measures])
+  // Whether there is a work path (or the active shape's, which `path.*` takes in its place): the Pen's
+  // Selection, Mask and Shape, and the brushes' symmetry on it.
+  const [hasWorkPath, setHasWorkPath] = useState(false)
+  const asksWorkPath = tool === 'Pen' || SYMMETRY_TOOLS.has(tool)
+  useEffect(() => {
+    if (!doc || !asksWorkPath) return undefined
+    let current = true
+    void doc.execute('path.info', { name: 'work' }).then(
+      (text) => current && setHasWorkPath(Boolean((JSON.parse(text) as { path?: PathData }).path?.subpaths.length)),
+      () => current && setHasWorkPath(false),
+    )
+    return () => {
+      current = false
+    }
+  }, [doc, change.revision, asksWorkPath])
   // The keys held now, the pointer over the canvas (the brush outline follows it), and the cursor a tool asks for.
   const held = useMemo(createHeldKeys, [])
   const keys = useLive(held)
@@ -788,7 +846,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const bounds = now?.activeBounds
     const markLayer = markNow.current.tool === 'Move' && !markNow.current.moving && bounds && active && !active.background
     const next: CanvasMarks = {
-      crop: markNow.current.tool === 'Crop' && frame ? { frame, thirds: markNow.current.thirds } : null,
+      crop: markNow.current.tool === 'Crop' && frame ? { frame, guide: markNow.current.guide } : null,
       transform: box
         ? { quad: box.quad, handles: true, reference: box.reference }
         : markLayer
@@ -801,8 +859,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     marks.current = next
     redraw()
   }, [redraw])
-  const markNow = useRef({ tool, moving, thirds: options.cropOverlay, handles: options.showTransform })
-  markNow.current = { tool, moving, thirds: options.cropOverlay, handles: options.showTransform }
+  const markNow = useRef({ tool, moving, guide: options.cropOverlay ? options.cropGuide : null, handles: options.showTransform })
+  markNow.current = { tool, moving, guide: options.cropOverlay ? options.cropGuide : null, handles: options.showTransform }
   syncMarksNow.current = syncMarks
   useLayoutEffect(syncMarks)
   /** A crop frame from a drag: drawn at once, and kept (for the options bar) when `settled`. */
@@ -836,14 +894,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // document as View › Snap To asks, and with Smart Guides on, the Move tool's drag to the other
   // layers' and the document's edges and centres, with magenta lines. Ctrl held suspends it.
   const snapper = useMemo<Snapper>(() => {
-    const source = (moving: number | null | undefined, smart: boolean) => {
+    const source = (moving: ReadonlySet<number> | null | undefined, smart: boolean) => {
       const settings = viewSettingsNow.current
       const now = stateNow.current
       if (!now || held.get().ctrl) return null
       const to = settings.snap ? settings.snapTo : { guides: false, grid: false, layers: false, documentBounds: false }
       const smartOn = smart && extraShown(settings, 'smartGuides')
       const layers = to.layers || smartOn
-      const boxes: Box[] = layers ? now.layers.filter((layer) => layer.visible && layer.id !== moving && layer.kind !== 'Group' && layer.bounds && layer.bounds[2] > 0 && layer.bounds[3] > 0).map((layer) => ({ x0: layer.bounds![0], y0: layer.bounds![1], x1: layer.bounds![0] + layer.bounds![2], y1: layer.bounds![1] + layer.bounds![3] })) : []
+      const boxes: Box[] = layers ? now.layers.filter((layer) => layer.visible && !(layer.id != null && moving?.has(layer.id)) && layer.kind !== 'Group' && layer.bounds && layer.bounds[2] > 0 && layer.bounds[3] > 0).map((layer) => ({ x0: layer.bounds![0], y0: layer.bounds![1], x1: layer.bounds![0] + layer.bounds![2], y1: layer.bounds![1] + layer.bounds![3] })) : []
       if (!settings.snap && !smartOn) return null
       return snapSource({
         guides: extraShown(settings, 'guides') ? guidesNow.current : NO_GUIDES,
@@ -920,6 +978,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           if (!active) return null
           return { id: active.id, kind: active.kind, bounds: now?.activeBounds ?? null, locked: active.background || active.locks.position || active.locks.all, background: active.background, opacity: active.opacity ?? 1 }
         },
+        get layers() {
+          return moveLayers(stateNow.current?.layers ?? [])
+        },
+        selectLayers: async (layers, add) => {
+          for (const [index, layer] of layers.entries()) await runTool('layer.select', { layer, mode: add || index > 0 ? 'add' : 'replace' }, NO_REPAINT)
+        },
         get hasLayerEffects() {
           return stateNow.current?.layers.some((layer) => layer.visible && layer.effects?.enabled && layer.effects.items.some((effect) => effect.enabled)) ?? false
         },
@@ -941,6 +1005,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           },
           update: updateCrop,
           commit: () => applyCropNow.current(),
+          get straightening() {
+            return straighteningNow.current
+          },
+          straightened: () => setStraightening(false),
         },
         transform: {
           get box() {
@@ -965,10 +1033,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         },
         say,
         redraw,
-        layerImage: (layer) => {
-          const open = docNow.current
-          return open ? open.invoke<Uint8Array>('layerThumbnail', layer, 1024).then(toBitmap, () => null) : Promise.resolve(null)
-        },
         typePress: (pointer, orientation, context) => typePressNow.current(pointer, orientation, context),
         typeHover: (pointer, context) => typeHoverNow.current(pointer, context),
         editTextAt: (pointer) => void editTextAtNow.current(pointer),
@@ -989,6 +1053,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 return open.invoke<string>('strokeBegin', name, JSON.stringify(aimed))
               },
               push: (stroke, points) => open.invoke<Int32Array>('strokePush', stroke, points),
+              pushTimed: (stroke, points) => open.invoke<Int32Array>('strokePushTimed', stroke, points),
               cancel: (stroke) => open.invoke<Int32Array>('strokeCancel', stroke),
               repaint: (area) => (docNow.current === open ? viewport.patch(area) : Promise.resolve(false)),
             },
@@ -997,24 +1062,28 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             failed,
           )
         },
-        omitLayer: (layer, viewport, area) => {
+        // The engine shows a move while it is dragged (`bindings/wasm` `drag.rs`).
+        liveMove: (request, viewport, drawn) => {
           const open = docNow.current
-          if (!open) return
-          void open
-            .invoke('omitLayer', layer ?? -1)
-            .then(() => {
-              if (docNow.current !== open) return
-              return area ? viewport.patch(area) : viewport.render()
-            })
-            .catch(() => undefined)
+          if (!open || toolGeneration !== toolGenerationNow.current) return null
+          return liveMove(
+            {
+              show: (asked, dx, dy) => (docNow.current === open ? open.invoke<Int32Array>('dragShow', asked, dx, dy) : Promise.reject(new Error('the document changed'))),
+              end: () => open.invoke<Int32Array>('dragEnd'),
+              repaint: (area) => (docNow.current === open ? viewport.patch(area) : Promise.resolve(false)),
+            },
+            request,
+            drawn,
+          )
         },
         paths,
+        measures,
         layerKind: (layer) => stateNow.current?.layers.find((item) => item.id === layer)?.kind ?? null,
         snap: snapper,
     }),
     // The getters read refs; what is passed by value is in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cloneSource, query, runTool, toolGeneration, updateCrop, revisionNow, say, redraw, t, overlays.outline, overlays.hold, aim, paths, snapper],
+    [cloneSource, query, runTool, toolGeneration, updateCrop, revisionNow, say, redraw, t, overlays.outline, overlays.hold, aim, paths, measures, snapper],
   )
   const transformOpen = transform.box != null
   // While Free Transform's box is open the canvas is the box's: asked on every press, so a box a
@@ -1037,6 +1106,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         const opts = optionsNow.current
         if (!stateNow.current?.hasSelection && opts.autoSelect !== p.meta) {
           const hit = await env.query<{layer: number | null}>('layer.pickAt', {x:p.x, y:p.y, target:opts.autoSelectTarget, select:false})
+          // Nothing there, or something that may not move: the press draws a frame, which needs no lease.
+          if (pressTakes(env.layers, hit?.layer ?? null) === 'frame') return null
           if (hit?.layer != null) return ['layer.translate', {layer:hit.layer}]
         }
         return ['layer.translate', {}]
@@ -1075,6 +1146,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       return leasedGesture(leaseKit, move, host, kitSession.doc, () => stateNow.current, async p => {
         const hit = !stateNow.current?.hasSelection && moveOptionsNow.current.autoSelect !== p.meta
           ? await env.query<{layer: number | null}>('layer.pickAt', {x:p.x, y:p.y, target:moveOptionsNow.current.autoSelectTarget, select:false}) : null
+        if (hit && pressTakes(env.layers, hit.layer) === 'frame') return null
         return ['layer.translate', hit?.layer != null ? {layer:hit.layer} : {}]
       })
     },
@@ -1180,6 +1252,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     else if (command === 'kit:view.zoomOut') handle.zoomTo(zoomStep(now, -1))
     else if (command === 'kit:view.fitOnScreen') handle.fit()
     else if (command === 'kit:view.fitLayersOnScreen') handle.show(state?.activeBounds ?? { x0: 0, y0: 0, x1: state?.width ?? 1, y1: state?.height ?? 1 })
+    else if (command === 'kit:view.fillScreen') {
+      // The shorter side fills the canvas: the picture is centred, then zoomed about its centre.
+      handle.fit()
+      const shownView = handle.view()
+      const size = { width: Math.max(1, state?.width ?? 1), height: Math.max(1, state?.height ?? 1) }
+      if (shownView) handle.zoomTo(Math.max(shownView.width / size.width, shownView.height / size.height))
+    }
     else if (command === 'kit:view.actualPixels') handle.zoomTo(1)
     else if (command === 'kit:view.twoHundredPercent') handle.zoomTo(2)
     else if (command === 'kit:view.printSize') handle.zoomTo(72 / Math.max(1, state?.resolution ?? 72))
@@ -1767,6 +1846,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     else if (PATH_EDIT_TOOLS.has(tool) && paths.get().selected?.anchors.length && key === 'escape' && !command) {
       paths.set({ ...paths.get(), selected: null })
     }
+    // Delete with a slice chosen takes the slice, never the layer.
+    else if (tool === 'SliceSelect' && measures.get().chosen != null && (key === 'backspace' || key === 'delete') && !command && !(event.target instanceof Element && event.target.closest(OWN_KEYS))) void deleteChosenSlice(env)
+    // Escape gives Straighten up.
+    else if (straighteningNow.current && key === 'escape' && !command) setStraightening(false)
     else if (nudge(event, command)) return true
     // Delete or Backspace with no selection deletes the selected layers; with one the
     // engine's Clear takes the key, as before.
@@ -1840,8 +1923,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                 foreground={fg}
                 background={bg}
                 setForeground={(value) => colors.set({ foreground: value })}
+                setBackground={(value) => colors.set({ background: value })}
                 layer={activeLayer ? { id: activeLayer.id, kind: activeLayer.kind } : null}
-                crop={{ proposed: crop != null && !crop.initial, commit: () => void applyCrop(), cancel: cancelCrop }}
+                crop={{ proposed: crop != null && !crop.initial, commit: () => void applyCrop(), cancel: cancelCrop, straightening, straighten: () => { setStraightening((on) => !on); workspace.current?.focus({ preventScroll: true }) } }}
+                brushSettings={{ open: floating.includes('brushSettings'), toggle: () => toggleFloating('brushSettings') }}
+                symmetry={state?.symmetry?.mode ?? null}
+                workPath={hasWorkPath}
+                measures={measures}
                 transform={transform.fields ? { fields: transform.fields, set: transform.setFields, commit: () => void transform.commit(), cancel: () => void transform.cancel(), release: () => workspace.current?.focus({ preventScroll: true }) } : null}
                 text={{
                   editing: textDraft != null || typeEditing,
@@ -1851,7 +1939,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                   cancel: () => (typeSession.active ? void typeSession.cancel() : textActions.current?.cancel()),
                 }}
                 cloneSourceSet={cloneSource != null}
-                view={{ fit: () => canvas.current?.fit(), actual: () => canvas.current?.zoomTo(1) }}
+                view={{ fit: () => canvas.current?.fit(), fill: () => viewCommand('kit:view.fillScreen'), actual: () => canvas.current?.zoomTo(1) }}
                 brushPicker={setBrushPicker}
               />
             ) : undefined
@@ -1874,8 +1962,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
                   <ColorWell className="photo-color photo-color-background" value={bg} label={phrase('Set background color')} title={t('color.title.background')} onChange={(value) => colors.set({ background: value })} onLive={(value) => colors.set({ background: value })} testId="photo-background" />
                   <ColorWell className="photo-color photo-color-foreground" value={fg} label={phrase('Set foreground color')} title={t('color.title.foreground')} onChange={(value) => colors.set({ foreground: value })} onLive={(value) => colors.set({ foreground: value })} testId="photo-foreground" />
                   <span className="photo-color-actions">
-                    <IconButton icon={ArrowLeftRight} label={t('swapColors')} onClick={colors.swap} data-testid="photo-colors-swap" />
-                    <IconButton icon={RotateCcw} label={t('defaultColors')} onClick={colors.reset} data-testid="photo-colors-reset" />
+                    <IconButton icon={SwapColorsIcon} label={t('swapColors')} onClick={colors.swap} data-testid="photo-colors-swap" />
+                    <IconButton icon={DefaultColorsIcon} label={t('defaultColors')} onClick={colors.reset} data-testid="photo-colors-reset" />
                   </span>
                 </div>
               </KitElement>
@@ -1883,7 +1971,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               <KitElement id="control:quickMask">
                 <span className="photo-rail-modes">
                   <IconButton
-                    icon={SquareDashed}
+                    icon={QuickMaskIcon}
                     label={phrase(quickMask ? 'Edit in Standard Mode  (Q)' : 'Edit in Quick Mask Mode  (Q)')}
                     pressed={quickMask}
                     disabled={!editor.enabled('select.editInQuickMaskMode')}

@@ -708,6 +708,18 @@ const STAGE7_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['convertPoint.hint', 'Drag an anchor: smooth direction lines · Click an anchor: corner · Drag a direction point: move it alone', '拖动锚点：拉出平滑方向线 · 单击锚点：变成角点 · 拖动方向点：只移动这一条'],
 ]
 
+/** The hands-on round (2026-12-24): options-bar fields and the measuring tools' hints. */
+const HANDS_ON_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
+  ['options.fillColor', 'Fill color', '填充颜色'],
+  ['options.strokeColor', 'Stroke color', '描边颜色'],
+  ['options.cropGuide', 'Crop overlay', '裁剪叠加线'],
+  ['path.makeShape', 'Make a shape layer from the work path', '用工作路径建立形状图层'],
+  ['count.group', 'Count group', '计数组'],
+  ['count.groupColor', 'Count group color', '计数组颜色'],
+  ['count.hint', 'Click: add a mark · Drag: move it · Alt-click: remove it', '单击：添加计数点 · 拖动：移动 · 按 Alt 单击：删除'],
+  ['slice.hint', 'Click a slice to choose it · Drag to move it, its handles to size it · Delete removes it', '单击选中切片 · 拖动移动，拖手柄改大小 · 按 Delete 删除'],
+]
+
 const enUS: Catalog = {
   "noLayers": "No layers",
   "colors": "Foreground and background colors",
@@ -797,6 +809,7 @@ const enUS: Catalog = {
   ...words(STAGE5_STRINGS, '', 1),
   ...words(STAGE6_STRINGS, '', 1),
   ...words(STAGE7_STRINGS, '', 1),
+  ...words(HANDS_ON_STRINGS, '', 1),
   ...words(STAGE9_STRINGS, '', 1),
   ...words(PARAM_WORDS, 'param', 1),
   ...words(OPTION_WORDS, 'option', 1),
@@ -926,6 +939,7 @@ const zhCN: Catalog = {
   ...words(STAGE5_STRINGS, '', 2),
   ...words(STAGE6_STRINGS, '', 2),
   ...words(STAGE7_STRINGS, '', 2),
+  ...words(HANDS_ON_STRINGS, '', 2),
   ...words(STAGE9_STRINGS, '', 2),
   ...words(PARAM_WORDS, 'param', 2),
   ...words(OPTION_WORDS, 'option', 2),
@@ -938,6 +952,15 @@ export const CATALOGS: Record<string, Catalog> = { 'en-US': enUS, 'zh-CN': zhCN 
 export const PHRASES: Record<string, Record<string, string>> = {
   'zh-CN': {
     'Status Bar': '状态栏',
+    // Slice Options and Divide Slice.
+    'Slice Type': '切片类型',
+    'URL': 'URL',
+    'Message Text': '信息文本',
+    'Alt Text': '替代文本',
+    'Cell Text': '单元格文本',
+    'Slices Down': '纵向份数',
+    'Slices Across': '横向份数',
+    'No Image': '无图像',
     'Comments': '批注',
     'Masks': '蒙版',
     'Gradient Fill': '渐变填充',
@@ -946,6 +969,11 @@ export const PHRASES: Record<string, Record<string, string>> = {
     'Click, then move along an edge · click to fasten a point · {alt}-click for a straight segment · double-click to close': '单击后沿边缘移动 · 单击以固定一个点 · 按 {alt} 单击绘制直线段 · 双击闭合',
     'Drag a crop box · drag inside to move · edges resize ({ratio} ratio, {centre} centre) · Space moves while drawing · {commit} commits · Esc cancels':
       '拖出裁剪框 · 在框内拖动以移动 · 拖动边缘调整大小（{ratio} 保持比例，{centre} 从中心） · 绘制时按 Space 移动 · {commit} 确认 · Esc 取消',
+    'Mask': '蒙版',
+    'Selection': '选区',
+    'Align top edges': '顶对齐',
+    'Align vertical centers': '垂直居中对齐',
+    'Align bottom edges': '底对齐',
     'Pencil Tool': '铅笔工具',
     'Vertical Type Tool': '直排文字工具',
     'Auto Erase': '自动抹除',

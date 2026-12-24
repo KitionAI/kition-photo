@@ -1,0 +1,22 @@
+format: 1
+id: photo.editor.canvas-handles/held-preview
+feature: photo.editor.canvas-handles
+intent: >-
+  What a held gesture drew comes back in the next frame when the canvas clears its overlay (the pixels of an
+  earlier edit arriving mid-drag), the latest drawing and once a frame; what the gesture cleared itself stays
+  clear, and nothing returns after the release.
+layer: gate
+source:
+  kind: probe
+  from: web/src/tools/canvas/heldPreview.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/tools/canvas/heldPreview.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

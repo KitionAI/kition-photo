@@ -85,7 +85,11 @@ export type PhotoInfo = {
   history: readonly string[]
   historyIndex: number
   historyRedo: readonly string[]
+  /** The painting symmetry: an axis mode with its centre and turn, or `path`; null when off. */
+  symmetry: PhotoSymmetry | null
 }
+
+export type PhotoSymmetry = { mode: string; center?: [number, number]; rotation?: number }
 
 type InspectedLayer = {
   id?: number
@@ -208,6 +212,7 @@ export function describe(info: KitEngineInfo): PhotoInfo {
     history?: string[]
     historyIndex?: number
     historyRedo?: string[]
+    symmetry?: PhotoSymmetry | null
   }
   const layers: PhotoLayer[] = []
   flatten(inspected.layers, 0, false, layers)
@@ -229,6 +234,7 @@ export function describe(info: KitEngineInfo): PhotoInfo {
     history: inspected.history ?? [],
     historyIndex: inspected.historyIndex ?? Math.max(0, (inspected.history?.length ?? 1) - 1),
     historyRedo: inspected.historyRedo ?? [],
+    symmetry: inspected.symmetry ?? null,
   }
 }
 

@@ -66,6 +66,36 @@ fn any_other_command_drops_it_and_undo_puts_it_back() {
 }
 
 #[test]
+fn a_dropped_piece_lifts_again_whole_and_uncovers_what_it_covered() {
+    let (mut s, id) = session();
+    // Blue pixels where the piece is dropped first.
+    s.edit("paint", |doc, _| {
+        doc.layer_mut(id).unwrap().surface_mut().unwrap().fill_rect(Rect::new(40, 10, 60, 30), &[0.0, 0.0, 1.0, 1.0]);
+        Ok(())
+    })
+    .unwrap();
+    let rgba = |s: &Session, x, y| s.active().unwrap().doc.layer(id).unwrap().surface().unwrap().rgba(x, y);
+    let steps = s.active().unwrap().history.past_len();
+    s.execute("select.float", json!({"dx": 30, "dy": 0})).unwrap();
+    s.execute("select.drop", json!({})).unwrap();
+    assert_eq!(rgba(&s, 50, 20), [1.0, 0.0, 0.0, 1.0], "dropped over the blue");
+    // The second move answers and commits its own way only, one step each.
+    assert_eq!(s.execute("select.float", json!({"dx": 0, "dy": 25})).unwrap()["offset"], json!([0, 25]));
+    assert_eq!(s.execute("select.drop", json!({})).unwrap()["offset"], json!([0, 25]));
+    assert_eq!(rgba(&s, 50, 20), [0.0, 0.0, 1.0, 1.0], "the blue is back");
+    assert_eq!(rgba(&s, 50, 45), [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(rgba(&s, 20, 20)[3], 0.0, "one hole, where the pixels were cut");
+    assert_eq!(s.active().unwrap().history.past_len(), steps + 2);
+    assert_eq!(s.active().unwrap().doc.selection.as_ref().unwrap().content_bounds(), Rect::new(40, 35, 60, 55));
+    // Undo takes back the last move only; the next one then cuts what is selected.
+    s.undo();
+    assert_eq!(rgba(&s, 50, 20), [1.0, 0.0, 0.0, 1.0]);
+    s.execute("select.float", json!({"dx": 0, "dy": 25})).unwrap();
+    s.execute("select.drop", json!({})).unwrap();
+    assert_eq!(rgba(&s, 50, 20)[3], 0.0);
+}
+
+#[test]
 fn needs_a_selection_and_an_unlocked_pixel_layer() {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 20, "height": 20})).unwrap();

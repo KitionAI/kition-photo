@@ -8,7 +8,7 @@ import { centredBox, insideOutline } from './geometry'
 const OUTLINE_MOVE_AFTER_PX = 2
 
 /** Draws selection segments `[ax, ay, bx, by, …]` moved by (`dx`, `dy`) as marching ants. */
-function drawMovedAnts(segments: ArrayLike<number>, dx: number, dy: number, context: CanvasRenderingContext2D, toScreen: (x: number, y: number) => { x: number; y: number }) {
+export function drawMovedAnts(segments: ArrayLike<number>, dx: number, dy: number, context: CanvasRenderingContext2D, toScreen: (x: number, y: number) => { x: number; y: number }) {
   context.beginPath()
   for (let index = 0; index + 3 < segments.length; index += 4) {
     const a = toScreen(segments[index] + dx, segments[index + 1] + dy)

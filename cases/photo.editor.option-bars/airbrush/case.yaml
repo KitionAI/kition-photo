@@ -1,0 +1,22 @@
+format: 1
+id: photo.editor.option-bars/airbrush
+feature: photo.editor.option-bars
+intent: >-
+  A live stroke whose points carry their time: an airbrush held still darkens with every point, the release
+  leaves the preview's pixels, which are the command's own with the same times, and a malformed or endless
+  time is refused.
+layer: gate
+source:
+  kind: probe
+  from: bindings/wasm/tests/live_stroke.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, --offline, -p, kition-photo-kit, --test, live_stroke, an_airbrush_held_still_goes_on_painting]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 900
+since: "2026-12-24"

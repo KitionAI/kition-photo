@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dialogFor, isEllipsis, previews, withoutEllipsis, PURPOSE_BUILT } from './routes.ts'
-import { fieldFor, initialValues, paramFields, paramsOf, rangeFromDescription, rangeFromParams, softMaxFor, humanize, SHARED_KEYS } from './params.ts'
+import { fieldFor, givenTarget, initialValues, paramFields, paramsOf, rangeFromDescription, rangeFromParams, softMaxFor, humanize, SHARED_KEYS } from './params.ts'
 import { createPreview, END_GRACE_MS, paramsKey } from './preview.ts'
 import { curvesParams, fromEngineCurve, gammaAt, gammaForMidtone, gammaFraction, LEVELS_IDENTITY, levelsFrom, levelsParams, midtoneInput, setLevel, toEngineCurve } from './levels.ts'
 import { anchorArrow, fromPixels, keptProportion, memorySize, side, toPixels } from './sizes.ts'
@@ -280,4 +280,11 @@ test('sizes convert between units at the resolution, keep proportions, and stay 
   assert.equal(anchorArrow('center', 'center'), '●')
   assert.equal(anchorArrow('center', 'topLeft'), '↖')
   assert.equal(anchorArrow('topLeft', 'bottomRight'), '')
+})
+
+test("a slice's dialogs act on the slice they opened for and ask nothing about which one", () => {
+  const divide = { id: 'slice.divide', params: '', schema: { slice: { type: 'integer' }, number: { type: 'integer' }, horizontal: { type: 'integer' }, vertical: { type: 'integer' } } }
+  assert.deepEqual(paramFields(divide).map((field) => [field.key, field.initial]), [['horizontal', 2], ['vertical', 2]])
+  assert.deepEqual(givenTarget('slice.divide', { number: 3, name: 'x' }), { number: 3 })
+  assert.deepEqual(givenTarget('filter.blur.gaussianBlur', { number: 3 }), {})
 })

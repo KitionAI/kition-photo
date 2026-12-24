@@ -292,6 +292,18 @@ pub fn moved(doc: &Document, ids: &[LayerId], dx: i32, dy: i32) -> Result<Docume
     Ok(out)
 }
 
+/// `doc` with a copy of each of the layers `ids` right above it, and the copies' ids: what a drag
+/// that duplicates (`layer.duplicate`, then `layer.translate`) moves in its preview.
+pub fn with_copies(doc: &Document, ids: &[LayerId]) -> Result<(Document, Vec<LayerId>)> {
+    let mut out = doc.clone();
+    let mut copies = Vec::with_capacity(ids.len());
+    for &id in ids {
+        let copy = crate::commands::layer_copy(&out, id)?;
+        copies.push(out.insert_above(Some(id), copy));
+    }
+    Ok((out, copies))
+}
+
 /// `kition_photo_algo::resample::translate_surface` with the content scan cached per tile (a Move
 /// drag shifts the same layers every frame; scanning them each time cost more than the copy).
 pub(crate) fn shift_surface(s: &kition_photo_raster::Surface, dx: i32, dy: i32) -> kition_photo_raster::Surface {

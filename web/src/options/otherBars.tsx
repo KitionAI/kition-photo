@@ -1,12 +1,19 @@
 import { TesseraIcons } from '@kition/sdk/editor'
-import { Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Segmented, useEngineQuery, useKitEditor, useUi } from '@kition/sdk/editor'
+import { Checkbox, Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Segmented, useEngineQuery, useKitEditor, useUi } from '@kition/sdk/editor'
 import { MenuGroup, SwatchButton } from '@kition/tessera/ui'
-import { CROP_RATIOS, cropRatioKey, cropRatioSize } from '../tools/options'
+import { CROP_RATIOS, cropRatioKey, cropRatioSize, shapeStyle } from '../tools/options'
+import { hexOf, toEngine } from '../engineColor'
+import { NO_MEASURES, countsOf, type MeasureView } from '../measure/marks'
+import { createLive, useLive } from '../panels/live'
+import { PatternChoice } from './brushBars'
+import { StraightenIcon } from '../tools/icons'
 import { useFontChoices } from './typeLayer'
+import { useDialogs } from '../dialogs/DialogHost'
 import { useTypeStyle } from '../panels/useTypeStyle'
 import { antiAliasChoices } from '../panels/TypeSections'
 import { ColorSwatch } from '../panels/PropsParts'
 import { ColorWell } from '../color/ColorWell'
+import { AngleGradientIcon, DiamondGradientIcon, LinearGradientIcon, RadialGradientIcon, ReflectedGradientIcon } from '../tools/icons'
 import { useState, type CSSProperties } from 'react'
 import { useGradientEditor } from '../gradient/GradientEditorHost'
 import { bakeMidpoints, cssGradient, fromEngine, type EngineGradient } from '../gradient/gradient'
@@ -14,20 +21,24 @@ import { Act, BlendMode, Check, Choice, FillSampling, Hint, Icon, Icons, Num, Op
 
 
 const AlignCenter = TesseraIcons.TextAlignCenterIcon
+const AlignCenterHorizontal = TesseraIcons.AlignCenterHorizontalIcon
 const AlignCenterVertical = TesseraIcons.AlignCenterVerticalIcon
+const AlignEndHorizontal = TesseraIcons.AlignEndHorizontalIcon
+const AlignStartHorizontal = TesseraIcons.AlignStartHorizontalIcon
 const AlignEndVertical = TesseraIcons.AlignEndVerticalIcon
 const AlignLeft = TesseraIcons.TextAlignStartIcon
 const AlignRight = TesseraIcons.TextAlignEndIcon
 const AlignStartVertical = TesseraIcons.AlignStartVerticalIcon
 const ArrowLeftRight = TesseraIcons.ArrowLeftRightIcon
 const Ban = TesseraIcons.BanIcon
-const Blend = TesseraIcons.BlendIcon
 const CheckIcon = TesseraIcons.CheckIcon
-const Circle = TesseraIcons.CircleIcon
 const Diamond = TesseraIcons.DiamondIcon
 const Ellipsis = TesseraIcons.EllipsisIcon
+const Eye = TesseraIcons.EyeIcon
+const EyeOff = TesseraIcons.EyeOffIcon
+const FolderPlus = TesseraIcons.FolderPlusIcon
 const Grid3x3 = TesseraIcons.Grid3x3Icon
-const RotateCw = TesseraIcons.RotateCwIcon
+const Trash = TesseraIcons.TrashIcon
 const TextCursor = TesseraIcons.TextCursorIcon
 
 
@@ -90,11 +101,11 @@ export function GradientBar() {
         k="gradientStyle"
         label={t('options.gradientStyle')}
         choices={[
-          { value: 'linear', icon: Blend, label: phrase('Linear Gradient') },
-          { value: 'radial', icon: Circle, label: phrase('Radial Gradient') },
-          { value: 'angle', icon: RotateCw, label: phrase('Angle Gradient') },
-          { value: 'reflected', icon: ArrowLeftRight, label: phrase('Reflected Gradient') },
-          { value: 'diamond', icon: Diamond, label: phrase('Diamond Gradient') },
+          { value: 'linear', icon: LinearGradientIcon, label: phrase('Linear Gradient') },
+          { value: 'radial', icon: RadialGradientIcon, label: phrase('Radial Gradient') },
+          { value: 'angle', icon: AngleGradientIcon, label: phrase('Angle Gradient') },
+          { value: 'reflected', icon: ReflectedGradientIcon, label: phrase('Reflected Gradient') },
+          { value: 'diamond', icon: DiamondGradientIcon, label: phrase('Diamond Gradient') },
         ]}
       />
       <Sep />
@@ -108,6 +119,7 @@ export function GradientBar() {
 
 export function BucketBar() {
   const { phrase } = useKitEditor()
+  const { o } = useBar()
   return (
     <>
       <Choice
@@ -118,6 +130,7 @@ export function BucketBar() {
           ['pattern', phrase('Pattern')],
         ]}
       />
+      {o.fillSource === 'pattern' ? <PatternChoice /> : null}
       <Num k="fillOpacity" label={phrase('Opacity')} unit="%" />
       <FillSampling allLayers={phrase('All Layers')} />
     </>
@@ -125,7 +138,7 @@ export function BucketBar() {
 }
 
 export function CropBar() {
-  const { phrase, session } = useKitEditor()
+  const { phrase, session, t } = useKitEditor()
   const { o, set, crop } = useBar()
   const doc = session.doc
   // The preset's numbers, or the typed ones (upstream shows them in the ratio fields).
@@ -144,7 +157,20 @@ export function CropBar() {
       </Opt>
       <Sep />
       <Act field="clear" label={phrase('Clear')} onClick={() => set({ cropRatio: '' })} />
-      <Toggle k="cropOverlay" icon={Grid3x3} label={phrase('Overlay: Rule of Thirds')} />
+      <Icon field="straighten" icon={StraightenIcon} label={phrase('Straighten the image by drawing a line on it')} pressed={crop.straightening} onClick={crop.straighten} />
+      <Toggle k="cropOverlay" icon={Grid3x3} label={phrase('Set the overlay options for the Crop tool')} />
+      <Choice
+        k="cropGuide"
+        label={t('options.cropGuide')}
+        quiet
+        disabled={!o.cropOverlay}
+        choices={[
+          ['thirds', phrase('Rule of Thirds')],
+          ['grid', phrase('Grid')],
+          ['diagonal', phrase('Diagonal')],
+          ['goldenRatio', phrase('Golden Ratio')],
+        ]}
+      />
       <Check k="deleteCropped" label={phrase('Delete Cropped Pixels')} />
       <span className="photo-options-end">
         <Icon field="cancel" icon={Ban} label={phrase('Cancel current crop operation  (Esc)')} disabled={!crop.proposed} onClick={crop.cancel} />
@@ -160,6 +186,9 @@ const ALIGN_EDGES = [
   ['layer.align.leftEdges', AlignStartVertical, 'Align left edges'],
   ['layer.align.horizontalCenters', AlignCenterVertical, 'Align horizontal centers'],
   ['layer.align.rightEdges', AlignEndVertical, 'Align right edges'],
+  ['layer.align.topEdges', AlignStartHorizontal, 'Align top edges'],
+  ['layer.align.verticalCenters', AlignCenterHorizontal, 'Align vertical centers'],
+  ['layer.align.bottomEdges', AlignEndHorizontal, 'Align bottom edges'],
 ] as const
 
 export function MoveBar() {
@@ -297,9 +326,13 @@ export function TypeBar() {
   )
 }
 
+/**
+ * The shape tools. New shapes fill with the foreground colour and stroke with the background
+ * colour, as upstream; the chips beside Fill and Stroke set those two.
+ */
 export function ShapeBar() {
   const { phrase, t } = useKitEditor()
-  const { tool, o, foreground } = useBar()
+  const { tool, o, foreground, background, setForeground, setBackground } = useBar()
   const presets = useEngineQuery<{ groups: { name: string; shapes: { name: string }[] }[] }>('shape.presets.list')
   const shapes = presets?.groups.flatMap((group) => group.shapes.map((shape) => shape.name)) ?? []
   return (
@@ -309,8 +342,13 @@ export function ShapeBar() {
       </Opt>
       <Sep />
       <Check k="shapeFill" label={phrase('Fill')} />
-      <span className="photo-swatch photo-swatch-static" style={{ background: foreground }} aria-hidden="true" />
+      <Opt field="fillColor">
+        <ColorWell value={foreground} label={t('options.fillColor')} disabled={!o.shapeFill} onChange={setForeground} testId="photo-option-fillColor" />
+      </Opt>
       <Num k="strokeWidth" label={phrase('Stroke')} unit="px" />
+      <Opt field="strokeColor">
+        <ColorWell value={background} label={t('options.strokeColor')} disabled={o.strokeWidth <= 0} onChange={setBackground} testId="photo-option-strokeColor" />
+      </Opt>
       {tool === 'Rectangle' ? (
         <>
           <Sep />
@@ -340,7 +378,13 @@ export function ShapeBar() {
 }
 
 export function PenBar() {
-  const { phrase, t } = useKitEditor()
+  const { phrase, t, run, query, enabled } = useKitEditor()
+  const { o, foreground, background, workPath = false } = useBar()
+  /** The work path as a shape layer, in the shape tools' colours. */
+  const makeShape = async () => {
+    const work = await query<{ path?: unknown }>('path.info', { name: 'work' })
+    if (work?.path) await run('shape.add', { kind: 'path', path: work.path, ...shapeStyle({ ...o, shapeFill: true }, foreground, background) })
+  }
   return (
     <>
       <Choice
@@ -352,6 +396,10 @@ export function PenBar() {
           ['shape', phrase('Shape')],
         ]}
       />
+      <Sep />
+      <Act field="makeSelection" label={phrase('Selection')} title={phrase('Make Selection')} disabled={!workPath} onClick={() => void run('path.toSelection', { name: 'work' })} />
+      <Act field="makeMask" label={phrase('Mask')} title={phrase('Create Vector Mask')} disabled={!workPath || !enabled('layer.vectorMask.fromPath')} onClick={() => void run('layer.vectorMask.fromPath', { name: 'work' })} />
+      <Act field="makeShape" label={phrase('Shape')} title={t('path.makeShape')} disabled={!workPath} onClick={() => void makeShape()} />
       <Sep />
       <Hint>{fill(phrase('Click: corner · Drag: smooth · Click first point: close · {key} finish · Esc cancel'), { key: 'Enter' })}</Hint>
     </>
@@ -365,7 +413,7 @@ export function PathSelectionBar() {
   return <Hint>{phrase("Drag to move the active shape's path or the Work Path")}</Hint>
 }
 
-/** Hand and Zoom: Fit Screen and 100 % (Zoom adds Scrubby Zoom first, as upstream). */
+/** Hand and Zoom: Fit Screen, Fill Screen and 100 % (Zoom adds Scrubby Zoom first, as upstream). */
 export function ViewBar() {
   const { phrase } = useKitEditor()
   const { tool, view } = useBar()
@@ -380,28 +428,136 @@ export function ViewBar() {
         <Hint>{phrase('Drag to pan  ·  hold Space with any tool')}</Hint>
       )}
       <Act field="fitScreen" label={phrase('Fit Screen')} onClick={view.fit} />
+      <Act field="fillScreen" label={phrase('Fill Screen')} onClick={view.fill} />
       <Act field="actualPixels" label="100%" onClick={view.actual} />
     </>
   )
 }
 
-/** The Ruler, Count, Note, and Slice tools (upstream's `analysis_ui` and `slice_ui` bars, without their read-outs and groups). */
-export function MeasureBar() {
+const NO_SLICE = createLive<MeasureView>(NO_MEASURES)
+
+/** Slice Select's bar: the chosen slice's place and size, live while it is dragged, what can be done with it, and whether the automatic slices show. */
+function SliceSelectBar() {
+  const { t, phrase, run } = useKitEditor()
+  const { measures = NO_SLICE } = useBar()
+  const dialogs = useDialogs()
+  const view = useLive(measures)
+  const chosen = view.slices.find((slice) => slice.number === view.chosen)
+  const number = chosen?.number
+  return (
+    <>
+      {chosen ? (
+        <>
+          <Readout tool="slice" name="X" value={String(chosen.frame.x)} />
+          <Readout tool="slice" name="Y" value={String(chosen.frame.y)} />
+          <Readout tool="slice" name="W" value={String(chosen.frame.width)} />
+          <Readout tool="slice" name="H" value={String(chosen.frame.height)} />
+          <Sep />
+        </>
+      ) : null}
+      <Act field="sliceOptions" label={phrase('Slice Options…')} disabled={!chosen} onClick={() => dialogs.open('slice.set', { ...chosen?.texts, number })} />
+      <Act field="slicePromote" label={phrase('Promote')} disabled={!chosen || chosen.origin === 'user'} onClick={() => void run('slice.promote', { number })} />
+      <Act field="sliceDivide" label={phrase('Divide…')} disabled={!chosen} onClick={() => dialogs.open('slice.divide', { number })} />
+      <Act field="sliceDelete" label={phrase('Delete')} disabled={!chosen || chosen.origin === 'auto'} onClick={() => void run('slice.delete', { number }).then((ran) => ran && measures.set({ ...measures.get(), chosen: null }))} />
+      <Sep />
+      <Opt field="hideAutoSlices">
+        <Checkbox label={phrase('Hide Auto Slices')} checked={view.autoHidden} onChange={(autoHidden) => measures.set({ ...measures.get(), autoHidden })} testId="photo-option-hideAutoSlices" />
+      </Opt>
+      <Hint>{t('slice.hint')}</Hint>
+    </>
+  )
+}
+
+/** One of a measuring bar's numbers with its letter. */
+function Readout({ tool, name, value }: { tool: 'ruler' | 'slice'; name: string; value: string }) {
+  return (
+    <span className="photo-readout" data-testid={`photo-${tool}-${name}`}>
+      <span className="photo-options-label">{name}</span> {value}
+    </span>
+  )
+}
+
+type RulerInfo = { info?: { x: number; y: number; width: number; height: number; angle: number; l1: number; l2?: number } }
+
+/** The Ruler's bar: where its line starts, how far it runs, its angle and its length. */
+function RulerBar() {
   const { phrase, run, enabled } = useKitEditor()
+  const info = useEngineQuery<RulerInfo>('image.analysis.rulerTool')?.info
+  const value = (n: number | undefined) => (n === undefined ? '–' : String(Math.round(n * 100) / 100))
+  const readout = (name: string, n: number | undefined, unit = '') => <Readout tool="ruler" name={name} value={`${value(n)}${n === undefined ? '' : unit}`} />
+  return (
+    <>
+      {readout('X', info?.x)}
+      {readout('Y', info?.y)}
+      {readout('W', info?.width)}
+      {readout('H', info?.height)}
+      {readout('A', info?.angle, '°')}
+      {readout('L1', info?.l1)}
+      {info?.l2 === undefined ? null : readout('L2', info.l2)}
+      <Sep />
+      <Act field="straightenLayer" label={phrase('Straighten Layer')} disabled={!info || !enabled('image.analysis.straightenLayer')} onClick={() => void run('image.analysis.straightenLayer', {})} />
+      <Act field="clear" label={phrase('Clear')} disabled={!info} onClick={() => void run('image.analysis.rulerTool', { clear: true })} />
+    </>
+  )
+}
+
+/** The Count tool's bar: how many marks there are, the group a click adds to and how it shows. */
+function CountBar() {
+  const { phrase, run, t } = useKitEditor()
+  const answer = useEngineQuery<{ total: number; activeGroup: number }>('image.analysis.countTool')
+  const groups = countsOf(answer)
+  const active = Math.min(answer?.activeGroup ?? 0, Math.max(0, groups.length - 1))
+  const group = groups[active]
+  const change = (patch: Record<string, unknown>) => void run('count.setGroup', { group: active, ...patch })
+  return (
+    <>
+      <span className="photo-readout" data-testid="photo-count-total">
+        {fill(phrase('Count: {n}'), { n: String(answer?.total ?? 0) })}
+      </span>
+      <Sep />
+      {group ? (
+        <>
+          <Opt field="countGroup">
+            <KitChoice label={t('count.group')} quiet value={String(active)} choices={groups.map((item, index) => [String(index), item.name] as const)} onChange={(index) => void run('count.setGroup', { group: Number(index), active: true })} testId="photo-option-countGroup" />
+          </Opt>
+          <Icon field="countGroupShown" icon={group.hidden ? EyeOff : Eye} label={phrase('Toggle count group visibility')} onClick={() => change({ hidden: !group.hidden })} />
+          <Opt field="countGroupColor">
+            <ColorWell value={hexOf(toEngine(group.color)) ?? '#ff0000'} label={t('count.groupColor')} onChange={(color, final) => void (final && change({ color: toEngine(color) }))} testId="photo-option-countGroupColor" />
+          </Opt>
+          <Icon field="countGroupDelete" icon={Trash} label={phrase('Delete count group')} onClick={() => void run('count.deleteGroup', { group: active })} />
+        </>
+      ) : null}
+      <Icon field="countGroupNew" icon={FolderPlus} label={phrase('Create a new count group')} onClick={() => void run('count.newGroup', {})} />
+      {group ? (
+        <>
+          <Sep />
+          <Opt field="markerSize">
+            <NumberField label={phrase('Marker Size')} value={group.markerSize} min={1} max={10} step={1} onChange={(markerSize, final) => void (final && change({ markerSize: Math.round(markerSize) }))} testId="photo-option-markerSize" />
+          </Opt>
+          <Opt field="labelSize">
+            <NumberField label={phrase('Label Size')} value={group.labelSize} min={8} max={72} step={1} onChange={(labelSize, final) => void (final && change({ labelSize: Math.round(labelSize) }))} testId="photo-option-labelSize" />
+          </Opt>
+        </>
+      ) : null}
+      <Sep />
+      <Act field="clear" label={phrase('Clear')} disabled={!group?.points.length} onClick={() => void run('count.clear', {})} />
+      <Hint>{t('count.hint')}</Hint>
+    </>
+  )
+}
+
+/** The Ruler, Count, Note, and Slice tools (upstream's `analysis_ui` and `slice_ui` bars). */
+export function MeasureBar() {
+  const { phrase, run, enabled, t } = useKitEditor()
   const { tool, o, set } = useBar()
-  const button = (field: 'straightenLayer' | 'clear' | 'slicesFromGuides', label: string, command: string, params: Record<string, unknown> = {}) => (
+  const button = (field: 'slicesFromGuides', label: string, command: string, params: Record<string, unknown> = {}) => (
     <Act field={field} label={label} disabled={!enabled(command)} onClick={() => void run(command, params)} />
   )
   switch (tool) {
     case 'Ruler':
-      return (
-        <>
-          {button('straightenLayer', phrase('Straighten Layer'), 'image.analysis.straightenLayer')}
-          {button('clear', phrase('Clear'), 'image.analysis.rulerTool', { clear: true })}
-        </>
-      )
+      return <RulerBar />
     case 'Count':
-      return button('clear', phrase('Clear'), 'count.clear')
+      return <CountBar />
     case 'Note':
       // A click starts a comment thread; its note in a PSD shows this colour.
       return (
@@ -418,6 +574,8 @@ export function MeasureBar() {
           {button('slicesFromGuides', phrase('Slices From Guides'), 'slice.fromGuides')}
         </>
       )
+    case 'SliceSelect':
+      return <SliceSelectBar />
     default:
       return null
   }

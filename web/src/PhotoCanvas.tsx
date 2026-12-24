@@ -4,6 +4,8 @@ import type { PhotoToolId } from './tools/catalog'
 import { useLive, type Live } from './panels/live'
 import { modifiersOf, takesSpace, type HeldKeys } from './tools/held'
 import { wheelZoomFactor } from './tools/canvas/geometry'
+import { plainViewport } from './tools/canvas/viewport'
+import { holdPreview, type HeldPreview } from './tools/canvas/heldPreview'
 
 type CanvasProps = ComponentProps<typeof KitDocumentCanvas> & {
   activeTool: PhotoToolId
@@ -41,6 +43,8 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
   const temporaryNow = useRef(temporaryMove)
   temporaryNow.current = temporaryMove
   const keys = useLive(held)
+  // The preview of the gesture under way, put back when a repaint of an earlier edit clears it.
+  const preview = useRef<HeldPreview | null>(null)
   const guarded = useMemo(() => {
     let cancelGesture: (() => void) | null = null
     let context: Context | null = null
@@ -61,18 +65,22 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
       ...tool,
       begin(pointer, nextContext) {
         context = nextContext
-        viewport.current = nextContext.viewport
+        viewport.current = plainViewport(nextContext.viewport)
         held.set({ ...held.get(), meta: pointer.meta, alt: pointer.alt, shift: pointer.shift })
         if (!allowedNow.current) return HAND_TOOL.begin(pointer, nextContext)
-        const gesture = startOf(pointer, nextContext) as (Gesture & SpaceMoves) | void
-        if (!gesture) return
+        const kept = holdPreview(nextContext.overlay)
+        const keeping = (current: Context): Context => ({ ...current, overlay: kept.overlay })
+        const gesture = startOf(pointer, keeping(nextContext)) as (Gesture & SpaceMoves) | void
+        if (!gesture) return kept.letGo()
+        preview.current = kept
         let finished = false
         let last = { x: pointer.clientX, y: pointer.clientY }
         const stop = () => {
           if (finished) return
           finished = true
           cancelGesture = null
-          gesture.cancel?.(context ?? nextContext)
+          kept.letGo()
+          gesture.cancel?.(keeping(context ?? nextContext))
           context?.overlay.clear()
         }
         cancelGesture = stop
@@ -89,11 +97,11 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
               if (gesture.spaceMove) {
                 const zoom = current.viewport.view.zoom || 1
                 gesture.spaceMove(dx / zoom, dy / zoom)
-                gesture.move?.(next, current)
+                gesture.move?.(next, keeping(current))
               } else current.viewport.panBy(dx, dy)
               return
             }
-            gesture.move?.(next, current)
+            gesture.move?.(next, keeping(current))
           },
           end(next, current) {
             context = current
@@ -101,7 +109,8 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
             if (finished) return
             finished = true
             cancelGesture = null
-            gesture.end?.(next, current)
+            kept.letGo()
+            gesture.end?.(next, keeping(current))
           },
           cancel(current) {
             context = current
@@ -111,11 +120,11 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
       },
       hover(pointer, current) {
         context = current
-        viewport.current = current.viewport
+        viewport.current = plainViewport(current.viewport)
         if (allowedNow.current && !held.get().space) tool.hover?.(pointer, current)
       },
       track(pointer, current) {
-        viewport.current = current.viewport
+        viewport.current = plainViewport(current.viewport)
         tool.track?.(pointer, current)
       },
       doubleClick(pointer, current) {
@@ -179,6 +188,17 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
     return () => window.removeEventListener('wheel', wheel, { capture: true })
   }, [viewport])
 
+  const { decorate } = props
+  const decorated = useMemo<typeof decorate>(
+    () =>
+      decorate &&
+      ((...frame) => {
+        decorate(...frame)
+        preview.current?.again()
+      }),
+    [decorate],
+  )
+
   const shown = !allowed
     ? HAND_TOOL.cursor
     : keys.space
@@ -190,5 +210,5 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
       : keys.meta && temporaryMove
         ? temporaryMove.cursor
         : (cursor ?? tool.cursor)
-  return <KitDocumentCanvas {...props} tool={{ ...guarded.tool, cursor: shown }} />
+  return <KitDocumentCanvas {...props} decorate={decorated} tool={{ ...guarded.tool, cursor: shown }} />
 }

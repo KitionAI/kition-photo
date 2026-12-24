@@ -3,7 +3,7 @@
 // the preview once; Escape draws the area again from the document. Run with `pnpm --dir web test:parity`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LIVE_COMMANDS, areaOf, liveStroke } from './stroke.ts'
+import { LIVE_COMMANDS, areaOf, liveStroke, timedPoint } from './stroke.ts'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -122,4 +122,16 @@ test('a refused step takes the preview away and stops it once', async () => {
   assert.equal(stroke.failed, true)
   assert.equal(await stroke.settled, null)
   assert.deepEqual(fake.calls.map(([kind]) => kind), ['begin', 'repaint', 'push', 'cancel', 'repaint'])
+})
+
+test("an airbrush's points go with their times", async () => {
+  const fake = fakeEngine()
+  const timed = []
+  const stroke = liveStroke({ ...fake.engine, pushTimed: async (id, points) => (timed.push([id, Array.from(points)]), [0, 0, 4, 4]) }, 'paint.stroke', { points: [timedPoint(1, 1, 1, 0)], size: 10 }, () => assert.fail('the preview stopped'))
+  await tick()
+  stroke.add(timedPoint(1, 1, 1, 50))
+  stroke.add(timedPoint(2, 1, 0.5, 90))
+  await fake.nextFrame()
+  assert.deepEqual(timed, [[7, [1, 1, 1, 50, 2, 1, 0.5, 90]]])
+  assert.ok(!fake.calls.some(([name]) => name === 'push'))
 })

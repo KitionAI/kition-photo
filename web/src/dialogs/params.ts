@@ -29,6 +29,21 @@ export type ParamsCommand = { id: string; params?: string | null; schema?: unkno
 /** Keys every command (or every pixel command) shares: not the dialog's to ask. */
 export const SHARED_KEYS: ReadonlySet<string> = new Set(['at', 'coalesce', 'layer', 'region', 'target', 'backgroundColor', 'foregroundColor', 'seed', 'add', 'path', 'document', 'file', 'dir'])
 
+/**
+ * Keys that say what a command acts on, which the control that opened the dialog gives: not asked,
+ * and passed along as given. `slice.set`'s alignments number an HTML table's nine cells, which no
+ * control names yet.
+ */
+export const GIVEN_KEYS: Readonly<Record<string, readonly string[]>> = {
+  'slice.set': ['slice', 'number', 'horizontalAlign', 'verticalAlign', 'cellTextIsHtml'],
+  'slice.divide': ['slice', 'number'],
+}
+
+/** The part of `given` that names what the command acts on (`GIVEN_KEYS`), for its params. */
+export function givenTarget(command: string, given: Readonly<Record<string, unknown>> | undefined): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(given ?? {}).filter(([key, value]) => value !== undefined && GIVEN_KEYS[command]?.includes(key)))
+}
+
 export type ParamField =
   | { key: string; kind: 'slider'; min: number; max: number; softMax: number; decimals: number; initial: number; counterClockwise?: true; percent?: true }
   | { key: string; kind: 'number'; min: number; max: number; decimals: number; initial: number | null; counterClockwise?: true; percent?: true }
@@ -76,7 +91,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 /**
  * Starting values for parameters whose engine default asks nothing useful:
  * New Guide has no default position, New Guide Layout's zero columns make no guides, and a warp has
- * no default style (its first, Custom, bends nothing); these dialogs start with a value.
+ * no default style (its first, Custom, bends nothing), and one part down and across divides no slice; these dialogs start with a value.
  */
 // Written as [key, value] pairs: the engine's preferences scan (`prefs_usage.rs`) reads a key written
 // as an object member in any web source as a preference being read.
@@ -86,12 +101,13 @@ const STARTING: Readonly<Record<string, Readonly<Record<string, number | string>
     ['view.newGuideLayout', [['columns', 8], ['gutter', 20]]],
     ['edit.transform.warp', [['style', 'arc']]],
     ['layer.objectLayers.warp', [['style', 'arc']]],
+    ['slice.divide', [['horizontal', 2], ['vertical', 2]]],
   ] as const).map(([command, values]) => [command, Object.fromEntries(values)]),
 )
 
 /** One key's field, or null when the dialog does not ask for it. */
 export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode): ParamField | null {
-  if (SHARED_KEYS.has(key)) return null
+  if (SHARED_KEYS.has(key) || GIVEN_KEYS[command.id]?.includes(key)) return null
   const starting = STARTING[command.id]?.[key]
   if (node.enum?.length && node.enum.every((value) => typeof value === 'string')) {
     const options = node.enum as string[]

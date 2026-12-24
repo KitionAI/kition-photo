@@ -147,8 +147,8 @@ export function rulerTicks(from: number, zoom: number, length: number): { major:
 export type Snapper = {
   /** A document point snapped at `zoom` (a corner, a handle), with the lines to show. */
   point: (p: { x: number; y: number }, zoom: number) => { x: number; y: number; lines: SnapLine[] }
-  /** A box moved by (`dx`, `dy`) snapped at `zoom`, leaving layer `moving` out of the targets; with the lines to show. */
-  move: (box: Box, dx: number, dy: number, zoom: number, moving?: number | null) => { dx: number; dy: number; lines: SnapLine[] }
+  /** A box moved by (`dx`, `dy`) snapped at `zoom`, leaving the `moving` layers out of the targets; with the lines to show. */
+  move: (box: Box, dx: number, dy: number, zoom: number, moving?: ReadonlySet<number> | null) => { dx: number; dy: number; lines: SnapLine[] }
   /** The gesture ended: its snap lines go. */
   done: () => void
 }

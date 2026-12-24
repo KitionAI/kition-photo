@@ -1,9 +1,13 @@
 import { dragRect, type KitPointer, type KitTool, type RasterRect } from '@kition/sdk/editor'
 import type { ToolOptions } from '../options'
-import { CORNERS, EDGES, HANDLE_AT, cropQuad, quadPoint, snap45, type CropBox, type Point, type Quad } from './geometry'
+import { CORNERS, CROP_GUIDES, EDGES, HANDLE_AT, cropQuad, quadPoint, snap45, type CropBox, type Point, type Quad } from './geometry'
 import type { LivePreview } from './live'
+import type { LiveMove, MoveRequest } from './liveMove'
+import type { MoveLayer } from './moveChoice'
 import type { LiveStroke } from './stroke'
 import type { PathStore } from '../../paths/store'
+import type { Live } from '../../panels/live'
+import type { MeasureView } from '../../measure/marks'
 import type { Snapper } from '../../guides/snap'
 
 /** An image area that needs no repaint: the change touched no pixels (selections, paths, notes). */
@@ -54,6 +58,9 @@ export type CropControl = {
   /** A drag's new frame: drawn at once; `settled` on release. */
   update: (frame: CropFrame | null, settled: boolean) => void
   commit: () => void
+  /** The bar's Straighten is on: the next drag draws the line to level, and turns it off (absent: never). */
+  readonly straightening?: boolean
+  straightened?: () => void
 }
 
 /** What Photo's tools need from the editor. */
@@ -64,6 +71,10 @@ export type PhotoToolEnv = {
   background: string
   /** The active layer's id, kind (`Pixel`, `Shape`, `Type`…), and bounds, for Move and Path Selection; `locked` when its position may not move (the Background, a position or full lock). */
   layer: { id: number | undefined; kind: string; bounds: RasterRect | null; locked: boolean; background: boolean; opacity: number } | null
+  /** Every layer, in the Layers panel's order (top first, a group right above its contents). */
+  layers: readonly MoveLayer[]
+  /** Selects these layers, instead of the selected ones or beside them (`add`). */
+  selectLayers?: (layers: readonly number[], add: boolean) => Promise<void>
   /** Enabled layer styles can expand painted pixels, including effects on groups or clipped layers. */
   hasLayerEffects: boolean
   /** Runs an engine command; false when it failed (the editor has said why). */
@@ -100,8 +111,6 @@ export type PhotoToolEnv = {
   say: (key: string) => void
   /** Redraws the canvas's marks (the transform box, the crop frame) after a change to them. */
   redraw: () => void
-  /** The layer's own pixels on the canvas (the Layers panel's thumbnail, up to 1024 pixels on its longer side), for the Move tool's drag. */
-  layerImage: (layer: number) => Promise<ImageBitmap | null>
   /**
    * A Type tool's press: on type it edits it, elsewhere a click places
    * point text and a drag a paragraph box; while text is edited, a press on it moves the caret.
@@ -116,7 +125,7 @@ export type PhotoToolEnv = {
   setCloneSource: (source: { x: number; y: number } | null) => void
   /** The several-click tool in progress, which the editor's Enter and Escape reach. */
   pending: { current: PendingClicks | null }
-  /** The Move tool says a drag started or ended (the transform box hides meanwhile). */
+  /** The Move tool says a drag started, or ended with its command run (the selected layer's mark hides meanwhile). */
   moving: (moving: boolean) => void
   /**
    * A stroke the engine paints while it is drawn, begun with the
@@ -125,12 +134,15 @@ export type PhotoToolEnv = {
    */
   liveStroke?: (command: string, params: Record<string, unknown>, viewport: KitViewport, failed: () => void) => LiveStroke | null
   /**
-   * Leaves `layer` out of the canvas until the document next changes (the Move tool's drag shows
-   * the layer only at the pointer); null puts it back. `area` is drawn again (the whole view when null).
+   * The Move tool's drag shown by the engine while the pointer moves; `drawn` is called after each
+   * offset is on the canvas, and once when the preview stops. Absent where there is no engine: the
+   * drag then shows its box only.
    */
-  omitLayer?: (layer: number | null, viewport: KitViewport, area: RasterRect | null) => void
+  liveMove?: (request: MoveRequest, viewport: KitViewport, drawn: () => void) => LiveMove | null
   /** The paths the path tools edit, their selected anchors; absent where a tool runs on its own. */
   paths?: PathStore
+  /** The ruler, the count marks and the slices the measuring tools show and drag; absent where a tool runs on its own. */
+  measures?: Live<MeasureView>
   /** A layer's kind (`Shape`, `Pixel`…) by id, or null: Path Selection picks a shape layer under the press. */
   layerKind?: (layer: number) => string | null
   /** Snapping: absent or off, points and boxes stay where they are. */
@@ -458,9 +470,9 @@ function traceQuad(context: CanvasRenderingContext2D, screen: Quad) {
 
 /**
  * The Crop tool's frame: the rest of the image dimmed, the kept area outlined with eight handles,
- * turned with the frame, with the rule-of-thirds lines when `thirds`.
+ * turned with the frame, with the lines of `guide` (`CROP_GUIDES`) inside it, if any.
  */
-export function drawCropProposal(frame: CropBox, context: CanvasRenderingContext2D, toScreen: ToScreen, documentSize: { width: number; height: number }, thirds: boolean) {
+export function drawCropProposal(frame: CropBox, context: CanvasRenderingContext2D, toScreen: ToScreen, documentSize: { width: number; height: number }, guide: string | null) {
   const screen = cropQuad(frame).map((p) => toScreen(p.x, p.y)) as Quad
   const d0 = toScreen(0, 0)
   const d1 = toScreen(documentSize.width, documentSize.height)
@@ -477,16 +489,15 @@ export function drawCropProposal(frame: CropBox, context: CanvasRenderingContext
   context.lineWidth = 1
   context.setLineDash([])
   context.stroke()
-  if (thirds) {
+  const lines = guide ? CROP_GUIDES[guide] : undefined
+  if (lines) {
     context.globalAlpha = 0.6
     context.beginPath()
-    for (const k of [1 / 3, 2 / 3]) {
-      const a = quadPoint(screen, k, 0), b = quadPoint(screen, k, 1)
-      const c = quadPoint(screen, 0, k), d = quadPoint(screen, 1, k)
-      context.moveTo(a.x, a.y)
-      context.lineTo(b.x, b.y)
-      context.moveTo(c.x, c.y)
-      context.lineTo(d.x, d.y)
+    for (const [s0, t0, s1, t1] of lines) {
+      const from = quadPoint(screen, s0, t0)
+      const to = quadPoint(screen, s1, t1)
+      context.moveTo(from.x, from.y)
+      context.lineTo(to.x, to.y)
     }
     context.stroke()
     context.globalAlpha = 1

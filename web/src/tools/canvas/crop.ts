@@ -1,7 +1,7 @@
 import { dragRect, type KitPointer, type KitTool } from '@kition/sdk/editor'
 import { cropRatioSize, marqueeEnd, pixelArea } from '../options'
-import { rectDrag, type CropFrame, type KitGesture, type PhotoToolEnv } from './common'
-import { cropQuad, dragCrop, edgeAt, handleAt, handleCursor, type Handle, type Point, type Quad } from './geometry'
+import { dashed, drawReadout, rectDrag, tracePolyline, type CropFrame, type KitGesture, type PhotoToolEnv } from './common'
+import { cropQuad, dragCrop, edgeAt, handleAt, handleCursor, straightenAngle, turnedCrop, type Handle, type Point, type Quad } from './geometry'
 
 type KitToolContext = Parameters<KitTool['begin']>[1]
 
@@ -85,6 +85,37 @@ function drawFrame(env: PhotoToolEnv, press: KitPointer, context: KitToolContext
 }
 
 /**
+ * Straighten: the drag draws a line along something that should be level (or upright); the release
+ * turns the frame to it, as large as fits in the image at the bar's ratio or the frame's own.
+ */
+function straighten(env: PhotoToolEnv, start: KitPointer, { overlay }: KitToolContext): KitGesture {
+  const { width, height } = env.documentSize
+  const frame = env.crop.frame
+  const ratio = heldRatio(env) ?? (frame && !frame.initial ? ([frame.width, frame.height] as const) : ([width, height] as const))
+  return {
+    move: (pointer) =>
+      overlay.draw((context, toScreen) => {
+        tracePolyline(context, toScreen, [
+          [start.x, start.y],
+          [pointer.x, pointer.y],
+        ])
+        dashed(context)
+        drawReadout(context, `${Math.round(straightenAngle(start, pointer) * 10) / 10}°`, { x: pointer.canvasX, y: pointer.canvasY })
+      }),
+    cancel: () => {
+      overlay.clear()
+      env.crop.straightened?.()
+    },
+    end: (pointer) => {
+      overlay.clear()
+      env.crop.straightened?.()
+      if (Math.hypot(pointer.x - start.x, pointer.y - start.y) < 2) return
+      env.crop.update({ ...turnedCrop(width, height, ratio, straightenAngle(start, pointer)), initial: false }, true)
+    },
+  }
+}
+
+/**
  * Crop: choosing the tool puts a frame round the whole canvas; its
  * eight handles size it (held to the bar's ratio, Shift to its own proportions), a drag inside
  * moves it, a drag outside turns it (Shift: 15° steps), and a drag inside the untouched first frame,
@@ -97,6 +128,7 @@ export function cropTool(env: PhotoToolEnv): KitTool {
     cursor: 'crosshair',
     begin: (pointer, context) => {
       const { viewport } = context
+      if (env.crop?.straightening) return straighten(env, pointer, context)
       const frame = env.crop?.frame ?? null
       if (!frame) return drawFrame(env, pointer, context)
       const handle = handleOf(frame, pointer, (x, y) => viewport.toScreen(x, y))
@@ -136,7 +168,7 @@ export function cropTool(env: PhotoToolEnv): KitTool {
         overlay.clear()
       }
       const frame = env.crop.frame
-      const handle = frame ? handleOf(frame, pointer, (x, y) => viewport.toScreen(x, y)) : null
+      const handle = frame && !env.crop.straightening ? handleOf(frame, pointer, (x, y) => viewport.toScreen(x, y)) : null
       env.setCursor(frame && handle && !(handle === 'inside' && frame.initial) ? handleCursor(handle, (frame.angle * Math.PI) / 180) : null)
     },
     leave: () => env.setCursor(null),

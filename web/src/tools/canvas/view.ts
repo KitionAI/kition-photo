@@ -1,6 +1,6 @@
 import { dragRect, ZOOM_TOOL, type KitTool } from '@kition/sdk/editor'
 import { toolParams } from '../options'
-import { NO_REPAINT, dashed, lineDrag, type PhotoToolEnv } from './common'
+import { dashed, type PhotoToolEnv } from './common'
 
 /** The Eyedropper: the foreground colour (with Alt, the background colour) becomes the colour under the click, sampled as the options bar says. */
 export function eyedropperTool(env: PhotoToolEnv): KitTool {
@@ -76,26 +76,11 @@ const scrub: Begin = (start, context) => {
   }
 }
 
-/** The Ruler: measures the dragged line (Image › Analysis keeps the measurement). */
-export function rulerTool(env: PhotoToolEnv): KitTool {
-  return lineDrag('Ruler', 'crosshair', (start, end) => {
-    if (Math.hypot(end.x - start.x, end.y - start.y) < 1) return
-    void env.run('image.analysis.rulerTool', { start: [start.x, start.y], end: [end.x, end.y] }, NO_REPAINT)
-  })
-}
-
-/**
- * The Note and Count tools: a click starts a comment thread there (in the comments panel, its icon
- * the bar's colour in a PSD) or adds a count mark there.
- */
-export function markTool(id: 'Note' | 'Count', env: PhotoToolEnv): KitTool {
+/** The Note tool: a click starts a comment thread there (in the comments panel, its icon the bar's colour in a PSD). */
+export function noteTool(env: PhotoToolEnv): KitTool {
   return {
-    id,
+    id: 'Note',
     cursor: 'crosshair',
-    begin: (pointer) => {
-      const at = { x: Math.round(pointer.x), y: Math.round(pointer.y) }
-      if (id === 'Note') env.comment?.(at)
-      else void env.run('count.add', { ...at, ...toolParams(id, env.options) }, NO_REPAINT)
-    },
+    begin: (pointer) => env.comment?.({ x: Math.round(pointer.x), y: Math.round(pointer.y) }),
   }
 }

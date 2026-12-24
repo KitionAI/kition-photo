@@ -12,6 +12,9 @@
 //!
 //! While floating, the document is unchanged; [`displayed`] gives the document with the piece at
 //! its offset, for the canvas. The selection stays where it was until the drop.
+//!
+//! A piece dropped last lifts again whole while nothing else has changed ([`lift`]): moving the
+//! selected pixels in several drags uncovers what the piece covered on the way, and cuts one hole.
 
 use std::sync::Arc;
 
@@ -98,6 +101,9 @@ impl CutParts {
 pub struct Floating {
     pub layer: LayerId,
     pub offset: (i32, i32),
+    /// Where the piece lies in the document as it is: (0, 0) where it was cut, or the offset it was
+    /// dropped at before it was lifted again.
+    pub from: (i32, i32),
     pub revision: u64,
     pub parts: Arc<CutParts>,
 }
@@ -105,6 +111,22 @@ pub struct Floating {
 /// The floating piece of `st`, if it is still valid (the document hasn't changed under it).
 pub fn floating(st: &DocState) -> Option<&Floating> {
     st.floating.as_ref().filter(|f| f.revision == st.revision && st.doc.selection.is_some())
+}
+
+/// The piece a move of the active layer's selected pixels takes: the one dropped last, where
+/// nothing changed since, or the selected pixels cut now (with `copy`, a duplicate of them).
+pub fn lift(st: &DocState, copy: bool, background: [f32; 4]) -> Result<Floating> {
+    if !copy
+        && let Some(dropped) = &st.dropped
+        && dropped.revision == st.revision
+        && st.active_layer == Some(dropped.layer)
+        && st.doc.selection.is_some()
+    {
+        return Ok(dropped.clone());
+    }
+    let layer = st.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+    let parts = CutParts::new(&st.doc, layer, copy, background)?;
+    Ok(Floating { layer, offset: (0, 0), from: (0, 0), revision: st.revision, parts: Arc::new(parts) })
 }
 
 /// The document as shown while a piece floats `extra` further than its offset (a drag of it in
@@ -144,13 +166,11 @@ fn float(s: &mut Session, p: &Value) -> Result<Value> {
     let background = s.tools.background;
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     if floating(st).is_none() {
-        let layer = st.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
-        let parts = CutParts::new(&st.doc, layer, copy, background)?;
-        st.floating = Some(Floating { layer, offset: (0, 0), revision: st.revision, parts: Arc::new(parts) });
+        st.floating = Some(lift(st, copy, background)?);
     }
     let f = st.floating.as_mut().ok_or(EngineError::NoDocument)?;
     f.offset = (f.offset.0.saturating_add(dx), f.offset.1.saturating_add(dy));
-    Ok(json!({"layer": f.layer.0, "offset": [f.offset.0, f.offset.1]}))
+    Ok(json!({"layer": f.layer.0, "offset": [f.offset.0.saturating_sub(f.from.0), f.offset.1.saturating_sub(f.from.1)]}))
 }
 
 /// Drop the floating piece into its layer and move the selection with it (one history step).
@@ -161,17 +181,21 @@ pub fn drop_floating(s: &mut Session) -> Result<Value> {
         return Ok(json!({"dropped": false}));
     };
     st.floating = None;
-    let (dx, dy) = f.offset;
+    // The document already has the piece at `from`: the selection moves from there.
+    let (dx, dy) = (f.offset.0.saturating_sub(f.from.0), f.offset.1.saturating_sub(f.from.1));
     if (dx, dy) == (0, 0) {
         return Ok(json!({"dropped": true, "offset": [0, 0]}));
     }
     s.edit("Move", |doc, _| {
-        let moved = f.parts.moved(doc, dx, dy)?;
+        let moved = f.parts.moved(doc, f.offset.0, f.offset.1)?;
         let surf = moved.layer(f.layer).and_then(|l| l.surface()).cloned().ok_or(EngineError::NoLayer(f.layer))?;
         *doc.layer_mut(f.layer).ok_or(EngineError::NoLayer(f.layer))?.surface_mut().ok_or(EngineError::NoLayer(f.layer))? = surf;
         doc.selection = doc.selection.as_ref().map(|sel| kition_photo_algo::resample::translate_surface(sel, dx, dy));
         Ok(())
     })?;
+    if let Some(st) = s.active_mut() {
+        st.dropped = Some(Floating { from: f.offset, revision: st.revision, ..f });
+    }
     Ok(json!({"dropped": true, "offset": [dx, dy]}))
 }
 

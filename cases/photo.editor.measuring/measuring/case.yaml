@@ -1,0 +1,29 @@
+format: 1
+id: photo.editor.measuring/measuring
+feature: photo.editor.measuring
+intent: >-
+  Real drags and clicks on the editor, read from the options bar and the screen's colours: the Ruler's line
+  shows while it is dragged and stays; an end and the whole line drag; Alt pulls a second arm (L2); Shift
+  holds it level; Clear takes it away. The Count tool adds, moves and removes marks, and a new group takes the
+  next clicks and hides alone. A Slice drag makes a slice, Slice Select reads, moves and sizes it, an
+  automatic one can be promoted but not deleted, Hide Auto Slices hides them, Divide makes quarters, Slice
+  Options opens with the slice's own texts, Delete removes the slice and no layer. A stroke with a vertical
+  symmetry paints its mirror. The Crop tool's Straighten turns the frame by the line and the crop keeps inside
+  the image.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/measuring.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/measuring.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

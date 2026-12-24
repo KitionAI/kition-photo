@@ -7,6 +7,9 @@ import { drawSnapLines, NO_GUIDES, type Box, type Guides, type SnapLine } from '
 import { DEFAULT_VIEW, gridSpacing, shown, type ViewSettings } from './guides/view'
 import { drawPathEditing } from './paths/draw'
 import type { PathView } from './paths/store'
+import { drawMeasures, drawSymmetry } from './measure/draw'
+import type { PhotoSymmetry } from './photo'
+import type { MeasureView } from './measure/marks'
 
 /**
  * What the editor marks on the canvas besides the selection and the work path: the
@@ -16,7 +19,7 @@ import type { PathView } from './paths/store'
  * rendering the editor.
  */
 export type CanvasMarks = {
-  crop: { frame: CropBox; thirds: boolean } | null
+  crop: { frame: CropBox; guide: string | null } | null
   transform: { quad: Quad; handles: boolean; reference: Point | null } | null
   hideAnts: boolean
 }
@@ -35,12 +38,16 @@ export type CanvasExtras = {
   resolution: number
   /** The path tools' paths (read as the frame is drawn), or null while no path tool is chosen. */
   paths: { get: () => PathView } | null
+  /** The ruler, the count marks and the slices, or null while no measuring tool is chosen. */
+  measures: { get: () => MeasureView } | null
   tool: string
+  /** The painting symmetry's axes, or null while it is off or no tool that mirrors is chosen. */
+  symmetry: PhotoSymmetry | null
   layerEdges: Box | null
   snapLines: readonly SnapLine[]
 }
 
-export const NO_EXTRAS: CanvasExtras = { settings: DEFAULT_VIEW, guides: NO_GUIDES, guideDraft: null, resolution: 72, paths: null, tool: '', layerEdges: null, snapLines: [] }
+export const NO_EXTRAS: CanvasExtras = { settings: DEFAULT_VIEW, guides: NO_GUIDES, guideDraft: null, resolution: 72, paths: null, measures: null, symmetry: null, tool: '', layerEdges: null, snapLines: [] }
 
 /**
  * What Photo draws over the image: the selection's marching ants, traced by the engine at the
@@ -91,6 +98,8 @@ export function usePhotoOverlays(doc: KitEngine | null, change: KitChange, hasSe
       if (size && shown(more.settings, 'pixelGrid')) drawPixelGrid(context, toScreen, size)
       if (size && shown(more.settings, 'grid')) drawGrid(context, toScreen, size, gridSpacing(more.resolution))
       if (more.paths && shown(more.settings, 'targetPath')) drawPathEditing(context, toScreen, more.paths.get(), more.tool)
+      if (size && more.symmetry) drawSymmetry(context, toScreen, more.symmetry, size)
+      if (more.measures) drawMeasures(context, toScreen, more.measures.get(), more.tool)
       if (segments && !now.hideAnts && shown(more.settings, 'selectionEdges')) drawSelectionAnts(segments, context, toScreen)
       if (more.layerEdges && shown(more.settings, 'layerEdges')) {
         const a = toScreen(more.layerEdges.x0, more.layerEdges.y0)
@@ -100,7 +109,7 @@ export function usePhotoOverlays(doc: KitEngine | null, change: KitChange, hasSe
         context.strokeStyle = accent()
         context.strokeRect(Math.round(a.x) + 0.5, Math.round(a.y) + 0.5, Math.round(b.x - a.x), Math.round(b.y - a.y))
       }
-      if (now.crop && doc) drawCropProposal(now.crop.frame, context, toScreen, { width: doc.width, height: doc.height }, now.crop.thirds)
+      if (now.crop && doc) drawCropProposal(now.crop.frame, context, toScreen, { width: doc.width, height: doc.height }, now.crop.guide)
       if (now.transform) drawTransformBox(now.transform.quad, context, toScreen, now.transform.handles, now.transform.reference)
       if (shown(more.settings, 'guides') || more.guideDraft) drawGuides(context, toScreen, shown(more.settings, 'guides') ? more.guides : NO_GUIDES, more.guideDraft, more.settings.lockGuides)
       if (more.guideDraft) {

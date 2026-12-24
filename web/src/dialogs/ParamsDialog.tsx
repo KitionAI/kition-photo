@@ -4,7 +4,7 @@ import type { PhotoInfo } from '../photo'
 import { DialogFrame } from './DialogFrame'
 import { CheckRow, ChoiceRow, ColorRow, NumberRow, SliderRow, TextRow } from './controls'
 import { dialogTitle, optionLabel, paramLabel } from './labels'
-import { initialValues, paramFields, paramsOf, type ParamField, type ParamValues } from './params'
+import { givenTarget, initialValues, paramFields, paramsOf, type ParamField, type ParamValues } from './params'
 import { previews } from './routes'
 
 /** The values each command's dialog was last OK'd with, for the session (each dialog remembers its own). */
@@ -42,7 +42,7 @@ export function ParamsDialog({ command, info, values: given, onClose }: { comman
   const defaults = useMemo(() => initialValues(fields), [fields])
   const [values, setValues] = useState<ParamValues>(() => initialValues(fields, { ...openingValues(command.id, info), ...given }))
   const set = (key: string, value: ParamValues[string]) => setValues((current) => ({ ...current, [key]: value }))
-  const params = paramsOf(fields, values)
+  const params = { ...paramsOf(fields, values), ...givenTarget(command.id, given) }
   const label = (key: string) => paramLabel(words, key, command.id)
   const testId = (key: string) => `photo-dialog-param-${key}`
   return (
@@ -54,7 +54,8 @@ export function ParamsDialog({ command, info, values: given, onClose }: { comman
       okDisabled={command.id === 'layer.renameLayer' && !params.name}
       onReset={() => setValues(defaults)}
       onClose={(committed) => {
-        if (committed) remembered.set(command.id, values)
+        // A slice's options are its own: the next slice does not start with them.
+        if (committed && command.id !== 'slice.set') remembered.set(command.id, values)
         onClose()
       }}
     >

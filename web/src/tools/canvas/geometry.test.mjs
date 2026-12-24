@@ -23,8 +23,10 @@ import {
   quadFromFields,
   rectQuad,
   sameQuad,
+  straightenAngle,
   snap45,
   transformFields,
+  turnedCrop,
   wheelZoomFactor,
 } from './geometry.ts'
 
@@ -192,4 +194,20 @@ test('the crop box: edges and corners in its turned axes, a held ratio, move, an
   assert.ok(dragCrop(box, 'e', { x: 200, y: 50 }, { x: -100, y: 50 }, { shift: false }, null).width >= 1)
   assert.deepEqual(cropParams({ x: 10.2, y: 5.2, width: 99.6, height: 50.2, angle: 0 }), { x: 10, y: 5, width: 100, height: 50 })
   assert.equal(cropParams({ x: 0, y: 0, width: 10, height: 10, angle: 12.345 }).angle, 12.35)
+})
+
+test('Straighten: the turn a drawn line asks for, and the largest frame at it inside the image', () => {
+  const at = (x, y) => ({ x, y })
+  assert.equal(straightenAngle(at(0, 0), at(100, 0)), 0)
+  assert.equal(Math.round(straightenAngle(at(0, 0), at(100, 10)) * 100) / 100, 5.71)
+  assert.equal(Math.round(straightenAngle(at(100, 10), at(0, 0)) * 100) / 100, 5.71, 'drawn from either end')
+  assert.equal(Math.round(straightenAngle(at(0, 0), at(10, 100)) * 100) / 100, -5.71, 'an upright line')
+  assert.deepEqual(turnedCrop(200, 100, [2, 1], 0), { x: 0, y: 0, width: 200, height: 100, angle: 0 })
+  for (const [width, height, ratio, angle] of [[1200, 800, [3, 2], 5.7], [800, 1200, [1, 1], -20], [300, 300, [16, 9], 45]]) {
+    const box = turnedCrop(width, height, ratio, angle)
+    assert.ok(Math.abs(box.width / box.height - ratio[0] / ratio[1]) < 1e-9)
+    const corners = cropQuad(box)
+    for (const { x, y } of corners) assert.ok(x > -1e-6 && y > -1e-6 && x < width + 1e-6 && y < height + 1e-6, `${x} ${y} inside ${width} × ${height}`)
+    assert.ok(corners.some(({ x, y }) => Math.min(x, y, width - x, height - y) < 1e-6), 'it reaches an edge')
+  }
 })

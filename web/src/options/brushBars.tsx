@@ -1,8 +1,11 @@
 import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, Checkbox, useKitEditor } from '@kition/sdk/editor'
+import { Button, Checkbox, Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { useState } from 'react'
+import { AirbrushIcon, PressureOpacityIcon, PressureSizeIcon, SymmetryIcon } from '../tools/icons'
 import { controlOf } from './controls'
-import { BlendMode, Check, Choice, FillSampling, Hint, Icons, Num, Opt, Sep, Toggle, fill, useBar } from './fields'
+import { BlendMode, Check, Choice, FillSampling, Hint, Icon, Icons, Num, Opt, Sep, Toggle, fill, useBar } from './fields'
 
+const BrushSettingsIcon = TesseraIcons.SlidersVerticalIcon
 const CircleDot = TesseraIcons.CircleDotIcon
 const Pipette = TesseraIcons.PipetteIcon
 const Square = TesseraIcons.SquareIcon
@@ -30,7 +33,7 @@ function TipPreview({ size, hardness }: { size: number; hardness: number | null 
 /** The brush tip (the engine's one brush): its preview, Size, and (unless the tool is always hard) Hardness. */
 export function BrushTip({ hardness = true }: { hardness?: boolean }) {
   const { phrase, t } = useKitEditor()
-  const { o, brushPicker } = useBar()
+  const { o, brushPicker, brushSettings } = useBar()
   return (
     <>
       {/* The chip opens the brush preset picker. */}
@@ -50,10 +53,39 @@ export function BrushTip({ hardness = true }: { hardness?: boolean }) {
       >
         <TipPreview size={o.size} hardness={hardness ? o.hardness : null} />
       </Button>
+      {brushSettings ? <Icon field="brushSettings" icon={BrushSettingsIcon} label={`${phrase('Brush Settings')}  (F5)`} pressed={brushSettings.open} onClick={brushSettings.toggle} /> : null}
       <Num k="size" label={phrase('Size')} unit="px" />
       {hardness ? <Num k="hardness" label={phrase('Hardness')} unit="%" /> : null}
       <Sep />
     </>
+  )
+}
+
+/** The axes a painting symmetry can mirror across, by the engine's names. */
+const SYMMETRIES = [
+  ['vertical', 'Vertical'],
+  ['horizontal', 'Horizontal'],
+  ['dual', 'Dual Axis'],
+  ['diagonal', 'Diagonal'],
+] as const
+
+/** The painting symmetry: off, an axis through the middle of the image, or the work path. */
+function Symmetry() {
+  const { phrase, run } = useKitEditor()
+  const { symmetry = null, workPath = false } = useBar()
+  const label = phrase('Set painting symmetry options')
+  return (
+    <Opt field="symmetry">
+      <MenuButton trigger={({ open, toggle }) => <IconButton icon={SymmetryIcon} label={label} pressed={open || symmetry != null} aria-haspopup="menu" onClick={toggle} data-testid="photo-option-symmetry" data-symmetry={symmetry ?? ''} />}>
+        <MenuItem label={phrase('Symmetry Off')} checked={symmetry == null} onSelect={() => void (symmetry != null && run('paint.symmetryDisable', {}))} testId="photo-symmetry-off" />
+        <MenuSeparator />
+        {SYMMETRIES.map(([mode, name]) => (
+          <MenuItem key={mode} label={phrase(name)} checked={symmetry === mode} onSelect={() => void run('paint.setSymmetry', { mode })} testId={`photo-symmetry-${mode}`} />
+        ))}
+        <MenuSeparator />
+        <MenuItem label={phrase('Work Path')} checked={symmetry === 'path'} disabled={!workPath} onSelect={() => void run('paint.symmetryFromPath', { name: 'work' })} testId="photo-symmetry-path" />
+      </MenuButton>
+    </Opt>
   )
 }
 
@@ -65,11 +97,13 @@ export function BrushBar() {
       <BrushTip />
       <BlendMode k="mode" />
       <Num k="opacity" label={phrase('Opacity')} unit="%" />
-      <Toggle k="pressureOpacity" icon={CircleDot} label={phrase('Pressure for Opacity')} />
+      <Toggle k="pressureOpacity" icon={PressureOpacityIcon} label={phrase('Pressure for Opacity')} />
       <Num k="flow" label={phrase('Flow')} unit="%" />
+      <Toggle k="airbrush" icon={AirbrushIcon} label={phrase('Enable airbrush-style build-up effects')} />
       <Num k="smoothing" label={phrase('Smoothing')} unit="%" />
       <Sep />
-      <Toggle k="pressureSize" icon={CircleDot} label={phrase('Pressure for Size')} />
+      <Toggle k="pressureSize" icon={PressureSizeIcon} label={phrase('Pressure for Size')} />
+      <Symmetry />
     </>
   )
 }
@@ -85,6 +119,7 @@ export function PencilBar() {
       <Num k="smoothing" label={phrase('Smoothing')} unit="%" />
       <Sep />
       <Check k="autoErase" label={phrase('Auto Erase')} />
+      <Symmetry />
     </>
   )
 }
@@ -159,6 +194,43 @@ function Radios({ k, label, choices }: { k: 'spotType' | 'patchMode'; label: str
   )
 }
 
+/** Mode, Opacity and Flow of a stamping stroke (the brushes' own, shared). */
+export function StampStrength() {
+  const { phrase } = useKitEditor()
+  return (
+    <>
+      <BlendMode k="mode" />
+      <Num k="opacity" label={phrase('Opacity')} unit="%" />
+      <Num k="flow" label={phrase('Flow')} unit="%" />
+      <Sep />
+    </>
+  )
+}
+
+type PatternList = { groups: { name: string; patterns: { id: string; name: string }[] }[]; current?: string | { id?: string } | null }
+
+/** The pattern the fills, the Pattern Stamp and new pattern layers take: the engine's current one, chosen here. */
+export function PatternChoice() {
+  const { phrase, query } = useKitEditor()
+  const [asked, setAsked] = useState(0)
+  const list = useEngineQuery<PatternList>('pattern.presets.list', undefined, asked)
+  const patterns = list?.groups.flatMap((group) => group.patterns) ?? []
+  const current = typeof list?.current === 'object' ? list?.current?.id : list?.current
+  const value = patterns.find((pattern) => pattern.id === current || pattern.name === current)?.id ?? patterns[0]?.id ?? ''
+  return (
+    <Opt field="pattern">
+      <KitChoice
+        label={phrase('Pattern')}
+        value={value}
+        disabled={!patterns.length}
+        choices={patterns.length ? patterns.map((pattern) => [pattern.id, pattern.name] as const) : [['', phrase('No patterns')]]}
+        onChange={(pattern) => void query('pattern.presets.select', { pattern, applyToLayer: false }).then(() => setAsked((count) => count + 1))}
+        testId="photo-option-pattern"
+      />
+    </Opt>
+  )
+}
+
 /** The retouching tools (upstream's `retouch_ui::options_bar`), after the brush tip. */
 export function RetouchBar() {
   const { phrase } = useKitEditor()
@@ -220,6 +292,7 @@ export function RetouchBar() {
       return (
         <>
           <BrushTip />
+          <StampStrength />
           <Check k="aligned" label={phrase('Aligned')} />
           <Choice
             k="cloneSample"
@@ -287,6 +360,9 @@ export function RetouchBar() {
       return (
         <>
           <BrushTip />
+          <Num k="opacity" label={phrase('Opacity')} unit="%" />
+          <Num k="flow" label={phrase('Flow')} unit="%" />
+          <Sep />
           <Hint>{phrase("Paints from the document's opening state")}</Hint>
         </>
       )

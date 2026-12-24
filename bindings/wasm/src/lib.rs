@@ -10,8 +10,8 @@
 //! [`kition_kit::testing::check_contract`]. Photo's own extras (`selectionOutline`, and the panels'
 //! `layerThumbnail`, `maskThumbnail`, `channelThumbnails`, `maskTargetCommands`, `histogram`,
 //! `navigatorImage`, `viewState`, the person's view for the host's `view-state` store, and the
-//! canvas's live strokes `strokeBegin`, `strokePush`, `strokeEnd`, `strokeCancel` and `omitLayer`,
-//! see [`stroke`], `addFace`, the Type tool's fonts loaded on demand, and `savePackage`, a
+//! canvas's live strokes `strokeBegin`, `strokePush`, `strokePushTimed`, `strokeEnd`, `strokeCancel` and `omitLayer`,
+//! see [`stroke`], its dragged moves `dragShow` and `dragEnd`, see [`drag`], `addFace`, the Type tool's fonts loaded on demand, and `savePackage`, a
 //! `.kphoto` with its assets' bytes for a process no host keeps them for) sit in [`web`].
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -24,6 +24,7 @@ mod content;
 mod context;
 pub mod described;
 pub mod document_text;
+mod drag;
 pub mod export;
 pub mod files;
 mod mutates;
@@ -95,6 +96,8 @@ pub struct PhotoDocument {
     received_view: Option<Value>,
     /// The stroke being drawn and the layer a drag leaves out ([`stroke`]).
     strokes: stroke::LiveState,
+    /// The move being dragged, shown at the pointer ([`drag`]).
+    dragged: Option<drag::Dragged>,
     /// The assets [`PhotoDocument::new_assets`] has listed (the editor keeps them in the host's store).
     listed_assets: std::cell::RefCell<std::collections::HashSet<String>>,
     /// How the canvas's pixels reach the screen under Proof Colors and Gamut Warning ([`proof`]).
@@ -117,6 +120,7 @@ impl PhotoDocument {
             kept: std::sync::Mutex::new(context::Kept::of(name)),
             pick_snapshots: Default::default(),
             strokes: Default::default(),
+            dragged: None,
             listed_assets: Default::default(),
             display_table: Default::default(),
         }
@@ -1060,6 +1064,12 @@ pub mod web {
             self.0.stroke_push(stroke, points).map(Vec::from).map_err(error)
         }
 
+        /// Appends `[x, y, pressure, time]` quadruples (milliseconds since the press) to stroke `stroke`: an airbrush paints on while the pointer rests.
+        #[wasm_bindgen(js_name = strokePushTimed)]
+        pub fn stroke_push_timed(&mut self, stroke: u32, points: &[f64]) -> Result<Vec<i32>, JsError> {
+            self.0.stroke_push_timed(stroke, points).map(Vec::from).map_err(error)
+        }
+
         /// Ends stroke `stroke`: one history step, the command's answer as JSON.
         #[wasm_bindgen(js_name = strokeEnd)]
         pub fn stroke_end(&mut self, stroke: u32) -> Result<String, JsError> {
@@ -1094,6 +1104,20 @@ pub mod web {
             let (families, new) = crate::add_new_face(bytes);
             let refreshed = if new { self.0.refresh_type_in(&families) } else { 0 };
             json!({ "families": families, "refreshed": refreshed }).to_string()
+        }
+
+        /// Shows a dragged move (`request` as JSON) at (`dx`, `dy`); answers the
+        /// `[x0, y0, x1, y1]` to draw again ([`crate::PhotoDocument::drag_show`]).
+        #[wasm_bindgen(js_name = dragShow)]
+        pub fn drag_show(&mut self, request: &str, dx: i32, dy: i32) -> Result<Vec<i32>, JsError> {
+            let request = kition_kit::parse_params(request).map_err(error)?;
+            self.0.drag_show(&request, dx, dy).map(Vec::from).map_err(error)
+        }
+
+        /// Ends the dragged move's preview; answers the `[x0, y0, x1, y1]` to draw again.
+        #[wasm_bindgen(js_name = dragEnd)]
+        pub fn drag_end(&mut self) -> Vec<i32> {
+            Vec::from(self.0.drag_end())
         }
 
         #[wasm_bindgen(js_name = omitLayer)]

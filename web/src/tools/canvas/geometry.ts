@@ -440,6 +440,31 @@ export function dragCrop(start: CropBox, handle: Handle, from: Point, to: Point,
   return { x: nextCentre.x - width / 2, y: nextCentre.y - height / 2, width, height, angle: start.angle }
 }
 
+/** The turn, in degrees (−45 to 45), that a line drawn along something level or upright asks of the crop frame. */
+export function straightenAngle(from: Point, to: Point): number {
+  const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI
+  const turned = angle - Math.round(angle / 90) * 90
+  return Object.is(turned, -0) ? 0 : turned
+}
+
+/** The largest frame of proportions `ratio` [w, h] turned by `angle` degrees that stays inside a `width` × `height` image, centred on it. */
+export function turnedCrop(width: number, height: number, ratio: readonly [number, number], angle: number): CropBox {
+  const turn = (Math.abs(angle) * Math.PI) / 180
+  const cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn))
+  const proportion = ratio[0] / ratio[1]
+  const w = Math.min(width / (cos + sin / proportion), height / (sin + cos / proportion))
+  const h = w / proportion
+  return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h, angle }
+}
+
+/** The lines a crop frame can show inside it: each guide's segments in the frame's own square (0 to 1). */
+export const CROP_GUIDES: Readonly<Record<string, readonly (readonly [number, number, number, number])[]>> = {
+  thirds: [1 / 3, 2 / 3].flatMap((k) => [[k, 0, k, 1], [0, k, 1, k]] as const),
+  grid: [1, 2, 3, 4, 5, 6, 7].flatMap((n) => [[n / 8, 0, n / 8, 1], [0, n / 8, 1, n / 8]] as const),
+  diagonal: [[0, 0, 1, 1], [1, 0, 0, 1]],
+  goldenRatio: [0.381966, 0.618034].flatMap((k) => [[k, 0, k, 1], [0, k, 1, k]] as const),
+}
+
 /** The crop frame in whole pixels, as `image.crop` takes it. */
 export function cropParams(box: CropBox) {
   const width = Math.max(1, Math.round(box.width))

@@ -1,0 +1,26 @@
+format: 1
+id: photo.editor.option-bars/option-bars
+feature: photo.editor.option-bars
+intent: >-
+  Every bar fits a 1440 pixel window; the Pen's Selection, Mask and Shape wait for a path; Move's Align left
+  edges moves the layer to the selection's edge; with the airbrush on, paint builds up while the pointer rests
+  and the release keeps it; the Pattern Stamp shows its pattern and its Opacity thins it; a shape takes the
+  bar's fill and stroke colours; a closed Pen path becomes a shape layer and a selection; Fill Screen covers
+  the canvas and Fit Screen shows the whole image.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/option-bars.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/option-bars.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

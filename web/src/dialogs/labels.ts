@@ -25,6 +25,8 @@ const LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'file.export.saveForWebLegacy': { scale: 'Percent' },
   'file.automate.contactSheetII': { fontFamily: 'Font' },
   'image.analysis.placeScaleMarker': { fontFamily: 'Font' },
+  'slice.set': { kind: 'Slice Type', url: 'URL', message: 'Message Text', altText: 'Alt Text', cellText: 'Cell Text' },
+  'slice.divide': { horizontal: 'Slices Down', vertical: 'Slices Across' },
 }
 
 /**

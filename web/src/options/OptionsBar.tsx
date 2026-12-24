@@ -23,7 +23,7 @@ const BARS: Record<PhotoToolId, Bar> = {
   MagicWand: MagicWandBar,
   Crop: CropBar,
   Slice: MeasureBar,
-  SliceSelect: () => null,
+  SliceSelect: MeasureBar,
   Eyedropper: EyedropperBar,
   Ruler: MeasureBar,
   Note: MeasureBar,

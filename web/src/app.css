@@ -90,6 +90,13 @@
   padding: 0;
   border: 0;
 }
+/* The Gradient tool's styles: small squares of the gradient each draws. */
+.photo-gradient-style {
+  display: inline-block;
+  flex: none;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
 
 .photo-swatch {
   position: relative;

@@ -6,13 +6,14 @@ import type { PhotoToolEnv } from './common'
 import { brushTool, clickFill, gradientTool, quickSelectionTool, withAltPick } from './paint'
 import { magicWandTool, marqueeTool, objectSelectionTool, singleLineMarqueeTool } from './select'
 import { clickLassoTool, lassoTool } from './lasso'
-import { selectionDragTool, sliceSelectTool, sliceTool } from './transformLike'
+import { selectionDragTool } from './transformLike'
+import { countTool, rulerTool, sliceSelectTool, sliceTool } from './measure'
 import { cropTool } from './crop'
 import { moveTool } from './move'
 import { directSelectionTool, lineTool, pathSelectionTool, penTool, shapeTool } from './shape'
 import { convertPointTool } from './pathTools'
 import { typeTool } from './type'
-import { eyedropperTool, markTool, rulerTool, zoomTool } from './view'
+import { eyedropperTool, noteTool, zoomTool } from './view'
 
 export type { CropFrame, PendingClicks, PhotoToolEnv, TransformBox, TransformMode } from './common'
 export { dashed, drawCropProposal, drawPathOutline, drawSelectionAnts, drawTransformBox, type PathData } from './common'
@@ -44,8 +45,8 @@ const FACTORIES: Record<PhotoToolId, Factory> = {
   SliceSelect: sliceSelectTool,
   Eyedropper: eyedropperTool,
   Ruler: rulerTool,
-  Note: (env) => markTool('Note', env),
-  Count: (env) => markTool('Count', env),
+  Note: noteTool,
+  Count: countTool,
   SpotHealing: brush('SpotHealing'),
   Healing: brush('Healing'),
   Patch: (env) => selectionDragTool('Patch', env),
