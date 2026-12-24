@@ -213,6 +213,23 @@ fn healing_brush_takes_destination_colour_and_source_texture() {
     }
 }
 
+/// A stroke over the image's edge: what lies past it is transparent, not black to blend towards.
+#[test]
+fn healing_brush_over_the_edge_keeps_the_colour_there() {
+    for depth in [8u64, 32] {
+        let mut s = session(96, 64, depth, "rgb");
+        paint_layer(&mut s, |x, y| if (46..50).contains(&x) && y < 40 { [0.2, 0.15, 0.1, 1.0] } else { [0.7, 0.72, 0.7, 1.0] });
+        s.execute("paint.healingBrush", json!({"points": [[48, 2], [48, 20], [48, 38]], "source": [16, 34], "size": 20, "hardness": 1})).unwrap();
+        for y in 0..12 {
+            for x in 40..56 {
+                let [r, g, b, a] = rgba(&s, x, y);
+                assert!((r - 0.7).abs() < 0.03 && (g - 0.72).abs() < 0.03 && (b - 0.7).abs() < 0.03, "depth {depth} at {x},{y}: {r} {g} {b}");
+                assert!(a > 0.99, "depth {depth} at {x},{y}: alpha {a}");
+            }
+        }
+    }
+}
+
 #[test]
 fn spot_healing_removes_blemish_all_types() {
     for (depth, kind) in [(8u64, "smart"), (16, "smart"), (32, "smart"), (8, "proximityMatch"), (16, "createTexture")] {

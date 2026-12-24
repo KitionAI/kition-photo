@@ -216,12 +216,20 @@ fn per_channel(w: usize, h: usize, ch: usize, f: impl Fn(usize) -> Vec<f32> + Sy
 /// grid edge that are in the mask see a Neumann (free) boundary there, so callers should leave a one
 /// pixel unmasked margin for a fully Dirichlet problem.
 pub fn seamless_clone(w: usize, h: usize, ch: usize, src: &[f32], dst: &[f32], mask: &[bool]) -> Vec<f32> {
+    seamless_clone_open(w, h, ch, src, dst, mask, &vec![false; mask.len()])
+}
+
+/// [`seamless_clone`] beside pixels that hold nothing (`empty`: transparent, or past the image's edge):
+/// those have no colour to match, so the boundary is free there (Neumann) and they stay as `dst`.
+pub fn seamless_clone_open(w: usize, h: usize, ch: usize, src: &[f32], dst: &[f32], mask: &[bool], empty: &[bool]) -> Vec<f32> {
     assert_eq!(src.len(), w * h * ch);
     assert_eq!(dst.len(), w * h * ch);
     assert_eq!(mask.len(), w * h);
+    assert_eq!(empty.len(), w * h);
+    let open: Vec<bool> = mask.iter().zip(empty).map(|(m, e)| *m || *e).collect();
     per_channel(w, h, ch, |c| {
-        let mut hv: Vec<f32> = (0..w * h).map(|i| if mask[i] { 0.0 } else { dst[i * ch + c] - src[i * ch + c] }).collect();
-        solve_membrane(w, h, mask, &mut hv);
+        let mut hv: Vec<f32> = (0..w * h).map(|i| if open[i] { 0.0 } else { dst[i * ch + c] - src[i * ch + c] }).collect();
+        solve_membrane(w, h, &open, &mut hv);
         (0..w * h).map(|i| if mask[i] { src[i * ch + c] + hv[i] } else { dst[i * ch + c] }).collect()
     })
 }

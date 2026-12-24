@@ -77,15 +77,16 @@ fn heal_region_coarse(fmt: &PixelFormat, src: &Region, dst: &Region, mask: &[boo
     }
     let (w, h, n) = (dst.width(), dst.height(), dst.ch);
     let (cw, chh) = (w.div_ceil(step), h.div_ceil(step));
-    // A cell is unknown when every pixel in it is patched; otherwise it holds the mean mismatch
-    // `dst - src` of its unpatched pixels (the Dirichlet data of the coarse problem).
+    // A cell is unknown when every pixel in it is patched or empty; otherwise it holds the mean mismatch
+    // `dst - src` of its unpatched pixels that hold something (the Dirichlet data of the coarse problem).
+    let empty = super::empty_pixels(fmt, src, dst);
     let mut diff = vec![0.0f32; cw * chh * n];
     let mut hole = vec![true; cw * chh];
     let mut count = vec![0u32; cw * chh];
     for y in 0..h {
         for x in 0..w {
             let i = y * w + x;
-            if mask[i] {
+            if mask[i] || empty[i] {
                 continue;
             }
             let c = (y / step) * cw + x / step;

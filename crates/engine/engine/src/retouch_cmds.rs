@@ -449,8 +449,19 @@ fn pad_coverage(bounds: Rect, cov: &[f32], m: i32) -> (Rect, Vec<f32>) {
     (g, out)
 }
 
+/// The pixels where the source or the destination holds nothing: fully transparent, as everything past
+/// a layer's pixels is. They have no colour a heal could match.
+fn empty_pixels(fmt: &PixelFormat, src: &Region, dst: &Region) -> Vec<bool> {
+    let n = dst.ch;
+    match alpha_index(fmt) {
+        Some(a) => src.data.chunks_exact(n).zip(dst.data.chunks_exact(n)).map(|(s, d)| s[a] <= 0.0 || d[a] <= 0.0).collect(),
+        None => vec![false; dst.width() * dst.height()],
+    }
+}
+
 /// Seamless-clone `src` into `dst` over the mask (both regions cover the same rect). The solve runs
-/// only on the mask's bounding box plus a one-pixel Dirichlet ring; the rest is `dst`.
+/// only on the mask's bounding box plus a one-pixel Dirichlet ring; the rest is `dst`. Where the ring is
+/// [`empty_pixels`] it gives no colour to match (a stroke over the image's edge does not darken).
 fn heal_region(fmt: &PixelFormat, src: &Region, dst: &Region, mask: &[bool]) -> Region {
     let w = dst.width();
     let bbox = mask.iter().enumerate().filter(|(_, m)| **m).fold(Rect::EMPTY, |r, (i, _)| {
@@ -464,7 +475,7 @@ fn heal_region(fmt: &PixelFormat, src: &Region, dst: &Region, mask: &[bool]) -> 
     let r = bbox.inflate(1).intersect(&dst.rect);
     let (s, d) = (src.crop(r), dst.crop(r));
     let m: Vec<bool> = (r.y0..r.y1).flat_map(|y| (r.x0..r.x1).map(move |x| (x, y))).map(|(x, y)| mask[dst.index(x, y)]).collect();
-    let mut data = poisson::seamless_clone(d.width(), d.height(), d.ch, &s.data, &d.data, &m);
+    let mut data = poisson::seamless_clone_open(d.width(), d.height(), d.ch, &s.data, &d.data, &m, &empty_pixels(fmt, &s, &d));
     clamp_samples(fmt, &mut data);
     let (n, rw) = (dst.ch, r.width() as usize);
     for y in r.y0..r.y1 {
