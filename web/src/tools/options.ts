@@ -462,6 +462,17 @@ export function selectionModeFor(id: PhotoToolId, bar: SelectionMode, keys: { sh
   return bar
 }
 
+/**
+ * What a press of a selection tool does with these keys: `selectionModeFor`, but Alt with nothing
+ * selected has nothing to take away from or to keep, so it selects anew (a marquee then draws from
+ * its middle). A Subtract or Intersect chosen in the bar stays.
+ */
+export function pressMode(id: PhotoToolId, bar: SelectionMode, keys: { shift: boolean; alt: boolean }, selected: boolean): SelectionMode {
+  const mode = selectionModeFor(id, bar, keys)
+  const takes = mode === 'subtract' || mode === 'intersect'
+  return !selected && keys.alt && takes && selectionModeFor(id, bar, { shift: false, alt: false }) === 'replace' ? 'replace' : mode
+}
+
 type Point = { x: number; y: number }
 
 /**

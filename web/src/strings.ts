@@ -628,6 +628,8 @@ const STAGE5_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['properties.maskDisable', 'Disable', '停用'],
   ['properties.maskEnable', 'Enable', '启用'],
   ['properties.maskDelete', 'Delete', '删除'],
+  ['brush.diameter', 'Diameter:', '直径：'],
+  ['brush.hardness', 'Hardness:', '硬度：'],
   ['brush.openPicker', 'Open the brush preset picker', '打开画笔预设选取器'],
   ['brush.noSmoothing', 'Smoothing is the Brush, Pencil and Eraser’s.', '平滑只用于画笔、铅笔和橡皮擦。'],
   ['gradient.title', 'Gradient Editor', '渐变编辑器'],

@@ -15,6 +15,8 @@ type CanvasProps = ComponentProps<typeof KitDocumentCanvas> & {
   held: Live<HeldKeys>
   /** The Move tool a press with Cmd held takes (a temporary Move), or null where Cmd is the tool's own. */
   temporaryMove: KitTool | null
+  /** Changes the brush on the canvas instead of painting, for a press with Ctrl and Alt held; null for a tool without a size. */
+  resizeBrush: ((pointer: KitPointer, context: Context) => Gesture) | null
   /** A cursor the active tool asks for now (a handle's arrows, the brush outline's none), over its own. */
   cursor: string | null
   /** Preferences › General's Zoom with Scroll Wheel: the plain wheel zooms too. */
@@ -34,7 +36,7 @@ export type SpaceMoves = { spaceMove?: (dx: number, dy: number) => void }
  * moves instead; Cmd turns a press into the Move tool's; and the wheel
  * zooms with Alt as with Cmd, a mouse notch by at most 1.2 times.
  */
-export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, cursor, viewport, wheelZooms = false, ...props }: CanvasProps) {
+export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, resizeBrush, cursor, viewport, wheelZooms = false, ...props }: CanvasProps) {
   const ui = useUi()
   const { host } = useKitEditor()
   const allowed = !host.readOnly && !ui.state(`tool:${activeTool}`).denied
@@ -42,6 +44,8 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
   allowedNow.current = allowed
   const temporaryNow = useRef(temporaryMove)
   temporaryNow.current = temporaryMove
+  const resizeNow = useRef(resizeBrush)
+  resizeNow.current = resizeBrush
   const keys = useLive(held)
   // The preview of the gesture under way, put back when a repaint of an earlier edit clears it.
   const preview = useRef<HeldPreview | null>(null)
@@ -56,6 +60,7 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, c
     const startOf = (pointer: KitPointer, nextContext: Context): Gesture | void => {
       const now = held.get()
       if (now.space) return (pointer.meta ? ZOOM_TOOL : HAND_TOOL).begin(pointer, nextContext)
+      if (resizeNow.current && now.ctrl && pointer.alt) return resizeNow.current(pointer, nextContext)
       const move = temporaryNow.current
       // Cmd is the Move tool's for this press: its own Auto-Select, not Cmd's toggle of it.
       if (move && pointer.meta) return move.begin({ ...pointer, meta: false }, nextContext)

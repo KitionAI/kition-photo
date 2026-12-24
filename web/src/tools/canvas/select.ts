@@ -1,6 +1,6 @@
 import type { KitPointer, KitTool } from '@kition/sdk/editor'
 import type { PhotoToolId } from '../catalog'
-import { marqueeEnd, pixelArea, selectionModeFor, toolParams } from '../options'
+import { marqueeEnd, pixelArea, pressMode, selectionModeFor, toolParams } from '../options'
 import { NO_REPAINT, ellipseOutline, rectDrag, type KitGesture, type PhotoToolEnv } from './common'
 import { centredBox, insideOutline } from './geometry'
 
@@ -75,7 +75,7 @@ export function withOutlineMove(id: PhotoToolId, tool: KitTool, env: PhotoToolEn
  */
 export function marqueeTool(id: 'RectMarquee' | 'EllipseMarquee', ellipse: boolean, env: PhotoToolEnv): KitTool {
   const done = (area: { x: number; y: number; width: number; height: number }, start: KitPointer) => {
-    const mode = selectionModeFor(id, env.options.selectionMode, start)
+    const mode = pressMode(id, env.options.selectionMode, start, env.selection != null)
     if (area.width < 1 || area.height < 1) {
       if (mode === 'replace' || mode === 'intersect') void env.run('edit.deselectAll', {}, NO_REPAINT)
       else return false
@@ -95,7 +95,7 @@ export function marqueeTool(id: 'RectMarquee' | 'EllipseMarquee', ellipse: boole
       // Shift and Alt at the press choose the mode (add, subtract); pressed again (or first) after
       // it, they square the box and draw it from its centre.
       let shiftFree = !pressed.shift
-      let altFree = !pressed.alt
+      let altFree = !pressed.alt || pressMode(id, env.options.selectionMode, pressed, env.selection != null) === 'replace'
       const area = (start: KitPointer, raw: KitPointer) => {
         const pointer = snap(raw)
         if (!pointer.shift) shiftFree = true
@@ -170,7 +170,7 @@ export function singleLineMarqueeTool(id: 'SingleRowMarquee' | 'SingleColumnMarq
       const x = Math.min(width - 1, Math.max(0, Math.floor(at.x)))
       const y = Math.min(height - 1, Math.max(0, Math.floor(at.y)))
       const area = row ? { x: 0, y, width, height: 1 } : { x, y: 0, width: 1, height }
-      void env.run('select.rect', { ...area, mode: selectionModeFor(id, env.options.selectionMode, pointer), ...toolParams(id, env.options) }, NO_REPAINT)
+      void env.run('select.rect', { ...area, mode: pressMode(id, env.options.selectionMode, pointer, env.selection != null), ...toolParams(id, env.options) }, NO_REPAINT)
     },
   }
   return withOutlineMove(id, tool, env)
@@ -180,7 +180,7 @@ export function singleLineMarqueeTool(id: 'SingleRowMarquee' | 'SingleColumnMarq
 export function objectSelectionTool(env: PhotoToolEnv): KitTool {
   const tool = rectDrag('ObjectSelection', 'crosshair', (area, start) => {
     if (area.width < 2 || area.height < 2) return false
-    void env.run('select.object', { area: { x: area.x, y: area.y, width: area.width, height: area.height }, mode: selectionModeFor('ObjectSelection', 'replace', start), ...toolParams('ObjectSelection', env.options) }, NO_REPAINT)
+    void env.run('select.object', { area: { x: area.x, y: area.y, width: area.width, height: area.height }, mode: pressMode('ObjectSelection', 'replace', start, env.selection != null), ...toolParams('ObjectSelection', env.options) }, NO_REPAINT)
   })
   return withOutlineMove('ObjectSelection', tool, env)
 }
@@ -189,7 +189,7 @@ export function magicWandTool(env: PhotoToolEnv): KitTool {
   const tool: KitTool = {
     id: 'MagicWand',
     cursor: 'crosshair',
-    begin: (pointer) => void env.run('select.magicWand', { x: Math.floor(pointer.x), y: Math.floor(pointer.y), mode: selectionModeFor('MagicWand', env.options.selectionMode, pointer), ...toolParams('MagicWand', env.options) }, NO_REPAINT),
+    begin: (pointer) => void env.run('select.magicWand', { x: Math.floor(pointer.x), y: Math.floor(pointer.y), mode: pressMode('MagicWand', env.options.selectionMode, pointer, env.selection != null), ...toolParams('MagicWand', env.options) }, NO_REPAINT),
   }
   return withOutlineMove('MagicWand', tool, env)
 }

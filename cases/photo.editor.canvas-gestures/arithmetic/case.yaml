@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.canvas-gestures/arithmetic
+feature: photo.editor.canvas-gestures
+intent: >-
+  A shape's box squared and drawn from its middle, the corners of a polygon and of a line, and the brush after
+  a drag, kept within its limits.
+layer: gate
+source:
+  kind: probe
+  from: web/src/tools/canvas/gestures.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/tools/canvas/gestures.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

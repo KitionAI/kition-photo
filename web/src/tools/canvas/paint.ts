@@ -8,6 +8,7 @@ import { picksColour } from '../altPicks'
 import { toEngine } from '../../engineColor'
 import type { LivePreview } from './live'
 import { LIVE_COMMANDS, timedPoint } from './stroke'
+import { eyedropperGesture } from './eyedropper'
 
 /** Brush-like tools with no colour of their own show their reach in the accent at this opacity while painting. */
 const REACH_ALPHA = 0.35
@@ -21,6 +22,27 @@ const SOURCED = new Set(['CloneStamp', 'Healing'])
 /** The tools with the airbrush switch, and how often (ms) a resting one sprays. */
 const AIRBRUSHED = new Set(['Brush', 'Eraser'])
 const AIRBRUSH_EVERY_MS = 50
+
+/** Half the crosshair on the Clone Stamp's source (screen pixels). */
+const SOURCE_MARK = 7
+
+/** The crosshair where the Clone Stamp and the Healing Brush copy from. */
+function drawSourceMark(context: CanvasRenderingContext2D, source: { x: number; y: number }) {
+  // On whole pixels, so its thin lines stay thin.
+  const at = { x: Math.floor(source.x) + 0.5, y: Math.floor(source.y) + 0.5 }
+  context.beginPath()
+  context.moveTo(at.x - SOURCE_MARK, at.y)
+  context.lineTo(at.x + SOURCE_MARK, at.y)
+  context.moveTo(at.x, at.y - SOURCE_MARK)
+  context.lineTo(at.x, at.y + SOURCE_MARK)
+  context.setLineDash([])
+  context.lineWidth = 3
+  context.strokeStyle = 'rgba(0, 0, 0, 0.65)'
+  context.stroke()
+  context.lineWidth = 1
+  context.strokeStyle = '#ffffff'
+  context.stroke()
+}
 
 /** What a tool adds to its stroke besides the brush options, or null when the press is not a stroke (Alt-click sets a source). */
 function strokeExtras(id: string, env: PhotoToolEnv, start: KitPointer): Record<string, unknown> | null {
@@ -37,8 +59,11 @@ function strokeExtras(id: string, env: PhotoToolEnv, start: KitPointer): Record<
     env.say?.('clone.noSource')
     return null
   }
-  // The source keeps its offset from the brush's first point.
-  return { offset: [Math.round(env.cloneSource.x - start.x), Math.round(env.cloneSource.y - start.y)] }
+  // The source keeps its offset from the brush's first point; with Aligned on, from the first point
+  // of the first stroke since the source was set, so a later stroke goes on with the same picture.
+  const kept = env.options.aligned ? env.cloneOffset?.current : null
+  const offset = kept ?? { x: Math.round(env.cloneSource.x - start.x), y: Math.round(env.cloneSource.y - start.y) }
+  return { offset: [offset.x, offset.y] }
 }
 
 /**
@@ -70,7 +95,7 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
     id,
     cursor: 'crosshair',
     begin: (start, context) => {
-      if (picksColour(id, start)) return eyedropperGesture(env, start)
+      if (picksColour(id, start)) return eyedropperGesture(env, start, context.overlay)
       const { overlay, viewport } = context
       const size = env.options.size
       const extras = strokeExtras(id, env, start)
@@ -104,6 +129,12 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
       const drawLine = () => points.forEach((point, index) => segment(points[Math.max(0, index - 1)], point))
       const live = LIVE_COMMANDS.has(command) && env.liveStroke ? env.liveStroke(command, { points: points.map((point) => [...point]), ...params }, viewport, drawLine) : null
       if (!live) drawLine()
+      const offset = SOURCED.has(id) ? (extras.offset as [number, number]) : null
+      /** Where the stroke copies from, while the engine shows it (else the stroke's own line has the overlay). */
+      const markSource = (at: { x: number; y: number }) => {
+        if (offset && live && !live.failed) overlay.draw((canvas, toScreen) => drawSourceMark(canvas, toScreen(at.x + offset[0], at.y + offset[1])))
+      }
+      markSource(start)
       const lastPoint = () => points[points.length - 1]
       const place = (pointer: KitPointer, zoom: number) => {
         if (!pointer.shift) {
@@ -139,6 +170,7 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
         move: (pointer, now) => {
           const at = place(pointer, now.viewport.view.zoom)
           add(pointAt(at.x, at.y, pointer.pressure))
+          markSource(at)
           rest()
         },
         cancel: () => {
@@ -152,6 +184,10 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
           const last = lastPoint()
           if (at.x !== last[0] || at.y !== last[1]) add(pointAt(at.x, at.y, pointer.pressure))
           strokeEnd = lastPoint()
+          if (offset) {
+            if (live && !live.failed) overlay.clear()
+            if (env.cloneOffset) env.cloneOffset.current = env.options.aligned ? { x: offset[0], y: offset[1] } : null
+          }
           // Effects on this layer, its group or a clipped layer can extend beyond the brush tip.
           const damage = env.hasLayerEffects ? null : strokeArea(points, size)
           if (!live) return env.run(command, { points, ...params }, damage)
@@ -165,22 +201,9 @@ export function brushTool(id: PhotoToolId, command: string, env: PhotoToolEnv): 
   }
 }
 
-/** The temporary Eyedropper: the press and the drag after it set the foreground colour, sampled as the Eyedropper's options say. */
-export function eyedropperGesture(env: PhotoToolEnv, start: KitPointer): KitGesture {
-  let asked = 0
-  const sample = (pointer: KitPointer) => {
-    const mine = ++asked
-    void env.query<number[]>('file.sampleColor', { x: Math.floor(pointer.x), y: Math.floor(pointer.y), ...toolParams('Eyedropper', env.options) }).then((rgba) => {
-      if (rgba && mine === asked) env.pick([0, 1, 2].map((channel) => Math.round(rgba[channel] * 255)) as [number, number, number], false)
-    })
-  }
-  sample(start)
-  return { move: sample, end: sample }
-}
-
 /** A tool whose Alt-press picks the foreground colour (Paint Bucket, Gradient) and otherwise does its own. */
 export function withAltPick(id: PhotoToolId, tool: KitTool, env: PhotoToolEnv): KitTool {
-  return { ...tool, begin: (pointer, context) => (picksColour(id, pointer) ? eyedropperGesture(env, pointer) : tool.begin(pointer, context)) }
+  return { ...tool, begin: (pointer, context) => (picksColour(id, pointer) ? eyedropperGesture(env, pointer, context.overlay) : tool.begin(pointer, context)) }
 }
 
 /** How often (ms) Quick Selection grows the selection during a drag. */

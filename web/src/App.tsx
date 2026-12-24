@@ -47,6 +47,8 @@ import type { SplitKind } from './tools/canvas/warp'
 import { livePreview } from './tools/canvas/live'
 import { createHeldKeys } from './tools/held'
 import { BrushCursor, outlineDiameter, type CanvasPoint } from './tools/BrushCursor'
+import { SelectionBadge } from './tools/SelectionBadge'
+import { brushResizeGesture } from './tools/canvas/brushResize'
 import { previewEngine, useFreeTransform } from './tools/useFreeTransform'
 import { Nudges, digitTarget } from './tools/canvasKeys'
 import { NO_REPAINT } from './tools/canvas/common'
@@ -57,7 +59,7 @@ import { SHIFT_SWITCH, usePhotoPrefs, type PhotoPrefs } from './prefs'
 import { ensureFamily, loadCatalog, type FontEngine } from './fonts/served'
 import { paintsPixels, rasterizeNeeded, rasterizeThenPaint, withRasterizePrompt, type RasterizeAsk } from './tools/rasterize'
 import { RasterizePrompt } from './tools/RasterizePrompt'
-import { optionsFor, toolFields, toolParams, type ToolOptions } from './tools/options'
+import { optionsFor, pressMode, toolFields, toolParams, type SelectionMode, type ToolOptions } from './tools/options'
 import { DefaultColorsIcon, QuickMaskIcon, SwapColorsIcon } from './tools/icons'
 import { PhotoToolRail, type ToolKeys } from './tools/PhotoToolRail'
 import { toolFor, type PhotoToolId } from './tools/catalog'
@@ -136,6 +138,8 @@ const PATH_EDIT_TOOLS: ReadonlySet<string> = new Set(['Pen', 'PathSelection', 'D
 /** The menu rows View answers itself, with their keys (Cmd+R Rulers, Cmd+; Guides, Cmd+' Grid…). */
 /** Edit › Transform's rows the editor answers with Free Transform's box in that mode (Warp: with its grid). */
 const TRANSFORM_MODE_ROWS: Readonly<Record<string, TransformMode | 'warp'>> = { 'edit.transform.scale': 'scale', 'edit.transform.rotate': 'rotate', 'edit.transform.skew': 'skew', 'edit.transform.distort': 'distort', 'edit.transform.perspective': 'perspective', 'edit.transform.warp': 'warp' }
+/** The tools whose press selects, by itself or with the selection there. */
+const SELECTION_TOOLS: ReadonlySet<PhotoToolId> = new Set<PhotoToolId>(['RectMarquee', 'EllipseMarquee', 'SingleRowMarquee', 'SingleColumnMarquee', 'Lasso', 'PolygonLasso', 'MagneticLasso', 'MagicWand', 'QuickSelection', 'ObjectSelection'])
 /** The modes that move corners or points alone, which type and shapes take only rasterized (the engine's rule). */
 const PIXEL_MODES: ReadonlySet<string> = new Set(['distort', 'perspective', 'warp'])
 /** Edit › Transform's turns and flips: with the box open they turn the box, about its reference point. */
@@ -307,6 +311,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     workspace.current?.focus()
   }, [textDraft, textPending])
   const [cloneSource, setCloneSource] = useState<{ x: number; y: number } | null>(null)
+  const cloneOffset = useRef<{ x: number; y: number } | null>(null)
   const [zoom, setZoom] = useState<number | null>(null)
   // Scrolling stops a margin past the picture: the view never leaves it for empty canvas.
   const [shown, setShown] = useState<{ zoom: number; width: number; height: number } | null>(null)
@@ -1067,7 +1072,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         typeHover: (pointer, context) => typeHoverNow.current(pointer, context),
         editTextAt: (pointer) => void editTextAtNow.current(pointer),
         cloneSource,
-        setCloneSource,
+        setCloneSource: (source) => {
+          cloneOffset.current = null
+          setCloneSource(source)
+        },
+        cloneOffset,
         pending,
         moving: setMoving,
         // The engine paints a brush stroke while it is drawn
@@ -1196,6 +1205,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   )
   // The Info panel reads the pointer on every move over the canvas, whatever the tool or the view is
   // doing; the brush outline follows it in the canvas's pixels.
+  const [heldMode, setHeldMode] = useState<SelectionMode | null>(null)
   const trackedTool = useMemo(() => {
     const tracked = trackPointer(canvasTool, pointer.set)
     return {
@@ -1208,20 +1218,51 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         canvasPointer.set(null)
         tracked.leave?.(context)
       },
+      // The keys of the press say what a selection does with the one there; changed mid-drag they shape it.
+      begin: (at: Parameters<KitTool['begin']>[0], context: Parameters<KitTool['begin']>[1]) => {
+        const gesture = tracked.begin(at, context)
+        if (!gesture || !SELECTION_TOOLS.has(tool)) return gesture
+        setHeldMode(pressMode(tool, optionsNow.current.selectionMode, at, stateNow.current?.hasSelection ?? false))
+        const { end, cancel } = gesture
+        return { ...gesture, end: (...given: Parameters<NonNullable<typeof end>>) => { setHeldMode(null); return end?.(...given) }, cancel: (...given: Parameters<NonNullable<typeof cancel>>) => { setHeldMode(null); cancel?.(...given) } }
+      },
     }
-  }, [canvasTool, pointer, canvasPointer])
+  }, [canvasTool, pointer, canvasPointer, tool])
   // The brush outline: the brush tools' cursor, unless a held key gives the press to something else.
   const brushLike = Boolean(toolFor(tool)?.brush) && !transformOpen
   const altOwn = keys.alt && !keys.meta && (ALT_PICKS.has(tool) || tool === 'CloneStamp' || tool === 'Healing')
   // Caps Lock gives the other of the two cursors Preferences › General chooses (outline or precise).
   const precise = (prefs.brushCursor === 'precise') !== keys.capsLock
-  const outline = brushLike && !keys.space && !(keys.meta && temporaryMove) && !altOwn && !precise ? outlineDiameter(options.size, zoom) : null
+  // Ctrl and Alt held with a tool that has a size: a drag changes the brush instead of painting (`brushResizeGesture`).
+  const sized = !transformOpen && toolFields(tool).includes('size')
+  const resizeHeld = sized && Boolean(keys.ctrl) && keys.alt
+  const [resizing, setResizing] = useState(false)
+  const outline = brushLike && !resizing && !keys.space && !(keys.meta && temporaryMove && !resizeHeld) && !altOwn && !precise ? outlineDiameter(options.size, zoom) : null
+  const resizeBrush = useCallback(
+    (at: Parameters<KitTool['begin']>[0], context: Parameters<KitTool['begin']>[1]) => {
+      const now = optionsNow.current
+      setResizing(true)
+      return brushResizeGesture(
+        { size: now.size, hardness: toolFields(tool).includes('hardness') ? now.hardness : null },
+        at,
+        context,
+        { diameter: t('brush.diameter'), hardness: t('brush.hardness') },
+        ({ size, hardness }) => setToolOptions(tool, hardness == null ? { size } : { size, hardness }),
+        () => setResizing(false),
+      )
+    },
+    [tool, t, setToolOptions],
+  )
+  /** What the next press of a selection tool does with the selection, by its cursor; none while the press is another tool's. */
+  const selects = SELECTION_TOOLS.has(tool) && !transformOpen && !keys.space && (heldMode != null || !keys.meta)
 
   // A right click on the canvas opens the tool's menu there, with a brush
   // tool the brush preset picker; Cmd (Ctrl) held lists the layers under the pointer. The
   // shared canvas drops right presses: Photo listens itself, as for Space and the wheel.
   const brushLikeNow = useRef(brushLike)
   brushLikeNow.current = brushLike
+  const sizedNow = useRef(sized)
+  sizedNow.current = sized
   const [canvasMenu, setCanvasMenu] = useState<{ at: { x: number; y: number }; rows: CanvasMenuRow[]; point: { x: number; y: number } | null } | null>(null)
   const openCanvasMenuNow = useRef<(at: { x: number; y: number }, meta: boolean) => void>(() => undefined)
   useEffect(() => {
@@ -1230,6 +1271,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       if (!(target instanceof Element) || target.getAttribute('data-testid') !== 'kit-canvas-surface' || !workspace.current?.contains(target)) return
       event.preventDefault()
       event.stopPropagation()
+      // Ctrl and Alt resize the brush; on a Mac a Ctrl press is a right click to the browser as well.
+      if (event.ctrlKey && event.altKey && sizedNow.current) return
       openCanvasMenuNow.current({ x: event.clientX, y: event.clientY }, event.metaKey || event.ctrlKey)
     }
     window.addEventListener('contextmenu', menu, true)
@@ -2106,8 +2149,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               onDenied={denyTools}
               held={held}
               temporaryMove={temporaryMove}
+              resizeBrush={sized ? resizeBrush : null}
               wheelZooms={prefs.zoomWithWheel}
-              cursor={toolCursor ?? (outline != null ? 'none' : null)}
+              cursor={toolCursor ?? (outline != null || resizing ? 'none' : null)}
               viewport={viewport}
               canvas={canvas}
               viewMemory={viewMemory}
@@ -2124,6 +2168,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               }}
             >
               {outline != null ? <BrushCursor pointer={canvasPointer} diameter={outline} hardness={toolFields(tool).includes('hardness') ? options.hardness : 100} /> : null}
+              {selects ? <SelectionBadge pointer={canvasPointer} mode={heldMode ?? pressMode(tool, options.selectionMode, keys, hasSelection)} centred={tool === 'QuickSelection'} /> : null}
               {host.init.capabilities.some(c => ['presence','lease','history-authors'].includes(c)) && <PhotoCollaboration info={state} views={view} editing={typeSession} />}
               <CommentPins views={view} start={commentStart} place={placeRequest} areas={commentAreas} onFieldClosed={focusImageAfterComment} />
               <TypeEditor session={typeSession} view={view} label={t('type.editing')} onAction={(kind) => void typeAction(kind)} />

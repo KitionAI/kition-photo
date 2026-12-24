@@ -149,6 +149,8 @@ export type PhotoToolEnv = {
   /** The Clone Stamp's and Healing Brush's source, set with Alt-click; null until then. */
   cloneSource: { x: number; y: number } | null
   setCloneSource: (source: { x: number; y: number } | null) => void
+  /** How far the source is from the brush, once a stroke with Aligned on has set it: the next strokes go on from there. Absent or null: from the source itself. */
+  cloneOffset?: { current: Point | null }
   /** The several-click tool in progress, which the editor's Enter and Escape reach. */
   pending: { current: PendingClicks | null }
   /** The Move tool says a drag started, or ended with its command run (the selected layer's mark hides meanwhile). */
@@ -233,8 +235,8 @@ export function tracePolyline(context: CanvasRenderingContext2D, toScreen: ToScr
   if (closed) context.closePath()
 }
 
-/** Previews a straight drag from `start`: the moved distance, for tools that act on release. */
-export function lineDrag(id: string, cursor: string, done: (start: KitPointer, end: KitPointer) => void): KitTool {
+/** Previews a straight drag from `start`: the moved distance, for tools that act on release. `show` draws it instead of a dashed line. */
+export function lineDrag(id: string, cursor: string, done: (start: KitPointer, end: KitPointer) => void, show?: (context: CanvasRenderingContext2D, toScreen: ToScreen, start: KitPointer, end: KitPointer) => void): KitTool {
   return {
     id,
     cursor,
@@ -244,6 +246,7 @@ export function lineDrag(id: string, cursor: string, done: (start: KitPointer, e
         move: (pointer) => {
           end = pointer
           overlay.draw((context, toScreen) => {
+            if (show) return show(context, toScreen, start, end)
             tracePolyline(context, toScreen, [
               [start.x, start.y],
               [end.x, end.y],
@@ -266,7 +269,7 @@ export function rectDrag(
   id: string,
   cursor: string,
   done: (area: Area, start: KitPointer, end: KitPointer) => void | false,
-  options: { square?: boolean; area?: (start: KitPointer, pointer: KitPointer) => Area; outline?: (context: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }) => void; fill?: () => string | null; readout?: boolean } = {},
+  options: { square?: boolean; area?: (start: KitPointer, pointer: KitPointer) => Area; outline?: (context: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }) => void; /** Draws the area itself (a shape as it will be), in place of the outline and its dashes. */ show?: (context: CanvasRenderingContext2D, toScreen: ToScreen, area: Area) => void; readout?: boolean } = {},
 ): KitTool {
   return {
     id,
@@ -282,17 +285,13 @@ export function rectDrag(
         overlay.draw((context, toScreen) => {
           const a = toScreen(area.x, area.y)
           const b = toScreen(area.x + area.width, area.y + area.height)
-          context.beginPath()
-          if (options.outline) options.outline(context, a, b)
-          else context.rect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y)
-          const fill = options.fill?.()
-          if (fill) {
-            context.globalAlpha = 0.6
-            context.fillStyle = fill
-            context.fill()
-            context.globalAlpha = 1
+          if (options.show) options.show(context, toScreen, area)
+          else {
+            context.beginPath()
+            if (options.outline) options.outline(context, a, b)
+            else context.rect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y)
+            dashed(context)
           }
-          dashed(context)
           if (options.readout) drawReadout(context, `${area.width} × ${area.height} px`, { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) })
         })
       }
@@ -312,19 +311,20 @@ export function rectDrag(
   }
 }
 
-/** A small label by the pointer (a marquee's size), on a dark chip. */
-export function drawReadout(context: CanvasRenderingContext2D, text: string, at: { x: number; y: number }) {
+/** A small label by the pointer (a marquee's size), on a dark chip, one row for each line. */
+export function drawReadout(context: CanvasRenderingContext2D, text: string | readonly string[], at: { x: number; y: number }) {
+  const lines = typeof text === 'string' ? [text] : text
   context.save()
   context.setLineDash([])
   context.font = '11px system-ui, sans-serif'
-  const width = context.measureText(text).width + 10
+  const width = Math.max(...lines.map((line) => context.measureText(line).width)) + 10
   const x = at.x + 10
   const y = at.y + 10
   context.fillStyle = 'rgba(20, 20, 24, 0.82)'
-  context.fillRect(x, y, width, 18)
+  context.fillRect(x, y, width, 3 + 15 * lines.length)
   context.fillStyle = '#ffffff'
   context.textBaseline = 'middle'
-  context.fillText(text, x + 5, y + 9)
+  lines.forEach((line, index) => context.fillText(line, x + 5, y + 9 + 15 * index))
   context.restore()
 }
 

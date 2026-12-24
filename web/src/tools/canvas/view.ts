@@ -1,21 +1,10 @@
 import { dragRect, ZOOM_TOOL, type KitTool } from '@kition/sdk/editor'
-import { toolParams } from '../options'
+import { eyedropperGesture } from './eyedropper'
 import { dashed, type PhotoToolEnv } from './common'
 
-/** The Eyedropper: the foreground colour (with Alt, the background colour) becomes the colour under the click, sampled as the options bar says. */
+/** The Eyedropper: the foreground colour (with Alt, the background colour) follows the colour under the press and the drag after it (`eyedropperGesture`). */
 export function eyedropperTool(env: PhotoToolEnv): KitTool {
-  const samples = [0, 0]
-  return {
-    id: 'Eyedropper',
-    cursor: 'crosshair',
-    begin: (pointer) => {
-      const target = pointer.alt ? 1 : 0
-      const sample = ++samples[target]
-      void env.query<number[]>('file.sampleColor', { x: Math.floor(pointer.x), y: Math.floor(pointer.y), ...toolParams('Eyedropper', env.options) }).then((rgba) => {
-        if (rgba && sample === samples[target]) env.pick([0, 1, 2].map((channel) => Math.round(rgba[channel] * 255)) as [number, number, number], pointer.alt)
-      })
-    },
-  }
+  return { id: 'Eyedropper', cursor: 'crosshair', begin: (pointer, { overlay }) => eyedropperGesture(env, pointer, overlay, pointer.alt) }
 }
 
 /** How fast a scrubby drag zooms: the zoom doubles every this many screen pixels. */

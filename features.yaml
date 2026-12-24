@@ -1021,3 +1021,14 @@ features:
     gap: "The opacity stops are not on the canvas (they are in the gradient editor and in Properties); the bar's Opacity is a new gradient's, the selected layer's is in the Layers panel."
     cases: [photo.editor.gradient-canvas/gradient, photo.editor.gradient-canvas/on-canvas]
     since: "2026-12-24"
+  - id: photo.editor.canvas-gestures
+    title: "What the canvas's tools show and do by hand: a sign by a selection tool's cursor for what the press does (+ adds, − takes away, × keeps what both have; Alt with nothing selected draws a marquee from its middle); shapes and lines shown filled and stroked as they will be while they are dragged (Shift squares or levels, Alt draws a shape from its middle); the Eyedropper follows a drag with a ring that compares the new colour with the one before, and Escape gives that one back; the Clone Stamp and the Healing Brush mark where they copy from, and with Aligned a later stroke goes on with the same picture; Ctrl and Alt with a drag change the brush's diameter and hardness on the canvas"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [select.rect, select.lasso, select.magicWand, select.object, shape.add, file.sampleColor, paint.cloneStamp, paint.healingBrush]
+    paths: [web/src/tools/SelectionBadge.tsx, web/src/tools/options.ts, web/src/tools/canvas/select.ts, web/src/tools/canvas/lasso.ts, web/src/tools/canvas/shape.ts, web/src/tools/canvas/shapePreview.ts, web/src/tools/canvas/eyedropper.ts, web/src/tools/canvas/brushResize.ts, web/src/tools/canvas/brushTip.ts, web/src/tools/canvas/paint.ts, web/src/PhotoCanvas.tsx, web/tests/canvas-gestures.mjs]
+    target: "Photoshop"
+    gap: "A custom shape shows its box until the release; a click with a shape tool does not ask for a size; the Lasso's Alt draws no straight sides; Alt with the right button does not resize the brush (Ctrl and Alt with the left one do, on every system)."
+    cases: [photo.editor.canvas-gestures/canvas-gestures, photo.editor.canvas-gestures/arithmetic]
+    since: "2026-12-24"
