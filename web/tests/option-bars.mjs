@@ -23,6 +23,19 @@ const newLayer = async () => {
 try {
   const { width, height } = await details()
 
+  // ---------------------------------------------------------------- before the pointer was ever over the canvas
+  await workspace.focus()
+  const outside = await seen(40, height / 2)
+  await page.keyboard.press('c')
+  await until(async () => (await field('photo-option-width').count()) > 0, 30)
+  await setNumber('width', 1)
+  await setNumber('height', 1)
+  step('the canvas shows a new crop frame although no pointer has been over it', await until(async () => !near(await seen(40, height / 2), outside, 24), 30), `${JSON.stringify(outside)} -> ${JSON.stringify(await seen(40, height / 2))}`)
+  await field('photo-option-clear').click()
+  await workspace.focus()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('v')
+
   // ---------------------------------------------------------------- they all fit
   const wide = []
   for (const id of ['Move', 'Crop', 'Brush', 'CloneStamp', 'PatternStamp', 'Gradient', 'PaintBucket', 'Pen', 'Type', 'Rectangle', 'Zoom']) {

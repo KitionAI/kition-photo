@@ -572,7 +572,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The canvas's marks (crop frame, transform box, the selected layer's mark), read on every frame.
   const marks = useRef<CanvasMarks>(NO_MARKS)
   const viewport = useRef<Parameters<KitTool['begin']>[1]['viewport'] | null>(null)
-  const redraw = useCallback(() => viewport.current?.draw(), [])
+  // The canvas hands its viewport over with the first pointer event. Until then (a picture just
+  // opened, a tool chosen by its key) a new decoration makes it draw, and `repaint` asks its handle.
+  const [redraws, setRedraws] = useState(0)
+  const redraw = useCallback(() => (viewport.current ? viewport.current.draw() : setRedraws((count) => count + 1)), [])
+  const repaint = useCallback(() => void (viewport.current ? viewport.current.render() : canvas.current?.retryRender()), [])
   // View's rulers, guides, grid and snapping, and the paths the path tools edit.
   const [viewSettings, setViewSettings] = useViewSettings()
   const viewSettingsNow = useRef(viewSettings)
@@ -609,7 +613,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     layerEdges: activeBounds ? { x0: activeBounds.x0, y0: activeBounds.y0, x1: activeBounds.x1, y1: activeBounds.y1 } : null,
   }
   const [guideDraftShown, setGuideDraftShown] = useState<GuideDraft | null>(null)
-  const extrasVersion = JSON.stringify([viewSettings, guides, state?.resolution, pathTool, tool, symmetry, activeBounds, guideDraftShown, layerGradient])
+  const extrasVersion = JSON.stringify([viewSettings, guides, state?.resolution, pathTool, tool, symmetry, activeBounds, guideDraftShown, layerGradient, redraws])
   const overlays = usePhotoOverlays(doc, change, state?.hasSelection ?? false, zoom, marks, extras, extrasVersion)
   /** A guide being dragged (out of a ruler, or moved), drawn at once (the ruler's drag may come before the canvas has seen the pointer, so the canvas is also given a new decoration). */
   const setGuideDraft = useCallback(
@@ -780,7 +784,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const open = kitSession.doc
     if (!open) return null
     const redraw = () => {
-      void viewport.current?.render()
+      repaint()
       setTileArrivals((n) => n + 1)
     }
     return new PhotoAssets(assetStore, {
@@ -795,7 +799,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEffect(() => {
     if (photoAssets) void photoAssets.sync().then((took) => {
       if (!took) return
-      void viewport.current?.render()
+      repaint()
       setTileArrivals((n) => n + 1)
     })
   }, [change.revision, photoAssets])
