@@ -16,6 +16,7 @@ kition-photo-color = { workspace = true }
 kition-photo-raster = { workspace = true }
 kition-photo-doc = { workspace = true }
 kition-photo-psd = { workspace = true }
+kition-fontbook = { workspace = true }
 # No `system` feature: fontique's system backend links fontconfig on Linux. We scan font
 # directories ourselves (native) and always register the bundled fonts (native + web).
 parley = { version = "0.11", default-features = false, features = ["std"] }

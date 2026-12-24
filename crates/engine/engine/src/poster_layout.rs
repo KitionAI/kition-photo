@@ -123,6 +123,13 @@ const ROLES: [Role; 5] = [
     Role { key: "date", name: "Date" },
     Role { key: "credits", name: "Credits" },
 ];
+/// The family each line of the copy in `params` (`text.posterLayout`) is set in where every
+/// preferred one can be had, as in a page, which has them as files of the kit's package.
+pub fn families(params: &Value) -> Vec<&'static str> {
+    let copy = ROLES.iter().filter_map(|role| Some((role.key, params.get(role.key)?.as_str()?)));
+    copy.filter_map(|(key, text)| typography::preferred(text, key == "title").first().copied()).collect()
+}
+
 const SCRIM: Role = Role { key: "scrim", name: "Contrast scrim" };
 
 fn current_text<'a>(group: Option<&'a Layer>, key: &str) -> Option<&'a TextLayer> {

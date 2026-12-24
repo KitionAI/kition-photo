@@ -24,6 +24,7 @@ mod hyphen;
 pub mod kition_fonts;
 pub mod layout;
 pub mod optical;
+pub mod package;
 pub mod psd;
 pub mod psd_styles;
 pub mod raster;
@@ -128,6 +129,7 @@ impl TextEngine {
         let l = self.layout(layer, dpi);
         let warp = render::layout_warp(&l, layer.warp.as_ref());
         let r = render::rasterize_warped(&l, &layer.transform, format, layer.antialias, warp.as_ref());
+        package::drawn(&layer.text, l.awaits_font);
         (l, r)
     }
 

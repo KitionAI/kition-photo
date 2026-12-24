@@ -9,15 +9,19 @@ pub(super) struct Row {
     pub ink: Rect,
 }
 
-fn face(db: &mut FontDb, text: &str, title: bool) -> CharStyle {
+/// The families a title or another line with this `text` is set in, most preferred first.
+pub(super) fn preferred(text: &str, title: bool) -> &'static [&'static str] {
     let cjk = text.chars().any(|c| cjk::classify(c).is_some());
-    let preferred: &[&str] = match (title, cjk) {
+    match (title, cjk) {
         (true, true) => &["Smiley Sans", "Noto Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Droid Sans Fallback"],
         (true, false) => &["Smiley Sans", "Inter"],
         (false, true) => &["Noto Sans SC", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Droid Sans Fallback"],
         (false, false) => &["Inter"],
-    };
-    let family = preferred.iter().copied().find(|f| db.has_family(f)).unwrap_or("Inter");
+    }
+}
+
+fn face(db: &mut FontDb, text: &str, title: bool) -> CharStyle {
+    let family = preferred(text, title).iter().copied().find(|f| db.has_family(f)).unwrap_or("Inter");
     let weight = if title { 600 } else { 400 };
     let face = db.faces(family).into_iter().min_by(|a, b| (a.weight - weight as f32).abs().total_cmp(&(b.weight - weight as f32).abs()));
     let mut run = CharStyle { font_family: family.into(), weight, ..Default::default() };

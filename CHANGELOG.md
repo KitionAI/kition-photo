@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The editor reads Droid Sans Fallback, Smiley Sans, Noto Sans SC and NanumGothic when type needs them.
+  It read all four, 16 MB, before any image opened. An image without Chinese, Japanese or Korean type
+  now reads none of them.
+
 ## 0.2.8
 
 - What an agent's step with `basis` depends on is answered alike whether the image is open in an editor

@@ -3,7 +3,7 @@
 //! fonts found by scanning the platform font directories (no fontconfig), user-registered font
 //! data, and PostScript-name lookup for PSD import.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -114,8 +114,24 @@ impl Default for FontDb {
 }
 
 impl FontDb {
-    /// Bundled fonts only (deterministic: used by tests and the web build).
+    /// Bundled fonts and those of kition-fonts compiled in (deterministic: used by tests and the web
+    /// build, which has the files of its package besides, [`crate::package`]).
     pub fn new() -> Self {
+        let mut db = Self::bundled();
+        // The optional kition-fonts (empty unless built with KITION_FONTS_DIR; always empty on
+        // wasm32), before any system font: every family its manifest names, under that name, except
+        // the ones bundled (Inter, JetBrains Mono), which keep the bundled faces.
+        let bundled: Vec<&str> =
+            crate::kition_fonts::KITION_FONTS.iter().map(|f| f.family).filter(|family| db.fcx.collection.family_id(family).is_some()).collect();
+        for f in crate::kition_fonts::KITION_FONTS.iter().filter(|f| !bundled.contains(&f.family)) {
+            db.register_static_font(f.bytes);
+        }
+        db.refresh_generics();
+        db
+    }
+
+    /// The bundled fonts alone.
+    pub(crate) fn bundled() -> Self {
         let collection = Collection::new(CollectionOptions { shared: false, system_fonts: false });
         let mut db = FontDb {
             fcx: FontContext { collection, source_cache: SourceCache::default() },
@@ -127,14 +143,6 @@ impl FontDb {
         };
         for (_, bytes) in BUNDLED {
             db.register_font_data(bytes.to_vec());
-        }
-        // The optional kition-fonts (empty unless built with KITION_FONTS_DIR; always empty on
-        // wasm32), before any system font: every family its manifest names, under that name, except
-        // the ones bundled above (Inter, JetBrains Mono), which keep the bundled faces.
-        let bundled: Vec<&str> =
-            crate::kition_fonts::KITION_FONTS.iter().map(|f| f.family).filter(|family| db.fcx.collection.family_id(family).is_some()).collect();
-        for f in crate::kition_fonts::KITION_FONTS.iter().filter(|f| !bundled.contains(&f.family)) {
-            db.register_static_font(f.bytes);
         }
         db.refresh_generics();
         db
@@ -225,7 +233,15 @@ impl FontDb {
             }
         }
         let order = crate::cjk::ui_script_order();
-        self.fallbacks = fallback_candidates(&order).into_iter().filter(|f| c.family_id(f).is_some()).map(str::to_string).collect();
+        self.ps_cache.clear();
+        // A font of the package has its place whether its file came or not.
+        let mut known = |f: &str| c.family_id(f).is_some() || crate::package::to_come(f).is_some();
+        self.fallbacks = fallback_candidates(&order).into_iter().filter(|f| known(f)).map(str::to_string).collect();
+        for f in crate::package::families() {
+            if known(f) && !self.fallbacks.iter().any(|have| have == f) {
+                self.fallbacks.push(f.to_string());
+            }
+        }
         // Served fonts that are a script's fallback (the manifest's `scripts`), once they arrived.
         for f in crate::served::script_fallback_families() {
             if c.family_id(&f).is_some() && !self.fallbacks.contains(&f) {
@@ -239,17 +255,58 @@ impl FontDb {
         std::iter::once(DEFAULT_FAMILY).chain(self.fallbacks.iter().map(String::as_str))
     }
 
+    /// The characters of `text` in `family` that a font of the package draws whose file is still to
+    /// come, each with that font's place: the first that has it of the family and the fallback stack,
+    /// as text is shaped. Empty, and cheap, for text in the fonts that are here.
+    pub(crate) fn awaited(&mut self, family: &str, text: impl IntoIterator<Item = char>) -> BTreeMap<char, usize> {
+        let mut awaited = BTreeMap::new();
+        if !crate::package::awaits() {
+            return awaited;
+        }
+        let named = (!family.is_empty() && self.has_family(family)).then(|| family.to_string());
+        let order: Vec<String> = named.into_iter().chain(self.fallback_stack().map(str::to_string)).collect();
+        let places: Vec<Option<usize>> = order.iter().map(|family| crate::package::to_come(family)).collect();
+        // The fonts that are here have the ASCII characters.
+        let first_is_here = places.first().is_some_and(Option::is_none);
+        let characters: BTreeSet<char> = text.into_iter().filter(|c| !is_invisible(*c) && !(first_is_here && c.is_ascii())).collect();
+        for c in characters {
+            for (family, place) in order.iter().zip(&places) {
+                match *place {
+                    Some(at) if crate::package::covers(at, c) => {
+                        awaited.insert(c, at);
+                        break;
+                    }
+                    Some(_) => {}
+                    None if self.family_has_char(family, c) => break,
+                    None => {}
+                }
+            }
+        }
+        awaited
+    }
+
+    /// Whether a face of `family`, which is here, has `c`.
+    fn family_has_char(&mut self, family: &str, c: char) -> bool {
+        let Some(info) = self.fcx.collection.family_by_name(family) else { return false };
+        info.fonts().iter().any(|font| {
+            let Some(blob) = font.load(Some(&mut self.fcx.source_cache)) else { return false };
+            skrifa::FontRef::from_index(blob.as_ref(), font.index()).is_ok_and(|face| face.charmap().map(c).is_some())
+        })
+    }
+
     /// All family names, sorted.
     pub fn families(&mut self) -> Vec<String> {
         // Private system faces (a leading '.', e.g. macOS ".SF NS") are hidden.
         let mut v: Vec<String> = self.fcx.collection.family_names().filter(|n| !is_hidden_family(n)).map(str::to_string).collect();
+        v.extend(crate::package::families_to_come().into_iter().map(str::to_string));
         v.sort_by_key(|s| s.to_lowercase());
         v.dedup();
         v
     }
 
+    /// Whether text can be set in `name`, a font of the package whose file is still to come included.
     pub fn has_family(&mut self, name: &str) -> bool {
-        self.fcx.collection.family_id(name).is_some()
+        self.fcx.collection.family_id(name).is_some() || crate::package::to_come(name).is_some()
     }
 
     /// The characters of `text` (each once, in code point order) that neither `family` nor any
@@ -267,6 +324,10 @@ impl FontDb {
         for name in families {
             if pending.is_empty() {
                 break;
+            }
+            if let Some(at) = crate::package::to_come(&name) {
+                pending.retain(|&c| !crate::package::covers(at, c));
+                continue;
             }
             let Some(info) = self.fcx.collection.family_by_name(&name) else { continue };
             for font in info.fonts() {
@@ -322,6 +383,9 @@ impl FontDb {
 
     /// Faces of a family, preserving names even when multiple faces share CSS attributes.
     pub fn faces(&mut self, family: &str) -> Vec<FaceInfo> {
+        if let Some(at) = crate::package::to_come(family) {
+            return crate::package::face(at).into_iter().collect();
+        }
         if let Some(faces) = self.face_cache.get(family) {
             return faces.clone();
         }

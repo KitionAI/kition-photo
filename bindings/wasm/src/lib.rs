@@ -29,6 +29,7 @@ pub mod document_text;
 mod drag;
 pub mod export;
 pub mod files;
+mod fonts;
 mod mutates;
 mod names;
 mod outline;
@@ -692,6 +693,30 @@ impl KitDocument for PhotoDocument {
         self.run(command, params, None)
     }
 
+    fn package_fonts(&self) -> Vec<String> {
+        kition_photo_text::package::wanted()
+    }
+
+    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+        let key = face_key(&bytes);
+        let families = kition_photo_text::package::add(file, bytes);
+        let added = families.len();
+        if added > 0 {
+            given_faces().insert(key, families);
+        }
+        added
+    }
+
+    /// Only fonts of the package, in a page: a type command keeps what it measured in the image, so it
+    /// waits for them.
+    fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
+        self.want_command_fonts(command, params).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    fn fonts_came(&mut self) {
+        self.draw_waiting_type();
+    }
+
     /// A host that owns every file (KHP A29, section 10.6): from now on the engine reaches no file
     /// by path, starts no program and scans no font folder ([`Session::set_host_files_only`]).
     fn hosted(&mut self, hosting: &kition_kit::host::Hosting) {
@@ -947,10 +972,10 @@ kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "PhotoDo
 /// The scripts a face added with [`add_font`] stands in for, when the bundled faces lack them.
 const FALLBACK_SCRIPTS: [&str; 4] = ["Hans", "Hant", "Jpan", "Kore"];
 
-/// Adds a font file's faces for type the bundled faces do not cover, such as Chinese in a web
-/// build, which has no system fonts (standard E9): the faces join the text engine, and the first
+/// Adds a font file's faces for type the bundled faces do not cover, in a native program (a page
+/// reads the files of the kit's package, [`fonts`]): the faces join the text engine, and the first
 /// becomes the fallback for Chinese, Japanese, and Korean, as a served font listed for those
-/// scripts does in upstream's web build (`kition_photo_text::served`). Returns the faces added.
+/// scripts does (`kition_photo_text::served`). Returns the faces added.
 pub fn add_font(bytes: &[u8]) -> usize {
     let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let families = text.fonts.register_font_data(bytes.to_vec());
@@ -977,8 +1002,8 @@ pub fn add_face(bytes: &[u8]) -> Vec<String> {
     add_new_face(bytes).0
 }
 
-/// [`add_face`], and whether the engine lacked these bytes. A file the engine already has (the
-/// editor's eager fonts are also served by family) is not registered again, and type drawn in it
+/// [`add_face`], and whether the engine lacked these bytes. A file the engine already has (fonts of
+/// the kit's package are also served by family) is not registered again, and type drawn in it
 /// needs no redraw: a redraw would change the image's revision under a save in progress.
 pub fn add_new_face(bytes: &[u8]) -> (Vec<String>, bool) {
     let key = face_key(bytes);
@@ -987,7 +1012,9 @@ pub fn add_new_face(bytes: &[u8]) -> (Vec<String>, bool) {
     }
     let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let families = text.fonts.register_font_data(bytes.to_vec());
+    drop(text);
     given_faces().insert(key, families.clone());
+    kition_photo_text::package::came(&families, bytes.len());
     (families, true)
 }
 
@@ -1040,12 +1067,6 @@ pub mod web {
     use serde_json::json;
 
     use crate::__kition_kit_export::WebDocument;
-
-    /// Adds a font file's faces for type the bundled faces do not cover; returns how many.
-    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn add_font(bytes: &[u8]) -> u32 {
-        crate::add_font(bytes) as u32
-    }
 
     fn error(message: String) -> JsError {
         JsError::new(&message)
@@ -1116,6 +1137,9 @@ pub mod web {
         pub fn add_face(&mut self, bytes: &[u8]) -> String {
             let (families, new) = crate::add_new_face(bytes);
             let refreshed = if new { self.0.refresh_type_in(&families) } else { 0 };
+            if new {
+                self.0.draw_waiting_type();
+            }
             json!({ "families": families, "refreshed": refreshed }).to_string()
         }
 

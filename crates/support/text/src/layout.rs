@@ -15,6 +15,7 @@
 //! and hit tests stay in line space; [`TextLayout::to_text`] / [`TextLayout::to_line`] convert.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use kition_photo_doc::TextLayer;
@@ -193,6 +194,9 @@ pub struct TextLayout {
     pub px_per_pt: f32,
     /// Vertical type: line space is turned 90° clockwise into text space.
     pub vertical: bool,
+    /// Characters whose font is a file of the package still to come ([`crate::package`]): laid out
+    /// with what is there, and not among the glyphs.
+    pub awaits_font: bool,
 }
 
 impl TextLayout {
@@ -467,6 +471,8 @@ impl Layouter {
         };
         let mut prev_baseline: Option<f32> = None;
         let mut pending_space = 0.0f32;
+        // The glyphs of characters whose font is still to come.
+        let mut hidden: Vec<usize> = Vec::new();
         let mut stop = false;
         for (pi, prange) in split_paragraphs(text).into_iter().enumerate() {
             if stop {
@@ -544,6 +550,20 @@ impl Layouter {
             let fallback: Vec<String> = fonts.fallback_stack().map(str::to_string).collect();
             // A paragraph with kana is Japanese: its Han takes the Japanese face too.
             let fallback = if crate::kition_fonts::has_kana(&ptext) { crate::kition_fonts::japanese_first(&fallback) } else { fallback };
+            let mut waiting: Vec<BTreeSet<char>> = Vec::new();
+            if crate::package::awaits() {
+                for (ri, st) in out.styles.iter().enumerate() {
+                    let end = (run_starts[ri] + runs[ri].len).min(content_end);
+                    let piece = text.get(run_starts[ri].max(prange.start)..end).unwrap_or("");
+                    let awaited = fonts.awaited(&st.font_family, piece.chars());
+                    for at in awaited.values().collect::<BTreeSet<_>>() {
+                        crate::package::want(*at);
+                    }
+                    waiting.push(awaited.into_keys().collect());
+                }
+                waiting = if waiting.iter().all(BTreeSet::is_empty) { Vec::new() } else { waiting };
+                out.awaits_font |= !waiting.is_empty();
+            }
             let mut layout: Layout<RunBrush> = {
                 let mut b = self.lcx.ranged_builder(&mut fonts.fcx, &ptext, 1.0, false);
                 // Paragraph-start style as the default (covers the direction mark and empty
@@ -867,6 +887,12 @@ impl Layouter {
                     let mut pen = gr.offset();
                     let mut cursor = cursors.iter_mut().find(|c| c.0 == run.index());
                     for g in gr.glyphs() {
+                        if let Some(of_run) = waiting.get(si as usize)
+                            && let Some(slot) = cursor.as_deref().and_then(|c| slots.get(*c.1.get(c.2)?))
+                            && text.get(map(slot.start)..).and_then(|rest| rest.chars().next()).is_some_and(|c| of_run.contains(&c))
+                        {
+                            hidden.push(out.glyphs.len());
+                        }
                         // Kerning of the clusters before this glyph's cluster.
                         if let Some(c) = cursor.as_deref_mut() {
                             if let Some(&slot) = c.1.get(c.2) {
@@ -986,6 +1012,13 @@ impl Layouter {
                 });
             }
             pending_space += ps.space_after * k;
+        }
+        if !hidden.is_empty() {
+            let mut at = 0;
+            out.glyphs.retain(|_| {
+                at += 1;
+                hidden.binary_search(&(at - 1)).is_err()
+            });
         }
         out
     }

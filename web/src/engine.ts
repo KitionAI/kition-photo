@@ -10,15 +10,10 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_photo_kit',
     documentClass: 'PhotoDocument',
-    // Layout measures poster type during the agent command, before a type layer
-    // exists that could trigger the document's on-demand font loader. NanumGothic is last: it
-    // draws Korean, which none of the others has, and nothing they draw changes.
-    fonts: [
-      './fonts/DroidSansFallbackFull.ttf',
-      './fonts/smiley-sans/SmileySans-Oblique.otf',
-      './fonts/noto-sans-sc/NotoSansSC-Regular.otf',
-      './fonts/nanum-gothic/NanumGothic-Regular.ttf',
-    ].map((file) => new URL(file, document.baseURI).href),
+    // Where the engine's own fonts are that the web build does not embed (build-engine.sh copies them
+    // from kition-fonts): Droid Sans Fallback, Smiley Sans, Noto Sans SC and, for Korean, NanumGothic.
+    // It asks for one once type needs it, before it measures that type.
+    packageFonts: new URL('./fonts/', document.baseURI).href,
     commentCommands: COMMENT_COMMANDS,
   }
 }

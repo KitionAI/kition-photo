@@ -76,6 +76,7 @@ mod pixels;
 pub mod plugin_cmds;
 mod poster_frame;
 mod poster_layout;
+pub use poster_layout::families as poster_families;
 mod poster_look;
 pub mod prefs;
 pub mod preset_import_cmds;
