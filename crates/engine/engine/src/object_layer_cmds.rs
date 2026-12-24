@@ -386,6 +386,17 @@ pub fn render(doc: &Document, sm: &ObjectLayer) -> Result<Option<Surface>> {
     Ok(Some(apply_editable_filters(&placed, sm, doc.bounds())))
 }
 
+/// Whether [`render`] can draw `sm`: its source is there and decodes (which the cache keeps).
+pub(crate) fn readable(doc: &Document, sm: &ObjectLayer) -> bool {
+    let Some((name, bytes)) = source_bytes(&doc.metadata, &sm.source) else { return false };
+    match sm.stack_mode {
+        // A vector source draws at each scale anew: only drawing it tells.
+        None if kition_photo_io::svg::is_svg(&bytes) => false,
+        Some(mode) => stack_image(&name, &bytes, doc.pixel_format(), mode).is_ok(),
+        None => source_image(&name, &bytes, doc.pixel_format()).is_ok(),
+    }
+}
+
 /// The object layer's pixels below editable filter `index` (the input that filter edits): the placed
 /// source and the filters under it, without the filter mask. `Ok(None)` when the source is
 /// unavailable.

@@ -11,7 +11,7 @@ mod interrupt;
 pub use interrupt::{Cancelled, Interrupt};
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use kition_photo_color::{ColorMode, PixelFormat, SampleType, read_sample, write_sample};
 use kition_photo_geom::{Rect, TILE_SIZE, TileCoord};
@@ -48,6 +48,25 @@ pub struct Surface {
     tiles: BTreeMap<TileCoord, Arc<Tile>>,
 }
 
+/// Which pixels a surface had when it was asked ([`Surface::identity`]), without keeping them.
+#[derive(Clone, Debug)]
+pub struct SurfaceIdentity {
+    format: PixelFormat,
+    default_pixel: Box<[u8]>,
+    tiles: Vec<(TileCoord, Weak<Tile>)>,
+}
+
+impl SurfaceIdentity {
+    /// Whether `surface` still shares every tile with the one asked. A tile written since is
+    /// another one, so `true` means the same pixels; `false` says nothing (equal pixels elsewhere).
+    pub fn is(&self, surface: &Surface) -> bool {
+        self.format == surface.format
+            && self.default_pixel == surface.default_pixel
+            && self.tiles.len() == surface.tiles.len()
+            && self.tiles.iter().zip(&surface.tiles).all(|((at, tile), (c, t))| at == c && std::ptr::eq(tile.as_ptr(), Arc::as_ptr(t)))
+    }
+}
+
 impl PartialEq for Surface {
     fn eq(&self, other: &Self) -> bool {
         self.format == other.format && self.default_pixel == other.default_pixel && self.tiles == other.tiles
@@ -55,6 +74,12 @@ impl PartialEq for Surface {
 }
 
 impl Surface {
+    /// The surface's pixels by identity: what a result worked out from them is remembered under.
+    pub fn identity(&self) -> SurfaceIdentity {
+        let tiles = self.tiles.iter().map(|(c, t)| (*c, Arc::downgrade(t))).collect();
+        SurfaceIdentity { format: self.format, default_pixel: self.default_pixel.clone(), tiles }
+    }
+
     /// Transparent/zero surface.
     pub fn new(format: PixelFormat) -> Self {
         Self { format, default_pixel: vec![0u8; format.bytes_per_pixel()].into_boxed_slice(), tiles: BTreeMap::new() }

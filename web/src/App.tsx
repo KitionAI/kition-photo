@@ -54,7 +54,7 @@ import { SelectionBadge } from './tools/SelectionBadge'
 import { brushResizeGesture } from './tools/canvas/brushResize'
 import { previewEngine, useFreeTransform } from './tools/useFreeTransform'
 import { Nudges, digitTarget } from './tools/canvasKeys'
-import { previewCanvas, type PreviewRun } from './dialogs/preview'
+import { previewCanvas, wholePreviews, type PreviewRun } from './dialogs/preview'
 import { NO_REPAINT } from './tools/canvas/common'
 import { liveMove } from './tools/canvas/liveMove'
 import { moveLayers, pressTakes } from './tools/canvas/moveChoice'
@@ -591,6 +591,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       if (previewCanvas.paint === paint) previewCanvas.paint = null
     }
   }, [])
+  useLayoutEffect(() => (doc ? wholePreviews(doc) : undefined), [doc])
   // View's rulers, guides, grid and snapping, and the paths the path tools edit.
   const [viewSettings, setViewSettings] = useViewSettings()
   const viewSettingsNow = useRef(viewSettings)

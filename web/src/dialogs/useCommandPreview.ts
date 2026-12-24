@@ -52,7 +52,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
   const preview = useMemo(
     () => {
       let runs = 0
-      const { quietly, undo, paint } = previewSteps((...args) => sessionNow.current.run(...args))
+      const { quietly, undo, refresh, paint } = previewSteps((...args) => sessionNow.current.run(...args))
       return createPreview({
         run: async (values) => {
           const list = stepsNow.current(values)
@@ -75,6 +75,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
           }
         },
         undo,
+        refresh,
         paint,
         revision: () => sessionNow.current.doc?.info.revision ?? 0,
       })

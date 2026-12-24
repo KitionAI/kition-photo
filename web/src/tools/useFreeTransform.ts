@@ -27,13 +27,14 @@ const untouched = (box: TransformBox) => (box.warp ? isUnbent(box.warp, box.rect
 
 /** The person's view of a preview: run, take back (the history state deleted, else undone), the revision. `command` may depend on the values. */
 export function previewEngine(command: string | ((params: Record<string, unknown>) => string), run: Run, revision: () => number) {
-  const { quietly, undo, paint } = previewSteps(run)
+  const { quietly, undo, refresh, paint } = previewSteps(run)
   return createPreview({
     run: async (params) => {
       const name = typeof command === 'string' ? command : command(params)
       if ((await quietly(name, params)) === null) throw new Error(`${name} refused`)
     },
     undo,
+    refresh,
     paint,
     revision,
   })

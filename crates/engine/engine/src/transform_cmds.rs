@@ -168,8 +168,11 @@ pub(crate) fn group_locks(doc: &Document, id: LayerId) -> Locks {
     doc.path_of(id).and_then(|p| Some(doc.locks_at(p.split_last()?.1))).unwrap_or_default()
 }
 
-/// `group` holds the locks `l` inherits from the groups around it ([`group_locks`]).
+/// `group` holds the locks `l` inherits from the groups around it ([`group_locks`]). `redrawn`: the
+/// document `l` is of, when the caller draws it again right after ([`refresh_text`]): an object
+/// layer whose source can be read there keeps its old pixels until then, as they are replaced.
 pub(crate) fn transform_layer(
+    redrawn: Option<&Document>,
     doc_sel: Option<&Surface>,
     group: Locks,
     l: &mut Layer,
@@ -194,7 +197,7 @@ pub(crate) fn transform_layer(
     match &mut l.content {
         LayerContent::Group(g) => {
             for c in g.children.iter_mut() {
-                transform_layer(None, locks, c, h, affine, interp)?;
+                transform_layer(redrawn, None, locks, c, h, affine, interp)?;
             }
         }
         LayerContent::Text(t) => {
@@ -218,7 +221,9 @@ pub(crate) fn transform_layer(
                 None => crate::object_layer_cmds::set_placement(sm, h.mul(&crate::object_layer_cmds::placement(sm))),
             }
             // Fallback appearance for sources that can't be re-rendered.
-            if let Some(c) = &mut sm.cache {
+            if !redrawn.is_some_and(|doc| crate::object_layer_cmds::readable(doc, sm))
+                && let Some(c) = &mut sm.cache
+            {
                 let src = c.content_bounds();
                 *c = warp_surface(c, src, h, interp);
             }
@@ -409,8 +414,9 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
         let id = id.ok_or_else(|| EngineError::Other("no active layer".into()))?;
         let is_group = doc.layer(id).is_some_and(Layer::is_group);
         let group = group_locks(doc, id);
+        let before = doc.clone();
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        transform_layer(if is_group { None } else { sel.as_ref() }, group, l, &h, affine, interp)?;
+        transform_layer(Some(&before), if is_group { None } else { sel.as_ref() }, group, l, &h, affine, interp)?;
         // Type layers re-render from their new transform.
         let snapshot = doc.clone();
         if let Some(l) = doc.layer_mut(id) {

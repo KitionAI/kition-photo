@@ -27,7 +27,7 @@ export function livePreview(preview: Preview, failed: (error: unknown) => void =
     if (running || !next || closed) return
     const params = next
     next = null
-    running = (params === 'back' ? preview.drop() : preview.show(params))
+    running = (params === 'back' ? preview.drop() : preview.show(params, () => next !== null))
       .catch(failed)
       .finally(() => {
         running = null
