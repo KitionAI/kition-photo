@@ -788,7 +788,7 @@ features:
     cases: [regressions/issue-scroll-past-picture]
     since: "2026-11-22"
   - id: photo.editor.dialogs
-    title: "A \"…\" menu row asks before it runs: filters and adjustments open a dialog that previews on the canvas (Cancel leaves no step, OK exactly one), Levels, Curves, Hue/Saturation, Brightness/Contrast, Color Balance, Image Size, Canvas Size, Fill, Stroke and New have their own, and rows with nothing behind them are left out"
+    title: "A \"…\" menu row asks before it runs: filters and adjustments open a dialog that previews on the canvas (Cancel leaves no step, OK exactly one, and the canvas never shows the unchanged picture between two previews), Levels, Curves, Hue/Saturation, Brightness/Contrast, Color Balance, Image Size, Canvas Size, Fill, Stroke and New have their own, and rows with nothing behind them are left out"
     dimension: [function]
     priority: P0
     status: has
@@ -1000,12 +1000,12 @@ features:
     cases: [photo.editor.option-bars/option-bars, photo.editor.option-bars/airbrush]
     since: "2026-12-24"
   - id: photo.editor.free-transform
-    title: "Free Transform by hand: Edit › Transform's modes on one box (Scale, Rotate, Skew, Distort, Perspective: one corner takes its neighbour the other way, and the box stops before it folds over); W and H linked in the bar or apart, the reference point put anywhere by Alt-click and the typed numbers about it, the interpolation of the new pixels; Undo and Redo step back inside the open box; a right-click menu with the modes, the turns and the flips; Warp: a grid over the layer whose points, curve handles and cells drag, split crosswise, downwards or across where the person clicks, 3 × 3 to 5 × 5 grids, and the fifteen preset styles with bend and distortion, all shown on the canvas as they change and one history step on Enter"
+    title: "Free Transform by hand: Edit › Transform's modes on one box (Scale, Rotate, Skew, Distort, Perspective: one corner takes its neighbour the other way, and the box stops before it folds over); W and H linked in the bar or apart, the reference point put anywhere by Alt-click and the typed numbers about it, the interpolation of the new pixels; Undo and Redo step back inside the open box; a right-click menu with the modes, the turns and the flips; Warp: a grid over the layer whose points, curve handles and cells drag, split crosswise, downwards or across where the person clicks, 3 × 3 to 5 × 5 grids, and the fifteen preset styles with bend and distortion, all shown on the canvas as they change, never the layer as it was in between, and one history step on Enter"
     dimension: [function]
     priority: P1
     status: has
     commands: [edit.freeTransform, edit.transform.distort, edit.transform.perspective, edit.transform.warp, edit.transform.warpGrid, edit.transform.splitWarpCrosswise, edit.transform.splitWarpHorizontally, edit.transform.splitWarpVertically, edit.transform.removeWarpSplit]
-    paths: [web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/warp.ts, web/src/tools/canvas/warpTool.ts, web/src/tools/canvas/move.ts, web/src/options/TransformBar.tsx, web/src/canvasMenu/rows.ts, crates/engine/algo/src/transform.rs, web/tests/transform.mjs]
+    paths: [web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/warp.ts, web/src/tools/canvas/warpTool.ts, web/src/tools/canvas/move.ts, web/src/options/TransformBar.tsx, web/src/canvasMenu/rows.ts, web/src/dialogs/preview.ts, crates/engine/algo/src/transform.rs, web/tests/transform.mjs]
     target: "Photoshop"
     gap: "Type and shape layers take scale, turn and slant only until they are rasterized (the engine's rule); several selected layers are not transformed together; a corner keeps its proportions only while Shift is held unless Preferences › General says otherwise."
     cases: [photo.editor.free-transform/transform, photo.editor.free-transform/warp-grid, photo.editor.free-transform/steep-perspective]

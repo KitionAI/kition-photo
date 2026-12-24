@@ -6,7 +6,8 @@ intent: >-
   the two are linked and changes alone when not; Undo and Redo work inside the open box; Alt-click puts the
   reference point; the right-click menu flips the box and chooses Perspective, which moves two corners and
   stops before the box folds; Warp's grid bends the picture by a point, is split and evened out, and the
-  preset styles arch it; Enter leaves one history step and Escape none.
+  preset styles arch it; Enter leaves one history step and Escape none; while a large placed
+  picture is dragged a second time, it is never drawn as it was before the first.
 layer: gate
 source:
   kind: probe

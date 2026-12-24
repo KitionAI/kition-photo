@@ -202,6 +202,51 @@ try {
   await page.keyboard.press('Escape')
   await finish('Escape')
   step('a shape layer offers no Distort, Perspective or Warp until it is rasterized', warpOff && say(rows) === say([false, true, true, true]), say(warpOff, rows))
+
+  // ---------------------------------------------------------------- a drag never shows the layer as it was
+  // A teal picture placed over the whole image, made small by the first drag. It is a large one, so
+  // each step of the box takes the engine a while: what is drawn between two steps would show.
+  const { width, height } = await details()
+  const picture = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(2400, 1600)
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#2a9d8f'
+    context.fillRect(0, 0, 2400, 1600)
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
+    let text = ''
+    for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode(...bytes.subarray(i, i + 4096))
+    return btoa(text)
+  })
+  await hand.run('file.placeEmbedded', { data: picture, name: 'Sheet.png' })
+  await kit.getByTestId('photo-layers-rows').getByText('Sheet', { exact: true }).click()
+  await settle()
+  const covered = teal(await seen(width - 100, 100))
+  await open()
+  await drag([width, height], [width * 0.3, height * 0.3], { keys: ['Shift'] })
+  const moved = await until(async () => !teal(await seen(width - 100, 100)), 30)
+  const [x, y] = [width - 100, 100]
+  const grabbed = await at(width * 0.1, height * 0.1)
+  const target = await at(width * 0.1, height * 0.5)
+  await page.mouse.move(grabbed.x, grabbed.y)
+  await page.mouse.down()
+  // The pointer keeps moving, faster than the canvas draws, while the old place is looked at.
+  let [dragging, looks, flashes] = [true, 0, 0]
+  const watching = (async () => {
+    while (dragging) {
+      looks += 1
+      if (teal(await seen(x, y))) flashes += 1
+    }
+  })()
+  for (let i = 1; i <= 120; i += 1) {
+    await page.mouse.move(grabbed.x, grabbed.y + ((target.y - grabbed.y) * i) / 120)
+    await page.waitForTimeout(10)
+  }
+  dragging = false
+  await watching
+  const follows = await until(async () => teal(await seen(width * 0.1, height * 0.5)), 30)
+  await release()
+  await finish('Escape')
+  step('while a second drag moves the box, the layer is never drawn as it was before the first', covered && moved && looks > 5 && !flashes && follows, say(covered, moved, looks, flashes, follows))
 } catch (error) {
   step('the script ran to its end', false, String(error).split('\n')[0])
   await shot('error')

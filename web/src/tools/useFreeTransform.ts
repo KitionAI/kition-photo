@@ -1,13 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { answerOf } from '../answer'
-import { createPreview } from '../dialogs/preview'
+import { createPreview, previewSteps, type PreviewRun } from '../dialogs/preview'
 import type { PhotoInfo } from '../photo'
 import type { Interpolation, TransformBox, TransformMode } from './canvas'
 import { quadCentre, rectQuad, sameQuad, transformFields, turnedPoint, typedTransform, type BoxTurn, type Point, type Quad, type TransformNumbers } from './canvas/geometry'
 import { livePreview, type LivePreview } from './canvas/live'
 import { boxMesh, carriedMesh, engineWarp, fitMesh, isUnbent, mapMesh, meshPoint, warpParams, type BoxWarp, type SplitKind, type WarpMesh, type WarpStyle } from './canvas/warp'
 
-type Run = (command: string, params: Record<string, unknown>) => Promise<unknown>
+type Run = PreviewRun
 
 /** The layers that only move, scale, turn and slant: a corner of their own, or a grid, needs pixels. */
 const WHOLE_KINDS: ReadonlySet<string> = new Set(['Type', 'Shape'])
@@ -27,14 +27,14 @@ const untouched = (box: TransformBox) => (box.warp ? isUnbent(box.warp, box.rect
 
 /** The person's view of a preview: run, take back (the history state deleted, else undone), the revision. `command` may depend on the values. */
 export function previewEngine(command: string | ((params: Record<string, unknown>) => string), run: Run, revision: () => number) {
+  const { quietly, undo, paint } = previewSteps(run)
   return createPreview({
     run: async (params) => {
       const name = typeof command === 'string' ? command : command(params)
-      if ((await run(name, params)) === null) throw new Error(`${name} refused`)
+      if ((await quietly(name, params)) === null) throw new Error(`${name} refused`)
     },
-    undo: async () => {
-      if ((await run('history.deleteState', {})) === null) await run('edit.undo', {})
-    },
+    undo,
+    paint,
     revision,
   })
 }
@@ -72,8 +72,8 @@ export function useFreeTransform({ info, run, revision, say, redraw, release }: 
   // agent) means the box's step is no longer the last, so closing leaves the history as it is.
   const ours = useRef<number | null>(null)
   const tracked = useCallback<Run>(
-    async (command, params) => {
-      const result = await run(command, params)
+    async (...args) => {
+      const result = await run(...args)
       ours.current = revision()
       return result
     },

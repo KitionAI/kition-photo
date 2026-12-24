@@ -54,6 +54,7 @@ import { SelectionBadge } from './tools/SelectionBadge'
 import { brushResizeGesture } from './tools/canvas/brushResize'
 import { previewEngine, useFreeTransform } from './tools/useFreeTransform'
 import { Nudges, digitTarget } from './tools/canvasKeys'
+import { previewCanvas, type PreviewRun } from './dialogs/preview'
 import { NO_REPAINT } from './tools/canvas/common'
 import { liveMove } from './tools/canvas/liveMove'
 import { moveLayers, pressTakes } from './tools/canvas/moveChoice'
@@ -577,6 +578,19 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const [redraws, setRedraws] = useState(0)
   const redraw = useCallback(() => (viewport.current ? viewport.current.draw() : setRedraws((count) => count + 1)), [])
   const repaint = useCallback(() => void (viewport.current ? viewport.current.render() : canvas.current?.retryRender()), [])
+  // A preview's canvas (`previewCanvas`): drawn, or asked again while another render is under way.
+  useEffect(() => {
+    const paint = async () => {
+      for (let tries = 0; tries < 20 && canvas.current; tries += 1) {
+        if (await canvas.current.retryRender()) return
+        await new Promise((done) => setTimeout(done, 16))
+      }
+    }
+    previewCanvas.paint = paint
+    return () => {
+      if (previewCanvas.paint === paint) previewCanvas.paint = null
+    }
+  }, [])
   // View's rulers, guides, grid and snapping, and the paths the path tools edit.
   const [viewSettings, setViewSettings] = useViewSettings()
   const viewSettingsNow = useRef(viewSettings)
@@ -716,7 +730,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const docNow = useRef(doc)
   docNow.current = doc
   const say = useCallback((key: string) => toast('info', t(key)), [t])
-  const sessionRunNow = useRef<(command: string, params: Record<string, unknown>) => Promise<unknown>>(() => Promise.resolve(null))
+  const sessionRunNow = useRef<PreviewRun>(() => Promise.resolve(null))
   const revisionNow = useCallback(() => docNow.current?.info.revision ?? 0, [])
   // The box's drags recompute the marks (`syncMarks`, defined below) and redraw them.
   const syncMarksNow = useRef<() => void>(() => undefined)
@@ -737,10 +751,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     transformLease.current = grant
     return grant
   }, [leaseKit, host, kitSession.doc])
-  const transform = useFreeTransform({ release: releaseTransform, info: () => stateNow.current, run: (command, params) => sessionRunNow.current(command, params), revision: revisionNow, say, redraw: remark })
+  const transform = useFreeTransform({ release: releaseTransform, info: () => stateNow.current, run: (...args) => sessionRunNow.current(...args), revision: revisionNow, say, redraw: remark })
   const transformNow = useRef(transform)
   transformNow.current = transform
-  const nudges = useMemo(() => new Nudges((command) => previewEngine(command, (name, params) => sessionRunNow.current(name, params), revisionNow), () => say('nudge.failed')), [revisionNow, say])
+  const nudges = useMemo(() => new Nudges((command) => previewEngine(command, (...args) => sessionRunNow.current(...args), revisionNow), () => say('nudge.failed')), [revisionNow, say])
   useEffect(() => () => nudges.close(), [nudges])
   const fg = colors.foreground
   const bg = colors.background
@@ -807,7 +821,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const stateNow = useRef(state)
   stateNow.current = state
   usePhotoCommandLeases(leaseKit, host, kitSession.doc, stateNow)
-  sessionRunNow.current = (command, params) => session.run(command, params)
+  sessionRunNow.current = session.run
   const maskTargetNow = useRef(maskTarget)
   maskTargetNow.current = maskTarget
   // A pixel tool's strokes lease the layer they paint while the document is co-edited (`layerLeases.ts`).
@@ -1100,7 +1114,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           },
         },
         paintsLayer: () => paintsLayer(stateNow.current, maskTargetNow.current),
-        preview: (command) => livePreview(previewEngine(command, (name, params) => sessionRunNow.current(name, params), revisionNow), () => toast('error', t('commandFailed'))),
+        preview: (command) => livePreview(previewEngine(command, (...args) => sessionRunNow.current(...args), revisionNow), () => toast('error', t('commandFailed'))),
         setCursor: setToolCursor,
         get selectionOutline() {
           return overlays.outline.current

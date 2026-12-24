@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dialogFor, isEllipsis, previews, withoutEllipsis, PURPOSE_BUILT } from './routes.ts'
 import { fieldFor, givenTarget, initialValues, paramFields, paramsOf, rangeFromDescription, rangeFromParams, softMaxFor, humanize, SHARED_KEYS } from './params.ts'
-import { createPreview, END_GRACE_MS, paramsKey } from './preview.ts'
+import { createPreview, END_GRACE_MS, paramsKey, previewCanvas, previewSteps } from './preview.ts'
 import { curvesParams, fromEngineCurve, gammaAt, gammaForMidtone, gammaFraction, LEVELS_IDENTITY, levelsFrom, levelsParams, midtoneInput, setLevel, toEngineCurve } from './levels.ts'
 import { anchorArrow, fromPixels, keptProportion, memorySize, side, toPixels } from './sizes.ts'
 import { isHiddenCommand, notBuiltReason } from '../menus/hidden.ts'
@@ -287,4 +287,40 @@ test("a slice's dialogs act on the slice they opened for and ask nothing about w
   assert.deepEqual(paramFields(divide).map((field) => [field.key, field.initial]), [['horizontal', 2], ['vertical', 2]])
   assert.deepEqual(givenTarget('slice.divide', { number: 3, name: 'x' }), { number: 3 })
   assert.deepEqual(givenTarget('filter.blur.gaussianBlur', { number: 3 }), {})
+})
+
+test('a preview is drawn only when its step is complete: never the document between two of them', async () => {
+  const log = []
+  let revision = 1
+  const command = (refuse) => async (id, params, damage) => {
+    log.push([id, damage === null ? 'draws' : 'quiet'].join(' '))
+    if (refuse()) return null
+    revision += 1
+    return {}
+  }
+  let refused = false
+  const engineOf = (run) => {
+    const { quietly, undo, paint } = previewSteps(run)
+    return createPreview({ run: async (params) => { if ((await quietly('blur', params)) === null) throw new Error('refused') }, undo, paint, revision: () => revision })
+  }
+  previewCanvas.paint = async () => void log.push('paint')
+  try {
+    const preview = engineOf(command(() => refused))
+    await preview.show({ size: 1 })
+    await preview.show({ size: 2 })
+    assert.deepEqual(log.splice(0), ['blur quiet', 'paint', 'history.deleteState quiet', 'blur quiet', 'paint'])
+    await preview.commit({ size: 2 })
+    assert.deepEqual(log.splice(0), [], 'the preview shown is the result: nothing runs, nothing is drawn')
+    await preview.show({ size: 3 })
+    await preview.drop()
+    assert.deepEqual(log.splice(0), ['blur quiet', 'paint', 'history.deleteState quiet', 'paint'])
+    refused = true
+    await assert.rejects(preview.show({ size: 4 }))
+    assert.deepEqual(log.splice(0), ['blur quiet', 'paint'], 'a refused run draws what the document is')
+  } finally {
+    previewCanvas.paint = null
+  }
+  refused = false
+  await engineOf(command(() => refused)).show({ size: 5 })
+  assert.deepEqual(log, ['blur draws'], 'without a canvas of its own the run draws as any other')
 })

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useKitEditor, type PreviewDialogPreview } from '@kition/sdk/editor'
 import { editLeases, photoLeaseKit } from '../collaborationLeases'
 import type { PhotoInfo } from '../photo'
-import { createPreview, PREVIEW_DEBOUNCE_MS } from './preview'
+import { createPreview, previewSteps, PREVIEW_DEBOUNCE_MS } from './preview'
 
 /** `value`, once it has stayed the same (as JSON) for `ms`. */
 export function useDebounced<T>(value: T, ms: number): T {
@@ -52,6 +52,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
   const preview = useMemo(
     () => {
       let runs = 0
+      const { quietly, undo, paint } = previewSteps((...args) => sessionNow.current.run(...args))
       return createPreview({
         run: async (values) => {
           const list = stepsNow.current(values)
@@ -69,15 +70,12 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
           runs += 1
           const coalesce = list.length > 1 ? `photo-dialog-${id}-${Date.now()}-${runs}` : undefined
           for (const step of list) {
-            const result = await sessionNow.current.run(step.command, coalesce ? { ...step.params, coalesce } : step.params)
+            const result = await quietly(step.command, coalesce ? { ...step.params, coalesce } : step.params)
             if (result === null) throw new Error(t('dialog.refused'))
           }
         },
-        // The preview's step leaves the history, Redo included (History's delete), so a cancelled
-        // preview cannot come back by Redo; where the host denies that, it is undone instead.
-        undo: async () => {
-          if ((await sessionNow.current.run('history.deleteState', {})) === null) await sessionNow.current.run('edit.undo', {})
-        },
+        undo,
+        paint,
         revision: () => sessionNow.current.doc?.info.revision ?? 0,
       })
     },

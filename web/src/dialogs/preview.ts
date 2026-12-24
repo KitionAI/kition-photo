@@ -20,8 +20,34 @@ export type PreviewEngine = {
   run: (params: Record<string, unknown>) => Promise<unknown>
   /** Takes the last step away (the editor deletes the history state, so Redo cannot bring it back). */
   undo: () => Promise<unknown>
+  /**
+   * Draws the canvas, and waits until it shows the document as it is. An engine with this draws
+   * nothing for its `run` and `undo` themselves: a preview takes its last step away and runs again,
+   * and the document between the two, unchanged, must never be seen.
+   */
+  paint?: () => Promise<unknown>
   /** The document's revision now (it moves with every change, an undo too). */
   revision: () => number
+}
+
+/** The editor's `run`, with the area the canvas repaints after it (everything when not given). */
+export type PreviewRun = (command: string, params: Record<string, unknown>, damage?: { x0: number; y0: number; x1: number; y1: number } | null) => Promise<unknown>
+
+/** How the open editor draws its canvas for a preview (`PreviewEngine.paint`), set by the editor; null without a canvas. */
+export const previewCanvas: { paint: (() => Promise<unknown>) | null } = { paint: null }
+
+/** The parts of a `PreviewEngine` every editor preview shares: `run` for its commands, and taking the step away, drawn when `createPreview` asks. */
+export function previewSteps(run: PreviewRun) {
+  const quietly = (command: string, params: Record<string, unknown>) => run(command, params, previewCanvas.paint ? { x0: 0, y0: 0, x1: 0, y1: 0 } : null)
+  return {
+    quietly,
+    // The step leaves the history, Redo included (History's delete), so a cancelled preview cannot
+    // come back by Redo; where the host denies that, it is undone instead.
+    undo: async () => {
+      if ((await quietly('history.deleteState', {})) === null) await quietly('edit.undo', {})
+    },
+    paint: async () => previewCanvas.paint?.(),
+  }
 }
 
 export type Preview = {
@@ -65,6 +91,15 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
     applied = null
     if (mine && engine.revision() === mine.revision) await engine.undo()
   }
+  /** `task`, then the canvas as it left the document, refused or not. */
+  const painted = async <T>(task: () => Promise<T>): Promise<T> => {
+    try {
+      return await task()
+    } finally {
+      await engine.paint?.()
+    }
+  }
+  const drop = () => serial(() => (applied ? painted(undoApplied) : Promise.resolve()))
   const runOnce = async (params: Record<string, unknown>) => {
     const before = engine.revision()
     await engine.run(params)
@@ -77,22 +112,24 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
     },
     show(params) {
       cancelEnd()
-      return serial(async () => {
-        await undoApplied()
-        const revision = await runOnce(params)
-        applied = revision === null ? null : { key: paramsKey(params), revision }
-      })
+      return serial(() =>
+        painted(async () => {
+          await undoApplied()
+          const revision = await runOnce(params)
+          applied = revision === null ? null : { key: paramsKey(params), revision }
+        }),
+      )
     },
     end() {
       cancelEnd()
       pendingEnd = schedule(() => {
         pendingEnd = null
-        void serial(undoApplied)
+        void drop()
       }, END_GRACE_MS)
     },
     drop() {
       cancelEnd()
-      return serial(undoApplied)
+      return drop()
     },
     commit(params) {
       cancelEnd()
@@ -102,8 +139,10 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
           applied = null
           return
         }
-        await undoApplied()
-        await engine.run(params)
+        await painted(async () => {
+          await undoApplied()
+          await engine.run(params)
+        })
       })
     },
   }
