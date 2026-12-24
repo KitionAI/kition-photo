@@ -1043,3 +1043,14 @@ features:
     gap: "The Window menu has no rows for the two panels (they are tabs beside Color); patterns a person defines stay with the session, not kept for the next one (an image keeps those it uses); no import or export of a library from the panels."
     cases: [photo.editor.presets/presets, photo.editor.presets/library, photo.editor.presets/pictures]
     since: "2026-12-24"
+  - id: photo.editor.color-range
+    title: "Select › Color Range in its own dialog: three eyedroppers that pick on the canvas and on the dialog's picture (Shift adds, Alt subtracts, a sign by the cursor says which), fuzziness, localized clusters with their range, the hue families, the highlights, midtones and shadows with their levels, out of gamut, and Invert; the picture shows the selection or the image, and the canvas shows the selection as it is set, also in grayscale, on black, on white or as a quick mask; OK is one history step and Cancel gives back the selection there was"
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [select.colorRange]
+    paths: [web/src/dialogs/ColorRangeDialog.tsx, web/src/dialogs/colorRange.ts, web/src/dialogs/SelectionMatte.tsx, web/src/dialogs/DialogFrame.tsx, bindings/wasm/src/panels.rs, web/tests/color-range.mjs]
+    target: "Photoshop"
+    gap: "No Skin Tones, and no saving or loading of the settings; with the dialog's Preview off the picture shows only the image."
+    cases: [photo.editor.color-range/color-range, photo.editor.color-range/parameters]
+    since: "2026-12-24"

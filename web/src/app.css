@@ -1553,6 +1553,86 @@
   flex: 1 1 auto;
 }
 
+.photo-color-range-body {
+  display: flex;
+  gap: 12px;
+}
+
+.photo-color-range-picture {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-canvas);
+  box-shadow: inset 0 0 0 1px var(--kit-border);
+}
+
+.photo-color-range-picture canvas[data-picks] {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.photo-color-range-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.photo-color-range-droppers {
+  display: flex;
+  gap: 2px;
+}
+
+.photo-color-range-dropper {
+  position: relative;
+}
+
+.photo-color-range-dropper[data-sign]::after {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  color: var(--kit-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  content: attr(data-sign);
+  pointer-events: none;
+}
+
+.photo-color-range-samples {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+}
+
+/* Over the canvas while Color Range picks: the eyedropper's cross, and + or − by it. */
+html[data-photo-picks] .kui-dialog-backdrop {
+  cursor: crosshair;
+}
+
+.photo-color-range-sign {
+  position: fixed;
+  z-index: 1000;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 2px #000000, 0 0 2px #000000, 0 0 2px #000000;
+  pointer-events: none;
+  transform: translate(9px, -18px);
+}
+
+/* Color Range's matte over the picture on the canvas. */
+.photo-selection-matte {
+  position: absolute;
+  pointer-events: none;
+}
+
 .photo-dialog-number {
   display: inline-flex;
   align-items: center;

@@ -10,6 +10,9 @@ import { paramFields } from './params'
 import { ParamsDialog } from './ParamsDialog'
 import { dialogFor, type DialogKind } from './routes'
 import { CanvasSizeDialog, ImageSizeDialog } from './SizeDialogs'
+import { ColorRangeDialog, type PointAt } from './ColorRangeDialog'
+import type { Matte } from './colorRange'
+import type { Live } from '../panels/live'
 import { RGB_CHANNELS } from './levels'
 import type { Histograms } from './ToneEditors'
 import { LayerStyleDialog, type LayerStyleStart } from './LayerStyleDialog'
@@ -54,7 +57,7 @@ type Open = { serial: number; command: KitCommand | null; kind: DialogKind | 'ne
  * editor's provider). Levels and Curves read the image's histograms before they open, so the
  * histogram shows the image before the preview changes it.
  */
-export function PhotoDialogs({ api, onShown, info, colors, prefs, onPlace }: { api: RefObject<Dialogs | null>; onShown?: (shown: boolean) => void; info: PhotoInfo | null; colors: { foreground: string; background: string }; prefs: { value: PhotoPrefs; save: (next: PhotoPrefs) => void }; onPlace?: () => void }) {
+export function PhotoDialogs({ api, onShown, info, colors, prefs, onPlace, colorRange }: { api: RefObject<Dialogs | null>; onShown?: (shown: boolean) => void; info: PhotoInfo | null; colors: { foreground: string; background: string }; prefs: { value: PhotoPrefs; save: (next: PhotoPrefs) => void }; onPlace?: () => void; colorRange: { pointAt: PointAt; shown: Live<Matte> } }) {
   const editor = useKitEditor()
   const ui = useUi()
   const [open, setOpen] = useState<Open | null>(null)
@@ -165,6 +168,8 @@ export function PhotoDialogs({ api, onShown, info, colors, prefs, onPlace }: { a
         return <FillDialog {...props} info={info} colors={colors} />
       case 'stroke':
         return <StrokeDialog {...props} info={info} colors={colors} />
+      case 'colorRange':
+        return <ColorRangeDialog {...props} info={info} {...colorRange} />
       case 'layerStyle': {
         const layer = info.layers.find((item) => item.id === info.activeLayer)
         return layer && open.style ? <LayerStyleDialog {...props} layer={layer} start={open.style} /> : null

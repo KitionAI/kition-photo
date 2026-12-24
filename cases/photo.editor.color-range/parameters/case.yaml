@@ -1,0 +1,21 @@
+format: 1
+id: photo.editor.color-range/parameters
+feature: photo.editor.color-range
+intent: >-
+  What the dialog asks the engine for: the points in the order they were picked, clusters only around a
+  sample, a tonal range's levels in order, only what the chosen Select uses, and what each matte covers.
+layer: gate
+source:
+  kind: probe
+  from: web/src/dialogs/colorRange.test.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/dialogs/colorRange.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 60
+since: "2026-12-24"

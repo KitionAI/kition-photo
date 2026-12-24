@@ -34,6 +34,7 @@ export function DialogFrame({
   title,
   params,
   previewing,
+  onPreviewing,
   onClose,
   onReset,
   okLabel,
@@ -45,6 +46,8 @@ export function DialogFrame({
   title: string
   params: Record<string, unknown>
   previewing: boolean
+  /** Told when the person turns the dialog's Preview on or off. */
+  onPreviewing?: (on: boolean) => void
   onClose: (committed: boolean) => void
   onReset?: () => void
   okLabel?: string
@@ -55,12 +58,14 @@ export function DialogFrame({
 }) {
   const run = useCommandPreview(command, params, previewing)
   const place = useDialogPlace()
+  const { preview } = run
+  const told = preview && onPreviewing ? { ...preview, begin: () => (onPreviewing(true), preview.begin()), end: () => (onPreviewing(false), preview.end()) } : preview
   return (
     <PreviewDialog
       position={place.position}
       onMove={place.onMove}
       title={title}
-      preview={run.preview}
+      preview={told}
       okLabel={okLabel}
       okDisabled={okDisabled}
       onOk={async () => {

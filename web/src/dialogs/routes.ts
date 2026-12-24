@@ -7,7 +7,7 @@ import { isHiddenCommand } from '../menus/hidden.ts'
  */
 
 /** The purpose-built dialogs, and `params`, the generic one drawn from a command's parameters. */
-export type DialogKind = 'levels' | 'curves' | 'hueSaturation' | 'brightnessContrast' | 'colorBalance' | 'imageSize' | 'canvasSize' | 'fill' | 'stroke' | 'preferences' | 'layerStyle' | 'place' | 'frame' | 'params'
+export type DialogKind = 'levels' | 'curves' | 'hueSaturation' | 'brightnessContrast' | 'colorBalance' | 'imageSize' | 'canvasSize' | 'fill' | 'stroke' | 'preferences' | 'layerStyle' | 'place' | 'frame' | 'colorRange' | 'params'
 
 /** Commands with a dialog whatever their label; the adjustments' rows that make an adjustment layer share the adjustment's. */
 export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
@@ -25,6 +25,7 @@ export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
   'image.canvasSize': 'canvasSize',
   'edit.fill': 'fill',
   'edit.stroke': 'stroke',
+  'select.colorRange': 'colorRange',
   // Rows upstream labels without "…" that the engine refuses without a value: the generic dialog asks for it.
   'edit.transform.warp': 'params',
   'layer.objectLayers.warp': 'params',

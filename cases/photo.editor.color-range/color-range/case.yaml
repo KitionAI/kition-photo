@@ -1,0 +1,25 @@
+format: 1
+id: photo.editor.color-range/color-range
+feature: photo.editor.color-range
+intent: >-
+  Real presses with the dialog open: a colour picked on the canvas, one added with Shift and one taken away
+  with Alt, the sign by the cursor, a pick on the dialog's picture of the image, Invert, a black matte over
+  the canvas, a hue family; the tool under the dialog paints nothing, OK leaves one history step and Cancel
+  the selection there was.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/color-range.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/color-range.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-24"

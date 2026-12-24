@@ -47,6 +47,9 @@ import type { SplitKind } from './tools/canvas/warp'
 import { livePreview } from './tools/canvas/live'
 import { createHeldKeys } from './tools/held'
 import { BrushCursor, outlineDiameter, type CanvasPoint } from './tools/BrushCursor'
+import { SelectionMatte } from './dialogs/SelectionMatte'
+import type { Matte } from './dialogs/colorRange'
+import type { PointAt } from './dialogs/ColorRangeDialog'
 import { SelectionBadge } from './tools/SelectionBadge'
 import { brushResizeGesture } from './tools/canvas/brushResize'
 import { previewEngine, useFreeTransform } from './tools/useFreeTransform'
@@ -729,9 +732,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEffect(() => () => nudges.close(), [nudges])
   const fg = colors.foreground
   const bg = colors.background
-  // The Color Picker's eyedropper: the picture's colour under a page point over the canvas.
-  const sampleAt = useCallback<SampleAt>(
-    (clientX, clientY) => {
+  /** The document pixel under a page point over the canvas, and whether it is in the picture. */
+  const pointAt = useCallback<PointAt>((clientX, clientY) => {
       const surface = workspace.current?.querySelector('[data-testid="kit-canvas-surface"]')
       const shownView = canvas.current?.view()
       const size = stateNow.current
@@ -740,13 +742,24 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       if (clientX < box.left || clientX >= box.right || clientY < box.top || clientY >= box.bottom) return null
       const x = Math.floor(shownView.x + (clientX - box.left) / (shownView.zoom || 1))
       const y = Math.floor(shownView.y + (clientY - box.top) / (shownView.zoom || 1))
-      if (x < 0 || y < 0 || x >= size.width || y >= size.height) return Promise.resolve(null)
+      return { x, y, inside: x >= 0 && y >= 0 && x < size.width && y < size.height }
+  }, [])
+  // The Color Picker's eyedropper: the picture's colour under a page point over the canvas.
+  const sampleAt = useCallback<SampleAt>(
+    (clientX, clientY) => {
+      const at = pointAt(clientX, clientY)
+      if (!at) return null
+      const { x, y, inside } = at
+      if (!inside) return Promise.resolve(null)
       return query<number[]>('file.sampleColor', { x, y, size: 'point', sampleLayer: 'all' }).then((rgba) =>
         Array.isArray(rgba) && rgba.length >= 3 ? rgbToHex(rgba.slice(0, 3).map((value) => value * 255) as [number, number, number]) : null,
       )
     },
-    [query],
+    [pointAt, query],
   )
+  // Color Range's canvas: where a press picks, and what its dialog shows there.
+  const selectionMatte = useMemo(() => createLive<Matte>('none'), [])
+  const colorRangeHost = useMemo(() => ({ pointAt, shown: selectionMatte }), [pointAt, selectionMatte])
   // The canvas tools read the colours when they act, so a colour field's drag rebuilds no tool.
   const colorsNow = useRef(colors)
   colorsNow.current = colors
@@ -2141,7 +2154,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           }
         >
           <PhotoMenuKeys showShortcuts={showShortcuts} onKitCommand={runKitCommand} keys={menuKeys} dialogs={dialogs} />
-          <PhotoDialogs api={dialogApi} onShown={setDialogShown} info={state} colors={colors} prefs={{ value: prefs, save: savePrefs }} onPlace={() => void fileIo.current?.place()} />
+          <PhotoDialogs api={dialogApi} onShown={setDialogShown} info={state} colors={colors} prefs={{ value: prefs, save: savePrefs }} onPlace={() => void fileIo.current?.place()} colorRange={colorRangeHost} />
           <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} />
           <GradientEditorOutlet />
           <ColorPickerOutlet />
@@ -2172,6 +2185,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               }}
             >
               {outline != null ? <BrushCursor pointer={canvasPointer} diameter={outline} hardness={toolFields(tool).includes('hardness') ? options.hardness : 100} /> : null}
+              <SelectionMatte shown={selectionMatte} view={view} size={state} />
               {selects ? <SelectionBadge pointer={canvasPointer} mode={heldMode ?? pressMode(tool, options.selectionMode, keys, hasSelection)} centred={tool === 'QuickSelection'} /> : null}
               {host.init.capabilities.some(c => ['presence','lease','history-authors'].includes(c)) && <PhotoCollaboration info={state} views={view} editing={typeSession} />}
               <CommentPins views={view} start={commentStart} place={placeRequest} areas={commentAreas} onFieldClosed={focusImageAfterComment} />
