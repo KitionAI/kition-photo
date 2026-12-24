@@ -59,7 +59,8 @@ export function shownFields(value: ExportValue, made: readonly ExportField[], si
     if (field.name === 'quality' && value.format === 'webp' && value.lossless === true) continue
     if (field.kind === 'color' && field.name === 'background') {
       fields.push(value.format === 'jpg' || value.format === 'mp4' ? { ...field, transparent: false, default: '#ffffff' } : { ...field, default: 'transparent' })
-    } else {
+    } else if ((FIELD_PARAMETERS as readonly string[]).includes(field.name)) {
+      // Only what `previewParams` sends: the command's other parameters (`coalesce`) are the editor's own.
       fields.push(field)
     }
   }

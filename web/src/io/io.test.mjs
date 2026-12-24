@@ -33,6 +33,12 @@ test('JPEG takes a quality and a background colour; WebP a quality unless lossle
   assert.equal(shownFields({ format: 'png' }, made)[1].default, 'transparent', 'PNG keeps its transparent pixels')
 })
 
+test("the export dialog asks only for what it sends", () => {
+  const made = [{ kind: 'number', name: 'scale', label: 'Scale' }, { kind: 'text', name: 'coalesce', label: 'Coalesce' }, { kind: 'color', name: 'background', label: 'Background' }]
+  assert.deepEqual(shownFields({ format: 'png' }, made).map((field) => field.name), ['scale', 'background'])
+  assert.deepEqual(previewParams({ format: 'png', coalesce: 'x' }, 'image', null), { format: 'png' })
+})
+
 test("the engine's errors become the editor's sentences, without command ids, the engine's text kept as the detail", () => {
   const cases = [
     ['command `edit.paste` is not available right now: the clipboard is empty', 'error.clipboardEmpty'],

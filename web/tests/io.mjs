@@ -86,6 +86,7 @@ try {
   await exporting.waitFor()
   const fileName = kit.getByTestId('photo-export-dialog-file-name')
   step('the suggested export name is the open document’s stem', await fileName.inputValue() === 'Sample')
+  step('the dialog asks for nothing the export does not take', !/coalesce/i.test(await exporting.innerText()), (await exporting.innerText()).replace(/\s+/g, ' ').slice(0, 200))
   const preview = kit.getByTestId('photo-export-preview')
   const pressed = (format) => kit.getByTestId(`photo-export-dialog-format-${format}`).getAttribute('aria-pressed')
   await until(async () => (await preview.getAttribute('data-width')) === String(size.width))
