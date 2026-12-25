@@ -118,6 +118,11 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
     let resample = parse_resample(p.get("resample").and_then(Value::as_str).unwrap_or("bicubic"));
     let pw = p.get("width").and_then(Value::as_f64);
     let ph = p.get("height").and_then(Value::as_f64);
+    for (key, v) in [("width", pw), ("height", ph)] {
+        if let Some(v) = v {
+            at_least_a_pixel("image.imageSize", key, v)?;
+        }
+    }
     // Missing dimension keeps the aspect ratio.
     let (nw, nh) = match (pw, ph) {
         (Some(w), Some(h)) => (w, h),
@@ -176,6 +181,15 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
+}
+
+/// Refuses a side that rounds to no pixel: clamped to 1 px, a size of 0 or less reduced the
+/// picture to one pixel and answered success.
+fn at_least_a_pixel(cmd: &str, key: &str, side: f64) -> Result<()> {
+    if side.round() < 1.0 {
+        return Err(bad(cmd, format!("the {key} would be {} px; a side is at least 1 px", side.round())));
+    }
+    Ok(())
 }
 
 /// Moves every surface, channel, selection and guide by `(dx, dy)`.
@@ -265,6 +279,8 @@ fn canvas_size(s: &mut Session, p: &Value) -> Result<Value> {
     let w = p.get("width").and_then(Value::as_f64).unwrap_or(if relative { 0.0 } else { ow });
     let h = p.get("height").and_then(Value::as_f64).unwrap_or(if relative { 0.0 } else { oh });
     let (nw, nh) = if relative { (ow + w, oh + h) } else { (w, h) };
+    at_least_a_pixel("image.canvasSize", "width", nw)?;
+    at_least_a_pixel("image.canvasSize", "height", nh)?;
     let (nw, nh) = (nw.round().clamp(1.0, 300_000.0) as u32, nh.round().clamp(1.0, 300_000.0) as u32);
     let origin = p.get("origin").map_or(Some("center"), Value::as_str);
     let (ax, ay) = origin.and_then(origin_factors).ok_or_else(|| {
@@ -710,6 +726,32 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// `{"width": 0}` and negative sizes were clamped to 1 px: the picture became one pixel and
+    /// the call answered success.
+    #[test]
+    fn a_side_below_one_pixel_is_refused() {
+        let mut s = session();
+        let before = (doc(&s).size, s.active().unwrap().history.past_len());
+        for (command, params) in [
+            ("image.imageSize", json!({"width": 0})),
+            ("image.imageSize", json!({"height": -5})),
+            ("image.imageSize", json!({"width": 80, "height": 0.4})),
+            ("image.canvasSize", json!({"width": 0, "height": -3})),
+            ("image.canvasSize", json!({"height": 0})),
+            ("image.canvasSize", json!({"width": -40, "relative": true})),
+        ] {
+            let err = s.execute(command, params.clone()).expect_err(&format!("{command} {params}")).to_string();
+            assert!(err.contains(command) && err.contains("1 px"), "{command} {params}: {err}");
+            assert_eq!((doc(&s).size, s.active().unwrap().history.past_len()), before, "{command} {params}");
+        }
+        // What rounds to a pixel is one, and a side kept in proportion is never less.
+        s.execute("image.canvasSize", json!({"width": -39, "height": 0.5, "relative": false})).expect_err("a negative width");
+        s.execute("image.canvasSize", json!({"width": -39, "relative": true})).unwrap();
+        assert_eq!(doc(&s).size, Size::new(1, 20));
+        s.execute("image.imageSize", json!({"height": 0.5})).unwrap();
+        assert_eq!(doc(&s).size, Size::new(1, 1));
     }
 
     #[test]
