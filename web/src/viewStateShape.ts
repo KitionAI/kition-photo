@@ -26,6 +26,25 @@ export function withCamera(engine: KitViewState | undefined, camera: Camera | nu
   return engine?.bytes ? { state: merged, bytes: engine.bytes } : { state: merged }
 }
 
+/**
+ * Puts a kept view back. The camera goes back as soon as the canvas is laid out (it fits the image
+ * first), without waiting for the engine's part: that command stands in line behind the first
+ * render, and a person may have zoomed by then. `show` answers false while the canvas is not laid
+ * out; `open` is false once the document is no longer the one shown. Resolves when both are done.
+ */
+export async function putBackView(camera: Camera | null, restore: () => Promise<unknown>, show: (camera: Camera) => boolean, open: () => boolean, frame: (run: () => void) => unknown = (run) => requestAnimationFrame(run)): Promise<void> {
+  const placed = new Promise<void>((resolve) => {
+    let tries = 0
+    const place = () => {
+      if (camera && open() && !show(camera) && (tries += 1) < 120) frame(place)
+      else resolve()
+    }
+    place()
+  })
+  await restore().catch(() => undefined)
+  await placed
+}
+
 type Timers = { setTimeout: (run: () => void, ms: number) => unknown; clearTimeout: (handle: unknown) => void }
 
 /**

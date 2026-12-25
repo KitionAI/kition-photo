@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react'
 import { readViewState, writeViewState, type HostConnection, type KitEngine, type KitViewState } from '@kition/sdk/editor'
-import { cameraOf, viewWriter, withCamera, type Camera } from './viewStateShape'
+import { cameraOf, putBackView, viewWriter, withCamera, type Camera } from './viewStateShape'
 
 export type { Camera } from './viewStateShape'
 
@@ -57,8 +57,8 @@ type Camera_ = {
 }
 
 /**
- * Puts back the view the host kept for `session`'s document once each time it opens (the engine's
- * part, then the camera once the canvas is laid out), then keeps the view current and writes it
+ * Puts back the view the host kept for `session`'s document once each time it opens (the camera
+ * once the canvas is laid out, and the engine's part), then keeps the view current and writes it
  * as it rests. Answers the view as kept now, for the session's `viewState` option (undefined until
  * the kept view is back, so a save in between writes no view over it).
  */
@@ -109,29 +109,19 @@ export function usePhotoViewState(host: HostConnection, session: ViewSession, ca
       if (keeps && view && opened.current === doc) void writeViewState(host.files, path, view).catch(() => undefined)
     })
     writer.current = write
-    let shown: Camera | null = null
+    const open = () => opened.current === doc
     void readViewState(host.files, path)
       .then(async (view) => {
-        if (!view?.state || opened.current !== doc) return
-        shown = cameraOf(view.state)
-        await run(RESTORE_VIEW_STATE, { state: view.state, bytes: base64(view.bytes) })
+        if (!view?.state || !open()) return
+        const { state, bytes } = view
+        await putBackView(cameraOf(state), () => run(RESTORE_VIEW_STATE, { state, bytes: base64(bytes) }), (camera) => cameraNow.current.show(camera), open)
       })
       .catch(() => undefined)
       .finally(() => {
-        if (opened.current !== doc) return
-        // The camera once the canvas is laid out (it fits the image first).
-        let tries = 0
-        const place = () => {
-          if (opened.current !== doc) return
-          if (shown && !cameraNow.current.show(shown) && (tries += 1) < 120) {
-            requestAnimationFrame(place)
-            return
-          }
-          ready.current = true
-          write.ready()
-          read()
-        }
-        place()
+        if (!open()) return
+        ready.current = true
+        write.ready()
+        read()
       })
   }, [doc, host, path, run, read, current])
 

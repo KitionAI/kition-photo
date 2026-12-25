@@ -954,6 +954,8 @@ for (const tool of ['Type', 'VerticalType']) {
       await e.click(24, 50)
       const field = e.kit.getByTestId('photo-text-field')
       const empty = route.startsWith('empty')
+      // The new field takes the keyboard when it opens: visited before that, the size field loses it.
+      await expect(field).toBeFocused()
       if (!empty) await field.fill('Keep this draft')
       if (route !== 'direct') {
         const size = e.kit.getByTestId('photo-option-fontSize').locator('input')

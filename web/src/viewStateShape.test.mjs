@@ -2,7 +2,7 @@
 // second after the view rests, at once when the page goes away, never before the kept view is back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VIEW_STATE_PAUSE_MS, cameraOf, viewWriter, withCamera } from './viewStateShape.ts'
+import { VIEW_STATE_PAUSE_MS, cameraOf, putBackView, viewWriter, withCamera } from './viewStateShape.ts'
 
 test('the camera sits beside the engine\'s fields, and a kept one is read back', () => {
   const engine = { state: { v: 1, collapsed: [3], frame: 5 } }
@@ -33,4 +33,32 @@ test('the view is written a pause after it rests, at once when the page goes, ne
   writer.now()
   for (const t of queued.splice(0)) t.run()
   assert.equal(writes, 2, 'the page going writes at once, and the pending pause is dropped')
+})
+
+test('the kept camera goes back once the canvas is laid out, not after the engine has answered', async () => {
+  const camera = { x: 10, y: 20, zoom: 2 }
+  const shown = []
+  const frames = []
+  let laidOut = false
+  let answer
+  let done = false
+  const put = putBackView(camera, () => new Promise((resolve) => { answer = resolve }), (one) => laidOut && shown.push(one) > 0, () => true, (run) => frames.push(run)).then(() => { done = true })
+  frames.shift()()
+  assert.deepEqual(shown, [], 'not before the canvas is laid out')
+  laidOut = true
+  frames.shift()()
+  assert.deepEqual(shown, [camera], 'shown while the engine still works')
+  assert.equal(frames.length, 0, 'once')
+  await Promise.resolve()
+  assert.equal(done, false, 'the view is back only with the engine\'s part')
+  answer()
+  await put
+  assert.deepEqual(shown, [camera], 'a zoom made meanwhile stays')
+})
+
+test('a kept view without a camera, a refused engine part and a document closed meanwhile end quietly', async () => {
+  const never = () => assert.fail('nothing to show')
+  await putBackView(null, () => Promise.resolve(), never, () => true, never)
+  await putBackView({ x: 0, y: 0, zoom: 1 }, () => Promise.reject(new Error('no')), () => true, () => true, never)
+  await putBackView({ x: 0, y: 0, zoom: 1 }, () => Promise.resolve(), never, () => false, never)
 })
