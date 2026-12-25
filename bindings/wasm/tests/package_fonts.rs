@@ -9,10 +9,7 @@ use kition_photo_kit::PhotoDocument;
 use kition_photo_text::package;
 use serde_json::{Value, json};
 
-const DROID: &str = "droid-sans-fallback/DroidSansFallbackFull.ttf";
-const SMILEY: &str = "smiley-sans/SmileySans-Oblique.otf";
 const NOTO: &str = "noto-sans-sc/NotoSansSC-Regular.otf";
-const NANUM: &str = "nanum-gothic/NanumGothic-Regular.ttf";
 
 /// The font files a document needs of the kit, by name.
 trait FontsWanted {
