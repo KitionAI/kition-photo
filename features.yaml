@@ -447,7 +447,7 @@ features:
     paths: [crates/engine/engine/src/image_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/analysis_cmds.rs, crates/engine/engine/src/automate_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [photo.image.size/save-reopen]
+    cases: [photo.image.size/save-reopen, regressions/issue-size-below-one-pixel]
     since: "2026-11-17"
   - id: photo.image.calculations
     title: "Apply Image, Calculations and Trap"
