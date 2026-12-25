@@ -14,10 +14,10 @@ export type DockGroupId = (typeof DOCK_GROUPS)[number]
 
 /**
  * Each group's tabs that have a panel, in upstream's order (its first tab first): the tabs a
- * Window row shows. Gradients, Patterns, Actions, and Layer Comps come in wave 2.
+ * Window row shows.
  */
 export const DOCK_TABS: Readonly<Record<DockGroupId, readonly string[]>> = {
-  color: ['color', 'swatches'],
+  color: ['color', 'swatches', 'gradients', 'patterns'],
   properties: ['properties', 'adjustments'],
   character: ['character', 'paragraph'],
   navigator: ['navigator', 'histogram', 'info'],
@@ -90,8 +90,8 @@ function panelRow(command: string): { group: DockGroupId; tab: string; always: b
 
 /**
  * The dock tabs a viewer (a read-only document) has: the ones that only show the image. The
- * others edit it or the tools (Color, Swatches, Properties, Adjustments, Character, Paragraph,
- * History, Channels, Paths), so a viewer has neither them nor their Window rows.
+ * others edit it or the tools (Color, Swatches, Gradients, Patterns, Properties, Adjustments,
+ * Character, Paragraph, History, Channels, Paths), so a viewer has neither them nor their Window rows.
  */
 export const VIEWER_TABS: ReadonlySet<string> = new Set(['layers', 'navigator', 'histogram', 'info'])
 

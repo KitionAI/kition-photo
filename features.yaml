@@ -818,13 +818,13 @@ features:
     cases: [photo.editor.brush-keys/brush-keys]
     since: "2026-11-24"
   - id: photo.editor.preferences
-    title: "Edit › Preferences › General… (Cmd+K): the editor's own settings that take effect, kept across sessions: the painting cursor (brush outline or precise crosshair, Caps Lock the other), Zoom with Scroll Wheel (the plain wheel zooms about the pointer), Use Shift Key for Tool Switch (on by default: a tool's key again keeps the tool and Shift with the key cycles the slot; the engine's preference, given to each document opened), and the Move tool's Show Transform Controls"
+    title: "Edit › Preferences › General… (Cmd+K): the editor's own settings that take effect, kept across sessions: the painting cursor (brush outline or precise crosshair, Caps Lock the other), Zoom with Scroll Wheel (the plain wheel zooms about the pointer), Use Shift Key for Tool Switch (on by default: a tool's key again keeps the tool and Shift with the key cycles the slot; the engine's preference, given to each document opened), Free Transform's corners in proportion (on by default: Shift frees them; off, Shift keeps them), and the Move tool's Show Transform Controls"
     dimension: [function]
     priority: P1
     status: has
     paths: [web/src/prefs.ts, web/src/dialogs/PreferencesDialog.tsx, web/src/dialogs/routes.ts, web/src/menus/hidden.ts, web/src/tools/PhotoToolRail.tsx, web/tests/dialogs.mjs, web/tests/polish.mjs]
     target: "Photoshop"
-    gap: "Only these three settings; the other Preferences pages stay out of the menus until they have settings that work."
+    gap: "Only these five settings; the other Preferences pages stay out of the menus until they have settings that work."
     cases: [photo.editor.preferences/general]
     since: "2026-11-25"
   - id: photo.editor.live-stroke
@@ -1000,14 +1000,14 @@ features:
     cases: [photo.editor.option-bars/option-bars, photo.editor.option-bars/airbrush]
     since: "2026-12-24"
   - id: photo.editor.free-transform
-    title: "Free Transform by hand: Edit › Transform's modes on one box (Scale, Rotate, Skew, Distort, Perspective: one corner takes its neighbour the other way, and the box stops before it folds over); W and H linked in the bar or apart, the reference point put anywhere by Alt-click and the typed numbers about it, the interpolation of the new pixels; Undo and Redo step back inside the open box; a right-click menu with the modes, the turns and the flips; Warp: a grid over the layer whose points, curve handles and cells drag, split crosswise, downwards or across where the person clicks, 3 × 3 to 5 × 5 grids, and the fifteen preset styles with bend and distortion, all shown on the canvas as they change, never the layer as it was in between whatever makes the canvas draw, the panels' numbers following when the drag rests, and one history step on Enter"
+    title: "Free Transform by hand: Edit › Transform's modes on one box (Scale, where a corner keeps the proportions and Shift frees it, or the other way round with a preference; Rotate, Skew, Distort, Perspective: one corner takes its neighbour the other way, and the box stops before it folds over); W and H linked in the bar or apart, the reference point put anywhere by Alt-click and the typed numbers about it, the interpolation of the new pixels; Undo and Redo step back inside the open box; a right-click menu with the modes, the turns and the flips; Warp: a grid over the layer whose points, curve handles and cells drag, split crosswise, downwards or across where the person clicks, 3 × 3 to 5 × 5 grids, and the fifteen preset styles with bend and distortion, all shown on the canvas as they change, never the layer as it was in between whatever makes the canvas draw, the panels' numbers following when the drag rests, and one history step on Enter"
     dimension: [function]
     priority: P1
     status: has
     commands: [edit.freeTransform, edit.transform.distort, edit.transform.perspective, edit.transform.warp, edit.transform.warpGrid, edit.transform.splitWarpCrosswise, edit.transform.splitWarpHorizontally, edit.transform.splitWarpVertically, edit.transform.removeWarpSplit]
     paths: [web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/warp.ts, web/src/tools/canvas/warpTool.ts, web/src/tools/canvas/move.ts, web/src/options/TransformBar.tsx, web/src/canvasMenu/rows.ts, web/src/dialogs/preview.ts, crates/engine/algo/src/transform.rs, crates/engine/engine/src/transform_cmds.rs, web/tests/transform.mjs]
     target: "Photoshop"
-    gap: "Type and shape layers take scale, turn and slant only until they are rasterized (the engine's rule); several selected layers are not transformed together; a corner keeps its proportions only while Shift is held unless Preferences › General says otherwise."
+    gap: "Type and shape layers take scale, turn and slant only until they are rasterized (the engine's rule); several selected layers are not transformed together."
     cases: [photo.editor.free-transform/transform, photo.editor.free-transform/warp-grid, photo.editor.free-transform/steep-perspective, photo.editor.free-transform/same-pixels]
     since: "2026-12-24"
   - id: photo.editor.gradient-canvas
@@ -1033,14 +1033,14 @@ features:
     cases: [photo.editor.canvas-gestures/canvas-gestures, photo.editor.canvas-gestures/arithmetic]
     since: "2026-12-24"
   - id: photo.editor.presets
-    title: "The Gradients and Patterns panels: each library in its groups, drawn as it looks; a click makes a preset the one the tools paint with and gives it to a selected fill layer, a double click or a drop on the canvas adds a fill layer; presets and groups are made, named in place, moved and deleted from the menu, the footer or the keyboard; the pictures' size, down to a list with names; the gradient library kept between sessions and shared by every Photo tab, and its defaults restored"
+    title: "The Gradients and Patterns panels, tabs beside Color with their rows in the Window menu: each library in its groups, drawn as it looks; a click makes a preset the one the tools paint with and gives it to a selected fill layer, a double click or a drop on the canvas adds a fill layer; presets and groups are made, named in place, moved and deleted from the menu, the footer or the keyboard; the pictures' size, down to a list with names; the gradient library kept between sessions and shared by every Photo tab, and its defaults restored"
     dimension: [function]
     priority: P1
     status: has
     commands: [gradient.presets.list, gradient.presets.select, gradient.presets.apply, gradient.presets.new, gradient.presets.edit, gradient.presets.reset, pattern.presets.list, pattern.presets.select, pattern.presets.apply, pattern.presets.new, pattern.presets.edit]
     paths: [web/src/presets/library.ts, web/src/presets/usePresets.ts, web/src/presets/pictures.ts, web/src/presets/PresetBrowser.tsx, web/src/panels/GradientsPanel.tsx, web/src/panels/PatternsPanel.tsx, bindings/wasm/src/panels.rs, web/tests/presets.mjs]
     target: "Photoshop"
-    gap: "The Window menu has no rows for the two panels (they are tabs beside Color); patterns a person defines stay with the session, not kept for the next one (an image keeps those it uses); no import or export of a library from the panels."
+    gap: "Patterns a person defines stay with the session, not kept for the next one (an image keeps those it uses); no import or export of a library from the panels."
     cases: [photo.editor.presets/presets, photo.editor.presets/library, photo.editor.presets/pictures]
     since: "2026-12-24"
   - id: photo.editor.color-range

@@ -29,6 +29,20 @@ const middle = async (locator) => {
 }
 
 try {
+  // ---------------------------------------------------------------- the Window menu's rows
+  const inFront = (name) => id(`photo-dock-area-tab-${name}`).getAttribute('aria-selected')
+  const rows = []
+  for (const name of ['patterns', 'gradients']) {
+    await id('photo-menu-Window').click()
+    await id(`photo-control-window.panel.${name}`).click()
+    const forward = await until(async () => (await inFront(name)) === 'true' && (await id(`photo-${name}`).isVisible()), 20)
+    await id('photo-menu-Window').click()
+    const checked = await id(`photo-control-window.panel.${name}`).getAttribute('aria-checked')
+    await page.keyboard.press('Escape')
+    rows.push([name, forward, checked])
+  }
+  step('Window › Patterns and Window › Gradients bring their panels forward, and show a check mark', say(rows) === say([['patterns', true, 'true'], ['gradients', true, 'true']]), say(rows))
+
   // ---------------------------------------------------------------- Gradients
   await tool('Gradient')
   await tab('gradients')

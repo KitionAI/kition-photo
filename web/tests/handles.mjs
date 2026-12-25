@@ -236,33 +236,35 @@ try {
   const opened = await until(async () => (await tool()) === 'FreeTransform', 20)
   await shot('free-transform-open')
   step('Cmd+T opens Free Transform: the options bar shows its X, Y, W, H and angle', opened && (await kit.getByTestId('photo-transform-w').count()) === 1 && (await kit.getByTestId('photo-transform-angle').count()) === 1)
-  // The bottom-right handle, dragged out: the layer follows live (mid-drag) and stays one step.
+  // The bottom-right handle, dragged out with Shift, which frees it: the layer follows live (mid-drag) and stays one step.
   {
     const a = await at(box0[0] + box0[2], box0[1] + box0[3])
     const b = await at(box0[0] + box0[2] + 100, box0[1] + box0[3] + 50)
     await page.mouse.move(a.x, a.y)
     await page.mouse.down()
+    await page.keyboard.down('Shift')
     await page.mouse.move(b.x, b.y, { steps: 10 })
     await page.waitForTimeout(700)
     const live = xywh((await layerById(ellipse.id)).area)
     await shot('free-transform-drag')
     step('dragging a corner handle scales the layer live, during the drag', live[2] > box0[2] + 60 && live[3] > box0[3] + 30, `${JSON.stringify(box0)} -> ${JSON.stringify(live)}`)
     await page.mouse.up()
+    await page.keyboard.up('Shift')
   }
   await settle()
   const w1 = Number(await kit.getByTestId('photo-transform-w').locator('input').inputValue())
   const h1 = Number(await kit.getByTestId('photo-transform-h').locator('input').inputValue())
-  step('the bar follows the box (W and H in %)', Math.abs(w1 - ((box0[2] + 100) / box0[2]) * 100) < 3 && Math.abs(h1 - ((box0[3] + 50) / box0[3]) * 100) < 3, `W ${w1} H ${h1}`)
-  // Shift on a corner keeps the proportions.
+  step('Shift frees the corner, and the bar follows the box (W and H in %)', Math.abs(w1 - ((box0[2] + 100) / box0[2]) * 100) < 3 && Math.abs(h1 - ((box0[3] + 50) / box0[3]) * 100) < 3, `W ${w1} H ${h1}`)
+  // A corner by itself keeps the proportions the box has.
   {
     const now = xywh((await layerById(ellipse.id)).area)
-    await drag([now[0] + now[2], now[1] + now[3]], [now[0] + now[2] + 80, now[1] + now[3] + 10], { later: ['Shift'] })
+    await drag([now[0] + now[2], now[1] + now[3]], [now[0] + now[2] + 80, now[1] + now[3] + 10])
     await settle()
     const w = Number(await kit.getByTestId('photo-transform-w').locator('input').inputValue())
     const h = Number(await kit.getByTestId('photo-transform-h').locator('input').inputValue())
     const ratio = (w / 100) * box0[2] / ((h / 100) * box0[3])
     const before = (box0[2] + 100) / (box0[3] + 50)
-    step('Shift on a corner keeps the proportions', Math.abs(ratio - before) < 0.03, `W ${w} H ${h}`)
+    step('a corner keeps the proportions without a key', Math.abs(ratio - before) < 0.03 && w > w1 + 5, `W ${w} H ${h}`)
   }
   // Outside the box rotates; the bar shows the angle.
   {

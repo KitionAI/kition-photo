@@ -35,10 +35,11 @@ try {
   await menu('Select', 'select.transformSelection')
   step('Transform Selection opens the transform bar', await until(async () => (await id('photo-transform-commit').count()) === 1), '')
   await shot('transform-selection')
-  await press([500, 400], [600, 480])
+  // Shift frees the corner, which would keep the outline's proportions by itself.
+  await press([500, 400], [600, 480], { keys: ['Shift'] })
   await settle()
   const during = await state()
-  await release()
+  await release(['Shift'])
   await page.keyboard.press('Enter')
   await settle()
   const grown = { ...(await state()), pixel: await seen(400, 450) }

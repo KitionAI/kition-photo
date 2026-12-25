@@ -7,8 +7,8 @@ intent: >-
   drag in one history step; Shift keeps the drag to one axis exactly; Alt copies the layer and moves the copy;
   arrows nudge 1 px and Shift+arrows 10 px in one bundled step; dragging the locked Background says so, changes
   nothing and leaves nothing drawn; the selected layer is marked; with a selection Move floats the selected pixels.
-  Cmd+T opens Free Transform with its bar; a corner handle scales the layer live during the drag; Shift keeps the
-  proportions; outside the box rotates; Enter commits one step; Escape restores the layer and history; the bar's W
+  Cmd+T opens Free Transform with its bar; a corner handle scales the layer live during the drag, in
+  proportion, and freely with Shift; outside the box rotates; Enter commits one step; Escape restores the layer and history; the bar's W
   scales; Edit › Free Transform and Show Transform Controls' handles open it. Edit › Free Transform sits right above
   Edit › Transform, whose Scale (no turning), Rotate (a corner turns), Skew (an edge slides) and Distort (a corner
   moves alone, greyed on a shape) open the same box in that mode, and Help › Keyboard Shortcuts lists its Cmd+T (the drags run with snapping to layers and the document's bounds off). The Crop tool's first frame covers the

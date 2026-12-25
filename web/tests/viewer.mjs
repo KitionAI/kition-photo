@@ -129,7 +129,7 @@ const segments = {
     await kit.getByTestId('photo-menu-Window').click()
     await until(() => kit.getByTestId('photo-control-window.panel.layers').isVisible(), 30)
     const windowRows = await none([
-      ...['color', 'swatches', 'properties', 'adjustments', 'character', 'paragraph', 'history', 'channels', 'paths'].map((tab) => `photo-control-window.panel.${tab}`),
+      ...['color', 'swatches', 'gradients', 'patterns', 'properties', 'adjustments', 'character', 'paragraph', 'history', 'channels', 'paths'].map((tab) => `photo-control-window.panel.${tab}`),
       'photo-control-window.toolbar',
       'photo-control-window.options',
       'photo-window-brush-settings',

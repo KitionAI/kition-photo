@@ -5,6 +5,7 @@
  * editor loads (`main.tsx`); the menu ribbon draws them.
  */
 import { TesseraIcons, registerCommandIcons } from '@kition/sdk/editor'
+import { GradientToolIcon } from './tools/icons'
 
 registerCommandIcons({
   "edit.assignProfile": TesseraIcons.PaletteIcon,
@@ -369,7 +370,7 @@ registerCommandIcons({
   "window.panel.channels": TesseraIcons.Layers2Icon,
   "window.panel.characterStyles": TesseraIcons.CaseSensitiveIcon,
   "window.panel.glyphs": TesseraIcons.OmegaIcon,
-  "window.panel.gradients": TesseraIcons.BlendIcon,
+  "window.panel.gradients": GradientToolIcon,
   "window.panel.histogram": TesseraIcons.ChartAreaIcon,
   "window.panel.history": TesseraIcons.ListRestartIcon,
   "window.panel.layerComps": TesseraIcons.Layers2Icon,

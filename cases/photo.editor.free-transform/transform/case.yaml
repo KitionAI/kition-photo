@@ -3,7 +3,8 @@ id: photo.editor.free-transform/transform
 feature: photo.editor.free-transform
 intent: >-
   Free Transform by hand, read from the colours on the screen and the document: W typed takes H with it while
-  the two are linked and changes alone when not; Undo and Redo work inside the open box; Alt-click puts the
+  the two are linked and changes alone when not; a corner keeps the proportions and Shift frees it, the other way
+  round with the preference off; Undo and Redo work inside the open box; Alt-click puts the
   reference point; the right-click menu flips the box and chooses Perspective, which moves two corners and
   stops before the box folds; Warp's grid bends the picture by a point, is split and evened out, and the
   preset styles arch it; Enter leaves one history step and Escape none; while a large placed
