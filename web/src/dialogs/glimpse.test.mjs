@@ -247,6 +247,87 @@ test('Cancel does not wait for the rest of the whole picture', async () => {
   assert.ok(calls.length <= 5, `${calls.length - 2} slices of 50`)
 })
 
+/** Until the engine is at work on what it was asked. */
+async function started() {
+  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
+}
+
+test('Preview turned off while a picture is worked out never shows it', async () => {
+  const { calls, api, hold } = fakeEngine()
+  const timers = fakeTimers()
+  const preview = createGlimpse(api, timers.schedule, timers.unschedule)
+  const release = hold()
+  const shown = preview.show({ radius: 5 })
+  await started()
+  preview.end()
+  release()
+  await shown
+  assert.deepEqual(calls, ['show 5'])
+  timers.flush()
+  await preview.drop()
+  assert.deepEqual(calls, ['show 5', 'dropped', 'paint'])
+  // Turned off and on again at once: the picture is shown after all.
+  const again = hold()
+  const first = preview.show({ radius: 5 })
+  await started()
+  preview.end()
+  const second = preview.show({ radius: 5 })
+  again()
+  await first
+  await second
+  timers.flush()
+  assert.equal(preview.shown, true)
+  assert.deepEqual(calls.slice(3), ['show 5', 'paint'])
+})
+
+test('Preview turned off gives up the rest of the whole picture, and a moving value is not drawn', async () => {
+  const { calls, api, turn } = slowEngine(50)
+  const timers = fakeTimers()
+  const preview = createGlimpse(api, timers.schedule, timers.unschedule)
+  const shown = preview.show({ radius: 1 })
+  await turn()
+  preview.end()
+  for (let count = 0; count < 4; count += 1) await turn()
+  assert.ok(calls.length <= 2, `${calls.length} slices of 50 once Preview is off`)
+  await shown
+  assert.deepEqual(calls.filter((call) => !call.startsWith('slice')), [])
+  timers.flush()
+  await preview.drop()
+  assert.deepEqual(calls.slice(-2), ['dropped', 'paint'])
+
+  const moves = fakeEngine()
+  const live = createGlimpse(moves.api, timers.schedule, timers.unschedule)
+  await live.show({ radius: 1 })
+  const release = moves.hold()
+  live.move({ radius: 2 })
+  await moves.frame()
+  live.end()
+  release()
+  timers.flush()
+  await live.drop()
+  assert.deepEqual(moves.calls, ['show 1', 'paint', 'move 2', 'dropped', 'paint'])
+})
+
+test('a refused OK leaves the canvas following the values', async () => {
+  const { calls, api, frame } = fakeEngine()
+  let refused = true
+  const run = async (params) => {
+    if (refused) throw new Error('refused')
+    return api.run(params)
+  }
+  const preview = createGlimpse({ ...api, run }, fakeTimers().schedule, () => {})
+  await preview.show({ radius: 5 })
+  preview.end()
+  await assert.rejects(preview.commit({ radius: 5 }), /refused/)
+  preview.move({ radius: 6 })
+  await frame()
+  await frame()
+  assert.deepEqual(calls, ['show 5', 'paint', 'move 6', 'paint'])
+  refused = false
+  await preview.commit({ radius: 6 })
+  assert.deepEqual(calls.slice(4), ['run 6', 'kept', 'paint', 'refresh'])
+})
+
 test('a slice keeps the engine busy for about two frames', async () => {
   let clock = 0
   const asked = []

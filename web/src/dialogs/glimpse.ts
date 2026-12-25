@@ -29,6 +29,8 @@ export type GlimpseEngine = {
 export type GlimpsePreview = Preview & {
   /** Shows values that are still moving. */
   move: (params: Record<string, unknown>) => void
+  /** Gives up what is being worked out, and does not draw it: Preview was turned off (`end`, which drops the copy, comes only once `show` has answered). */
+  stop: () => void
   /** Whether the canvas follows moving values (the engine showed the last ones). */
   readonly follows: boolean
 }
@@ -42,6 +44,8 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
   // The values on the canvas at full size, by their key.
   let shown: string | null = null
   let open = false
+  // Preview was turned off, or the dialog closed: what is still being worked out must not flash up before the copy goes.
+  let over = false
   let pendingEnd: unknown = null
   let next: Record<string, unknown> | null = null
   let moving: Promise<void> | null = null
@@ -67,7 +71,7 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
         await engine.show(params, true, () => true)
         follows = true
         // Newer values are waiting: these are drawn all the same, or a steady drag would show nothing.
-        if (open) await engine.paint()
+        if (open && !over) await engine.paint()
       } catch {
         // Not every filter shows at a smaller size: the values are shown once they rest.
         follows = false
@@ -86,8 +90,12 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
     await engine.end(kept)
     await engine.paint()
   }
-  const drop = () => {
+  const stop = () => {
     asked += 1
+    over = true
+  }
+  const drop = () => {
+    stop()
     return serially(async () => {
       if (open) await close(false)
     })
@@ -110,18 +118,25 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
     show(params) {
       cancelEnd()
       open = true
+      over = false
       const wanted = wantedNow()
       return serially(async () => {
         const key = paramsKey(params)
-        if (!open || shown === key) return
+        if (!open || over || shown === key) return
         if ((await engine.show(params, false, wanted)) === false) return
+        if (over) {
+          shown = null
+          return
+        }
         // Values that moved on meanwhile have their own picture on its way.
         if (!moving) shown = key
         await engine.paint()
       })
     },
+    stop,
     end() {
       cancelEnd()
+      stop()
       pendingEnd = schedule(() => {
         pendingEnd = null
         void drop()
@@ -134,6 +149,8 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
     commit(params) {
       cancelEnd()
       return serially(async () => {
+        // A refused OK leaves the dialog open, and the canvas follows its values again.
+        over = false
         await still()
         await engine.run(params)
         await close(true)

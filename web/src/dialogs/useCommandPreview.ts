@@ -43,6 +43,9 @@ export function useCommandPreview(command: string, params: Record<string, unknow
   return useStepsPreview(command, (values) => [{ command, params: values }], params, previewing)
 }
 
+/** The Kit UI id of the dialogs' Preview check box (`photoUi.ts`). */
+export const PREVIEW_SWITCH = 'control:dialog.preview'
+
 /** One command of a preview's run, and its parameters. */
 export type PreviewStep = { command: string; params: Record<string, unknown> }
 
@@ -96,7 +99,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
       const canvas = previewCanvas.glimpse
       if (canvas && stepsNow.current(paramsNow.current).every((step) => glimpses(step.command))) {
         const budget = pixelBudget()
-        // The values the canvas shows small, or whole.
+        // The values the canvas shows small, or whole; none once the copy is gone.
         let seen = ''
         return createGlimpse({
           show: async (values, moving, wanted) => {
@@ -122,13 +125,16 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
             const done = await inSlices(async (pixels) => {
               if (await canvas.show(JSON.stringify({ steps, slice: pixels }), true)) return true
               // It takes a while, and nothing of it is on the canvas yet (the dialog just opened).
-              if (seen !== key) await small().then(paint, () => void (seen = key))
+              if (seen !== key && wanted()) await small().then(() => (wanted() ? paint() : undefined), () => void (seen = key))
               return false
             }, wanted)
             if (done) seen = key
             return done
           },
-          end: canvas.end,
+          end: (kept) => {
+            seen = ''
+            return canvas.end(kept)
+          },
           run,
           paint,
           refresh,
@@ -156,6 +162,17 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
     opened.current = ''
     live?.move(paramsNow.current)
   }, [moved, live, previewing])
+  // `PreviewDialog` ends a preview once the picture being worked out is whole and drawn, which may
+  // take seconds: Preview turned off gives it up at once.
+  useEffect(() => {
+    if (!live) return
+    const switched = (event: Event) => {
+      const box = event.target
+      if (box instanceof HTMLInputElement && box.dataset.kitUiId === PREVIEW_SWITCH && !box.checked) live.stop()
+    }
+    document.addEventListener('change', switched, true)
+    return () => document.removeEventListener('change', switched, true)
+  }, [live])
   const dialogPreview: PreviewDialogPreview | undefined = previewing
     ? {
         begin: () => preview.show(settledNow.current),

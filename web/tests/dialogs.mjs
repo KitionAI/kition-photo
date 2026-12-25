@@ -101,6 +101,8 @@ try {
   // Preview off shows the picture as it was: the menu click committed nothing.
   await kit.getByTestId('photo-dialog-preview').uncheck()
   await until(async () => (await history()) === historyBefore, 40)
+  // A slow machine may still be working out or drawing the picture that goes: back first, then it must stay.
+  await until(async () => (await picture()) === before, 40)
   const previewOff = await settled()
   step('with Preview off the picture and the history are as before the click', previewOff === before && (await history()) === historyBefore, JSON.stringify({ before, previewOff }))
   await kit.getByTestId('photo-dialog-preview').check()
@@ -145,6 +147,30 @@ try {
   await kit.getByTestId('photo-dialog-cancel').click()
   await until(async () => (await dialog.count()) === 0, 20)
   step('Gaussian Blur opens again with the radius last OK’d', kept > 1, `radius ${kept}`)
+
+  // A filter that takes seconds: Preview turned off does not wait for the whole picture, and turned on
+  // again the canvas shows the filter before the whole of it is worked out.
+  const slowFrom = await settled()
+  const atWork = async () => (await count('photo-dialog-status')) === 1
+  await openRow('Filter', 'Blur', 'filter.blur.radialBlur')
+  await until(async () => (await dialog.count()) === 1, 40)
+  const slowShown = await until(async () => (await picture()) !== slowFrom, 100)
+  const offAtWork = await atWork()
+  const offAt = Date.now()
+  await kit.getByTestId('photo-dialog-preview').uncheck()
+  const slowBack = await until(async () => (await picture()) === slowFrom, 200)
+  const backTook = Date.now() - offAt
+  const stayedBack = (await settled()) === slowFrom
+  const onAt = Date.now()
+  await kit.getByTestId('photo-dialog-preview').check()
+  const shownAgain = await until(async () => (await picture()) !== slowFrom, 200)
+  const againAtWork = await atWork()
+  await until(async () => !(await atWork()), 600)
+  const wholeTook = Date.now() - onAt
+  await kit.getByTestId('photo-dialog-cancel').click()
+  await until(async () => (await dialog.count()) === 0, 20)
+  await until(async () => (await picture()) === slowFrom, 40)
+  step('Preview turned off during a slow filter gives the picture back at once, and on again shows the filter before it is whole', slowShown && offAtWork && slowBack && stayedBack && backTook < wholeTook / 2 && shownAgain && againAtWork && (await settled()) === slowFrom, JSON.stringify({ slowShown, offAtWork, slowBack, stayedBack, backTook, wholeTook, shownAgain, againAtWork }))
 
   // Levels by its key (Cmd+L): the dialog with the image's histogram, its sliders moving the picture.
   await kit.getByTestId(`photo-layer-${painted.id}`).click()
