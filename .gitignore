@@ -12,5 +12,5 @@ web/public/engine/
 .claude/worktrees/
 # kition-kit:end
 
-/kition-fonts
+/kition-resources
 __pycache__/

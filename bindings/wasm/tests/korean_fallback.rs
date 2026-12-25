@@ -19,7 +19,7 @@ fn served() -> Vec<&'static str> {
     kition_photo_text::package::file_names().collect()
 }
 
-/// A file's bytes in the kition-fonts checkout.
+/// A file's bytes in the kition-resources checkout.
 fn bytes(file: &str) -> Vec<u8> {
     kition_photo_text::package::repository_file(file)
 }

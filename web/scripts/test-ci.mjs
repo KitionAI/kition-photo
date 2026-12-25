@@ -10,7 +10,7 @@ mkdirSync('test-results', { recursive: true })
 const lock = JSON.parse(readFileSync('../resources.lock.json', 'utf8'))
 const font = `public/resources/fonts/${lock.files.find((file) => file.path.endsWith('/DroidSansFallbackFull.ttf')).sha256}.ttf`
 for (const path of ['public/engine/kition_photo_kit.js', 'public/engine/kition_photo_kit_bg.wasm', font]) {
-  if (!existsSync(path)) throw new Error(`Missing ${path}; check out kition-fonts and run pnpm engine first. Required tests cannot be skipped.`)
+  if (!existsSync(path)) throw new Error(`Missing ${path}; check out kition-resources and run pnpm engine first. Required tests cannot be skipped.`)
 }
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
 writeFileSync('test-results/build.json', JSON.stringify({

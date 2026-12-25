@@ -2,12 +2,12 @@ format: 1
 id: regressions/issue-2
 feature: photo.type.features
 intent: >-
-  With kition-fonts' Inter variable font loaded beside the bundled static Inter faces (Regular,
+  With kition-resources' Inter variable font loaded beside the bundled static Inter faces (Regular,
   Medium, SemiBold), every weight 100–900 draws heavier than the one before, and a `wght`
   variation draws that weight: a weight or axis no static face has picks the variable face and
   sets its axes. Before, CSS matching kept the nearest static face, so 100–300 drew Regular,
   700–900 drew SemiBold and `variations.wght` was ignored. The test reads Inter-Variable.ttf from
-  KITION_FONTS_DIR or the kition-fonts checkout next to this one (fonts are never committed).
+  KITION_RESOURCES_DIR or the kition-resources checkout next to this one (fonts are never committed).
 layer: gate
 source:
   kind: issue

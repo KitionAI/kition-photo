@@ -1,5 +1,5 @@
 /**
- * The fonts of the Type tool's list beside the engine's own, in kition-fonts' manifest format
+ * The fonts of the Type tool's list beside the engine's own, in kition-resources' manifest format
  * (`family | style | file | scripts`): files the kit brings, each by its path in `resources.lock.json`.
  */
 export const MANIFEST = `

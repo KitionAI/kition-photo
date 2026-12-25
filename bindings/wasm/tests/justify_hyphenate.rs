@@ -17,11 +17,11 @@ const TEXT: &str = "The ferry leaves at six, or a little after, depending on whe
 
 #[test]
 fn justified_hyphenated_lines_reach_the_edge() {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
-    let lora = std::fs::read(dir.join("fonts/lora/Lora-Variable.ttf")).expect("needs the kition-fonts checkout");
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
+    let lora = std::fs::read(dir.join("fonts/lora/Lora-Variable.ttf")).expect("needs the kition-resources checkout");
     kition_photo_kit::add_font(&lora);
     let mut image = PhotoDocument::create("column.psd", 400, 700).unwrap();
     let made = run(

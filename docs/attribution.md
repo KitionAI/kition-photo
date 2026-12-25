@@ -4,7 +4,7 @@ The procedural scenario inputs in `web/tests/scenarios/cases.json` and
 `web/tests/scenarios/editor.spec.mjs` (solid colors, geometric shapes and short original text)
 are original work by Kition contributors, licensed Apache-2.0 like this repository. Generated
 PSDs and PNGs are transient test outputs; no third-party photo or font asset is committed with
-the suite. CJK font input and its license come from the separate kition-fonts checkout below.
+the suite. CJK font input and its license come from the separate kition-resources checkout below.
 
 Every non-code asset in this repository, with its author, source and license. This repository's
 own code and original assets are Apache-2.0 (see [`LICENSE`](../LICENSE) and [`NOTICE`](../NOTICE)).
@@ -40,9 +40,9 @@ licensed and keep their license file next to them.
 
 ### Fonts (not in this repository)
 
-The other fonts the kit draws type with come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)
+The other fonts the kit draws type with come from [KitionAI/kition-resources](https://github.com/KitionAI/kition-resources)
 (per-file author, source and license in its
-[`ATTRIBUTION.md`](https://github.com/KitionAI/kition-fonts/blob/main/ATTRIBUTION.md)). Neither the
+[`ATTRIBUTION.md`](https://github.com/KitionAI/kition-resources/blob/main/ATTRIBUTION.md)). Neither the
 WebAssembly module nor the `kition-photo` executable has one compiled in, and neither package holds one:
 `resources.lock.json` lists them, each with its SHA-256, its license file and the npm package it comes
 in, and the host lends the ones an image's type needs. [NOTICE](../NOTICE) carries their copyright lines.

@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { familiesToLoad, fontList, parseManifest } from './catalog.ts'
 
-const MANIFEST = `# kition-fonts' format
+const MANIFEST = `# kition-resources' format
 Lora | Regular | fonts/lora/Lora-Variable.ttf | Latn,Cyrl | OFL-1.1 | fonts/lora/OFL.txt | 822a | https://example.org
 
 Tinos | Regular | fonts/tinos/Tinos-Regular.ttf | Latn | OFL-1.1

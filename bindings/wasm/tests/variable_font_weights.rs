@@ -1,6 +1,6 @@
 //! A variable font draws every weight its `wght` axis covers, and its variation axes, even when
 //! static faces of the same family are registered too: Kition Photo
-//! bundles Inter Regular, Medium and SemiBold, and kition-fonts serves Inter's variable font.
+//! bundles Inter Regular, Medium and SemiBold, and kition-resources serves Inter's variable font.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;
@@ -9,12 +9,12 @@ use kition_kit::KitDocument;
 use kition_photo_kit::PhotoDocument;
 use serde_json::{Value, json};
 
-/// kition-fonts' Inter variable font: `KITION_FONTS_DIR`, else the checkout next to this one.
+/// kition-resources' Inter variable font: `KITION_RESOURCES_DIR`, else the checkout next to this one.
 fn inter_variable() -> Option<Vec<u8>> {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
     std::fs::read(dir.join("fonts/inter/Inter-Variable.ttf")).ok()
 }
 
@@ -33,7 +33,7 @@ fn ink(style: Value) -> f64 {
 #[test]
 fn inter_draws_every_weight_and_its_axes() {
     let Some(bytes) = inter_variable() else {
-        eprintln!("skipping: kition-fonts' fonts/inter/Inter-Variable.ttf is not here (set KITION_FONTS_DIR)");
+        eprintln!("skipping: kition-resources' fonts/inter/Inter-Variable.ttf is not here (set KITION_RESOURCES_DIR)");
         return;
     };
     kition_photo_kit::add_font(&bytes);

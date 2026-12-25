@@ -1,6 +1,6 @@
 /**
  * The Type tool's fonts beyond the engine's own: the families the editor
- * brings (`manifest.ts`, in kition-fonts' manifest format), loaded when a person picks one or a
+ * brings (`manifest.ts`, in kition-resources' manifest format), loaded when a person picks one or a
  * document uses it. Pure, so `fonts.test.mjs` tests it without a browser.
  */
 
@@ -15,7 +15,7 @@ const inside = (path: string) => path.length > 0 && !path.startsWith('/') && !/[
 
 /**
  * The catalog in a manifest's text: one file per line, `family | style | file | scripts | …`
- * (kition-fonts' format); comments (`#`), blank lines and lines without a usable file are skipped.
+ * (kition-resources' format); comments (`#`), blank lines and lines without a usable file are skipped.
  */
 export function parseManifest(text: string): FontCatalog {
   const out = new Map<string, ServedFile[]>()

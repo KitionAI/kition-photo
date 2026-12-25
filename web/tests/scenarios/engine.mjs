@@ -19,7 +19,7 @@ assert.equal(new Set(cases.map((scenario) => scenario.id)).size, cases.length, '
 export function brought(path) {
   const { sha256 } = LOCK.files.find((file) => file.path === path)
   const file = new URL(`../../public/resources/fonts/${sha256}${extname(path)}`, import.meta.url)
-  assert.ok(existsSync(file), `Missing ${path}; check out kition-fonts and run pnpm engine before testing`)
+  assert.ok(existsSync(file), `Missing ${path}; check out kition-resources and run pnpm engine before testing`)
   return readFileSync(file)
 }
 

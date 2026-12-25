@@ -2,11 +2,11 @@ format: 1
 id: regressions/issue-1
 feature: photo.type.text
 intent: >-
-  Colour emoji from a COLR font (kition-fonts' Noto Color Emoji, COLRv1) draw in colour, with
+  Colour emoji from a COLR font (kition-resources' Noto Color Emoji, COLRv1) draw in colour, with
   their gradients and layers, whether the run names the emoji family or an emoji falls back to it
   from other text, and the text colour still draws the letters around them. Before, the glyphs
-  kept their advance but drew nothing. The test reads Noto-COLRv1.ttf from KITION_FONTS_DIR or
-  the kition-fonts checkout next to this one (fonts are never committed).
+  kept their advance but drew nothing. The test reads Noto-COLRv1.ttf from KITION_RESOURCES_DIR or
+  the kition-resources checkout next to this one (fonts are never committed).
 layer: gate
 source:
   kind: issue

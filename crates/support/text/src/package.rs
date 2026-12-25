@@ -13,14 +13,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kition_fontbook::kition_fonts::{
-    DROID_SANS_FALLBACK_FULL, INTER_MEDIUM, INTER_REGULAR, INTER_SEMI_BOLD, JET_BRAINS_MONO_REGULAR, NANUM_GOTHIC_REGULAR, SMILEY_SANS_OBLIQUE,
+    DROID_SANS_FALLBACK_FULL, INTER_MEDIUM, INTER_REGULAR, INTER_SEMI_BOLD, JET_BRAINS_MONO_REGULAR, NANUM_GOTHIC_REGULAR, NOTO_SANS_SC_REGULAR,
+    SMILEY_SANS_OBLIQUE,
 };
 use kition_fontbook::{Package, PackagedFont};
 
 use crate::fonts::FaceInfo;
-
-mod noto_sans_sc;
-pub use noto_sans_sc::NOTO_SANS_SC_REGULAR;
 
 /// How many of [`FONTS`], the first ones, stand in for characters a text's own font lacks, after the
 /// families each script prefers ([`crate::fonts::fallback_candidates`]) and in this order.
@@ -289,15 +287,15 @@ fn repository_files() -> &'static [Arc<Vec<u8>>] {
     READ.get_or_init(|| FONTS.iter().map(|font| Arc::new(repository_file(font.file))).collect())
 }
 
-/// A font by its name among the kit's (`<group>/<file>`), from the kition-fonts checkout: the one
-/// `KITION_FONTS_DIR` names, or the one beside the repository.
+/// A font by its name among the kit's (`<group>/<file>`), from the kition-resources checkout: the one
+/// `KITION_RESOURCES_DIR` names, or the one beside the repository.
 #[cfg(feature = "from-repository")]
 pub fn repository_file(file: &str) -> Vec<u8> {
-    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../kition-fonts");
-    let fonts = std::env::var_os("KITION_FONTS_DIR").filter(|dir| !dir.is_empty()).map_or_else(|| beside.into(), std::path::PathBuf::from);
-    let paths = ["fonts", "photo/fonts"].map(|folder| fonts.join(folder).join(file));
-    let read = paths.iter().find_map(|path| std::fs::read(path).ok());
-    assert!(read.is_some(), "no {} (KITION_FONTS_DIR, or a kition-fonts checkout beside the repository)", paths[0].display());
+    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../kition-resources");
+    let root = std::env::var_os("KITION_RESOURCES_DIR").filter(|dir| !dir.is_empty()).map_or_else(|| beside.into(), std::path::PathBuf::from);
+    let path = root.join("fonts").join(file);
+    let read = std::fs::read(&path).ok();
+    assert!(read.is_some(), "no {} (KITION_RESOURCES_DIR, or a kition-resources checkout beside the repository)", path.display());
     read.unwrap_or_default()
 }
 

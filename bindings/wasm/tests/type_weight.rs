@@ -30,11 +30,11 @@ fn a_weight_no_font_has_is_reported_until_one_is_added() {
     assert!(reports[0].contains("700") && reports[0].contains("600"), "names the weight asked for and the one drawn: {reports:?}");
 
     // The host adds Inter's variable font: every weight draws, nothing to report.
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
-    let inter = std::fs::read(dir.join("fonts/inter/Inter-Variable.ttf")).expect("needs the kition-fonts checkout");
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
+    let inter = std::fs::read(dir.join("fonts/inter/Inter-Variable.ttf")).expect("needs the kition-resources checkout");
     kition_photo_kit::add_font(&inter);
     assert!(weight_reports(&image).is_empty(), "{:?}", weight_reports(&image));
 }

@@ -80,7 +80,7 @@ Feature notes: [plug-ins](features/plugins.md), [Raw Develop histogram](features
   papers).
 - **Assets.** Third-party assets are permissively licensed, keep their licence file next to them,
   and get a row in [attribution.md](attribution.md) (path, title, author, source, licence) in the
-  same change; so do original assets. Fonts go to kition-fonts ([Fonts](#fonts)).
+  same change; so do original assets. Fonts go to kition-resources ([Fonts](#fonts)).
 - The product name is written **Kition Photo** in user-facing text (UI, docs prose); machine names
   stay lowercase: crates (`kition-photo-*`), binaries, file names, ids (`kit.photo`).
 - The rules on crashes, pixel formats, tests and performance are in
@@ -159,9 +159,9 @@ version.
 
 Neither the engine nor the executable holds a font but Inter Regular (`assets/fonts/`), which type is drawn
 with until the font it needs is there. `kit.json` names the groups of
-[KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) the kit draws with (`resources`), and
+[KitionAI/kition-resources](https://github.com/KitionAI/kition-resources) the kit draws with (`resources`), and
 `resources.lock.json` lists their files with their SHA-256, license and npm package. kition-sdk's
-`tools/resources.mjs` writes it from a kition-fonts checkout beside this repository (or `KITION_FONTS_DIR`):
+`tools/resources.mjs` writes it from a kition-resources checkout beside this repository (or `KITION_RESOURCES_DIR`):
 
 ```sh
 node ../kition-sdk/tools/resources.mjs lock --kit .
@@ -177,7 +177,7 @@ an image's type names it, and given to the engine's `addFace`.
 The tests that draw with no host read the same files from the checkout (feature `from-repository` of
 `kition-photo-text`, in `[dev-dependencies]` alone); they need it.
 
-Do not commit font files to this repository: add the font to kition-fonts, name its group in `kit.json` and
+Do not commit font files to this repository: add the font to kition-resources, name its group in `kit.json` and
 its file in `crates/support/text/src/package.rs`, and write the lock again.
 
 ## Native format

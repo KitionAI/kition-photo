@@ -1545,7 +1545,8 @@ mod tests {
     #[test]
     fn takes_a_fallback_font_for_chinese() {
         assert_eq!(add_font(b"not a font"), 0);
-        let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
+        let font =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
         let Ok(bytes) = std::fs::read(font) else { return };
         assert!(add_font(&bytes) > 0);
         assert!(kition_photo_text::served::script_fallback_families().iter().any(|family| family == "Droid Sans Fallback"));
@@ -1554,7 +1555,7 @@ mod tests {
     #[test]
     fn takes_a_face_to_choose_by_name_without_a_fallback() {
         assert!(add_face(b"not a font").is_empty());
-        let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts/fonts/lora/Lora-Variable.ttf");
+        let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources/fonts/lora/Lora-Variable.ttf");
         let Ok(bytes) = std::fs::read(font) else { return };
         assert_eq!(add_face(&bytes), ["Lora"]);
         assert!(!kition_photo_text::served::script_fallback_families().iter().any(|family| family == "Lora"));

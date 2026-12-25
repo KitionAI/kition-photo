@@ -112,7 +112,7 @@ fn structural(doc: &Document, fonts: &mut dyn Fonts) -> Found {
                     "photo.font-substituted",
                     Severity::Info,
                     format!(
-                        "Type layer \"{}\" asks for {} at weight {}, which no font here has, so it is drawn at weight {drawn}. Add a font with that weight (kition-fonts' variable Inter has every weight).",
+                        "Type layer \"{}\" asks for {} at weight {}, which no font here has, so it is drawn at weight {drawn}. Add a font with that weight (kition-resources' variable Inter has every weight).",
                         piece.name, piece.family, piece.weight
                     ),
                 )

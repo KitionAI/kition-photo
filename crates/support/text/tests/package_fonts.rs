@@ -21,7 +21,7 @@ fn alone() -> std::sync::MutexGuard<'static, ()> {
     ALONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// A file of the kit, from the kition-fonts checkout.
+/// A file of the kit, from the kition-resources checkout.
 fn bytes(file: &str) -> Vec<u8> {
     package::repository_file(file)
 }
@@ -55,7 +55,7 @@ fn give(file: &str) -> Vec<FaceInfo> {
 
 #[test]
 fn noto_sans_sc_is_described_as_its_file_is() {
-    assert_eq!(kition_fontbook::packaged::describe(NOTO, &bytes(NOTO)).unwrap(), package::NOTO_SANS_SC_REGULAR);
+    assert_eq!(kition_fontbook::packaged::describe(NOTO, &bytes(NOTO)).unwrap(), kition_fontbook::kition_fonts::NOTO_SANS_SC_REGULAR);
 }
 
 #[test]

@@ -4,11 +4,11 @@
 
 #[test]
 fn a_font_file_the_engine_has_is_given_once() {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .filter(|dir| !dir.is_empty())
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
-    let bytes = std::fs::read(dir.join("fonts/inter/Inter-Variable.ttf")).expect("needs the kition-fonts checkout");
+        .unwrap_or_else(|| std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
+    let bytes = std::fs::read(dir.join("fonts/inter/Inter-Variable.ttf")).expect("needs the kition-resources checkout");
     kition_photo_kit::add_font(&bytes);
     let (families, new) = kition_photo_kit::add_new_face(&bytes);
     assert!(!new, "the eager font's own file needs no redraw");

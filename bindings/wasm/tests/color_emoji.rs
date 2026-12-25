@@ -1,4 +1,4 @@
-//! Colour emoji draw in colour: a COLRv1 font (kition-fonts' Noto Color
+//! Colour emoji draw in colour: a COLRv1 font (kition-resources' Noto Color
 //! Emoji) paints its glyphs' gradients and layers instead of leaving their space empty, as the
 //! family asked for and as the fallback for emoji in other text.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -9,12 +9,12 @@ use kition_kit::KitDocument;
 use kition_photo_kit::PhotoDocument;
 use serde_json::{Value, json};
 
-/// kition-fonts' Noto Color Emoji: `KITION_FONTS_DIR`, else the checkout next to this one.
+/// kition-resources' Noto Color Emoji: `KITION_RESOURCES_DIR`, else the checkout next to this one.
 fn noto_color_emoji() -> Option<Vec<u8>> {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
     std::fs::read(dir.join("fonts/noto-color-emoji/Noto-COLRv1.ttf")).ok()
 }
 
@@ -46,7 +46,7 @@ fn shades(pixels: &[[u8; 4]]) -> usize {
 #[test]
 fn colour_emoji_draw_in_colour() {
     let Some(bytes) = noto_color_emoji() else {
-        eprintln!("skipping: kition-fonts' fonts/noto-color-emoji/Noto-COLRv1.ttf is not here (set KITION_FONTS_DIR)");
+        eprintln!("skipping: kition-resources' fonts/noto-color-emoji/Noto-COLRv1.ttf is not here (set KITION_RESOURCES_DIR)");
         return;
     };
     // As in the kit's process, which reads no font of the machine: a runner's installed
