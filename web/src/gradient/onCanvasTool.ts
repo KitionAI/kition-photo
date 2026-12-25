@@ -13,6 +13,8 @@ export type GradientControl = {
   /** Shows a gradient under way; the engine's own is not read again until `done`. */
   show: (view: GradientView) => void
   done: () => void
+  /** Until the gradient of the drag before is read from the engine, or null when it is known already. */
+  reading: () => Promise<void> | null
   /** Asks for a stop's colour (the Color Picker). */
   recolor: (gradient: CanvasGradient, stop: number) => void
 }

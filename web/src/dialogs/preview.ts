@@ -112,13 +112,21 @@ export function paramsKey(params: Record<string, unknown>) {
  * drops it before the next dialog's preview runs, so a drop never takes the next one's step.
  */
 let queue: Promise<unknown> = Promise.resolve()
+/** How many of those calls are not done yet. */
+let waiting = 0
+
+/** Until every preview's call so far is done, or null when none is under way: a command run in between would come between a preview and its undo. */
+export const previewsUnderWay = (): Promise<unknown> | null => (waiting ? queue : null)
 
 export function createPreview(engine: PreviewEngine, schedule: (task: () => void, ms: number) => unknown = setTimeout, unschedule: (handle: unknown) => void = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)): Preview {
   // The preview on the canvas: its values and the revision its run left.
   let applied: { key: string; revision: number } | null = null
   let pendingEnd: unknown = null
   const serial = <T>(task: () => Promise<T>): Promise<T> => {
-    const next = queue.then(task, task)
+    waiting += 1
+    const next = queue.then(task, task).finally(() => {
+      waiting -= 1
+    })
     queue = next.catch(() => undefined)
     return next
   }

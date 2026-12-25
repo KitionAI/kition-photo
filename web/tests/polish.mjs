@@ -213,6 +213,26 @@ try {
   await page.keyboard.press(`${e.primary}+d`)
   await workspace.focus()
 
+  // Two strokes with nothing between them: one step each, none of a preview left behind.
+  await until(async () => !(await details()).hasSelection, 30)
+  const twoFrom = (await details()).history.length
+  for (const [from, to] of [[a, b], [await e.at(300, 500), await e.at(420, 560)]]) {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 20 })
+    await page.mouse.up()
+  }
+  let twoSteps = []
+  for (let same = 0, tries = 0; same < 10 && tries < 200; tries += 1) {
+    await page.waitForTimeout(100)
+    const now = (await details()).history.slice(twoFrom)
+    same = now.length === twoSteps.length && now.length >= 2 ? same + 1 : 0
+    twoSteps = now
+  }
+  step('two Quick Selection strokes right after one another are two steps', twoSteps.length === 2 && twoSteps.every((name) => name === 'Quick Selection'), JSON.stringify(twoSteps))
+  await page.keyboard.press(`${e.primary}+d`)
+  await workspace.focus()
+
   // ---------------------------------------------------------------- 8. the Layers panel
   // Alt over the line between two rows shows the clipping cursor; a click clips the layer above
   // the line to the one below, another releases it.
