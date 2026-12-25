@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122601
+
 - The editor reads Droid Sans Fallback, Smiley Sans, Noto Sans SC and NanumGothic when type needs them.
   It read all four, 16 MB, before any image opened. An image without Chinese, Japanese or Korean type
   now reads none of them.
