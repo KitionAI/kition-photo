@@ -102,7 +102,7 @@ try {
   await shot('menu')
   await kit.getByTestId('photo-canvas-menu-transformMode-perspective').click()
   await press([right, top], [right - 70, top + 4])
-  await page.waitForTimeout(300)
+  await settle()
   const during = [await seen(left + 20, top + 15), await seen(right - 20, top + 15), await seen(left + 20, bottom - 15), await seen(right - 20, bottom - 15)]
   await shot('perspective')
   await release()
@@ -124,7 +124,7 @@ try {
   await until(async () => (await barTool()) === 'FreeTransform', 20)
   step('Edit › Transform › Warp opens the grid, one patch', (await chosen('warpStyle')) === 'custom' && (await chosen('warpGrid')) === 'default', say(await chosen('warpStyle'), await chosen('warpGrid')))
   await press([left, top], [left - 70, top - 60])
-  await page.waitForTimeout(300)
+  await settle()
   const bent = await seen(left - 45, top - 38)
   await shot('warp-corner')
   await release()
