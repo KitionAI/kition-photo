@@ -64,6 +64,7 @@ fn a_type_command_names_its_fonts_and_late_type_is_drawn_again() {
     eager.execute("text.add", text("Report 永和山水", 60)).unwrap();
     let mut eager_poster = image();
     eager_poster.execute("text.posterLayout", poster.clone()).unwrap();
+    let posted = eager_poster.save(Some("poster.psd")).unwrap();
 
     package::fonts_from_package();
     let mut doc = image();
@@ -78,9 +79,9 @@ fn a_type_command_names_its_fonts_and_late_type_is_drawn_again() {
     assert_eq!(needs(&doc, "text.posterLayout", &json!({ "title": "Night Rain" })), ["Smiley Sans"], "a title is set in it");
     assert_eq!(needs(&doc, "text.posterLayout", &poster), ["Smiley Sans", "Noto Sans SC"]);
     // A poster laid out again waits for its own copy, which the command does not name.
-    let mut laid = image();
-    laid.execute("text.posterLayout", json!({ "title": "Night Rain" })).unwrap();
-    assert!(needs(&laid, "text.posterLayout", &json!({})).contains(&"Smiley Sans".to_owned()));
+    let laid = PhotoDocument::open("poster.psd", &posted).unwrap();
+    assert_eq!(needs(&laid, "text.posterLayout", &json!({})), ["Smiley Sans", "Noto Sans SC"]);
+    package::fonts_from_package();
 
     // It ran before its font came: the Chinese is not there, and then is, with no history step.
     package::fonts_from_package();
