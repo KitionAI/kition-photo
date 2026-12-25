@@ -165,7 +165,7 @@ pub fn apply_depth(adj: &Adjustment, buf: &mut Buffer, transfer: Transfer, depth
         }
         Adjustment::HueSaturation { hue, saturation, lightness, colorize, ranges } => {
             let table = (!*colorize && ranges.iter().any(|r| !r.is_neutral())).then(|| hue_range_tables(ranges));
-            map_rgb(buf, |c| {
+            map_colours(adj, buf, transfer, depth, |c| {
                 let (dh, ds, dl) = match &table {
                     Some(t) => {
                         // Range edits follow the pixel's original hue, faded out towards grey (greys have no hue).
@@ -181,7 +181,7 @@ pub fn apply_depth(adj: &Adjustment, buf: &mut Buffer, transfer: Transfer, depth
         Adjustment::Vibrance { vibrance, saturation } => {
             let (v, s) = (*vibrance, *saturation);
             let hi = if depth == Some(SampleType::F32) { f32::INFINITY } else { 1.0 };
-            map_rgb(buf, |c| vibrance_px(c, v, s, transfer, hi))
+            map_colours(adj, buf, transfer, depth, |c| vibrance_px(c, v, s, transfer, hi))
         }
         Adjustment::ChannelMixer { matrix, monochrome } => map_rgb(buf, |c| {
             let mix = |row: &[f32; 4]| (row[0] * c[0] + row[1] * c[1] + row[2] * c[2] + row[3]).clamp(0.0, 1.0);
@@ -191,7 +191,7 @@ pub fn apply_depth(adj: &Adjustment, buf: &mut Buffer, transfer: Transfer, depth
             let linear_doc = depth == Some(SampleType::F32);
             let m = photo_filter_matrix(*color, *density, *preserve_luminosity && linear_doc);
             let set_lum = *preserve_luminosity && !linear_doc;
-            map_rgb(buf, |c| {
+            map_colours(adj, buf, transfer, depth, |c| {
                 let f = mat3_mul(&m, c.map(|v| transfer.decode(v))).map(|v| transfer.encode(v));
                 let f = if set_lum { kition_photo_color::blend::set_lum(f, kition_photo_color::blend::lum(c)) } else { f };
                 f.map(|v| v.clamp(0.0, 1.0))
@@ -482,7 +482,48 @@ pub fn selective_color(c: [f32; 3], relative: bool, adj: &[[f32; 4]; 9]) -> [f32
 
 const LUT_SIZE: usize = 4096;
 
-fn map_rgb(buf: &mut Buffer, f: impl Fn([f32; 3]) -> [f32; 3]) {
+/// The answers of one adjustment for the colours it met last, each at the place its bits choose.
+struct SeenColours {
+    adj: Adjustment,
+    transfer: Transfer,
+    depth: Option<SampleType>,
+    answers: Vec<([u32; 3], [f32; 3])>,
+}
+
+/// Places for colours seen: in a photo nineteen pixels of twenty find theirs, within a few hundred
+/// kilobytes.
+const SEEN_BITS: u32 = 14;
+
+/// Fewer pixels than this are not worth making the places for.
+const SEEN_FROM: usize = 1 << 12;
+
+thread_local! {
+    static SEEN: std::cell::RefCell<Option<SeenColours>> = const { std::cell::RefCell::new(None) };
+}
+
+/// [`map_rgb`] for an adjustment that costs far more than a look-up: `f`, which depends on the
+/// colour alone, is asked once for a colour that comes again soon after. The colour must be the
+/// same to the bit, so the answers are those of [`map_rgb`].
+fn map_colours(adj: &Adjustment, buf: &mut Buffer, transfer: Transfer, depth: Option<SampleType>, f: impl Fn([f32; 3]) -> [f32; 3]) {
+    if buf.px.len() < SEEN_FROM {
+        return map_rgb(buf, f);
+    }
+    let kept = SEEN.take().filter(|seen| seen.depth == depth && seen.transfer == transfer && seen.adj == *adj);
+    // Every place starts with black's answer.
+    let mut seen = kept.unwrap_or_else(|| SeenColours { adj: adj.clone(), transfer, depth, answers: vec![([0; 3], f([0.0; 3])); 1 << SEEN_BITS] });
+    map_rgb(buf, |c| {
+        let bits = c.map(f32::to_bits);
+        let mixed = (bits[0].wrapping_mul(0x9e37_79b1) ^ bits[1]).wrapping_mul(0x85eb_ca77) ^ bits[2];
+        let place = &mut seen.answers[(mixed.wrapping_mul(0xc2b2_ae3d) >> (32 - SEEN_BITS)) as usize];
+        if place.0 != bits {
+            *place = (bits, f(c));
+        }
+        place.1
+    });
+    SEEN.set(Some(seen));
+}
+
+fn map_rgb(buf: &mut Buffer, mut f: impl FnMut([f32; 3]) -> [f32; 3]) {
     for p in &mut buf.px {
         if p[3] <= 0.0 {
             continue;

@@ -2007,3 +2007,49 @@ fn outer_glow_does_not_paint_through_a_zero_fill_layer() {
         assert!(opaque[0] > 0.9 && opaque[1] > 0.8, "{technique:?}: opaque fill disappeared: {opaque:?}");
     }
 }
+
+/// An adjustment that remembers the colours it met answers what it answers pixel by pixel, to the
+/// bit, also after another adjustment, tone curve or depth ran in between.
+#[test]
+fn colours_seen_before_get_the_same_answer() {
+    let range = kition_photo_doc::adjust::HueRange { hue: 0.0, saturation: 0.0, lightness: 0.0, bounds: [0.0; 4] };
+    let list = [
+        Adjustment::Vibrance { vibrance: 0.4, saturation: 0.0 },
+        Adjustment::Vibrance { vibrance: -0.7, saturation: 0.3 },
+        Adjustment::PhotoFilter { color: [0.9, 0.5, 0.1], density: 0.25, preserve_luminosity: true },
+        Adjustment::HueSaturation { hue: 40.0, saturation: 0.2, lightness: 0.0, colorize: false, ranges: std::array::from_fn(|_| range.clone()) },
+    ];
+    let mut s = 0x1234_5678u32;
+    let mut random = |steps: u32| {
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        (s % steps) as f32 / (steps - 1) as f32
+    };
+    // Few colours, many colours, and some that are no colours at all; one pixel in nine is empty.
+    let whole = Rect::from_xywh(0, 0, 128, 64);
+    let mut picture = Buffer::transparent(whole);
+    for (i, px) in picture.px.iter_mut().enumerate() {
+        let steps = if i % 128 < 64 { 6 } else { 4096 };
+        *px = [random(steps), random(steps), random(steps), if i % 9 == 0 { 0.0 } else { 1.0 }];
+        if i % 501 == 0 {
+            px[i % 3] = [f32::NAN, -0.0, 3.5][i / 501 % 3];
+        }
+    }
+    let bits = |px: &[[f32; 4]]| px.iter().map(|p| p.map(f32::to_bits)).collect::<Vec<_>>();
+    for (transfer, depth) in [(adjust::Transfer::Srgb, None), (adjust::Transfer::Gamma(1.0), Some(kition_photo_color::SampleType::F32))] {
+        for adj in list.iter().chain(&list) {
+            for _ in 0..2 {
+                let mut at_once = Buffer { rect: whole, px: picture.px.clone() };
+                adjust::apply_depth(adj, &mut at_once, transfer, depth);
+                let mut rows = Vec::new();
+                for (y, row) in picture.px.chunks(128).enumerate() {
+                    let mut row = Buffer { rect: Rect::from_xywh(0, y as i32, 128, 1), px: row.to_vec() };
+                    adjust::apply_depth(adj, &mut row, transfer, depth);
+                    rows.extend(row.px);
+                }
+                assert!(bits(&at_once.px) == bits(&rows), "{adj:?} {transfer:?}");
+            }
+        }
+    }
+}
