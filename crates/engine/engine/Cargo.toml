@@ -46,6 +46,8 @@ flate2 = { workspace = true }
 js-sys = "0.3"
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-photo-text = { workspace = true, features = ["from-repository"] }
 kition-affinity = { workspace = true, features = ["synth"] }
 # Synthetic raw camera files for the open tests.
 kition-photo-raw = { workspace = true, features = ["testgen"] }

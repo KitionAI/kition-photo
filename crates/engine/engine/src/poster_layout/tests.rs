@@ -153,19 +153,17 @@ fn mixed_wrapped_title_keeps_words_punctuation_and_editable_copy() {
 
 #[test]
 fn embedded_poster_faces_shape_cjk_without_missing_glyphs() {
-    if !kition_photo_text::KITION_FONTS.iter().any(|f| f.family == "Noto Sans SC") {
-        return;
-    }
     let mut doc = scene(false);
     compose(&mut doc, &json!({"title":"海边的钟声","subtitle":"从灯塔到海湾"}), SUBJECT, FREE).unwrap();
     let mut engine = kition_photo_text::shared().lock().unwrap();
-    for (key, family) in [("title", "Smiley Sans"), ("subtitle", "Noto Sans SC")] {
+    let faces = [("title", "Smiley Sans", "smiley-sans/SmileySans-Oblique.otf"), ("subtitle", "Noto Sans SC", "noto-sans-sc/NotoSansSC-Regular.otf")];
+    for (key, family, file) in faces {
         let t = ty(&doc, key);
         assert_eq!(t.font_family, family);
         let layout = engine.layout(t, doc.resolution_dpi);
-        let asset = kition_photo_text::KITION_FONTS.iter().find(|f| f.family == family).unwrap();
+        let asset = kition_photo_text::package::repository_file(file);
         assert!(!layout.glyphs.is_empty());
-        assert!(layout.glyphs.iter().all(|g| g.id != 0 && layout.faces[g.face as usize].font.data.as_ref() == asset.bytes));
+        assert!(layout.glyphs.iter().all(|g| g.id != 0 && layout.faces[g.face as usize].font.data.as_ref() == asset));
     }
 }
 

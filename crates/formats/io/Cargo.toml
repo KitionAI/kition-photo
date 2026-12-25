@@ -48,6 +48,8 @@ resvg = { version = "0.45", default-features = false, features = ["text", "syste
 resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"] }
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-photo-text = { workspace = true, features = ["from-repository"] }
 crc32fast = "1.5"
 kition-affinity = { workspace = true, features = ["synth"] }
 flate2 = { workspace = true }

@@ -5,7 +5,7 @@
 use kition_fontbook::PackagedFont;
 
 pub static NOTO_SANS_SC_REGULAR: PackagedFont = PackagedFont {
-    file: "NotoSansSC-Regular.otf",
+    file: "noto-sans-sc/NotoSansSC-Regular.otf",
     size: 8331336,
     family: "Noto Sans SC",
     legacy_family: "Noto Sans SC",
@@ -16,6 +16,7 @@ pub static NOTO_SANS_SC_REGULAR: PackagedFont = PackagedFont {
     instances: &[],
     italic: false,
     other_width: false,
+    full_width: Some(1000),
     characters: &[
         (0x20, 0x7e),
         (0xa0, 0x103),

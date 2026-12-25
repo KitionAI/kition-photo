@@ -116,9 +116,6 @@ fn coastal_poster_png() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../cases/photo.poster.layout/editable-poster/expected");
     for (template, filename) in REFERENCES {
         let png = coastal_export(template);
-        if !kition_photo_text::KITION_FONTS.iter().any(|f| f.family == "Smiley Sans") {
-            continue;
-        }
         let path = dir.join(filename);
         let expected = kition_photo_codecs::decode(&std::fs::read(path).unwrap()).unwrap();
         let actual = kition_photo_codecs::decode(&png).unwrap();
@@ -134,7 +131,6 @@ fn coastal_poster_png() {
 #[ignore = "writes the synthetic poster PNG references to a new directory"]
 fn write_poster_exports() {
     use std::io::Write;
-    assert!(kition_photo_text::KITION_FONTS.iter().any(|f| f.family == "Smiley Sans"));
     let dir = std::env::var_os("KITION_POSTER_EXPORT_DIR").expect("choose an empty output directory");
     for (template, name) in REFERENCES {
         std::fs::File::create_new(Path::new(&dir).join(name)).unwrap().write_all(&coastal_export(template)).unwrap();

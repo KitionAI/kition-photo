@@ -28,6 +28,10 @@
     "crate": "kition-photo-kit",
     "editorState": ["/activeLayer", "/selectedLayers", "/isolatedLayers", "/effectsCollapsed", "/hasSelection", "/selectionArea", "/layerMaskView", "/symmetry", "/quickMask", "/channels/target", "/historyIndex", "/historyRedo", "selected"]
   },
+  "resources": {
+    "kit": ["fonts/inter-static", "fonts/droid-sans-fallback", "fonts/smiley-sans", "fonts/noto-sans-sc", "fonts/nanum-gothic"],
+    "use": ["fonts/jetbrains-mono-static", "fonts/arimo", "fonts/carlito", "fonts/bricolage-grotesque", "fonts/lora", "fonts/tinos", "fonts/caladea", "fonts/cousine", "fonts/ma-shan-zheng", "fonts/shippori-mincho", "fonts/biz-udmincho", "fonts/biz-udpgothic", "fonts/noto-sans-arabic"]
+  },
   "formats": [
     {
       "id": "photo",

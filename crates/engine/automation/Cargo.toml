@@ -23,3 +23,7 @@ thiserror = { workspace = true }
 base64 = "0.22"
 getrandom = { workspace = true }
 cap-std = "4"
+
+[dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-photo-text = { workspace = true, features = ["from-repository"] }

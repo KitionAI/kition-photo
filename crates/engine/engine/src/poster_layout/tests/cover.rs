@@ -90,18 +90,15 @@ fn cover_thumbnail() -> Rgba8Image {
 #[test]
 fn bright_cover_stays_legible_in_a_320_pixel_thumbnail() {
     let actual = cover_thumbnail();
-    if kition_photo_text::KITION_FONTS.iter().any(|f| f.family == "Smiley Sans") {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../cases/photo.poster.layout/editable-poster/expected");
-        let expected = kition_photo_codecs::decode(&std::fs::read(dir.join(REFERENCE)).unwrap()).unwrap();
-        assert_eq!((expected.width(), expected.height()), (actual.width, actual.height));
-        assert!(expected.to_rgba8().iter().zip(&actual.pixels).all(|(a, b)| a.abs_diff(*b) <= 2));
-    }
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../cases/photo.poster.layout/editable-poster/expected");
+    let expected = kition_photo_codecs::decode(&std::fs::read(dir.join(REFERENCE)).unwrap()).unwrap();
+    assert_eq!((expected.width(), expected.height()), (actual.width, actual.height));
+    assert!(expected.to_rgba8().iter().zip(&actual.pixels).all(|(a, b)| a.abs_diff(*b) <= 2));
 }
 
 #[test]
 #[ignore = "writes the synthetic cover thumbnail to a new file"]
 fn write_cover_thumbnail() {
-    assert!(kition_photo_text::KITION_FONTS.iter().any(|f| f.family == "Smiley Sans"));
     let thumbnail = cover_thumbnail();
     let image = Image::from_u8(thumbnail.width, thumbnail.height, ChannelLayout::Rgba, thumbnail.pixels).unwrap();
     let png = kition_photo_codecs::encode(&image, Format::Png, &Default::default()).unwrap();

@@ -1,10 +1,10 @@
-//! The fonts that are files of the kit's package in a page (Kition platform E9c,
+//! The fonts that are files the kit brings (Kition platform E9c,
 //! [`kition_photo_text::package`]): which of them a command's type needs, asked for before it is
 //! measured, since a poster's sizes and a paragraph's box are kept in the image; and the type layers
-//! whose pixels were made while a font of theirs was on its way, drawn again once it came. Natively
-//! every font is compiled in, and all of this answers nothing.
+//! whose pixels were made while a font of theirs was on its way, drawn again once it came.
 
 use kition_photo_engine::doc::{Document, LayerContent, TextLayer};
+use kition_photo_text::fonts::{DEFAULT_FAMILY, guess_from_postscript};
 use kition_photo_text::package;
 use serde_json::Value;
 
@@ -25,6 +25,28 @@ fn strings<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
     }
 }
 
+/// Type of no weight and slant of its own.
+const USUAL: (u16, bool) = (400, false);
+
+/// The weights and slants `params` sets type in, as the type commands read them: a `fontStyle` by its
+/// name, a `weight`, and `italic`.
+fn styles(params: &Value, found: &mut Vec<(u16, bool)>) {
+    match params {
+        Value::Array(items) => items.iter().for_each(|item| styles(item, found)),
+        Value::Object(fields) => {
+            let named = fields.get("fontStyle").and_then(Value::as_str).map(|style| guess_from_postscript(&format!("X-{}", style.replace(' ', ""))));
+            let weight = fields.get("weight").and_then(Value::as_f64).map(|weight| weight.clamp(1.0, 1000.0) as u16);
+            let italic = fields.get("italic").and_then(Value::as_bool);
+            if named.is_some() || weight.is_some() || italic.is_some() {
+                let weight = weight.or(named.as_ref().map(|style| style.weight)).unwrap_or(USUAL.0);
+                found.push((weight, italic.or(named.map(|style| style.italic)).unwrap_or(false)));
+            }
+            fields.values().for_each(|item| styles(item, found));
+        }
+        _ => {}
+    }
+}
+
 impl PhotoDocument {
     /// Asks for the files of the package that the type of `command` is set in, before it runs, and
     /// answers their families, so the page has the command wait for them: the families and the text in
@@ -34,8 +56,12 @@ impl PhotoDocument {
         if !package::awaits() {
             return Vec::new();
         }
-        let mut found = Vec::new();
+        let (mut found, mut set_in) = (Vec::new(), Vec::new());
         strings(params, &mut found);
+        styles(params, &mut set_in);
+        if set_in.is_empty() {
+            set_in.push(USUAL);
+        }
         if command == "text.posterLayout" {
             found.extend(kition_photo_engine::poster_families(params));
         }
@@ -45,10 +71,14 @@ impl PhotoDocument {
         {
             for (_, text) in type_layers(&state.doc) {
                 found.extend(text.runs.iter().map(|run| run.style.font_family.as_str()));
+                set_in.extend(text.runs.iter().map(|run| (run.style.weight, run.style.italic)));
                 found.extend([text.font_family.as_str(), text.text.as_str()]);
             }
         }
-        package::want_for(found)
+        if params.get("fontFamily").is_none() {
+            found.push(DEFAULT_FAMILY);
+        }
+        package::want_for_styles(found, set_in)
     }
 
     /// Draws again the type layers whose pixels were made while a font of theirs was on its way: no

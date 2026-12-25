@@ -6,7 +6,8 @@ are written in the cases. No test regenerates an expected image from the current
 
 ## Run locally
 
-Required sibling checkout: `kition-fonts` (the CJK test face; or set `KITION_FONTS_DIR`).
+Required sibling checkouts: `kition-fonts` (the kit's fonts; or set `KITION_FONTS_DIR`) and `kition-sdk`
+(`tools/resources.mjs`, which `pnpm engine` lays them out with; or set `KITION_SDK_DIR`).
 The web packages (`@kition/sdk`, `@kition/tessera`) come from npm, locked by
 `web/pnpm-lock.yaml`; with `KITION_LINK=1`, `web/.pnpmfile.cjs` links `kition-sdk` and
 `kition-tessera` checkouts instead (next to this repository, or `KITION_SDK` and `KITION_TESSERA`).
@@ -15,7 +16,7 @@ The web packages (`@kition/sdk`, `@kition/tessera`) come from npm, locked by
 workspace/
   kition-photo/
   kition-fonts/
-  kition-sdk/        (optional, for KITION_LINK=1 development)
+  kition-sdk/
   kition-tessera/    (optional, for KITION_LINK=1 development)
 ```
 

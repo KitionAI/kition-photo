@@ -39,7 +39,7 @@ that was not there before.
 | `README.md`, `CHANGELOG.md` | Overview and release notes |
 | `assets/readme/` | The README's pictures ([Take the README pictures](#take-the-readme-pictures)) |
 | `docs/` | This guide, [architecture](architecture.md), [gaps](gaps.md), [roadmap](roadmap.md), [quality](quality.md), [attribution](attribution.md), [writing format](writing-format.md); feature notes in `features/`, target-app parity in `parity/`, the scenario suite in `testing/` |
-| `assets/` | Fonts and the spelling dictionary bundled with the engine |
+| `assets/` | The font and the spelling dictionary compiled into the engine, and the README's pictures |
 | `examples/` | An example WebAssembly filter plug-in (`plugins/invert-rs`, not a workspace member) |
 | `tools/` | Repository tooling: `xtask` (`cargo xtask …`) and `scripts/` |
 | `LICENSE`, `NOTICE` | Apache-2.0 and third-party notices |
@@ -157,29 +157,28 @@ version.
 
 ## Fonts
 
-Font assets live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), never in
-this repo: don't commit font files here (Inter and JetBrains Mono in `assets/fonts/` are the only
-exceptions). `KITION_FONTS_DIR` is an **optional build input**, never a Cargo dependency:
+Neither the engine nor the executable holds a font but Inter Regular (`assets/fonts/`), which type is drawn
+with until the font it needs is there. `kit.json` names the groups of
+[KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) the kit draws with (`resources`), and
+`resources.lock.json` lists their files with their SHA-256, license and npm package. kition-sdk's
+`tools/resources.mjs` writes it from a kition-fonts checkout beside this repository (or `KITION_FONTS_DIR`):
 
 ```sh
-git clone https://github.com/KitionAI/kition-fonts ../kition-fonts
-KITION_FONTS_DIR="$PWD/../kition-fonts" cargo test --workspace
+node ../kition-sdk/tools/resources.mjs lock --kit .
 ```
 
-- Use an absolute path (`$PWD/...`): `build.rs` runs in `crates/support/text`, so a relative
-  `KITION_FONTS_DIR` would resolve from there.
-- `crates/support/text/build.rs` reads `$KITION_FONTS_DIR/fonts/manifest.txt` and embeds the fonts.
-  Unset, the embedded set is empty and the build is unchanged. A bad path is a build warning, or
-  an error with `KITION_FONTS_REQUIRED=1`.
-- **Web:** the wasm32 build never embeds these fonts, even with `KITION_FONTS_DIR` set (size
-  budget). It loads fonts served next to it, on demand, in the same manifest format
-  (`crates/support/text/src/served.rs`). `web/scripts/build-engine.sh` copies the engine's own
-  Droid Sans Fallback, Smiley Sans, Noto Sans SC and, for Korean, NanumGothic (the engine asks for
-  one once type needs it: `crates/support/text/src/package.rs`) and the Type tool's other families
-  (whole kition-fonts folders, licences beside the fonts, listed in `public/resources/fonts/manifest.txt`) into
-  `web/public/resources/fonts/`; the editor fetches a family when a person picks it or a document's type
-  names it and gives it to the engine's `addFace` (`web/src/fonts/`). NOTICE names them.
-- Tests that need the fonts skip with a message when the directory is unset.
+`pnpm engine` copies the files into `web/public/resources/`, and `bindings/headless/build.rs` beside the
+executable it builds, each named by its SHA-256; the packages have the list and not the fonts, which the
+host lends. The engine knows its fonts before it has them (`crates/support/text/src/package.rs`): it asks
+for the file of one once an image's type needs it, and a command that measures type waits for it. The
+Type tool's other families (`web/src/fonts/manifest.ts`) are read by the editor, when a person picks one or
+an image's type names it, and given to the engine's `addFace`.
+
+The tests that draw with no host read the same files from the checkout (feature `from-repository` of
+`kition-photo-text`, in `[dev-dependencies]` alone); they need it.
+
+Do not commit font files to this repository: add the font to kition-fonts, name its group in `kit.json` and
+its file in `crates/support/text/src/package.rs`, and write the lock again.
 
 ## Native format
 

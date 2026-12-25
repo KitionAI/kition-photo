@@ -548,14 +548,12 @@ impl Layouter {
             // fetches it (`served`); it joins the fallback stack once it arrives.
             crate::served::request_for_text(&ptext);
             let fallback: Vec<String> = fonts.fallback_stack().map(str::to_string).collect();
-            // A paragraph with kana is Japanese: its Han takes the Japanese face too.
-            let fallback = if crate::kition_fonts::has_kana(&ptext) { crate::kition_fonts::japanese_first(&fallback) } else { fallback };
             let mut waiting: Vec<BTreeSet<char>> = Vec::new();
             if crate::package::awaits() {
                 for (ri, st) in out.styles.iter().enumerate() {
                     let end = (run_starts[ri] + runs[ri].len).min(content_end);
                     let piece = text.get(run_starts[ri].max(prange.start)..end).unwrap_or("");
-                    let awaited = fonts.awaited(&st.font_family, piece.chars());
+                    let awaited = fonts.awaited(&st.font_family, st.weight, st.italic, piece.chars());
                     for at in awaited.values().collect::<BTreeSet<_>>() {
                         crate::package::want(*at);
                     }
@@ -1254,12 +1252,7 @@ fn style_props(st: &CharStyle, k: f32, fallback: &[String], idx: u32, small_caps
     if !st.font_family.is_empty() {
         fam.push(quote(&st.font_family));
     }
-    // Serif runs fall back to a Mincho face for Japanese (kition-fonts), others to a Gothic one.
-    if crate::kition_fonts::is_serif_family(&st.font_family) {
-        fam.extend(crate::kition_fonts::mincho_first(fallback).iter().map(|f| quote(f)));
-    } else {
-        fam.extend(fallback.iter().map(|f| quote(f)));
-    }
+    fam.extend(fallback.iter().map(|f| quote(f)));
     fam.push("sans-serif".into());
     let feats = feature_list(st, small_caps);
     let vars: Vec<String> =

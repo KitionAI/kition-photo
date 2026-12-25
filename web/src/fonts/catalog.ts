@@ -1,11 +1,10 @@
 /**
  * The Type tool's fonts beyond the engine's own: the families the editor
- * serves next to itself (`public/resources/fonts/manifest.txt`, which `scripts/build-engine.sh` writes from
- * the kition-fonts checkout, in its manifest format), loaded when a person picks one or a document
- * uses it. Pure, so `fonts.test.mjs` tests it without a browser.
+ * brings (`manifest.ts`, in kition-fonts' manifest format), loaded when a person picks one or a
+ * document uses it. Pure, so `fonts.test.mjs` tests it without a browser.
  */
 
-/** One served font file: its family and style, the file (relative to the editor's folder), and the scripts it is for. */
+/** One served font file: its family and style, the file (its path among those the kit brings), and the scripts it is for. */
 export type ServedFile = { family: string; style: string; file: string; scripts: readonly string[] }
 
 /** The served families, each with its files in manifest order. */

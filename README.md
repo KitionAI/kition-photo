@@ -177,8 +177,8 @@ Checked `poster.psd`: no errors, 1 warning, 1 note.
 
 The layer lines and the check's lines are trimmed from the JSON the tools answer. The agent wrote
 the badge's effects back as it had read them, with a Color Overlay added. The warning was there
-before the edit. The note comes from an executable without fonts: one built with `KITION_FONTS_DIR`
-([docs/development.md](docs/development.md#fonts)) draws every weight of Inter as the editor does.
+before the edit. The note is there in the editor too: the kit's Inter has the weights 400, 500 and 600
+([docs/development.md](docs/development.md#fonts)).
 The agent's guide is [agent/guide.md](agent/guide.md).
 
 ## Maturity

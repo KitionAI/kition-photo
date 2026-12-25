@@ -1,5 +1,5 @@
-//! Font database: bundled fonts (always available, also on the web), the optional kition-fonts
-//! ([`crate::kition_fonts`], when built with `KITION_FONTS_DIR`), optional system
+//! Font database: the face compiled in (always available), the kit's other fonts, which its host
+//! brings once type needs them ([`crate::package`]), optional system
 //! fonts found by scanning the platform font directories (no fontconfig), user-registered font
 //! data, and PostScript-name lookup for PSD import.
 
@@ -14,23 +14,13 @@ use skrifa::{MetadataProvider, string::StringId};
 
 /// Family used when a style names no family or an unknown one.
 pub const DEFAULT_FAMILY: &str = "Inter";
-/// Bundled monospace family.
+/// The kit's monospace family.
 pub const MONO_FAMILY: &str = "JetBrains Mono";
 
-// The font files are embedded once, here, and used through these statics: a second
-// `include_bytes!` of the same file elsewhere would put a second 1.5 MB copy into the wasm.
+/// The one face compiled in, which type is drawn with until another's file came (OFL; licence in
+/// `assets/fonts`). Embedded once, here: a second `include_bytes!` of the file elsewhere would put a
+/// second copy into the engine.
 pub static INTER_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
-pub static INTER_MEDIUM: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Medium.ttf");
-pub static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf");
-pub static JETBRAINS_MONO_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf");
-
-/// Fonts shipped with Kition Photo (OFL; licences in `assets/fonts`).
-pub static BUNDLED: &[(&str, &[u8])] = &[
-    ("Inter-Regular.ttf", INTER_REGULAR),
-    ("Inter-Medium.ttf", INTER_MEDIUM),
-    ("Inter-SemiBold.ttf", INTER_SEMIBOLD),
-    ("JetBrainsMono-Regular.ttf", JETBRAINS_MONO_REGULAR),
-];
 
 /// Families tried (if installed) after the requested one, for missing glyphs. The Thai and CJK
 /// families ([`THAI_FAMILIES`], [`crate::cjk::families`]) go between these two lists, in the UI locale's script order.
@@ -51,19 +41,14 @@ pub fn fallback_candidates(order: &[crate::cjk::CjkScript; 4]) -> Vec<&'static s
     let mut v = FALLBACK_CANDIDATES.to_vec();
     v.extend_from_slice(THAI_FAMILIES);
     for s in order {
-        // kition-fonts' Japanese fonts (if built in) go ahead of the installed Japanese fonts, in
-        // the Japanese slot of the locale order, so shared Han keeps the locale's forms.
-        if *s == crate::cjk::CjkScript::Japanese {
-            v.extend(crate::kition_fonts::japanese_families());
-        }
         v.extend_from_slice(crate::cjk::families(*s));
     }
     v.extend_from_slice(FALLBACK_LAST);
     v
 }
 
-/// Bumped whenever font data is registered: fonts can arrive after start (the web build fetches
-/// served fonts on demand, [`crate::served`]), so lists derived from the database, such as font
+/// Bumped whenever font data is registered: fonts can arrive after start (the host brings the kit's
+/// once type needs them, [`crate::package`]), so lists derived from the database, such as font
 /// menus, compare it to know when to refresh.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -114,24 +99,9 @@ impl Default for FontDb {
 }
 
 impl FontDb {
-    /// Bundled fonts and those of kition-fonts compiled in (deterministic: used by tests and the web
-    /// build, which has the files of its package besides, [`crate::package`]).
+    /// The kit's fonts that are here: the one compiled in, and the files that came
+    /// ([`crate::package::here`]).
     pub fn new() -> Self {
-        let mut db = Self::bundled();
-        // The optional kition-fonts (empty unless built with KITION_FONTS_DIR; always empty on
-        // wasm32), before any system font: every family its manifest names, under that name, except
-        // the ones bundled (Inter, JetBrains Mono), which keep the bundled faces.
-        let bundled: Vec<&str> =
-            crate::kition_fonts::KITION_FONTS.iter().map(|f| f.family).filter(|family| db.fcx.collection.family_id(family).is_some()).collect();
-        for f in crate::kition_fonts::KITION_FONTS.iter().filter(|f| !bundled.contains(&f.family)) {
-            db.register_static_font(f.bytes);
-        }
-        db.refresh_generics();
-        db
-    }
-
-    /// The bundled fonts alone.
-    pub(crate) fn bundled() -> Self {
         let collection = Collection::new(CollectionOptions { shared: false, system_fonts: false });
         let mut db = FontDb {
             fcx: FontContext { collection, source_cache: SourceCache::default() },
@@ -141,14 +111,14 @@ impl FontDb {
             face_cache: HashMap::new(),
             face_aliases: HashMap::new(),
         };
-        for (_, bytes) in BUNDLED {
-            db.register_font_data(bytes.to_vec());
+        db.register_blob(Blob::new(Arc::new(INTER_REGULAR)));
+        for file in crate::package::here() {
+            db.register_file(file);
         }
-        db.refresh_generics();
         db
     }
 
-    /// Bundled fonts plus the fonts installed on this machine (no-op on the web).
+    /// The kit's fonts plus the fonts installed on this machine (no-op on the web).
     pub fn with_system_fonts() -> Self {
         let mut db = Self::new();
         db.load_system_fonts();
@@ -188,9 +158,9 @@ impl FontDb {
         self.register_blob(Blob::new(Arc::new(bytes)))
     }
 
-    /// Registers embedded font data without copying it.
-    fn register_static_font(&mut self, bytes: &'static [u8]) -> Vec<String> {
-        self.register_blob(Blob::new(Arc::new(bytes)))
+    /// [`Self::register_font_data`] of a file that is kept elsewhere too.
+    pub(crate) fn register_file(&mut self, bytes: Arc<Vec<u8>>) -> Vec<String> {
+        self.register_blob(Blob::new(bytes))
     }
 
     fn register_blob(&mut self, blob: Blob<u8>) -> Vec<String> {
@@ -234,10 +204,10 @@ impl FontDb {
         }
         let order = crate::cjk::ui_script_order();
         self.ps_cache.clear();
-        // A font of the package has its place whether its file came or not.
-        let mut known = |f: &str| c.family_id(f).is_some() || crate::package::to_come(f).is_some();
+        // A font of the kit has its place whether its file came or not.
+        let mut known = |f: &str| c.family_id(f).is_some() || crate::package::has_to_come(f);
         self.fallbacks = fallback_candidates(&order).into_iter().filter(|f| known(f)).map(str::to_string).collect();
-        for f in crate::package::families() {
+        for f in crate::package::stand_ins() {
             if known(f) && !self.fallbacks.iter().any(|have| have == f) {
                 self.fallbacks.push(f.to_string());
             }
@@ -250,22 +220,23 @@ impl FontDb {
         }
     }
 
-    /// Families available after the requested one (bundled default + installed coverage fonts).
+    /// Families available after the requested one (the default, then those that stand in for others).
     pub(crate) fn fallback_stack(&self) -> impl Iterator<Item = &str> {
         std::iter::once(DEFAULT_FAMILY).chain(self.fallbacks.iter().map(String::as_str))
     }
 
-    /// The characters of `text` in `family` that a font of the package draws whose file is still to
-    /// come, each with that font's place: the first that has it of the family and the fallback stack,
-    /// as text is shaped. Empty, and cheap, for text in the fonts that are here.
-    pub(crate) fn awaited(&mut self, family: &str, text: impl IntoIterator<Item = char>) -> BTreeMap<char, usize> {
+    /// The characters of `text` in `family` at `weight`, upright or italic, that a font of the kit
+    /// draws whose file is still to come, each with that font's place: the first that has it of the
+    /// family and the fallback stack, as text is shaped. Empty, and cheap, for text in the fonts that
+    /// are here.
+    pub(crate) fn awaited(&mut self, family: &str, weight: u16, italic: bool, text: impl IntoIterator<Item = char>) -> BTreeMap<char, usize> {
         let mut awaited = BTreeMap::new();
         if !crate::package::awaits() {
             return awaited;
         }
         let named = (!family.is_empty() && self.has_family(family)).then(|| family.to_string());
         let order: Vec<String> = named.into_iter().chain(self.fallback_stack().map(str::to_string)).collect();
-        let places: Vec<Option<usize>> = order.iter().map(|family| crate::package::to_come(family)).collect();
+        let places: Vec<Option<usize>> = order.iter().map(|family| crate::package::to_come(family, weight, italic)).collect();
         // The fonts that are here have the ASCII characters.
         let first_is_here = places.first().is_some_and(Option::is_none);
         let characters: BTreeSet<char> = text.into_iter().filter(|c| !is_invisible(*c) && !(first_is_here && c.is_ascii())).collect();
@@ -304,9 +275,9 @@ impl FontDb {
         v
     }
 
-    /// Whether text can be set in `name`, a font of the package whose file is still to come included.
+    /// Whether text can be set in `name`, a font of the kit whose file is still to come included.
     pub fn has_family(&mut self, name: &str) -> bool {
-        self.fcx.collection.family_id(name).is_some() || crate::package::to_come(name).is_some()
+        self.fcx.collection.family_id(name).is_some() || crate::package::has_to_come(name)
     }
 
     /// The characters of `text` (each once, in code point order) that neither `family` nor any
@@ -325,9 +296,8 @@ impl FontDb {
             if pending.is_empty() {
                 break;
             }
-            if let Some(at) = crate::package::to_come(&name) {
-                pending.retain(|&c| !crate::package::covers(at, c));
-                continue;
+            for font in crate::package::fonts_to_come(&name) {
+                pending.retain(|&c| !font.covers(c));
             }
             let Some(info) = self.fcx.collection.family_by_name(&name) else { continue };
             for font in info.fonts() {
@@ -366,7 +336,7 @@ impl FontDb {
     }
 
     /// The weight `family` draws `weight` at here: `weight` itself when a face has it or a variable
-    /// face's `wght` axis covers it, else the nearest face's (Inter's built-in SemiBold for 700).
+    /// face's `wght` axis covers it, else the nearest face's (Inter's SemiBold for 700).
     /// `None` without the family.
     pub fn drawn_weight(&mut self, family: &str, weight: u16, italic: bool) -> Option<f32> {
         let faces = self.faces(family);
@@ -381,11 +351,17 @@ impl FontDb {
         pool.iter().map(|f| f.weight).min_by(|a, b| (a - wanted).abs().total_cmp(&(b - wanted).abs()))
     }
 
-    /// Faces of a family, preserving names even when multiple faces share CSS attributes.
+    /// Faces of a family, preserving names even when multiple faces share CSS attributes; those of
+    /// the kit in its order, whether their files came or not.
     pub fn faces(&mut self, family: &str) -> Vec<FaceInfo> {
-        if let Some(at) = crate::package::to_come(family) {
-            return crate::package::face(at).into_iter().collect();
-        }
+        let mut faces = self.faces_here(family);
+        faces.extend(crate::package::faces_to_come(family));
+        faces.sort_by_key(crate::package::place);
+        faces
+    }
+
+    /// The faces of a family that are here, in the order the font database has them.
+    fn faces_here(&mut self, family: &str) -> Vec<FaceInfo> {
         if let Some(faces) = self.face_cache.get(family) {
             return faces.clone();
         }
@@ -444,6 +420,13 @@ impl FontDb {
             },
         };
         let Some(face) = faces.get(index) else { return };
+        // A variable face keeps the weight asked for: matching sets its `wght` axis to it.
+        if !variable {
+            style.weight = face.weight.round() as u16;
+        }
+        style.italic = face.italic;
+        // One whose file is still to come is asked for by its weight and slant ([`Self::awaited`]).
+        let Some(index) = self.faces_here(&family).iter().position(|here| here == face) else { return };
         let key = (family.clone(), index);
         let alias = if let Some(alias) = self.face_aliases.get(&key) {
             alias.clone()
@@ -458,11 +441,6 @@ impl FontDb {
             alias
         };
         style.font_family = alias;
-        // A variable face keeps the weight asked for: matching sets its `wght` axis to it.
-        if !variable {
-            style.weight = face.weight.round() as u16;
-        }
-        style.italic = face.italic;
     }
 
     /// Finds a face by PostScript name (as stored in PSD files): exact match by reading the
@@ -684,7 +662,7 @@ pub fn is_invisible(c: char) -> bool {
 }
 
 /// The variable face of `faces` that draws `style` when no static face does: CSS matching picks
-/// the nearest static weight (Inter's bundled Regular, Medium and SemiBold for 100 or 900) or a
+/// the nearest static weight (Inter's Regular, Medium and SemiBold for 100 or 900) or a
 /// face without the variation axes asked for, so a face whose axes cover the weight and every
 /// variation is chosen instead. `None` when a static face has the exact weight and the axes, or
 /// no variable face fits.
@@ -728,30 +706,47 @@ mod tests {
         assert!(dirs.iter().any(|d| d.ends_with("run/host/user-fonts")));
     }
 
-    /// The bundled UI fonts cover Czech (the `cs` UI language) on their own: every letter with a
+    /// The kit's Latin fonts: the one compiled in, and those its host brings.
+    fn latin() -> [(&'static str, Vec<u8>); 4] {
+        [
+            "inter-static/Inter-Regular.ttf",
+            "inter-static/Inter-Medium.ttf",
+            "inter-static/Inter-SemiBold.ttf",
+            "jetbrains-mono-static/JetBrainsMono-Regular.ttf",
+        ]
+        .map(|file| (file, crate::package::repository_file(file)))
+    }
+
+    /// The face compiled in is the one the kit's lock and the shared descriptions name.
+    #[test]
+    fn the_face_compiled_in_is_kition_fonts_own() {
+        assert!(latin()[0].1 == super::INTER_REGULAR);
+    }
+
+    /// The kit's Latin fonts cover Czech (the `cs` UI language) on their own: every letter with a
     /// diacritic and the Czech quotation marks, so no system fallback font is needed.
     #[test]
     fn bundled_fonts_cover_czech() {
         use skrifa::MetadataProvider;
         let czech = "aábcčdďeéěfghiíjklmnňoópqrřsštťuúůvwxyýzž„“";
         let letters: String = czech.chars().chain(czech.chars().flat_map(char::to_uppercase)).collect();
-        for (name, bytes) in super::BUNDLED {
-            let font = skrifa::FontRef::new(bytes).expect("bundled font parses");
+        for (name, bytes) in latin() {
+            let font = skrifa::FontRef::new(&bytes).expect("the font parses");
             let cmap = font.charmap();
             let missing: String = letters.chars().filter(|c| cmap.map(*c).is_none_or(|g| g.to_u32() == 0)).collect();
             assert!(missing.is_empty(), "{name} lacks Czech glyphs: {missing}");
         }
     }
 
-    /// The bundled UI fonts cover French (the `fr` UI language) on their own: every accented
+    /// The kit's Latin fonts cover French (the `fr` UI language) on their own: every accented
     /// letter, the ligatures, the guillemets and the no-break space used before `: ; ? !`.
     #[test]
     fn bundled_fonts_cover_french() {
         use skrifa::MetadataProvider;
         let french = "àâæçéèêëîïôœùûüÿ";
         let letters: String = french.chars().chain(french.chars().flat_map(char::to_uppercase)).chain("«»\u{a0}’".chars()).collect();
-        for (name, bytes) in super::BUNDLED {
-            let font = skrifa::FontRef::new(bytes).expect("bundled font parses");
+        for (name, bytes) in latin() {
+            let font = skrifa::FontRef::new(&bytes).expect("the font parses");
             let cmap = font.charmap();
             let missing: String = letters.chars().filter(|c| cmap.map(*c).is_none_or(|g| g.to_u32() == 0)).collect();
             assert!(missing.is_empty(), "{name} lacks French glyphs: {missing:?}");

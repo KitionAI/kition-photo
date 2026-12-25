@@ -22,5 +22,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-photo-text = { workspace = true, features = ["from-repository"] }
 # For the tests that pass `.kphoto` to kition-photo-io (`tests/io_native.rs`): a PNG with text.
 kition-photo-codecs = { workspace = true }

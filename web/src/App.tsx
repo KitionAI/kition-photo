@@ -60,7 +60,7 @@ import { liveMove } from './tools/canvas/liveMove'
 import { moveLayers, pressTakes } from './tools/canvas/moveChoice'
 import { liveStroke } from './tools/canvas/stroke'
 import { SHIFT_SWITCH, usePhotoPrefs, type PhotoPrefs } from './prefs'
-import { ensureFamily, loadCatalog, type FontEngine } from './fonts/served'
+import { ensureFamily, type FontEngine } from './fonts/served'
 import { paintsPixels, rasterizeNeeded, rasterizeThenPaint, withRasterizePrompt, type RasterizeAsk } from './tools/rasterize'
 import { RasterizePrompt } from './tools/RasterizePrompt'
 import { cropRatioSize, fitRatio, optionsFor, pressMode, toolFields, toolParams, type SelectionMode, type ToolOptions } from './tools/options'
@@ -283,9 +283,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const typeFonts = [...new Set((state?.layers ?? []).flatMap((layer) => (layer.kind === 'Type' && layer.font ? [layer.font] : [])))].sort().join('\n')
   useEffect(() => {
     if (!doc || !typeFonts) return
-    void loadCatalog().then((catalog) => {
-      for (const family of typeFonts.split('\n')) if (catalog.has(family)) void ensureFamily(doc as unknown as FontEngine, family)
-    })
+    for (const family of typeFonts.split('\n')) void ensureFamily(doc as unknown as FontEngine, family)
   }, [doc, typeFonts])
   // The Crop tool's frame: the whole canvas when the tool is chosen.
   const [crop, setCrop] = useState<CropFrame | null>(null)

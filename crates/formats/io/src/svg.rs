@@ -19,6 +19,8 @@ use kition_photo_doc::vector::{FillRule, Knot, LineCap, LineJoin, Path, PathOp, 
 use kition_photo_doc::{Document, Group, Layer, LayerContent, LayerFill, MAX_GROUP_DEPTH};
 use kition_photo_geom::{Point, Rect, Size};
 use kition_photo_raster::Surface;
+use kition_photo_text::fonts::{DEFAULT_FAMILY, MONO_FAMILY};
+use kition_photo_text::package;
 use resvg::tiny_skia;
 use resvg::usvg;
 
@@ -50,29 +52,55 @@ pub fn is_svg(bytes: &[u8]) -> bool {
     (t.starts_with("<?xml") || t.starts_with("<!DOCTYPE") || t.starts_with("<!--")) && t.contains("<svg")
 }
 
-/// The fonts text runs are shaped with: the bundled `KITION_FONTS` plus, off the wasm32 build,
-/// the system's. Loaded once per process.
+/// The fonts text runs are shaped with: the kit's that are here ([`want_fonts`]), each before those
+/// that stand in after it, and Inter for a family none of them is, plus, off the wasm32 build, the
+/// system's.
 fn fonts() -> Arc<usvg::fontdb::Database> {
-    static DB: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-    DB.get_or_init(|| {
-        let mut db = usvg::fontdb::Database::new();
-        for f in kition_photo_text::KITION_FONTS {
-            db.load_font_data(f.bytes.to_vec());
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        load_system_fonts(&mut db);
-        Arc::new(db)
-    })
-    .clone()
+    use usvg::fontdb::{Database, Source};
+    let mut db = Database::new();
+    db.load_font_source(Source::Binary(Arc::new(kition_photo_text::fonts::INTER_REGULAR)));
+    for file in package::here_by_fallback() {
+        db.load_font_source(Source::Binary(file));
+    }
+    db.set_serif_family(DEFAULT_FAMILY);
+    db.set_sans_serif_family(DEFAULT_FAMILY);
+    db.set_monospace_family(MONO_FAMILY);
+    #[cfg(not(target_arch = "wasm32"))]
+    for face in system_fonts().faces() {
+        db.push_face_info(face.clone());
+    }
+    Arc::new(db)
 }
 
-/// The system's fonts, except in a kit's process, which reads no font folder of the machine (KHP
-/// A29: the host owns every file; `kition_photo_format::host_files`).
+/// The system's fonts, looked for once per process; none in a kit's process, which reads no font
+/// folder of the machine (KHP A29: the host owns every file; `kition_photo_format::host_files`).
 #[cfg(not(target_arch = "wasm32"))]
-fn load_system_fonts(db: &mut usvg::fontdb::Database) {
-    if !kition_photo_format::host_files::host_files_only() {
-        db.load_system_fonts();
+fn system_fonts() -> &'static usvg::fontdb::Database {
+    static NONE: OnceLock<usvg::fontdb::Database> = OnceLock::new();
+    static DB: OnceLock<usvg::fontdb::Database> = OnceLock::new();
+    if kition_photo_format::host_files::host_files_only() {
+        return NONE.get_or_init(usvg::fontdb::Database::new);
     }
+    DB.get_or_init(|| {
+        let mut db = usvg::fontdb::Database::new();
+        db.load_system_fonts();
+        db
+    })
+}
+
+/// Asks for the fonts of the kit the text of a drawing needs, before it is opened (its text becomes
+/// outlines then): the families it names, the bold faces when it sets a weight, and one for each
+/// character ([`package::want_for_styles`]).
+pub fn want_fonts(bytes: &[u8]) {
+    let Ok(xml) = inflate(bytes) else { return };
+    let xml = String::from_utf8_lossy(&xml);
+    if !xml.contains("text") {
+        return;
+    }
+    let named = package::FONTS.iter().map(|font| font.family).filter(|family| xml.contains(family));
+    let mono = xml.contains("monospace").then_some(MONO_FAMILY);
+    let weights: &[u16] = if xml.contains("bold") || xml.contains("font-weight") { &[400, 500, 600] } else { &[400] };
+    package::want_for_styles(named.chain(mono).chain([DEFAULT_FAMILY, &*xml]), weights.iter().map(|weight| (*weight, false)));
 }
 
 /// Parse options for an untrusted drawing. `<image href>` resolves only `data:` URLs: a file path

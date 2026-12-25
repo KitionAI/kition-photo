@@ -25,7 +25,13 @@ kition-photo-kit = { workspace = true }
 kition-photo-engine = { workspace = true }
 kition-kit-server = { workspace = true }
 
+[build-dependencies]
+kition-resources = { workspace = true }
+
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-photo-text = { workspace = true, features = ["from-repository"] }
+kition-resources = { workspace = true }
 kition-media-assembly = { workspace = true }
 # The saved .kphoto's own manifest (its stored selection), for context.rs.
 kition-photo-format = { workspace = true }

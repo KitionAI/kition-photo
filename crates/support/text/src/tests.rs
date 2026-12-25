@@ -211,7 +211,7 @@ fn make_ttc(fonts: &[&[u8]]) -> Vec<u8> {
 
 #[test]
 fn truetype_collections_load() {
-    let ttc = make_ttc(&[fonts::BUNDLED[0].1, fonts::BUNDLED[3].1]);
+    let ttc = make_ttc(&[fonts::INTER_REGULAR, &crate::package::repository_file("jetbrains-mono-static/JetBrainsMono-Regular.ttf")]);
     assert_eq!(fonts::face_count(&ttc), 2);
     let mut db = fonts::FontDb::new();
     // A fresh DB without the bundled mono font would miss it; register the collection anyway
@@ -1054,64 +1054,35 @@ fn japanese_box_text_preserves_wrap_boundaries() {
     assert_eq!(end, text.text.len());
 }
 
-/// Which kition-fonts family drew the glyphs of `l` (matched by the embedded bytes).
-fn kition_fonts_family_of(l: &crate::TextLayout) -> Vec<&'static str> {
-    let mut v = Vec::new();
-    for g in &l.glyphs {
-        let Some(face) = l.faces.get(g.face as usize) else { continue };
-        let data: &[u8] = face.font.data.as_ref();
-        if let Some(f) = crate::KITION_FONTS.iter().find(|f| std::ptr::eq(f.bytes.as_ptr(), data.as_ptr()) && f.bytes.len() == data.len())
-            && !v.contains(&f.family)
-        {
-            v.push(f.family);
-        }
-    }
-    v
+/// Whether every glyph of `l` is drawn in the face compiled in.
+fn all_in_inter(l: &crate::TextLayout) -> bool {
+    l.glyphs.iter().filter_map(|g| l.faces.get(g.face as usize)).all(|face| face.font.data.as_ref() == fonts::INTER_REGULAR)
 }
 
 #[test]
-fn kition_fonts_cover_japanese_without_system_fonts() {
-    if !crate::KITION_FONTS.iter().any(|f| f.is_japanese()) {
-        eprintln!("skipping: built without kition-fonts (set KITION_FONTS_DIR to a kition-fonts checkout)");
-        return;
-    }
+fn the_kits_fonts_cover_japanese_without_system_fonts() {
     let mut e = TextEngine::new();
     let text = "日本語の文字、カタカナ。";
     let l = e.layout(&point(text, 24.0), 72.0);
     assert_eq!(l.glyphs.len(), text.chars().count());
-    assert!(l.glyphs.iter().all(|g| g.id != 0), "no .notdef with kition-fonts");
-    // Sans (Inter) runs fall back to the Gothic UI family.
-    assert_eq!(kition_fonts_family_of(&l), vec![crate::kition_fonts::UI_JAPANESE_FAMILY]);
-    // Serif runs fall back to a Mincho face when the build has one (not the web build).
-    if crate::KITION_FONTS.iter().any(|f| f.is_mincho()) {
-        let mut t = point(text, 24.0);
-        t.font_family = "Times New Roman".into();
-        let l = e.layout(&t, 72.0);
-        assert!(l.glyphs.iter().all(|g| g.id != 0));
-        let fams = kition_fonts_family_of(&l);
-        assert!(fams.len() == 1 && fams[0].contains("Mincho"), "{fams:?}");
-    }
+    assert!(l.glyphs.iter().all(|g| g.id != 0), "no .notdef with the kit's fonts");
+    assert!(!all_in_inter(&l));
     // Latin keeps Inter.
     let l = e.layout(&point("Layer 1", 24.0), 72.0);
-    assert!(kition_fonts_family_of(&l).is_empty());
+    assert!(all_in_inter(&l));
 }
 
 #[test]
-fn works_without_kition_fonts() {
-    // Whatever the build: the bundled fonts load, Latin lays out, and Japanese never panics
-    // (without kition-fonts or system fonts it may be .notdef).
+fn every_font_of_the_kit_is_there_by_its_name() {
     let mut e = TextEngine::new();
     assert!(e.fonts.has_family("Inter"));
     let l = e.layout(&point("日本語 Latin", 12.0), 72.0);
     assert_eq!(l.glyphs.len(), "日本語 Latin".chars().count());
-    for f in crate::KITION_FONTS {
-        assert!(e.fonts.has_family(f.family), "{} registered under its manifest name", f.family);
+    for f in crate::package::FONTS {
+        assert!(e.fonts.has_family(f.family), "{} registered under the name it is described by", f.family);
     }
-    if crate::KITION_FONTS.is_empty() {
-        assert!(crate::kition_fonts::japanese_families().is_empty());
-        let fb = fonts::fallback_candidates(&crate::cjk::script_order(Some("ja")));
-        assert!(!fb.iter().any(|f| f.contains("BIZ UD")));
-    }
+    let fb = fonts::fallback_candidates(&crate::cjk::script_order(Some("ja")));
+    assert!(!fb.iter().any(|f| f.contains("BIZ UD")));
 }
 
 #[test]
@@ -1208,13 +1179,10 @@ fn thai_fallback_candidates_cover_every_platform() {
 
 #[test]
 fn a_served_script_fallback_joins_the_fallback_stack_once_it_arrives() {
-    let Some(cairo) = crate::KITION_FONTS.iter().find(|f| f.family == "Cairo") else {
-        eprintln!("skipping: built without kition-fonts (set KITION_FONTS_DIR to a kition-fonts checkout)");
-        return;
-    };
-    crate::served::add_fonts(&crate::served::parse_manifest("Cairo | Regular | fonts/cairo/Cairo.ttf | Arab,Latn\n").0);
+    // A family the kit does not name, listed for a script its fonts lack.
+    crate::served::add_fonts(&crate::served::parse_manifest("Noto Serif | Regular | fonts/noto-serif/NotoSerif-Regular.ttf | Arab,Latn\n").0);
     let mut db = fonts::FontDb::new();
-    assert!(!db.fallback_stack().any(|f| f == "Cairo"), "not before it arrives");
-    db.register_font_data(cairo.bytes.to_vec());
-    assert!(db.fallback_stack().any(|f| f == "Cairo"), "{:?}", db.fallback_stack().collect::<Vec<_>>());
+    assert!(!db.fallback_stack().any(|f| f == "Noto Serif"), "not before it arrives");
+    db.register_font_data(crate::package::repository_file("noto-serif/NotoSerif-Regular.ttf"));
+    assert!(db.fallback_stack().any(|f| f == "Noto Serif"), "{:?}", db.fallback_stack().collect::<Vec<_>>());
 }

@@ -1,9 +1,12 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
+import { resourceAddress } from '@kition/sdk/editor'
+import { engineManifest } from '../engine'
 import { parseManifest, type FontCatalog, type ServedFile } from './catalog'
+import { MANIFEST } from './manifest'
 
 /**
- * The served fonts at run time: the catalog (`resources/fonts/manifest.txt`,
- * fetched once per page), and loading a family: its files fetched once per page, given to each
+ * The served fonts at run time: the catalog (`manifest.ts`), and loading a family: its files, which
+ * the kit brings (`resources.lock.json`), fetched once per page, given to each
  * engine document's `addFace` once, and registered with the page too, so the field that shows it
  * and the new-text field draw it in its own face.
  */
@@ -13,8 +16,8 @@ export type FontEngine = { invoke<T = unknown>(name: string, ...args: unknown[])
 
 type Snapshot = { catalog: FontCatalog; loading: ReadonlySet<string> }
 
-let snapshot: Snapshot = { catalog: new Map(), loading: new Set() }
-let catalogLoad: Promise<FontCatalog> | null = null
+const catalog = parseManifest(MANIFEST)
+let snapshot: Snapshot = { catalog, loading: new Set() }
 const listeners = new Set<() => void>()
 const files = new Map<string, Promise<Uint8Array | null>>()
 const given = new WeakMap<FontEngine, Map<string, Promise<boolean>>>()
@@ -25,22 +28,8 @@ const update = (next: Partial<Snapshot>) => {
   for (const listener of listeners) listener()
 }
 
-/** The catalog, fetched once (an editor served without fonts has an empty one). */
-export function loadCatalog(): Promise<FontCatalog> {
-  catalogLoad ??= fetch(new URL('./resources/fonts/manifest.txt', document.baseURI))
-    .then((answer) => (answer.ok ? answer.text() : ''))
-    .catch(() => '')
-    .then((text) => {
-      const catalog = parseManifest(text)
-      update({ catalog })
-      return catalog
-    })
-  return catalogLoad
-}
-
-/** The served catalog and the families loading now (the catalog is fetched on first use). */
+/** The served catalog and the families loading now. */
 export function useServedFonts(): Snapshot {
-  useEffect(() => void loadCatalog(), [])
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener)
@@ -53,7 +42,8 @@ export function useServedFonts(): Snapshot {
 const read = (file: string) => {
   let bytes = files.get(file)
   if (!bytes) {
-    bytes = fetch(new URL(`./resources/${file}`, document.baseURI))
+    bytes = resourceAddress(engineManifest(), file)
+      .then((address) => fetch(address))
       .then(async (answer) => (answer.ok ? new Uint8Array(await answer.arrayBuffer()) : null))
       .catch(() => null)
     files.set(file, bytes)
@@ -88,7 +78,6 @@ function addToPage(file: ServedFile, bytes: Uint8Array) {
  * engine has it now. Families the editor does not serve answer false at once.
  */
 export async function ensureFamily(engine: FontEngine, family: string): Promise<boolean> {
-  const catalog = await loadCatalog()
   const entries = catalog.get(family)
   if (!entries) return false
   let mine = given.get(engine)

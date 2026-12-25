@@ -11,14 +11,15 @@ Third-party material
 - UI translation catalogs (web/src/i18n/upstream/*.tsv): from PhotoCraft, Copyright (c) 2026
   ArtCraft Team and the PhotoCraft contributors, used under the MIT License (below); translators in
   web/src/i18n/upstream/LICENSE-translations.txt.
-- Inter (assets/fonts/Inter-*.ttf): Copyright (c) 2016 The Inter Project Authors, SIL Open Font
-  License 1.1 (text below).
-- JetBrains Mono (assets/fonts/JetBrainsMono-Regular.ttf): Copyright 2020 The JetBrains Mono Project
-  Authors, SIL Open Font License 1.1 (text below).
-- Fonts the web editor serves from web/public/resources/fonts/ (not in this repository: web/scripts/build-engine.sh
-  copies them unmodified from KitionAI/kition-fonts, each with its licence file beside it):
+- Inter Regular (assets/fonts/Inter-Regular.ttf), compiled into the engine: Copyright (c) 2016 The Inter
+  Project Authors, SIL Open Font License 1.1 (text below).
+- The other fonts the editor and the kition-photo executable draw type with are not in their packages:
+  resources.lock.json lists them, each with its license file, and the host brings both from the
+  packages it names.
+  - Inter (Inter-*.ttf): Copyright (c) 2016 The Inter Project Authors.
+  - JetBrains Mono (JetBrainsMono-Regular.ttf): Copyright 2020 The JetBrains Mono Project Authors.
   - Droid Sans Fallback: Copyright Google Corporation 2006 and The Android Open Source Project
-    2005-2008, Apache License 2.0 (its NOTICE beside it, DroidSansFallback-NOTICE.txt).
+    2005-2008, Apache License 2.0 (its NOTICE beside it).
   - Arimo, Tinos, Cousine: Copyright 2026 The Arimo, Tinos and Cousine Project Authors (Steve Matteson).
   - Carlito: Copyright 2013 The Carlito Project Authors, Reserved Font Name "Carlito".
   - Caladea: Copyright 2012 The Caladea Project Authors (Huerta Tipografica).

@@ -1,9 +1,8 @@
 //! Kition Photo's type engine.
 //!
-//! * [`fonts::FontDb`]: bundled fonts (Inter, JetBrains Mono; always available, including on the
-//!   web), optional system fonts from a directory scan (no fontconfig), user font data, TrueType
-//!   collections, PostScript-name lookup. Builds made with the optional kition-fonts input
-//!   (`KITION_FONTS_DIR`, see [`kition_fonts`]) also carry its Japanese fonts as fallbacks.
+//! * [`fonts::FontDb`]: the face compiled in (Inter Regular; always available), the kit's other
+//!   fonts, files its host brings once type needs them ([`package`]), optional system fonts from a
+//!   directory scan (no fontconfig), user font data, TrueType collections, PostScript-name lookup.
 //! * [`layout`]: shaping and line layout with [parley] (HarfRust shaping, bidi, line breaking),
 //!   point and paragraph (box) text, per-run styles, leading/indent/spacing rules.
 //! * [`render`]: anti-aliased rasterization (exact-area accumulation, f32 coverage) into a
@@ -21,7 +20,6 @@ pub mod engine_data;
 pub mod fonts;
 pub mod glyphs;
 mod hyphen;
-pub mod kition_fonts;
 pub mod layout;
 pub mod optical;
 pub mod package;
@@ -37,7 +35,6 @@ use kition_photo_color::PixelFormat;
 use kition_photo_doc::TextLayer;
 
 pub use fonts::{FaceInfo, FontDb, ResolvedFont};
-pub use kition_fonts::{KITION_FONTS, KitionFont};
 pub use layout::{
     ClusterInfo, LineInfo, PlacedGlyph, TextLayout, byte_index, char_index, hit_char, line_edge, line_index, line_step, text_point_inside,
     word_boundary,
@@ -57,12 +54,12 @@ impl Default for TextEngine {
 }
 
 impl TextEngine {
-    /// Bundled fonts only: deterministic output (tests, web).
+    /// The kit's fonts only: deterministic output.
     pub fn new() -> Self {
         Self { fonts: FontDb::new(), layouter: layout::Layouter::new() }
     }
 
-    /// Bundled plus installed system fonts (native desktop).
+    /// The kit's fonts plus the installed ones.
     pub fn with_system_fonts() -> Self {
         Self { fonts: FontDb::with_system_fonts(), layouter: layout::Layouter::new() }
     }
@@ -145,8 +142,7 @@ static NO_SYSTEM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 
 /// From now on this process reads no font folder and no setting of the machine (the OS locale)
 /// and starts no program for them: a Kition kit's process, whose host owns every file (KHP A29,
-/// section 10.6). Text is drawn with the bundled fonts, the kition-fonts faces built in, and the
-/// fonts the host adds. One-way.
+/// section 10.6). Text is drawn with the kit's fonts and those the host adds. One-way.
 pub fn no_system_access() {
     NO_SYSTEM.store(true, std::sync::atomic::Ordering::SeqCst);
 }
@@ -156,7 +152,7 @@ pub fn system_access() -> bool {
     !NO_SYSTEM.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-/// A process-wide engine for callers without their own (bundled fonts only on the web; bundled
+/// A process-wide engine for callers without their own (the kit's fonts only on the web; those
 /// plus system fonts elsewhere). Locking is cheap relative to layout.
 pub fn shared() -> &'static std::sync::Mutex<TextEngine> {
     static ENGINE: std::sync::OnceLock<std::sync::Mutex<TextEngine>> = std::sync::OnceLock::new();

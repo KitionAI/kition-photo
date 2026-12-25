@@ -144,7 +144,7 @@ kition-photo/
 │  ├─ wasm/                    kition-photo-kit       the engine behind Kition's `KitDocument` contract, compiled to WebAssembly for the editor
 │  └─ headless/                kition-photo           the headless kit executable that agents drive
 ├─ web/                        the kit's editor (React, on `@kition/sdk/editor`)
-├─ assets/                     bundled fonts and the spelling dictionary
+├─ assets/                     the font compiled in and the spelling dictionary
 ├─ cases/                      gating tests (see `docs/quality.md`)
 └─ tools/
    ├─ xtask/                   build tasks: layers, wasm, ci, stats, corpus, test-corpus, version, eval
@@ -469,7 +469,7 @@ Units:
 | Inpaint/heal | spot heal, healing brush (Poisson), smart fill (PatchMatch + multiscale EM) |
 | Warp | free transform (affine/perspective/warp mesh), liquify, pin warp (ARAP), lens correction, resampling (Lanczos/bicubic) |
 | Paint (`paint`) | dab generation (hardness, roundness, angle, spacing, scatter), dynamics from pressure/tilt/velocity, smoothing (pulled string / lazy mouse), wet edges, airbrush, eraser, clone/heal sources, blend modes per stroke, `.abr` import |
-| Text (`text`) | font DB trait (system fonts native, bundled fonts on web), parley layout, per-run styles, paragraph options, warp; renders to a raster cache |
+| Text (`text`) | font database (Inter Regular compiled in, the kit's other fonts lent by the host: `package.rs`), parley layout, per-run styles, paragraph options, warp; renders to a raster cache |
 | Vector (`vector`) | shapes, bezier paths, pen tool geometry, strokes (dash, align, caps), boolean ops → coverage via vello_cpu |
 
 **Rules for every algorithm:**

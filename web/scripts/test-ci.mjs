@@ -7,7 +7,9 @@ const web = fileURLToPath(new URL('..', import.meta.url))
 process.chdir(web)
 rmSync('test-results', { recursive: true, force: true })
 mkdirSync('test-results', { recursive: true })
-for (const path of ['public/engine/kition_photo_kit.js', 'public/engine/kition_photo_kit_bg.wasm', 'public/resources/fonts/DroidSansFallbackFull.ttf']) {
+const lock = JSON.parse(readFileSync('../resources.lock.json', 'utf8'))
+const font = `public/resources/${lock.files.find((file) => file.path.endsWith('/DroidSansFallbackFull.ttf')).sha256}.ttf`
+for (const path of ['public/engine/kition_photo_kit.js', 'public/engine/kition_photo_kit_bg.wasm', font]) {
   if (!existsSync(path)) throw new Error(`Missing ${path}; check out kition-fonts and run pnpm engine first. Required tests cannot be skipped.`)
 }
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
@@ -15,7 +17,7 @@ writeFileSync('test-results/build.json', JSON.stringify({
   node: process.version,
   platform: process.platform,
   wasmSha256: hash('public/engine/kition_photo_kit_bg.wasm'),
-  fontSha256: hash('public/resources/fonts/DroidSansFallbackFull.ttf'),
+  fontSha256: hash(font),
 }, null, 2))
 const full = process.argv.includes('--full')
 const steps = [

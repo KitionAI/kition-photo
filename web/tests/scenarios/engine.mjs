@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const engine = new URL('../../public/engine/', import.meta.url)
@@ -8,13 +9,26 @@ for (const file of ['kition_photo_kit.js', 'kition_photo_kit_bg.wasm']) {
 }
 export const sdk = await import(new URL('kition_photo_kit.js', engine).href)
 sdk.initSync({ module: readFileSync(new URL('kition_photo_kit_bg.wasm', engine)) })
-export const font = new URL('../../public/resources/fonts/DroidSansFallbackFull.ttf', import.meta.url)
+const LOCK = JSON.parse(readFileSync(new URL('../../../resources.lock.json', import.meta.url), 'utf8'))
+/** The fonts of the kit that draw Chinese, in the order they stand in for a font without it. */
+export const CHINESE = ['fonts/noto-sans-sc/NotoSansSC-Regular.otf', 'fonts/droid-sans-fallback/DroidSansFallbackFull.ttf']
 export const cases = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 'utf8'))
 assert.equal(new Set(cases.map((scenario) => scenario.id)).size, cases.length, 'Duplicate scenario IDs')
 
+/** A file the kit brings, by its path in `resources.lock.json`, as `pnpm engine` lays it out. */
+export function brought(path) {
+  const { sha256 } = LOCK.files.find((file) => file.path === path)
+  const file = new URL(`../../public/resources/${sha256}${extname(path)}`, import.meta.url)
+  assert.ok(existsSync(file), `Missing ${path}; check out kition-fonts and run pnpm engine before testing`)
+  return readFileSync(file)
+}
+
+let loaded = false
+/** Brings the engine the fonts for Chinese, once: an engine keeps each file. */
 export function loadFont() {
-  assert.ok(existsSync(font), 'Chinese scenario requires kition-fonts; rebuild with KITION_FONTS_DIR set')
-  assert.ok(sdk.addFont(readFileSync(font)) > 0, 'CJK font must load successfully')
+  if (loaded) return
+  for (const path of CHINESE) assert.ok(sdk.PhotoDocument.addPackageResource(path, brought(path)), `${path} must load successfully`)
+  loaded = true
 }
 
 export function inspect(doc) { return JSON.parse(doc.inspect()) }

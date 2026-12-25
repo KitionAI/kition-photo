@@ -250,10 +250,15 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
     if raw::is_raw(bytes) {
         return raw::import_raw(name, bytes);
     }
-    if has_extension(name, "svg") || has_extension(name, "svgz") || svg::is_svg(bytes) {
+    if opens_as_svg(name, bytes) {
         return svg::import_svg(name, bytes);
     }
     flat::import_flat(name, bytes)
+}
+
+/// Whether a file opens as an SVG drawing: by its name, or by what it holds.
+pub fn opens_as_svg(name: &str, bytes: &[u8]) -> bool {
+    has_extension(name, "svg") || has_extension(name, "svgz") || svg::is_svg(bytes)
 }
 
 fn extension(name_or_ext: &str) -> String {

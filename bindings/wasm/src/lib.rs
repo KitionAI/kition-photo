@@ -54,6 +54,7 @@ use serde_json::{Value, json};
 pub const SANDBOXED: &[&str] = &[EXPORT, "file.placeEmbedded", "layer.add"];
 
 pub use context::EDITOR_STATE;
+pub use kition_photo_text::package::fonts_from_package;
 
 /// The gate every document's session runs each command through ([`gate_commands`]).
 static COMMAND_GATE: std::sync::OnceLock<fn(&str, &Value) -> kition_photo_engine::Result<()>> = std::sync::OnceLock::new();
@@ -697,6 +698,14 @@ impl KitDocument for PhotoDocument {
         kition_kit::resources::paths(kition_kit::resources::FONTS, kition_photo_text::package::wanted())
     }
 
+    /// The fonts of a drawing's text, which becomes outlines when it opens.
+    fn package_resources_to_open(name: &str, bytes: &[u8]) -> Vec<String> {
+        if kition_photo_io::opens_as_svg(name, bytes) {
+            kition_photo_io::svg::want_fonts(bytes);
+        }
+        kition_kit::resources::paths(kition_kit::resources::FONTS, kition_photo_text::package::wanted())
+    }
+
     fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
         kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| {
             let key = face_key(&bytes);
@@ -709,8 +718,8 @@ impl KitDocument for PhotoDocument {
         })
     }
 
-    /// Only fonts of the package, in a page: a type command keeps what it measured in the image, so it
-    /// waits for them.
+    /// Only fonts the kit brings: a type command keeps what it measured in the image, so it waits for
+    /// them.
     fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
         self.want_command_fonts(command, params).into_iter().map(kition_kit::fonts::FontUse::family).collect()
     }
@@ -971,10 +980,10 @@ impl KitDocument for PhotoDocument {
 kition_kit::export_kit_document!(PhotoDocument as "PhotoDocument");
 kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "PhotoDocument");
 
-/// The scripts a face added with [`add_font`] stands in for, when the bundled faces lack them.
+/// The scripts a face added with [`add_font`] stands in for, when the kit's fonts lack them.
 const FALLBACK_SCRIPTS: [&str; 4] = ["Hans", "Hant", "Jpan", "Kore"];
 
-/// Adds a font file's faces for type the bundled faces do not cover, in a native program (a page
+/// Adds a font file's faces for type the kit's fonts do not cover, in a native program (a page
 /// reads the files of the kit's package, [`fonts`]): the faces join the text engine, and the first
 /// becomes the fallback for Chinese, Japanese, and Korean, as a served font listed for those
 /// scripts does (`kition_photo_text::served`). Returns the faces added.
@@ -1016,7 +1025,7 @@ pub fn add_new_face(bytes: &[u8]) -> (Vec<String>, bool) {
     let families = text.fonts.register_font_data(bytes.to_vec());
     drop(text);
     given_faces().insert(key, families.clone());
-    kition_photo_text::package::came(&families, bytes.len());
+    kition_photo_text::package::came(&families, bytes);
     (families, true)
 }
 

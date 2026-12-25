@@ -18,13 +18,22 @@ kition-photo-doc = { workspace = true }
 kition-photo-psd = { workspace = true }
 kition-fontbook = { workspace = true }
 # No `system` feature: fontique's system backend links fontconfig on Linux. We scan font
-# directories ourselves (native) and always register the bundled fonts (native + web).
+# directories ourselves (native) and always register the kit's fonts (native + web).
 parley = { version = "0.11", default-features = false, features = ["std"] }
 skrifa = "0.44"
 # Hyphenation patterns (Liang) for Paragraph › Hyphenate; MIT/Apache-2.0 code, permissively
 # licensed TeX patterns embedded as automata.
 hypher = { version = "0.1.8", default-features = false, features = ["alloc", "english", "german", "french", "spanish", "italian", "portuguese", "dutch"] }
 flate2 = { workspace = true }
+
+[features]
+# The kit's fonts read from where the repository has them, for the tests that draw without a host:
+# in [dev-dependencies] alone.
+from-repository = []
+
+[dev-dependencies]
+kition-photo-text = { path = ".", features = ["from-repository"] }
+kition-fontbook = { workspace = true, features = ["testing"] }
 
 # ICU dictionary data for Japanese word boundaries and complex-script (Thai, Lao, Khmer, Burmese)
 # line breaking. Native only: the CJK dictionary alone is 3.8 MB of wasm, and the web build must

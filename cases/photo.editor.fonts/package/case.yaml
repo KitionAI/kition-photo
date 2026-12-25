@@ -2,10 +2,12 @@ format: 1
 id: photo.editor.fonts/package
 feature: photo.editor.fonts
 intent: >-
-  The four fonts that are files of the editor's package are read once type needs them: Latin type
-  reads none, Chinese reads Noto Sans SC alone, Korean NanumGothic, a poster's title Smiley Sans. A
-  type command waits for the font it measures with; type drawn while its font was on its way is drawn
-  again when it came, with no history step, and is laid out and drawn as with every font in memory.
+  The fonts the kit brings, all but Inter Regular, are read once type needs them, in the page and in
+  kition-photo: Latin type of the usual weight reads none, bold type Inter SemiBold, Chinese Noto Sans
+  SC alone, Korean NanumGothic, a poster's title Smiley Sans, and the text of an SVG drawing its own
+  before the drawing opens. A type command waits for the font it measures with; type drawn while its
+  font was on its way is drawn again when it came, with no history step, and is laid out and drawn as
+  with every font in memory.
 layer: gate
 dimension: performance
 source: { kind: synthetic, from: bindings/wasm/tests/package_fonts.rs, license: owned }
