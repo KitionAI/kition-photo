@@ -11,6 +11,5 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_photo_kit',
     documentClass: 'PhotoDocument',
     commentCommands: COMMENT_COMMANDS,
-    locked: true,
   }
 }
