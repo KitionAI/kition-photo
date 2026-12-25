@@ -13,7 +13,7 @@ pub use interrupt::{Cancelled, Interrupt};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 
-use kition_photo_color::{ColorMode, PixelFormat, SampleType, read_sample, write_sample};
+use kition_photo_color::{ColorMode, PixelFormat, SampleType, read_sample, read_samples, write_sample, write_samples};
 use kition_photo_geom::{Rect, TILE_SIZE, TileCoord};
 
 /// Pixel storage for one tile: `TILE_SIZE² × bytes_per_pixel`, row-major, interleaved channels.
@@ -268,9 +268,7 @@ impl Surface {
                 match tile {
                     Some(t) => {
                         let base = (((y - tc.ty * TILE_SIZE) as usize) * TILE_SIZE as usize + (tr.x0 - tc.tx * TILE_SIZE) as usize) * n;
-                        for (i, d) in dst.iter_mut().enumerate() {
-                            *d = read_sample(&t.data, self.format.sample, base + i);
-                        }
+                        read_samples(&t.data, self.format.sample, base, dst);
                     }
                     None => {
                         for px in dst.chunks_exact_mut(n) {
@@ -377,28 +375,8 @@ impl Surface {
 
     /// Read a rectangle as interleaved normalised floats (`w*h*channels`).
     pub fn read_region(&self, r: Rect) -> Vec<f32> {
-        let n = self.channels();
-        let w = r.width() as usize;
-        let mut out = vec![0.0f32; w * r.height() as usize * n];
-        let dp = self.default_pixel();
-        for tc in r.tiles() {
-            let tr = tc.rect().intersect(&r);
-            let tile = self.tiles.get(&tc);
-            for y in tr.y0..tr.y1 {
-                for x in tr.x0..tr.x1 {
-                    let o = (((y - r.y0) as usize) * w + (x - r.x0) as usize) * n;
-                    match tile {
-                        Some(t) => {
-                            let base = (((y - tc.ty * TILE_SIZE) as usize) * TILE_SIZE as usize + (x - tc.tx * TILE_SIZE) as usize) * n;
-                            for i in 0..n {
-                                out[o + i] = read_sample(&t.data, self.format.sample, base + i);
-                            }
-                        }
-                        None => out[o..o + n].copy_from_slice(&dp),
-                    }
-                }
-            }
-        }
+        let mut out = Vec::new();
+        self.read_region_into(r, &mut out);
         out
     }
 
@@ -410,15 +388,12 @@ impl Surface {
         let sample = self.format.sample;
         for tc in r.tiles() {
             let tr = tc.rect().intersect(&r);
+            let span = tr.width() as usize * n;
             let t = self.tile_mut(tc);
             for y in tr.y0..tr.y1 {
-                for x in tr.x0..tr.x1 {
-                    let o = (((y - r.y0) as usize) * w + (x - r.x0) as usize) * n;
-                    let base = (((y - tc.ty * TILE_SIZE) as usize) * TILE_SIZE as usize + (x - tc.tx * TILE_SIZE) as usize) * n;
-                    for i in 0..n {
-                        write_sample(&mut t.data, sample, base + i, data[o + i]);
-                    }
-                }
+                let o = (((y - r.y0) as usize) * w + (tr.x0 - r.x0) as usize) * n;
+                let base = (((y - tc.ty * TILE_SIZE) as usize) * TILE_SIZE as usize + (tr.x0 - tc.tx * TILE_SIZE) as usize) * n;
+                write_samples(&mut t.data, sample, base, &data[o..o + span]);
             }
         }
     }
