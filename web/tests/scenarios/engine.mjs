@@ -18,7 +18,7 @@ assert.equal(new Set(cases.map((scenario) => scenario.id)).size, cases.length, '
 /** A file the kit brings, by its path in `resources.lock.json`, as `pnpm engine` lays it out. */
 export function brought(path) {
   const { sha256 } = LOCK.files.find((file) => file.path === path)
-  const file = new URL(`../../public/resources/${sha256}${extname(path)}`, import.meta.url)
+  const file = new URL(`../../public/resources/fonts/${sha256}${extname(path)}`, import.meta.url)
   assert.ok(existsSync(file), `Missing ${path}; check out kition-fonts and run pnpm engine before testing`)
   return readFileSync(file)
 }
