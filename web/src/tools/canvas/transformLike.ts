@@ -3,9 +3,10 @@ import { toolParams } from '../options'
 import { lineDrag, type PhotoToolEnv } from './common'
 import { lassoGesture } from './lasso'
 
-// Move lives in `move.ts` and Crop in `crop.ts`; Crop is also exported here, where it was.
+// Move lives in `move.ts`, Crop in `crop.ts` and Slice in `measure.ts`; they are also exported here, where they were.
 export { cropTool } from './crop'
 export { moveTool } from './move'
+export { sliceTool } from './measure'
 
 /**
  * A patch drag's offset, limited so the dragged selection stays on the canvas, which the engine

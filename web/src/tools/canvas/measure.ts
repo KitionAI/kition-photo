@@ -118,13 +118,16 @@ export function countTool(env: PhotoToolEnv): KitTool {
   }
 }
 
-/** Slice: the dragged area becomes a user slice. */
+/** Slice: the dragged area becomes a user slice; its frame stays until the slice itself shows. */
 export function sliceTool(env: PhotoToolEnv): KitTool {
-  return rectDrag('Slice', 'crosshair', (area) => {
-    if (area.width < 1 || area.height < 1) return false
-    void env.run('slice.new', { frame: { x: area.x, y: area.y, width: area.width, height: area.height } }, NO_REPAINT)
-    return false
-  })
+  return {
+    id: 'Slice',
+    cursor: 'crosshair',
+    begin: (pressed, context) => rectDrag('Slice', 'crosshair', (area) => {
+      if (area.width < 1 || area.height < 1) return false
+      void env.run('slice.new', { frame: { x: area.x, y: area.y, width: area.width, height: area.height } }, NO_REPAINT).then(() => context.overlay.clear())
+    }).begin(pressed, context),
+  }
 }
 
 const quadOf = ({ x, y, width, height }: SliceFrame) => rectQuad(x, y, x + width, y + height)

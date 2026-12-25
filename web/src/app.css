@@ -879,31 +879,33 @@
   overflow: clip;
 }
 
-/* New point text: the field lies over an unseen copy of its words, which gives the box its width. */
+/* New point text: a box at the canvas's corner, as wide as an unseen copy of the words; the field is placed from that corner and takes the box's width. */
 .photo-text-box {
   position: absolute;
-  display: inline-grid;
+  top: 0;
+  left: 0;
+  width: max-content;
   letter-spacing: 0;
   line-height: 1;
   white-space: pre;
-}
-
-.photo-text-box > * {
-  grid-area: 1 / 1;
+  pointer-events: none;
 }
 
 .photo-text-box > span {
+  display: block;
+  box-sizing: border-box;
   padding: 0 0.1em 0 2px;
   border: 1px solid transparent;
   visibility: hidden;
 }
 
 .photo-text-field {
+  position: absolute;
+  box-sizing: border-box;
   /* Its own width (twenty letters) must not count: the words' does. */
-  width: 0;
-  min-width: 100%;
-  color: inherit;
+  width: 100%;
   font: inherit;
+  pointer-events: auto;
   padding: 0 2px;
   border: 1px dashed var(--kit-primary);
   border-radius: var(--kui-radius-xs);

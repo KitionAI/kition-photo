@@ -33,12 +33,17 @@ function drawRing(context: CanvasRenderingContext2D, at: { x: number; y: number 
   context.restore()
 }
 
+/** The latest press for each colour: an earlier press's answer that comes after it is not used. */
+const latest = { foreground: 0, background: 0 }
+
 /**
  * The Eyedropper's press and the drag after it (also Alt with a painting tool): the foreground
  * colour, or the background's, follows the colour under the pointer, sampled as the options bar
  * says, with a ring that compares it with the colour before. Escape gives that colour back.
  */
 export function eyedropperGesture(env: PhotoToolEnv, start: KitPointer, overlay: KitOverlay, background = false): KitGesture {
+  const target = background ? 'background' : 'foreground'
+  const press = ++latest[target]
   const before = (hexToRgb(background ? env.background : env.foreground) ?? [0, 0, 0]) as Rgb
   let picked: Rgb | null = null
   let pointer = start
@@ -59,7 +64,7 @@ export function eyedropperGesture(env: PhotoToolEnv, start: KitPointer, overlay:
     asking = true
     void env.query<number[]>('file.sampleColor', { x, y, ...toolParams('Eyedropper', env.options) }).then((rgba) => {
       asking = false
-      if (dropped) return
+      if (dropped || press !== latest[target]) return
       if (rgba) {
         picked = [0, 1, 2].map((channel) => Math.round(rgba[channel] * 255)) as Rgb
         env.pick(picked, background)

@@ -69,7 +69,7 @@ export function TextField({ draft, submitting, focusOnMount, size, font, fontSty
   // the same draft again; only a successful command removes the component from the editor.
   if (submitting) return null
   return (
-    <span className="photo-text-box" style={{ left, top: baseline - shown, fontSize: shown, color, fontFamily: `"${font}", system-ui, sans-serif`, ...faceCss(fontStyle) }}>
+    <span className="photo-text-box" style={{ fontSize: shown, fontFamily: `"${font}", system-ui, sans-serif`, ...faceCss(fontStyle) }}>
       {/* The same words, unseen: they make the field as wide as its text. */}
       <span aria-hidden>{text || placeholder}</span>
       <input
@@ -103,6 +103,7 @@ export function TextField({ draft, submitting, focusOnMount, size, font, fontSty
         placeholder={placeholder}
         aria-label={label}
         className="photo-text-field"
+        style={{ left, top: baseline - shown, fontSize: shown, color }}
         data-testid="photo-text-field"
       />
     </span>

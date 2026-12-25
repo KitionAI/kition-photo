@@ -1,6 +1,6 @@
 import type { KitPointer, KitTool } from '@kition/sdk/editor'
 import type { PhotoToolId } from '../catalog'
-import { fasteningSpacing, pressMode, toolParams } from '../options'
+import { clearsSelection, fasteningSpacing, pressMode, toolParams } from '../options'
 import { NO_REPAINT, clickTool, dashed, tracePolyline, type KitGesture, type KitOverlay, type PhotoToolEnv } from './common'
 import { withOutlineMove } from './select'
 
@@ -25,7 +25,7 @@ export function lassoGesture(id: PhotoToolId, env: PhotoToolEnv, start: KitPoint
       if (x !== last[0] || y !== last[1]) points.push([x, y])
       const mode = pressMode(id, env.options.selectionMode, start, env.selection != null)
       if (points.length < 3) {
-        if (mode === 'replace' || mode === 'intersect') void env.run('edit.deselectAll', {}, NO_REPAINT)
+        if (clearsSelection(id, env.options.selectionMode, start)) void env.run('edit.deselectAll', {}, NO_REPAINT)
         else overlay.clear()
       } else void env.run('select.lasso', { points, mode, ...toolParams('Lasso', env.options), ...(feather === undefined ? {} : { feather }) }, NO_REPAINT)
     },

@@ -122,6 +122,33 @@ try {
   step('while it paints a crosshair shows where the Clone Stamp copies from', mark.some((rgb) => near(rgb, [255, 255, 255], 40)) && mark.some((rgb) => near(rgb, [0, 0, 0], 40)), say(mark.slice(10, 15)))
   step('Aligned: the second stroke goes on with the picture beside the source', near(first, [0, 0, 0], 20) && near(second, [255, 255, 255], 20), say(first, second))
 
+  // ---------------------------------------------------------------- the colours trade places at once
+  await tool('Brush')
+  // The engine gets the swap only after the stroke: the editor must not wait for its answer.
+  await workspace.evaluate(() => {
+    const post = Worker.prototype.postMessage
+    const held = []
+    window.letSwapGo = () => {
+      Worker.prototype.postMessage = post
+      const sent = held.length
+      for (const send of held.splice(0)) send()
+      return sent
+    }
+    Worker.prototype.postMessage = function (message, ...rest) {
+      if (message?.request?.command === 'tool.swapColors') held.push(() => post.call(this, message, ...rest))
+      else post.call(this, message, ...rest)
+    }
+  })
+  await kit.getByTestId('photo-colors-swap').click()
+  await workspace.focus()
+  await press([900, 640], [940, 640])
+  await page.mouse.up()
+  const swapsHeld = await workspace.evaluate(() => window.letSwapGo())
+  await settle()
+  // Inside the stroke, away from the cursor's ring round the pointer.
+  const painted = await until(async () => near(await seen(904, 640), [0, 0, 0], 20), 20)
+  step('a stroke right after the colours trade places paints with the new one', swapsHeld === 1 && painted, say(swapsHeld, await seen(904, 640)))
+
   // ---------------------------------------------------------------- the brush, resized on the canvas
   await tool('Brush')
   await setOption('size', 40)

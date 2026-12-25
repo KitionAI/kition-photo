@@ -1,6 +1,6 @@
 import type { KitPointer, KitTool } from '@kition/sdk/editor'
 import type { PhotoToolId } from '../catalog'
-import { marqueeEnd, pixelArea, pressMode, selectionModeFor, toolParams } from '../options'
+import { clearsSelection, marqueeEnd, pixelArea, pressMode, selectionModeFor, toolParams } from '../options'
 import { NO_REPAINT, ellipseOutline, rectDrag, type KitGesture, type PhotoToolEnv } from './common'
 import { centredBox, insideOutline } from './geometry'
 
@@ -77,7 +77,7 @@ export function marqueeTool(id: 'RectMarquee' | 'EllipseMarquee', ellipse: boole
   const done = (area: { x: number; y: number; width: number; height: number }, start: KitPointer) => {
     const mode = pressMode(id, env.options.selectionMode, start, env.selection != null)
     if (area.width < 1 || area.height < 1) {
-      if (mode === 'replace' || mode === 'intersect') void env.run('edit.deselectAll', {}, NO_REPAINT)
+      if (clearsSelection(id, env.options.selectionMode, start)) void env.run('edit.deselectAll', {}, NO_REPAINT)
       else return false
     } else void env.run('select.rect', { ...area, ellipse, mode, ...toolParams(id, env.options) }, NO_REPAINT)
   }
