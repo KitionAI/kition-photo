@@ -87,7 +87,8 @@ export function usePhotoOverlays(doc: KitEngine | null, change: KitChange, hasSe
     let current = true
     doc.invoke<Int32Array>('selectionOutline', 0, 0, doc.width, doc.height, step).then(
       (next) => {
-        if (current) setSegments(next.length ? next : null)
+        // While held, an empty answer was asked between two steps (the last one gone, the next not there yet).
+        if (current && (next.length || !held.current)) setSegments(next.length ? next : null)
       },
       () => undefined,
     )
