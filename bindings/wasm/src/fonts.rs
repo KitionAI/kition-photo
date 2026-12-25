@@ -62,13 +62,13 @@ impl PhotoDocument {
         if set_in.is_empty() {
             set_in.push(USUAL);
         }
-        if command == "text.posterLayout" {
-            found.extend(kition_photo_engine::poster_families(params));
-        }
         if command.starts_with("text.")
             && command != "text.fonts"
             && let Ok(state) = self.state()
         {
+            if command == "text.posterLayout" {
+                found.extend(kition_photo_engine::poster_families(&state.doc, params));
+            }
             for (_, text) in type_layers(&state.doc) {
                 found.extend(text.runs.iter().map(|run| run.style.font_family.as_str()));
                 set_in.extend(text.runs.iter().map(|run| (run.style.weight, run.style.italic)));

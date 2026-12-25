@@ -13,8 +13,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use kition_kit::KitDocument;
 use kition_photo_engine::Session;
 use kition_photo_engine::doc::{Document, Layer, LayerContent};
+use kition_photo_kit::PhotoDocument;
+use kition_photo_text::package;
 use serde_json::json;
 
 /// The made-up path of the picture `check-missing-object-source.kphoto` links to, which is gone.
@@ -308,6 +311,10 @@ fn main() -> Result<(), String> {
 /// Every fixture's file name and bytes, in the order they are made. The ids of a `.kphoto` are
 /// the same on every run only in a process counting them from [`SEED`] (see the module docs).
 pub fn fixture_files() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    // The posters are laid out with the kit's fonts, as a host has them come before the command runs.
+    for file in package::file_names() {
+        PhotoDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), package::repository_file(file));
+    }
     let mut out = Vec::new();
     for (name, session) in fixtures()? {
         // PSD keeps no linked object layer, empty type layer or font name, so those fixtures are
