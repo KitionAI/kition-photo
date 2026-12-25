@@ -372,14 +372,17 @@ impl PhotoDocument {
         Ok(())
     }
 
-    /// What the canvas shows: the document, with the live stroke so far, with a dragged move at
-    /// the pointer ([`crate::drag`]), without the layer a drag leaves out.
+    /// What the canvas shows: the document, with the live stroke so far, with a dialog's values
+    /// ([`crate::glimpse`]), with a dragged move at the pointer ([`crate::drag`]), without the layer a drag leaves out.
     pub(crate) fn shown(&self) -> Result<std::borrow::Cow<'_, Document>, String> {
         let st = self.state()?;
         let stamp = self.stamp();
         let doc: &Document = match &self.strokes.live {
             Some(live) if Some(live.stamp) == stamp => live.paint.doc(),
-            _ => self.dragged_document().unwrap_or(&st.doc),
+            _ => match self.glimpsed_document() {
+                Some((shown, 1)) => shown,
+                _ => self.dragged_document().unwrap_or(&st.doc),
+            },
         };
         match self.strokes.omitted {
             Some((layer, at)) if Some(at) == stamp && doc.layer(layer).is_some() => {

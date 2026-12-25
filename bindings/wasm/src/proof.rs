@@ -21,11 +21,10 @@ pub(crate) struct DisplayTable(Mutex<Option<(u64, Arc<Vec<u8>>)>>);
 impl PhotoDocument {
     /// `picture`, a composite of `doc`, as the canvas shows it: straight RGBA8.
     pub(crate) fn on_canvas(&self, doc: &Document, picture: &Buffer) -> Result<Vec<u8>, String> {
-        let color = &self.session.color;
-        let viewed = color.proof_ref(doc.id).is_some_and(|view| view.enabled || view.gamut_warning) || color.hdr_preview(doc).is_some();
-        if !viewed {
+        if !self.recolored(doc) {
             return Ok(picture.to_rgba8().pixels);
         }
+        let color = &self.session.color;
         let mut pixels = color.canvas_display(doc).map_err(engine_error)?.texture_buffer(picture).to_rgba8().pixels;
         let Some(table) = self.display_table(doc)? else { return Ok(pixels) };
         let (warning, cover) = self.session.prefs().transparency_and_gamut.warning();
@@ -46,6 +45,12 @@ impl PhotoDocument {
             *pixel = [r, g, b, alpha];
         }
         Ok(pixels)
+    }
+
+    /// Whether the canvas shows other colours than the image's.
+    pub(crate) fn recolored(&self, doc: &Document) -> bool {
+        let color = &self.session.color;
+        color.proof_ref(doc.id).is_some_and(|view| view.enabled || view.gamut_warning) || color.hdr_preview(doc).is_some()
     }
 
     /// The display table of `doc` as it is viewed now; `None` when its values go to the screen as they are.
