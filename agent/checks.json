@@ -32,7 +32,7 @@
   {
     "code": "photo.font-substituted",
     "severity": "info",
-    "summary": "A type layer's font is not available here and is drawn with a substitute, or some of its characters are in no available font and are drawn as a box.",
+    "summary": "A type layer's font is not available here and is drawn with a substitute, or (a warning) some of its characters are in no available font and are drawn as a box.",
     "fixture": "check-font-substituted.kphoto"
   },
   {

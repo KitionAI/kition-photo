@@ -179,6 +179,11 @@ KITION_FONTS_DIR="$PWD/../kition-fonts" cargo test --workspace
   kition-fonts folders, licences beside the fonts, listed in `public/fonts/manifest.txt`) into
   `web/public/fonts/`; the editor fetches a family when a person picks it or a document's type
   names it and gives it to the engine's `addFace` (`web/src/fonts/`). NOTICE names them.
+- `bindings/headless/build.rs` compiles the editor's Chinese and Korean fonts (Droid Sans Fallback
+  and NanumGothic, 6 MB) into the headless executable, from the checkout `KITION_FONTS_DIR` names or
+  else the one beside this repository; no host gives that process fonts. Without a checkout the
+  executable builds with a warning and draws those characters as boxes
+  (`bindings/headless/tests/cjk_text.rs` then fails).
 - Tests that need the fonts skip with a message when the directory is unset.
 
 ## Native format

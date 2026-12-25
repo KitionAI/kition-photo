@@ -79,7 +79,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [photo.agent.act/badge-opacity]
+    cases: [photo.agent.act/badge-opacity, regressions/issue-headless-cjk-text]
     since: "2026-11-17"
   - id: photo.agent.recover
     title: An agent fixes what the check reports

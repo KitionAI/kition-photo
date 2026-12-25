@@ -49,7 +49,8 @@ licences: [kition-fonts `ATTRIBUTION.md`](https://github.com/KitionAI/kition-fon
 
 | Font (from kition-fonts) | Where it ships | License |
 |---|---|---|
-| Droid Sans Fallback | web package `fonts/`; native builds (embedded) | Apache-2.0 |
+| Droid Sans Fallback | web package `fonts/`; native builds (embedded); the headless executable | Apache-2.0 |
+| NanumGothic | web package `fonts/`; the headless executable | SIL OFL 1.1 |
 | Inter, Lora, JetBrains Mono, Bricolage Grotesque, Carlito, Caladea, Tinos, Cousine, Arimo, Noto Color Emoji, Ma Shan Zheng | native builds (embedded) | SIL OFL 1.1 |
 
 The other built-in ICC profiles and the generated LUT looks are produced by code at runtime

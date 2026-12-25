@@ -18,7 +18,8 @@ Third-party material
 - Fonts the web editor serves from web/public/fonts/ (not in this repository: web/scripts/build-engine.sh
   copies them unmodified from KitionAI/kition-fonts, each with its licence file beside it):
   - Droid Sans Fallback: Copyright Google Corporation 2006 and The Android Open Source Project
-    2005-2008, Apache License 2.0 (its NOTICE beside it, DroidSansFallback-NOTICE.txt).
+    2005-2008, Apache License 2.0 (its NOTICE beside it, DroidSansFallback-NOTICE.txt). Also
+    compiled into the headless executable.
   - Arimo, Tinos, Cousine: Copyright 2026 The Arimo, Tinos and Cousine Project Authors (Steve Matteson).
   - Carlito: Copyright 2013 The Carlito Project Authors, Reserved Font Name "Carlito".
   - Caladea: Copyright 2012 The Caladea Project Authors (Huerta Tipografica).
@@ -29,6 +30,7 @@ Third-party material
   - BIZ UDMincho and BIZ UDPGothic: Copyright 2022 The BIZ UDMincho and BIZ UDGothic Project
     Authors (Type Bank Co., Morisawa Inc.).
   - NanumGothic: Copyright (c) 2010 NHN Corporation, Reserved Font Names "Nanum" and "NanumGothic".
+    Also compiled into the headless executable.
   - Smiley Sans Oblique: Copyright (c) 2022–2024 atelierAnchor.
   - Noto Sans SC Regular: Noto CJK Sans 2.004, SIL Open Font License 1.1.
   - Noto Sans Arabic: Copyright 2022 The Noto Project Authors.

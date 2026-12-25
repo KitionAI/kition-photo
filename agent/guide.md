@@ -217,8 +217,8 @@ what the person asked for. Every code the kit reports is on the [checks page](/k
   [`layer.set`](/kits/photo/commands/layer.set/) `{ids, hidden: false}`; show it only when the person wants
   it visible.
 - `photo.font-substituted` (info): a font that isn't installed here is drawn with a substitute; the
-  file keeps the font name. The same code names characters that no available font can draw (with
-  their code points): they show as a box, so pick a font that has them or change the text.
+  file keeps the font name. The same code, as a warning, names characters that no available font can
+  draw (with their code points): they show as a box, so pick a font that has them or change the text.
 - `photo.text-low-contrast` (warning) flags lettering that blends into the rendered backdrop.
 - `photo.text-over-subject` and `photo.text-subject-gap` (warnings) flag poster lettering that
   covers the estimated subject or leaves less than 4% of the shorter canvas edge as clearance.
