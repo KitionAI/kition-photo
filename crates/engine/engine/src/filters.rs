@@ -291,6 +291,9 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
     crate::filters_ext::check_lists(id, p)?;
     let mut fp = params_for(id, p).ok_or_else(|| EngineError::Other(format!("unknown filter {id}")))?;
     crate::filters_ext::resolve(s, &mut fp, p)?;
+    let trial = s.heeded_trial();
+    let (reduction, window) = trial.map_or((1, None), |trial| (trial.reduction, trial.window));
+    fp = fp.reduced(reduction).ok_or_else(|| crate::trial::not_reduced(id))?;
     let layer = match p.get("layer").and_then(Value::as_u64) {
         Some(l) => kition_photo_doc::LayerId(l),
         None => s.active().and_then(|d| d.active_layer).ok_or(EngineError::Other("no active layer".into()))?,
@@ -349,6 +352,9 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
             let surf = match &mut l.content {
                 LayerContent::Raster(surf) => surf,
                 LayerContent::Smart(_) => {
+                    if reduction > 1 {
+                        return Err(crate::trial::not_reduced(&id));
+                    }
                     // Non-destructive: record the filter and re-render the object layer from its source.
                     let sf = EditableFilter {
                         command: id.clone(),
@@ -361,17 +367,48 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                 }
                 _ => return Err(EngineError::Other("not a pixel layer".into())),
             };
-            let before = locks.transparency.then(|| surf.clone());
-            let content = surf.content_bounds();
-            let area = algo::output_area(&fp, content, bounds, sel_bounds);
-            *surf = filter(surf, &fp, area, bounds, selection.as_ref(), doc_bounds.union(&content))?;
-            if let Some(before) = &before {
-                keep_alpha(before, surf);
-            }
+            let tried_as = format!("{id}{}", if locks.transparency { ", alpha kept" } else { "" });
+            let slices = |surf: &kition_photo_raster::Surface| {
+                let content = surf.content_bounds();
+                let area = algo::output_area(&fp, content, bounds, sel_bounds);
+                let slices = algo::Slices::new(surf, &fp, area, bounds, selection.as_ref(), doc_bounds.union(&content))?;
+                Some(Box::new(FilterSlices { slices, alpha_of: locks.transparency.then(|| surf.clone()) }) as Box<dyn crate::trial::Slices>)
+            };
+            crate::trial::once(trial, &tried_as, &p, selection.as_ref(), surf, slices, |surf| {
+                let before = locks.transparency.then(|| surf.clone());
+                let content = surf.content_bounds();
+                let area = algo::output_area(&fp, content, bounds, sel_bounds);
+                let area = window.map_or(area, |window| area.intersect(&window));
+                *surf = filter(surf, &fp, area, bounds, selection.as_ref(), doc_bounds.union(&content))?;
+                if let Some(before) = &before {
+                    keep_alpha(before, surf);
+                }
+                Ok(())
+            })?;
             Ok(fp)
         },
         move |fp| json!({ "layer": layer_id, "filter": serde_json::to_value(&fp).unwrap_or(Value::Null) }),
     )
+}
+
+/// A filter on a layer, a slice at a time.
+struct FilterSlices {
+    slices: algo::Slices,
+    /// Lock transparency: the layer as it was, whose alpha stays.
+    alpha_of: Option<kition_photo_raster::Surface>,
+}
+
+impl crate::trial::Slices for FilterSlices {
+    fn go_on(&mut self, pixels: u32) -> Result<bool> {
+        self.slices.go_on(pixels).ok_or(EngineError::Cancelled)
+    }
+    fn done(self: Box<Self>) -> kition_photo_raster::Surface {
+        let mut surf = self.slices.done();
+        if let Some(before) = &self.alpha_of {
+            keep_alpha(before, &mut surf);
+        }
+        surf
+    }
 }
 
 /// Lock transparency: put the layer's alpha back after a filter, in the tiles it changed.
@@ -381,17 +418,25 @@ fn keep_alpha(old: &kition_photo_raster::Surface, new: &mut kition_photo_raster:
     }
     let mut coords: Vec<_> = new.tiles().filter(|(c, t)| old.tile(**c).is_none_or(|o| !std::sync::Arc::ptr_eq(o, t))).map(|(c, _)| *c).collect();
     coords.extend(old.tiles().filter(|(c, _)| new.tile(**c).is_none()).map(|(c, _)| *c));
-    let n = new.channels();
+    // Alpha is a pixel's last sample: its bytes are put back as they were.
+    let bpp = new.format().bytes_per_pixel();
+    let alpha = bpp - new.format().sample.bytes()..bpp;
+    let blank = old.default_bytes().get(alpha.clone()).unwrap_or_default().to_vec();
     for c in coords {
-        let r = c.rect();
-        let o = old.read_region(r);
-        let mut v = new.read_region(r);
-        for (pn, po) in v.chunks_exact_mut(n).zip(o.chunks_exact(n)) {
-            if let (Some(a), Some(b)) = (pn.last_mut(), po.last()) {
-                *a = *b;
+        let was = old.tile(c).cloned();
+        let bytes = new.tile_mut(c).bytes_mut();
+        match &was {
+            Some(was) => {
+                for (px, was) in bytes.chunks_exact_mut(bpp).zip(was.bytes().chunks_exact(bpp)) {
+                    px[alpha.clone()].copy_from_slice(&was[alpha.clone()]);
+                }
+            }
+            None => {
+                for px in bytes.chunks_exact_mut(bpp) {
+                    px[alpha.clone()].copy_from_slice(&blank);
+                }
             }
         }
-        new.write_region(r, &v);
     }
     new.prune();
 }

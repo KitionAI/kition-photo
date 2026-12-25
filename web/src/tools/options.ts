@@ -473,6 +473,12 @@ export function pressMode(id: PhotoToolId, bar: SelectionMode, keys: { shift: bo
   return !selected && keys.alt && takes && selectionModeFor(id, bar, { shift: false, alt: false }) === 'replace' ? 'replace' : mode
 }
 
+/** Whether a click with a selection tool, which draws no area, takes the selection away: Shift or Alt alone never does. */
+export function clearsSelection(id: PhotoToolId, bar: SelectionMode, keys: { shift: boolean; alt: boolean }): boolean {
+  const mode = selectionModeFor(id, bar, keys)
+  return mode === 'replace' || mode === 'intersect'
+}
+
 type Point = { x: number; y: number }
 
 /**

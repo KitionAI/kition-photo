@@ -163,6 +163,50 @@ pub fn write_sample(bytes: &mut [u8], sample: SampleType, index: usize, v: f32) 
     }
 }
 
+/// [`read_sample`] of `out.len()` samples from index `from` on: the same values, with the sample
+/// type looked at once for the whole run.
+pub fn read_samples(bytes: &[u8], sample: SampleType, from: usize, out: &mut [f32]) {
+    match sample {
+        SampleType::U8 => {
+            for (o, b) in out.iter_mut().zip(&bytes[from..]) {
+                *o = f32::from(*b) / 255.0;
+            }
+        }
+        SampleType::U16 => {
+            for (o, b) in out.iter_mut().zip(bytes[from * 2..].as_chunks::<2>().0) {
+                *o = f32::from(u16::from_ne_bytes(*b)) / 65535.0;
+            }
+        }
+        SampleType::F32 => {
+            for (o, b) in out.iter_mut().zip(bytes[from * 4..].as_chunks::<4>().0) {
+                *o = f32::from_ne_bytes(*b);
+            }
+        }
+    }
+}
+
+/// [`write_sample`] of every value of `values` from index `from` on: the same bytes, with the
+/// sample type looked at once for the whole run.
+pub fn write_samples(bytes: &mut [u8], sample: SampleType, from: usize, values: &[f32]) {
+    match sample {
+        SampleType::U8 => {
+            for (b, v) in bytes[from..].iter_mut().zip(values) {
+                *b = (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            }
+        }
+        SampleType::U16 => {
+            for (b, v) in bytes[from * 2..].as_chunks_mut::<2>().0.iter_mut().zip(values) {
+                *b = ((v.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16).to_ne_bytes();
+            }
+        }
+        SampleType::F32 => {
+            for (b, v) in bytes[from * 4..].as_chunks_mut::<4>().0.iter_mut().zip(values) {
+                *b = v.to_ne_bytes();
+            }
+        }
+    }
+}
+
 /// A colour value in the document's model with alpha, as normalised floats.
 ///
 /// It is stored, taken and read as the shared `kdm.Color` ([`Color::to_kdm`]): an RGB colour on

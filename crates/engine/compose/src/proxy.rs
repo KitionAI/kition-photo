@@ -32,6 +32,84 @@ pub fn downsample(s: &Surface, k: u32) -> Surface {
     out
 }
 
+/// `s` at 1/`k` of its size, each pixel the mean of the `k` x `k` block it stands for (weighted by
+/// the pixels' alpha), as the reduced canvas shows it. A block over the edge of `canvas` is the
+/// mean of its pixels inside, so what reaches the edge keeps it.
+pub fn averaged(s: &Surface, k: u32, canvas: Rect) -> Surface {
+    let content = s.content_bounds();
+    if k <= 1 {
+        return s.clone();
+    }
+    let format = s.format();
+    let mut out = Surface::with_default(format, &s.default_pixel());
+    if content.is_empty() {
+        return out;
+    }
+    // Surfaces span at most ±2^30 px; larger factors reduce everything to one pixel anyway.
+    let k = k.min(1 << 20) as i32;
+    let up = |v: i32| v.div_euclid(k) + i32::from(v.rem_euclid(k) != 0);
+    let area = Rect::new(content.x0.div_euclid(k), content.y0.div_euclid(k), up(content.x1), up(content.y1));
+    // The source columns (or rows) of output position `v`.
+    let span = |v: i32, lo: i32, hi: i32| {
+        let (a, z) = (v * k, v * k + k);
+        if a < hi && z > lo { (a.max(lo), z.min(hi)) } else { (a, z) }
+    };
+    let n = format.channels();
+    let columns: Vec<(usize, usize)> = (area.x0..area.x1)
+        .map(|x| {
+            let (a, z) = span(x, canvas.x0, canvas.x1);
+            ((a - area.x0 * k) as usize, (z - area.x0 * k) as usize)
+        })
+        .collect();
+    let mut source = Vec::new();
+    let mut sums = vec![0.0f32; columns.len() * n];
+    for y in area.y0..area.y1 {
+        let (y0, y1) = span(y, canvas.y0, canvas.y1);
+        let rows = Rect::new(area.x0 * k, y0, area.x1 * k, y1);
+        s.read_region_into(rows, &mut source);
+        sums.fill(0.0);
+        for row in source.chunks_exact(rows.width() as usize * n) {
+            for ((a, z), sum) in columns.iter().zip(sums.chunks_exact_mut(n)) {
+                if let (true, Ok(sum)) = (format.alpha, <&mut [f32; 4]>::try_from(&mut *sum)) {
+                    for px in row[a * n..z * n].as_chunks::<4>().0 {
+                        let weighted = [px[0] * px[3], px[1] * px[3], px[2] * px[3], px[3]];
+                        for (sum, v) in sum.iter_mut().zip(weighted) {
+                            *sum += v;
+                        }
+                    }
+                } else if format.alpha {
+                    for px in row[a * n..z * n].chunks_exact(n) {
+                        let alpha = px[n - 1];
+                        for (sum, v) in sum[..n - 1].iter_mut().zip(px) {
+                            *sum += v * alpha;
+                        }
+                        sum[n - 1] += alpha;
+                    }
+                } else {
+                    for px in row[a * n..z * n].chunks_exact(n) {
+                        for (sum, v) in sum.iter_mut().zip(px) {
+                            *sum += v;
+                        }
+                    }
+                }
+            }
+        }
+        for ((a, z), sum) in columns.iter().zip(sums.chunks_exact_mut(n)) {
+            let count = ((z - a) as i32 * (y1 - y0)) as f32;
+            if format.alpha {
+                let alpha = sum[n - 1];
+                let colors = &mut sum[..n - 1];
+                colors.iter_mut().for_each(|v| *v = if alpha > 0.0 { *v / alpha } else { 0.0 });
+                sum[n - 1] = alpha / count;
+            } else {
+                sum.iter_mut().for_each(|v| *v /= count);
+            }
+        }
+        out.write_region(Rect::new(area.x0, y, area.x1, y + 1), &sums);
+    }
+    out
+}
+
 fn shrink_layer(l: &mut Layer, k: u32) {
     if let Some(m) = &mut l.mask {
         m.surface = downsample(&m.surface, k);
@@ -111,6 +189,26 @@ mod tests {
         let d = downsample(&s, 4);
         assert_eq!(d.pixel(-1, -1), vec![0.0, 1.0, 0.0, 1.0]);
         assert_eq!(d.pixel(0, 0)[3], 0.0);
+    }
+
+    #[test]
+    fn averaged_takes_the_mean_of_each_block() {
+        let canvas = Rect::new(0, 0, 7, 4);
+        let mut s = Surface::new(PixelFormat::RGBA32F);
+        s.fill_rect(Rect::new(0, 0, 7, 4), &[1.0, 0.0, 0.5, 1.0]);
+        s.write_pixel(1, 0, &[0.0, 0.0, 0.5, 1.0]);
+        s.write_pixel(4, 0, &[0.0, 1.0, 0.0, 0.0]);
+        let d = averaged(&s, 2, canvas);
+        assert_eq!(d.content_bounds(), Rect::new(0, 0, 4, 2));
+        assert_eq!(d.pixel(0, 0), vec![0.75, 0.0, 0.5, 1.0]);
+        // A transparent pixel adds no color, only less alpha.
+        assert_eq!(d.pixel(2, 0), vec![1.0, 0.0, 0.5, 0.75]);
+        // The last column's blocks reach past the canvas: only the pixels inside count.
+        assert_eq!(d.pixel(3, 1), vec![1.0, 0.0, 0.5, 1.0]);
+        let mut gray = Surface::with_default(PixelFormat::GRAY8, &[1.0]);
+        gray.fill_rect(Rect::new(-4, 0, 0, 4), &[0.0]);
+        let gray = averaged(&gray, 4, canvas);
+        assert_eq!((gray.pixel(-1, 0), gray.pixel(0, 0)), (vec![0.0], vec![1.0]));
     }
 
     #[test]

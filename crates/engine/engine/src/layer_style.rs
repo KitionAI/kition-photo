@@ -379,7 +379,7 @@ pub fn overlay_effect(fx: &mut Effect, p: &Value) -> std::result::Result<(), Str
             common(c, p)?;
             if let Some(x) = p.get("pattern").and_then(Value::as_str) {
                 *name = x.to_string();
-                *id = String::new();
+                id.clear();
             }
             if let Some(x) = f_of(p, "scale") {
                 *scale = x.clamp(0.01, 10.0);

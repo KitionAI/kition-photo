@@ -15,6 +15,8 @@
  * right after.
  */
 
+import type { GlimpseView } from './glimpse.ts'
+
 export type PreviewEngine = {
   /** Runs the command with `params`; throws when the engine refuses it. */
   run: (params: Record<string, unknown>) => Promise<unknown>
@@ -26,19 +28,68 @@ export type PreviewEngine = {
    * and the document between the two, unchanged, must never be seen.
    */
   paint?: () => Promise<unknown>
+  /**
+   * Shows the rest of the editor (the panels) the document as it is. An engine with this refreshes
+   * nothing for its `run` and `undo` either; it is asked once the values stop changing, so a drag
+   * is as fast as the canvas alone.
+   */
+  refresh?: () => Promise<unknown>
   /** The document's revision now (it moves with every change, an undo too). */
   revision: () => number
 }
 
 /** The editor's `run`, with the area the canvas repaints after it (everything when not given). */
-export type PreviewRun = (command: string, params: Record<string, unknown>, damage?: { x0: number; y0: number; x1: number; y1: number } | null) => Promise<unknown>
+export type PreviewRun = (command: string, params: Record<string, unknown>, damage?: { x0: number; y0: number; x1: number; y1: number } | null, options?: { refresh: 'none' }) => Promise<unknown>
 
-/** How the open editor draws its canvas for a preview (`PreviewEngine.paint`), set by the editor; null without a canvas. */
-export const previewCanvas: { paint: (() => Promise<unknown>) | null } = { paint: null }
+/** Set while a preview's last step is gone and its next one is not there yet; kept until that one has run. */
+let between: Promise<void> | null = null
 
-/** The parts of a `PreviewEngine` every editor preview shares: `run` for its commands, and taking the step away, drawn when `createPreview` asks. */
+/** The part of an open document that gives the canvas its pixels. */
+export type PixelSource = {
+  render: (...area: [number, number, number, number, number]) => Promise<Uint8Array>
+  renderArea: (...area: [number, number, number, number, number, number]) => Promise<Uint8Array>
+}
+
+/**
+ * Makes `doc` give no pixels of a preview between two of its steps, whoever asks (a scroll, a
+ * resize, the panels' refresh, an edit's own repaint): such a request waits for the next step.
+ * Answers how to take that away again.
+ */
+export function wholePreviews(doc: PixelSource) {
+  const { render, renderArea } = doc
+  const own = { render: Object.hasOwn(doc, 'render'), renderArea: Object.hasOwn(doc, 'renderArea') }
+  doc.render = (...area) => (between ? between.then(() => doc.render(...area)) : render.apply(doc, area))
+  doc.renderArea = (...area) => (between ? between.then(() => doc.renderArea(...area)) : renderArea.apply(doc, area))
+  return () => {
+    if (own.render) doc.render = render
+    else Reflect.deleteProperty(doc, 'render')
+    if (own.renderArea) doc.renderArea = renderArea
+    else Reflect.deleteProperty(doc, 'renderArea')
+  }
+}
+
+/** What a preview needs of the open document's engine to show values without changing the document (`glimpse.ts`). */
+export type GlimpseCanvas = {
+  /** `glimpseShow`: shows what `request` asks for, `whole` at full size; answers how many image pixels one of the copy's stands for. */
+  show: (request: string, whole: boolean) => Promise<number>
+  /** `glimpseEnd`. */
+  end: (kept: boolean) => Promise<unknown>
+  /** A command's params as the editor's session runs it: at the layer mask, when that is what the person edits; null when it runs nowhere. */
+  aim: (command: string, params: Record<string, unknown>) => Promise<Record<string, unknown> | null | undefined>
+  /** What the canvas shows now; null before it is laid out. */
+  view: () => GlimpseView | null
+}
+
+/** How the open editor draws its canvas for a preview (`PreviewEngine.paint`), and shows one without changing the document (`glimpse`), set by the editor; null without a canvas. */
+export const previewCanvas: { paint: (() => Promise<unknown>) | null; glimpse?: GlimpseCanvas | null } = { paint: null }
+
+/**
+ * The parts of a `PreviewEngine` every editor preview shares: `run` for its commands, and taking
+ * the step away, neither drawn nor told to the panels until `createPreview` asks.
+ */
 export function previewSteps(run: PreviewRun) {
-  const quietly = (command: string, params: Record<string, unknown>) => run(command, params, previewCanvas.paint ? { x0: 0, y0: 0, x1: 0, y1: 0 } : null)
+  const quietly = (command: string, params: Record<string, unknown>) =>
+    previewCanvas.paint ? run(command, params, { x0: 0, y0: 0, x1: 0, y1: 0 }, { refresh: 'none' }) : run(command, params, null)
   return {
     quietly,
     // The step leaves the history, Redo included (History's delete), so a cancelled preview cannot
@@ -47,11 +98,14 @@ export function previewSteps(run: PreviewRun) {
       if ((await quietly('history.deleteState', {})) === null) await quietly('edit.undo', {})
     },
     paint: async () => previewCanvas.paint?.(),
+    // A command that only reads: the refresh every command ends with is what is wanted.
+    refresh: async () => (previewCanvas.paint ? run('timeline.info', {}, { x0: 0, y0: 0, x1: 0, y1: 0 }).catch(() => undefined) : undefined),
   }
 }
 
 export type Preview = {
-  show: (params: Record<string, unknown>) => Promise<void>
+  /** `more`: whether newer values are already waiting once these are drawn (the panels then wait for those). */
+  show: (params: Record<string, unknown>, more?: () => boolean) => Promise<void>
   end: () => void
   drop: () => Promise<void>
   commit: (params: Record<string, unknown>) => Promise<void>
@@ -72,16 +126,26 @@ export function paramsKey(params: Record<string, unknown>) {
  * drops it before the next dialog's preview runs, so a drop never takes the next one's step.
  */
 let queue: Promise<unknown> = Promise.resolve()
+/** How many of those calls are not done yet. */
+let waiting = 0
+
+/** `task` after every preview's call so far, whichever dialog's. */
+export function serially<T>(task: () => Promise<T>): Promise<T> {
+  waiting += 1
+  const next = queue.then(task, task).finally(() => {
+    waiting -= 1
+  })
+  queue = next.catch(() => undefined)
+  return next
+}
+
+/** Until every preview's call so far is done, or null when none is under way: a command run in between would come between a preview and its undo. */
+export const previewsUnderWay = (): Promise<unknown> | null => (waiting ? queue : null)
 
 export function createPreview(engine: PreviewEngine, schedule: (task: () => void, ms: number) => unknown = setTimeout, unschedule: (handle: unknown) => void = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)): Preview {
   // The preview on the canvas: its values and the revision its run left.
   let applied: { key: string; revision: number } | null = null
   let pendingEnd: unknown = null
-  const serial = <T>(task: () => Promise<T>): Promise<T> => {
-    const next = queue.then(task, task)
-    queue = next.catch(() => undefined)
-    return next
-  }
   const cancelEnd = () => {
     if (pendingEnd !== null) unschedule(pendingEnd)
     pendingEnd = null
@@ -91,15 +155,31 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
     applied = null
     if (mine && engine.revision() === mine.revision) await engine.undo()
   }
-  /** `task`, then the canvas as it left the document, refused or not. */
-  const painted = async <T>(task: () => Promise<T>): Promise<T> => {
+  /** The last preview taken away and `run`; the canvas gets no pixels of the document in between. */
+  const replaced = async <T>(run: () => Promise<T>): Promise<T> => {
+    let whole = () => {}
+    if (applied) between = new Promise((done) => (whole = done))
     try {
-      return await task()
+      await undoApplied()
+      return await run()
     } finally {
-      await engine.paint?.()
+      between = null
+      whole()
     }
   }
-  const drop = () => serial(() => (applied ? painted(undoApplied) : Promise.resolve()))
+  /** `task`, then the canvas and the panels as it left the document, refused or not. */
+  const thenShown = async <T>(task: () => Promise<T>, more: () => boolean = () => false): Promise<T> => {
+    let refused = true
+    try {
+      const answer = await task()
+      refused = false
+      return answer
+    } finally {
+      await engine.paint?.()
+      if (refused || !more()) await engine.refresh?.()
+    }
+  }
+  const drop = () => serially(() => (applied ? thenShown(undoApplied) : Promise.resolve()))
   const runOnce = async (params: Record<string, unknown>) => {
     const before = engine.revision()
     await engine.run(params)
@@ -110,14 +190,13 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
     get shown() {
       return applied !== null
     },
-    show(params) {
+    show(params, more) {
       cancelEnd()
-      return serial(() =>
-        painted(async () => {
-          await undoApplied()
-          const revision = await runOnce(params)
+      return serially(() =>
+        thenShown(async () => {
+          const revision = await replaced(() => runOnce(params))
           applied = revision === null ? null : { key: paramsKey(params), revision }
-        }),
+        }, more),
       )
     },
     end() {
@@ -133,16 +212,13 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
     },
     commit(params) {
       cancelEnd()
-      return serial(async () => {
+      return serially(async () => {
         const kept = applied
         if (kept && kept.key === paramsKey(params) && engine.revision() === kept.revision) {
           applied = null
           return
         }
-        await painted(async () => {
-          await undoApplied()
-          await engine.run(params)
-        })
+        await thenShown(() => replaced(() => engine.run(params)))
       })
     },
   }

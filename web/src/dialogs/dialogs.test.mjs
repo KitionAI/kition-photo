@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dialogFor, isEllipsis, previews, withoutEllipsis, PURPOSE_BUILT } from './routes.ts'
 import { fieldFor, givenTarget, initialValues, paramFields, paramsOf, rangeFromDescription, rangeFromParams, softMaxFor, humanize, SHARED_KEYS } from './params.ts'
-import { createPreview, END_GRACE_MS, paramsKey, previewCanvas, previewSteps } from './preview.ts'
+import { createPreview, END_GRACE_MS, paramsKey, previewCanvas, previewSteps, wholePreviews } from './preview.ts'
 import { curvesParams, fromEngineCurve, gammaAt, gammaForMidtone, gammaFraction, LEVELS_IDENTITY, levelsFrom, levelsParams, midtoneInput, setLevel, toEngineCurve } from './levels.ts'
 import { anchorArrow, fromPixels, keptProportion, memorySize, side, toPixels } from './sizes.ts'
 import { isHiddenCommand, notBuiltReason } from '../menus/hidden.ts'
@@ -289,38 +289,88 @@ test("a slice's dialogs act on the slice they opened for and ask nothing about w
   assert.deepEqual(givenTarget('filter.blur.gaussianBlur', { number: 3 }), {})
 })
 
-test('a preview is drawn only when its step is complete: never the document between two of them', async () => {
+test('a preview is drawn only when its step is complete, and the panels follow when the values rest', async () => {
   const log = []
   let revision = 1
-  const command = (refuse) => async (id, params, damage) => {
-    log.push([id, damage === null ? 'draws' : 'quiet'].join(' '))
-    if (refuse()) return null
-    revision += 1
+  let refused = false
+  const run = async (id, params, damage, options) => {
+    log.push([id, damage === null ? 'draws' : 'quiet', options?.refresh ?? 'all'].join(' '))
+    if (refused && id === 'blur') return null
+    if (id !== 'timeline.info') revision += 1
     return {}
   }
-  let refused = false
-  const engineOf = (run) => {
-    const { quietly, undo, paint } = previewSteps(run)
-    return createPreview({ run: async (params) => { if ((await quietly('blur', params)) === null) throw new Error('refused') }, undo, paint, revision: () => revision })
+  const open = () => {
+    const { quietly, ...rest } = previewSteps(run)
+    return createPreview({ ...rest, run: async (params) => { if ((await quietly('blur', params)) === null) throw new Error('refused') }, revision: () => revision })
   }
+  const blur = 'blur quiet none'
+  const back = 'history.deleteState quiet none'
+  const panels = 'timeline.info quiet all'
   previewCanvas.paint = async () => void log.push('paint')
   try {
-    const preview = engineOf(command(() => refused))
-    await preview.show({ size: 1 })
-    await preview.show({ size: 2 })
-    assert.deepEqual(log.splice(0), ['blur quiet', 'paint', 'history.deleteState quiet', 'blur quiet', 'paint'])
-    await preview.commit({ size: 2 })
-    assert.deepEqual(log.splice(0), [], 'the preview shown is the result: nothing runs, nothing is drawn')
+    const preview = open()
+    await preview.show({ size: 1 }, () => true)
+    await preview.show({ size: 2 }, () => true)
     await preview.show({ size: 3 })
+    assert.deepEqual(log.splice(0), [blur, 'paint', back, blur, 'paint', back, blur, 'paint', panels])
+    await preview.commit({ size: 3 })
+    assert.deepEqual(log.splice(0), [], 'the preview shown is the result: nothing runs, nothing is drawn')
+    await preview.show({ size: 4 })
+    log.length = 0
     await preview.drop()
-    assert.deepEqual(log.splice(0), ['blur quiet', 'paint', 'history.deleteState quiet', 'paint'])
+    assert.deepEqual(log.splice(0), [back, 'paint', panels])
+    await preview.show({ size: 5 })
+    log.length = 0
     refused = true
-    await assert.rejects(preview.show({ size: 4 }))
-    assert.deepEqual(log.splice(0), ['blur quiet', 'paint'], 'a refused run draws what the document is')
+    await assert.rejects(preview.show({ size: 6 }, () => true))
+    assert.deepEqual(log.splice(0), [back, blur, 'paint', panels], 'a refused run leaves the editor and the canvas as the document is')
   } finally {
     previewCanvas.paint = null
   }
   refused = false
-  await engineOf(command(() => refused)).show({ size: 5 })
-  assert.deepEqual(log, ['blur draws'], 'without a canvas of its own the run draws as any other')
+  await open().show({ size: 7 })
+  assert.deepEqual(log, ['blur draws all'], 'without a canvas of its own the run draws and refreshes as any other')
+})
+
+test('the canvas gets no pixels of the document between a preview and the next one', async () => {
+  // The picture is what the document shows: the preview's size, or nothing previewed.
+  let [revision, shows] = [1, 'none']
+  const seen = []
+  const doc = { render: async (x) => seen.push([x, shows].join(' ')), renderArea: async (x) => seen.push([x, shows].join(' ')) }
+  const asked = [doc.render, doc.renderArea]
+  const off = wholePreviews(doc)
+  const waiting = []
+  let refused = false
+  const preview = createPreview({
+    run: async ({ size }) => {
+      waiting.push(doc.render('render'), doc.renderArea('area'))
+      await null
+      if (refused) throw new Error('refused')
+      revision += 1
+      shows = `size ${size}`
+    },
+    undo: async () => {
+      waiting.push(doc.render('early'))
+      revision += 1
+      shows = 'none'
+    },
+    revision: () => revision,
+  })
+  const drawn = async () => {
+    await Promise.all(waiting.splice(0))
+    return seen.splice(0).sort()
+  }
+  await preview.show({ size: 1 })
+  assert.deepEqual(await drawn(), ['area none', 'render none'], 'the first preview replaces nothing: the document as it is may be drawn')
+  await preview.show({ size: 2 })
+  assert.deepEqual(await drawn(), ['area size 2', 'early size 2', 'render size 2'])
+  await preview.commit({ size: 3 })
+  assert.deepEqual(await drawn(), ['area size 3', 'early size 3', 'render size 3'])
+  await preview.show({ size: 4 })
+  await drawn()
+  refused = true
+  await assert.rejects(preview.show({ size: 5 }))
+  assert.deepEqual(await drawn(), ['area none', 'early none', 'render none'], 'a refused run lets the requests go')
+  off()
+  assert.deepEqual([doc.render, doc.renderArea], asked)
 })

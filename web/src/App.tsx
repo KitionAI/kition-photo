@@ -54,7 +54,9 @@ import { SelectionBadge } from './tools/SelectionBadge'
 import { brushResizeGesture } from './tools/canvas/brushResize'
 import { previewEngine, useFreeTransform } from './tools/useFreeTransform'
 import { Nudges, digitTarget } from './tools/canvasKeys'
-import { previewCanvas, type PreviewRun } from './dialogs/preview'
+import { encodingAhead } from './ahead'
+import { glimpseView } from './dialogs/glimpse'
+import { previewCanvas, previewsUnderWay, wholePreviews, type GlimpseCanvas, type PreviewRun } from './dialogs/preview'
 import { NO_REPAINT } from './tools/canvas/common'
 import { liveMove } from './tools/canvas/liveMove'
 import { moveLayers, pressTakes } from './tools/canvas/moveChoice'
@@ -123,6 +125,7 @@ import { deleteChosenSlice } from './tools/canvas/measure'
 import { deleteSelectedAnchors, editPointAt, nudgeAnchors } from './tools/canvas/pathTools'
 import { PHOTO_MENUS } from './menus/catalog'
 import { installFocusGuard } from './focusGuard'
+import { resting } from './hands'
 
 
 
@@ -589,6 +592,34 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       if (previewCanvas.paint === paint) previewCanvas.paint = null
     }
   }, [])
+  // Values shown without running their command (`glimpse.ts`), aimed at the mask target as the run is.
+  const aimNow = useRef(aim)
+  aimNow.current = aim
+  useEffect(() => {
+    if (!doc) return
+    const ahead = encodingAhead({ encode: (tiles, again) => doc.invoke<boolean>('encodeAhead', tiles, again), resting, wait: (ms) => new Promise((done) => setTimeout(done, ms)) })
+    if (!readOnly) ahead.start()
+    const glimpse: GlimpseCanvas = {
+      show: async (request, whole) => {
+        const reduction = await doc.invoke<number>('glimpseShow', request)
+        // OK records what these values changed. (0: not all of it is worked out yet.)
+        if (whole && reduction) ahead.start()
+        return reduction
+      },
+      end: (kept) => doc.invoke('glimpseEnd', kept),
+      aim: (command, params) => aimNow.current(command, params),
+      view: () => {
+        const view = canvas.current?.view()
+        return view ? glimpseView(view, window.devicePixelRatio || 1) : null
+      },
+    }
+    previewCanvas.glimpse = glimpse
+    return () => {
+      ahead.stop()
+      if (previewCanvas.glimpse === glimpse) previewCanvas.glimpse = null
+    }
+  }, [doc, readOnly])
+  useLayoutEffect(() => (doc ? wholePreviews(doc) : undefined), [doc])
   // View's rulers, guides, grid and snapping, and the paths the path tools edit.
   const [viewSettings, setViewSettings] = useViewSettings()
   const viewSettingsNow = useRef(viewSettings)
@@ -607,6 +638,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const [layerGradient, setLayerGradient] = useState<CanvasGradient | null>(null)
   const [gradientReads, readGradient] = useReducer((count: number) => count + 1, 0)
   const gradientHeld = useRef(false)
+  // From a drag's first move until its gradient is read again; `heard` is who waits for that.
+  const gradientReading = useRef(false)
+  const gradientHeard = useRef<(() => void)[]>([])
   const [stopAsk, setStopAsk] = useState<StopAsk | null>(null)
   const symmetry = SYMMETRY_TOOLS.has(tool) ? (state?.symmetry ?? null) : null
   // View's extras as the canvas draws them, set as the editor renders; a change of them gives the
@@ -697,6 +731,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       if (!current || gradientHeld.current) return
       gradientView.set(gradient ? { gradient, grab: null } : NO_GRADIENT)
       setLayerGradient(gradient)
+      gradientReading.current = false
+      for (const heard of gradientHeard.current.splice(0)) heard()
     }
     if (!doc || gradientLayer == null) show(null)
     // A solid colour or a pattern has no gradient: the command refuses it.
@@ -865,6 +901,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     async (command: string, params: Record<string, unknown>, damage: RasterRect | null = null, current: () => boolean = () => true) => {
       if (!current()) return false
       if (paintLease.waiting && !(await paintLease.allowed())) return false
+      // The gesture before this one leaves its step first.
+      const earlier = previewsUnderWay()
+      if (earlier) await earlier
       if (!current()) {
         paintLease.idle()
         return false
@@ -1177,8 +1216,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           get: gradientView.get,
           show: (view) => {
             gradientHeld.current = true
+            gradientReading.current = true
             gradientView.set(view)
           },
+          reading: () => (gradientReading.current ? new Promise((heard) => gradientHeard.current.push(heard)) : null),
           done: () => {
             gradientHeld.current = false
             readGradient()

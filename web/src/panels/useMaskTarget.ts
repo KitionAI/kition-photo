@@ -4,7 +4,7 @@ import type { PhotoInfo } from '../photo'
 import { NO_REPAINT } from '../tools/canvas/common'
 import { disabledWithMaskTarget, maskAdded, maskedLayers, maskTargetApplies, maskTargeted, usesUpSelection, withMaskTarget, type MaskChoice, type MaskTargetCommands } from './maskTarget'
 
-type Session = { doc: KitEngine | null; state: PhotoInfo | null; run: (command: string, params?: Record<string, unknown>, damage?: RasterRect | null) => Promise<unknown> }
+type Session = { doc: KitEngine | null; state: PhotoInfo | null; run: (command: string, params?: Record<string, unknown>, damage?: RasterRect | null, options?: { refresh?: 'all' | 'repaint' | 'none' }) => Promise<unknown> }
 
 /** The engine's `maskTargetCommands` answer, or none when it cannot give one (an older engine). */
 async function aimed(doc: KitEngine): Promise<MaskTargetCommands> {
@@ -90,13 +90,13 @@ export function useMaskTarget<S extends Session>(session: S) {
     return withMaskTarget(command, params, commands, targeted)
   }, [])
   const run = useCallback(
-    async (command: string, params: Record<string, unknown> = {}, damage: RasterRect | null = null) => {
+    async (command: string, params: Record<string, unknown> = {}, damage: RasterRect | null = null, options?: { refresh?: 'all' | 'repaint' | 'none' }) => {
       const aimed = await aim(command, params)
       if (!aimed) return null
       const open = documentNow.current
-      if (!open || !usesUpSelection(command, aimed) || (await open.disabledCommands()).includes('edit.deselectAll')) return baseRun(command, aimed, damage)
+      if (!open || !usesUpSelection(command, aimed) || (await open.disabledCommands()).includes('edit.deselectAll')) return baseRun(command, aimed, damage, options)
       const coalesce = typeof aimed.coalesce === 'string' ? aimed.coalesce : `photo-selection-to-mask-${Date.now()}`
-      const answer = await baseRun(command, { ...aimed, coalesce }, damage)
+      const answer = await baseRun(command, { ...aimed, coalesce }, damage, options)
       if (answer !== null && documentNow.current === open) await baseRun('edit.deselectAll', { coalesce }, NO_REPAINT)
       return answer
     },

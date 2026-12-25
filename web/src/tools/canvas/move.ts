@@ -277,8 +277,8 @@ function transformReadout(box: TransformBox, handle: Handle, start: Quad, quad: 
 }
 
 /**
- * One drag on Free Transform's box: a handle scales (Shift proportional, Alt about the reference
- * point; Cmd moves a corner alone or slides an edge; Cmd, Alt and Shift on a corner give
+ * One drag on Free Transform's box: a handle scales (a corner in proportion, Shift freeing it, unless
+ * Preferences turns the two round; Alt about the reference point; Cmd moves a corner alone or slides an edge; Cmd, Alt and Shift on a corner give
  * perspective), inside moves, outside rotates (Shift: 15°), the reference point moves itself, and
  * Alt away from the handles puts it under the pointer. The layer follows live (the editor previews
  * `edit.transform`), with the numbers by the pointer.
@@ -301,7 +301,7 @@ export function transformGesture(env: PhotoToolEnv, grabbed: Handle, start: KitP
   const keysOf = (pointer: KitPointer) => {
     if (box.mode === 'perspective' && corner) return { shift: true, alt: true, meta: true }
     const meta = pointer.meta || box.mode === 'distort' || (box.mode === 'skew' && EDGE_HANDLES.has(handle))
-    // Preferences may ask corners to keep the proportions, Shift then freeing them.
+    // A corner keeps the proportions and Shift frees it; with the preference off, Shift keeps them.
     return { shift: pointer.shift !== (corner && !meta && env.transform.proportional), alt: pointer.alt, meta }
   }
   // Type and shapes keep their corners square to each other until they are rasterized.

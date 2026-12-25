@@ -6,7 +6,8 @@ intent: >-
   midpoint drag with the picture following and one history step each; Shift keeps 45° steps; a click adds a
   stop, a double click colours it, a stop dragged off is gone; Escape puts the gradient back; the bar's style
   and Reverse change the selected gradient; a drag elsewhere draws it again without a second layer and Undo
-  brings it back; with another layer selected nothing is there to take.
+  brings it back; with another layer selected nothing is there to take; three drags right after one another
+  leave one gradient, the last one's, in three steps.
 layer: gate
 source:
   kind: probe

@@ -143,12 +143,17 @@ export function kerningLabel(mode: string | undefined, kern: number | undefined)
   return 'Metrics'
 }
 
-/** A typed or picked kerning (upstream's `parse_kerning`): Metrics or Optical in any case, or a number in -1000..10000 (rounded); null for anything else. */
-export function parseKerning(text: string): 'Metrics' | 'Optical' | number | null {
+/** The Kerning field's text in the person's language (`phrase`): a mode by its name there, a number as it is. */
+export const kerningShown = (label: string, phrase: (english: string) => string): string => (label === 'Metrics' || label === 'Optical' ? phrase(label) : label)
+
+/**
+ * A typed or picked kerning (upstream's `parse_kerning`): Metrics or Optical in any case, in English
+ * or as `phrase` shows them, or a number in -1000..10000 (rounded); null for anything else.
+ */
+export function parseKerning(text: string, phrase: (english: string) => string = (english) => english): 'Metrics' | 'Optical' | number | null {
   const trimmed = text.trim()
   const word = trimmed.toLowerCase()
-  if (word === 'metrics') return 'Metrics'
-  if (word === 'optical') return 'Optical'
+  for (const mode of ['Metrics', 'Optical'] as const) if (word === mode.toLowerCase() || word === phrase(mode).toLowerCase()) return mode
   if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(trimmed)) return null
   const value = Number(trimmed)
   return value >= -1000 && value <= 10000 ? Math.round(value) : null

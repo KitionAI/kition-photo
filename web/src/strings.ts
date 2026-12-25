@@ -535,7 +535,7 @@ const DIALOG_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['dialog.fill.foreground', 'Foreground Color', '前景色'],
   ['dialog.fill.background', 'Background Color', '背景色'],
   ['dialog.fill.color', 'Color…', '颜色…'],
-  ['dialog.fill.smart', 'Content-Aware', '内容识别'],
+  ['dialog.fill.smart', 'Smart Fill', '智能填充'],
   ['dialog.fill.pattern', 'Pattern', '图案'],
   ['dialog.fill.history', 'History', '历史记录'],
   ['dialog.fill.black', 'Black', '黑色'],

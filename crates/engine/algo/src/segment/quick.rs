@@ -138,19 +138,46 @@ pub fn select_working(img: &RgbImage, seeds: &[bool], radius: f32, t: &Tuning) -
     let (w, h) = (img.w, img.h);
     let d = crate::selection::edt(seeds, w, h);
     let grow = (t.grow + t.grow_frac * radius).max(0.0);
-    let cost_fg: Vec<f32> = d.iter().map(|d| t.area * (1.0 + t.dist * (d - grow).max(0.0).powf(t.pow))).collect();
+    let cost_fg: Vec<f32> = d.iter().map(|d| t.area * (1.0 + t.dist * power((d - grow).max(0.0), t.pow))).collect();
     let fixed: Vec<u8> = d.iter().map(|d| if *d <= grow { HARD_FG } else { FREE }).collect();
     let (floor, sigma, k) = (t.floor, t.sigma.max(1e-4), t.k);
-    let weight = move |d2: f32| floor + 1.0 / (1.0 + (d2.sqrt() / sigma).powf(k));
+    // (|Ip - Iq| / sigma)^k, from the squared distance.
+    let (scale, half) = (1.0 / (sigma * sigma), 0.5 * k);
+    let weight = move |d2: f32| floor + 1.0 / (1.0 + power(d2 * scale, half));
     cut_levels(img, &fixed, &cost_fg, &weight, 1.0, t.direct_px.max(1024))
 }
 
-/// Band half-width (pixels) re-cut at each finer level.
-const BAND: f32 = 3.0;
+/// `x` to the power `k` (both at least 0, `k` above it), to six digits: a photograph takes one for
+/// every pair of neighbours, and the system's function was a quarter of a stroke's time.
+pub(super) fn power(x: f32, k: f32) -> f32 {
+    if x < f32::MIN_POSITIVE {
+        return 0.0;
+    }
+    // x = 2^e * m, with m from sqrt(1/2) to sqrt(2).
+    const ROOT_HALF: u32 = 0x3f35_04f3;
+    let bits = x.to_bits().wrapping_sub(ROOT_HALF);
+    let e = bits.cast_signed() >> 23;
+    let m = f32::from_bits((bits & 0x007f_ffff) + ROOT_HALF);
+    // log2(m) = 2 / ln(2) * artanh(z), and its series.
+    let z = (m - 1.0) / (m + 1.0);
+    let z2 = z * z;
+    let log = e as f32 + z * (2.885_39 + z2 * (0.961_796_7 + z2 * (0.577_078 + z2 * 0.412_198_6)));
+    // 2^y: the whole part is the exponent, the rest the exponential's series.
+    let y = (k * log).clamp(-126.0, 127.0);
+    let whole = y.round_ties_even() as i32;
+    let f = y - whole as f32;
+    let part = 1.0
+        + f * (std::f32::consts::LN_2 + f * (0.240_226_5 + f * (0.055_504_11 + f * (0.009_618_129 + f * (0.001_333_355_8 + f * 0.000_154_035_3)))));
+    f32::from_bits((whole + 127).cast_unsigned() << 23) * part
+}
+
+/// The pixels within 3 of a boundary pixel, re-cut at each finer level: `(row offset, columns to
+/// either side)`.
+const BAND_ROWS: [(i32, usize); 7] = [(-3, 0), (-2, 2), (-1, 2), (0, 3), (1, 2), (2, 2), (3, 0)];
 
 /// Min cut with only foreground costs, coarse to fine above `direct_px` pixels: the half-size
 /// problem (colours averaged, pixel costs summed, cut weights doubled since a coarse side spans two
-/// fine ones) gives a boundary, and the full-size cut is redone only within `BAND` of it. Seeds
+/// fine ones) gives a boundary, and the full-size cut is redone only within `BAND_ROWS` of it. Seeds
 /// stay foreground.
 fn cut_levels(img: &RgbImage, fixed: &[u8], cost_fg: &[f32], weight: &dyn Fn(f32) -> f32, scale: f32, direct_px: usize) -> Vec<bool> {
     let (w, h) = (img.w, img.h);
@@ -172,24 +199,37 @@ fn cut_levels(img: &RgbImage, fixed: &[u8], cost_fg: &[f32], weight: &dyn Fn(f32
         }
     }
     let coarse = cut_levels(&coarse_img, &cfix, &ccost, weight, scale * 2.0, direct_px);
-    let proj: Vec<bool> = (0..w * h).map(|i| coarse[(i / w / 2) * cw + (i % w) / 2]).collect();
-    // Band: within BAND of the projected boundary.
-    let edge: Vec<bool> = (0..w * h)
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            let v = proj[i];
-            (x > 0 && proj[i - 1] != v) || (x + 1 < w && proj[i + 1] != v) || (y > 0 && proj[i - w] != v) || (y + 1 < h && proj[i + w] != v)
-        })
-        .collect();
-    if !edge.iter().any(|e| *e) {
-        return (0..w * h).map(|i| proj[i] || fixed[i] == HARD_FG).collect();
+    let mut proj = Vec::with_capacity(w * h);
+    for y in 0..h {
+        let row = &coarse[(y / 2) * cw..][..cw];
+        proj.extend((0..w).map(|x| row[x / 2]));
     }
-    let near = crate::selection::edt(&edge, w, h);
+    // Band: within BAND of the projected boundary.
+    let mut near = vec![false; w * h];
+    let mut any = false;
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            let v = proj[i];
+            if (x > 0 && proj[i - 1] != v) || (x + 1 < w && proj[i + 1] != v) || (y > 0 && proj[i - w] != v) || (y + 1 < h && proj[i + w] != v) {
+                any = true;
+                for (dy, reach) in BAND_ROWS {
+                    let ny = y as i32 + dy;
+                    if ny >= 0 && (ny as usize) < h {
+                        near[ny as usize * w..][x.saturating_sub(reach)..(x + reach + 1).min(w)].fill(true);
+                    }
+                }
+            }
+        }
+    }
+    if !any {
+        return proj.iter().zip(fixed).map(|(p, f)| *p || *f == HARD_FG).collect();
+    }
     let banded: Vec<u8> = (0..w * h)
         .map(|i| {
             if fixed[i] == HARD_FG {
                 HARD_FG
-            } else if near[i] <= BAND {
+            } else if near[i] {
                 FREE
             } else if proj[i] {
                 HARD_FG
@@ -237,6 +277,9 @@ pub fn upsample(low: &[bool], lw: usize, lh: usize, step: usize, w: usize, h: us
     if step == 1 {
         return low.iter().map(|b| if *b { 255 } else { 0 }).collect();
     }
+    if step == 2 {
+        return upsample2(low, lw, lh, w, h);
+    }
     let at = |x: i64, y: i64| -> f32 { if low[(y.clamp(0, lh as i64 - 1) as usize) * lw + x.clamp(0, lw as i64 - 1) as usize] { 1.0 } else { 0.0 } };
     let s = step as f32;
     let mut out = vec![0u8; w * h];
@@ -248,6 +291,33 @@ pub fn upsample(low: &[bool], lw: usize, lh: usize, step: usize, w: usize, h: us
             let (ix, tx) = (fx.floor() as i64, fx - fx.floor());
             let v = (at(ix, iy) * (1.0 - tx) + at(ix + 1, iy) * tx) * (1.0 - ty) + (at(ix, iy + 1) * (1.0 - tx) + at(ix + 1, iy + 1) * tx) * ty;
             out[y * w + x] = (v * 255.0).round() as u8;
+        }
+    }
+    out
+}
+
+/// [`upsample`] by exactly 2, the only step Quick Selection uses above 512 x 512 pixels: every
+/// value is a sum of sixteenths, so whole numbers give the same bytes.
+fn upsample2(low: &[bool], lw: usize, lh: usize, w: usize, h: usize) -> Vec<u8> {
+    // Sixteenths of full coverage, rounded as `(n / 16 * 255).round()`.
+    let bytes: [u8; 17] = std::array::from_fn(|n| ((n * 255 + 8) / 16) as u8);
+    // The near and far source rows (or columns) of position `v`: the far one lies outwards.
+    let pair = |v: usize, n: usize| {
+        let near = (v / 2).min(n - 1);
+        (near, if v.is_multiple_of(2) { near.saturating_sub(1) } else { (near + 1).min(n - 1) })
+    };
+    let mut out = vec![0u8; w * h];
+    // Each working column's sum over the near row (3 parts) and the far row (1 part).
+    let mut sums = vec![0u8; lw];
+    for (y, row) in out.chunks_exact_mut(w.max(1)).enumerate() {
+        let (near, far) = pair(y, lh);
+        let (near, far) = (&low[near * lw..][..lw], &low[far * lw..][..lw]);
+        for ((s, n), f) in sums.iter_mut().zip(near).zip(far) {
+            *s = u8::from(*n) * 3 + u8::from(*f);
+        }
+        for (x, o) in row.iter_mut().enumerate() {
+            let (near, far) = pair(x, lw);
+            *o = bytes[(sums[near] * 3 + sums[far]) as usize];
         }
     }
     out

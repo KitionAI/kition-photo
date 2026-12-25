@@ -3,7 +3,7 @@ import { type IconComponent } from '@kition/sdk/editor'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Checkbox, Choice, IconButton, KitElement, NumberField, Select, TextInput, useKitEditor } from '@kition/sdk/editor'
 import { useFontChoices } from '../options/typeLayer'
-import { ALIGNMENTS, KERNING_PRESETS, TOOL_ALIGNMENTS, parseKerning, type Alignment, type TypeEdit, type TypeValues } from '../options/typeStyle'
+import { ALIGNMENTS, KERNING_PRESETS, TOOL_ALIGNMENTS, kerningShown, parseKerning, type Alignment, type TypeEdit, type TypeValues } from '../options/typeStyle'
 import { ColorSwatch, Section } from './PropsParts'
 import type { TypeStyle } from './useTypeStyle'
 
@@ -46,17 +46,18 @@ const STYLES: readonly (readonly [string, IconComponent, string, (values: TypeVa
 
 /** The editable kerning combo (upstream's `kerning_field`): type a value in 1/1000 em, or Metrics or Optical, and press Enter (or leave); or pick a preset. */
 function KerningField({ value, disabled, onChange, testId }: { value: string; disabled: boolean; onChange: (value: string) => void; testId: string }) {
-  const { t } = useKitEditor()
-  const [text, setText] = useState(value)
+  const { phrase, t } = useKitEditor()
+  const shown = kerningShown(value, phrase)
+  const [text, setText] = useState(shown)
   const [editing, setEditing] = useState(false)
   useEffect(() => {
-    if (!editing) setText(value)
-  }, [editing, value])
+    if (!editing) setText(shown)
+  }, [editing, shown])
   const commit = () => {
     setEditing(false)
-    const parsed = parseKerning(text)
+    const parsed = parseKerning(text, phrase)
     if (parsed !== null && String(parsed) !== value) onChange(String(parsed))
-    else setText(value)
+    else setText(shown)
   }
   return (
     <KitElement id="control:character.kerning">
@@ -79,7 +80,7 @@ function KerningField({ value, disabled, onChange, testId }: { value: string; di
             if (event.key === 'Enter') commit()
             else if (event.key === 'Escape') {
               setEditing(false)
-              setText(value)
+              setText(shown)
             }
           }}
           onBlur={() => editing && commit()}
@@ -89,7 +90,7 @@ function KerningField({ value, disabled, onChange, testId }: { value: string; di
           <option value="" disabled hidden />
           {KERNING_PRESETS.map((preset) => (
             <option key={preset} value={preset}>
-              {preset}
+              {kerningShown(preset, phrase)}
             </option>
           ))}
         </Select>

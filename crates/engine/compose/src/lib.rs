@@ -327,7 +327,12 @@ pub fn render_reduced_rect(doc: &Document, rect: Rect, w: u32, h: u32) -> Buffer
 /// same values the whole reduction gives them. The buffer's rect is in output pixels (empty when
 /// `damage` misses the document), so a reduced canvas texture can update only what a stroke touched.
 pub fn render_reduced_damage(doc: &Document, w: u32, h: u32, damage: Rect) -> Buffer {
-    render_reduced_in_bands(doc, doc.bounds(), w, h, Some(damage), 0)
+    render_reduced_rect_damage(doc, doc.bounds(), w, h, damage)
+}
+
+/// [`render_reduced_damage`] of [`render_reduced_rect`]`(doc, rect, w, h)`.
+pub fn render_reduced_rect_damage(doc: &Document, rect: Rect, w: u32, h: u32, damage: Rect) -> Buffer {
+    render_reduced_in_bands(doc, rect, w, h, Some(damage), 0)
 }
 
 /// [`render_reduced_rect`] (or, with `damage`, [`render_reduced_damage`]) of area `b` with an
@@ -365,32 +370,32 @@ fn render_reduced_in_bands(doc: &Document, b: Rect, w: u32, h: u32, damage: Opti
         px.rect = out;
         return px;
     }
-    let map = |f: usize, n: usize| {
-        let mut m = vec![0u32; f];
-        for t in 0..n {
-            let (a, z) = span(t, f, n);
-            m[a..z].fill(t as u32);
-        }
-        m
-    };
-    let (cols, rows) = (map(fw, w), map(fh, h));
-    let cols = &cols[sx0..sx1];
+    let mut rows = vec![0usize; fh];
+    for t in 0..h {
+        let (a, z) = span(t, fh, h);
+        rows[a..z].fill(t);
+    }
+    // The source columns of each output pixel, from the band's first.
+    let cols: Vec<(usize, usize)> = (ox0..ox0 + ow).map(|t| span(t, fw, w)).map(|(a, z)| (a - sx0, z - sx0)).collect();
     let mut acc = vec![[0.0f32; 4]; ow * oh];
     let ok: Result<(), ()> = render_bands(doc, src, band_rows, |band| {
         let (by0, by1) = ((band.rect.y0 - b.y0) as usize, (band.rect.y1 - b.y0) as usize);
-        let (t0, t1) = (rows[by0] as usize, rows[by1 - 1] as usize + 1);
+        let (t0, t1) = (rows[by0], rows[by1 - 1] + 1);
         let sw = sx1 - sx0;
         // Each output row sums its source rows in this band (in order, top to bottom).
         let sum_row = |t: usize, out: &mut [[f32; 4]]| {
             let (a, z) = span(t, fh, h);
             for y in a.max(by0)..z.min(by1) {
                 let src = &band.px[(y - by0) * sw..(y - by0 + 1) * sw];
-                for (p, &c) in src.iter().zip(cols) {
-                    let o = &mut out[c as usize - ox0];
-                    for i in 0..3 {
-                        o[i] += p[i] * p[3];
+                for (out, (a, z)) in out.iter_mut().zip(&cols) {
+                    let mut sum = *out;
+                    for p in &src[*a..*z] {
+                        for i in 0..3 {
+                            sum[i] += p[i] * p[3];
+                        }
+                        sum[3] += p[3];
                     }
-                    o[3] += p[3];
+                    *out = sum;
                 }
             }
         };
@@ -1587,6 +1592,9 @@ fn blend_into(backdrop: &mut Buffer, src: &Buffer, mode: BlendMode, opacity: f32
 
 /// [`blend_into`] mixing coverage in a `gamma` space (type layers).
 fn blend_into_g(backdrop: &mut Buffer, src: &Buffer, mode: BlendMode, opacity: f32, gamma: f32) {
+    if mode == BlendMode::Normal && gamma == 1.0 && !psblend::LAB_MIX.get() {
+        return normal_into(&mut backdrop.px, &src.px, opacity);
+    }
     let rect = backdrop.rect;
     let w = rect.width() as i32;
     for (i, b) in backdrop.px.iter_mut().enumerate() {
@@ -1604,6 +1612,19 @@ fn blend_into_g(backdrop: &mut Buffer, src: &Buffer, mode: BlendMode, opacity: f
             continue;
         }
         *b = blend::composite_gamma(mode, *b, s, opacity, gamma);
+    }
+}
+
+/// [`psblend::composite`] in Normal mode of each pixel, which most layers of most images are.
+fn normal_into(backdrop: &mut [[f32; 4]], src: &[[f32; 4]], opacity: f32) {
+    for (b, s) in backdrop.iter_mut().zip(src) {
+        let over = s[3] * opacity;
+        if over == 1.0 {
+            // Nothing of the backdrop is left.
+            *b = [s[0], s[1], s[2], 1.0];
+        } else if over > 0.0 {
+            *b = psblend::composite_normal(*b, *s, over);
+        }
     }
 }
 

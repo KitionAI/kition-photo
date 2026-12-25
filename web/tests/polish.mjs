@@ -166,6 +166,73 @@ try {
   await page.keyboard.press(`${e.primary}+d`)
   await workspace.focus()
 
+  // On a slow machine the outline is asked for between two of the stroke's steps, when the last one is
+  // gone and nothing is selected. Here every such question waits for that moment.
+  await until(async () => !(await details()).hasSelection && (await workspace.getAttribute('data-ants')) === null, 30)
+  const lateFrom = (await details()).history.length
+  await page.mouse.move(a.x, a.y)
+  await page.mouse.down()
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 12 })
+  const antsBefore = await until(async () => (await workspace.getAttribute('data-ants')) !== null, 100)
+  await workspace.evaluate((node) => {
+    const post = Worker.prototype.postMessage
+    const waiting = []
+    const seen = { between: 0, blinks: 0 }
+    const watch = new MutationObserver(() => {
+      if (!node.hasAttribute('data-ants')) seen.blinks += 1
+    })
+    watch.observe(node, { attributes: true, attributeFilter: ['data-ants'] })
+    Worker.prototype.postMessage = function (message, ...rest) {
+      const request = message?.request
+      if (request?.method === 'invoke' && request.name === 'selectionOutline') return void waiting.push(() => post.call(this, message, ...rest))
+      post.call(this, message, ...rest)
+      if (request?.command !== 'history.deleteState') return
+      seen.between += waiting.length
+      for (const ask of waiting.splice(0)) ask()
+    }
+    window.outlineAsked = () => waiting.length > 0
+    window.askInTime = () => {
+      Worker.prototype.postMessage = post
+      for (const ask of waiting.splice(0)) ask()
+    }
+    window.outlineSeen = () => {
+      watch.disconnect()
+      return seen
+    }
+  })
+  for (const share of [0.7, 0.85, 1]) {
+    await page.mouse.move(a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share)
+    await until(() => workspace.evaluate(() => window.outlineAsked()), 100)
+  }
+  await page.mouse.up()
+  const lateDone = await until(async () => (await details()).history.length === lateFrom + 1 && (await details()).history.at(-1) === 'Quick Selection', 200)
+  await workspace.evaluate(() => window.askInTime())
+  await page.waitForTimeout(500)
+  const late = await workspace.evaluate(() => window.outlineSeen())
+  step('Quick Selection’s outline stays when it is asked for between two of the stroke’s steps', antsBefore && lateDone && late.between > 0 && late.blinks === 0 && (await workspace.getAttribute('data-ants')) !== null, JSON.stringify({ antsBefore, lateDone, ...late }))
+  await page.keyboard.press(`${e.primary}+d`)
+  await workspace.focus()
+
+  // Two strokes with nothing between them: one step each, none of a preview left behind.
+  await until(async () => !(await details()).hasSelection, 30)
+  const twoFrom = (await details()).history.length
+  for (const [from, to] of [[a, b], [await e.at(300, 500), await e.at(420, 560)]]) {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 20 })
+    await page.mouse.up()
+  }
+  let twoSteps = []
+  for (let same = 0, tries = 0; same < 10 && tries < 200; tries += 1) {
+    await page.waitForTimeout(100)
+    const now = (await details()).history.slice(twoFrom)
+    same = now.length === twoSteps.length && now.length >= 2 ? same + 1 : 0
+    twoSteps = now
+  }
+  step('two Quick Selection strokes right after one another are two steps', twoSteps.length === 2 && twoSteps.every((name) => name === 'Quick Selection'), JSON.stringify(twoSteps))
+  await page.keyboard.press(`${e.primary}+d`)
+  await workspace.focus()
+
   // ---------------------------------------------------------------- 8. the Layers panel
   // Alt over the line between two rows shows the clipping cursor; a click clips the layer above
   // the line to the one below, another releases it.

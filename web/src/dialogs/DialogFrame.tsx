@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { PreviewDialog } from '@kition/sdk/editor'
-import { useCommandPreview } from './useCommandPreview'
+import { PREVIEW_SWITCH, useCommandPreview } from './useCommandPreview'
 
 /** The dialogs' OK, Cancel and Preview: the shared Kit UI ids `photoUi.ts` declares. */
-export const DIALOG_BUTTONS = { ok: 'control:dialog.ok', cancel: 'control:dialog.cancel', preview: 'control:dialog.preview' }
+export const DIALOG_BUTTONS = { ok: 'control:dialog.ok', cancel: 'control:dialog.cancel', preview: PREVIEW_SWITCH }
 
 /** Where the person last moved a dialog (by its title), for the session: the next opens there too, off the picture. */
 let lastPlace: { x: number; y: number } | null = null

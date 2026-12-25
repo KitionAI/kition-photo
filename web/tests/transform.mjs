@@ -102,7 +102,7 @@ try {
   await shot('menu')
   await kit.getByTestId('photo-canvas-menu-transformMode-perspective').click()
   await press([right, top], [right - 70, top + 4])
-  await page.waitForTimeout(300)
+  await settle()
   const during = [await seen(left + 20, top + 15), await seen(right - 20, top + 15), await seen(left + 20, bottom - 15), await seen(right - 20, bottom - 15)]
   await shot('perspective')
   await release()
@@ -124,7 +124,7 @@ try {
   await until(async () => (await barTool()) === 'FreeTransform', 20)
   step('Edit › Transform › Warp opens the grid, one patch', (await chosen('warpStyle')) === 'custom' && (await chosen('warpGrid')) === 'default', say(await chosen('warpStyle'), await chosen('warpGrid')))
   await press([left, top], [left - 70, top - 60])
-  await page.waitForTimeout(300)
+  await settle()
   const bent = await seen(left - 45, top - 38)
   await shot('warp-corner')
   await release()
@@ -179,17 +179,29 @@ try {
   await finish('Escape')
   step('a preset bends the box where it was turned to', turned.height > 280 && turned.width < 290, say(turned))
 
-  // ---------------------------------------------------------------- Preferences: corners in proportion
+  // ---------------------------------------------------------------- a corner's proportions, Shift, and the preference
+  const corner = async (keys = []) => {
+    await open()
+    await drag([right, bottom], [right + 90, bottom + 6], { keys })
+    const got = [await field('w'), await field('h')]
+    await finish('Escape')
+    return got
+  }
+  const inProportion = ([w, h]) => Math.abs(w - h) < 0.5 && w > 120
+  const free = ([w, h]) => Math.abs(w - 130) < 2 && Math.abs(h - 103) < 2
+  const plain = await corner()
+  const shifted = await corner(['Shift'])
+  step('a corner keeps the proportions, and Shift frees it', inProportion(plain) && free(shifted), say(plain, shifted))
   await kit.getByTestId('photo-menu-Edit').click()
   await kit.locator('[data-kit-ui-id="menu:Edit/Preferences"]').first().hover()
   await kit.getByTestId('photo-cmd-edit.preferences.general').click()
-  await kit.getByTestId('photo-dialog-pref-proportionalTransform').check()
+  const preference = kit.getByTestId('photo-dialog-pref-proportionalTransform')
+  const onAtFirst = await preference.isChecked()
+  await preference.uncheck()
   await kit.getByTestId('photo-dialog-ok').click()
-  await open()
-  await drag([right, bottom], [right + 90, bottom + 6])
-  const kept = [await field('w'), await field('h')]
-  await finish('Escape')
-  step('with the preference on, a corner keeps the proportions', Math.abs(kept[0] - kept[1]) < 0.5 && kept[0] > 120, say(kept))
+  const plainOff = await corner()
+  const shiftedOff = await corner(['Shift'])
+  step('with the preference off, a corner is free and Shift keeps the proportions', onAtFirst && free(plainOff) && inProportion(shiftedOff), say(onAtFirst, plainOff, shiftedOff))
 
   // ---------------------------------------------------------------- a shape has no corners of its own
   const ellipse = (await details()).layers.find((layer) => layer.name === 'Ellipse 1')

@@ -7,9 +7,12 @@
 //! bounded by the tile working set. Large reductions are pre-filtered with a proper resize first,
 //! so shrinking a layer doesn't alias.
 
+use std::borrow::Cow;
+use std::sync::Mutex;
+
 use kition_photo_color::PixelFormat;
 use kition_photo_geom::Rect;
-use kition_photo_raster::Surface;
+use kition_photo_raster::{Surface, SurfaceIdentity};
 use serde::{Deserialize, Serialize};
 
 use crate::resample::{Resample, resize_surface};
@@ -130,19 +133,58 @@ fn catmull_rom(t: f64) -> [f64; 4] {
     [-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0, -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2]
 }
 
+/// The last surface reduced for a downscale, by what it was reduced from: a drag of a transform's
+/// box warps the same pixels at every step, and the reduction costs more than the warp.
+static REDUCED: Mutex<Option<(SurfaceIdentity, f64, Surface)>> = Mutex::new(None);
+/// A larger reduction (in bytes) is not kept.
+const REDUCED_BYTES: usize = 1 << 27;
+
+/// `src` with an alpha channel, scaled by `f`.
+fn reduced_surface(src: &Surface, f: f64) -> Surface {
+    if let Ok(kept) = REDUCED.lock()
+        && let Some((of, at, reduced)) = kept.as_ref()
+        && *at == f
+        && of.is(src)
+    {
+        return reduced.clone();
+    }
+    let reduced = resize_surface(&with_alpha(src), f, f, Resample::Bicubic);
+    if let Ok(mut kept) = REDUCED.lock() {
+        let size = reduced.content_bounds();
+        let bytes = size.width() as usize * size.height() as usize * reduced.format().bytes_per_pixel();
+        *kept = (bytes <= REDUCED_BYTES).then(|| (src.identity(), f, reduced.clone()));
+    }
+    reduced
+}
+
+fn with_alpha(src: &Surface) -> Cow<'_, Surface> {
+    let fmt = src.format();
+    if fmt.alpha { Cow::Borrowed(src) } else { Cow::Owned(src.convert(PixelFormat::new(fmt.mode, fmt.sample, true))) }
+}
+
+/// The bicubic sum over the sixteen pixels from `first` in rows of `row` samples, all inside `px`:
+/// the general loop's arithmetic in its order, so the same values to the last bit.
+#[inline(always)]
+fn bicubic_inside<const N: usize>(px: &[f32], first: usize, row: usize, wx: &[f64; 4], wy: &[f64; 4]) -> [f64; N] {
+    let mut acc = [0.0f64; N];
+    for (j, wyj) in wy.iter().enumerate() {
+        let from = first + j * row;
+        let Some((four, _)) = px.get(from..from + 4 * N).map(|s| s.as_chunks::<N>()) else { continue };
+        for (p, wxi) in four.iter().zip(wx) {
+            let k = wxi * wyj;
+            for (s, v) in acc.iter_mut().zip(p) {
+                *s += *v as f64 * k;
+            }
+        }
+    }
+    acc
+}
+
 /// Warp `src` (its content inside `src_rect`) by `h` (source → destination document space).
 /// The result has the same format as `src`, with alpha added if `src` had none; pixels outside
 /// the warped quad are transparent.
 pub fn warp_surface(src: &Surface, src_rect: Rect, h: &Homography, interp: Interp) -> Surface {
-    let mut fmt = src.format();
-    let converted;
-    let mut src = if fmt.alpha {
-        src
-    } else {
-        fmt = PixelFormat::new(fmt.mode, fmt.sample, true);
-        converted = src.convert(fmt);
-        &converted
-    };
+    let fmt = PixelFormat::new(src.format().mode, src.format().sample, true);
     let mut out = Surface::new(fmt);
     if src_rect.is_empty() {
         return out;
@@ -157,14 +199,14 @@ pub fn warp_surface(src: &Surface, src_rect: Rect, h: &Homography, interp: Inter
         .map(|(x, y)| h.local_scale(x, y))
         .into_iter()
         .fold(0.0, f64::max);
-    let reduced;
-    if interp != Interp::Nearest && scale < 0.5 && scale > 0.0 {
+    let src = if interp != Interp::Nearest && scale < 0.5 && scale > 0.0 {
         let f = 2f64.powf(scale.log2().ceil()).min(1.0); // remaining scale lands in [0.5, 1)
-        reduced = resize_surface(src, f, f, Resample::Bicubic);
-        src = &reduced;
         h = h.mul(&Homography([1.0 / f, 0.0, 0.0, 0.0, 1.0 / f, 0.0, 0.0, 0.0, 1.0]));
         src_rect = crate::resample::scaled_rect(src_rect, f, f);
-    }
+        Cow::Owned(reduced_surface(src, f))
+    } else {
+        with_alpha(src)
+    };
     let Some(inv) = h.inverse() else { return out };
     // Destination bounds: the warped corners (plus a pixel for filter support).
     let corners = [(src_rect.x0, src_rect.y0), (src_rect.x1, src_rect.y0), (src_rect.x1, src_rect.y1), (src_rect.x0, src_rect.y1)]
@@ -181,7 +223,7 @@ pub fn warp_surface(src: &Surface, src_rect: Rect, h: &Homography, interp: Inter
     let n = fmt.channels();
     let a = n - 1;
     let tiles: Vec<Rect> = dst.tiles().map(|tc| tc.rect().intersect(&dst)).filter(|r| !r.is_empty()).collect();
-    let src_ref: &Surface = src;
+    let src_ref: &Surface = &src;
     let work = |t: &Rect| -> Option<(Rect, Vec<f32>)> {
         // Source footprint of this tile (inverse-mapped corners), padded for the filter.
         let tc = [(t.x0, t.y0), (t.x1, t.y0), (t.x1, t.y1), (t.x0, t.y1)].map(|(x, y)| inv.apply(x as f64, y as f64));
@@ -244,11 +286,21 @@ pub fn warp_surface(src: &Surface, src_rect: Rect, h: &Homography, interp: Inter
                     Interp::Bicubic => {
                         let (ix, iy) = (u.floor() as i32, v.floor() as i32);
                         let (wx, wy) = (catmull_rom(u - ix as f64), catmull_rom(v - iy as f64));
-                        for (j, wyj) in wy.iter().enumerate() {
-                            for (i, wxi) in wx.iter().enumerate() {
-                                let k = wxi * wyj;
-                                for (c, s) in acc.iter_mut().enumerate().take(n) {
-                                    *s += at(ix - 1 + i as i32, iy - 1 + j as i32, c) * k;
+                        // Away from the footprint's edge every tap is a pixel of it: no bounds to ask.
+                        if ix > foot.x0 && iy > foot.y0 && ix + 2 < foot.x1 && iy + 2 < foot.y1 && (n == 4 || n == 2) {
+                            let first = ((iy - 1 - foot.y0) as usize * fw + (ix - 1 - foot.x0) as usize) * n;
+                            if n == 4 {
+                                acc[..4].copy_from_slice(&bicubic_inside::<4>(&px, first, fw * 4, &wx, &wy));
+                            } else {
+                                acc[..2].copy_from_slice(&bicubic_inside::<2>(&px, first, fw * 2, &wx, &wy));
+                            }
+                        } else {
+                            for (j, wyj) in wy.iter().enumerate() {
+                                for (i, wxi) in wx.iter().enumerate() {
+                                    let k = wxi * wyj;
+                                    for (c, s) in acc.iter_mut().enumerate().take(n) {
+                                        *s += at(ix - 1 + i as i32, iy - 1 + j as i32, c) * k;
+                                    }
                                 }
                             }
                         }
@@ -356,7 +408,7 @@ mod tests {
             let rows: &[i32] = if interp == Interp::Nearest { &[165, 200, 260, 330, 358] } else { &[165, 200, 260, 330] };
             for &y in rows {
                 let row = out.read_region(Rect::new(140, y, 480, y + 1));
-                let covered: f32 = row.chunks_exact(4).map(|p| p[3]).sum();
+                let covered: f32 = row.as_chunks::<4>().0.iter().map(|p| p[3]).sum();
                 let wide = 6.0 + 294.0 * (y as f32 + 0.5 - 160.0) / 200.0;
                 assert!((covered - wide).abs() < 2.0, "{interp:?}: row {y} covers {covered}, the quad {wide}");
             }
@@ -377,6 +429,89 @@ mod tests {
         let o = warp_surface(&s, s.content_bounds(), &h, Interp::Bicubic);
         let p = o.pixel(4, 4);
         assert!((p[0] - 0.5).abs() < 0.1, "{p:?}");
+    }
+
+    /// A picture of `mode` larger than one tile, no two neighbours alike, partly see-through.
+    fn uneven(mode: kition_photo_color::ColorMode) -> Surface {
+        let fmt = PixelFormat::new(mode, kition_photo_color::SampleType::F32, true);
+        let area = Rect::new(-7, 5, 293, 285);
+        let n = fmt.channels() as i32;
+        let px = (0..area.width() as i32 * area.height() as i32 * n).map(|i| (i % 997 * 7919 % 997) as f32 / 996.0).collect::<Vec<_>>();
+        let mut s = Surface::new(fmt);
+        s.write_region(area, &px);
+        s
+    }
+
+    #[test]
+    fn a_warp_is_the_plain_bicubic_sum_to_the_last_bit() {
+        use kition_photo_color::ColorMode;
+        let turned = [[10.0, 40.0], [430.0, -30.0], [500.0, 410.0], [60.0, 470.0]];
+        for mode in [ColorMode::Rgb, ColorMode::Grayscale, ColorMode::Cmyk] {
+            let s = uneven(mode);
+            let from = s.content_bounds();
+            let h = Homography::rect_to_quad([from.x0 as f64, from.y0 as f64, from.x1 as f64, from.y1 as f64], turned).unwrap();
+            let warped = warp_surface(&s, from, &h, Interp::Bicubic);
+            let (inv, n) = (h.inverse().unwrap(), s.channels());
+            let mut px = s.read_region(from);
+            for p in px.chunks_exact_mut(n) {
+                let al = p[n - 1];
+                p[..n - 1].iter_mut().for_each(|v| *v *= al);
+            }
+            let at = |x: i32, y: i32, c: usize| {
+                let inside = x >= from.x0 && y >= from.y0 && x < from.x1 && y < from.y1;
+                if inside { px[((y - from.y0) as usize * from.width() as usize + (x - from.x0) as usize) * n + c] as f64 } else { 0.0 }
+            };
+            let area = Rect::new(9, -31, 501, 471);
+            let mut plain = vec![0.0f32; area.width() as usize * area.height() as usize * n];
+            for (i, out) in plain.chunks_exact_mut(n).enumerate() {
+                let (x, y) = (area.x0 + i as i32 % area.width() as i32, area.y0 + i as i32 / area.width() as i32);
+                let (u, v) = inv.apply(x as f64 + 0.5, y as f64 + 0.5);
+                let (u, v) = (u - 0.5, v - 0.5);
+                if u < from.x0 as f64 - 1.0 || v < from.y0 as f64 - 1.0 || u > from.x1 as f64 || v > from.y1 as f64 {
+                    continue;
+                }
+                let (ix, iy) = (u.floor() as i32, v.floor() as i32);
+                let (wx, wy) = (catmull_rom(u - ix as f64), catmull_rom(v - iy as f64));
+                let mut sum = vec![0.0f64; n];
+                for (j, wyj) in wy.iter().enumerate() {
+                    for (i, wxi) in wx.iter().enumerate() {
+                        let k = wxi * wyj;
+                        for (c, s) in sum.iter_mut().enumerate() {
+                            *s += at(ix - 1 + i as i32, iy - 1 + j as i32, c) * k;
+                        }
+                    }
+                }
+                let al = sum[n - 1].clamp(0.0, 1.0);
+                if al > 0.0 {
+                    for c in 0..n - 1 {
+                        out[c] = (sum[c] / al).clamp(0.0, 1.0) as f32;
+                    }
+                    out[n - 1] = al as f32;
+                }
+            }
+            let different = warped.read_region(area).iter().zip(&plain).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+            assert_eq!(different, 0, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_kept_reduction_is_used_only_for_the_pixels_it_was_made_from() {
+        let small =
+            |s: &Surface, dx: f64| warp_surface(s, s.content_bounds(), &Homography([0.3, 0.0, dx, 0.0, 0.3, 0.0, 0.0, 0.0, 1.0]), Interp::Bicubic);
+        // The same picture in tiles of its own: nothing kept for another surface is taken for it.
+        let apart = |s: &Surface| {
+            let (area, mut copy) = (s.content_bounds(), Surface::new(s.format()));
+            copy.write_region(area, &s.read_region(area));
+            copy
+        };
+        let mut s = uneven(kition_photo_color::ColorMode::Rgb);
+        let first = small(&s, 4.0);
+        assert!(first == small(&s, 4.0) && first == small(&apart(&s), 4.0));
+        assert!(small(&s, 9.5) == small(&apart(&s), 9.5), "a step further of the same drag");
+        s.fill_rect(Rect::new(40, 40, 120, 90), &[1.0, 0.0, 0.0, 1.0]);
+        let painted = small(&s, 4.0);
+        assert!(painted != first, "the paint shows");
+        assert!(painted == small(&apart(&s), 4.0));
     }
 
     #[test]

@@ -1,0 +1,22 @@
+format: 1
+id: photo.editor.free-transform/same-pixels
+feature: photo.editor.free-transform
+intent: >-
+  What makes a drag of the box fast changes no pixel: a bicubic warp is the plain sum of its sixteen pixels to the
+  last bit, with colour, grey and ink; and the reduction kept from one step to the next is used only for the pixels
+  it was made from, so paint put on the layer shows in the next transform.
+layer: gate
+source:
+  kind: probe
+  from: crates/engine/algo/src/transform.rs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, --offline, -p, kition-photo-algo, --lib, --, "transform::tests::a_warp_is_the_plain_bicubic_sum_to_the_last_bit", "transform::tests::a_kept_reduction_is_used_only_for_the_pixels_it_was_made_from"]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 900
+since: "2026-12-24"

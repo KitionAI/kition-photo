@@ -6,6 +6,41 @@ import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { snapOff } from './snap-off.mjs'
 
+/**
+ * WebKit on Linux loses an accelerated canvas's pixels now and then: one that was drawn from and then
+ * gets a small area (a stroke's) keeps that area alone, and the picture behind it goes transparent.
+ * The shared canvas keeps its rendered picture in such a canvas. Here it stays in memory, so these
+ * tests see what the editor painted; this goes once the shared canvas asks for that itself.
+ */
+function keepPicture() {
+  if (!navigator.platform.startsWith('Linux')) return
+  const get = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (kind, options) {
+    return get.call(this, kind, kind === '2d' && !this.isConnected ? { ...options, willReadFrequently: true } : options)
+  }
+}
+
+/** Counts what the editor has asked its engine and has no answer to yet (`engineAsked`). */
+function countAsked() {
+  const engines = new Map()
+  const { postMessage, terminate } = Worker.prototype
+  window.engineAsked = () => [...engines.values()].reduce((sum, open) => sum + open.size, 0)
+  Worker.prototype.postMessage = function (message, ...rest) {
+    if (message?.request && message.id !== undefined) {
+      if (!engines.has(this)) {
+        engines.set(this, new Set())
+        this.addEventListener('message', ({ data }) => engines.get(this)?.delete(data?.id))
+      }
+      engines.get(this).add(message.id)
+    }
+    return postMessage.call(this, message, ...rest)
+  }
+  Worker.prototype.terminate = function () {
+    engines.delete(this)
+    return terminate.call(this)
+  }
+}
+
 /** Opens the editor on the dev page's picture in `which` (chromium or webkit). `close()` prints the page's errors as a step and returns how many steps failed. */
 export async function openByHand(which, { locale = 'en-US', width = 1440, height = 900, snapping = false } = {}) {
   const shots = process.env.KITION_SHOTS ?? null
@@ -31,6 +66,8 @@ export async function openByHand(which, { locale = 'en-US', width = 1440, height
     return false
   }
   if (!snapping) await snapOff(page)
+  if (which === 'webkit') await page.addInitScript(keepPicture)
+  await page.addInitScript(countAsked)
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=${locale}`)
   const ready = async () => {
     await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60_000 })
@@ -76,12 +113,22 @@ export async function openByHand(which, { locale = 'en-US', width = 1440, height
   }
   /** The colour a person sees at document point (x, y), as [red, green, blue]. */
   const seen = async (x, y) => (await patch(x, y, 0))[0]
+  /** Until the document stays as it is and the engine has answered all the editor asked, however slow the machine (at most 30 s). */
   const settle = async () => {
+    const until = Date.now() + 30_000
     let before = (await inspect()).revision
-    for (let i = 0; i < 20; i += 1) {
-      await page.waitForTimeout(150)
+    while (Date.now() < until) {
+      const quiet = await workspace.evaluate(async () => {
+        const end = performance.now() + 150
+        let asked = window.engineAsked()
+        while (performance.now() < end) {
+          await new Promise((next) => setTimeout(next, 15))
+          asked = Math.max(asked, window.engineAsked())
+        }
+        return asked === 0
+      })
       const now = (await inspect()).revision
-      if (now === before) return
+      if (quiet && now === before) return
       before = now
     }
   }

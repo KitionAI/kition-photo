@@ -30,6 +30,8 @@ mod drag;
 pub mod export;
 pub mod files;
 mod fonts;
+mod glimpse;
+mod kept;
 mod mutates;
 mod names;
 mod outline;
@@ -102,10 +104,18 @@ pub struct PhotoDocument {
     strokes: stroke::LiveState,
     /// The move being dragged, shown at the pointer ([`drag`]).
     dragged: Option<drag::Dragged>,
+    /// A dialog's values shown without running its command, and what the next ones start from
+    /// ([`glimpse`]).
+    glimpse: Option<glimpse::Glimpse>,
+    reduced: Option<glimpse::Reduced>,
+    /// The tiles still to encode before an edit records them ([`PhotoDocument::encode_ahead`]).
+    ahead: Option<kition_photo_engine::ahead::Ahead>,
     /// The assets [`PhotoDocument::new_assets`] has listed (the editor keeps them in the host's store).
     listed_assets: std::cell::RefCell<std::collections::HashSet<String>>,
     /// How the canvas's pixels reach the screen under Proof Colors and Gamut Warning ([`proof`]).
     display_table: proof::DisplayTable,
+    /// What the canvas was given last ([`kept`]).
+    kept_picture: kept::KeptPicture,
 }
 
 impl PhotoDocument {
@@ -125,8 +135,12 @@ impl PhotoDocument {
             pick_snapshots: Default::default(),
             strokes: Default::default(),
             dragged: None,
+            glimpse: None,
+            reduced: None,
+            ahead: None,
             listed_assets: Default::default(),
             display_table: Default::default(),
+            kept_picture: Default::default(),
         }
     }
 
@@ -136,7 +150,11 @@ impl PhotoDocument {
 
     /// `area` of `doc` reduced to `width` × `height`, as the canvas shows it.
     fn canvas_pixels(&self, doc: &kition_photo_engine::doc::Document, area: Rect, width: u32, height: u32) -> Result<Vec<u8>, String> {
-        let mut pixels = self.on_canvas(doc, &kition_photo_compose::render_reduced_rect(doc, area, width, height))?;
+        let mut pixels = if self.recolored(doc) {
+            self.on_canvas(doc, &kition_photo_compose::render_reduced_rect(doc, area, width, height))?
+        } else {
+            self.kept_picture.picture(doc, area, width, height)
+        };
         let grid = channel_view::Grid { area, width: width as usize, height: height as usize };
         channel_view::show(self.state()?, doc, grid, &mut pixels);
         Ok(pixels)
@@ -650,6 +668,9 @@ impl KitDocument for PhotoDocument {
         let span_x = ((f64::from(width) / scale).ceil() as i32).max(1);
         let span_y = ((f64::from(height) / scale).ceil() as i32).max(1);
         let area = Rect::new(x0, y0, x0.saturating_add(span_x), y0.saturating_add(span_y));
+        if let Some((small, k @ 2..)) = self.glimpsed_document() {
+            return self.enlarged(small, k, area, width, height);
+        }
         if scale <= 1.0 {
             return self.canvas_pixels(doc, area, width, height);
         }
@@ -687,6 +708,9 @@ impl KitDocument for PhotoDocument {
         let doc: &kition_photo_engine::doc::Document = &shown;
         let (width, height) = (width.clamp(1, MAX_RENDER_SIDE), height.clamp(1, MAX_RENDER_SIDE));
         let area = Rect::new(x0, y0, x1.max(x0.saturating_add(1)), y1.max(y0.saturating_add(1)));
+        if let Some((small, k @ 2..)) = self.glimpsed_document() {
+            return self.enlarged(small, k, area, width, height);
+        }
         self.canvas_pixels(doc, area, width, height)
     }
 
@@ -1166,6 +1190,28 @@ pub mod web {
         #[wasm_bindgen(js_name = dragEnd)]
         pub fn drag_end(&mut self) -> Vec<i32> {
             Vec::from(self.0.drag_end())
+        }
+
+        /// Shows what a dialog's commands would leave (`request` as JSON), the document staying
+        /// as it is; answers how many image pixels one of the copy's stands for
+        /// ([`crate::PhotoDocument::glimpse_show`]). The caller draws the canvas again.
+        #[wasm_bindgen(js_name = glimpseShow)]
+        pub fn glimpse_show(&mut self, request: &str) -> Result<u32, JsError> {
+            let request = kition_kit::parse_params(request).map_err(error)?;
+            self.0.glimpse_show(&request).map_err(error)
+        }
+
+        /// Shows the document again; `kept`: the command runs next, on the pixels it was shown with.
+        #[wasm_bindgen(js_name = glimpseEnd)]
+        pub fn glimpse_end(&mut self, kept: bool) {
+            self.0.glimpse_end(kept);
+        }
+
+        /// Encodes a few of the tiles the next edit records, for an editor nobody is using just
+        /// now; whether any are left ([`crate::PhotoDocument::encode_ahead`]).
+        #[wasm_bindgen(js_name = encodeAhead)]
+        pub fn encode_ahead(&mut self, tiles: u32, again: bool) -> bool {
+            self.0.encode_ahead(tiles as usize, again)
         }
 
         #[wasm_bindgen(js_name = omitLayer)]

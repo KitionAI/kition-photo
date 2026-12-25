@@ -2818,9 +2818,9 @@
     "reason": "Shows the Glyphs or a type styles panel, which comes with wave 3's advanced type modules; the row is drawn disabled until then."
   },
   "menu:Window/window.panel.gradients": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Shows a panel that comes in wave 2 (with the library and brush dialogs); the row is drawn disabled until then."
+    "note": "Kition's Window row kit:window.panel.gradients, as upstream's (view_cmds panel_tab): shows the dock's Color group with the Gradients tab forward, expanded, or hides the group when that tab already shows; checked while it shows."
   },
   "menu:Window/window.panel.histogram": {
     "status": "done",
@@ -2888,9 +2888,9 @@
     "note": "Kition's Window row kit:window.panel.paths, as upstream's (view_cmds panel_tab): shows the dock's Layers group with the Paths tab forward, expanded, or hides the group when that tab already shows; checked while it shows."
   },
   "menu:Window/window.panel.patterns": {
-    "status": "todo",
+    "status": "done",
     "wave": 2,
-    "reason": "Shows a panel that comes in wave 2 (with the library and brush dialogs); the row is drawn disabled until then."
+    "note": "Kition's Window row kit:window.panel.patterns, as upstream's (view_cmds panel_tab): shows the dock's Color group with the Patterns tab forward, expanded, or hides the group when that tab already shows; checked while it shows."
   },
   "menu:Window/window.panel.properties": {
     "status": "done",

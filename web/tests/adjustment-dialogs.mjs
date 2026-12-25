@@ -1,7 +1,7 @@
 // The adjustments with settings of their own shape, by hand: node tests/adjustment-dialogs.mjs [chromium|webkit]
 // Channel Mixer, Gradient Map and Selective Color open the settings the Properties panel has:
 // each output channel's mix, the gradient with its stops, and every colour range at once; the
-// canvas previews them, Cancel leaves the picture, and OK is one step.
+// canvas previews them and follows a slider's drag, Cancel leaves the picture, and OK is one step.
 import { openByHand } from './by-hand.mjs'
 
 const which = process.argv[2] ?? 'chromium'
@@ -113,6 +113,41 @@ try {
   await shot('selective-color')
   await close('ok')
   step('in one step', (await steps()) === before + 1, say(await steps(), before))
+  await page.keyboard.press('ControlOrMeta+z')
+  await shows(orange)
+
+  // ---------------------------------------------------------------- a slider's drag
+  const drag = async (field) => {
+    const track = await id(`${field}-track`).boundingBox()
+    const at = (part) => page.mouse.move(track.x + track.width * part, track.y + track.height / 2, { steps: 4 })
+    await at(0.5)
+    await page.mouse.down()
+    return at
+  }
+  const { revision } = await hand.inspect()
+  await adjust('brightnessContrast')
+  const to = await drag('photo-dialog-brightness')
+  await to(0.7)
+  const lighter = await until(async () => (await pixel())[1] > orange[1] + 10, 60)
+  const light = await pixel()
+  await to(0.9)
+  const lightest = await until(async () => (await pixel())[1] > light[1] + 10, 60)
+  await to(0.3)
+  const darker = await until(async () => (await pixel())[1] < orange[1] - 10, 60)
+  step('the canvas follows a slider while it is dragged', lighter && lightest && darker, say(orange, light, await pixel()))
+  step('and nothing has run: no step, no change to the picture', (await steps()) === before && (await hand.inspect()).revision === revision, say(await steps(), before))
+  await page.mouse.up()
+  await settle()
+  const dark = await pixel()
+  await shot('slider-drag')
+  await close('cancel')
+  step('Cancel shows the picture as it was', (await shows(orange)) && (await steps()) === before && (await hand.inspect()).revision === revision, say(await pixel(), await steps(), before))
+  await adjust('brightnessContrast')
+  await (await drag('photo-dialog-brightness'))(0.3)
+  await page.mouse.up()
+  // OK straight after the release, before the canvas has come to rest.
+  await close('ok')
+  step('OK right after a drag leaves the value it ended at, in one step', (await shows(dark)) && (await steps()) === before + 1, say(await pixel(), dark, await steps(), before))
   await page.keyboard.press('ControlOrMeta+z')
   await shows(orange)
 

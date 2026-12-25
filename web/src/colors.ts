@@ -140,15 +140,22 @@ export function usePhotoColors(doc: unknown, revision: number, query: Query, say
     [query, store],
   )
 
-  /** Runs one of the engine's colour commands, then shows (and shares) what it left. */
+  /**
+   * Runs one of the engine's colour commands, then shows (and shares) what it left. `now` shows at
+   * once: a stroke right after X or D paints with the new colour, however long the engine takes.
+   */
   const command = useCallback(
-    async (id: string, params: Record<string, unknown> = {}) => {
+    async (id: string, params: Record<string, unknown> = {}, now?: PhotoColors) => {
       writes.current += 1
+      if (now) {
+        shown.current = now
+        store(now)
+      }
       const answer = await query(id, params)
       await read()
       return answer
     },
-    [query, read],
+    [query, read, store],
   )
 
   /** Runs a swatch library command, then shows and shares the library (a too-large one stays with this tab). */
@@ -174,9 +181,9 @@ export function usePhotoColors(doc: unknown, revision: number, query: Query, say
       ...colors,
       set,
       /** X: the foreground and background trade places. */
-      swap: () => void command('tool.swapColors'),
+      swap: () => void command('tool.swapColors', {}, { foreground: shown.current.background, background: shown.current.foreground }),
       /** D: black on white. */
-      reset: () => void command('tool.defaultColors'),
+      reset: () => void command('tool.defaultColors', {}, DEFAULTS),
       /** The swatch library, by group (null until the session answers). */
       swatches,
       /** A swatch (its index across every group) becomes the foreground or the background. */

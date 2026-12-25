@@ -107,6 +107,31 @@ try {
   await settle()
   await hover(x(0), 500)
   step('with another layer selected there is no gradient to take', (await cursor()) === 'crosshair', await cursor())
+
+  // ---------------------------------------------------------------- one drag right after another
+  // No waiting in between: the engine is still making the first gradient when the next drag begins.
+  const quick = async (...lines) => {
+    for (const line of lines) {
+      const [a, b] = [await at(...line[0]), await at(...line[1])]
+      await page.mouse.move(a.x, a.y)
+      await page.mouse.down()
+      await page.mouse.move(b.x, b.y, { steps: 6 })
+      await page.mouse.up()
+    }
+  }
+  const quiet = async () => {
+    for (let same = 0, last = '', tries = 0; same < 8 && tries < 200; tries += 1) {
+      await page.waitForTimeout(100)
+      const now = JSON.stringify([await history(), await gradient().catch(() => null)])
+      same = now === last ? same + 1 : 0
+      last = now
+    }
+  }
+  count = await history()
+  await quick([[200, 200], [800, 200]], [[200, 600], [1000, 600]], [[300, 700], [900, 700]])
+  await quiet()
+  const third = await gradient()
+  step('three drags right after one another leave one gradient, the last one’s', (await layers()).length === before + 2 && (await history()) === count + 3 && close(third.from, [300, 700]) && close(third.to, [900, 700]), say(before, (await layers()).length, count, (await details()).history.slice(count), third.from, third.to))
 } catch (error) {
   step('the run finished', false, error instanceof Error ? (error.stack ?? error.message) : String(error))
 } finally {

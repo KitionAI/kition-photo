@@ -8,7 +8,9 @@ import type { Preview } from '../../dialogs/preview'
  * that arrive while a run is under way wait, and only the latest runs: a fast pointer never
  * queues up runs. `finish` leaves exactly one step with the final values (keeping the last run
  * when it already has them); `cancel` leaves none; `back` takes the run on the canvas away while the
- * gesture goes on (its values are what the document has).
+ * gesture goes on (its values are what the document has). Both take their place in the previews'
+ * queue when they are called, right after the run under way: the next gesture's runs, however soon it
+ * follows, come after this one's step.
  */
 export type LivePreview = {
   push: (params: Record<string, unknown>) => void
@@ -27,16 +29,12 @@ export function livePreview(preview: Preview, failed: (error: unknown) => void =
     if (running || !next || closed) return
     const params = next
     next = null
-    running = (params === 'back' ? preview.drop() : preview.show(params))
+    running = (params === 'back' ? preview.drop() : preview.show(params, () => next !== null))
       .catch(failed)
       .finally(() => {
         running = null
         pump()
       })
-  }
-  const settle = async () => {
-    next = null
-    while (running) await running
   }
   return {
     get shown() {
@@ -50,15 +48,15 @@ export function livePreview(preview: Preview, failed: (error: unknown) => void =
       next = 'back'
       pump()
     },
-    async finish(params) {
+    finish(params) {
       closed = true
-      await settle()
-      await preview.commit(params).catch(failed)
+      next = null
+      return preview.commit(params).catch(failed)
     },
-    async cancel() {
+    cancel() {
       closed = true
-      await settle()
-      await preview.drop()
+      next = null
+      return preview.drop()
     },
   }
 }

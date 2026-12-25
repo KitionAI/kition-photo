@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { KIT_ROWS, PHOTO_MENUS, enginePaths } from './catalog.ts'
 import { hiddenReason, isHiddenInMenus, isHiddenOnWeb } from './hidden.ts'
-import { DEFAULT_WINDOWS, DOCK_GROUPS, DOCK_TABS, VIEW_ROWS, windowCommand, windowShown, zoomStep } from './kitMenus.ts'
+import { DEFAULT_WINDOWS, DOCK_GROUPS, DOCK_TABS, VIEW_ROWS, editorOnlyRow, windowCommand, windowShown, zoomStep } from './kitMenus.ts'
 
 const upstream = JSON.parse(readFileSync(new URL('../../parity/photo-upstream.json', import.meta.url), 'utf8'))
 const row = (command, path = ['File']) => ({ path, label: command, shortcut: null, command })
@@ -81,8 +81,10 @@ test('declares Kition rows for every dock tab with a panel, the bars, Type › P
   assert.deepEqual([PHOTO_MENUS[freeTransform].path, PHOTO_MENUS[freeTransform].label, PHOTO_MENUS[freeTransform].shortcut], [['Edit'], 'Free Transform', 'Cmd+T'])
   assert.deepEqual(PHOTO_MENUS[freeTransform + 1].path, ['Edit', 'Transform'])
   assert.equal(at('edit.freeTransform').length, 0)
-  // Window rows of panels to come stay upstream's (drawn disabled).
-  assert.equal(at('window.panel.gradients').length, 1)
+  // The library panels beside Color have their rows, with upstream's names.
+  assert.deepEqual(['gradients', 'patterns'].map((tab) => [at(`kit:window.panel.${tab}`)[0].label, at(`window.panel.${tab}`).length]), [['Gradients', 0], ['Patterns', 0]])
+  // Window rows of panels Kition Photo does not have stay upstream's (left out of the menu).
+  assert.equal(at('window.panel.actions').length, 1)
   const help = PHOTO_MENUS.filter((item) => item.path[0] === 'Help')
   assert.equal(PHOTO_MENUS.at(-1).path[0], 'Help')
   assert.deepEqual(
@@ -94,10 +96,10 @@ test('declares Kition rows for every dock tab with a panel, the bars, Type › P
 test('the Window menu leaves out the panels Kition Photo does not have, each with why', () => {
   // Nothing greyed out promises a panel; every panel row left is Kition's own.
   const panels = PHOTO_MENUS.filter((item) => item.path.join('/') === 'Window' && item.command.startsWith('window.panel.'))
-  const cut = ['actions', 'characterStyles', 'cloneSource', 'glyphs', 'gradients', 'layerComps', 'measurementLog', 'modifierKeys', 'notes', 'paragraphStyles', 'patterns', 'shapes', 'styles', 'timeline', 'toolPresets']
+  const cut = ['actions', 'characterStyles', 'cloneSource', 'glyphs', 'layerComps', 'measurementLog', 'modifierKeys', 'notes', 'paragraphStyles', 'shapes', 'styles', 'timeline', 'toolPresets']
   assert.deepEqual(panels.filter((item) => !isHiddenInMenus(item)).map((item) => item.command), [])
   for (const panel of cut) assert.equal(isHiddenInMenus(row(`window.panel.${panel}`, ['Window'])), true, panel)
-  assert.equal(isHiddenInMenus(row('kit:window.panel.layers', ['Window'])), false)
+  for (const panel of ['layers', 'gradients', 'patterns']) assert.equal(isHiddenInMenus(row(`kit:window.panel.${panel}`, ['Window'])), false, panel)
 })
 
 test("kit rows' ids never collide with Photo's declared controls", () => {
@@ -192,6 +194,11 @@ test('Window rows show or hide their tab as upstream, Type › Panels rows alway
   const layers = windowCommand(DEFAULT_WINDOWS, 'kit:window.panel.layers', dock)
   assert.deepEqual([layers.state, layers.reveal], [DEFAULT_WINDOWS, 'layers'])
   assert.deepEqual(windowCommand(DEFAULT_WINDOWS, 'kit:window.panel.color', dock).reveal, 'color')
+  // Gradients and Patterns come forward in Color's group, and a viewer has neither row.
+  for (const tab of ['gradients', 'patterns']) {
+    const { state, reveal } = windowCommand(DEFAULT_WINDOWS, `kit:window.panel.${tab}`, dock)
+    assert.deepEqual([state.panels.color, reveal, editorOnlyRow(`kit:window.panel.${tab}`)], [true, tab, true])
+  }
   // A hidden group shows on the row's tab.
   const info = windowCommand(DEFAULT_WINDOWS, 'kit:window.panel.info')
   assert.deepEqual([info.state.panels.navigator, info.reveal], [true, 'info'])
@@ -205,7 +212,7 @@ test('Window rows show or hide their tab as upstream, Type › Panels rows alway
   for (const command of ['kit:window.toolbar', 'kit:window.options', 'kit:window.status']) {
     assert.equal(windowShown(windowCommand(DEFAULT_WINDOWS, command).state, command), false, command)
   }
-  for (const command of ['kit:help.about', 'layer.duplicate', 'kit:view.zoomIn', 'kit:window.panel.gradients']) {
+  for (const command of ['kit:help.about', 'layer.duplicate', 'kit:view.zoomIn', 'kit:window.panel.actions']) {
     assert.equal(windowShown(DEFAULT_WINDOWS, command), undefined, command)
     assert.deepEqual(windowCommand(DEFAULT_WINDOWS, command), { state: DEFAULT_WINDOWS, reveal: null }, command)
   }

@@ -5,7 +5,8 @@ intent: >-
   Real presses and drags read from the screen's colours: the sign by the cursor for each held key with and
   without a selection; a marquee and a shape drawn from their middle; a triangle and a line that look while
   they are dragged as they do after the release; the Eyedropper's ring and the colour it leaves; the crosshair
-  on the Clone Stamp's source and a second aligned stroke; and the brush resized by a drag, without a stroke,
+  on the Clone Stamp's source and a second aligned stroke; a stroke right after the colours trade places, in
+  the new colour although the engine has not answered yet; and the brush resized by a drag, without a stroke,
   a history step or a menu.
 layer: gate
 source:
