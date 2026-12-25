@@ -282,6 +282,8 @@ fn new_adjustment(s: &mut Session, adj: Adjustment, p: &Value, cmd: &str) -> Res
 }
 
 pub(crate) fn destructive_adjust(s: &mut Session, label: &str, adj: Adjustment, p: &Value) -> Result<Value> {
+    // Every adjustment changes each pixel by itself, so a reduced image shows it as it is.
+    let trial = s.heeded_trial();
     if is_mask_target(p) {
         // The targeted layer mask: ⌘I inverts it.
         let id = layer_param(s, p)?;
@@ -309,8 +311,10 @@ pub(crate) fn destructive_adjust(s: &mut Session, label: &str, adj: Adjustment, 
         let sel = doc.selection.clone();
         let mode = doc.mode;
         let surf = paint_surface(doc, id, &Value::Null)?;
-        pixels::adjust_surface(surf, &adj, sel.as_ref(), mode);
-        Ok(())
+        crate::trial::once(trial, label, p, sel.as_ref(), surf, |surf| {
+            pixels::adjust_surface_in(surf, trial.and_then(|trial| trial.window), &adj, sel.as_ref(), mode);
+            Ok(())
+        })
     })?;
     Ok(Value::Null)
 }

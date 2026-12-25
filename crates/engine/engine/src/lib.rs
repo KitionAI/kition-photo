@@ -11,6 +11,7 @@ pub mod actions_cmds;
 pub mod adjust_cmds;
 pub mod adjust_params;
 pub mod agent_cmds;
+pub mod ahead;
 pub mod align_cmds;
 pub mod analysis_cmds;
 pub mod artboard_cmds;
@@ -101,6 +102,7 @@ pub mod symmetry_cmds;
 mod timeline_cmds;
 pub mod transform_cmds;
 mod trap_cmds;
+pub mod trial;
 pub mod type_caret_cmds;
 pub mod type_cmds;
 pub mod type_extra_cmds;
@@ -523,6 +525,10 @@ pub struct Session {
     depth: u32,
     /// Inside [`analysis_cmds::compound`]: edits leave the KDM state's undo groups alone.
     kdm_hold: u32,
+    /// The try-out the running command is part of ([`Session::try_out`]).
+    trial: Option<trial::Trial>,
+    /// Whether the command heeded it ([`Session::heeded_trial`]).
+    trial_reduced: bool,
 }
 
 /// Move item `i` of `v` to position `to`, clamped to the end. Returns where it went; `None` when

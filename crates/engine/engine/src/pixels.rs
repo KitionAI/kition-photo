@@ -11,16 +11,34 @@ use kition_photo_raster::{Surface, from_rgba, to_rgba};
 /// Works tile by tile in parallel, so a large layer needs one tile's buffers per thread rather
 /// than four full-layer copies, and the result is the same as one pass over the whole region.
 pub fn adjust_surface(s: &mut Surface, adj: &Adjustment, selection: Option<&Surface>, mode: kition_photo_color::ColorMode) {
+    adjust_surface_in(s, None, adj, selection, mode);
+}
+
+/// [`adjust_surface`] of the pixels inside `window` only (`None`: all of them).
+pub fn adjust_surface_in(s: &mut Surface, window: Option<Rect>, adj: &Adjustment, selection: Option<&Surface>, mode: kition_photo_color::ColorMode) {
     use rayon::prelude::*;
     let r = s.content_bounds();
+    let r = window.map_or(r, |window| r.intersect(&window));
     if r.is_empty() {
         return;
     }
     let fmt = s.format();
+    let table = byte_table(&fmt, adj, mode);
     let done: Vec<_> = s
         .take_tiles(r)
         .into_par_iter()
         .flat_map_iter(|(tc, tile)| {
+            let area = tc.rect().intersect(&r);
+            match coverage(selection, area) {
+                // Nothing of this tile is selected: it stays the very same tile.
+                Coverage::None => return vec![(tc, tile)],
+                Coverage::Full => {
+                    if let Some(table) = &table {
+                        return vec![(tc, mapped(tile, area.translate(-tc.rect().x0, -tc.rect().y0), table, fmt.alpha))];
+                    }
+                }
+                Coverage::Partial => {}
+            }
             // A one-tile surface, so `adjusted` reads and writes this tile only.
             let mut one = Surface::new(fmt);
             one.put_tiles([(tc, tile)]);
@@ -31,6 +49,89 @@ pub fn adjust_surface(s: &mut Surface, adj: &Adjustment, selection: Option<&Surf
         })
         .collect();
     s.put_tiles(done);
+}
+
+/// How much of an area the selection covers.
+#[derive(PartialEq, Eq)]
+enum Coverage {
+    None,
+    Partial,
+    Full,
+}
+
+fn coverage(selection: Option<&Surface>, area: Rect) -> Coverage {
+    let Some(sel) = selection else { return Coverage::Full };
+    if area.is_empty() {
+        return Coverage::None;
+    }
+    let mut row = vec![0.0f32; area.width() as usize];
+    let (mut none, mut full) = (true, true);
+    for y in area.y0..area.y1 {
+        sel.sample_row_strided(y, area.x0, 1, 0, &mut row);
+        for k in &row {
+            none &= *k == 0.0;
+            full &= *k == 1.0;
+        }
+        if !none && !full {
+            return Coverage::Partial;
+        }
+    }
+    if none { Coverage::None } else { Coverage::Full }
+}
+
+/// What `adj` makes of each value of each channel of an 8-bit RGB surface, when it maps them one by
+/// one ([`adjust::per_channel`]): taken from [`adjusted`] itself, so the bytes are the ones it writes.
+fn byte_table(fmt: &kition_photo_color::PixelFormat, adj: &Adjustment, mode: kition_photo_color::ColorMode) -> Option<[[u8; 256]; 3]> {
+    use kition_photo_color::{ColorMode, SampleType};
+    if fmt.mode != ColorMode::Rgb || fmt.sample != SampleType::U8 || !adjust::per_channel(adj) {
+        return None;
+    }
+    let n = fmt.channels();
+    let strip = Rect::from_xywh(0, 0, 256, 1);
+    let bytes: Vec<u8> = (0..=255u8).flat_map(|v| [v, v, v, 255].into_iter().take(n)).collect();
+    let values = adjusted(&Surface::from_interleaved(*fmt, strip, &bytes), strip, adj, None, mode);
+    let mut out = Surface::new(*fmt);
+    out.write_region(strip, &values);
+    let done = out.to_interleaved(strip);
+    let mut table = [[0u8; 256]; 3];
+    for (value, px) in done.chunks_exact(n).enumerate() {
+        for (channel, byte) in table.iter_mut().zip(px) {
+            channel[value] = *byte;
+        }
+    }
+    Some(table)
+}
+
+/// `tile`, 8-bit RGB with or without alpha, through `table` over `area` (the tile's own pixels,
+/// from its corner); fully transparent pixels stay as they are.
+fn mapped(
+    mut tile: std::sync::Arc<kition_photo_raster::Tile>,
+    area: Rect,
+    table: &[[u8; 256]; 3],
+    alpha: bool,
+) -> std::sync::Arc<kition_photo_raster::Tile> {
+    let bpp = if alpha { 4 } else { 3 };
+    let row_bytes = kition_photo_geom::TILE_SIZE as usize * bpp;
+    let bytes = std::sync::Arc::make_mut(&mut tile).bytes_mut();
+    for row in bytes.chunks_exact_mut(row_bytes).skip(area.y0 as usize).take(area.height() as usize) {
+        let row = &mut row[area.x0 as usize * bpp..area.x1 as usize * bpp];
+        if alpha {
+            for px in row.as_chunks_mut::<4>().0 {
+                if px[3] != 0 {
+                    for (byte, channel) in px.iter_mut().zip(table) {
+                        *byte = channel[usize::from(*byte)];
+                    }
+                }
+            }
+        } else {
+            for px in row.as_chunks_mut::<3>().0 {
+                for (byte, channel) in px.iter_mut().zip(table) {
+                    *byte = channel[usize::from(*byte)];
+                }
+            }
+        }
+    }
+    tile
 }
 
 #[cfg(test)]
@@ -66,21 +167,33 @@ pub fn adjust_mask(s: &mut Surface, adj: &Adjustment, selection: Option<&Surface
 fn adjusted(s: &Surface, r: Rect, adj: &Adjustment, selection: Option<&Surface>, mode: kition_photo_color::ColorMode) -> Vec<f32> {
     let fmt = s.format();
     let n = fmt.channels();
-    let raw = s.read_region(r);
-    let mut buf = Buffer { rect: r, px: raw.chunks_exact(n).map(|p| to_rgba(&fmt, p)).collect() };
-    let orig = buf.clone();
+    let w = r.width() as usize;
+    let mut buf = Buffer::transparent(r);
+    s.read_rgba_into(r, &mut buf.px);
+    let orig = buf.px.clone();
     // 32-bit documents get the float behaviour of an adjustment layer there (Levels doesn't clip);
     // integer depths keep the unrounded, clipped curves.
     let depth = (fmt.sample == kition_photo_color::SampleType::F32).then_some(fmt.sample);
     adjust::apply_depth(adj, &mut buf, adjust::Transfer::for_document(mode, fmt.sample), depth);
-    let w = r.width() as usize;
-    let mut out = Vec::with_capacity(raw.len());
-    for (i, (a, o)) in buf.px.iter().zip(&orig.px).enumerate() {
-        let k = selection.map_or(1.0, |sel| sel.sample_channel(r.x0 + (i % w) as i32, r.y0 + (i / w) as i32, 0));
-        let mixed: [f32; 4] = std::array::from_fn(|c| o[c] + (a[c] - o[c]) * k);
-        let mut enc = [0.0f32; 8];
-        let m = kition_photo_raster::from_rgba_into(&fmt, mixed, &mut enc);
-        out.extend_from_slice(&enc[..m]);
+    let Some(sel) = selection else {
+        let mut out = vec![0.0f32; buf.px.len() * n];
+        for ((a, o), out) in buf.px.iter().zip(&orig).zip(out.chunks_exact_mut(n)) {
+            // As the mix below with everything selected, to the last bit.
+            kition_photo_raster::from_rgba_into(&fmt, std::array::from_fn(|c| o[c] + (a[c] - o[c])), out);
+        }
+        return out;
+    };
+    // Unselected pixels keep their own samples: CMYK and Lab ones would come back from RGB changed.
+    let mut out = s.read_region(r);
+    let mut k = vec![0.0f32; w];
+    for (((y, row), orig), out) in (r.y0..r.y1).zip(buf.px.chunks_exact(w)).zip(orig.chunks_exact(w)).zip(out.chunks_exact_mut(w * n)) {
+        sel.sample_row_strided(y, r.x0, 1, 0, &mut k);
+        for (((a, o), k), out) in row.iter().zip(orig).zip(&k).zip(out.chunks_exact_mut(n)) {
+            if *k != 0.0 {
+                let mixed: [f32; 4] = std::array::from_fn(|c| o[c] + (a[c] - o[c]) * k);
+                kition_photo_raster::from_rgba_into(&fmt, mixed, out);
+            }
+        }
     }
     out
 }

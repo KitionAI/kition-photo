@@ -55,6 +55,7 @@ pub mod pyramid;
 pub mod quantize;
 pub mod raw_develop;
 pub mod redeye;
+mod reduced;
 mod relight;
 mod render;
 pub mod render2;
