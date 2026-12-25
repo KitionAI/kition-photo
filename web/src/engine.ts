@@ -10,10 +10,6 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_photo_kit',
     documentClass: 'PhotoDocument',
-    // Where the engine's own fonts are that the web build does not embed (build-engine.sh copies them
-    // from kition-fonts): Droid Sans Fallback, Smiley Sans, Noto Sans SC and, for Korean, NanumGothic.
-    // It asks for one once type needs it, before it measures that type.
-    packageFonts: new URL('./fonts/', document.baseURI).href,
     commentCommands: COMMENT_COMMANDS,
   }
 }

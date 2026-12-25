@@ -1,6 +1,6 @@
 /**
  * The Type tool's fonts beyond the engine's own: the families the editor
- * serves next to itself (`public/fonts/manifest.txt`, which `scripts/build-engine.sh` writes from
+ * serves next to itself (`public/resources/fonts/manifest.txt`, which `scripts/build-engine.sh` writes from
  * the kition-fonts checkout, in its manifest format), loaded when a person picks one or a document
  * uses it. Pure, so `fonts.test.mjs` tests it without a browser.
  */

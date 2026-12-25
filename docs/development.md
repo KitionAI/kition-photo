@@ -176,8 +176,8 @@ KITION_FONTS_DIR="$PWD/../kition-fonts" cargo test --workspace
   (`crates/support/text/src/served.rs`). `web/scripts/build-engine.sh` copies the engine's own
   Droid Sans Fallback, Smiley Sans, Noto Sans SC and, for Korean, NanumGothic (the engine asks for
   one once type needs it: `crates/support/text/src/package.rs`) and the Type tool's other families
-  (whole kition-fonts folders, licences beside the fonts, listed in `public/fonts/manifest.txt`) into
-  `web/public/fonts/`; the editor fetches a family when a person picks it or a document's type
+  (whole kition-fonts folders, licences beside the fonts, listed in `public/resources/fonts/manifest.txt`) into
+  `web/public/resources/fonts/`; the editor fetches a family when a person picks it or a document's type
   names it and gives it to the engine's `addFace` (`web/src/fonts/`). NOTICE names them.
 - Tests that need the fonts skip with a message when the directory is unset.
 

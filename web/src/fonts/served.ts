@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { parseManifest, type FontCatalog, type ServedFile } from './catalog'
 
 /**
- * The served fonts at run time: the catalog (`fonts/manifest.txt`,
+ * The served fonts at run time: the catalog (`resources/fonts/manifest.txt`,
  * fetched once per page), and loading a family: its files fetched once per page, given to each
  * engine document's `addFace` once, and registered with the page too, so the field that shows it
  * and the new-text field draw it in its own face.
@@ -27,7 +27,7 @@ const update = (next: Partial<Snapshot>) => {
 
 /** The catalog, fetched once (an editor served without fonts has an empty one). */
 export function loadCatalog(): Promise<FontCatalog> {
-  catalogLoad ??= fetch(new URL('./fonts/manifest.txt', document.baseURI))
+  catalogLoad ??= fetch(new URL('./resources/fonts/manifest.txt', document.baseURI))
     .then((answer) => (answer.ok ? answer.text() : ''))
     .catch(() => '')
     .then((text) => {
@@ -53,7 +53,7 @@ export function useServedFonts(): Snapshot {
 const read = (file: string) => {
   let bytes = files.get(file)
   if (!bytes) {
-    bytes = fetch(new URL(`./${file}`, document.baseURI))
+    bytes = fetch(new URL(`./resources/${file}`, document.baseURI))
       .then(async (answer) => (answer.ok ? new Uint8Array(await answer.arrayBuffer()) : null))
       .catch(() => null)
     files.set(file, bytes)

@@ -8,7 +8,7 @@ for (const file of ['kition_photo_kit.js', 'kition_photo_kit_bg.wasm']) {
 }
 export const sdk = await import(new URL('kition_photo_kit.js', engine).href)
 sdk.initSync({ module: readFileSync(new URL('kition_photo_kit_bg.wasm', engine)) })
-export const font = new URL('../../public/fonts/DroidSansFallbackFull.ttf', import.meta.url)
+export const font = new URL('../../public/resources/fonts/DroidSansFallbackFull.ttf', import.meta.url)
 export const cases = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 'utf8'))
 assert.equal(new Set(cases.map((scenario) => scenario.id)).size, cases.length, 'Duplicate scenario IDs')
 

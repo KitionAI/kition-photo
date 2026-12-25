@@ -12,6 +12,11 @@ use serde_json::json;
 const BUILD_ENGINE: &str = include_str!("../../../web/scripts/build-engine.sh");
 const NANUM: &str = "NanumGothic-Regular.ttf";
 
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    PhotoDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 /// The files of the package, in the order they stand in for a character.
 fn served() -> Vec<&'static str> {
     kition_photo_text::package::file_names().collect()
@@ -44,10 +49,10 @@ fn korean_type_falls_back_to_the_korean_face_the_editor_gives() {
     assert_eq!(served.last(), Some(&NANUM), "after the faces that drew everything else: {served:?}");
     let others = "永和山水、。「」→①あア";
     for file in &served[..served.len() - 1] {
-        assert!(PhotoDocument::add_package_font(file, bytes(file)) > 0, "{file}");
+        assert!(give_font(file, bytes(file)), "{file}");
     }
     let before = drawn(others);
-    assert!(PhotoDocument::add_package_font(NANUM, bytes(NANUM)) > 0);
+    assert!(give_font(NANUM, bytes(NANUM)));
     let missing = kition_photo_text::shared().lock().unwrap().fonts.missing_chars("Inter", "한국어 텍스트 가힣");
     assert!(missing.is_empty(), "no face for {missing:?}");
     // Boxes would be alike; three syllables are three shapes.

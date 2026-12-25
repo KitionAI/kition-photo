@@ -15,7 +15,7 @@ Third-party material
   License 1.1 (text below).
 - JetBrains Mono (assets/fonts/JetBrainsMono-Regular.ttf): Copyright 2020 The JetBrains Mono Project
   Authors, SIL Open Font License 1.1 (text below).
-- Fonts the web editor serves from web/public/fonts/ (not in this repository: web/scripts/build-engine.sh
+- Fonts the web editor serves from web/public/resources/fonts/ (not in this repository: web/scripts/build-engine.sh
   copies them unmodified from KitionAI/kition-fonts, each with its licence file beside it):
   - Droid Sans Fallback: Copyright Google Corporation 2006 and The Android Open Source Project
     2005-2008, Apache License 2.0 (its NOTICE beside it, DroidSansFallback-NOTICE.txt).

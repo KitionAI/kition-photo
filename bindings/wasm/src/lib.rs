@@ -693,18 +693,20 @@ impl KitDocument for PhotoDocument {
         self.run(command, params, None)
     }
 
-    fn package_fonts(&self) -> Vec<String> {
-        kition_photo_text::package::wanted()
+    fn package_resources(&self) -> Vec<String> {
+        kition_kit::resources::paths(kition_kit::resources::FONTS, kition_photo_text::package::wanted())
     }
 
-    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
-        let key = face_key(&bytes);
-        let families = kition_photo_text::package::add(file, bytes);
-        let added = families.len();
-        if added > 0 {
-            given_faces().insert(key, families);
-        }
-        added
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| {
+            let key = face_key(&bytes);
+            let families = kition_photo_text::package::add(file, bytes);
+            let added = families.len();
+            if added > 0 {
+                given_faces().insert(key, families);
+            }
+            added > 0
+        })
     }
 
     /// Only fonts of the package, in a page: a type command keeps what it measured in the image, so it
@@ -713,7 +715,7 @@ impl KitDocument for PhotoDocument {
         self.want_command_fonts(command, params).into_iter().map(kition_kit::fonts::FontUse::family).collect()
     }
 
-    fn fonts_came(&mut self) {
+    fn resources_came(&mut self) {
         self.draw_waiting_type();
     }
 

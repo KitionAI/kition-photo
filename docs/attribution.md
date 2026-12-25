@@ -43,13 +43,13 @@ licensed and keep their license file next to them.
 
 Native builds made with `KITION_FONTS_DIR` (official headless releases) embed every font in
 [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)' `fonts/manifest.txt` at a pinned
-commit; the web package embeds none and ships Droid Sans Fallback as a separate file in `fonts/`
+commit; the web package embeds none and ships Droid Sans Fallback as a separate file in `resources/fonts/`
 with its NOTICE. No font file from kition-fonts is committed here. Per-file authors, sources and
 licences: [kition-fonts `ATTRIBUTION.md`](https://github.com/KitionAI/kition-fonts/blob/main/ATTRIBUTION.md).
 
 | Font (from kition-fonts) | Where it ships | License |
 |---|---|---|
-| Droid Sans Fallback | web package `fonts/`; native builds (embedded) | Apache-2.0 |
+| Droid Sans Fallback | web package `resources/fonts/`; native builds (embedded) | Apache-2.0 |
 | Inter, Lora, JetBrains Mono, Bricolage Grotesque, Carlito, Caladea, Tinos, Cousine, Arimo, Noto Color Emoji, Ma Shan Zheng | native builds (embedded) | SIL OFL 1.1 |
 
 The other built-in ICC profiles and the generated LUT looks are produced by code at runtime
@@ -61,7 +61,7 @@ The other built-in ICC profiles and the generated LUT looks are produced by code
 | Path | Title | Author | Source | License |
 |---|---|---|---|---|
 | `cases/photo.poster.look/editable-grades/expected/`, `cases/photo.poster.layout/editable-poster/expected/` | Photographic grade and typography reference images | The Kition authors | Synthetic scenes from the Photo engine tests, exported after PSD reopen | Apache-2.0 |
-| `fonts/SmileySans-Oblique.otf`, `fonts/NotoSansSC-Regular.otf` (copied at build time) | Smiley Sans Oblique and Noto Sans SC Regular | atelierAnchor and the Noto CJK contributors | kition-fonts catalogues and included OFL notices | SIL OFL 1.1 |
+| `resources/fonts/SmileySans-Oblique.otf`, `resources/fonts/NotoSansSC-Regular.otf` (copied at build time) | Smiley Sans Oblique and Noto Sans SC Regular | atelierAnchor and the Noto CJK contributors | kition-fonts catalogues and included OFL notices | SIL OFL 1.1 |
 | `assets/readme/hero.png`, `assets/readme/see-1.png` … `see-4.png` | The README's editor pictures | The Kition authors | Screenshot of Kition Photo's editor, taken by `web/scripts/readme-shots.mjs` on the showcase sample `autumn-sale-poster` | Apache-2.0, [`LICENSE`](../LICENSE) |
 | `assets/readme/made-1.png` … `made-4.png` | Finished samples | The Kition authors | Rendered by Kition Photo from the showcase samples `neon-noodle-bar-sign`, `cinematic-color-grade`, `isometric-city-block` and `magazine-feature-spread` (their `thumb.png` in kition-showcase) | Apache-2.0, [`LICENSE`](../LICENSE) |
 

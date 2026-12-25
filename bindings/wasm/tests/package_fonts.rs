@@ -16,6 +16,26 @@ const SMILEY: &str = "SmileySans-Oblique.otf";
 const NOTO: &str = "NotoSansSC-Regular.otf";
 const NANUM: &str = "NanumGothic-Regular.ttf";
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for PhotoDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    PhotoDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 /// A file of the package, from the kition-fonts checkout; `None` without one.
 fn bytes(file: &str) -> Option<Vec<u8>> {
     let folder = match file {
@@ -30,7 +50,7 @@ fn bytes(file: &str) -> Option<Vec<u8>> {
 }
 
 fn give(file: &str) {
-    assert!(PhotoDocument::add_package_font(file, bytes(file).unwrap()) > 0, "{file}");
+    assert!(give_font(file, bytes(file).unwrap()), "{file}");
 }
 
 fn image() -> PhotoDocument {
@@ -72,7 +92,7 @@ fn a_type_command_names_its_fonts_and_late_type_is_drawn_again() {
     assert!(needs(&doc, "text.add", &text("Report", 60)).is_empty());
     doc.execute("text.add", text("Report", 200)).unwrap();
     doc.execute("edit.undo", json!({})).unwrap();
-    assert!(doc.package_fonts().is_empty(), "Latin type needs no file");
+    assert!(doc.fonts_wanted().is_empty(), "Latin type needs no file");
 
     // What a command measures with, before it runs.
     assert_eq!(needs(&doc, "text.add", &text("Report 永和山水", 60)), ["Noto Sans SC"]);
@@ -85,17 +105,17 @@ fn a_type_command_names_its_fonts_and_late_type_is_drawn_again() {
     let mut doc = image();
     doc.execute("text.add", text("Report 永和山水", 60)).unwrap();
     assert!(pixels(&doc) != pixels(&eager));
-    assert_eq!(doc.package_fonts(), [NOTO]);
+    assert_eq!(doc.fonts_wanted(), [NOTO]);
     let steps = doc.inspect().unwrap()["history"].as_array().unwrap().len();
     let revision = doc.revision();
     give(NOTO);
-    doc.fonts_came();
+    doc.resources_came();
     assert!(doc.revision() > revision, "the canvas draws it anew");
     assert!(pixels(&doc) == pixels(&eager), "as if the font had been there");
     assert_eq!(doc.inspect().unwrap()["history"].as_array().unwrap().len(), steps);
-    assert!(doc.package_fonts().is_empty());
+    assert!(doc.fonts_wanted().is_empty());
     let revision = doc.revision();
-    doc.fonts_came();
+    doc.resources_came();
     assert_eq!(doc.revision(), revision, "nothing waits any more");
     // A command on a layer that is there names what the layer is set in.
     doc.execute("text.add", text("한국어", 200)).unwrap();
@@ -105,7 +125,7 @@ fn a_type_command_names_its_fonts_and_late_type_is_drawn_again() {
     let saved = eager.save(Some("fonts.psd")).unwrap();
     package::as_in_a_page();
     let opened = PhotoDocument::open("fonts.psd", &saved).unwrap();
-    assert!(opened.package_fonts().is_empty());
+    assert!(opened.fonts_wanted().is_empty());
     assert!(pixels(&opened) == pixels(&eager));
     // Its Chinese is measured again by a command on it.
     assert_eq!(needs(&opened, "text.setStyle", &json!({ "fontSize": 50 })), ["Noto Sans SC"]);
@@ -115,10 +135,10 @@ fn a_type_command_names_its_fonts_and_late_type_is_drawn_again() {
     package::as_in_a_page();
     let mut waited = image();
     needs(&waited, "text.posterLayout", &poster);
-    for file in waited.package_fonts() {
+    for file in waited.fonts_wanted() {
         give(&file);
     }
     waited.execute("text.posterLayout", poster).unwrap();
     assert!(pixels(&waited) == pixels(&eager_poster));
-    assert!(waited.package_fonts().is_empty());
+    assert!(waited.fonts_wanted().is_empty());
 }
