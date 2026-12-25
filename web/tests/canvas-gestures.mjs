@@ -124,18 +124,20 @@ try {
 
   // ---------------------------------------------------------------- the colours trade places at once
   await tool('Brush')
-  // The engine gets the swap only after the stroke: the editor must not wait for its answer.
+  // The engine gets the swap, and what is asked after it, only after the stroke: the editor must not wait for its answer.
   await workspace.evaluate(() => {
     const post = Worker.prototype.postMessage
     const held = []
+    let swaps = 0
     window.letSwapGo = () => {
       Worker.prototype.postMessage = post
-      const sent = held.length
       for (const send of held.splice(0)) send()
-      return sent
+      return swaps
     }
     Worker.prototype.postMessage = function (message, ...rest) {
-      if (message?.request?.command === 'tool.swapColors') held.push(() => post.call(this, message, ...rest))
+      const swap = message?.request?.command === 'tool.swapColors'
+      if (swap) swaps += 1
+      if (swap || held.length) held.push(() => post.call(this, message, ...rest))
       else post.call(this, message, ...rest)
     }
   })
