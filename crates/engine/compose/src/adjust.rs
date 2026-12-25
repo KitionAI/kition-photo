@@ -61,6 +61,42 @@ impl Transfer {
     }
 }
 
+/// Whether an adjustment maps each RGB channel on its own, whatever the pixel's other channels, its
+/// alpha and its place: what it makes of an 8-bit surface is then a table of 256 values a channel.
+pub fn per_channel(adj: &Adjustment) -> bool {
+    match adj {
+        Adjustment::Invert | Adjustment::Posterize { .. } | Adjustment::BrightnessContrast { .. } | Adjustment::Exposure { .. } => true,
+        Adjustment::Levels { space, .. } | Adjustment::Curves { space, .. } => *space == ToneSpace::Rgb,
+        _ => false,
+    }
+}
+
+thread_local! {
+    /// The last tables [`shared_tone_luts`] made, the latest last.
+    static TONE_LUTS: std::cell::RefCell<Vec<ToneLuts>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The tables of one adjustment at one depth.
+type ToneLuts = (Adjustment, Option<SampleType>, std::rc::Rc<[Vec<f32>; 4]>);
+
+/// How many adjustments' tables a thread keeps: a stack's few Levels and Curves layers.
+const TONE_LUTS_KEPT: usize = 8;
+
+/// [`tone_luts_depth`], made once for the tiles that follow one another with the same adjustment.
+fn shared_tone_luts(adj: &Adjustment, depth: Option<SampleType>) -> std::rc::Rc<[Vec<f32>; 4]> {
+    TONE_LUTS.with_borrow_mut(|kept| {
+        if let Some((_, _, luts)) = kept.iter().find(|(a, d, _)| *d == depth && a == adj) {
+            return luts.clone();
+        }
+        let luts = std::rc::Rc::new(tone_luts_depth(adj, depth));
+        if kept.len() >= TONE_LUTS_KEPT {
+            kept.remove(0);
+        }
+        kept.push((adj.clone(), depth, luts.clone()));
+        luts
+    })
+}
+
 /// Applies an adjustment assuming an sRGB document.
 pub fn apply(adj: &Adjustment, buf: &mut Buffer) {
     apply_with(adj, buf, Transfer::Srgb);
@@ -121,7 +157,7 @@ pub fn apply_depth(adj: &Adjustment, buf: &mut Buffer, transfer: Transfer, depth
             })
         }
         Adjustment::Levels { space, .. } | Adjustment::Curves { space, .. } => {
-            let luts = tone_luts_depth(adj, depth);
+            let luts = shared_tone_luts(adj, depth);
             match space {
                 ToneSpace::Rgb => map_rgb(buf, |c| std::array::from_fn(|i| lut(&luts[i], c[i]))),
                 ToneSpace::Cmyk | ToneSpace::Lab => map_rgb(buf, |c| tone_in_space(*space, &luts, c)),

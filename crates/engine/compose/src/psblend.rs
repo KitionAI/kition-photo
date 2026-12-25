@@ -139,18 +139,7 @@ pub fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4], opacity:
         return [r[0], r[1], r[2], ao];
     }
     if mode == BlendMode::Normal {
-        // Fast path: B(Cb, Cs) = Cs.
-        if ao <= 0.0 {
-            return [0.0; 4];
-        }
-        let kb = ab * (1.0 - as_);
-        let inv = 1.0 / ao;
-        return [
-            (kb * backdrop[0] + as_ * source[0]) * inv,
-            (kb * backdrop[1] + as_ * source[1]) * inv,
-            (kb * backdrop[2] + as_ * source[2]) * inv,
-            ao,
-        ];
+        return composite_normal(backdrop, source, as_);
     }
     let cb = [backdrop[0], backdrop[1], backdrop[2]];
     let cs = [source[0], source[1], source[2]];
@@ -164,6 +153,20 @@ pub fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4], opacity:
     }
     out[3] = ao;
     out
+}
+
+/// [`composite`] in Normal mode, `B(Cb, Cs) = Cs`: `source`'s colour over `backdrop` at coverage
+/// `over` (its alpha and the opacity).
+#[inline]
+pub fn composite_normal(backdrop: [f32; 4], source: [f32; 4], over: f32) -> [f32; 4] {
+    let ab = backdrop[3];
+    let ao = over + ab * (1.0 - over);
+    if ao <= 0.0 {
+        return [0.0; 4];
+    }
+    let kb = ab * (1.0 - over);
+    let inv = 1.0 / ao;
+    [(kb * backdrop[0] + over * source[0]) * inv, (kb * backdrop[1] + over * source[1]) * inv, (kb * backdrop[2] + over * source[2]) * inv, ao]
 }
 
 /// "Blend Text Colors Using Gamma" (Color Settings › Advanced, on at 1.45 by

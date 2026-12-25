@@ -385,7 +385,7 @@ pub(crate) fn note_damage(s: &mut Session, before: &Document, ids: &[LayerId]) {
 /// Whether two surfaces hold identical pixels: same format and default pixel, and the same
 /// copy-on-write tile pointers at the same coordinates. Both documents stay alive during the
 /// comparison, so tile addresses cannot be reused under it.
-fn surfaces_equal(a: &kition_photo_raster::Surface, b: &kition_photo_raster::Surface) -> bool {
+pub(crate) fn surfaces_equal(a: &kition_photo_raster::Surface, b: &kition_photo_raster::Surface) -> bool {
     a.format() == b.format()
         && a.default_pixel() == b.default_pixel()
         && a.tile_count() == b.tile_count()
@@ -536,6 +536,34 @@ fn layer_pixels_equal(a: &Layer, b: &Layer) -> bool {
         }
 }
 
+/// Where two states of a pixel layer differ when all that differs is its painted pixels, its mask's
+/// too, and nothing spreads them (no layer style, no feathered mask): the tiles that are not the
+/// same ones. `None` otherwise. A stroke on a photograph is a few tiles of a layer that covers it.
+fn repainted(x: &Layer, y: &Layer) -> Option<Rect> {
+    let tiles = |a: &kition_photo_raster::Surface, b: &kition_photo_raster::Surface| {
+        let apart = |a: &kition_photo_raster::Surface, b: &kition_photo_raster::Surface| {
+            a.tiles()
+                .filter(|(at, tile)| b.tile(**at).is_none_or(|other| !std::sync::Arc::ptr_eq(tile, other)))
+                .fold(Rect::EMPTY, |all, (at, _)| all.union(&at.rect()))
+        };
+        (a.format() == b.format() && a.default_pixel() == b.default_pixel()).then(|| apart(a, b).union(&apart(b, a)))
+    };
+    let (LayerContent::Raster(a), LayerContent::Raster(b)) = (&x.content, &y.content) else { return None };
+    if kition_photo_compose::effects::has_effects(x) {
+        return None;
+    }
+    let mut out = tiles(a, b)?;
+    let mut same = x.clone();
+    same.content = y.content.clone();
+    if let (Some(mask), Some(other)) = (&mut same.mask, &y.mask)
+        && mask.feather == 0.0
+    {
+        out = out.union(&tiles(&mask.surface, &other.surface)?);
+        mask.surface = other.surface.clone();
+    }
+    layer_pixels_equal(&same, y).then_some(out)
+}
+
 /// Document-level fields the compositor reads: all must match for a bounded damage claim. The
 /// destructure is exhaustive, so a new `Document` field fails to compile until it is classified
 /// here — compared when it composites, or explicitly ignored (the pixel-irrelevant allowlist:
@@ -623,10 +651,25 @@ pub fn same_pixels(a: &Document, b: &Document) -> bool {
 /// (clipping, excluded channels — what `layer.setProps` already reports as unbounded), and
 /// video layers.
 pub fn step_damage(a: &Document, b: &Document) -> Option<Rect> {
+    step_damage_within(a, b, a.bounds())
+}
+
+/// [`step_damage`] of `within`, an area that may reach past the canvas.
+pub fn step_damage_within(a: &Document, b: &Document, within: Rect) -> Option<Rect> {
     if !doc_pixels_equal(a, b) {
         return None;
     }
-    fn walk(xs: &[Layer], ys: &[Layer], a: &Document, b: &Document, out: &mut Rect) -> bool {
+    let both = |x: &Layer, y: &Layer| {
+        // Both sides' extents: a move changes pixels where it left and where it landed.
+        let bounds = |layer| kition_photo_compose::change_bounds(layer, within);
+        let extents = bounds(x).and_then(|x| Some(x.union(&bounds(y)?)));
+        match (repainted(x, y), extents) {
+            (Some(tiles), Some(extents)) => Some(tiles.intersect(&extents)),
+            (Some(tiles), None) => Some(tiles.intersect(&within)),
+            (None, extents) => extents,
+        }
+    };
+    fn walk(xs: &[Layer], ys: &[Layer], both: &dyn Fn(&Layer, &Layer) -> Option<Rect>, out: &mut Rect) -> bool {
         // Pair the layers by id, stepping over layers only one side has when they draw nothing
         // (a new empty layer or group): adding or deleting one changes no pixels.
         let (mut i, mut j) = (0, 0);
@@ -654,27 +697,29 @@ pub fn step_damage(a: &Document, b: &Document) -> Option<Rect> {
             if x.clipped != y.clipped || x.excluded_channels != y.excluded_channels {
                 return false;
             }
-            if !layer_pixels_equal(x, y) {
-                // Both sides' extents: a move changes pixels where it left and where it landed.
-                let (Some(bx), Some(by)) = (kition_photo_compose::change_bounds(x, a.bounds()), kition_photo_compose::change_bounds(y, b.bounds()))
-                else {
-                    return false;
-                };
-                *out = if out.is_empty() { bx.union(&by) } else { out.union(&bx).union(&by) };
-            }
+            let mut changed = !layer_pixels_equal(x, y);
             match (x.children(), y.children()) {
                 (Some(xc), Some(yc)) => {
-                    if !walk(xc, yc, a, b, out) {
+                    let mut inside = Rect::EMPTY;
+                    if !walk(xc, yc, both, &mut inside) {
                         return false;
                     }
+                    // A group's layer styles are drawn from what is in it: its shadow lies beside
+                    // the change, its gradient spans the whole group.
+                    changed |= !inside.is_empty() && [x, y].into_iter().any(kition_photo_compose::effects::has_effects);
+                    *out = out.union(&inside);
                 }
                 (None, None) => {}
                 _ => return false,
             }
+            if changed {
+                let Some(area) = both(x, y) else { return false };
+                *out = out.union(&area);
+            }
         }
     }
     let mut out = Rect::EMPTY;
-    if walk(&a.layers, &b.layers, a, b, &mut out) { Some(out) } else { None }
+    if walk(&a.layers, &b.layers, &both, &mut out) { Some(out) } else { None }
 }
 
 /// Whether `layers[k]` draws nothing wherever it sits, so adding or removing it leaves the
@@ -1494,6 +1539,54 @@ mod tests {
         plain.insert_above(None, Layer::raster("plain", plain.pixel_format()));
         assert_eq!(step_damage(&before, &plain), Some(Rect::EMPTY));
         assert_eq!(step_damage(&plain, &before), Some(Rect::EMPTY));
+    }
+
+    /// The area reported for a step holds every pixel it changed.
+    fn holds_the_change(before: &Document, after: &Document) -> Rect {
+        let area = step_damage(before, after).expect("a bounded area");
+        let shown = |doc: &Document| kition_photo_compose::render(doc, doc.bounds());
+        let (a, b) = (shown(before), shown(after));
+        assert_ne!(a, b, "the step shows");
+        let width = a.rect.width() as usize;
+        for (i, (a, b)) in a.px.iter().zip(&b.px).enumerate() {
+            assert!(a == b || area.contains((i % width) as i32, (i / width) as i32), "pixel {i} changed outside {area:?}");
+        }
+        area
+    }
+
+    #[test]
+    fn a_stroke_on_a_picture_changes_the_tiles_it_touches() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 1200, "height": 900})).unwrap();
+        let before = doc(&s).clone();
+        s.execute("paint.stroke", json!({"points": [[300, 300], [340, 330]], "size": 20, "color": {"rgb": "#aa3300"}})).unwrap();
+        // The Background holds no transparency, so its extent alone says nothing.
+        assert_eq!(holds_the_change(&before, doc(&s)), Rect::new(256, 256, 512, 512));
+        // On a layer mask too, unless the mask is feathered.
+        rect_layer(&mut s, Rect::new(0, 0, 1200, 900));
+        s.execute("layer.layerMask.revealAll", json!({})).unwrap();
+        let before = doc(&s).clone();
+        s.execute("paint.stroke", json!({"target": "mask", "points": [[700, 600], [710, 640]], "size": 30, "color": {"rgb": "#000000"}})).unwrap();
+        assert_eq!(holds_the_change(&before, doc(&s)), Rect::new(512, 512, 768, 768));
+        let feathered = |doc: &Document| {
+            let mut doc = doc.clone();
+            doc.layers.last_mut().unwrap().mask.as_mut().unwrap().feather = 40.0;
+            doc
+        };
+        assert_eq!(holds_the_change(&feathered(&before), &feathered(doc(&s))), Rect::new(0, 0, 1200, 900));
+    }
+
+    #[test]
+    fn a_change_inside_a_styled_group_reaches_as_far_as_its_shadow() {
+        let mut s = session(8);
+        let a = rect_layer(&mut s, Rect::new(10, 10, 20, 20));
+        s.execute("layer.groupLayers", json!({})).unwrap();
+        s.execute("layer.layerStyle.dropShadow", json!({"distance": 12, "size": 4})).unwrap();
+        s.execute("layer.select", json!({"layer": a.0})).unwrap();
+        let before = doc(&s).clone();
+        s.execute("paint.stroke", json!({"points": [[16, 40]], "size": 8, "color": {"rgb": "#aa3300"}})).unwrap();
+        holds_the_change(&before, doc(&s));
+        holds_the_change(doc(&s), &before);
     }
 
     #[test]
