@@ -27,6 +27,7 @@
 pub mod focus;
 pub mod gmm;
 pub mod grabcut;
+mod gridflow;
 pub mod maxflow;
 pub mod quick;
 pub mod sky;
@@ -262,6 +263,9 @@ pub fn grid_cut(img: &RgbImage, cost_fg: &[f32], cost_bg: &[f32], fixed: &[u8], 
                     continue;
                 }
                 let j = (ny * w + nx) as usize;
+                if idx[i] == u32::MAX && idx[j] == u32::MAX {
+                    continue;
+                }
                 let wt = gamma * libm::expf(-beta * d2(a, img.px[j])) / len;
                 match (idx[i] != u32::MAX, idx[j] != u32::MAX) {
                     (true, true) => g.add_edge(idx[i] as usize, idx[j] as usize, wt, wt),
@@ -283,7 +287,62 @@ pub fn grid_cut(img: &RgbImage, cost_fg: &[f32], cost_bg: &[f32], fixed: &[u8], 
 }
 
 /// [`grid_cut`] with any edge weight: separating neighbours costs `weight(‖z_p−z_q‖²) / dist(p,q)`.
+/// Solved by [`gridflow`], which is many times faster where almost every pixel has a cost of being
+/// foreground (Quick Selection's).
 pub fn grid_cut_with(img: &RgbImage, cost_fg: &[f32], cost_bg: &[f32], fixed: &[u8], weight: impl Fn(f32) -> f32) -> Vec<bool> {
+    let (w, h) = (img.w, img.h);
+    let mut out: Vec<bool> = fixed.iter().map(|f| *f == HARD_FG).collect();
+    let mut grid = gridflow::Grid::new(w, h);
+    let mut any = false;
+    // The links of each pixel to the next ones, and what its fixed neighbours pull it to.
+    let mut costs: Vec<f32> = cost_fg.iter().zip(cost_bg).map(|(fg, bg)| fg - bg).collect();
+    let pull = |fixed: u8, wt: f32| if fixed == HARD_FG { -wt } else { wt };
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            for (d, (dx, dy, len)) in NB.into_iter().enumerate() {
+                let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                if nx < 0 || nx as usize >= w || ny as usize >= h {
+                    continue;
+                }
+                let j = ny as usize * w + nx as usize;
+                let (here, there) = (fixed[i] == FREE, fixed[j] == FREE);
+                if !here && !there {
+                    continue;
+                }
+                let wt = weight(d2(img.px[i], img.px[j])) / len;
+                match (here, there) {
+                    (true, true) => grid.link(x, y, d, wt),
+                    // Neighbour fixed: disagreeing with it costs `wt`.
+                    (true, false) => costs[i] += pull(fixed[j], wt),
+                    _ => costs[j] += pull(fixed[i], wt),
+                }
+            }
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            if fixed[y * w + x] == FREE {
+                any = true;
+                grid.free(x, y, costs[y * w + x]);
+            }
+        }
+    }
+    if !any {
+        return out;
+    }
+    grid.solve();
+    for (i, out) in out.iter_mut().enumerate() {
+        if fixed[i] == FREE {
+            *out = grid.foreground(i % w, i / w);
+        }
+    }
+    out
+}
+
+/// [`grid_cut_with`] by [`maxflow`], to check it against.
+#[cfg(test)]
+fn grid_cut_by_paths(img: &RgbImage, cost_fg: &[f32], cost_bg: &[f32], fixed: &[u8], weight: impl Fn(f32) -> f32) -> Vec<bool> {
     let (w, h) = (img.w as i32, img.h as i32);
     let n = img.w * img.h;
     let mut idx = vec![u32::MAX; n];
@@ -314,6 +373,9 @@ pub fn grid_cut_with(img: &RgbImage, cost_fg: &[f32], cost_bg: &[f32], fixed: &[
                     continue;
                 }
                 let j = (ny * w + nx) as usize;
+                if idx[i] == u32::MAX && idx[j] == u32::MAX {
+                    continue;
+                }
                 let wt = weight(d2(a, img.px[j])) / len;
                 match (idx[i] != u32::MAX, idx[j] != u32::MAX) {
                     (true, true) => g.add_edge(idx[i] as usize, idx[j] as usize, wt, wt),

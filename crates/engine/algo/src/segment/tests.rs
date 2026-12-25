@@ -590,3 +590,95 @@ fn dump_quick_scenes() {
     save("thin_line", &line);
     save("disc_scene", &disc_scene(600, 500, 300.0, 250.0, 180.0, 4).0);
 }
+
+#[test]
+fn scaling_a_half_size_selection_up_gives_quarter_steps() {
+    // The general formula, bilinear with pixel centres aligned and edges clamped.
+    let reference = |low: &[bool], lw: usize, lh: usize, w: usize, h: usize| -> Vec<u8> {
+        let at = |x: i64, y: i64| f32::from(u8::from(low[y.clamp(0, lh as i64 - 1) as usize * lw + x.clamp(0, lw as i64 - 1) as usize]));
+        let mut out = Vec::new();
+        for y in 0..h {
+            let fy = (y as f32 + 0.5) / 2.0 - 0.5;
+            let (iy, ty) = (fy.floor() as i64, fy - fy.floor());
+            for x in 0..w {
+                let fx = (x as f32 + 0.5) / 2.0 - 0.5;
+                let (ix, tx) = (fx.floor() as i64, fx - fx.floor());
+                let v = (at(ix, iy) * (1.0 - tx) + at(ix + 1, iy) * tx) * (1.0 - ty) + (at(ix, iy + 1) * (1.0 - tx) + at(ix + 1, iy + 1) * tx) * ty;
+                out.push((v * 255.0).round() as u8);
+            }
+        }
+        out
+    };
+    let mut rng = Rng::new(7);
+    for (w, h) in [(1usize, 1usize), (2, 1), (7, 9), (40, 23), (33, 64)] {
+        let (lw, lh) = (w.div_ceil(2), h.div_ceil(2));
+        let low: Vec<bool> = (0..lw * lh).map(|_| rng.f32() < 0.5).collect();
+        assert_eq!(quick::upsample(&low, lw, lh, 2, w, h), reference(&low, lw, lh, w, h), "{w} x {h}");
+    }
+}
+
+/// What the labelling `fg` costs: [`grid_cut_with`]'s energy.
+fn energy(img: &RgbImage, cost_fg: &[f32], cost_bg: &[f32], fg: &[bool], weight: impl Fn(f32) -> f32) -> f64 {
+    let mut sum = 0.0;
+    for y in 0..img.h as i32 {
+        for x in 0..img.w as i32 {
+            let i = y as usize * img.w + x as usize;
+            sum += f64::from(if fg[i] { cost_fg[i] } else { cost_bg[i] });
+            for (dx, dy, len) in NB {
+                let (nx, ny) = (x + dx, y + dy);
+                if nx >= 0 && nx < img.w as i32 && ny < img.h as i32 {
+                    let j = ny as usize * img.w + nx as usize;
+                    if fg[i] != fg[j] {
+                        sum += f64::from(weight(d2(img.px[i], img.px[j])) / len);
+                    }
+                }
+            }
+        }
+    }
+    sum
+}
+
+#[test]
+fn both_ways_to_cut_a_grid_agree() {
+    let mut rng = Rng::new(11);
+    let weight = |d2: f32| 0.019 + 1.0 / (1.0 + (d2.sqrt() / 0.05).powi(2));
+    for round in 0..60 {
+        let (w, h) = (3 + round % 40, 3 + (round * 7) % 33);
+        // Patches of colour with grain, so there are real edges to stop at.
+        let patch = 4 + round % 9;
+        let shades: Vec<f32> = (0..256).map(|_| rng.f32()).collect();
+        let grain = 0.03 * (round % 4) as f32;
+        let img = RgbImage::from_fn(w, h, |x, y| {
+            let shade = shades[(x / patch + 7 * (y / patch)) % 256];
+            [shade + grain * rng.f32(), shade * 0.8 + grain * rng.f32(), 0.4]
+        });
+        let fixed: Vec<u8> = (0..w * h)
+            .map(|i| match rng.f32() {
+                v if v < 0.02 || i == w * h / 2 => HARD_FG,
+                v if round % 3 == 0 && v > 0.98 => HARD_BG,
+                _ => FREE,
+            })
+            .collect();
+        let cost_fg: Vec<f32> = (0..w * h).map(|_| 0.004 + 0.03 * rng.f32() * (round % 5) as f32).collect();
+        let cost_bg: Vec<f32> = (0..w * h).map(|_| if round % 2 == 0 { 0.0 } else { 0.02 * rng.f32() }).collect();
+        let cut = grid_cut_with(&img, &cost_fg, &cost_bg, &fixed, weight);
+        let paths = grid_cut_by_paths(&img, &cost_fg, &cost_bg, &fixed, weight);
+        let (a, b) = (energy(&img, &cost_fg, &cost_bg, &cut, weight), energy(&img, &cost_fg, &cost_bg, &paths, weight));
+        assert!((a - b).abs() < 1e-2, "{w} x {h}: {a} and {b}");
+        let apart = cut.iter().zip(&paths).filter(|(a, b)| a != b).count();
+        assert!(apart * 200 <= w * h, "{w} x {h}: {apart} pixels apart");
+    }
+}
+
+#[test]
+fn the_quick_power_is_the_power() {
+    for k in [0.5, 0.98885, 0.992_745, 1.98549, 3.0] {
+        for i in 0..4000 {
+            let x = (i as f32 * 0.02).powi(3) * 1e-4;
+            let (quick, exact) = (quick::power(x, k), x.powf(k));
+            // The model adds it to 1: far below that, its own digits don't count.
+            assert!((quick - exact).abs() <= (1.0 + exact) * 2e-6, "{x}^{k}: {quick} and {exact}");
+        }
+    }
+    assert_eq!(quick::power(0.0, 1.5), 0.0);
+}
