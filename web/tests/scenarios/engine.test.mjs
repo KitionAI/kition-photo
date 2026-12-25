@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { cases, runScenario, sdk, execute, snapshot, same, brought, CHINESE } from './engine.mjs'
+import { cases, runScenario, sdk, execute, snapshot, same, bringFallback } from './engine.mjs'
 
 for (const scenario of cases) {
   test(`${scenario.id} [${scenario.priority}] ${scenario.title}`, { timeout: 60_000 }, () => runScenario(scenario))
@@ -47,10 +47,7 @@ for (const orientation of ['horizontal', 'vertical']) {
       missing = snapshot(withoutFont)
     } finally { withoutFont.free() }
 
-    // The file of the face asked for first cannot be read: the next one with the characters draws them.
-    const [first, next] = CHINESE
-    cold.PhotoDocument.addPackageResource(first, new Uint8Array())
-    assert.ok(cold.PhotoDocument.addPackageResource(next, brought(next)), 'The first CJK font registration must succeed')
+    bringFallback(cold)
     const doc = cold.PhotoDocument.create('Chinese.psd', 128, 160)
     try {
       execute(doc, 'text.add', params)

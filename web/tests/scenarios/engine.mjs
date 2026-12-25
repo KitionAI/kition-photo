@@ -23,11 +23,17 @@ export function brought(path) {
   return readFileSync(file)
 }
 
+/** Brings `kit` Droid Sans Fallback alone: the file of the face Chinese is set in first cannot be read. */
+export function bringFallback(kit) {
+  const [first, next] = CHINESE
+  kit.PhotoDocument.addPackageResource(first, new Uint8Array())
+  assert.ok(kit.PhotoDocument.addPackageResource(next, brought(next)), 'The first CJK font registration must succeed')
+}
+
 let loaded = false
-/** Brings the engine the fonts for Chinese, once: an engine keeps each file. */
+/** Brings the engine of the scenarios its font for Chinese, once: an engine keeps each file. */
 export function loadFont() {
-  if (loaded) return
-  for (const path of CHINESE) assert.ok(sdk.PhotoDocument.addPackageResource(path, brought(path)), `${path} must load successfully`)
+  if (!loaded) bringFallback(sdk)
   loaded = true
 }
 
