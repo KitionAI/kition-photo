@@ -187,7 +187,7 @@ fn available(field: Rect, subjects: &[Rect], gap: i32) -> Vec<Rect> {
     for subject in subjects.iter().filter(|r| !r.is_empty()) {
         let obstacle = subject.inflate(gap);
         let mut choices = Vec::new();
-        for area in areas {
+        for area in std::mem::take(&mut areas) {
             let cut = area.intersect(&obstacle);
             if cut.is_empty() {
                 choices.push(area);
@@ -201,7 +201,6 @@ fn available(field: Rect, subjects: &[Rect], gap: i32) -> Vec<Rect> {
             }
         }
         choices.sort_by_key(|r| std::cmp::Reverse(r.size().area()));
-        areas = Vec::new();
         for choice in choices {
             if !choice.is_empty() && !areas.iter().any(|r: &Rect| r.contains_rect(&choice)) {
                 areas.push(choice);

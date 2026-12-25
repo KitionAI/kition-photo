@@ -408,7 +408,7 @@ mod tests {
             let rows: &[i32] = if interp == Interp::Nearest { &[165, 200, 260, 330, 358] } else { &[165, 200, 260, 330] };
             for &y in rows {
                 let row = out.read_region(Rect::new(140, y, 480, y + 1));
-                let covered: f32 = row.chunks_exact(4).map(|p| p[3]).sum();
+                let covered: f32 = row.as_chunks::<4>().0.iter().map(|p| p[3]).sum();
                 let wide = 6.0 + 294.0 * (y as f32 + 0.5 - 160.0) / 200.0;
                 assert!((covered - wide).abs() < 2.0, "{interp:?}: row {y} covers {covered}, the quad {wide}");
             }
