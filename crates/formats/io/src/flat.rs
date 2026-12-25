@@ -151,6 +151,16 @@ pub(crate) fn csample(s: SampleType) -> CSample {
     }
 }
 
+/// Appends the first `KEEP` bytes of every `PIXEL` bytes of `pixels`.
+fn extend_leading<const KEEP: usize, const PIXEL: usize>(data: &mut Vec<u8>, pixels: &[u8]) {
+    let start = data.len();
+    let (pixels, _) = pixels.as_chunks::<PIXEL>();
+    data.resize(start + pixels.len() * KEEP, 0);
+    for (kept, px) in data[start..].as_chunks_mut::<KEEP>().0.iter_mut().zip(pixels) {
+        kept.copy_from_slice(&px[..KEEP]);
+    }
+}
+
 /// Renders the document to a flat codec image (native pixels when possible).
 pub fn document_to_image(doc: &Document, warnings: &mut Vec<String>) -> Result<Image, IoError> {
     let (w, h) = (doc.size.width, doc.size.height);
@@ -174,7 +184,10 @@ pub fn document_to_image(doc: &Document, warnings: &mut Vec<String>) -> Result<I
         while y < h as i32 {
             let y1 = y.saturating_add(rows).min(h as i32);
             let band = s.to_interleaved(Rect::new(0, y, w as i32, y1));
-            if opaque {
+            if opaque && (keep, bps) == (3, 1) {
+                // An 8-bit RGB photo, the usual case.
+                extend_leading::<3, 4>(&mut data, &band);
+            } else if opaque {
                 for px in band.chunks_exact(ch * bps) {
                     data.extend_from_slice(&px[..keep]);
                 }
@@ -272,6 +285,10 @@ fn opaque_surface(s: &Surface, r: Rect) -> bool {
     let (ch, bps) = (fmt.channels(), fmt.sample.bytes());
     let a = ch - 1;
     let alpha_ok = |px: &[u8]| kition_photo_color::read_sample(px, fmt.sample, a) >= 1.0;
+    let opaque_row = |row: &[u8]| match (fmt.sample, ch) {
+        (SampleType::U8, 4) => row.as_chunks::<4>().0.iter().fold(u8::MAX, |least, px| least & px[3]) == u8::MAX,
+        _ => row.chunks_exact(ch * bps).all(alpha_ok),
+    };
     let mut default = vec![0u8; ch * bps];
     kition_photo_raster::encode_pixel(&fmt, &s.default_pixel(), &mut default);
     r.tiles().all(|tc| {
@@ -280,7 +297,7 @@ fn opaque_surface(s: &Surface, r: Rect) -> bool {
             None => alpha_ok(&default),
             Some(t) => (tr.y0..tr.y1).all(|y| {
                 let row = ((y - tc.rect().y0) as usize * TILE_SIZE as usize + (tr.x0 - tc.rect().x0) as usize) * ch * bps;
-                t.bytes()[row..row + tr.width() as usize * ch * bps].chunks_exact(ch * bps).all(alpha_ok)
+                opaque_row(&t.bytes()[row..row + tr.width() as usize * ch * bps])
             }),
         }
     })

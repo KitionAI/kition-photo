@@ -2,6 +2,7 @@
 //! the reference to it ([`AssetRef`], `kition-asset:<sha256>`). The bytes are the
 //! tile in `.kphoto`'s tile codec ([`kition_photo_format::encode_tile`]).
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
@@ -50,8 +51,11 @@ impl TileCache {
         {
             return asset.clone();
         }
-        let encoded = kition_photo_format::encode_tile(format, tile);
+        let encoded = encoded_ahead(format, tile).unwrap_or_else(|| kition_photo_format::encode_tile(format, tile));
         let blob = blobs.put(&encoded, TILE_MIME);
+        if let Some(hash) = blob.hash() {
+            remember(hash, format, tile);
+        }
         self.map.insert(key, (Arc::downgrade(tile), format, blob.clone()));
         self.inserts += 1;
         if self.inserts >= 4096 {
@@ -60,6 +64,63 @@ impl TileCache {
         }
         blob
     }
+}
+
+/// A tile, its format and its bytes as they will be stored.
+type Ahead = (Weak<Tile>, PixelFormat, Vec<u8>);
+
+thread_local! {
+    /// The tiles [`encode_ahead`] encoded and nothing has written yet, by their address (the weak
+    /// handle keeps it from being used again).
+    static AHEAD: RefCell<HashMap<usize, Ahead>> = RefCell::default();
+}
+
+/// Encodes `tile` before it is written, while nobody waits for it: a write that follows on this
+/// thread takes these bytes, the same it would have made. They go when the tile does.
+pub fn encode_ahead(format: PixelFormat, tile: &Arc<Tile>) {
+    let address = Arc::as_ptr(tile) as usize;
+    AHEAD.with_borrow_mut(|ahead| {
+        if ahead.get(&address).is_none_or(|(_, of, _)| *of != format) {
+            ahead.retain(|_, (weak, _, _)| weak.strong_count() > 0);
+            ahead.insert(address, (Arc::downgrade(tile), format, kition_photo_format::encode_tile(format, tile)));
+        }
+    });
+}
+
+/// The bytes [`encode_ahead`] made of `tile`, given away.
+fn encoded_ahead(format: PixelFormat, tile: &Arc<Tile>) -> Option<Vec<u8>> {
+    let (_, of, encoded) = AHEAD.with_borrow_mut(|ahead| ahead.remove(&(Arc::as_ptr(tile) as usize)))?;
+    (of == format).then_some(encoded)
+}
+
+/// The tiles in memory whose stored bytes are known, by the hash of those bytes.
+#[derive(Default)]
+struct Known {
+    map: HashMap<String, (Weak<Tile>, PixelFormat)>,
+    inserts: usize,
+}
+
+thread_local! {
+    static KNOWN: RefCell<Known> = RefCell::default();
+}
+
+/// Notes that `tile` is what the bytes of `hash` decode to. The weak handle neither keeps the
+/// tile nor follows it when its pixels change (`Arc::make_mut` leaves weak handles behind).
+fn remember(hash: &str, format: PixelFormat, tile: &Arc<Tile>) {
+    KNOWN.with_borrow_mut(|known| {
+        known.map.insert(hash.to_owned(), (Arc::downgrade(tile), format));
+        known.inserts += 1;
+        if known.inserts >= 4096 {
+            known.inserts = 0;
+            known.map.retain(|_, (weak, _)| weak.strong_count() > 0);
+        }
+    });
+}
+
+/// The tile the bytes of `hash` decode to, when somebody still has it: an undo reads a layer
+/// whose tiles are nearly all in the view it leaves or the one it returns to.
+fn remembered(hash: &str, format: PixelFormat) -> Option<Arc<Tile>> {
+    KNOWN.with_borrow(|known| known.map.get(hash).filter(|(_, of)| *of == format).and_then(|(weak, _)| weak.upgrade()))
 }
 
 /// Where a write puts blobs: the store, and the tile cache that saves re-encoding.
@@ -134,6 +195,18 @@ pub(crate) fn write_diff(tx: &mut Tx<'_>, owner: &ObjectId, before: &Surface, af
     Ok(wrote)
 }
 
+fn decode(format: PixelFormat, hash: &str, bytes: &[u8]) -> KdmResult<Arc<Tile>> {
+    let pixels = kition_photo_format::decode_tile(format, bytes).map_err(kdm_err)?;
+    let mut scratch = Surface::new(format);
+    let origin = TileCoord { tx: 0, ty: 0 };
+    let target = scratch.tile_mut(origin).bytes_mut();
+    if target.len() != pixels.len() {
+        return Err(KdmError::Engine(format!("tile {hash} has the wrong size")));
+    }
+    target.copy_from_slice(&pixels);
+    scratch.tile(origin).cloned().ok_or_else(|| KdmError::Engine("tile not created".into()))
+}
+
 /// Rebuilds a surface from `owner`'s `tiles` map (a committed KDM state).
 /// Tiles with the same blob decode once and share one `Arc<Tile>`, as they did when written (a
 /// solid fill's tiles), so a reload does not multiply their memory.
@@ -156,15 +229,14 @@ pub(crate) fn read_all(
             None => {
                 // Not arrived yet: the default pixel until the editor hands the bytes over.
                 let Some(bytes) = crate::asset::fetch_tile(blobs, &reference)? else { continue };
-                let pixels = kition_photo_format::decode_tile(format, &bytes).map_err(kdm_err)?;
-                let mut scratch = Surface::new(format);
-                let origin = TileCoord { tx: 0, ty: 0 };
-                let target = scratch.tile_mut(origin).bytes_mut();
-                if target.len() != pixels.len() {
-                    return Err(KdmError::Engine(format!("tile {hash} has the wrong size")));
-                }
-                target.copy_from_slice(&pixels);
-                let tile = scratch.tile(origin).cloned().ok_or_else(|| KdmError::Engine("tile not created".into()))?;
+                let tile = match remembered(hash, format) {
+                    Some(tile) => tile,
+                    None => {
+                        let tile = decode(format, hash, &bytes)?;
+                        remember(hash, format, &tile);
+                        tile
+                    }
+                };
                 decoded.insert(hash.to_owned(), tile.clone());
                 tile
             }
@@ -173,4 +245,55 @@ pub(crate) fn read_all(
     }
     surface.put_tiles(placed);
     Ok(surface)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kition_photo_geom::Rect;
+
+    fn tile(shade: f32) -> Arc<Tile> {
+        let mut surface = Surface::new(PixelFormat::RGBA8);
+        surface.write_region(Rect::from_xywh(3, 5, 1, 1), &[shade, 0.5, 0.25, 1.0]);
+        surface.tiles().next().unwrap().1.clone()
+    }
+
+    /// A tile encoded ahead gives the bytes a write makes, once, and to its own format only.
+    #[test]
+    fn bytes_encoded_ahead_go_to_the_write() {
+        let (a, b) = (tile(0.2), tile(0.8));
+        encode_ahead(PixelFormat::RGBA8, &a);
+        encode_ahead(PixelFormat::RGBA8, &a);
+        encode_ahead(PixelFormat::RGBA8, &b);
+        assert_eq!(encoded_ahead(PixelFormat::RGBA8, &a), Some(kition_photo_format::encode_tile(PixelFormat::RGBA8, &a)));
+        assert_eq!(encoded_ahead(PixelFormat::RGBA8, &a), None, "given away");
+        assert_eq!(encoded_ahead(PixelFormat::GRAY8, &b), None, "another format's");
+        assert_eq!(AHEAD.with_borrow(HashMap::len), 0);
+    }
+
+    /// A stored tile somebody still has is that tile; one whose pixels changed since, or that
+    /// nobody has, is not.
+    #[test]
+    fn a_tile_in_memory_is_not_decoded_again() {
+        let mut a = tile(0.4);
+        remember("a", PixelFormat::RGBA8, &a);
+        assert!(remembered("a", PixelFormat::RGBA8).is_some_and(|known| Arc::ptr_eq(&known, &a)));
+        assert!(remembered("a", PixelFormat::GRAY8).is_none(), "another format's");
+        assert!(remembered("b", PixelFormat::RGBA8).is_none(), "other bytes");
+        Arc::make_mut(&mut a).bytes_mut()[0] ^= 1;
+        assert!(remembered("a", PixelFormat::RGBA8).is_none(), "its pixels changed");
+        let b = tile(0.6);
+        remember("b", PixelFormat::RGBA8, &b);
+        drop(b);
+        assert!(remembered("b", PixelFormat::RGBA8).is_none(), "gone");
+    }
+
+    /// The bytes of tiles nobody has any more make room for the next.
+    #[test]
+    fn bytes_of_a_dropped_tile_go() {
+        encode_ahead(PixelFormat::RGBA8, &tile(0.1));
+        let kept = tile(0.3);
+        encode_ahead(PixelFormat::RGBA8, &kept);
+        assert_eq!(AHEAD.with_borrow(HashMap::len), 1);
+    }
 }
