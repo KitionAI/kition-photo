@@ -368,7 +368,13 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                 _ => return Err(EngineError::Other("not a pixel layer".into())),
             };
             let tried_as = format!("{id}{}", if locks.transparency { ", alpha kept" } else { "" });
-            crate::trial::once(trial, &tried_as, &p, selection.as_ref(), surf, |surf| {
+            let slices = |surf: &kition_photo_raster::Surface| {
+                let content = surf.content_bounds();
+                let area = algo::output_area(&fp, content, bounds, sel_bounds);
+                let slices = algo::Slices::new(surf, &fp, area, bounds, selection.as_ref(), doc_bounds.union(&content))?;
+                Some(Box::new(FilterSlices { slices, alpha_of: locks.transparency.then(|| surf.clone()) }) as Box<dyn crate::trial::Slices>)
+            };
+            crate::trial::once(trial, &tried_as, &p, selection.as_ref(), surf, slices, |surf| {
                 let before = locks.transparency.then(|| surf.clone());
                 let content = surf.content_bounds();
                 let area = algo::output_area(&fp, content, bounds, sel_bounds);
@@ -383,6 +389,26 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
         },
         move |fp| json!({ "layer": layer_id, "filter": serde_json::to_value(&fp).unwrap_or(Value::Null) }),
     )
+}
+
+/// A filter on a layer, a slice at a time.
+struct FilterSlices {
+    slices: algo::Slices,
+    /// Lock transparency: the layer as it was, whose alpha stays.
+    alpha_of: Option<kition_photo_raster::Surface>,
+}
+
+impl crate::trial::Slices for FilterSlices {
+    fn go_on(&mut self, pixels: u32) -> Result<bool> {
+        self.slices.go_on(pixels).ok_or(EngineError::Cancelled)
+    }
+    fn done(self: Box<Self>) -> kition_photo_raster::Surface {
+        let mut surf = self.slices.done();
+        if let Some(before) = &self.alpha_of {
+            keep_alpha(before, &mut surf);
+        }
+        surf
+    }
 }
 
 /// Lock transparency: put the layer's alpha back after a filter, in the tiles it changed.

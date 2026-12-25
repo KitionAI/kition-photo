@@ -69,6 +69,35 @@ fn values_at_rest_show_what_ok_leaves() {
     assert_eq!(state(&doc).1, at.1 + 1, "one step");
 }
 
+/// A slice at a time, what was shown stays until all of it is there; then it is what OK leaves.
+#[test]
+fn values_at_rest_are_worked_out_a_slice_at_a_time() {
+    let mut doc = image();
+    let at = state(&doc);
+    let steps = json!([{ "command": "filter.sharpen.unsharpMask", "params": { "amount": 2.0, "radius": 5 } }]);
+    doc.glimpse_show(&json!({ "steps": steps })).unwrap();
+    let exact = whole(&doc);
+    doc.glimpse_end(false);
+    doc.glimpse_show(&json!({ "steps": steps, "view": [0, 0, W, H], "reduction": 2 })).unwrap();
+    let small = half(&doc);
+    let request = json!({ "steps": steps, "slice": 1 });
+    let mut turns = 1;
+    while doc.glimpse_show(&request).unwrap() == 0 {
+        assert_eq!(half(&doc), small, "the small picture stays");
+        turns += 1;
+        assert!(turns < 50);
+    }
+    assert!(turns >= 6, "six tiles, one at a time: {turns}");
+    assert_eq!(whole(&doc), exact);
+    assert_eq!(state(&doc), at);
+    doc.execute("filter.sharpen.unsharpMask", steps[0]["params"].clone()).unwrap();
+    doc.glimpse_end(true);
+    assert_eq!(whole(&doc), exact);
+    for slice in [json!(0), json!(-1), json!("much"), json!(1e30)] {
+        let _ = doc.glimpse_show(&json!({ "steps": levels(1.2), "slice": slice }));
+    }
+}
+
 #[test]
 fn moving_values_show_at_the_canvas_size_or_only_where_it_looks() {
     let mut doc = image();

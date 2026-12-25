@@ -604,8 +604,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const glimpse: GlimpseCanvas = {
       show: async (request, whole) => {
         const reduction = await doc.invoke<number>('glimpseShow', request)
-        // OK records what these values changed.
-        if (whole) ahead.start()
+        // OK records what these values changed. (0: not all of it is worked out yet.)
+        if (whole && reduction) ahead.start()
         return reduction
       },
       end: (kept) => doc.invoke('glimpseEnd', kept),

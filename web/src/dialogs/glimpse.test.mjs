@@ -2,7 +2,7 @@
 // asked, that nothing runs before OK, and what the canvas asks for while a value moves.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createGlimpse, glimpses, glimpseView, pixelBudget } from './glimpse.ts'
+import { createGlimpse, glimpses, glimpseView, inSlices, pixelBudget } from './glimpse.ts'
 import { END_GRACE_MS } from './preview.ts'
 
 /** An engine that writes down what it is asked; `hold()` makes the shows wait until it is released. */
@@ -181,4 +181,87 @@ test('a value too slow to follow is followed at half the pixels, never at next t
   assert.equal(budget.pixels, 375_000)
   budget.took(300, view, 16)
   assert.equal(budget.pixels, 250_000)
+})
+
+/** An engine whose whole pictures take `slices` turns; `turn()` lets it do one. */
+function slowEngine(slices) {
+  const { calls, api, frame } = fakeEngine()
+  let turns = []
+  return {
+    calls,
+    frame,
+    async turn() {
+      const now = turns
+      turns = []
+      for (const go of now) go()
+      for (let step = 0; step < 20; step += 1) await Promise.resolve()
+    },
+    api: {
+      ...api,
+      show: async (params, moving, wanted) => {
+        if (moving) return api.show(params, moving)
+        let left = slices
+        const done = await inSlices(async () => {
+          await new Promise((go) => turns.push(go))
+          calls.push(`slice ${params.radius}`)
+          return (left -= 1) === 0
+        }, wanted, () => 0)
+        if (done) calls.push(`show ${params.radius}`)
+        return done
+      },
+    },
+  }
+}
+
+test('a value that moves again gives up the whole picture of the last one', async () => {
+  const { calls, api, frame, turn } = slowEngine(3)
+  const preview = createGlimpse(api)
+  const first = preview.show({ radius: 1 })
+  await turn()
+  await turn()
+  preview.move({ radius: 2 })
+  await frame()
+  await turn()
+  await first
+  // The third slice was asked for before the value moved; the picture is not shown any more.
+  assert.equal(preview.shown, false)
+  assert.deepEqual(calls.filter((call) => !call.startsWith('slice')), ['move 2', 'paint', ...(calls.includes('show 1') ? ['show 1'] : [])])
+  const second = preview.show({ radius: 2 })
+  for (let count = 0; count < 4; count += 1) await turn()
+  await second
+  assert.equal(preview.shown, true)
+  assert.deepEqual(calls.slice(-2), ['show 2', 'paint'])
+})
+
+test('Cancel does not wait for the rest of the whole picture', async () => {
+  const { calls, api, turn } = slowEngine(50)
+  const preview = createGlimpse(api)
+  const shown = preview.show({ radius: 1 })
+  await turn()
+  await turn()
+  const dropped = preview.drop()
+  await turn()
+  await shown
+  await dropped
+  assert.deepEqual(calls.slice(-2), ['dropped', 'paint'])
+  assert.ok(calls.length <= 5, `${calls.length - 2} slices of 50`)
+})
+
+test('a slice keeps the engine busy for about two frames', async () => {
+  let clock = 0
+  const asked = []
+  /** An engine that works out `speed` pixels a millisecond. */
+  const run = (total, speed) =>
+    inSlices(async (pixels) => {
+      asked.push(pixels)
+      clock += pixels / speed
+      return (total -= pixels) <= 0
+    }, () => true, () => clock)
+  assert.equal(await run(12e6, 65536), true)
+  // Faster than thought: four times as much each turn, up to 40 ms of it.
+  assert.deepEqual(asked.slice(0, 5), [1, 4, 16, 40, 40].map((tiles) => tiles * 65536))
+  asked.length = 0
+  assert.equal(await run(2e6, 300), true)
+  // Slower: a tile at a time at the least.
+  assert.deepEqual(asked.slice(0, 3), [65536, 65536, 65536])
 })

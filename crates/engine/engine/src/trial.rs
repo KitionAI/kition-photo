@@ -7,7 +7,7 @@
 //! full, and the pixels it made are kept: the command that then runs for good on the same pixels
 //! with the same settings takes them instead of computing them again ([`once`]).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 use kition_photo_compose::proxy::averaged;
@@ -29,11 +29,20 @@ pub struct Trial {
     pub reduction: u32,
     /// Only these pixels of the document handed in are looked at (`None`: all of them).
     pub window: Option<Rect>,
+    /// Everything as the command run for good does it, but only about this many pixels now: the
+    /// same try-out asked for again goes on where this one stopped ([`unfinished`]).
+    pub slice: Option<u32>,
 }
 
 impl Trial {
     /// Everything as the command run for good does it.
-    pub const EXACT: Trial = Trial { reduction: 1, window: None };
+    pub const EXACT: Trial = Trial { reduction: 1, window: None, slice: None };
+}
+
+/// Whether the last try-out stopped before its end ([`Trial::slice`]): what it answered is not what
+/// its steps leave, and asking for the same again goes on with them.
+pub fn unfinished() -> bool {
+    UNFINISHED.get()
 }
 
 /// Whether `command` changes no pixels itself: it sets what the compositor draws from (layer
@@ -61,7 +70,12 @@ impl Session {
         let journal = self.journal.len();
         let fade = self.edit_state.fade.clone();
         self.trial = Some(trial);
+        UNFINISHED.set(false);
         let done = steps.iter().try_for_each(|(command, params)| {
+            // The next step works on what this one leaves.
+            if unfinished() {
+                return Ok(());
+            }
             self.trial_reduced = false;
             self.execute(command, params.clone())?;
             if trial.reduction > 1 && !self.trial_reduced && !leaves_pixels(command) {
@@ -91,22 +105,55 @@ pub(crate) fn not_reduced(command: &str) -> EngineError {
     EngineError::Other(format!("`{command}` shows only at full size"))
 }
 
-/// What a command made of a surface in an exact try-out.
-struct Tried {
+/// A command's work on a surface, done a slice at a time; however it is cut up, it leaves what
+/// the command run at once does.
+pub(crate) trait Slices {
+    /// Works out about `pixels` more pixels; whether any are left.
+    fn go_on(&mut self, pixels: u32) -> Result<bool>;
+    /// The surface it leaves.
+    fn done(self: Box<Self>) -> Surface;
+}
+
+impl Slices for crate::pixels::AdjustSlices {
+    fn go_on(&mut self, pixels: u32) -> Result<bool> {
+        Ok(Self::go_on(self, pixels))
+    }
+    fn done(self: Box<Self>) -> Surface {
+        Self::done(*self)
+    }
+}
+
+/// A command with its settings, on a surface inside a selection.
+struct Asked {
     label: String,
     params: Value,
     selection: Option<Surface>,
     before: Surface,
-    after: Surface,
+}
+
+impl Asked {
+    fn is(&self, label: &str, params: &Value, selection: Option<&Surface>, surface: &Surface) -> bool {
+        let same_selection = match (self.selection.as_ref(), selection) {
+            (None, None) => true,
+            (Some(a), Some(b)) => surfaces_equal(a, b),
+            _ => false,
+        };
+        self.label == label && same_selection && surfaces_equal(&self.before, surface) && self.params == settings(params)
+    }
 }
 
 thread_local! {
-    static TRIED: RefCell<Option<Tried>> = const { RefCell::new(None) };
+    /// What a command made of a surface in the last exact try-out.
+    static TRIED: RefCell<Option<(Asked, Surface)>> = const { RefCell::new(None) };
+    /// The exact try-out that stopped after a slice of its work.
+    static GOING: RefCell<Option<(Asked, Box<dyn Slices>)>> = const { RefCell::new(None) };
+    static UNFINISHED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Forgets the pixels the last exact try-out made.
+/// Forgets the pixels the last exact try-out made, and the ones it was still making.
 pub fn forget() {
-    TRIED.with(|tried| tried.borrow_mut().take());
+    TRIED.take();
+    GOING.take();
 }
 
 /// The settings among `params`: whose layer and which history step are not.
@@ -120,40 +167,53 @@ fn settings(params: &Value) -> Value {
 
 /// Runs `compute` on `surface`, once for a try-out and the run for good that follows it: an exact
 /// `trial` keeps the pixels it made, and a run of the same command (`label`, `params`) on the same
-/// pixels inside the same selection takes them.
+/// pixels inside the same selection takes them. `slices` is the same work done a slice at a time,
+/// where the command has that ([`Trial::slice`]).
 pub(crate) fn once(
     trial: Option<Trial>,
     label: &str,
     params: &Value,
     selection: Option<&Surface>,
     surface: &mut Surface,
+    slices: impl FnOnce(&Surface) -> Option<Box<dyn Slices>>,
     compute: impl FnOnce(&mut Surface) -> Result<()>,
 ) -> Result<()> {
-    if trial.is_some_and(|trial| trial != Trial::EXACT) {
+    if trial.is_some_and(|trial| trial.reduction != 1 || trial.window.is_some()) {
         return compute(surface);
     }
-    let same_selection = |a: Option<&Surface>, b: Option<&Surface>| match (a, b) {
-        (None, None) => true,
-        (Some(a), Some(b)) => surfaces_equal(a, b),
-        _ => false,
-    };
-    let known = TRIED.with(|tried| {
-        tried
-            .borrow()
-            .as_ref()
-            .filter(|tried| tried.label == label && surfaces_equal(&tried.before, surface) && same_selection(tried.selection.as_ref(), selection))
-            .filter(|tried| tried.params == settings(params))
-            .map(|tried| tried.after.clone())
-    });
+    let known =
+        TRIED.with_borrow(|tried| tried.as_ref().filter(|(asked, _)| asked.is(label, params, selection, surface)).map(|(_, after)| after.clone()));
     if let Some(after) = known {
         *surface = after;
         return Ok(());
     }
-    let before = trial.is_some().then(|| surface.clone());
-    compute(surface)?;
-    if let Some(before) = before {
-        let kept = Tried { label: label.to_owned(), params: settings(params), selection: selection.cloned(), before, after: surface.clone() };
-        TRIED.with(|tried| *tried.borrow_mut() = Some(kept));
+    let slice = trial.and_then(|trial| trial.slice);
+    let asked = || Asked { label: label.to_owned(), params: settings(params), selection: selection.cloned(), before: surface.clone() };
+    let going = match GOING.take().filter(|(asked, _)| asked.is(label, params, selection, surface)) {
+        None if slice.is_some() => slices(surface).map(|work| (asked(), work)),
+        going => going,
+    };
+    let (asked, after) = match going {
+        Some((asked, mut work)) => {
+            while work.go_on(slice.unwrap_or(u32::MAX))? {
+                if slice.is_some() {
+                    GOING.set(Some((asked, work)));
+                    UNFINISHED.set(true);
+                    return Ok(());
+                }
+            }
+            (asked, work.done())
+        }
+        None if trial.is_none() => return compute(surface),
+        None => {
+            let (asked, mut after) = (asked(), surface.clone());
+            compute(&mut after)?;
+            (asked, after)
+        }
+    };
+    *surface = after.clone();
+    if trial.is_some() {
+        TRIED.set(Some((asked, after)));
     }
     Ok(())
 }

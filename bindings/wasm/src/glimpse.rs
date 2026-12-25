@@ -48,6 +48,7 @@ pub(crate) struct Reduced {
 struct Asked {
     steps: Vec<(String, Value)>,
     view: Option<View>,
+    slice: Option<u32>,
 }
 
 /// What the canvas shows: this area of the document, one pixel for `reduction` of its own, with
@@ -80,26 +81,34 @@ fn asked(request: &Value) -> Result<Asked, String> {
             Some(View { area: Rect::new(x0, y0, x1.max(x0), y1.max(y0)), reduction, pixels })
         }
     };
-    Ok(Asked { steps, view })
+    let slice = request.get("slice").and_then(Value::as_u64).map(|pixels| u32::try_from(pixels).unwrap_or(u32::MAX));
+    Ok(Asked { steps, view, slice })
 }
 
 impl PhotoDocument {
     /// Shows what `request`'s steps would leave: `{steps: [{command, params}], view?: [x0, y0, x1,
-    /// y1], reduction?, pixels?}`. With `view` (what the canvas shows, `reduction` image pixels to
+    /// y1], reduction?, pixels?, slice?}`. With `view` (what the canvas shows, `reduction` image pixels to
     /// one of its own) only that much is worked out, on a document reduced as far as the canvas
-    /// needs, further when more than `pixels` would be left; without it, the whole at full size.
-    /// Answers the reduction it is shown at. Refused, leaving what was shown, when a step is, and
+    /// needs, further when more than `pixels` would be left; without it, the whole at full size,
+    /// about `slice` pixels of it a call so nobody waits long for the engine: while it answers 0,
+    /// what was shown stays and the same request goes on. Answers the reduction it is shown at. Refused, leaving what was shown, when a step is, and
     /// when a reduced document can't show it.
     pub fn glimpse_show(&mut self, request: &Value) -> Result<u32, String> {
         let stamp = self.stamp().ok_or_else(|| disabled("no image is open"))?;
-        let Asked { steps, view } = asked(request)?;
+        let Asked { steps, view, slice } = asked(request)?;
         for (command, params) in &steps {
             crate::params::check(command, params)?;
         }
         let doc = self.state()?.doc.clone();
         let whole = view.is_none();
         let (shown, reduction) = match view {
-            None => (self.session.try_out(&doc, Trial::EXACT, &steps).map_err(crate::engine_error)?, 1),
+            None => {
+                let shown = self.session.try_out(&doc, Trial { slice, ..Trial::EXACT }, &steps).map_err(crate::engine_error)?;
+                if trial::unfinished() {
+                    return Ok(0);
+                }
+                (shown, 1)
+            }
             Some(view) => self.glimpsed(&doc, stamp, &steps, &view)?,
         };
         self.glimpse = Some(Glimpse { stamp, shown, reduction, whole });
@@ -115,7 +124,7 @@ impl PhotoDocument {
             k = k.saturating_add(view.reduction);
         }
         if k == 1 {
-            let trial = Trial { reduction: 1, window: Some(area) };
+            let trial = Trial { window: Some(area), ..Trial::EXACT };
             return Ok((self.session.try_out(doc, trial, steps).map_err(crate::engine_error)?, 1));
         }
         if self.reduced.as_ref().is_none_or(|held| held.stamp != stamp || held.reducer.reduction() != k) {
@@ -131,7 +140,7 @@ impl PhotoDocument {
             Some(base) => base.clone(),
             None => held.doc.insert(Arc::new(held.reducer.reduce(doc))).clone(),
         };
-        let trial = Trial { reduction: k, window: Some(held.reducer.area(area)) };
+        let trial = Trial { reduction: k, window: Some(held.reducer.area(area)), slice: None };
         Ok((self.session.try_out(&base, trial, steps).map_err(crate::engine_error)?, k))
     }
 

@@ -311,7 +311,8 @@ pub(crate) fn destructive_adjust(s: &mut Session, label: &str, adj: Adjustment, 
         let sel = doc.selection.clone();
         let mode = doc.mode;
         let surf = paint_surface(doc, id, &Value::Null)?;
-        crate::trial::once(trial, label, p, sel.as_ref(), surf, |surf| {
+        let slices = |surf: &Surface| Some(Box::new(pixels::AdjustSlices::new(surf, &adj, sel.as_ref(), mode)) as Box<dyn crate::trial::Slices>);
+        crate::trial::once(trial, label, p, sel.as_ref(), surf, slices, |surf| {
             pixels::adjust_surface_in(surf, trial.and_then(|trial| trial.window), &adj, sel.as_ref(), mode);
             Ok(())
         })

@@ -1024,136 +1024,222 @@ fn apply_tiled_with_impl(
     if ctl.cancelled() {
         return None;
     }
-    let mut out = surface.clone();
     if area.is_empty() {
-        return Some(out);
+        return Some(surface.clone());
     }
     if let Some(boxes) = blur::box_widths(params) {
-        return apply_box_blur(out, surface, area, extent, selection, &boxes, ctl);
+        return apply_box_blur(surface.clone(), surface, area, extent, selection, &boxes, ctl);
     }
     if let Some(result) = blur::motion_apply::apply(surface, params, area, bounds, selection, extent, tile, ctl) {
         return result;
     }
-    // The public tile override must not create a zero-step loop or an
-    // unbounded Shape Blur scratch buffer. Standard automatic tiles are unchanged.
-    let tile = if matches!(params, FilterParams::ShapeBlur { .. }) { tile.clamp(1, 2048) } else { tile };
-    let fmt = surface.format();
-    let ctx = Ctx { bounds, mode: fmt.mode, alpha: fmt.alpha };
-    // Prepare the immutable sample transforms once for all output tiles. If the
-    // optional table allocation fails, use the existing sampler; only a real
-    // cancellation returns None. Source reads keep their upstream semantics.
-    let radial = match params {
-        FilterParams::RadialBlur { amount, method, quality, center_x, center_y } if prepare_radial => {
-            blur::radial::Plan::for_area(bounds, *amount, *method, *quality, (*center_x, *center_y), area, ctl)
+    let mut slices = Slices::prepare(surface, params, area, bounds, selection, tile, extent, ctl, prepare_radial)?;
+    slices.run(usize::MAX, ctl)?;
+    let out = slices.done();
+    ctl.progress(1.0);
+    Some(out)
+}
+
+/// A filter's work on a surface, which can stop after any of its tiles and go on later: however it
+/// is cut up, the result is that of [`apply_in`].
+pub struct Slices {
+    surface: Surface,
+    params: FilterParams,
+    selection: Option<Surface>,
+    area: Rect,
+    extent: Option<Rect>,
+    ctx: Ctx,
+    tile: i32,
+    radial: Option<blur::radial::Plan>,
+    /// What the filters that read the whole image read.
+    shared: Option<Image>,
+    shape: Option<shape_blur::Prepared>,
+    tiles: Vec<Rect>,
+    /// The tiles before this one are in `out`.
+    next: usize,
+    out: Surface,
+}
+
+impl Slices {
+    /// [`apply_in`] ready to run. `None` for the blurs that work on the whole area at once.
+    pub fn new(surface: &Surface, params: &FilterParams, area: Rect, bounds: Rect, selection: Option<&Surface>, extent: Rect) -> Option<Self> {
+        let area = area.intersect(&extent);
+        if area.is_empty() || blur::box_widths(params).is_some() || matches!(params, FilterParams::MotionBlur { .. }) {
+            return None;
         }
-        _ => None,
-    };
-    if ctl.cancelled() {
-        return None;
+        let ctl = &kition_photo_raster::Interrupt::NONE;
+        Self::prepare(surface, params, area, bounds, selection, auto_tile(params, bounds), Some(extent), ctl, true)
     }
-    let halo = params.halo_for(bounds);
-    let shared = (halo == Halo::Bounds).then(|| Image::read(surface, bounds.union(&area)));
-    // Shape rasterization depends only on params, not on a tile's pixels.
-    let shape = match params {
-        FilterParams::ShapeBlur { radius, shape } => {
+
+    #[allow(clippy::too_many_arguments)]
+    fn prepare(
+        surface: &Surface,
+        params: &FilterParams,
+        area: Rect,
+        bounds: Rect,
+        selection: Option<&Surface>,
+        tile: i32,
+        extent: Option<Rect>,
+        ctl: &kition_photo_raster::Interrupt,
+        prepare_radial: bool,
+    ) -> Option<Self> {
+        // The public tile override must not create a zero-step loop or an
+        // unbounded Shape Blur scratch buffer. Standard automatic tiles are unchanged.
+        let tile = if matches!(params, FilterParams::ShapeBlur { .. }) { tile.clamp(1, 2048) } else { tile };
+        let fmt = surface.format();
+        // Prepare the immutable sample transforms once for all output tiles. If the
+        // optional table allocation fails, use the existing sampler; only a real
+        // cancellation returns None. Source reads keep their upstream semantics.
+        let radial = match params {
+            FilterParams::RadialBlur { amount, method, quality, center_x, center_y } if prepare_radial => {
+                blur::radial::Plan::for_area(bounds, *amount, *method, *quality, (*center_x, *center_y), area, ctl)
+            }
+            _ => None,
+        };
+        if ctl.cancelled() {
+            return None;
+        }
+        let shared = (params.halo_for(bounds) == Halo::Bounds).then(|| Image::read(surface, bounds.union(&area)));
+        // Shape rasterization depends only on params, not on a tile's pixels.
+        let shape = match params {
+            FilterParams::ShapeBlur { radius, shape } => {
+                if ctl.cancelled() {
+                    return None;
+                }
+                Some(shape_blur::Prepared::new(*radius, *shape))
+            }
+            _ => None,
+        };
+        let mut tiles = Vec::new();
+        let mut y = area.y0;
+        while y < area.y1 {
+            let mut x = area.x0;
+            while x < area.x1 {
+                tiles.push(Rect::new(x, y, x.saturating_add(tile).min(area.x1), y.saturating_add(tile).min(area.y1)));
+                x = x.saturating_add(tile);
+            }
+            y = y.saturating_add(tile);
+        }
+        Some(Self {
+            surface: surface.clone(),
+            params: params.clone(),
+            selection: selection.cloned(),
+            area,
+            extent,
+            ctx: Ctx { bounds, mode: fmt.mode, alpha: fmt.alpha },
+            tile,
+            radial,
+            shared,
+            shape,
+            tiles,
+            next: 0,
+            out: surface.clone(),
+        })
+    }
+
+    /// Filters about `pixels` more pixels, a tile at least; whether any are left. `None` when the
+    /// filter cannot be worked out.
+    pub fn go_on(&mut self, pixels: u32) -> Option<bool> {
+        let tile = (self.tile.max(1) as usize).pow(2);
+        self.run((pixels as usize / tile).max(1), &kition_photo_raster::Interrupt::NONE)
+    }
+
+    /// The surface with every tile filtered so far.
+    pub fn done(self) -> Surface {
+        let mut out = self.out;
+        out.prune();
+        out
+    }
+
+    /// Filters up to `count` more tiles, unless `ctl` is cancelled (`None`); whether any are left.
+    fn run(&mut self, count: usize, ctl: &kition_photo_raster::Interrupt) -> Option<bool> {
+        let Self { surface, params, selection, area, extent, ctx, tile, radial, shared, shape, tiles, next, out } = self;
+        let (area, extent, ctx, tile, bounds) = (*area, *extent, *ctx, *tile, ctx.bounds);
+        let (surface, params, shape, radial, shared) = (&*surface, &*params, &*shape, &*radial, &*shared);
+        let halo = params.halo_for(bounds);
+        let fmt = surface.format();
+        // Tiles finished so far, for progress reported per tile (from any worker thread).
+        let finished = std::sync::atomic::AtomicUsize::new(*next);
+        let total = tiles.len().max(1);
+        let run = |t: &Rect| -> (Rect, Vec<f32>) {
+            // Cancelled: skip the remaining tiles of the group (the result is discarded).
+            if ctl.cancelled() {
+                return (*t, Vec::new());
+            }
+            let tick = || {
+                let n = finished.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                // The last few percent are the writes after each group.
+                ctl.progress(0.98 * n as f32 / total as f32);
+            };
+            let owned;
+            let src = match (shared, halo) {
+                (Some(s), _) => s,
+                (None, Halo::Radius(r)) => {
+                    owned = match extent {
+                        Some(e) => Image::read_clamped(surface, t.inflate(r), e),
+                        None => Image::read(surface, t.inflate(r)),
+                    };
+                    &owned
+                }
+                // `shared` is always read for global filters; read the same image if it weren't.
+                (None, Halo::Bounds) => {
+                    owned = Image::read(surface, bounds.union(&area));
+                    &owned
+                }
+            };
+            let Some(mut data) = (match (shape, radial) {
+                (Some(shape), _) => shape.checked_run(src, *t, &ctx),
+                (None, Some(plan)) => match plan.filter(src, *t, &ctx, ctl) {
+                    Some(data) => Some(data),
+                    None if ctl.cancelled() => None,
+                    None => Some(kernel(params, src, *t, &ctx)),
+                },
+                (None, None) => Some(kernel(params, src, *t, &ctx)),
+            }) else {
+                return (*t, Vec::new());
+            };
+            if let Some(sel) = &*selection {
+                mix_selection(&mut data, *t, sel, src);
+            }
+            tick();
+            (*t, data)
+        };
+        // Tiles are filtered in groups of about RESULT_BUDGET bytes (at least one per core) and each
+        // group is written before the next starts, so a huge layer never holds all its results as
+        // floats at once.
+        #[cfg(not(target_arch = "wasm32"))]
+        let threads = rayon::current_num_threads();
+        #[cfg(target_arch = "wasm32")]
+        let threads = 1;
+        let per_tile = (tile.max(1) as usize).pow(2) * fmt.channels() * std::mem::size_of::<f32>();
+        let group = (RESULT_BUDGET / per_tile.max(1)).max(threads).max(1);
+        let end = next.saturating_add(count).min(tiles.len());
+        for chunk in tiles[*next..end].chunks(group) {
             if ctl.cancelled() {
                 return None;
             }
-            Some(shape_blur::Prepared::new(*radius, *shape))
-        }
-        _ => None,
-    };
-    let mut tiles = Vec::new();
-    let mut y = area.y0;
-    while y < area.y1 {
-        let mut x = area.x0;
-        while x < area.x1 {
-            tiles.push(Rect::new(x, y, x.saturating_add(tile).min(area.x1), y.saturating_add(tile).min(area.y1)));
-            x = x.saturating_add(tile);
-        }
-        y = y.saturating_add(tile);
-    }
-    // Tiles finished so far, for progress reported per tile (from any worker thread).
-    let finished = std::sync::atomic::AtomicUsize::new(0);
-    let total = tiles.len().max(1);
-    let run = |t: &Rect| -> (Rect, Vec<f32>) {
-        // Cancelled: skip the remaining tiles of the group (the result is discarded).
-        if ctl.cancelled() {
-            return (*t, Vec::new());
-        }
-        let tick = || {
-            let n = finished.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-            // The last few percent are the writes after each group.
-            ctl.progress(0.98 * n as f32 / total as f32);
-        };
-        let owned;
-        let src = match (&shared, halo) {
-            (Some(s), _) => s,
-            (None, Halo::Radius(r)) => {
-                owned = match extent {
-                    Some(e) => Image::read_clamped(surface, t.inflate(r), e),
-                    None => Image::read(surface, t.inflate(r)),
-                };
-                &owned
+            #[cfg(not(target_arch = "wasm32"))]
+            let results: Vec<(Rect, Vec<f32>)> = {
+                use rayon::prelude::*;
+                chunk.par_iter().map(run).collect()
+            };
+            #[cfg(target_arch = "wasm32")]
+            let results: Vec<(Rect, Vec<f32>)> = chunk.iter().map(run).collect();
+            if ctl.cancelled() {
+                return None;
             }
-            // `shared` is always read for global filters; read the same image if it weren't.
-            (None, Halo::Bounds) => {
-                owned = Image::read(surface, bounds.union(&area));
-                &owned
+            // Shape Blur can reject malformed geometry or an allocation failure.
+            // Do not hand an incomplete tile to Surface::write_region.
+            if shape.is_some() && results.iter().any(|(t, data)| data.len() != t.width() as usize * t.height() as usize * fmt.channels()) {
+                return None;
             }
-        };
-        let Some(mut data) = (match (&shape, &radial) {
-            (Some(shape), _) => shape.checked_run(src, *t, &ctx),
-            (None, Some(plan)) => match plan.filter(src, *t, &ctx, ctl) {
-                Some(data) => Some(data),
-                None if ctl.cancelled() => None,
-                None => Some(kernel(params, src, *t, &ctx)),
-            },
-            (None, None) => Some(kernel(params, src, *t, &ctx)),
-        }) else {
-            return (*t, Vec::new());
-        };
-        if let Some(sel) = selection {
-            mix_selection(&mut data, *t, sel, src);
+            for (t, data) in results {
+                out.write_region(t, &data);
+            }
         }
-        tick();
-        (*t, data)
-    };
-    // Tiles are filtered in groups of about RESULT_BUDGET bytes (at least one per core) and each
-    // group is written before the next starts, so a huge layer never holds all its results as
-    // floats at once.
-    #[cfg(not(target_arch = "wasm32"))]
-    let threads = rayon::current_num_threads();
-    #[cfg(target_arch = "wasm32")]
-    let threads = 1;
-    let per_tile = (tile.max(1) as usize).pow(2) * fmt.channels() * std::mem::size_of::<f32>();
-    let group = (RESULT_BUDGET / per_tile.max(1)).max(threads).max(1);
-    for chunk in tiles.chunks(group) {
-        if ctl.cancelled() {
-            return None;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        let results: Vec<(Rect, Vec<f32>)> = {
-            use rayon::prelude::*;
-            chunk.par_iter().map(run).collect()
-        };
-        #[cfg(target_arch = "wasm32")]
-        let results: Vec<(Rect, Vec<f32>)> = chunk.iter().map(run).collect();
-        if ctl.cancelled() {
-            return None;
-        }
-        // Shape Blur can reject malformed geometry or an allocation failure.
-        // Do not hand an incomplete tile to Surface::write_region.
-        if shape.is_some() && results.iter().any(|(t, data)| data.len() != t.width() as usize * t.height() as usize * fmt.channels()) {
-            return None;
-        }
-        for (t, data) in results {
-            out.write_region(t, &data);
-        }
+        *next = end;
+        Some(end < tiles.len())
     }
-    out.prune();
-    ctl.progress(1.0);
-    Some(out)
 }
 
 /// [`apply_tiled_with`] for the blurs run as box passes ([`blur::box_widths`]): the whole area at

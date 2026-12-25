@@ -3,7 +3,7 @@ import { useKitEditor, type PreviewDialogPreview } from '@kition/sdk/editor'
 import { editLeases, photoLeaseKit } from '../collaborationLeases'
 import type { PhotoInfo } from '../photo'
 import { pointerHeld, whenReleased } from '../hands'
-import { createGlimpse, glimpses, pixelBudget, type GlimpsePreview } from './glimpse'
+import { createGlimpse, glimpses, inSlices, pixelBudget, type GlimpsePreview } from './glimpse'
 import { createPreview, previewCanvas, previewSteps, PREVIEW_DEBOUNCE_MS } from './preview'
 
 /** `value`, once it has stayed the same (as JSON) for `ms`, and `waits` (asked then) lets it: while it does, once the pointer is let go. */
@@ -96,22 +96,37 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
       const canvas = previewCanvas.glimpse
       if (canvas && stepsNow.current(paramsNow.current).every((step) => glimpses(step.command))) {
         const budget = pixelBudget()
+        // The values the canvas shows small, or whole.
+        let seen = ''
         return createGlimpse({
-          show: async (values, moving) => {
+          show: async (values, moving, wanted) => {
             const list = stepsNow.current(values)
             if (!moving) await hold(list)
-            const steps = []
+            const steps: PreviewStep[] = []
             for (const step of list) {
               const aimed = await canvas.aim(step.command, step.params)
               if (!aimed) throw new Error(t('dialog.refused'))
               steps.push({ command: step.command, params: aimed })
             }
-            const view = moving ? canvas.view() : null
-            if (moving && !view) throw new Error('no canvas')
-            const started = performance.now()
-            const pixels = Number.isFinite(budget.pixels) ? { pixels: budget.pixels } : {}
-            const reduction = await canvas.show(JSON.stringify(view ? { steps, view: view.area, reduction: view.reduction, ...pixels } : { steps }), !view)
-            if (view) budget.took(performance.now() - started, view, reduction)
+            const key = JSON.stringify(steps)
+            const small = async () => {
+              const view = canvas.view()
+              if (!view) throw new Error('no canvas')
+              const started = performance.now()
+              const pixels = Number.isFinite(budget.pixels) ? { pixels: budget.pixels } : {}
+              const reduction = await canvas.show(JSON.stringify({ steps, view: view.area, reduction: view.reduction, ...pixels }), false)
+              budget.took(performance.now() - started, view, reduction)
+              seen = key
+            }
+            if (moving) return small()
+            const done = await inSlices(async (pixels) => {
+              if (await canvas.show(JSON.stringify({ steps, slice: pixels }), true)) return true
+              // It takes a while, and nothing of it is on the canvas yet (the dialog just opened).
+              if (seen !== key) await small().then(paint, () => void (seen = key))
+              return false
+            }, wanted)
+            if (done) seen = key
+            return done
           },
           end: canvas.end,
           run,
@@ -130,6 +145,9 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
   // While the canvas follows a value the pointer drags, the full size is worked out on release: it would hold up the next value.
   const settled = useDebounced(params, PREVIEW_DEBOUNCE_MS, () => previewing && !!live?.follows && pointerHeld())
   const settledNow = useRef(settled)
+  // Values that moved away and came back are shown whole again: the dialog hears of each rest.
+  const rests = useRef(0)
+  if (settledNow.current !== settled) rests.current += 1
   settledNow.current = settled
   const moved = JSON.stringify(params)
   const opened = useRef(moved)
@@ -143,7 +161,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
         begin: () => preview.show(settledNow.current),
         update: () => preview.show(settledNow.current),
         end: () => preview.end(),
-        draft: settled,
+        draft: [settled, rests.current],
       }
     : undefined
   return {

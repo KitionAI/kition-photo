@@ -5,13 +5,15 @@
  *
  * While a value moves (`move`) the engine works out what the canvas shows, at the size it shows it,
  * the latest value first and one at a time, so the picture follows the slider. Once it rests
- * (`show`) the whole is worked out at full size: what the canvas shows then is what OK leaves.
+ * (`show`) the whole is worked out at full size: what the canvas shows then is what OK leaves. That
+ * may take seconds on a large picture, so it is done a slice at a time (`inSlices`), and given up as
+ * soon as a value moves again or the dialog is cancelled.
  */
 import { END_GRACE_MS, paramsKey, serially, type Preview } from './preview.ts'
 
 export type GlimpseEngine = {
-  /** Shows what the dialog's commands would leave, the document staying as it is; `moving`: only as the canvas shows it now. Throws when the engine refuses. */
-  show: (params: Record<string, unknown>, moving: boolean) => Promise<unknown>
+  /** Shows what the dialog's commands would leave, the document staying as it is; `moving`: only as the canvas shows it now. Throws when the engine refuses; answers false, showing nothing new, when it gave up because the values are no longer `wanted`. */
+  show: (params: Record<string, unknown>, moving: boolean, wanted: () => boolean) => Promise<unknown>
   /** Shows the document again; `kept`: its commands ran with the values shown. */
   end: (kept: boolean) => Promise<unknown>
   /** Runs the dialog's commands on the document, as one step; throws when refused. */
@@ -44,6 +46,12 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
   let next: Record<string, unknown> | null = null
   let moving: Promise<void> | null = null
   let follows = false
+  // Counts what the dialog asked for: work for something asked before the last is given up.
+  let asked = 0
+  const wantedNow = () => {
+    const mine = (asked += 1)
+    return () => open && asked === mine
+  }
   const cancelEnd = () => {
     if (pendingEnd !== null) unschedule(pendingEnd)
     pendingEnd = null
@@ -56,7 +64,7 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
       if (!params || !open) continue
       try {
         shown = null
-        await engine.show(params, true)
+        await engine.show(params, true, () => true)
         follows = true
         // Newer values are waiting: these are drawn all the same, or a steady drag would show nothing.
         if (open) await engine.paint()
@@ -78,10 +86,12 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
     await engine.end(kept)
     await engine.paint()
   }
-  const drop = () =>
-    serially(async () => {
+  const drop = () => {
+    asked += 1
+    return serially(async () => {
       if (open) await close(false)
     })
+  }
   return {
     get shown() {
       return shown !== null
@@ -91,6 +101,7 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
     },
     move(params) {
       if (!open || pendingEnd !== null) return
+      asked += 1
       next = params
       moving ??= pump().finally(() => {
         moving = null
@@ -99,10 +110,11 @@ export function createGlimpse(engine: GlimpseEngine, schedule: (task: () => void
     show(params) {
       cancelEnd()
       open = true
+      const wanted = wantedNow()
       return serially(async () => {
         const key = paramsKey(params)
         if (!open || shown === key) return
-        await engine.show(params, false)
+        if ((await engine.show(params, false, wanted)) === false) return
         // Values that moved on meanwhile have their own picture on its way.
         if (!moving) shown = key
         await engine.paint()
@@ -141,6 +153,23 @@ export function glimpseView(view: { x: number; y: number; zoom: number; width: n
     area: [Math.floor(view.x), Math.floor(view.y), Math.ceil(view.x + view.width / view.zoom), Math.ceil(view.y + view.height / view.zoom)],
     reduction: drawn < 1 ? Math.max(1, Math.floor(1 / drawn)) : 1,
   }
+}
+
+/** How long the engine may be busy with one slice of a value at rest: about two frames. */
+const SLICE_MS = 40
+/** The fewest pixels of a slice, a tile of them: the first one, which tells how fast the command is. */
+const LEAST_SLICE = 65536
+
+/** Calls `slice` with a number of pixels to work out until it answers that all are done (true), or until nobody wants them any more (false). */
+export async function inSlices(slice: (pixels: number) => Promise<boolean>, wanted: () => boolean, now: () => number = () => performance.now()) {
+  let pixels = LEAST_SLICE
+  while (wanted()) {
+    const started = now()
+    if (await slice(pixels)) return true
+    // Never many times more than the last: the next tiles may be harder.
+    pixels = Math.round(Math.max(LEAST_SLICE, Math.min(4 * pixels, (pixels * SLICE_MS) / Math.max(1, now() - started))))
+  }
+  return false
 }
 
 /** A value slower than this is followed at half the pixels from then on. */

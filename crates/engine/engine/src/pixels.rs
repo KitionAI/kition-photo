@@ -16,9 +16,56 @@ pub fn adjust_surface(s: &mut Surface, adj: &Adjustment, selection: Option<&Surf
 
 /// [`adjust_surface`] of the pixels inside `window` only (`None`: all of them).
 pub fn adjust_surface_in(s: &mut Surface, window: Option<Rect>, adj: &Adjustment, selection: Option<&Surface>, mode: kition_photo_color::ColorMode) {
-    use rayon::prelude::*;
     let r = s.content_bounds();
-    let r = window.map_or(r, |window| r.intersect(&window));
+    adjust_area(s, window.map_or(r, |window| r.intersect(&window)), adj, selection, mode);
+}
+
+/// [`adjust_surface`] a few tiles at a time.
+pub struct AdjustSlices {
+    surface: Surface,
+    adj: Adjustment,
+    selection: Option<Surface>,
+    mode: kition_photo_color::ColorMode,
+    area: Rect,
+    /// The corner of the next tiles, whole tiles from the corner of the first.
+    at: (i32, i32),
+}
+
+impl AdjustSlices {
+    pub fn new(surface: &Surface, adj: &Adjustment, selection: Option<&Surface>, mode: kition_photo_color::ColorMode) -> Self {
+        let area = surface.content_bounds();
+        let corner = |v: i32| v.div_euclid(kition_photo_geom::TILE_SIZE) * kition_photo_geom::TILE_SIZE;
+        Self { surface: surface.clone(), adj: adj.clone(), selection: selection.cloned(), mode, area, at: (corner(area.x0), corner(area.y0)) }
+    }
+
+    /// Adjusts about `pixels` more pixels, a tile at least; whether any are left.
+    pub fn go_on(&mut self, pixels: u32) -> bool {
+        use kition_photo_geom::TILE_SIZE;
+        let mut tiles = (pixels / TILE_SIZE.pow(2).cast_unsigned()).max(1);
+        while tiles > 0 && self.at.1 < self.area.y1 {
+            // As many tiles of this row of them as there are, and as were asked for.
+            let (x, y) = self.at;
+            let left = (self.area.x1 - x).cast_unsigned().div_ceil(TILE_SIZE.cast_unsigned());
+            let run = tiles.min(left);
+            let end = x.saturating_add(run.cast_signed() * TILE_SIZE);
+            let area = Rect::new(x, y, end, y.saturating_add(TILE_SIZE)).intersect(&self.area);
+            adjust_area(&mut self.surface, area, &self.adj, self.selection.as_ref(), self.mode);
+            tiles -= run;
+            let first = self.area.x0.div_euclid(TILE_SIZE) * TILE_SIZE;
+            self.at = if run == left { (first, y.saturating_add(TILE_SIZE)) } else { (end, y) };
+        }
+        self.at.1 < self.area.y1
+    }
+
+    /// The surface with the tiles adjusted so far.
+    pub fn done(self) -> Surface {
+        self.surface
+    }
+}
+
+/// Adjusts the pixels of `s` in `r`.
+fn adjust_area(s: &mut Surface, r: Rect, adj: &Adjustment, selection: Option<&Surface>, mode: kition_photo_color::ColorMode) {
+    use rayon::prelude::*;
     if r.is_empty() {
         return;
     }
