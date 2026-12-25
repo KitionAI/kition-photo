@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Chinese, Japanese and Korean type shows in the pictures an agent makes: the headless kit carries the
+  editor's two fonts for them (6 MB). Every such character was a box.
+- The check reports type drawn as missing-glyph boxes as a warning, not as a note. A font drawn with a
+  substitute stays a note.
+
 ## 0.2.8
 
 - What an agent's step with `basis` depends on is answered alike whether the image is open in an editor

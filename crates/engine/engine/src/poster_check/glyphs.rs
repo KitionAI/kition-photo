@@ -38,7 +38,8 @@ pub(in crate::check) fn missing_glyphs(pieces: &[Piece], fonts: &mut dyn Fonts, 
         }
         let mut d = Diagnostic::new(
             "photo.font-substituted",
-            Severity::Info,
+            // Unlike a family drawn with a substitute (info), this copy cannot be read.
+            Severity::Warning,
             format!(
                 "Type layer \"{name}\" draws {} as missing-glyph boxes. Select or load a font covering those characters, or revise that copy.",
                 named.join(", ")

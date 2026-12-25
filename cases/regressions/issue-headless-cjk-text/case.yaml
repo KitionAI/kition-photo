@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-headless-cjk-text
+feature: photo.agent.act
+intent: >-
+  Chinese, Japanese and Korean type an agent sets is drawn as itself in the pictures the headless
+  kit exports and in none of them as the missing-glyph box, and the check does not report it (every
+  such character was a box): the executable carries the fonts the editor gives its engine. A
+  character no font has is reported as a warning.
+layer: gate
+source:
+  kind: issue
+  from: the headless kit drew Chinese type as missing-glyph boxes in every export
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: cjk_text }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"

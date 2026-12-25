@@ -11,6 +11,9 @@
 //! engine reads and writes no file by path, starts no program and scans no font folder, and reads a
 //! linked object layer's source only through the host, never outside the workspace.
 //!
+//! No host gives this process fonts: its build compiles in the editor's Chinese and Korean fonts
+//! (`build.rs`), so an agent's pictures show such type.
+//!
 //! The identity a file carries (`file.identity`, `file.fork`): a `.kphoto` embeds its KDM state's
 //! content (`content.json`), so a byte copy is the same document and a fork holds a copy under a
 //! new id ([`PhotoFiles`]); a PSD or PSB embeds none. No host keeps this process's assets, so every
@@ -24,6 +27,9 @@ use kition_headless::{EmbeddedKdmState, FileIdentity, Headless, KitInfo};
 use kition_kit_server::{ErrorReason, RpcError};
 use kition_photo_engine::kdm_model::kition_kit::kdm::Schema;
 use kition_photo_engine::kdm_model::kition_kit::session::KitModel;
+
+// `FONTS`: the editor's Chinese and Korean fonts the build compiled in, in its order.
+include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
 
 /// Where this kit's files keep the document's KDM state (Kit Process Protocol section 5.6): a
 /// `.kphoto`'s `content.json`, and a package's assets
@@ -53,6 +59,9 @@ fn main() -> std::process::ExitCode {
     // Agents read the image in the form they write it (`kition_photo_kit::agent`).
     kition_photo_kit::agent::serve_agents();
     kition_photo_engine::kdm_model::kphoto::package_every_file(true);
+    for font in FONTS {
+        kition_photo_kit::add_font(font);
+    }
     let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), kition_photo_kit::SANDBOXED, kition_photo_kit::EDITOR_STATE) {
         Ok(kit) => kit,
         Err(error) => {
