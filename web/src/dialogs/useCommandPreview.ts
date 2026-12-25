@@ -2,17 +2,29 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useKitEditor, type PreviewDialogPreview } from '@kition/sdk/editor'
 import { editLeases, photoLeaseKit } from '../collaborationLeases'
 import type { PhotoInfo } from '../photo'
-import { createPreview, previewSteps, PREVIEW_DEBOUNCE_MS } from './preview'
+import { pointerHeld, whenReleased } from '../hands'
+import { createGlimpse, glimpses, pixelBudget, type GlimpsePreview } from './glimpse'
+import { createPreview, previewCanvas, previewSteps, PREVIEW_DEBOUNCE_MS } from './preview'
 
-/** `value`, once it has stayed the same (as JSON) for `ms`. */
-export function useDebounced<T>(value: T, ms: number): T {
+/** `value`, once it has stayed the same (as JSON) for `ms`, and `waits` (asked then) lets it: while it does, once the pointer is let go. */
+export function useDebounced<T>(value: T, ms: number, waits: () => boolean = () => false): T {
   const [settled, setSettled] = useState(value)
   const key = JSON.stringify(value)
   const latest = useRef(value)
   latest.current = value
+  const waitsNow = useRef(waits)
+  waitsNow.current = waits
   useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(latest.current), ms)
-    return () => window.clearTimeout(timer)
+    const settle = () => setSettled(latest.current)
+    let calledOff = () => {}
+    const timer = window.setTimeout(() => {
+      if (waitsNow.current()) calledOff = whenReleased(settle)
+      else settle()
+    }, ms)
+    return () => {
+      window.clearTimeout(timer)
+      calledOff()
+    }
   }, [key, ms])
   return settled
 }
@@ -23,6 +35,9 @@ export function useDebounced<T>(value: T, ms: number): T {
  * change take the preview's step away and run again, 150 ms after the last change), `ok` that
  * leaves one history step with `params`, and `cancel` that takes the preview's step away. A
  * refused or failed run throws, so the dialog shows why and stays open.
+ *
+ * A command the engine can show without running it (`glimpse.ts`) leaves no step until OK, and the
+ * canvas follows its values while they move.
  */
 export function useCommandPreview(command: string, params: Record<string, unknown>, previewing: boolean) {
   return useStepsPreview(command, (values) => [{ command, params: values }], params, previewing)
@@ -49,46 +64,80 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
   sessionNow.current = session
   const stepsNow = useRef(steps)
   stepsNow.current = steps
+  const paramsNow = useRef(params)
+  paramsNow.current = params
   const preview = useMemo(
     () => {
       let runs = 0
       const { quietly, undo, refresh, paint } = previewSteps((...args) => sessionNow.current.run(...args))
-      return createPreview({
-        run: async (values) => {
-          const list = stepsNow.current(values)
-          const doc = sessionNow.current.doc
-          if (doc && host.init.capabilities.includes('lease')) {
-            held.current ??= editLeases(photoLeaseKit(t), host, doc, () => sessionNow.current.state as PhotoInfo | null)
-            try {
-              for (const step of list) await held.current.hold(step.command,step.params)
-            } catch (error) {
-              await release()
-              throw error
+      /** Holds what `list` edits before it is shown or run, so nobody else changes it meanwhile. */
+      const hold = async (list: readonly PreviewStep[]) => {
+        const doc = sessionNow.current.doc
+        if (!doc || !host.init.capabilities.includes('lease')) return
+        held.current ??= editLeases(photoLeaseKit(t), host, doc, () => sessionNow.current.state as PhotoInfo | null)
+        try {
+          for (const step of list) await held.current.hold(step.command, step.params)
+        } catch (error) {
+          await release()
+          throw error
+        }
+      }
+      const run = async (values: Record<string, unknown>) => {
+        const list = stepsNow.current(values)
+        await hold(list)
+        // Several commands are one step: the same key, new for each run (a run never merges with the one before).
+        runs += 1
+        const coalesce = list.length > 1 ? `photo-dialog-${id}-${Date.now()}-${runs}` : undefined
+        for (const step of list) {
+          const result = await quietly(step.command, coalesce ? { ...step.params, coalesce } : step.params)
+          if (result === null) throw new Error(t('dialog.refused'))
+        }
+      }
+      const canvas = previewCanvas.glimpse
+      if (canvas && stepsNow.current(paramsNow.current).every((step) => glimpses(step.command))) {
+        const budget = pixelBudget()
+        return createGlimpse({
+          show: async (values, moving) => {
+            const list = stepsNow.current(values)
+            if (!moving) await hold(list)
+            const steps = []
+            for (const step of list) {
+              const aimed = await canvas.aim(step.command, step.params)
+              if (!aimed) throw new Error(t('dialog.refused'))
+              steps.push({ command: step.command, params: aimed })
             }
-          }
-          // Several commands are one step: the same key, new for each run (a run never merges with the one before).
-          runs += 1
-          const coalesce = list.length > 1 ? `photo-dialog-${id}-${Date.now()}-${runs}` : undefined
-          for (const step of list) {
-            const result = await quietly(step.command, coalesce ? { ...step.params, coalesce } : step.params)
-            if (result === null) throw new Error(t('dialog.refused'))
-          }
-        },
-        undo,
-        refresh,
-        paint,
-        revision: () => sessionNow.current.doc?.info.revision ?? 0,
-      })
+            const view = moving ? canvas.view() : null
+            if (moving && !view) throw new Error('no canvas')
+            const started = performance.now()
+            const pixels = Number.isFinite(budget.pixels) ? { pixels: budget.pixels } : {}
+            const reduction = await canvas.show(JSON.stringify(view ? { steps, view: view.area, reduction: view.reduction, ...pixels } : { steps }), !view)
+            if (view) budget.took(performance.now() - started, view, reduction)
+          },
+          end: canvas.end,
+          run,
+          paint,
+          refresh,
+          frame: (callback) => void requestAnimationFrame(() => callback()),
+        })
+      }
+      return createPreview({ run, undo, refresh, paint, revision: () => sessionNow.current.doc?.info.revision ?? 0 })
     },
     // One preview for the dialog's life; `t` only words an error.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id],
   )
-  const settled = useDebounced(params, PREVIEW_DEBOUNCE_MS)
+  const live = 'move' in preview ? (preview as GlimpsePreview) : null
+  // While the canvas follows a value the pointer drags, the full size is worked out on release: it would hold up the next value.
+  const settled = useDebounced(params, PREVIEW_DEBOUNCE_MS, () => previewing && !!live?.follows && pointerHeld())
   const settledNow = useRef(settled)
   settledNow.current = settled
-  const paramsNow = useRef(params)
-  paramsNow.current = params
+  const moved = JSON.stringify(params)
+  const opened = useRef(moved)
+  useEffect(() => {
+    if (!previewing || opened.current === moved) return
+    opened.current = ''
+    live?.move(paramsNow.current)
+  }, [moved, live, previewing])
   const dialogPreview: PreviewDialogPreview | undefined = previewing
     ? {
         begin: () => preview.show(settledNow.current),

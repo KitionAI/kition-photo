@@ -15,6 +15,8 @@
  * right after.
  */
 
+import type { GlimpseView } from './glimpse.ts'
+
 export type PreviewEngine = {
   /** Runs the command with `params`; throws when the engine refuses it. */
   run: (params: Record<string, unknown>) => Promise<unknown>
@@ -66,8 +68,20 @@ export function wholePreviews(doc: PixelSource) {
   }
 }
 
-/** How the open editor draws its canvas for a preview (`PreviewEngine.paint`), set by the editor; null without a canvas. */
-export const previewCanvas: { paint: (() => Promise<unknown>) | null } = { paint: null }
+/** What a preview needs of the open document's engine to show values without changing the document (`glimpse.ts`). */
+export type GlimpseCanvas = {
+  /** `glimpseShow`: shows what `request` asks for, `whole` at full size; answers how many image pixels one of the copy's stands for. */
+  show: (request: string, whole: boolean) => Promise<number>
+  /** `glimpseEnd`. */
+  end: (kept: boolean) => Promise<unknown>
+  /** A command's params as the editor's session runs it: at the layer mask, when that is what the person edits; null when it runs nowhere. */
+  aim: (command: string, params: Record<string, unknown>) => Promise<Record<string, unknown> | null | undefined>
+  /** What the canvas shows now; null before it is laid out. */
+  view: () => GlimpseView | null
+}
+
+/** How the open editor draws its canvas for a preview (`PreviewEngine.paint`), and shows one without changing the document (`glimpse`), set by the editor; null without a canvas. */
+export const previewCanvas: { paint: (() => Promise<unknown>) | null; glimpse?: GlimpseCanvas | null } = { paint: null }
 
 /**
  * The parts of a `PreviewEngine` every editor preview shares: `run` for its commands, and taking
@@ -115,6 +129,16 @@ let queue: Promise<unknown> = Promise.resolve()
 /** How many of those calls are not done yet. */
 let waiting = 0
 
+/** `task` after every preview's call so far, whichever dialog's. */
+export function serially<T>(task: () => Promise<T>): Promise<T> {
+  waiting += 1
+  const next = queue.then(task, task).finally(() => {
+    waiting -= 1
+  })
+  queue = next.catch(() => undefined)
+  return next
+}
+
 /** Until every preview's call so far is done, or null when none is under way: a command run in between would come between a preview and its undo. */
 export const previewsUnderWay = (): Promise<unknown> | null => (waiting ? queue : null)
 
@@ -122,14 +146,6 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
   // The preview on the canvas: its values and the revision its run left.
   let applied: { key: string; revision: number } | null = null
   let pendingEnd: unknown = null
-  const serial = <T>(task: () => Promise<T>): Promise<T> => {
-    waiting += 1
-    const next = queue.then(task, task).finally(() => {
-      waiting -= 1
-    })
-    queue = next.catch(() => undefined)
-    return next
-  }
   const cancelEnd = () => {
     if (pendingEnd !== null) unschedule(pendingEnd)
     pendingEnd = null
@@ -163,7 +179,7 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
       if (refused || !more()) await engine.refresh?.()
     }
   }
-  const drop = () => serial(() => (applied ? thenShown(undoApplied) : Promise.resolve()))
+  const drop = () => serially(() => (applied ? thenShown(undoApplied) : Promise.resolve()))
   const runOnce = async (params: Record<string, unknown>) => {
     const before = engine.revision()
     await engine.run(params)
@@ -176,7 +192,7 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
     },
     show(params, more) {
       cancelEnd()
-      return serial(() =>
+      return serially(() =>
         thenShown(async () => {
           const revision = await replaced(() => runOnce(params))
           applied = revision === null ? null : { key: paramsKey(params), revision }
@@ -196,7 +212,7 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
     },
     commit(params) {
       cancelEnd()
-      return serial(async () => {
+      return serially(async () => {
         const kept = applied
         if (kept && kept.key === paramsKey(params) && engine.revision() === kept.revision) {
           applied = null
