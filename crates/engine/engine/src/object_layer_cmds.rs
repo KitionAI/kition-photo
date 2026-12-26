@@ -175,17 +175,22 @@ pub fn source_decode_count(bytes: &[u8], fmt: PixelFormat) -> u32 {
 }
 
 fn buffer_to_surface(buf: &kition_photo_compose::Buffer, fmt: PixelFormat) -> Surface {
+    let mut s = Surface::new(fmt);
+    write_buffer(&mut s, buf);
+    s.prune();
+    s
+}
+
+fn write_buffer(s: &mut Surface, buf: &kition_photo_compose::Buffer) {
+    let fmt = s.format();
     let n = fmt.channels();
     let mut data = vec![0.0f32; buf.px.len() * n];
     for (p, out) in buf.px.iter().zip(data.chunks_exact_mut(n)) {
         kition_photo_raster::from_rgba_into(&fmt, *p, out);
     }
-    let mut s = Surface::new(fmt);
     if !buf.rect.is_empty() {
         s.write_region(buf.rect, &data);
     }
-    s.prune();
-    s
 }
 
 /// An SVG source rendered at `scale` times its own size (cached per scale), so a vector smart
@@ -243,16 +248,7 @@ pub fn stack_image(file_name: &str, bytes: &[u8], fmt: PixelFormat, mode: kition
         all => all,
     };
     let bounds = doc.bounds();
-    let frames: Vec<Vec<[f32; 4]>> = layers
-        .iter()
-        .filter(|l| l.visible)
-        .map(|l| {
-            let mut one = l.clone();
-            one.blend = BlendMode::Normal;
-            one.clipped = false;
-            kition_photo_compose::render_layer(&one, bounds).px
-        })
-        .collect();
+    let frames: Vec<Layer> = layers.iter().filter(|l| l.visible).map(|l| Layer { blend: BlendMode::Normal, clipped: false, ..l.clone() }).collect();
     if frames.is_empty() {
         return Err(EngineError::Other("the object layer's contents have no visible layers".into()));
     }
@@ -269,8 +265,15 @@ pub fn stack_image(file_name: &str, bytes: &[u8], fmt: PixelFormat, mode: kition
         kition_photo_doc::StackMode::Summation => Stat::Summation,
         kition_photo_doc::StackMode::Variance => Stat::Variance,
     };
-    let buf = kition_photo_compose::Buffer { rect: bounds, px: kition_photo_algo::stack::combine(&frames, stat) };
-    let img = SourceImage { surface: Arc::new(buffer_to_surface(&buf, fmt)), bounds };
+    // In bands of all the frames together: whole, each of them is as large as the image is in floats.
+    let mut surface = Surface::new(fmt);
+    kition_photo_compose::render_layers_apart(&frames, bounds, kition_photo_compose::BAND_PIXELS, |band| {
+        let rect = band[0].rect;
+        let px: Vec<_> = band.into_iter().map(|frame| frame.px).collect();
+        write_buffer(&mut surface, &kition_photo_compose::Buffer { rect, px: kition_photo_algo::stack::combine(&px, stat) });
+    });
+    surface.prune();
+    let img = SourceImage { surface: Arc::new(surface), bounds };
     cache_put(key, img.clone());
     Ok(img)
 }

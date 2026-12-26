@@ -1018,6 +1018,47 @@ fn shapeless_effects_render_the_same_in_bands_and_parts() {
     }
 }
 
+/// Layers rendered apart for a statistic over them come in bands that together hold what was asked
+/// for, never a whole composite of each, and the bands are the layers as rendered whole: effects,
+/// a feathered mask and a fill laid out over the canvas do not end at a band.
+#[test]
+fn layers_rendered_apart_come_in_bands_of_the_whole() {
+    for depth in [SampleType::U8, SampleType::F32] {
+        let mut d = shapeless_fx_doc(depth);
+        let mut soft = solid_layer("soft", d.bounds(), [0.1, 0.4, 0.7, 1.0]);
+        let mut mask = LayerMask::hide_all();
+        mask.surface.fill_rect(Rect::new(0, 100, 30, 420), &[1.0]);
+        mask.feather = 9.0;
+        soft.mask = Some(mask);
+        d.layers.push(soft);
+        let canvas = d.bounds();
+        let whole: Vec<Buffer> = d.layers.iter().map(|layer| render_layer(layer, canvas)).collect();
+        let row = u64::from(canvas.width()) * d.layers.len() as u64;
+        for (pixels, calls) in [(row * 7 + 1, 92), (row * 640, 1)] {
+            purge_effect_cache();
+            let mut apart = vec![Vec::new(); d.layers.len()];
+            let mut called = 0;
+            render_layers_apart(&d.layers, canvas, pixels, |band| {
+                called += 1;
+                assert!(band.iter().map(|buffer| buffer.px.len() as u64).sum::<u64>() <= pixels);
+                assert_eq!(band.len(), apart.len());
+                for (all, buffer) in apart.iter_mut().zip(band) {
+                    all.extend(buffer.px);
+                }
+            });
+            assert_eq!(called, calls, "640 rows, 7 at a time or all at once");
+            for ((whole, apart), layer) in whole.iter().zip(&apart).zip(&d.layers) {
+                assert!(whole.px == *apart, "{depth:?}, {pixels} pixels: {} differs", layer.name);
+            }
+        }
+        // Less than a row of each layer is not less than a row.
+        let top = Rect::new(0, 0, 48, 2);
+        let mut rows = Vec::new();
+        render_layers_apart(&d.layers, top, 1, |band| rows.push(band[0].rect));
+        assert_eq!(rows, [Rect::new(0, 0, 48, 1), Rect::new(0, 1, 48, 2)]);
+    }
+}
+
 #[test]
 fn shapeless_effect_maps_cover_only_the_band_being_rendered() {
     // Transparency Shapes Layer off makes an effect region the whole canvas: on a 1920 × 103675

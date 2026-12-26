@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-stack-mode-memory
+feature: photo.layer.object-layers
+intent: >-
+  A stack mode combines the layers of an object's contents in bands that hold a bounded number of
+  pixels for all of them together, and the picture is the one whole layers give. Before, every layer
+  was drawn whole at once, and a stack of large photos took more memory than a browser has.
+layer: gate
+dimension: performance
+source: { kind: synthetic, from: crates/engine/compose/src/tests.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-compose, filter: layers_rendered_apart_come_in_bands_of_the_whole }
+  - cargo-test: { package: kition-photo-engine, filter: a_stack_of_frames_too_large_for_one_band_is_one_picture }
+expected: [{ actual: out:cargo-test, compare: exit, value: 0 }]
+timeout_s: 60
+since: "2026-12-26"

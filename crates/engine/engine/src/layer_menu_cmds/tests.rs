@@ -412,6 +412,44 @@ fn stack_modes_render_from_the_nested_layers() {
     assert!(!session(8, "rgb").is_enabled("layer.stackMode.mean"));
 }
 
+/// A stack is combined in bands, each holding every frame's rows: frames too large for one band
+/// give one picture, with no seam where a band ends.
+#[test]
+fn a_stack_of_frames_too_large_for_one_band_is_one_picture() {
+    const SIDE: i32 = 1800;
+    assert!(3 * (SIDE as u64).pow(2) > kition_photo_compose::BAND_PIXELS, "more than one band");
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": SIDE, "height": SIDE, "background": "transparent"})).unwrap();
+    s.edit("frames", |doc, active| {
+        let fmt = doc.pixel_format();
+        let mut kids = Vec::new();
+        // The middle value of the upper half is 0.4, of the lower half 0.6.
+        for (k, (upper, lower)) in [(0.2, 0.6), (0.4, 1.0), (0.8, 0.2)].into_iter().enumerate() {
+            let mut l = Layer::raster(format!("f{k}"), fmt);
+            let surf = l.surface_mut().unwrap();
+            for (y0, y1, v) in [(0, SIDE / 2, upper), (SIDE / 2, SIDE, lower)] {
+                surf.fill_rect(Rect::new(0, y0, SIDE, y1), &kition_photo_raster::from_rgba(&fmt, [v, v, v, 1.0]));
+            }
+            kids.push(l);
+        }
+        let g = Layer::new("stack", LayerContent::Group(kition_photo_doc::Group { children: kids, expanded: true, artboard: None }));
+        let smart = crate::object_layer_cmds::layer_to_smart(doc, &g)?;
+        *active = Some(smart.id);
+        doc.layers = vec![smart];
+        Ok(())
+    })
+    .unwrap();
+    s.execute("layer.stackMode.median", json!({})).unwrap();
+    let LayerContent::Smart(object) = &active(&s).content else { panic!("not an object layer") };
+    let cache = object.cache.as_ref().unwrap();
+    assert_eq!(cache.content_bounds(), Rect::new(0, 0, SIDE, SIDE));
+    let column: Vec<f32> = (0..SIDE).map(|y| cache.rgba(1234, y)[0]).collect();
+    for (y, value) in column.iter().enumerate() {
+        let want = if y < SIDE as usize / 2 { 0.4 } else { 0.6 };
+        assert!((value - want).abs() < 2.0 / 255.0, "row {y}: {value}, not {want}");
+    }
+}
+
 #[test]
 fn stack_mode_rejects_sources_without_visible_layers() {
     for depth in DEPTHS {

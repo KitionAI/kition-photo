@@ -657,7 +657,7 @@ features:
     status: partial
     commands: [layer.objectLayers.newObjectLayerViaCopy, layer.objectLayers.rasterize, layer.objectLayers.editContents, layer.objectLayers.saveContents, layer.objectLayers.replaceContents, layer.objectLayers.exportContents, layer.objectLayers.relinkToFile, layer.objectLayers.updateModifiedContent, layer.objectLayers.updateAllModifiedContent, layer.objectLayers.convertToEmbedded, layer.objectLayers.convertToLinked, layer.stackMode.entropy, layer.stackMode.kurtosis, layer.stackMode.maximum, layer.stackMode.mean, layer.stackMode.median, layer.stackMode.minimum, layer.stackMode.range, layer.stackMode.skewness, layer.stackMode.standardDeviation, layer.stackMode.summation, layer.stackMode.variance, layer.stackMode.none, layer.objectLayers.revealInFinder, layer.objectLayers.warp, layer.objectLayers.pinWarp, layer.objectLayers.perspectiveWarp]
     paths: [crates/engine/engine/src/object_layer_cmds.rs, crates/engine/automation/src/workspace.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/distort_cmds.rs, crates/formats/format/src/host_files.rs, bindings/headless/tests/workspace_only.rs]
-    cases: [regressions/issue-workspace-escape]
+    cases: [regressions/issue-workspace-escape, regressions/issue-stack-mode-memory]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"

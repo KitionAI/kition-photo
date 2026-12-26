@@ -260,26 +260,47 @@ pub fn flatten(doc: &Document) -> Buffer {
 
 /// Render an arbitrary subset: a single layer (e.g. for thumbnails), isolated.
 pub fn render_layer(layer: &Layer, rect: Rect) -> Buffer {
+    render_layer_part(layer, rect, rect)
+}
+
+/// `rect` of what [`render_layer`] gives over all of `canvas`.
+fn render_layer_part(layer: &Layer, canvas: Rect, rect: Rect) -> Buffer {
     let mut buf = Buffer::transparent(rect);
     let patterns = pattern::PreparedPatterns::new(&[], pattern::PREPARED_PATTERN_BYTES);
-    composite_stack_at(
-        std::slice::from_ref(layer),
-        &mut buf,
-        &Ctx {
-            canvas: rect,
-            transfer: adjust::Transfer::Srgb,
-            light: kition_photo_doc::GlobalLight::default(),
-            patterns: &patterns,
-            mode: kition_photo_color::ColorMode::Rgb,
-            depth: kition_photo_color::SampleType::F32,
-            vector_masks: RenderVectorMasks::default(),
-            fx_maps: Default::default(),
-            fx_clip: Default::default(),
-            doc: None,
-        },
-        advanced::Scope::ROOT,
-    );
+    let cx = Ctx {
+        canvas,
+        transfer: adjust::Transfer::Srgb,
+        light: kition_photo_doc::GlobalLight::default(),
+        patterns: &patterns,
+        mode: kition_photo_color::ColorMode::Rgb,
+        depth: kition_photo_color::SampleType::F32,
+        vector_masks: RenderVectorMasks::default(),
+        fx_maps: Default::default(),
+        fx_clip: Default::default(),
+        doc: None,
+    };
+    cx.set_fx_clip(rect);
+    composite_stack_at(std::slice::from_ref(layer), &mut buf, &cx, advanced::Scope::ROOT);
     buf
+}
+
+/// Each of `layers` alone, as [`render_layer`] gives it over `canvas`, the same rows of all of them
+/// at a time and top to bottom: `sink` gets a buffer per layer. Those of one call hold at most
+/// `pixels` together (a row of each layer when that is more), so combining many layers of a large
+/// image takes no more memory than one band of it ([`BAND_PIXELS`]).
+pub fn render_layers_apart(layers: &[Layer], canvas: Rect, pixels: u64, mut sink: impl FnMut(Vec<Buffer>)) {
+    if canvas.is_empty() || layers.is_empty() {
+        return;
+    }
+    let row = u64::from(canvas.width()).saturating_mul(layers.len() as u64);
+    let rows = i32::try_from(pixels / row).unwrap_or(i32::MAX).max(1);
+    let mut y = canvas.y0;
+    while y < canvas.y1 {
+        let y1 = y.saturating_add(rows).min(canvas.y1);
+        let part = Rect::new(canvas.x0, y, canvas.x1, y1);
+        sink(layers.iter().map(|layer| render_layer_part(layer, canvas, part)).collect());
+        y = y1;
+    }
 }
 
 /// Documents above this many pixels get thumbnails from a proxy (see [`proxy`]) when that is
