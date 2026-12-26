@@ -104,6 +104,19 @@ fn type_is_set_in_the_fonts_the_host_lends() {
     let revision = doc.revision();
     doc.resources_came();
     assert_eq!(doc.revision(), revision, "nothing waits any more");
+
+    // A family the host did not list is listed once a face of it is lent. The type of others is left
+    // alone, and a loan made again after the redraw adds nothing.
+    let kai = || vec![FontFile { bytes: TestFont::new("Test Kai").build(), indices: vec![] }];
+    let listed = |doc: &mut PhotoDocument| families(doc).iter().filter(|family| **family == json!("Test Kai")).count();
+    assert_eq!(listed(&mut doc), 0);
+    assert_eq!(PhotoDocument::add_fonts(kai()), 1);
+    assert_eq!(listed(&mut doc), 1);
+    let revision = doc.revision();
+    assert_eq!((PhotoDocument::add_fonts(lend()), PhotoDocument::add_fonts(kai())), (0, 0), "lent again");
+    doc.resources_came();
+    assert_eq!(doc.revision(), revision);
+    assert_eq!(listed(&mut doc), 1);
     let mut anew = image("anew.kphoto");
     anew.execute("text.add", type_in("Test Song", "中文标题 Q1", 80)).unwrap();
     anew.execute("text.add", heavy).unwrap();

@@ -105,7 +105,7 @@ try {
   await kit.getByTestId('photo-cmd-edit.redo').click()
   await until(async () => (await familyOf(latin)) === 'Lora', 40)
   await workspace.focus()
-  step('choosing Lora loads it (a moment’s loading note) and the layer is drawn in it: the glyphs change', seenLoading && (await familyOf(latin)) === 'Lora' && wasRead('fonts/lora/Lora-Variable.ttf') && unlike(sans, serif) > 4, `family ${await familyOf(latin)}, difference ${unlike(sans, serif).toFixed(1)}`)
+  step('choosing Lora loads it (a moment’s loading note) and the layer is drawn in it: the glyphs change', seenLoading && (await familyOf(latin)) === 'Lora' && wasRead('fonts/lora/Lora-Variable.ttf') && (await engineFamilies()).includes('Lora') && unlike(sans, serif) > 4, `family ${await familyOf(latin)}, difference ${unlike(sans, serif).toFixed(1)}`)
   step('the field shows the chosen family, in its own face', (await fontField.inputValue()) === 'Lora' && ownFace, `${await fontField.inputValue()}, page has Lora ${ownFace}`)
 
   // ---------------------------------------------------------------- Chinese in a serif, without boxes
@@ -135,7 +135,7 @@ try {
   const before = wasRead('fonts/tinos/Tinos-Regular.ttf')
   const times = await addText({ x: 80, y: 700, text: 'Times-like Tinos', fontSize: 40, fontFamily: 'Tinos', name: 'Tinos type' })
   const loaded = await until(async () => wasRead('fonts/tinos/Tinos-Regular.ttf'), 100)
-  step('type that names a family (Tinos) has its file read without being chosen', !before && loaded, `read before ${before}, after ${loaded}`)
+  step('type that names a family (Tinos) has its file read without being chosen, and the engine still lists it', !before && loaded && (await engineFamilies()).includes('Tinos'), `read before ${before}, after ${loaded}`)
   // The engine draws it in that file: not left undrawn, and not in Inter, which stands in for a family it lacks.
   await until(async () => ink((await darkness(await boundsOf(times)))[0]) > 8, 100)
   const tbox = await boundsOf(times)
