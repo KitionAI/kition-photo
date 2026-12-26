@@ -74,7 +74,7 @@ Every sample is built with Photo's own commands. [See all of them](https://githu
 
 | Opens | Creates | Exports |
 | --- | --- | --- |
-| `.psd`, `.psb`, `.kphoto` | `.psd`, `.kphoto` | `.png`, `.jpg`, `.tiff`, `.webp` |
+| `.psd`, `.psb`, `.kphoto` | `.psd`, `.kphoto` | `.png`, `.jpg`, `.tiff`, `.webp`, `.mp4` |
 
 ## Quick start
 
