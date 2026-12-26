@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { toast, useHostPick, useKitEditor, useUi, type KitCanvasHandle } from '@kition/sdk/editor'
-import { OPEN_ACCEPT, PLACE_ACCEPT, dragHasFiles, dropCenters, fromBase64, isPlaceable, nameFor, toBase64 } from './files'
+import { OPEN_ACCEPT, PLACE_ACCEPT, dragHasFiles, dropCenters, fromBase64, isPlaceable, nameFor, openLink, saveAsFile, toBase64 } from './files'
 import { pushNotice, reportError } from './ErrorNotices'
+import { OwnCopy, type Decode } from './ownCopy'
 
 /**
  * Files in and out, every one through the host or the browser's own clipboard and drag: Open (the
@@ -43,6 +44,20 @@ const PASTE_WAIT_MS = 600
 
 type DropZone = 'canvas' | 'layers' | null
 
+/** An image file's pixels, or `null` when the browser does not read it. */
+const decoded: Decode = async (image, colors) => {
+  try {
+    const bitmap = await createImageBitmap(new Blob([image.slice().buffer]), { colorSpaceConversion: colors === 'raw' ? 'none' : 'default' })
+    const { width, height } = bitmap
+    const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
+    context?.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    return context ? { width, height, data: context.getImageData(0, 0, width, height).data } : null
+  } catch {
+    return null
+  }
+}
+
 /** Whether the person was told this session that the browser keeps copies off the system clipboard. */
 let toldLocal = false
 
@@ -52,6 +67,7 @@ export function PhotoFileIo({
   canvas,
   size,
   editing,
+  settle,
 }: {
   api: RefObject<FileIo | null>
   workspace: RefObject<HTMLDivElement | null>
@@ -59,16 +75,18 @@ export function PhotoFileIo({
   size: { width: number; height: number } | null
   /** Text is being typed on the canvas: its own clipboard keys win. */
   editing: () => boolean
+  /** Makes what is being typed part of the image, before a file of it is written; false when it could not be. */
+  settle: () => Promise<boolean>
 }) {
   const editor = useKitEditor()
   const { t, host } = editor
   const ui = useUi()
   const hostPick = useHostPick()
   const catcher = useRef<HTMLTextAreaElement>(null)
-  // The size of the image this editor last put on the system clipboard: pasting it back is the engine's paste (its place kept).
-  const ownCopy = useRef<string | null>(null)
-  const now = useRef({ editor, ui, size, hostPick, editing })
-  now.current = { editor, ui, size, hostPick, editing }
+  // The image this editor last put on the system clipboard: pasting it back is the engine's paste (its place kept).
+  const ownCopy = useRef(new OwnCopy(decoded))
+  const now = useRef({ editor, ui, size, hostPick, editing, settle })
+  now.current = { editor, ui, size, hostPick, editing, settle }
 
   useLayoutEffect(() => {
     const surfaceBox = () => workspace.current?.querySelector('[data-testid="kit-canvas-surface"]')?.getBoundingClientRect() ?? null
@@ -113,17 +131,14 @@ export function PhotoFileIo({
       if (allowed('edit.paste')) void run('edit.paste', {})
       else pushNotice(t('error.title'), t('clipboard.noImage'))
     }
-    const sizeKey = (width: number, height: number) => `${width}x${height}`
     /** Pastes `blob` (an image from the system clipboard) as a new layer, or the engine's copy when it is the one the editor put there. */
     const pasteImage = async (blob: Blob, name: string) => {
-      const bitmap = await createImageBitmap(blob).catch(() => null)
-      const key = bitmap ? sizeKey(bitmap.width, bitmap.height) : null
-      bitmap?.close()
-      if (key && key === ownCopy.current && allowed('edit.paste')) {
+      const bytes = new Uint8Array(await blob.arrayBuffer())
+      if (allowed('edit.paste') && (await ownCopy.current.is(bytes))) {
         void run('edit.paste', {})
         return
       }
-      await placeBytes(nameFor({ name, type: blob.type }, t('clipboard.pastedImage')), new Uint8Array(await blob.arrayBuffer()), viewCenter(), true)
+      await placeBytes(nameFor({ name, type: blob.type }, t('clipboard.pastedImage')), bytes, viewCenter(), true)
     }
     const imageOf = (data: DataTransfer | null): File | null => {
       if (!data) return null
@@ -138,24 +153,25 @@ export function PhotoFileIo({
 
     const copy = (command: 'edit.copy' | 'edit.copyMerged') => {
       const engine = doc()
+      const wrote = ownCopy.current.begin()
       const done = run(command, {})
       const png = done.then(async (answer) => {
         if (answer === null || !engine) throw new Error('nothing copied')
         const image = JSON.parse(await engine.invoke<string>('clipboardImage')) as { data: string; width: number; height: number } | null
         if (!image) throw new Error('nothing copied')
-        ownCopy.current = sizeKey(image.width, image.height)
-        return new Blob([fromBase64(image.data).slice().buffer], { type: 'image/png' })
+        return fromBase64(image.data)
       })
+      const blob = png.then((bytes) => new Blob([bytes.slice().buffer], { type: 'image/png' }))
       // The write starts in the key's (or click's) gesture, with the image to come: Safari asks for that.
-      const write = typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write ? navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]) : Promise.reject(new Error('no clipboard'))
-      void write.catch(async () => {
+      const write = typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write ? navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]) : Promise.reject(new Error('no clipboard'))
+      void write.then(() => png.then(wrote)).catch(async () => {
         // Said once a session: the copy still pastes inside Kition Photo.
         if ((await done.catch(() => null)) !== null && !toldLocal) {
           toldLocal = true
           toast('info', t('clipboard.copyLocal'))
         }
       })
-      png.catch(() => undefined)
+      blob.catch(() => undefined)
     }
     const paste = () => {
       const read = navigator.clipboard?.read
@@ -284,7 +300,7 @@ export function PhotoFileIo({
     const open = async () => {
       try {
         const path = await host.pick('open', [...OPEN_ACCEPT])
-        if (path) await host.peer.request('host/open', { link: { path } })
+        if (path) await host.peer.request('host/open', { link: openLink(path) })
       } catch (error) {
         reportError(t, t('file.openFailed'), error)
       }
@@ -303,12 +319,13 @@ export function PhotoFileIo({
       const engine = doc()
       if (!engine || !host.hasService('file.saveAs')) return
       try {
-        const bytes = await engine.save()
-        const name = now.current.editor.session.path.split(/[\\/]/).pop()
-        const answer = await host.service('file.saveAs', { name, format: 'psd', bytes: bytes.slice().buffer })
+        if (!(await now.current.settle())) return
+        const { name, format } = saveAsFile(now.current.editor.session.path)
+        const bytes = await engine.invoke<Uint8Array>('bytesAs', name)
+        const answer = await host.service('file.saveAs', { name, format, bytes: bytes.slice().buffer })
         if (answer.path) toast('success', t('file.savedAs', { path: answer.path }))
       } catch (error) {
-        reportError(t, t('error.title'), error)
+        reportError(t, t('file.copyFailed'), error)
       }
     }
     api.current = { open, place, saveAs, copy, paste }

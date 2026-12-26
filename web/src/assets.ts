@@ -10,11 +10,14 @@
  * - Every asset the image comes to name is kept in the host's store once ([`PhotoAssets.sync`]):
  *   the engine lists the ones it has not listed before (`newAssets`), so a sync after a stroke puts
  *   the few tiles the stroke made, not the image. Puts run a few at a time ([`CONCURRENCY`]); one
- *   that fails goes back on the engine's list (`assetsNotKept`) and is tried at the next sync.
+ *   that fails goes back on the engine's list (`assetsNotKept`) and is tried again a moment later
+ *   and at the next sync. A `.kphoto` names its tiles and holds none, so it is written only once the
+ *   host has them all ([`PhotoAssets.keep`]).
  * - The engine draws the pixels itself, so it is handed the bytes of those it shows and lacks (a
  *   collaborator's new tiles, an image opened from its content), read from the host (`wantedAssets`,
  *   then `addAsset`; not an edit). The SDK reads each hash once per page. A tile the host does not
- *   have yet (its author's put has not landed) is asked for again a moment later ([`RETRY_MS`]).
+ *   have yet (its author's put has not landed) is asked for again a moment later ([`RETRY_MS`]);
+ *   the editor is told while some are on their way and when the tries end without them (`onPixels`).
  *
  * The host and the engine come in as plain functions, so this module runs without a browser.
  */
@@ -67,9 +70,15 @@ export function assetBundle(assets: ReadonlyArray<{ ref: string; bytes: Uint8Arr
   }
   return out
 }
-/** How long until a tile the host did not have is asked for again, at most [`RETRIES`] times. */
+/** Why a file that names the image's tiles was not written ([`PhotoAssets.keep`]); `io/errors.ts` words it. */
+export const NOT_KEPT = 'the host has not kept all of the image\'s pixels, and a Kition Image names them without holding them: it was not written'
+
+/** How long until a tile the host did not have, or did not keep, is tried again, at most [`RETRIES`] times. */
 export const RETRY_MS = 400
 export const RETRIES = 8
+
+/** Whether the engine has all it shows: `loading` while it is asked for, `missing` once the tries ended without it. */
+export type Pixels = 'here' | 'loading' | 'missing'
 
 type Timers = { setTimeout: (run: () => void, ms: number) => unknown; clearTimeout: (handle: unknown) => void }
 
@@ -90,7 +99,8 @@ export async function pool<T, R>(items: readonly T[], limit: number, work: (item
 /**
  * Keeps the image's assets in the host's store and hands the engine the ones it lacks. One `sync`
  * runs at a time; a call made meanwhile runs once more after it. `onShown` is told when bytes
- * handed over later (a retry) changed what the engine shows.
+ * handed over later (a retry) changed what the engine shows; `onPixels`, whether all it shows is
+ * here ([`Pixels`]), when that changes.
  */
 export class PhotoAssets {
   private running: Promise<boolean> | null = null
@@ -98,16 +108,21 @@ export class PhotoAssets {
   private retry: unknown = null
   private retries = 0
   private closed = false
+  /** Whether the host did not take some of the assets the last sync put. */
+  private refused = false
+  private pixels: Pixels = 'here'
   private readonly store: AssetStore
   private readonly engine: AssetEngine
   private readonly onShown: () => void
   private readonly timers: Timers
+  private readonly onPixels: (pixels: Pixels) => void
 
-  constructor(store: AssetStore, engine: AssetEngine, onShown: () => void = () => undefined, timers: Timers = { setTimeout: (run, ms) => globalThis.setTimeout(run, ms), clearTimeout: (handle) => globalThis.clearTimeout(handle as number) }) {
+  constructor(store: AssetStore, engine: AssetEngine, onShown: () => void = () => undefined, timers: Timers = { setTimeout: (run, ms) => globalThis.setTimeout(run, ms), clearTimeout: (handle) => globalThis.clearTimeout(handle as number) }, onPixels: (pixels: Pixels) => void = () => undefined) {
     this.store = store
     this.engine = engine
     this.onShown = onShown
     this.timers = timers
+    this.onPixels = onPixels
   }
 
   /** Answers whether the engine took bytes (what it shows changed). */
@@ -130,6 +145,15 @@ export class PhotoAssets {
     return this.running
   }
 
+  /**
+   * Before a file that only names the image's assets is written: puts those the host has not kept
+   * yet, and throws ([`NOT_KEPT`]) when it did not take them all, so no such file is.
+   */
+  async keep(): Promise<void> {
+    await this.sync()
+    if (this.refused) throw new Error(NOT_KEPT)
+  }
+
   close() {
     this.closed = true
     if (this.retry != null) this.timers.clearTimeout(this.retry)
@@ -145,6 +169,7 @@ export class PhotoAssets {
       const kept = bytes.byteLength ? await this.store.put(bytes, mime).catch(() => null) : null
       if (kept !== ref) failed.push(ref)
     })
+    this.refused = failed.length > 0
     if (failed.length) await this.engine.unkept(failed).catch(() => undefined)
     const wanted = await this.engine.wanted().catch(() => [] as string[])
     type Found = { ref: string; bytes: Uint8Array }
@@ -158,10 +183,19 @@ export class PhotoAssets {
     for (let i = 0; i < got.length; i += GIVE_BATCH) {
       if (await this.engine.give(got.slice(i, i + GIVE_BATCH)).catch(() => false)) took = true
     }
-    // Some were not in the host's store yet (the author's put lands after the change): ask again.
-    if (got.length < wanted.length) this.later()
+    // Some were not in the host's store yet (the author's put lands after the change), or the host
+    // did not take one: try again.
+    const lacking = got.length < wanted.length
+    if (lacking || failed.length) this.later()
     else this.retries = 0
+    this.tell(!lacking ? 'here' : this.retry != null ? 'loading' : 'missing')
     return took
+  }
+
+  private tell(pixels: Pixels) {
+    if (this.pixels === pixels || this.closed) return
+    this.pixels = pixels
+    this.onPixels(pixels)
   }
 
   private later() {

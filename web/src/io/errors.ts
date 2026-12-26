@@ -9,6 +9,10 @@
 /** The kinds of error the editor words itself, each with what in the engine's text gives it away (first match wins). */
 const KINDS: ReadonlyArray<readonly [string, RegExp]> = [
   ['cancelled', /^cancel+ed\b|\bwas cancel+ed\b/i],
+  ['notSavedOver', /is not saved over, because/i],
+  ['pixelsLoading', /pixels have not loaded yet/i],
+  ['pixelsNotKept', /the host has not kept all of the image's pixels/i],
+  ['objectPicture', /a Kition Image cannot keep the picture of/i],
   ['clipboardEmpty', /clipboard is empty|nothing (?:was )?copied/i],
   ['noDocument', /no (?:active )?document|no document (?:is )?open/i],
   ['busy', /background job is running|is busy/i],

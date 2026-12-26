@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- A save leaves nothing out of your file without saying so. A PSD that could not be read whole (a
+  damaged channel or mask), or whose colour mode is edited as another (Bitmap, Indexed Color,
+  Duotone), is not saved over: the editor says at the open what was not read, and your work saves as
+  a Kition Image or as another PSD. What a PSD has no place for (a movie, a timeline, data sets, some
+  editable filters) is told once, beside Save as Kition Image, and to an agent by `photo_check` as
+  `photo.not-kept`; the rest is saved.
+- While some of an image's pixels have not loaded, an edit over them, an export and a save as a PSD are
+  refused, and the editor says that they are missing. They were taken for empty pixels. A `.kphoto`,
+  which names its pixels and holds none, is written only once the host keeps them all.
+- A `.kphoto` that carries its own pixels still does after it is opened with its stored history and
+  saved.
+- An object layer whose linked file is gone keeps its picture when the PSD is opened again and saved.
+  Save as Kition Image, which cannot keep that picture, says so and names the layer.
+- In the browser, a canvas or an export too large to be written is refused before it is made. Canvas
+  Size, Image Size, New, Crop and artboards made it, and the save failed afterwards.
+- Save As writes the format its name says, a PSB as a PSB, with the text still being typed in it. File ›
+  Open… opens the file picked wherever the open image is.
+- Cmd+V pastes the editor's own copy only when the clipboard still holds it. Another picture of the
+  same size pasted that copy in its place.
+- Image Size scales the masks of editable filters with the image.
+- An agent's region without a pixel of the canvas is refused; it changed the whole layer. Linked
+  layers an agent moves in one call move once, and a call that fails partway leaves no change and
+  nothing to redo.
+
 ## 0.2.2026122601
 
 - The editor reads Droid Sans Fallback, Smiley Sans, Noto Sans SC and NanumGothic when type needs them.

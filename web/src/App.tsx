@@ -34,7 +34,7 @@ import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './
 import { PhotoCollaboration } from './PhotoCollaboration'
 import { anchorPoint, CommentPins } from './CommentPins'
 import { PhotoCommentsContext, type CommentTarget, type PhotoComments, type PlaceRequest } from './commentTarget'
-import { PhotoAssets, assetBundle, type AssetRef, type AssetStore } from './assets'
+import { PhotoAssets, assetBundle, type AssetRef, type AssetStore, type Pixels } from './assets'
 import { copyFormat, copyPath } from './io/copyFormat'
 import { TileArrivals } from './panels/tileArrivals'
 import { engineManifest } from './engine'
@@ -105,7 +105,8 @@ import { SMOOTHING_TOOLS } from './tools/options'
 import manifest from '../../kit.json'
 import { Busy } from './io/busy'
 import { BusyIndicator } from './io/BusyIndicator'
-import { ErrorNotices, reportError } from './io/ErrorNotices'
+import { ErrorNotices, dismissNotice, reportError, tellNotice } from './io/ErrorNotices'
+import { LOSS_NOTICE_MS, NotKeptNotice, unreadNotice } from './io/lossNotice'
 import { PhotoFileIo, fileAbilities, type FileIo } from './io/PhotoFileIo'
 import { usePhotoExportOptions } from './io/exportOptions'
 import { PhotoFrame } from './menus/shortcuts'
@@ -157,7 +158,22 @@ const VIEW_KEY_ROWS = PHOTO_MENUS.filter((row) => row.shortcut && VIEW_SETTING_R
 /** Select › Find Layers' key (the engine's row). */
 const FIND_LAYERS_KEY = PHOTO_MENUS.find((row) => row.command === 'select.findLayers')?.shortcut ?? 'Cmd+Alt+Shift+F'
 
-export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
+export function App({ host: given, phrase }: { host: HostConnection; phrase: Phrases }) {
+  // A `.kphoto` only names the image's pixels: the host's store has them all before the file is written.
+  const assets = useRef<PhotoAssets | null>(null)
+  const host = useMemo<HostConnection>(
+    () => ({
+      ...given,
+      files: {
+        ...given.files,
+        write: async (path, bytes, expected) => {
+          if (/\.kphoto$/i.test(path)) await assets.current?.keep()
+          return given.files.write(path, bytes, expected)
+        },
+      },
+    }),
+    [given],
+  )
   // Declared tool labels are upstream's English labels: a string Photo's catalogs lack is looked up in upstream's translations.
   const t = useMemo<Strings>(() => {
     const own = createKitStrings(CATALOGS, host.init.locale)
@@ -827,6 +843,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // after every change, and the engine handed the bytes of those it shows and lacks (a
   // collaborator's new tiles, an image opened from its content); the canvas redraws when they come.
   const [tileArrivals, setTileArrivals] = useState(0)
+  const [pixels, setPixels] = useState<Pixels>('here')
   const assetStore = useMemo<AssetStore>(() => ({ keeps: () => hostKeepsAssets(host), put: (bytes, mime) => putAsset(host, bytes, mime), get: (ref) => getAsset(host, ref) }), [host])
   const photoAssets = useMemo(() => {
     const open = kitSession.doc
@@ -841,9 +858,16 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       bytes: (ref) => open.invoke<Uint8Array>('assetBytes', ref),
       wanted: async () => JSON.parse(await open.invoke<string>('wantedAssets')) as string[],
       give: async (assets) => JSON.parse(await open.invoke<string>('addAssets', assetBundle(assets))) != null,
-    }, redraw)
+    }, redraw, undefined, setPixels)
   }, [assetStore, kitSession.doc])
-  useEffect(() => () => photoAssets?.close(), [photoAssets])
+  assets.current = photoAssets
+  useEffect(() => () => { photoAssets?.close(); setPixels('here') }, [photoAssets])
+  // Pixels that did not come: said until they do, since the image shows without them.
+  useEffect(() => {
+    if (pixels !== 'missing') return
+    const notice = tellNotice(t('assets.missingTitle'), t('assets.missing'))
+    return () => dismissNotice(notice)
+  }, [pixels, t])
   useEffect(() => {
     if (photoAssets) void photoAssets.sync().then((took) => {
       if (!took) return
@@ -1551,24 +1575,44 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   startTransformNow.current = startTransform
   // File's own rows: what the host can do, and nothing it cannot.
   const saveNow = useRef<() => unknown>(() => undefined)
+  const settleNow = useRef<() => Promise<boolean>>(async () => true)
   const abilities = useMemo(() => fileAbilities(host), [host])
   const otherFormat = host.readOnly || !host.permissions.export ? null : copyFormat(host.init.document.path || host.init.document.name)
+  // What a save leaves out, said before the first one that does (`io/lossNotice.ts`): once what the
+  // file holds and the open image does not, which keeps that file from being saved over, and once
+  // each what the image has come to hold and a PSD does not, which the save goes without.
+  const lossesTold = useRef<{ doc: unknown; unread: boolean; notKept: NotKeptNotice } | null>(null)
+  useEffect(() => {
+    // A dialog's preview is not yet an edit.
+    if (readOnly || !state || dialogShown) return
+    if (lossesTold.current?.doc !== kitSession.doc) lossesTold.current = { doc: kitSession.doc, unread: false, notKept: new NotKeptNotice() }
+    const told = lossesTold.current!
+    const action = otherFormat === 'kphoto' ? { label: t('file.saveAsKphoto'), run: () => void writeCopyNow.current('kphoto') } : undefined
+    const tell = (notice: { title: string; message: string } | null) => notice && tellNotice(notice.title, notice.message, { ms: LOSS_NOTICE_MS, action })
+    if (!told.unread && tell(unreadNotice(t, state.unread))) told.unread = true
+    tell(told.notKept.next(t, state.notKept))
+  }, [kitSession.doc, state, dialogShown, readOnly, otherFormat, t])
+  // An autosave the engine is known to refuse is not tried: over a file that was not read whole, and
+  // over a PSD, which carries its own pixels, while some of the image's have not come.
+  const holdsSave = (state?.unread.length ?? 0) > 0 || (pixels !== 'here' && !/\.kphoto$/i.test(host.init.document.path || host.init.document.name))
   /** Writes the image in `extension`'s format beside it, through the host, and says where. */
   const writeCopyNow = useRef(async (_extension: 'kphoto' | 'psd') => undefined as void)
   writeCopyNow.current = async (extension) => {
     const open = kitSession.doc
     if (!open) return
     try {
+      if (!(await settleNow.current())) return
       const { path, name } = host.init.document
       const target = copyPath(path || name, extension)
       const bytes = await open.invoke<Uint8Array>('bytesAs', target.slice(target.lastIndexOf('/') + 1))
+      if (extension === 'kphoto') await assets.current?.keep()
       const written = await host.exportFile(target, bytes)
       toast('success', t('file.copyWritten', { name: written.slice(written.lastIndexOf('/') + 1) }))
       // Saved as Kition's own format: the person goes on in the new file, in this tab (the host
       // replaces the tab only for a file this frame just wrote; the PSD stays as last saved).
       if (extension === 'kphoto') void host.peer.request('host/open', { link: { path: `/${written}` }, placement: 'tab' }).catch(() => undefined)
     } catch (error) {
-      toast('error', t('file.copyFailed'), error instanceof Error ? error.message : String(error))
+      reportError(t, t('file.copyFailed'), error)
     }
   }
   const fileActions = useMemo(
@@ -1647,6 +1691,20 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     })
   }
 
+  // The text being typed, a font being chosen and the commands still running become part of the
+  // image before a file of it is written; false when one of them could not.
+  const settleText = async () => {
+    if (typeSession.active) await typeSession.commit()
+    const actions = textActions.current
+    if (actions && !(await actions.commit())) return false
+    const fonts = await Promise.all(pendingFontChoices(doc))
+    if (fonts.some((choice) => choice === null)) return false
+    // A requested Undo/Redo may still be waiting on the worker and have no new revision
+    // yet. Include commands already submitted before taking the save's content boundary.
+    await Promise.allSettled([...pendingCommands.current])
+    return true
+  }
+  settleNow.current = settleText
   // Every editor Save entry point must finish a draft, including one left open in text options.
   // Repeated requests for the same content share a write; newer edits request a follow-up.
   saveNow.current = () => saveWithText()
@@ -1661,14 +1719,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         textSaveAgain.current = false
         const target = { draft: textDraftId.current, revision: null as number | null, command: commandSequence.current }
         textSaveTarget.current = target
-        if (typeSession.active) await typeSession.commit()
-        const actions = textActions.current
-        if (actions && !(await actions.commit())) return
-        const fonts = await Promise.all(pendingFontChoices(doc))
-        if (fonts.some((choice) => choice === null)) return
-        // A requested Undo/Redo may still be waiting on the worker and have no new revision
-        // yet. Include commands already submitted before taking the save's content boundary.
-        await Promise.allSettled([...pendingCommands.current])
+        if (!(await settleText())) return
         // A draft's own commit changes revision. Compare later requests with its committed
         // revision, so repeating Save during that commit does not schedule a duplicate write.
         target.revision = doc?.info.revision ?? null
@@ -2136,7 +2187,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           // shows only while an edit waits. A read-only document has nothing to save. While a
           // dialog is open its preview is on the canvas, not yet an edit: nothing saves until it
           // closes (OK keeps the step, Cancel takes it away).
-          autosave={readOnly ? false : { waiting: dialogShown }}
+          autosave={readOnly ? false : { waiting: dialogShown || holdsSave }}
           tabs={tabs}
           defaultTab="home"
           options={
@@ -2256,7 +2307,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         >
           <PhotoMenuKeys showShortcuts={showShortcuts} onKitCommand={runKitCommand} keys={menuKeys} dialogs={dialogs} />
           <PhotoDialogs api={dialogApi} onShown={setDialogShown} info={state} colors={colors} prefs={{ value: prefs, save: savePrefs }} onPlace={() => void fileIo.current?.place()} colorRange={colorRangeHost} />
-          <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} />
+          <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} settle={settleText} />
           <GradientEditorOutlet />
           <ColorPickerOutlet />
           <StopColor ask={stopAsk} onDone={() => setStopAsk(null)} />

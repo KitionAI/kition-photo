@@ -2582,6 +2582,14 @@ html[data-photo-picks] .kui-dialog-backdrop {
   box-shadow: var(--kit-shadow-card);
   font-size: var(--kui-font-size-sm);
 }
+.photo-notice[data-told] {
+  border-left-color: var(--kit-primary);
+}
+.photo-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
 .photo-notice-head {
   display: flex;
   align-items: center;

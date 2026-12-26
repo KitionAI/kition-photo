@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { IconButton, TesseraIcons, type Strings } from '@kition/sdk/editor'
+import { Button, IconButton, TesseraIcons, type Strings } from '@kition/sdk/editor'
 import { explainError } from './errors'
 
 /**
@@ -9,7 +9,10 @@ import { explainError } from './errors'
  * closes by itself after a while; an unknown one stays until closed, so its detail can be read.
  */
 
-export type Notice = { id: number; title: string; message: string; detail: string | null; stays: boolean }
+/** What the person can do about it, as a button of the notice, which closes with it. */
+export type NoticeAction = { label: string; run: () => void }
+
+export type Notice = { id: number; title: string; message: string; detail: string | null; stays: boolean; action?: NoticeAction; told?: boolean }
 
 let notices: readonly Notice[] = []
 let serial = 0
@@ -41,6 +44,16 @@ export function pushNotice(title: string, message: string, detail: string | null
   return id
 }
 
+/** Tells the person something that is no error (what a save leaves out): shows for `ms`, or until closed without it. */
+export function tellNotice(title: string, message: string, { ms, action }: { ms?: number; action?: NoticeAction } = {}): number {
+  serial += 1
+  const id = serial
+  notices = [...notices.filter((notice) => notice.title !== title), { id, title, message, detail: null, stays: ms === undefined, action, told: true }].slice(-MOST)
+  emit()
+  if (ms !== undefined) setTimeout(() => dismissNotice(id), ms)
+  return id
+}
+
 /** Reports `error` under `title` in the editor's words (`t`): the `report` the editor state takes. */
 export function reportError(t: Strings, title: string, error: unknown): number {
   const explained = explainError(error)
@@ -58,14 +71,19 @@ export function ErrorNotices({ t }: { t: Strings }) {
   return (
     <div className="photo-notices" role="region" aria-label={t('error.title')}>
       {shown.map((notice) => (
-        <div key={notice.id} className="photo-notice" role="alert" data-testid="photo-error">
+        <div key={notice.id} className="photo-notice" data-told={notice.told || undefined} role="alert" data-testid={notice.told ? 'photo-notice' : 'photo-error'}>
           <div className="photo-notice-head">
             <strong className="photo-notice-title">{notice.title}</strong>
-            <IconButton icon={TesseraIcons.XIcon} label={t('error.dismiss')} onClick={() => dismissNotice(notice.id)} data-testid="photo-error-close" />
+            <IconButton icon={TesseraIcons.XIcon} label={t('error.dismiss')} onClick={() => dismissNotice(notice.id)} data-testid={notice.told ? 'photo-notice-close' : 'photo-error-close'} />
           </div>
-          <p className="photo-notice-message" data-testid="photo-error-message">
+          <p className="photo-notice-message" data-testid={notice.told ? 'photo-notice-message' : 'photo-error-message'}>
             {notice.message}
           </p>
+          {notice.action ? (
+            <div className="photo-notice-actions">
+              <Button size="sm" variant="secondary" data-testid="photo-notice-action" onClick={() => { dismissNotice(notice.id); notice.action?.run() }}>{notice.action.label}</Button>
+            </div>
+          ) : null}
           {notice.detail ? (
             <details className="photo-notice-detail" data-testid="photo-error-detail">
               <summary>{t('error.details')}</summary>

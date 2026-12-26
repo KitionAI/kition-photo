@@ -15,6 +15,21 @@ export const PLACE_ACCEPT: readonly string[] = [...PLACEABLE_EXTENSIONS, ...MOVI
 /** What the host's picker offers for Open: the documents Photo edits, and images it opens as one. */
 export const OPEN_ACCEPT: readonly string[] = PLACEABLE_EXTENSIONS.map((extension) => `.${extension}`)
 
+/** The link the host opens for a file its picker answered: a workspace path, from the root (one without the slash is read beside the open document). */
+export function openLink(path: string): { path: string } {
+  return { path: path.startsWith('/') ? path : `/${path}` }
+}
+
+/**
+ * What Save As writes of the document at `path`: its name in the format the file gets. A PSB stays
+ * one; every other document is written as a PSD.
+ */
+export function saveAsFile(path: string): { name: string; format: 'psd' | 'psb' } {
+  const name = path.split(/[\\/]/).pop() ?? ''
+  const format = extensionOf(name) === 'psb' ? 'psb' : 'psd'
+  return { name: `${name.replace(/\.[^.]*$/, '') || name}.${format}`, format }
+}
+
 const extensionOf = (name: string) => (/\.([^./\\]+)$/.exec(name)?.[1] ?? '').toLowerCase()
 
 /** Whether a file (its name and MIME type) is one to place: an image type, or a known extension. */
@@ -61,6 +76,17 @@ export function fingerprint(bytes: Uint8Array): string {
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
   return `${bytes.length}:${hash.toString(16)}`
+}
+
+/** A picture's pixels, straight RGBA. */
+export type Picture = { width: number; height: number; data: Uint8ClampedArray }
+
+/** Whether two pictures are the same, pixel for pixel. */
+export function samePicture(a: Picture, b: Picture): boolean {
+  if (a.width !== b.width || a.height !== b.height || a.data.length !== b.data.length) return false
+  const words = (data: Uint8ClampedArray) => (data.byteOffset % 4 === 0 ? new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2) : data)
+  const [one, other] = [words(a.data), words(b.data)]
+  return one.length === other.length ? one.every((word, at) => word === other[at]) : a.data.every((byte, at) => byte === b.data[at])
 }
 
 /**

@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-kphoto-waits-for-its-pixels
+feature: photo.file.content-only
+intent: >-
+  A .kphoto names its pixels and holds none: it is written only once the host keeps them all, and
+  one the host did not take is tried again without another change. Pixels the host never had are
+  told until they come.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: web/src/assets.test.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "a file that names the tiles waits", src/assets.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "tried again a moment later", src/assets.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "when the tries end", src/assets.test.mjs] }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-files-by-their-name
+feature: photo.editor.file-io
+intent: >-
+  Save As writes the format its name says (a PSB stays one, every other image is a PSD), and a
+  file picked in File > Open is asked for from the workspace root.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/src/io/io.test.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "Save As writes what its name says", src/io/io.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "a file picked in File", src/io/io.test.mjs] }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"

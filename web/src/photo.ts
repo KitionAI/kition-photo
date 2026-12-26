@@ -1,6 +1,7 @@
 import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
 import { EFFECT_LABELS, isEffectKind } from './dialogs/layerStyle.ts'
 import { hexOf } from './engineColor.ts'
+import type { Loss } from './io/lossNotice.ts'
 
 /** The command that gives a solid colour fill layer another colour. */
 export const SOLID_COLOR = 'layer.fill.setSolidColor'
@@ -93,6 +94,10 @@ export type PhotoInfo = {
   historyRedo: readonly string[]
   /** The painting symmetry: an axis mode with its centre and turn, or `path`; null when off. */
   symmetry: PhotoSymmetry | null
+  /** What the reader could not take of the image's file, which is not saved over then (`io/lossNotice.ts`). */
+  unread: readonly Loss[]
+  /** What the image holds that its PSD does not keep. */
+  notKept: readonly Loss[]
 }
 
 export type PhotoSymmetry = { mode: string; center?: [number, number]; rotation?: number }
@@ -222,6 +227,8 @@ export function describe(info: KitEngineInfo): PhotoInfo {
     historyIndex?: number
     historyRedo?: string[]
     symmetry?: PhotoSymmetry | null
+    unread?: Loss[]
+    notKept?: Loss[]
   }
   const layers: PhotoLayer[] = []
   flatten(inspected.layers, 0, false, layers)
@@ -244,6 +251,8 @@ export function describe(info: KitEngineInfo): PhotoInfo {
     historyIndex: inspected.historyIndex ?? Math.max(0, (inspected.history?.length ?? 1) - 1),
     historyRedo: inspected.historyRedo ?? [],
     symmetry: inspected.symmetry ?? null,
+    unread: inspected.unread ?? [],
+    notKept: inspected.notKept ?? [],
   }
 }
 

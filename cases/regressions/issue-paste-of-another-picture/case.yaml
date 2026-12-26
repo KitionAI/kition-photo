@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-paste-of-another-picture
+feature: photo.editor.file-io
+intent: >-
+  Cmd+V pastes the editor's own copy only when the clipboard holds that picture: another picture
+  of the same size is pasted as itself.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: web/src/io/io.test.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "own copy only when it is that picture", src/io/io.test.mjs] }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"

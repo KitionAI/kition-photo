@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-editor-tells-what-is-lost
+feature: photo.editor.file-io
+intent: >-
+  The editor says once, at the open, what of a PSD could not be read, and once each, before the
+  save that goes without it, what the image holds that a PSD does not keep, in the person's
+  language.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: web/src/io/io.test.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "a file that was not read whole", src/io/io.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "what a PSD does not keep", src/io/io.test.mjs] }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"

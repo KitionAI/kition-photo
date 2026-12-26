@@ -3,7 +3,7 @@
 // the host's store yet asked for again a moment later.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CONCURRENCY, GIVE_BATCH, PhotoAssets, assetBundle, pool } from './assets.ts'
+import { CONCURRENCY, GIVE_BATCH, NOT_KEPT, PhotoAssets, RETRIES, assetBundle, pool } from './assets.ts'
 
 const ref = (n) => 'kition-asset:' + String(n).padStart(64, '0')
 
@@ -63,6 +63,52 @@ test('a tile the host could not keep is tried again at the next sync', async () 
   f.store.clear()
   await assets.sync()
   assert.deepEqual(f.calls.put.map(([name]) => name), [ref(1), ref(2), ref(2)])
+})
+
+test('a tile the host could not keep is tried again a moment later, without another change', async () => {
+  const failPut = new Set([ref(1)])
+  const f = fakes({ fresh: [ref(1)], failPut })
+  const clock = timers()
+  const assets = new PhotoAssets(f.host, f.engine, undefined, clock)
+  await assets.sync()
+  assert.equal(clock.queued.length, 1, 'tried again later')
+  failPut.clear()
+  clock.fire()
+  await assets.sync()
+  assert.ok(f.store.has(ref(1)))
+  assert.equal(clock.queued.length, 0, 'nothing left to try')
+})
+
+test('a file that names the tiles waits until the host has them all, and is not written while one is not', async () => {
+  const failPut = new Set([ref(2)])
+  const f = fakes({ fresh: [ref(1), ref(2)], failPut })
+  const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
+  // The sync of the last change is still on its way when the save asks.
+  void assets.sync()
+  await assert.rejects(assets.keep(), { message: NOT_KEPT })
+  failPut.clear()
+  await assets.keep()
+  assert.deepEqual([...f.store.keys()].sort(), [ref(1), ref(2)], 'both are there before the file')
+})
+
+test('when the tries end with tiles still missing the editor is told, and told again when they come', async () => {
+  const store = new Map()
+  const f = fakes({ wanted: [ref(8)], store })
+  const clock = timers()
+  const told = []
+  const assets = new PhotoAssets(f.host, f.engine, undefined, clock, (pixels) => told.push(pixels))
+  await assets.sync()
+  for (let i = 0; i < RETRIES; i++) {
+    assert.deepEqual(told, ['loading'], `try ${i}`)
+    clock.fire()
+    await new Promise((resolve) => setTimeout(resolve, 2))
+  }
+  assert.deepEqual(told, ['loading', 'missing'])
+  await assets.sync()
+  assert.deepEqual(told, ['loading', 'missing'], 'once')
+  store.set(ref(8), new TextEncoder().encode('8'))
+  await assets.sync()
+  assert.deepEqual(told, ['loading', 'missing', 'here'])
 })
 
 test('the engine is handed the tiles it lacks; one not in the store yet is asked for again', async () => {

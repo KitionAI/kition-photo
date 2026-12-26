@@ -5,7 +5,10 @@ import assert from 'node:assert/strict'
 import { previewParams, shownFields } from './exportParams.ts'
 import { ERROR_KINDS, explainError } from './errors.ts'
 import { Busy } from './busy.ts'
-import { dragHasFiles, dropCenters, fingerprint, fromBase64, isPlaceable, nameFor, toBase64 } from './files.ts'
+import { dragHasFiles, dropCenters, fingerprint, fromBase64, isPlaceable, nameFor, openLink, samePicture, saveAsFile, toBase64 } from './files.ts'
+import { OwnCopy } from './ownCopy.ts'
+import { NOT_KEPT_KINDS, NotKeptNotice, UNREAD_KINDS, unreadNotice } from './lossNotice.ts'
+import { NOT_KEPT } from '../assets.ts'
 import { CATALOGS } from '../strings.ts'
 
 test('Export sends the format alone at first, and asks the engine for nothing else', () => {
@@ -61,6 +64,14 @@ test("the engine's errors become the editor's sentences, without command ids, th
     const explained = explainError(new Error(text))
     assert.deepEqual(explained, { key, detail: text, known: true }, text)
   }
+  const refusals = [
+    ['scan.psd is not saved over, because the open image does not hold all that is in the file: the mask of layer "Sky, locked" is damaged. Save it as a Kition Image (.kphoto), or as a PSD under another name.', 'error.notSavedOver'],
+    ["some of the image's pixels have not loaded yet: try again when they have", 'error.pixelsLoading'],
+    [NOT_KEPT, 'error.pixelsNotKept'],
+    ['a Kition Image cannot keep the picture of "Logo": its source file is not here or cannot be read, and the layer would open empty. Put the file back, or rasterize the layer, then save again.', 'error.objectPicture'],
+    ['24000 x 24000 px is 576 megapixels, and an image of this color mode and bit depth is limited to 536 megapixels here: a larger one could not be saved. Choose a smaller size', 'error.tooLarge'],
+  ]
+  for (const [text, key] of refusals) assert.equal(explainError(new Error(text)).key, key, text)
   const unknown = explainError(new Error('step 2 (`layer.zap`) failed: the zapper overheated'))
   assert.deepEqual(unknown, { key: 'error.generic', detail: 'step 2 (`layer.zap`) failed: the zapper overheated', known: false })
   assert.deepEqual(explainError(''), { key: 'error.generic', detail: null, known: false })
@@ -130,4 +141,76 @@ test('the editor places image files and knows a drag of files', () => {
   assert.deepEqual(fromBase64(toBase64(bytes)), bytes)
   assert.equal(fingerprint(bytes), fingerprint(bytes.slice()))
   assert.notEqual(fingerprint(bytes), fingerprint(bytes.subarray(1)))
+})
+
+test('a file picked in File › Open is asked for from the workspace root, wherever the document is', () => {
+  assert.deepEqual(openLink('art/Other.psd'), { path: '/art/Other.psd' })
+  assert.deepEqual(openLink('/art/Other.psd'), { path: '/art/Other.psd' })
+})
+
+test('Save As writes what its name says: a PSB stays one, every other image is a PSD', () => {
+  assert.deepEqual(saveAsFile('art/Poster.psd'), { name: 'Poster.psd', format: 'psd' })
+  assert.deepEqual(saveAsFile('art/Wall.PSB'), { name: 'Wall.psb', format: 'psb' })
+  assert.deepEqual(saveAsFile('art/Poster.kphoto'), { name: 'Poster.psd', format: 'psd' })
+  assert.deepEqual(saveAsFile('v1.2/Poster'), { name: 'Poster.psd', format: 'psd' })
+})
+
+/** The editor's strings, as `createKitStrings` fills them in. */
+const strings = (locale) => (key, values = {}) => (CATALOGS[locale][key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''))
+
+test('a file that was not read whole is told with what was not, in the person\'s language', () => {
+  const lost = [{ kind: 'colorMode', name: 'Bitmap', text: 'it is 1-bit Bitmap' }, { kind: 'layerMask', name: 'Sky', text: 'the mask of layer "Sky" is damaged' }]
+  assert.equal(unreadNotice(strings('en-US'), undefined), null)
+  assert.equal(unreadNotice(strings('en-US'), []), null)
+  const { title, message } = unreadNotice(strings('en-US'), lost)
+  assert.equal(title, 'Not all of this file could be read')
+  assert.match(message, /Bitmap image.*mask of layer “Sky” is damaged\..*Kition Image, or as another PSD/)
+  assert.match(unreadNotice(strings('zh-CN'), lost).message, /Bitmap 模式.*“Sky”的蒙版已损坏/)
+  assert.match(unreadNotice(strings('en-US'), Array.from({ length: 7 }, (_, i) => ({ kind: 'layerMask', name: `L${i}`, text: '' }))).message, /“L4” is damaged\. And 2 more\./)
+  for (const locale of ['en-US', 'zh-CN']) {
+    for (const kind of UNREAD_KINDS) assert.ok(CATALOGS[locale][`unread.${kind}`], `${locale} unread.${kind}`)
+    for (const kind of NOT_KEPT_KINDS) assert.ok(CATALOGS[locale][`notKept.${kind}`], `${locale} notKept.${kind}`)
+  }
+})
+
+test('what a PSD does not keep is told when it comes, once', () => {
+  const t = strings('en-US')
+  const notice = new NotKeptNotice()
+  const movie = { kind: 'movie', name: 'Clip', text: 'the movie' }
+  assert.equal(notice.next(t, undefined), null)
+  assert.match(notice.next(t, [movie]).message, /movie in layer “Clip”/)
+  assert.equal(notice.next(t, [movie]), null, 'not at every change')
+  assert.match(notice.next(t, [movie, { kind: 'timeline', text: 'the timeline' }]).message, /“Clip”.*timeline/)
+  assert.equal(notice.next(t, [movie]), null)
+})
+
+test('the picture on the clipboard is the editor\'s own copy only when it is that picture', async () => {
+  // An "image" here is a header byte (how it was written) and its pixels.
+  const png = (written, ...pixels) => new Uint8Array([written, ...pixels])
+  // A header byte over 100 is a colour profile, which takes that much off the converted red.
+  const decode = async (bytes, colors) => {
+    const data = new Uint8ClampedArray(bytes.slice(1))
+    if (colors === 'converted' && bytes[0] > 100) for (let at = 0; at < data.length; at += 4) data[at] -= bytes[0] - 100
+    return { width: data.length / 4, height: 1, data }
+  }
+  const own = new OwnCopy(decode)
+  const mine = png(1, 200, 0, 0, 255, 0, 0, 0, 255)
+  assert.equal(await own.is(mine), false, 'nothing was copied')
+  const wrote = own.begin()
+  assert.equal(await own.is(mine), false, 'the write failed, or is still under way')
+  wrote(mine)
+  assert.equal(await own.is(mine.slice()), true)
+  assert.equal(await own.is(png(2, 200, 0, 0, 255, 0, 0, 0, 255)), true, 'written anew by the browser')
+  assert.equal(await own.is(png(1, 200, 0, 0, 255, 0, 0, 9, 255)), false, 'another picture of the same size')
+  assert.equal(await own.is(png(1, 200, 0, 0, 255)), false)
+  const profiled = own.begin()
+  profiled(png(110, 200, 0, 0, 255))
+  assert.equal(await own.is(png(2, 200, 0, 0, 255)), true, 'its profile dropped on the way')
+  assert.equal(await own.is(png(2, 190, 0, 0, 255)), true, 'its colours converted on the way')
+  assert.equal(await own.is(png(2, 195, 0, 0, 255)), false)
+  own.begin()
+  assert.equal(await own.is(mine), false, 'copied again, not yet on the clipboard')
+  wrote(mine)
+  assert.equal(await own.is(mine), false, 'a write of the copy before says nothing')
+  assert.equal(samePicture({ width: 1, height: 1, data: new Uint8ClampedArray([1, 2, 3, 4]) }, { width: 1, height: 1, data: new Uint8ClampedArray([1, 2, 3, 4]) }), true)
 })
