@@ -47,6 +47,8 @@
 - A new layer is named in the language of the editor: 颜色填充 1 instead of Color Fill 1. The Background
   and Layer 0 are shown in it too, and keep the names other programs know them by in the file. The
   commands that make a layer take its `name`.
+- In an image edited with others, a step of the program that hosts Photo runs in the form the kit's tools
+  list. The leases dropped that form, and the step was refused or read as the editor's own.
 
 ## 0.2.2026122601
 

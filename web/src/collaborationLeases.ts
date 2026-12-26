@@ -48,13 +48,7 @@ export function editLeases(kit: LeaseKit, host: HostConnection, doc: KitEngine, 
 export function usePhotoCommandLeases(kit: LeaseKit, host: HostConnection, doc: KitEngine | null, info: React.RefObject<PhotoInfo | null>) {
   useLayoutEffect(() => {
     if (!doc || host.readOnly || !kit.kitLeases(host).available) return
-    const execute = doc.execute.bind(doc)
-    const mutations = doc.commands().then(commands => new Set(commands.filter(c => c.mutates).map(c => c.id)))
-    doc.execute = async (command, params = {}, origin, agent) => {
-      const run = dispatch.leasedExecute<string>(kit, host, doc, async id => (await mutations).has(id), () => info.current, (id, p) => execute(id, p, origin, agent))
-      return run(command, params, agent)
-    }
-    return () => { doc.execute = execute }
+    return dispatch.leasedEngine(kit, host, doc, () => info.current)
   }, [kit, doc, host, info])
 }
 

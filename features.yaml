@@ -54,7 +54,7 @@ features:
     dimension: [collab]
     priority: P0
     status: has
-    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts, photo.collab.live/no-bytes-in-batches, photo.collab.live/derived-type-names, regressions/issue-edit-over-missing-pixels]
+    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts, photo.collab.live/no-bytes-in-batches, photo.collab.live/derived-type-names, regressions/issue-edit-over-missing-pixels, regressions/issue-lease-drops-form]
     since: "2026-12-02"
   - id: photo.agent.one-way
     title: "One way per thing: an agent names layers by typed ids, writes what it reads, and is offered a small set of commands"

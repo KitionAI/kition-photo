@@ -176,6 +176,25 @@ export function leasedExecute<T>(kit: LeaseKit, host: HostConnection, doc: Pick<
   }
 }
 
+/** What a caller of `execute` states after a command and its parameters. */
+type Rest = Parameters<KitEngine['execute']> extends [unknown, unknown?, ...infer R] ? R : never
+
+/**
+ * Puts the open engine's `execute` under the leases: the SDK session's commands and its live agent
+ * both run through it. What a caller states after the parameters (whose step it is, an agent's
+ * state, that a host's step is in the form the kit's tools list) reaches the engine as it came.
+ * Returns what takes the leases off again.
+ */
+export function leasedEngine(kit: LeaseKit, host: HostConnection, doc: Pick<KitEngine, 'execute' | 'commands' | 'invoke'>, info: () => ScopeInfo): () => void {
+  const execute = doc.execute.bind(doc)
+  const mutations = doc.commands().then(commands => new Set(commands.filter(c => c.mutates).map(c => c.id)))
+  doc.execute = async (command, params = {}, ...rest: Rest) => {
+    const run = leasedExecute<string>(kit, host, doc, async id => (await mutations).has(id), info, (id, p) => execute(id, p, ...rest))
+    return run(command, params, rest[1])
+  }
+  return () => { doc.execute = execute }
+}
+
 /**
  * Waits for all grants before beginning even a preview; pointer events arriving meanwhile keep
  * their order, and cancelling while the host replies never starts the tool. The release first

@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-lease-drops-form
+feature: photo.collab.live
+intent: >-
+  In a co-edited image a command runs under leases with everything its caller stated: whose step it
+  is, an agent's state, and that a host's step is in the form the kit's tools list. Before, the last
+  was dropped, and the engine read the typed ids of such a step in the editor's own form.
+layer: gate
+dimension: collab
+source: { kind: synthetic, from: web/src/leaseDispatch.test.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, --test, --test-name-pattern, what a caller states after the parameters, web/src/leaseDispatch.test.mjs] }
+expected: [{ actual: out:exec, compare: exit, value: 0 }]
+since: "2026-12-26"

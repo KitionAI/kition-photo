@@ -4,7 +4,7 @@
 // and that every refusal is told, `unavailable` included.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { editLeases, leasedGesture, reserve } from './leaseDispatch.ts'
+import { editLeases, leasedEngine, leasedGesture, reserve } from './leaseDispatch.ts'
 import { scopesFor } from './leaseScopes.ts'
 
 const layer = (local, id, parent = 'image', extra = {}) => ({ local, id, parent, group: false, text: null, mask: null, frames: [], styles: [], link: null, ...extra })
@@ -136,6 +136,36 @@ test('a command reusing a scope a drag holds confirms it first (L2)', async () =
   await assert.rejects(reserve(h.kit, h.connection, engine(three), 'layer.translate', { dx: 1 }, null))
   assert.deepEqual(h.told.at(-1), ['held', 'Alice', true])
   await drag.release()
+})
+
+test('what a caller states after the parameters reaches the engine under leases', async () => {
+  const h = host()
+  const ran = []
+  const doc = {
+    ...engine(three),
+    commands: async () => [{ id: 'layer.setProps', mutates: true }, { id: 'layer.list', mutates: false }],
+    execute: async (...call) => { ran.push([call, [...h.held]]); return '{}' },
+  }
+  const off = leasedEngine(h.kit, h.connection, doc, () => null)
+  const system = { kind: 'system', principal: 'kdm', label: 'emailsync' }
+  const agent = { state: { state: null }, set: null }
+  // A host's step in the form the tools list: without its fifth argument the engine read the typed
+  // id as the editor's own form.
+  const step = { ids: ['layer:3'], opacity: 0.5 }
+  await doc.execute('layer.setProps', step, system, undefined, true)
+  await doc.execute('layer.setProps', step, system, agent)
+  await doc.execute('layer.list', {}, system, undefined, true)
+  await doc.execute('layer.list')
+  assert.deepEqual(ran, [
+    [['layer.setProps', step, system, undefined, true], ['layer:L3']],
+    [['layer.setProps', step, system, agent], ['layer:L3']],
+    [['layer.list', {}, system, undefined, true], []],
+    [['layer.list', {}], []],
+  ])
+  assert.equal(h.held.size, 0, 'each step gave its lease back')
+  off()
+  await doc.execute('layer.setProps', { opacity: 1 })
+  assert.deepEqual(ran.at(-1), [['layer.setProps', { opacity: 1 }], []], 'off: no lease')
 })
 
 test('a drag whose lease was lost is cancelled at its release, nothing written (L2)', async () => {
