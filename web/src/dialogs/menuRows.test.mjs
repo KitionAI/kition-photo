@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHOTO_MENUS } from '../menus/catalog.ts'
 import { isHiddenInMenus } from '../menus/hidden.ts'
+import { LayerNames } from '../layerNames.ts'
 import { CATALOGS, PHRASES } from '../strings.ts'
 import { optionLabel, paramLabel } from './labels.ts'
 import { blendLabel, humanize, initialValues, paramFields, paramsOf, withValue } from './params.ts'
@@ -34,8 +35,11 @@ test('no "…" row runs with the engine\'s defaults: each opens a dialog, or has
   const bare = rows().filter((row) => row.kind === null).map((row) => row.command.id)
   // Layer from Background and New Adjustment Layer › Invert take no values: running them is all there is.
   assert.deepEqual(bare.sort(), ['layer.new.layerFromBackground', 'layer.newAdjustmentLayer.invert'])
+  // The editor gives a layer it names its `name` itself (layerNames.ts); any other `name` is a value to ask.
+  const layers = new LayerNames((english) => english)
   for (const id of bare) {
-    const own = Object.keys(engine.get(id).schema ?? {}).filter((key) => !['at', 'coalesce', 'layer', 'region', 'path'].includes(key))
+    const given = ['at', 'coalesce', 'layer', 'region', 'path', ...(layers.names(id) ? ['name'] : [])]
+    const own = Object.keys(engine.get(id).schema ?? {}).filter((key) => !given.includes(key))
     assert.deepEqual(own, [], `${id} has values to ask`)
   }
 })
