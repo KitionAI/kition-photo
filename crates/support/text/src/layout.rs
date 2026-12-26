@@ -435,13 +435,6 @@ impl Layouter {
                     s.italic = f.italic;
                 }
             }
-            // Drawn with a fallback (or the nearest weight) for now; a host that serves this
-            // family fetches it (`served`).
-            if !fonts.has_family(&s.font_family)
-                || fonts.drawn_weight(&s.font_family, s.weight, s.italic).is_some_and(|w| (w - f32::from(s.weight)).abs() >= 0.5)
-            {
-                crate::served::request(&s.font_family);
-            }
             fonts.select_named_face(&mut s);
             out.styles.push(s);
         }
@@ -544,9 +537,6 @@ impl Layouter {
             }
             let first_style = &out.styles[style_at(prange.start)];
             let first_px = first_style.font_size * k;
-            // Scripts the loaded fonts may lack (Arabic, Japanese, …): a host serving a font for them
-            // fetches it (`served`); it joins the fallback stack once it arrives.
-            crate::served::request_for_text(&ptext);
             let fallback: Vec<String> = fonts.fallback_stack().map(str::to_string).collect();
             let mut waiting: Vec<BTreeSet<char>> = Vec::new();
             if crate::package::awaits() {

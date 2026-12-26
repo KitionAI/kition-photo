@@ -1180,7 +1180,7 @@ fn thai_fallback_candidates_cover_every_platform() {
 #[test]
 fn a_served_script_fallback_joins_the_fallback_stack_once_it_arrives() {
     // A family the kit does not name, listed for a script its fonts lack.
-    crate::served::add_fonts(&crate::served::parse_manifest("Noto Serif | Regular | fonts/noto-serif/NotoSerif-Regular.ttf | Arab,Latn\n").0);
+    crate::served::add_script_fallback("Noto Serif");
     let mut db = fonts::FontDb::new();
     assert!(!db.fallback_stack().any(|f| f == "Noto Serif"), "not before it arrives");
     db.register_font_data(crate::package::repository_file("noto-serif/NotoSerif-Regular.ttf"));

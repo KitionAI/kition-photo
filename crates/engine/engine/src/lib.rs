@@ -887,8 +887,8 @@ impl Session {
         Ok(())
     }
 
-    /// Re-renders the pixels of type layers whose font arrived after they were drawn (the web
-    /// build fetches served fonts on demand, `kition_photo_text::served`). The layers' model is
+    /// Re-renders the pixels of type layers whose font arrived after they were drawn (the host
+    /// brings a font once type needs it, `kition_photo_text::package`). The layers' model is
     /// unchanged, so this is no history step and leaves a clean document clean. Unknown documents
     /// and layers are skipped. A document a background job is computing from must not move under
     /// it: its layers are returned, to try again later.

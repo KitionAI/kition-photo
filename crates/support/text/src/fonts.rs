@@ -218,8 +218,8 @@ impl FontDb {
         Some(own)
     }
 
-    /// Refreshes generic families and script fallbacks after the host updates its served-font
-    /// catalog. Registration can precede that catalog update when the file names its family.
+    /// Refreshes generic families and script fallbacks, as every registration does; again after
+    /// [`crate::served::add_script_fallback`], which can only name a family once its file told it.
     pub fn refresh_generics(&mut self) {
         let c = &mut self.fcx.collection;
         if let Some(inter) = c.family_id(DEFAULT_FAMILY) {
@@ -246,7 +246,7 @@ impl FontDb {
                 self.fallbacks.push(f.to_string());
             }
         }
-        // Served fonts that are a script's fallback (the manifest's `scripts`), once they arrived.
+        // What a native program brought for the scripts the kit's fonts lack, once it is here.
         for f in crate::served::script_fallback_families() {
             if c.family_id(&f).is_some() && !self.fallbacks.contains(&f) {
                 self.fallbacks.push(f);

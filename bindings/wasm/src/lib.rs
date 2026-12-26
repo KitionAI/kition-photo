@@ -1086,25 +1086,17 @@ impl KitDocument for PhotoDocument {
 kition_kit::export_kit_document!(PhotoDocument as "PhotoDocument");
 kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "PhotoDocument");
 
-/// The scripts a face added with [`add_font`] stands in for, when the kit's fonts lack them.
-const FALLBACK_SCRIPTS: [&str; 4] = ["Hans", "Hant", "Jpan", "Kore"];
-
 /// Adds a font file's faces for type the kit's fonts do not cover, in a native program (a page
-/// reads the files of the kit's package, [`fonts`]): the faces join the text engine, and the first
-/// becomes the fallback for Chinese, Japanese, and Korean, as a served font listed for those
-/// scripts does (`kition_photo_text::served`). Returns the faces added.
+/// reads the files of the kit's package, [`fonts`]): the faces join the text engine, and type falls
+/// back to the first for the characters the kit's fonts lack (`kition_photo_text::served`).
+/// Returns the faces added.
 pub fn add_font(bytes: &[u8]) -> usize {
     let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let families = text.fonts.register_font_data(bytes.to_vec());
     if let Some(family) = families.first() {
-        kition_photo_text::served::add_fonts(&[kition_photo_text::served::ServedFont {
-            family: family.clone(),
-            file: String::new(),
-            scripts: FALLBACK_SCRIPTS.iter().map(|script| (*script).to_owned()).collect(),
-            integrity: None,
-        }]);
-        // Registration refreshed the font database before this family's script coverage was
-        // known. Refresh again now, so the first Chinese layout uses it rather than tofu.
+        kition_photo_text::served::add_script_fallback(family);
+        // Registration refreshed the font database before this family was known to stand in.
+        // Refresh again now, so the first Chinese layout uses it rather than tofu.
         text.fonts.refresh_generics();
     }
     families.len()
