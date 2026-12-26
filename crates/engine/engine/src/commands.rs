@@ -268,6 +268,14 @@ pub(crate) fn mask_new_layer(doc: &Document, l: &mut Layer, p: &Value, cmd: &str
 /// The `"path"` param of the new fill and adjustment layer commands ([`mask_new_layer`]).
 pub(crate) const NEW_LAYER_PATH: &str = r##""path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask, or white with no selection)"##;
 
+/// The parameters of a new adjustment layer: those of its kind (`own`), its name and its path, in one
+/// object, which is what a catalogue reads of a notation.
+fn new_adjustment_params(own: &str) -> String {
+    let own = own.strip_prefix('{').unwrap_or(own);
+    let comma = if own.starts_with('}') { "" } else { "," };
+    format!("{{\"name\":str?,{NEW_LAYER_PATH}{comma}{own}")
+}
+
 /// The name a command gives the layer it makes: its `name`, which the editor sends in the person's
 /// language, else the next free one of `usual` ("Color Fill 1").
 pub(crate) fn new_layer_name(doc: &Document, p: &Value, usual: &str) -> String {
@@ -1115,7 +1123,7 @@ fn build() -> Vec<CommandSpec> {
             label,
             menu: &["Layer", "New Adjustment Layer"],
             shortcut: None,
-            params: Box::leak(format!("{params} + {{\"name\":str?,{NEW_LAYER_PATH}}}").into_boxed_str()),
+            params: Box::leak(new_adjustment_params(params).into_boxed_str()),
             enabled: has_doc,
             run: |s, p| {
                 let kind = p.get("__kind").and_then(Value::as_str).unwrap_or("invert").to_string();
