@@ -244,15 +244,11 @@ fn crop_doc(doc: &mut Document, cmd: &str, r: Rect, delete_pixels: bool) -> Resu
         return Err(bad(cmd, format!("the crop origin ({}, {}) can't be moved to (0, 0) within the 32-bit coordinate range", r.x0, r.y0)));
     };
     if delete_pixels {
-        for_each_surface(&mut doc.layers, false, &mut |surf, _| *surf = crop_surface(surf, r));
-        // The mask of an object's filters goes with the pixels it was made for.
-        for_each_layer(&mut doc.layers, &mut |layer| {
-            if let LayerContent::Smart(object) = &mut layer.content
-                && let Some(mask) = &mut object.filter_mask
-            {
-                mask.surface = crop_surface(&mask.surface, r);
-            }
-        });
+        // Masks, those of an object's filters too, and channels lie over the pixels and go with them.
+        for_each_surface(&mut doc.layers, true, &mut |surf, _| *surf = crop_surface(surf, r));
+        for ch in doc.channels.iter_mut().chain(doc.quick_mask.as_mut()) {
+            ch.surface = crop_surface(&ch.surface, r);
+        }
     }
     translate_doc(doc, cmd, dx, dy)?;
     doc.size = Size::new(r.width(), r.height());
@@ -885,6 +881,42 @@ mod tests {
         s.execute("image.crop", json!({"x": -10, "y": 0, "width": 60, "height": 20})).unwrap();
         assert_eq!(doc(&s).size, Size::new(60, 20));
         assert_eq!(doc(&s).layers[1].surface().unwrap().pixel(20, 5), vec![1.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// Crop left what a layer's mask and a channel have past the new canvas: a canvas made larger
+    /// again showed through it, and Image Size found no room for it, which this very crop is the
+    /// way out of.
+    #[test]
+    fn a_crop_that_deletes_pixels_crops_masks_and_channels() {
+        let image = || {
+            let mut s = Session::new();
+            s.execute("file.new", json!({"width": 100, "height": 40, "background": "white"})).unwrap();
+            s.execute("layer.new.layer", json!({})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": "#336699"}})).unwrap();
+            s.execute("select.rect", json!({"x": 10, "y": 0, "width": 80, "height": 40})).unwrap();
+            s.execute("select.saveSelection", json!({"name": "Middle"})).unwrap();
+            s.execute("layer.layerMask.revealSelection", json!({})).unwrap();
+            s.execute("edit.deselectAll", json!({})).unwrap();
+            s
+        };
+        // The mask and the channel, halfway down.
+        let at = |s: &Session, x: i32| {
+            let d = doc(s);
+            (d.layers[1].mask.as_ref().unwrap().value(x, 20), d.channels[0].surface.sample_channel(x, 20, 0))
+        };
+        let row = |s: &Session| kition_photo_compose::flatten(doc(s)).px[..50].to_vec();
+        let mut s = image();
+        assert_eq!([at(&s, 5), at(&s, 45), at(&s, 60), at(&s, 95)], [(0.0, 0.0), (1.0, 1.0), (1.0, 1.0), (0.0, 0.0)]);
+        let shown = row(&s);
+        s.execute("image.crop", json!({"x": 0, "y": 0, "width": 50, "height": 40})).unwrap();
+        assert_eq!([at(&s, 5), at(&s, 45), at(&s, 60)], [(0.0, 0.0), (1.0, 1.0), (0.0, 0.0)], "nothing is left past the canvas");
+        assert_eq!(row(&s), shown, "what is on the canvas looks as it did");
+        assert!(s.undo());
+        assert_eq!(at(&s, 60), (1.0, 1.0), "Undo brings it back");
+
+        let mut kept = image();
+        kept.execute("image.crop", json!({"x": 0, "y": 0, "width": 50, "height": 40, "deleteCroppedPixels": false})).unwrap();
+        assert_eq!(at(&kept, 60), (1.0, 1.0), "kept with the pixels when they are kept");
     }
 
     /// A document (`mode`, `depth`) with a white Background and a layer holding a red pixel at

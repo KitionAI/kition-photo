@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-crop-keeps-masks
+feature: photo.image.size
+intent: >-
+  A crop that deletes the cropped pixels deletes them of every layer mask and channel too, with the
+  canvas looking as it did and one Undo bringing all of it back; a crop that keeps the pixels keeps
+  the masks'. Before, only the layers' pixels went.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: crates/engine/engine/src/image_cmds.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_crop_that_deletes_pixels_crops_masks_and_channels }
+expected: [{ actual: out:cargo-test, compare: exit, value: 0 }]
+since: "2026-12-26"

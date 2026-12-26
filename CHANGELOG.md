@@ -49,6 +49,8 @@
   commands that make a layer take its `name`.
 - In an image edited with others, a step of the program that hosts Photo runs in the form the kit's tools
   list. The leases dropped that form, and the step was refused or read as the editor's own.
+- A Crop or a Trim that deletes the cropped pixels crops layer masks and channels too. They kept what lay
+  past the new canvas, which a larger canvas showed again and Image Size could find no room for.
 
 ## 0.2.2026122601
 
