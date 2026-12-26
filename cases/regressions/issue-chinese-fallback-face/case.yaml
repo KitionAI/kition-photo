@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-chinese-fallback-face
+feature: photo.editor.fonts
+intent: >-
+  With Noto Sans SC and Droid Sans Fallback both there, whichever came first, Chinese in Inter is drawn
+  pixel for pixel as with Noto Sans SC named, and not as with Droid Sans Fallback named. The other tests
+  check which file is asked for, or have Droid Sans Fallback alone, so another order went unseen.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: bindings/wasm/tests/chinese_fallback.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: chinese_fallback }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-26"
