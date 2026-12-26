@@ -51,9 +51,10 @@ impl PhotoDocument {
     /// Asks for the files of the package that the type of `command` is set in, before it runs, and
     /// answers their families, so the page has the command wait for them: the families and the text in
     /// its parameters, what a poster sets its copy in, and for a type command the type layers that are
-    /// there. Type another command lays out is drawn again when its font came.
+    /// there. Type another command lays out is drawn again when its font came, and `text.fonts` lists what the
+    /// engine knows without a file.
     pub(crate) fn want_command_fonts(&self, command: &str, params: &Value) -> Vec<&'static str> {
-        if !package::awaits() {
+        if !package::awaits() || command == "text.fonts" {
             return Vec::new();
         }
         let (mut found, mut set_in) = (Vec::new(), Vec::new());
@@ -63,7 +64,6 @@ impl PhotoDocument {
             set_in.push(USUAL);
         }
         if command.starts_with("text.")
-            && command != "text.fonts"
             && let Ok(state) = self.state()
         {
             if command == "text.posterLayout" {

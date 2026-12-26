@@ -89,8 +89,8 @@ fn system_fonts() -> &'static usvg::fontdb::Database {
 }
 
 /// Asks for the fonts of the kit the text of a drawing needs, before it is opened (its text becomes
-/// outlines then): the families it names, the bold faces when it sets a weight, and one for each
-/// character ([`package::want_for_styles`]).
+/// outlines then): the families it names, their bold and italic faces when it sets a weight or a slant,
+/// and one for each character ([`package::want_for_styles`]).
 pub fn want_fonts(bytes: &[u8]) {
     let Ok(xml) = inflate(bytes) else { return };
     let xml = String::from_utf8_lossy(&xml);
@@ -100,7 +100,9 @@ pub fn want_fonts(bytes: &[u8]) {
     let named = package::FONTS.iter().map(|font| font.family).filter(|family| xml.contains(family));
     let mono = xml.contains("monospace").then_some(MONO_FAMILY);
     let weights: &[u16] = if xml.contains("bold") || xml.contains("font-weight") { &[400, 500, 600] } else { &[400] };
-    package::want_for_styles(named.chain(mono).chain([DEFAULT_FAMILY, &*xml]), weights.iter().map(|weight| (*weight, false)));
+    let slants: &[bool] = if xml.contains("italic") || xml.contains("oblique") { &[false, true] } else { &[false] };
+    let styles = weights.iter().flat_map(|weight| slants.iter().map(move |italic| (*weight, *italic)));
+    package::want_for_styles(named.chain(mono).chain([DEFAULT_FAMILY, &*xml]), styles);
 }
 
 /// Parse options for an untrusted drawing. `<image href>` resolves only `data:` URLs: a file path

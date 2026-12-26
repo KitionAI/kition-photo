@@ -13,8 +13,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kition_fontbook::kition_fonts::{
-    DROID_SANS_FALLBACK_FULL, INTER_MEDIUM, INTER_REGULAR, INTER_SEMI_BOLD, JET_BRAINS_MONO_REGULAR, NANUM_GOTHIC_REGULAR, NOTO_SANS_SC_REGULAR,
-    SMILEY_SANS_OBLIQUE,
+    ARIMO_ITALIC_VARIABLE, ARIMO_VARIABLE, BIZUD_MINCHO_REGULAR, BIZUDP_GOTHIC_REGULAR, BRICOLAGE_GROTESQUE_VARIABLE, CALADEA_BOLD,
+    CALADEA_BOLD_ITALIC, CALADEA_ITALIC, CALADEA_REGULAR, CARLITO_BOLD, CARLITO_BOLD_ITALIC, CARLITO_ITALIC, CARLITO_REGULAR, COUSINE_BOLD,
+    COUSINE_BOLD_ITALIC, COUSINE_ITALIC, COUSINE_REGULAR, DROID_SANS_FALLBACK_FULL, INTER_MEDIUM, INTER_REGULAR, INTER_SEMI_BOLD,
+    JET_BRAINS_MONO_REGULAR, LORA_VARIABLE, MA_SHAN_ZHENG_REGULAR, NANUM_GOTHIC_REGULAR, NOTO_SANS_ARABIC_VARIABLE, NOTO_SANS_SC_REGULAR,
+    SHIPPORI_MINCHO_REGULAR, SMILEY_SANS_OBLIQUE, TINOS_BOLD, TINOS_BOLD_ITALIC, TINOS_ITALIC, TINOS_REGULAR,
 };
 use kition_fontbook::{Package, PackagedFont};
 
@@ -25,8 +28,8 @@ use crate::fonts::FaceInfo;
 /// NanumGothic is last: it draws Korean, which none of the others has, and nothing they draw changes.
 const STAND_INS: usize = 4;
 /// How many there are.
-const COUNT: usize = 7;
-/// The fonts, by their place.
+const COUNT: usize = 32;
+/// The fonts, by their place: those of the kit's own designs, then the other families the Type tool offers.
 pub static FONTS: [&PackagedFont; COUNT] = [
     &DROID_SANS_FALLBACK_FULL,
     &SMILEY_SANS_OBLIQUE,
@@ -35,10 +38,78 @@ pub static FONTS: [&PackagedFont; COUNT] = [
     &INTER_MEDIUM,
     &INTER_SEMI_BOLD,
     &JET_BRAINS_MONO_REGULAR,
+    &ARIMO_VARIABLE,
+    &ARIMO_ITALIC_VARIABLE,
+    &CARLITO_REGULAR,
+    &CARLITO_BOLD,
+    &CARLITO_ITALIC,
+    &CARLITO_BOLD_ITALIC,
+    &BRICOLAGE_GROTESQUE_VARIABLE,
+    &LORA_VARIABLE,
+    &TINOS_REGULAR,
+    &TINOS_BOLD,
+    &TINOS_ITALIC,
+    &TINOS_BOLD_ITALIC,
+    &CALADEA_REGULAR,
+    &CALADEA_BOLD,
+    &CALADEA_ITALIC,
+    &CALADEA_BOLD_ITALIC,
+    &COUSINE_REGULAR,
+    &COUSINE_BOLD,
+    &COUSINE_ITALIC,
+    &COUSINE_BOLD_ITALIC,
+    &MA_SHAN_ZHENG_REGULAR,
+    &SHIPPORI_MINCHO_REGULAR,
+    &BIZUD_MINCHO_REGULAR,
+    &BIZUDP_GOTHIC_REGULAR,
+    &NOTO_SANS_ARABIC_VARIABLE,
 ];
 /// Their PostScript names, which a PSD names its fonts by.
-const POSTSCRIPT: [&str; COUNT] =
-    ["DroidSansFallback", "SmileySans-Oblique", "NotoSansSC-Regular", "NanumGothic", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono-Regular"];
+const POSTSCRIPT: [&str; COUNT] = [
+    "DroidSansFallback",
+    "SmileySans-Oblique",
+    "NotoSansSC-Regular",
+    "NanumGothic",
+    "Inter-Medium",
+    "Inter-SemiBold",
+    "JetBrainsMono-Regular",
+    "Arimo-Regular",
+    "Arimo-Italic",
+    "Carlito-Regular",
+    "Carlito-Bold",
+    "Carlito-Italic",
+    "Carlito-BoldItalic",
+    "BricolageGrotesque-96ptExtraBold",
+    "Lora-Regular",
+    "Tinos-Regular",
+    "Tinos-Bold",
+    "Tinos-Italic",
+    "Tinos-BoldItalic",
+    "Caladea-Regular",
+    "Caladea-Bold",
+    "Caladea-Italic",
+    "Caladea-BoldItalic",
+    "Cousine-Regular",
+    "Cousine-Bold",
+    "Cousine-Italic",
+    "Cousine-BoldItalic",
+    "MaShanZheng-Regular",
+    "ShipporiMincho-Regular",
+    "BIZUDMincho-Regular",
+    "BIZUDPGothic-Regular",
+    "NotoSansArabic-Regular",
+];
+
+/// An axis of a variable font: its tag, and its least, usual and greatest value.
+type Axis = (&'static str, f32, f32, f32);
+/// The axes of the variable ones, by PostScript name.
+const AXES: [(&str, &[Axis]); 5] = [
+    ("Arimo-Regular", &[("wght", 400.0, 400.0, 700.0)]),
+    ("Arimo-Italic", &[("wght", 400.0, 400.0, 700.0)]),
+    ("BricolageGrotesque-96ptExtraBold", &[("opsz", 12.0, 96.0, 96.0), ("wght", 200.0, 800.0, 800.0), ("wdth", 75.0, 100.0, 100.0)]),
+    ("Lora-Regular", &[("wght", 400.0, 400.0, 700.0)]),
+    ("NotoSansArabic-Regular", &[("wght", 100.0, 400.0, 900.0), ("wdth", 62.5, 100.0, 100.0)]),
+];
 
 /// Which files the engine asked for, and those it got.
 struct Files {
@@ -104,9 +175,10 @@ pub(crate) fn to_come(family: &str, weight: u16, italic: bool) -> Option<usize> 
     of_family.min_by_key(|(_, font)| mismatch(font, weight, italic)).and_then(|(to_come, _)| to_come)
 }
 
-/// How far a font is from type of `weight`, upright or italic.
+/// How far a font is from type of `weight`, upright or italic: a variable one goes to the weight.
 fn mismatch(font: &PackagedFont, weight: u16, italic: bool) -> (bool, (u8, u16)) {
-    (font.italic != italic, distance(font.weight, weight))
+    let has = font.weights.map_or(font.weight, |(lightest, heaviest)| weight.clamp(lightest, heaviest.max(lightest)));
+    (font.italic != italic, distance(has, weight))
 }
 
 /// How far a font of weight `has` is from the weight `wanted`, as faces are matched: from regular to
@@ -160,13 +232,15 @@ pub(crate) fn faces_to_come(family: &str) -> Vec<FaceInfo> {
 
 fn face(font: &PackagedFont) -> FaceInfo {
     let at = FONTS.iter().position(|of_kit| of_kit.file == font.file);
+    let name = at.and_then(|at| POSTSCRIPT.get(at)).copied();
+    let axes: &[Axis] = AXES.iter().find(|(of, _)| Some(*of) == name).map_or(&[], |(_, axes)| *axes);
     FaceInfo {
         family: font.family.to_owned(),
         style: font.style.to_owned(),
-        postscript_name: at.and_then(|at| POSTSCRIPT.get(at)).map(|name| (*name).to_owned()),
+        postscript_name: name.map(str::to_owned),
         weight: f32::from(font.weight),
         italic: font.italic,
-        axes: Vec::new(),
+        axes: axes.iter().map(|(tag, least, usual, greatest)| ((*tag).to_owned(), *least, *usual, *greatest)).collect(),
     }
 }
 

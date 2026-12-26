@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-type-tool-families
+feature: photo.editor.fonts
+intent: >-
+  The engine knows the twelve families the Type tool offers beside the kit's own before their files are
+  there: text.fonts lists them, type set in one makes the engine name the file of its weight and slant,
+  and not again once it came; type drawn meanwhile is drawn again in it with no history step, and
+  kition-photo draws with the same files. Arabic in a font without it is drawn in Noto Sans Arabic.
+  Before, the page read the files and gave them to the engine, and kition-photo drew another font.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: bindings/wasm/tests/type_tool_families.rs, license: owned }
+input: []
+steps:
+  - exec:
+      cmd: [cargo, test, -p, kition-photo-text, --test, package_fonts, type_in_a_family_of_the_type_tool_asks_for_its_file]
+  - cargo-test: { package: kition-photo-kit, test: type_tool_families }
+  - cargo-test: { package: kition-photo, test: fonts }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+timeout_s: 600
+since: "2026-12-26"

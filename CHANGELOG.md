@@ -36,6 +36,11 @@
 - A call or a command of several steps that fails partway leaves no change, and your older steps to undo
   and to redo stay. An agent's call over several layers of the image open in the editor is one step to
   undo; it was one for each layer.
+- The twelve families the Type tool offers beside the kit's own (Arimo, Carlito, Bricolage Grotesque,
+  Lora, Tinos, Caladea, Cousine, Ma Shan Zheng, Shippori Mincho, BIZ UDMincho, BIZ UDPGothic and Noto Sans
+  Arabic) are drawn everywhere an image is: by an agent and `kition-photo` too, and at once in an editor.
+  Only the editor's page had them, and an image drawn elsewhere showed another font. `text.fonts` lists
+  them, and Arabic in a font without it is drawn in Noto Sans Arabic instead of boxes.
 
 ## 0.2.2026122601
 

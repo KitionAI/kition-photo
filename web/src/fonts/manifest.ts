@@ -1,6 +1,7 @@
 /**
- * The fonts of the Type tool's list beside the engine's own, in kition-resources' manifest format
+ * The faces the page shows a family of the Type tool's list in, in kition-resources' manifest format
  * (`family | style | file | scripts`): files the kit brings, each by its path in `resources.lock.json`.
+ * The engine has a list of its own (`crates/support/text/src/package.rs`) and names the files its type needs.
  */
 export const MANIFEST = `
 NanumGothic | Regular | fonts/nanum-gothic/NanumGothic-Regular.ttf | Hang

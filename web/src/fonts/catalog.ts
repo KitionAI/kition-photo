@@ -1,7 +1,6 @@
 /**
- * The Type tool's fonts beyond the engine's own: the families the editor
- * brings (`manifest.ts`, in kition-resources' manifest format), loaded when a person picks one or a
- * document uses it. Pure, so `fonts.test.mjs` tests it without a browser.
+ * The Type tool's font list: the families the engine has and those of `manifest.ts` (in
+ * kition-resources' manifest format), with their states. Pure, so `fonts.test.mjs` tests it without a browser.
  */
 
 /** One served font file: its family and style, the file (its path among those the kit brings), and the scripts it is for. */

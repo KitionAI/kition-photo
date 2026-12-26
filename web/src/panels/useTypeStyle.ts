@@ -6,7 +6,7 @@ import { TOOL_FIELDS, shownSize, typeEdit, typeValuesOf, type ToolField, type Ty
 import { useGestures } from './gesture'
 import { toEngine } from '../engineColor'
 import { useTypeEditingTarget } from '../type/context'
-import { ensureFamily, type FontEngine } from '../fonts/served'
+import { whileLoading } from '../fonts/served'
 
 /** What a type style is for: the active type layer, else new type (the Type tool's options and the foreground). */
 export type TypeTarget = {
@@ -64,10 +64,10 @@ export function useTypeStyle(target: TypeTarget) {
   const layer = useTypeLayer(target.layer, edited?.range?.[0])
   const gestures = useGestures(`type-${layer?.layer ?? 'tool'}`)
   /** A command on the layer: in the edit session's step (on its selected range), else on its own. */
-  const runOnLayer = (command: string, params: Record<string, unknown>, coalesce?: string) => {
+  const runOnLayer = async (command: string, params: Record<string, unknown>, coalesce?: string) => {
     if (!layer) return
-    if (edited) void edited.run(command, { ...params, ...(edited.range && command === 'text.setStyle' ? { range: edited.range } : {}) })
-    else void run(command, { layer: layer.layer, ...params, ...(coalesce ? { coalesce } : {}) })
+    if (edited) await edited.run(command, { ...params, ...(edited.range && command === 'text.setStyle' ? { range: edited.range } : {}) })
+    else await run(command, { layer: layer.layer, ...params, ...(coalesce ? { coalesce } : {}) })
   }
   const values: TypeValues = layer ? { ...layer, size: shownSize(layer) } : typeValuesOf(target.options, target.foreground)
 
@@ -75,13 +75,13 @@ export function useTypeStyle(target: TypeTarget) {
   const editable = (field: keyof TypeValues) => layer != null || (TOOL_FIELDS as readonly string[]).includes(field as ToolField)
 
   /** Applies `edit`; `field` and `final` keep a field's drag one history step. */
-  const apply = (edit: TypeEdit, field: string, final = true) => {
+  const apply = async (edit: TypeEdit, field: string, final = true) => {
     const { style, options } = typeEdit(edit, layer?.scale ?? 1)
     if (Object.keys(options).length) target.setOptions(options)
-    if (layer && Object.keys(style).length) runOnLayer('text.setStyle', style, gestures.key(field, final))
+    if (layer && Object.keys(style).length) await runOnLayer('text.setStyle', style, gestures.key(field, final))
   }
 
-  const setFont = async (font: string) => {
+  const chooseFont = async (font: string) => {
     const open = session.doc
     if (!open) return
     let requests = fontRequests.get(open)
@@ -90,19 +90,20 @@ export function useTypeStyle(target: TypeTarget) {
       fontRequests.set(open, requests)
     }
     const key = layer?.layer ?? 'tool'
-    // A served family is fetched and given to the engine first.
-    const request = ensureFamily(open as FontEngine, font)
-      .then(() => styleForFamily(query, font, values.fontStyle))
-      .then((fontStyle) => (fontStyle === null ? null : { font, fontStyle }))
+    const request = styleForFamily(query, font, values.fontStyle).then((fontStyle) => (fontStyle === null ? null : { font, fontStyle }))
     requests.set(key, request)
+    let applied: Promise<void> | undefined
     try {
       const choice = await request
       if (choice === null || !mounted.current || documentNow.current !== open || requests.get(key) !== request) return
-      apply(choice, 'font')
+      applied = apply(choice, 'font')
     } finally {
       if (requests.get(key) === request) requests.delete(key)
     }
+    await applied
   }
+  /** Sets the family; the command waits for its file, when the engine has not got it. */
+  const setFont = (font: string) => whileLoading(font, chooseFont(font))
 
   /** The text colour: the layer's, or the foreground for new type (upstream's Type bar swatch). */
   const setColor = (color: string, final: boolean) => {

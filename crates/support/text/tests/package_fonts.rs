@@ -172,3 +172,54 @@ fn type_asks_for_the_file_of_its_weight() {
     assert!(package::add(MEDIUM, Vec::new()).is_empty());
     assert_eq!(glyphs(&layout_at("Report", "Inter", 700)), glyphs(&layout("Report", "Inter")));
 }
+
+/// Type of `family` at `weight`, upright or italic.
+fn layout_in(text: &str, family: &str, weight: u16, italic: bool) -> TextLayout {
+    let style = CharStyle { font_family: family.into(), font_size: 40.0, weight, italic, ..Default::default() };
+    let mut layer = TextLayer { text: text.into(), runs: vec![TextRun { len: text.len(), style }], ..Default::default() };
+    layer.sync_summary();
+    shared().lock().unwrap().layout(&layer, 72.0)
+}
+
+/// Regression (`regressions/issue-type-tool-families`): the families the Type tool offers beside the
+/// kit's own are known before a file of theirs came. Type set in one asks for the file of its weight
+/// and slant, once, and is told of with the same faces before and after.
+#[test]
+fn type_in_a_family_of_the_type_tool_asks_for_its_file() {
+    let _alone = alone();
+    const LATIN: &str = "Hamburg";
+    for (family, weight, italic, text, file) in [
+        ("Arimo", 400, false, LATIN, "arimo/Arimo-Variable.ttf"),
+        ("Arimo", 700, true, LATIN, "arimo/Arimo-Italic-Variable.ttf"),
+        ("Carlito", 600, false, LATIN, "carlito/Carlito-Bold.ttf"),
+        ("Bricolage Grotesque", 400, false, LATIN, "bricolage-grotesque/BricolageGrotesque-Variable.ttf"),
+        ("Lora", 700, false, LATIN, "lora/Lora-Variable.ttf"),
+        ("Tinos", 400, false, LATIN, "tinos/Tinos-Regular.ttf"),
+        ("Tinos", 700, true, LATIN, "tinos/Tinos-BoldItalic.ttf"),
+        ("Caladea", 400, true, LATIN, "caladea/Caladea-Italic.ttf"),
+        ("Cousine", 700, false, LATIN, "cousine/Cousine-Bold.ttf"),
+        ("Ma Shan Zheng", 400, false, "永和山水", "ma-shan-zheng/MaShanZheng-Regular.ttf"),
+        ("Shippori Mincho", 400, false, "永和山水", "shippori-mincho/ShipporiMincho-Regular.ttf"),
+        ("BIZ UDMincho", 400, false, "永和山水", "biz-udmincho/BIZUDMincho-Regular.ttf"),
+        ("BIZ UDPGothic", 400, false, "永和山水", "biz-udpgothic/BIZUDPGothic-Regular.ttf"),
+        ("Noto Sans Arabic", 700, false, "سلام", "noto-sans-arabic/NotoSansArabic-Variable.ttf"),
+        // Arabic in a font without it.
+        ("Inter", 400, false, "سلام", "noto-sans-arabic/NotoSansArabic-Variable.ttf"),
+    ] {
+        package::fonts_from_package();
+        assert!(shared().lock().unwrap().fonts.families().iter().any(|known| known == family), "{family}");
+        let told = faces(family);
+        assert!(package::wanted().is_empty(), "listing {family} asks for no file");
+        let waits = layout_in(text, family, weight, italic);
+        assert!(waits.awaits_font && waits.glyphs.is_empty(), "{family}");
+        assert_eq!(package::wanted(), [file], "{family} at {weight}");
+        give(file);
+        assert_eq!(faces(family), told, "{family} has the faces it was told with");
+        let came = layout_in(text, family, weight, italic);
+        assert!(!came.awaits_font && !came.glyphs.is_empty() && came.glyphs.iter().all(|glyph| glyph.id != 0), "{family}");
+        assert!(package::wanted().is_empty(), "{file} is not asked for again");
+        if text == LATIN {
+            assert_ne!(glyphs(&came), glyphs(&layout_in(text, "Inter", 400, false)), "{family} has its own letters");
+        }
+    }
+}

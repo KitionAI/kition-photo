@@ -170,9 +170,8 @@ node ../kition-sdk/tools/resources.mjs lock --kit .
 `pnpm engine` copies the files into `web/public/resources/`, and `bindings/headless/build.rs` beside the
 executable it builds, each named by its SHA-256; the packages have the list and not the fonts, which the
 host lends. The engine knows its fonts before it has them (`crates/support/text/src/package.rs`): it asks
-for the file of one once an image's type needs it, and a command that measures type waits for it. The
-Type tool's other families (`web/src/fonts/manifest.ts`) are read by the editor, when a person picks one or
-an image's type names it, and given to the engine's `addFace`.
+for the file of one once an image's type needs it, and a command that measures type waits for it. The page
+reads none of them for the engine; `web/src/fonts/manifest.ts` lists the faces it shows a family's name in.
 
 The tests that draw with no host read the same files from the checkout (feature `from-repository` of
 `kition-photo-text`, in `[dev-dependencies]` alone); they need it.

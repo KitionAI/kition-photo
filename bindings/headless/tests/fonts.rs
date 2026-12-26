@@ -50,7 +50,7 @@ async fn the_executable_draws_with_the_files_the_kit_brings() {
     }
     // Neither the compiled-in face nor boxes: a family and a weight with files of their own.
     let regular = exported(&kits, &root, "Inter", 400, "Hello").await;
-    for (family, weight) in [("Inter", 600), ("JetBrains Mono", 400), ("Smiley Sans", 400)] {
+    for (family, weight) in [("Inter", 600), ("JetBrains Mono", 400), ("Smiley Sans", 400), ("Tinos", 400), ("Lora", 700)] {
         let own = exported(&kits, &root, family, weight, "Hello").await;
         assert!(differs(&own, &regular) > 400, "{family} at {weight} differs from Inter Regular in {} values", differs(&own, &regular));
     }
