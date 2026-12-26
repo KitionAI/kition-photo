@@ -389,9 +389,10 @@ pub fn render(doc: &Document, sm: &ObjectLayer) -> Result<Option<Surface>> {
     Ok(Some(apply_editable_filters(&placed, sm, doc.bounds())))
 }
 
-/// Whether the source of `sm` is here and all of it is read ([`kition_photo_io::reads_whole`]).
-/// Nothing is drawn or kept, which can take more memory than the image itself: for a check, not in
-/// place of [`render`]. `read` holds what is known of the sources already looked at: several layers
+/// Whether the source of `sm` is here and all of it is read ([`kition_photo_io::reads_whole`]), with the
+/// sources of the objects in it when it is a `.kphoto`, which draws them anew on opening. Nothing is
+/// drawn or kept, which can take more memory than the image itself: for a check, not in place of
+/// [`render`]. `read` holds what is known of the sources already looked at: several layers
 /// can show one.
 pub(crate) fn has_source(doc: &Document, sm: &ObjectLayer, read: &mut std::collections::HashMap<(String, [u8; 32]), bool>) -> bool {
     let Some((name, bytes)) = source_bytes(&doc.metadata, &sm.source) else { return false };
@@ -399,7 +400,16 @@ pub(crate) fn has_source(doc: &Document, sm: &ObjectLayer, read: &mut std::colle
     if let Some(whole) = read.get(&key) {
         return *whole;
     }
-    let whole = kition_photo_io::reads_whole(&key.0, &bytes, Some(crate::kition_photo_bridge::NATIVE));
+    let whole = if kition_photo_format::is_kphoto(&bytes) {
+        kdm_model::kphoto::open_document(&bytes).is_ok_and(|inner| {
+            inner.walk().into_iter().all(|(_, _, layer)| match &layer.content {
+                LayerContent::Smart(object) => has_source(&inner, object, read),
+                _ => true,
+            })
+        })
+    } else {
+        kition_photo_io::reads_whole(&key.0, &bytes)
+    };
     read.insert(key, whole);
     whole
 }

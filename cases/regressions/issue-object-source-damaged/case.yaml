@@ -4,8 +4,9 @@ feature: photo.file.place
 intent: >-
   An object layer whose source file has a good head and a damaged or missing rest is not saved as a
   .kphoto, which would open it empty or as half a picture: the save is refused naming the layer. The
-  source is read to its end for that, a cut PNG, JPEG, TIFF and PSD and a PSD with a damaged layer. A
-  filter mask kept in another bit depth than its image is read and is no damage.
+  source is read to its end for that, a cut PNG, JPEG, TIFF and PSD and a PSD with a damaged layer, and
+  so are the sources of the objects inside an object. A filter mask kept in another bit depth than its
+  image is read and is no damage.
 layer: gate
 dimension: data-safety
 source:

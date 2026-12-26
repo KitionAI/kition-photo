@@ -275,9 +275,9 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
 
 /// Whether all of a file's picture is read ([`import_native`]): not of one that is damaged or ends
 /// early, however good its first bytes are. It is decoded and let go again; its layers are not drawn
-/// together.
-pub fn reads_whole(name: &str, bytes: &[u8], native: Option<NativeFile>) -> bool {
-    import_native(name, bytes, &kition_photo_raster::Interrupt::NONE, native).is_ok_and(|read| !read.preview_only && !read.damaged)
+/// together. A `.kphoto`, which this crate has no reader of ([`Native`]), is not.
+pub fn reads_whole(name: &str, bytes: &[u8]) -> bool {
+    import(name, bytes).is_ok_and(|read| !read.preview_only && !read.damaged)
 }
 
 /// Whether a file opens as an SVG drawing: by its name, or by what it holds.

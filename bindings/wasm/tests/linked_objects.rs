@@ -184,3 +184,24 @@ fn an_object_of_a_damaged_file_is_not_saved_away_either() {
         }
     }
 }
+
+/// An object in an object: the outer one's contents are a `.kphoto`, which keeps no picture of the inner
+/// one, so with the inner one's file gone it would open without it.
+#[test]
+fn an_object_in_an_object_is_not_saved_away_either() {
+    for (bytes, kept) in [(embedded(), true), (psd(), false)] {
+        let mut file = kition_photo_io::import(FILE, &bytes).unwrap().document;
+        let logo = file.layers.pop().unwrap();
+        file.layers.push(Layer::group("Marks", vec![logo]));
+        let mut s = Session::new();
+        s.add_document(file, None);
+        let id = s.active().unwrap().doc.layers.last().unwrap().id;
+        s.execute("layer.objectLayers.convertToObjectLayer", json!({"layer": id.0})).unwrap();
+        let state = s.active().unwrap();
+        assert!(matches!(&state.doc.layers.last().unwrap().content, LayerContent::Smart(_)), "the control: it is an object now");
+        match state.draws_its_objects() {
+            Ok(()) => assert!(kept, "the picture in it was lost without a word"),
+            Err(refused) => assert!(!kept && refused.to_string().contains("\"Marks\""), "{refused}"),
+        }
+    }
+}

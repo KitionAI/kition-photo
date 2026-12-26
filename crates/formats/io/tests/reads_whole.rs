@@ -20,10 +20,10 @@ fn picture() -> Document {
 fn a_picture_that_ends_early_is_not_read_whole() {
     for name in ["mark.png", "mark.jpg", "mark.tif", "mark.psd"] {
         let bytes = export(&picture(), name, &Default::default()).unwrap().bytes;
-        assert!(reads_whole(name, &bytes, None), "the control: {name} is good");
+        assert!(reads_whole(name, &bytes), "the control: {name} is good");
         // A PSD ends with its picture as one, which nobody needs who has its layers.
         let end = if name == "mark.psd" { bytes.len() / 3 } else { bytes.len() * 2 / 3 };
-        assert!(!reads_whole(name, &bytes[..end], None), "{end} of {} bytes of {name}", bytes.len());
+        assert!(!reads_whole(name, &bytes[..end]), "{end} of {} bytes of {name}", bytes.len());
     }
     // Such a JPEG opens, the rest of it grey: opening it is not the same as having read it.
     let bytes = export(&picture(), "mark.jpg", &Default::default()).unwrap().bytes;
@@ -41,12 +41,12 @@ fn a_file_with_a_damaged_layer_is_not_read_whole() {
         }
         file.to_bytes().unwrap()
     };
-    assert!(reads_whole("mark.psd", &file(false), None), "the control");
+    assert!(reads_whole("mark.psd", &file(false)), "the control");
     assert!(import("mark.psd", &file(true)).is_ok(), "the control: it opens, with the layer empty");
-    assert!(!reads_whole("mark.psd", &file(true), None));
+    assert!(!reads_whole("mark.psd", &file(true)));
 }
 
 #[test]
 fn a_file_of_no_known_kind_is_not_read_whole() {
-    assert!(!reads_whole("mark.xyz", b"a drawing of another program", None));
+    assert!(!reads_whole("mark.xyz", b"a drawing of another program"));
 }
