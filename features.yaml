@@ -617,7 +617,7 @@ features:
     paths: [crates/engine/engine/src/object_layer_cmds.rs, crates/engine/engine/src/color_to_alpha_cmds.rs, crates/engine/engine/src/filters.rs, web/src/HomeTab.tsx]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [photo.filter.editable/save-reopen]
+    cases: [photo.filter.editable/save-reopen, regressions/issue-image-size-filter-mask]
     since: "2026-11-17"
   - id: photo.layer.styles
     title: "Layer styles and blending options"

@@ -17,7 +17,8 @@ fn has_doc(s: &Session) -> std::result::Result<(), String> {
 }
 
 /// Applies `f` to every pixel surface of a layer tree: content (raster or
-/// cached text/shape/smart pixels), fill caches, and (if `masks`) masks.
+/// cached text/shape/smart pixels), fill caches, and (if `masks`) masks, those of editable filters
+/// too.
 pub(crate) fn for_each_surface(layers: &mut [Layer], masks: bool, f: &mut dyn FnMut(&mut Surface, bool)) {
     for l in layers {
         if masks && let Some(m) = &mut l.mask {
@@ -41,6 +42,9 @@ pub(crate) fn for_each_surface(layers: &mut [Layer], masks: bool, f: &mut dyn Fn
             LayerContent::Smart(sm) => {
                 if let Some(c) = &mut sm.cache {
                     f(c, false)
+                }
+                if masks && let Some(m) = &mut sm.filter_mask {
+                    f(&mut m.surface, true);
                 }
             }
             LayerContent::Group(g) => for_each_surface(&mut g.children, masks, f),
