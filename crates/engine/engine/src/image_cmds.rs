@@ -919,6 +919,44 @@ mod tests {
         assert_eq!(at(&kept, 60), (1.0, 1.0), "kept with the pixels when they are kept");
     }
 
+    /// A turned crop turned the image and left the masks not linked to their layers as they lay, and then
+    /// cut away what should have turned into the frame.
+    #[test]
+    fn a_turned_crop_turns_masks_that_are_not_linked() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 100, "height": 100, "background": "white"})).unwrap();
+        for name in ["Pixels", "Inside", "Logo"] {
+            s.execute("layer.new.layer", json!({"name": name})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": "#336699"}})).unwrap();
+        }
+        s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
+        s.edit("Masks", |doc, _| {
+            let mut mask = kition_photo_doc::LayerMask::hide_all();
+            mask.surface.fill_rect(Rect::new(66, 46, 74, 54), &[1.0]);
+            mask.linked = false;
+            let inside = doc.layers.remove(2);
+            doc.layers.push(Layer::group("Folder", vec![inside]));
+            for l in &mut doc.layers[1..] {
+                l.mask = Some(mask.clone());
+                if let LayerContent::Group(g) = &mut l.content {
+                    g.children[0].mask = Some(mask.clone());
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+        let at = |s: &Session, x: i32, y: i32| -> Vec<f32> {
+            doc(s).walk().into_iter().filter_map(|(_, _, l)| Some(l.mask.as_ref()?.value(x, y).round())).collect()
+        };
+        assert_eq!([at(&s, 70, 50), at(&s, 50, 30)], [[1.0; 4], [0.0; 4]], "the control: right of the middle");
+        // The frame stands on its side about the middle: what is right of it comes to lie above it.
+        s.execute("image.crop", json!({"x": 40, "y": 20, "width": 20, "height": 60, "angle": 90})).unwrap();
+        assert_eq!(doc(&s).size, Size::new(20, 60));
+        assert_eq!([at(&s, 10, 10), at(&s, 10, 30), at(&s, 10, 50)], [[1.0; 4], [0.0; 4], [0.0; 4]]);
+        assert!(s.undo());
+        assert_eq!([at(&s, 70, 50), at(&s, 50, 30)], [[1.0; 4], [0.0; 4]], "Undo turns them back");
+    }
+
     /// A document (`mode`, `depth`) with a white Background and a layer holding a red pixel at
     /// (12, 8) and a blue one at (30, 3).
     fn marked(mode: &str, depth: u32) -> Session {

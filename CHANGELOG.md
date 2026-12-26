@@ -51,6 +51,8 @@
   list. The leases dropped that form, and the step was refused or read as the editor's own.
 - A Crop or a Trim that deletes the cropped pixels crops layer masks and channels too. They kept what lay
   past the new canvas, which a larger canvas showed again and Image Size could find no room for.
+- A Crop with a turned frame, and Image Rotation › Arbitrary, turn the masks that are not linked to their
+  layer with the image. They stayed as they lay.
 - A stack mode (Layer › Object Layers) of many large photos no longer runs out of memory in the browser: the
   photos are combined a band at a time.
 - Save as Kition Image names an object layer whose source file is damaged or ends early, as it does one

@@ -106,6 +106,7 @@ pub(crate) fn rotate_arbitrary(s: &mut Session, p: &Value) -> Result<Value> {
                 l.locks.all = false;
                 crate::transform_cmds::transform_layer(None, None, kition_photo_doc::Locks::default(), l, &h, Some(a), interp)?;
                 l.locks = locks;
+                turn_unlinked_masks(l, &h, interp);
             }
             // What Free Transform leaves alone: unlinked vector masks, gradient angles, artboards…
             crate::canvas_geom::transform_layer_geometry(l, &a, false, dpi);
@@ -123,6 +124,17 @@ pub(crate) fn rotate_arbitrary(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(new)
     })?;
     Ok(json!({"width": size.width, "height": size.height}))
+}
+
+/// Turns the masks of `l` and of the layers in it that Free Transform leaves where they are, those not
+/// linked to their layer: they turn with the image all the same.
+fn turn_unlinked_masks(l: &mut Layer, h: &Homography, interp: Interp) {
+    if let Some(m) = l.mask.as_mut().filter(|m| !m.linked) {
+        m.surface = crate::transform_cmds::warp_gray(&m.surface, h, interp);
+    }
+    if let LayerContent::Group(g) = &mut l.content {
+        g.children.iter_mut().for_each(|c| turn_unlinked_masks(c, h, interp));
+    }
 }
 
 // ---------- flatten helpers ----------
