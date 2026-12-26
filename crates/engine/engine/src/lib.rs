@@ -62,6 +62,7 @@ pub mod layer_multi_cmds;
 pub mod layer_nav_cmds;
 pub mod layer_style;
 pub mod lens_cmds;
+pub mod loading;
 pub mod magnetic_cmds;
 pub mod mask_view_cmds;
 mod migrate_cmds;
@@ -98,6 +99,7 @@ pub mod snap;
 pub mod solid_fill_cmds;
 pub mod split_layers;
 pub mod stamp_cmds;
+pub mod steps;
 pub mod swatch_cmds;
 pub mod symmetry_cmds;
 mod timeline_cmds;
@@ -774,7 +776,7 @@ impl Session {
         let origin = self.origin();
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
         // Changes made outside an edit belong to the step before this one, not to this one.
-        st.sync_kdm_loose(&origin);
+        st.sync_kdm_loose(&origin)?;
         let before = st.doc.clone();
         // Selecting layers is not a step, so the state this edit leaves behind targets what was
         // selected just before it: undoing a stroke keeps the painted layer active.
@@ -792,6 +794,9 @@ impl Session {
         if let Some((id, k)) = restrict {
             channel_cmds::restrict_to_color(&before, &mut doc, id, k);
         }
+        // Before anything is taken over: a refused edit leaves the document, its history, its KDM
+        // state and what it still waits for as they were.
+        st.keeps_missing_pixels(&doc)?;
         st.doc = Arc::new(doc);
         st.active_layer = active;
         fix_selection(st);
@@ -818,7 +823,7 @@ impl Session {
         if new_step && !hold {
             st.begin_kdm_step(key.is_some());
         }
-        let steps = st.sync_kdm(&origin);
+        let steps = st.sync_kdm(&origin)?;
         st.history.add_current_external(steps);
         st.trim_kdm();
         st.coalesce = key;
@@ -897,7 +902,9 @@ impl Session {
         let non_person = self.non_person();
         let Some(st) = self.active_mut() else { return false };
         st.coalesce = None;
-        st.sync_kdm_loose(&origin);
+        if st.sync_kdm_loose(&origin).is_err() {
+            return false;
+        }
         let steps = st.history.undo_external();
         if non_person && (st.kdm.is_none() || steps == kition_photo_ops::SNAPSHOT_STEP) {
             return false;
@@ -936,7 +943,9 @@ impl Session {
         let non_person = self.non_person();
         let Some(st) = self.active_mut() else { return false };
         st.coalesce = None;
-        st.sync_kdm_loose(&origin);
+        if st.sync_kdm_loose(&origin).is_err() {
+            return false;
+        }
         let steps = st.history.redo_external();
         if non_person && (st.kdm.is_none() || steps == kition_photo_ops::SNAPSHOT_STEP) {
             return false;

@@ -79,7 +79,7 @@ pub(crate) fn stored_name(layer: &kition_photo_doc::Layer) -> String {
 pub use read::{Read, Reuse, read_document, read_document_reusing};
 pub use session::{Content, ImportError, PhotoSession};
 pub use settle::settle as settle_batch;
-pub use tiles::{Sink, TileCache, encode_ahead};
+pub use tiles::{PIXELS_LOADING, Sink, TileCache, encode_ahead};
 pub use write::{Nodes, write_changes, write_changes_with, write_document, write_document_with};
 
 type Result<T> = kition_kit::session::Result<T>;

@@ -59,14 +59,26 @@ impl DocState {
     }
 
     /// Writes what an edit changed since the last sync as one transaction of `origin`, making
-    /// the KDM state first if there is none yet. Answers the undo steps that took.
-    pub(crate) fn sync_kdm(&mut self, origin: &Origin) -> u32 {
+    /// the KDM state first if there is none yet. Answers the undo steps that took. A change over
+    /// pixels that have not arrived is taken back and refused ([`crate::loading`]).
+    pub(crate) fn sync_kdm(&mut self, origin: &Origin) -> Result<u32> {
         self.sync_kdm_with(origin, true)
     }
 
-    fn sync_kdm_with(&mut self, origin: &Origin, edit: bool) -> u32 {
+    fn sync_kdm_with(&mut self, origin: &Origin, edit: bool) -> Result<u32> {
         if Arc::ptr_eq(&self.synced, &self.doc) {
-            return 0;
+            return Ok(0);
+        }
+        if let Err(refused) = self.keeps_missing_pixels(&self.doc) {
+            let mut kept = (*self.synced).clone();
+            kept.name.clone_from(&self.doc.name);
+            kept.selection.clone_from(&self.doc.selection);
+            kept.quick_mask.clone_from(&self.doc.quick_mask);
+            self.doc = Arc::new(kept);
+            self.revision += 1;
+            self.last_damage = None;
+            crate::fix_active(self);
+            return Err(refused);
         }
         // Every layer the KDM state stores carries its number in this document.
         self.number_layers();
@@ -74,7 +86,7 @@ impl DocState {
             // Nothing shared changed (a selection): no KDM state is needed yet.
             if same_shared(&self.synced, &self.doc) {
                 self.synced = self.doc.clone();
-                return 0;
+                return Ok(0);
             }
             // After a reset, only an edit makes the new KDM state (an undo goes on from snapshots).
             // The first KDM state holds the document as last synced, and this change is written on
@@ -84,7 +96,7 @@ impl DocState {
             if (self.kdm_unbacked && !edit) || !self.create_kdm(&base) {
                 self.kdm_unbacked = true;
                 self.synced = self.doc.clone();
-                return 0;
+                return Ok(0);
             }
         }
         // A thread on a layer follows its layer, in the same transaction as the layer's change.
@@ -98,16 +110,16 @@ impl DocState {
                 }
             }
         }
-        let Some(kdm) = self.kdm.as_mut() else { return 0 };
+        let Some(kdm) = self.kdm.as_mut() else { return Ok(0) };
         match kdm.record(origin, &self.doc) {
             Ok(steps) => {
                 self.synced = self.doc.clone();
                 self.kdm_steps += u64::from(steps);
-                steps
+                Ok(steps)
             }
             Err(_) => {
                 self.detach_kdm();
-                0
+                Ok(0)
             }
         }
     }
@@ -184,11 +196,12 @@ impl DocState {
     /// step of its own, such as layer-based slices) as part of the current history step, as the
     /// snapshot history did: undoing the step takes them back too. Right after an undo, they are
     /// a `system` transaction instead, which is no undo step and keeps the redo states.
-    pub(crate) fn sync_kdm_loose(&mut self, origin: &Origin) {
+    pub(crate) fn sync_kdm_loose(&mut self, origin: &Origin) -> Result<()> {
         let origin = if self.history.can_redo() { Origin::system("view") } else { origin.clone() };
-        let steps = self.sync_kdm_with(&origin, false);
+        let steps = self.sync_kdm_with(&origin, false)?;
         self.history.add_current_external(steps);
         self.trim_kdm();
+        Ok(())
     }
 
     /// Whether the KDM state can take `steps` undo (or redo) steps for the next history step.
@@ -436,18 +449,20 @@ impl Session {
 
     /// Writes what the finished command changed outside an edit, in every document (a command
     /// can change another document than the active one).
-    pub(crate) fn sync_kdm_after_command(&mut self) {
+    pub(crate) fn sync_kdm_after_command(&mut self) -> Result<()> {
         let origin = self.origin();
+        let mut result = Ok(());
         for st in &mut self.docs {
-            st.sync_kdm_loose(&origin);
+            result = result.and(st.sync_kdm_loose(&origin));
         }
+        result
     }
 
     /// The active document's KDM state, made now if it has none yet.
     fn active_kdm(&mut self) -> Result<&mut PhotoSession> {
         let origin = self.origin();
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
-        st.sync_kdm_loose(&origin);
+        st.sync_kdm_loose(&origin)?;
         st.ensure_kdm().ok_or_else(|| EngineError::Other("the document can't be held in a KDM state (layer groups nested too deep?)".into()))
     }
 
@@ -576,7 +591,7 @@ impl Session {
         let origin = self.origin();
         let own = scope_of(&origin);
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
-        st.sync_kdm_loose(&origin);
+        st.sync_kdm_loose(&origin)?;
         st.coalesce = None;
         let before = st.doc.clone();
         let prior = st.layer_target();

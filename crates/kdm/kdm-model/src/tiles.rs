@@ -161,6 +161,9 @@ pub(crate) fn write_all(tx: &mut Tx<'_>, owner: &ObjectId, surface: &Surface, bl
     Ok(())
 }
 
+/// Why a write over pixels whose bytes have not arrived is refused.
+pub const PIXELS_LOADING: &str = "some of the image's pixels have not loaded yet: try again when they have";
+
 /// Writes only the tiles that differ between `before` and `after` (pointer identity first, a
 /// byte compare only when the pointers differ), plus deletes for tiles `after` dropped. Answers
 /// whether it wrote anything.
@@ -180,7 +183,7 @@ pub(crate) fn write_diff(tx: &mut Tx<'_>, owner: &ObjectId, before: &Surface, af
             && let Ok(current) = serde_json::from_value::<AssetRef>(current)
             && current.hash().is_some_and(|hash| blobs.get(hash).is_none())
         {
-            return Err(KdmError::Engine("the image's pixels are still loading: try again in a moment".into()));
+            return Err(KdmError::Engine(PIXELS_LOADING.into()));
         }
         let blob = blobs.tile(format, tile)?;
         tx.map_set(owner, "tiles", &key, blob)?;

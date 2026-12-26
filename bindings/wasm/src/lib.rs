@@ -146,13 +146,15 @@ impl PhotoDocument {
 
     /// The image as the bytes of a file named `target`, in that name's format; the document and its
     /// name are unchanged. [`KitDocument::save`] writes a file through it, and what makes a file of
-    /// another name (Save As, Save as Kition Image, Export as PSD) asks it.
+    /// another name (Save As, Save as Kition Image, Export as PSD) asks it. A file that carries its
+    /// own pixels is refused while some have not arrived ([`kition_photo_engine::loading`]).
     pub fn bytes_as(&self, target: &str) -> Result<Vec<u8>, String> {
         let state = self.state()?;
         let native = kition_photo_engine::kition_photo_bridge::is_kition_photo_name;
         if native(target) {
             return state.save_kphoto().map_err(|error| error.to_string());
         }
+        state.has_all_pixels().map_err(|error| error.to_string())?;
         let lower = target.to_ascii_lowercase();
         if lower.ends_with(".psd") || lower.ends_with(".psb") {
             return state.psd_bytes(target).map_err(|error| error.to_string());
@@ -254,9 +256,11 @@ impl PhotoDocument {
 
     /// The image as a `.kphoto` package: the file a save writes, with the bytes of every asset its
     /// content names (`assets/<sha256>`), for a process that has no host to keep them (a test's
-    /// input, a sample). Nothing is marked saved.
+    /// input, a sample), refused while some have not arrived. Nothing is marked saved.
     pub fn save_package(&self) -> Result<Vec<u8>, String> {
-        self.state()?.save_kphoto_package().map_err(|error| error.to_string())
+        let state = self.state()?;
+        state.has_all_pixels().map_err(|error| error.to_string())?;
+        state.save_kphoto_package().map_err(|error| error.to_string())
     }
 
     /// Runs `command` for the local person (`origin` `None`) or for `origin`: the binding's own
@@ -296,8 +300,8 @@ impl PhotoDocument {
     /// takes back what the call changed. The answer names layers by their typed ids.
     fn run_kept(&mut self, command: &str, params: &Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
         let calls = agent::translate(command, params)?;
-        let revision = self.revision();
-        let key = (calls.len() > 1).then(|| format!("{command}#agent#{revision}"));
+        let key = (calls.len() > 1).then(|| format!("{command}#agent#{}", self.revision()));
+        let mut start = self.acting_as(origin, Session::begin_step).ok();
         let mut last = Value::Null;
         for call in calls {
             let mut step = call.params;
@@ -307,16 +311,22 @@ impl PhotoDocument {
             match self.run_unchecked(&call.command, step, origin) {
                 Ok(answer) => last = answer,
                 Err(error) => {
-                    if self.revision() != revision {
-                        let previous = self.session.set_origin(origin.cloned());
-                        self.session.undo();
-                        self.session.set_origin(previous);
+                    if let Some(start) = start.take() {
+                        self.acting_as(origin, |session| session.take_back(start));
                     }
                     return Err(error);
                 }
             }
         }
         Ok(agent::typed_answer(last))
+    }
+
+    /// `f` on the session as `origin` acts on it.
+    fn acting_as<T>(&mut self, origin: Option<&kition_photo_engine::Origin>, f: impl FnOnce(&mut Session) -> T) -> T {
+        let previous = self.session.set_origin(origin.cloned());
+        let done = f(&mut self.session);
+        self.session.set_origin(previous);
+        done
     }
 
     fn run_unchecked(&mut self, command: &str, params: Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
@@ -477,7 +487,9 @@ impl PhotoDocument {
                 "`{EXPORT}` writes no file by path here: the host writes files. Leave `path` out and the bytes come back"
             )));
         }
-        let whole = &self.state()?.doc;
+        let state = self.state()?;
+        state.has_all_pixels().map_err(engine_error)?;
+        let whole = &state.doc;
         let layer = match params.get("ids") {
             None | Some(Value::Null) => None,
             Some(ids) => Some(export_layer_id(ids)?),
@@ -963,7 +975,9 @@ impl KitDocument for PhotoDocument {
         if !Self::exports().contains(&format) {
             return Err(format!("Photo exports png, jpg, tiff, webp or mp4, not {format}"));
         }
-        let doc = &self.state()?.doc;
+        let state = self.state()?;
+        state.has_all_pixels().map_err(|error| error.to_string())?;
+        let doc = &state.doc;
         let mut params = if options.is_object() { options.clone() } else { json!({}) };
         params["format"] = json!(format);
         let options = export::options(&params, doc.size.width, doc.size.height)?;

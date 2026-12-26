@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-edit-over-missing-pixels
+feature: photo.collab.live
+intent: >-
+  An edit over pixels whose bytes have not arrived is refused and changes nothing: the image, its
+  history, its KDM state and the bytes it waits for stay, and the same edit works once they are
+  here.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: crates/engine/engine/tests/pixels_loading.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, test: pixels_loading }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

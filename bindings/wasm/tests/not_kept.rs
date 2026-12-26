@@ -1,6 +1,7 @@
 //! A save never writes less than the file it replaces held without the person knowing. What the
 //! reader could not take of a file makes the image one that is not saved over it; what the person
-//! makes that a PSD has no place for is saved without it and told by `check` and the editor's state.
+//! makes that a PSD has no place for is saved without it and told by `check` and the editor's state;
+//! and pixels that have not arrived are never written as blanks.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_kit::KitDocument;
@@ -89,4 +90,33 @@ fn the_sample_image_is_read_whole_and_kept_whole() {
     assert!(state(&doc, "unread").is_null() && state(&doc, "notKept").is_null(), "{:?}", told(&doc, "photo.not-kept"));
     doc.save(None).unwrap();
     doc.save(Some("Sample.kphoto")).unwrap();
+}
+
+/// The image is here, its pixels are not (a host that has not brought them yet): no file that
+/// carries its own pixels is made of the blanks, for the editor and an agent alike.
+#[test]
+fn an_image_whose_pixels_have_not_arrived_is_not_exported() {
+    let mut whole = PhotoDocument::create("poster.psd", 64, 40).unwrap();
+    whole.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
+    whole.execute("edit.fill", json!({"color": {"rgb": "#cc2200"}})).unwrap();
+    let stored = whole.snapshot().unwrap();
+    let mut doc = PhotoDocument::open_with_kdm_state_keeping("poster.psd", &[], &stored, &[], true).unwrap();
+    let wanted = doc.wanted_assets();
+    assert!(!wanted.is_empty(), "the control: its tiles are missing");
+    let waits = |answer: Result<(), String>, what: &str| {
+        let error = answer.expect_err(what);
+        assert!(error.contains("have not loaded yet"), "{what}: {error}");
+    };
+    waits(doc.save(None).map(drop), "save");
+    waits(doc.save(Some("copy.psb")).map(drop), "save as PSB");
+    waits(doc.bytes_as("copy.png").map(drop), "save as PNG");
+    waits(doc.export("png", &json!({})).map(drop), "the host's export");
+    waits(doc.execute("file.export", json!({"format": "png"})).map(drop), "file.export");
+    waits(doc.execute_as("file.export", json!({"format": "png"}), &kition_photo_engine::Origin::agent("a")).map(drop), "an agent's export");
+    for reference in wanted {
+        let bytes = whole.asset_bytes(&reference);
+        doc.add_asset(&reference, &bytes).unwrap();
+    }
+    doc.save(None).unwrap();
+    assert!(!doc.export("png", &json!({})).unwrap().is_empty());
 }

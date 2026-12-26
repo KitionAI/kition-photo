@@ -700,6 +700,7 @@ impl Session {
         if let Some(why) = crate::hidden_target::refusal(self, id, &params) {
             return Err(EngineError::Other(why.into()));
         }
+        crate::loading::refuse(self, id, &run_params)?;
         self.coalesce_request = params.get("coalesce").and_then(Value::as_str).map(str::to_string);
         self.color_restrict = crate::channel_cmds::color_restriction(self, id, &run_params);
         self.jobs.spawn = background;
@@ -733,7 +734,7 @@ impl Session {
                 // What the command (or the bookkeeping after it) changed outside an edit goes
                 // to the KDM state as part of the current step.
                 if self.depth == 0 {
-                    self.sync_kdm_after_command();
+                    self.sync_kdm_after_command()?;
                 }
                 Ok(Started::Done(v))
             }

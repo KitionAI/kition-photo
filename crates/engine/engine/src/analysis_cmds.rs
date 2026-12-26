@@ -188,19 +188,20 @@ pub(crate) fn compound<R>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sess
     let origin = s.origin();
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     // Earlier changes not written yet belong to the step before this one.
-    let pending = st.sync_kdm(&origin);
+    let pending = st.sync_kdm(&origin)?;
     st.history.add_current_external(pending);
     // The commands' edits are one undo group on the KDM state, as they are one history step.
     st.begin_kdm_step(true);
+    let start = st.step_start();
     let (before, history, prior, steps) = (st.doc.clone(), st.history.clone(), st.layer_target(), st.kdm_steps);
     s.kdm_hold += 1;
     let r = f(s);
     s.kdm_hold = s.kdm_hold.saturating_sub(1);
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
-    st.history = history;
-    match r {
+    // A change outside the commands' own edits that is refused fails the step as theirs would.
+    match r.and_then(|v| st.sync_kdm(&origin).map(|_| v)) {
         Ok(v) => {
-            st.sync_kdm(&origin);
+            st.history = history;
             if let Some(kdm) = st.kdm.as_mut() {
                 kdm.end_undo_group();
             }
@@ -215,16 +216,7 @@ pub(crate) fn compound<R>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sess
             Ok(v)
         }
         Err(e) => {
-            let taken = u32::try_from(st.kdm_steps.saturating_sub(steps)).unwrap_or(u32::MAX);
-            st.doc = if taken > 0 {
-                // Take the commands' writes back on the KDM state; nothing of them is left to redo.
-                st.history.clear_redo();
-                st.kdm_step(before, taken, true)
-            } else {
-                before
-            };
-            st.revision += 1;
-            st.last_damage = None;
+            st.take_back(start);
             Err(e)
         }
     }

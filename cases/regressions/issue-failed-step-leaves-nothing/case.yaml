@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-failed-step-leaves-nothing
+feature: photo.agent.recover
+intent: >-
+  An agent's command that fails partway leaves the image, its history and its KDM state as they
+  were, with nothing to redo, also when the image has no KDM state.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: crates/engine/engine/tests/agent_steps.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, test: agent_steps }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

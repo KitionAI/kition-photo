@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-export-of-missing-pixels
+feature: photo.file.export
+intent: >-
+  A PSD, an export or a package of an image whose pixels have not all arrived is refused, for the
+  editor and an agent alike.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/not_kept.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: an_image_whose_pixels_have_not_arrived_is_not_exported }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

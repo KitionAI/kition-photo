@@ -21,7 +21,7 @@ use std::sync::Arc;
 use kition_kit::kdm::live_port::LiveRequest;
 use kition_kit::kdm::{ActorId, DocId, KdmError, KdmState, ObjectId, Origin, Tx, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{BlobSource, Damage, KitError, KitModel, MemoryBlobs};
-use kition_photo_doc::Document;
+use kition_photo_doc::{Document, Layer, LayerContent, LayerId};
 
 use crate::blob_gc::{BlobIndex, Moved};
 use crate::{Nodes, PhotoModel, Result, Sink, TileCache, kit_err, read, write, write_changes_with, write_document_with};
@@ -675,6 +675,102 @@ impl PhotoSession {
         self.missing.iter().filter(|hash| self.index.is_referenced(hash)).cloned().collect()
     }
 
+    /// Whether writing `after` would take pixels the session never received: the tiles it lacks read
+    /// as empty, so an edit over them, a change of the whole image's shape, or one that rewrites or
+    /// drops what holds them would store that emptiness in their place. Without missing tiles it
+    /// answers at once.
+    pub fn overwrites_missing(&self, after: &Document) -> Result<bool> {
+        let wanted: BTreeSet<String> = self.wanted_assets().into_iter().collect();
+        if wanted.is_empty() {
+            return Ok(false);
+        }
+        let named = self.index.objects_naming(&wanted);
+        let lacks_tiles = |object: &ObjectId| self.lacks_tiles(object, &named, &wanted);
+        let part = |object: &ObjectId, field: &str| -> Option<ObjectId> {
+            self.kdm_state.get(object, field).ok().and_then(|id| id.as_str().map(ObjectId::from_string))
+        };
+        let before = &self.model.document;
+        let reshaped = before.size != after.size || before.mode != after.mode || before.depth != after.depth;
+        let merged = gains_pixels(before, after);
+        for (_, _, layer) in before.walk() {
+            let Some(object) = self.model.layers.object(layer.id) else { continue };
+            let lacks = self.lacks_pixels(layer, object, &named, &wanted)?;
+            let mask_lacks = part(object, "mask").map_or(Ok(false), |surface| lacks_tiles(&surface))?;
+            let Some(now) = after.layer(layer.id) else {
+                // Deleted with what it lacks, or merged into others without it.
+                if (lacks || mask_lacks) && merged {
+                    return Ok(true);
+                }
+                continue;
+            };
+            let repainted = match (&layer.content, &now.content) {
+                (LayerContent::Raster(old), LayerContent::Raster(new)) => old != new,
+                (old, new) => std::mem::discriminant(old) != std::mem::discriminant(new),
+            };
+            let remasked = match (&layer.mask, &now.mask) {
+                (Some(old), Some(new)) => old.surface != new.surface,
+                // Applied to the pixels, not deleted.
+                (Some(_), None) => repainted,
+                (None, _) => false,
+            };
+            if lacks && (reshaped || repainted) || mask_lacks && (reshaped || remasked) {
+                return Ok(true);
+            }
+            let refilmed = match (&layer.video, &now.video) {
+                (Some(old), new) => new.as_ref().is_none_or(|new| new.frames != old.frames),
+                (None, _) => false,
+            };
+            if reshaped || refilmed {
+                for frame in self.kdm_state.list(object, "frames").map_err(kit_err)? {
+                    if lacks_tiles(&frame)? {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        // One changed channel writes them all again.
+        if reshaped || before.channels != after.channels {
+            for channel in self.kdm_state.list(&crate::image_id(), "channels").map_err(kit_err)? {
+                if part(&channel, "surface").map_or(Ok(false), |surface| lacks_tiles(&surface))? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether some of the pixels of layer `id` have not arrived: a filter would take the blanks in
+    /// their place for the picture.
+    pub fn layer_lacks_pixels(&self, id: LayerId) -> Result<bool> {
+        let wanted: BTreeSet<String> = self.wanted_assets().into_iter().collect();
+        let Some((layer, object)) = self.model.document.layer(id).zip(self.model.layers.object(id)).filter(|_| !wanted.is_empty()) else {
+            return Ok(false);
+        };
+        self.lacks_pixels(layer, object, &self.index.objects_naming(&wanted), &wanted)
+    }
+
+    /// Whether the content of `layer`, kept as `object`, names one of the `wanted` assets.
+    fn lacks_pixels(&self, layer: &Layer, object: &ObjectId, named: &BTreeSet<ObjectId>, wanted: &BTreeSet<String>) -> Result<bool> {
+        match &layer.content {
+            LayerContent::Raster(_) => self.lacks_tiles(object, named, wanted),
+            LayerContent::Smart(_) => Ok(named.contains(object)),
+            _ => Ok(false),
+        }
+    }
+
+    /// Whether a tile of `object` is one of the `wanted` assets. An object also names assets that are
+    /// no pixels (a layer's kept PSD blocks).
+    fn lacks_tiles(&self, object: &ObjectId, named: &BTreeSet<ObjectId>, wanted: &BTreeSet<String>) -> Result<bool> {
+        if !named.contains(object) {
+            return Ok(false);
+        }
+        let mut hashes = Vec::new();
+        for (_, tile) in self.kdm_state.map_entries(object, "tiles").map_err(kit_err)? {
+            crate::asset::collect(&tile, &mut hashes);
+        }
+        Ok(hashes.iter().any(|hash| wanted.contains(hash)))
+    }
+
     /// Every asset the current state names whose bytes the session has, with its type (a tile's
     /// codec, or opaque bytes), sorted by hash: the editor keeps each in the host's store.
     pub fn assets(&self) -> Vec<(String, &'static str)> {
@@ -724,6 +820,17 @@ impl PhotoSession {
         let objects = self.index.objects_naming(&arrived);
         self.refresh(&objects)
     }
+}
+
+/// Whether any layer of `after` holds pixels it does not hold in `before`: a layer that goes while
+/// others take pixels was merged into them, not deleted.
+fn gains_pixels(before: &Document, after: &Document) -> bool {
+    after.walk().iter().any(|(_, _, layer)| match (&layer.content, before.layer(layer.id).map(|old| &old.content)) {
+        (LayerContent::Raster(new), Some(LayerContent::Raster(old))) => new != old,
+        (LayerContent::Raster(new), _) => new.tiles().next().is_some(),
+        (LayerContent::Smart(new), old) => !matches!(old, Some(LayerContent::Smart(old)) if old.source == new.source),
+        _ => false,
+    })
 }
 
 /// What a save writes of the KDM state ([`PhotoSession::content`]).

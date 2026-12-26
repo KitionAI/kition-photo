@@ -196,7 +196,6 @@ struct Held {
     selected: Vec<LayerId>,
     anchor: Option<LayerId>,
     selection: Option<Surface>,
-    revision: u64,
 }
 
 fn set_selection(st: &mut DocState, selection: Option<Surface>) {
@@ -207,13 +206,7 @@ fn set_selection(st: &mut DocState, selection: Option<Surface>) {
 
 fn hold(s: &Session) -> Result<Held> {
     let st = state(s)?;
-    Ok(Held {
-        active: st.active_layer,
-        selected: st.selected_layers.clone(),
-        anchor: st.layer_anchor,
-        selection: st.doc.selection.clone(),
-        revision: st.revision,
-    })
+    Ok(Held { active: st.active_layer, selected: st.selected_layers.clone(), anchor: st.layer_anchor, selection: st.doc.selection.clone() })
 }
 
 /// Makes `ids` the selected layers (the first active) and `selection` the pixel selection, for
@@ -263,11 +256,11 @@ impl Step {
 /// Runs `f` as one step, the editor's state held; a failure takes back what it changed.
 fn step(s: &mut Session, cmd: &str, f: impl FnOnce(&mut Session, &Step) -> Result<Value>) -> Result<Value> {
     let held = hold(s)?;
-    let revision = held.revision;
+    let start = s.begin_step()?;
     let step = Step { key: format!("{cmd}#{}", STEPS.fetch_add(1, Ordering::Relaxed)) };
     let result = f(s, &step);
-    if result.is_err() && s.active().is_some_and(|st| st.revision != revision) {
-        s.undo();
+    if result.is_err() {
+        s.take_back(start);
     }
     put(s, held);
     result

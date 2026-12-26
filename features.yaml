@@ -54,7 +54,7 @@ features:
     dimension: [collab]
     priority: P0
     status: has
-    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts, photo.collab.live/no-bytes-in-batches, photo.collab.live/derived-type-names]
+    cases: [photo.collab.live/ordered-engines, photo.collab.live/peer-colours, photo.collab.live/lease-scopes, photo.collab.live/state-parts, photo.collab.live/no-bytes-in-batches, photo.collab.live/derived-type-names, regressions/issue-edit-over-missing-pixels]
     since: "2026-12-02"
   - id: photo.agent.one-way
     title: "One way per thing: an agent names layers by typed ids, writes what it reads, and is offered a small set of commands"
@@ -87,7 +87,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [photo.agent.recover/off-canvas, regressions/issue-10, regressions/issue-enum-fields-as-strings, regressions/issue-refused-batch-kept, regressions/issue-unknown-params, regressions/issue-unreadable-param-notes, regressions/issue-setting-in-another-form, regressions/issue-editor-state-after-reopen]
+    cases: [photo.agent.recover/off-canvas, regressions/issue-10, regressions/issue-enum-fields-as-strings, regressions/issue-refused-batch-kept, regressions/issue-unknown-params, regressions/issue-unreadable-param-notes, regressions/issue-setting-in-another-form, regressions/issue-editor-state-after-reopen, regressions/issue-failed-step-leaves-nothing]
     since: "2026-11-17"
   - id: photo.agent.draft
     title: An agent works in a draft over a conversation
@@ -308,7 +308,7 @@ features:
     paths: [bindings/wasm/src/files.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/web_cmds.rs, crates/engine/engine/src/artboard_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-export-command-mismatch]
+    cases: [regressions/issue-export-command-mismatch, regressions/issue-export-of-missing-pixels]
     since: "2026-11-17"
   - id: photo.file.print
     title: "Print, print one copy and file properties"
