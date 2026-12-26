@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 const REGULAR: &str = "fonts/tinos/Tinos-Regular.ttf";
 const BOLD: &str = "fonts/tinos/Tinos-Bold.ttf";
+const LORA: &str = "fonts/lora/Lora-Variable.ttf";
 
 fn give(path: &str) {
     let file = package::repository_file(path.strip_prefix("fonts/").unwrap());
@@ -80,4 +81,15 @@ fn a_document_set_in_a_family_of_the_type_tool_names_its_file() {
     let drawing = r##"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><text x="10" y="70" font-size="48" font-family="Caladea" font-style="italic">Report</text></svg>"##;
     let asked = PhotoDocument::package_resources_to_open("drawing.svg", drawing.as_bytes());
     assert_eq!(asked, ["fonts/caladea/Caladea-Regular.ttf", "fonts/caladea/Caladea-Italic.ttf"]);
+
+    // Of the families an image names, one twice, one compiled in, one whose file is here, one the kit
+    // does not know and none at all, only the first one's file is asked for, once.
+    package::fonts_from_package();
+    give(LORA);
+    let mut mixed = PhotoDocument::create("mixed.psd", 400, 200).unwrap();
+    for (line, family) in ["Tinos", "Inter", "Lora", "Tinos", "Helvetica", ""].into_iter().enumerate() {
+        mixed.execute("text.add", json!({ "x": 10, "y": 30 * (line + 1), "text": "Hamburg", "fontSize": 20, "fontFamily": family })).unwrap();
+    }
+    pixels(&mixed);
+    assert_eq!(mixed.package_resources(), [REGULAR]);
 }

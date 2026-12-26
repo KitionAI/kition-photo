@@ -133,9 +133,23 @@ try {
 
   // ---------------------------------------------------------------- a document's type has its family's file read
   const before = wasRead('fonts/tinos/Tinos-Regular.ttf')
-  await addText({ x: 80, y: 700, text: 'Times-like Tinos', fontSize: 40, fontFamily: 'Tinos', name: 'Tinos type' })
+  const times = await addText({ x: 80, y: 700, text: 'Times-like Tinos', fontSize: 40, fontFamily: 'Tinos', name: 'Tinos type' })
   const loaded = await until(async () => wasRead('fonts/tinos/Tinos-Regular.ttf'), 100)
   step('type that names a family (Tinos) has its file read without being chosen', !before && loaded, `read before ${before}, after ${loaded}`)
+  // The engine draws it in that file: not left undrawn, and not in Inter, which stands in for a family it lacks.
+  await until(async () => ink((await darkness(await boundsOf(times)))[0]) > 8, 100)
+  const tbox = await boundsOf(times)
+  const [tinos] = await darkness(tbox)
+  await shot('fonts-tinos')
+  await selectLayer(times)
+  await choose('Type')
+  await settle()
+  await pick('Inter')
+  await until(async () => (await familyOf(times)) === 'Inter', 80)
+  await settle()
+  await page.waitForTimeout(300)
+  const [inter] = await darkness(tbox)
+  step('… and is drawn in it: its glyphs are not Inter’s', ink(tinos) > 8 && (await familyOf(times)) === 'Inter' && unlike(tinos, inter) > 4, `ink ${ink(tinos).toFixed(1)}, difference from Inter ${unlike(tinos, inter).toFixed(1)}`)
 
   // ---------------------------------------------------------------- a family nothing has
   const gone = await addText({ x: 80, y: 760, text: 'Not here', fontSize: 30, fontFamily: 'Helvetica Neue', name: 'Missing' })
