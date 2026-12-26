@@ -13,10 +13,11 @@
 //! keeps edits imported from collaborators. The selection and the quick mask are this person's
 //! own state: never written, restored from the history snapshot on undo and redo.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use kdm_model::PhotoSession;
-use kition_photo_doc::{Document, LayerContent, LayerId};
+use kition_photo_doc::{Document, Layer, LayerContent, LayerId, ObjectLayer};
 
 use kition_photo_ops::SNAPSHOT_STEP;
 
@@ -314,29 +315,49 @@ impl DocState {
     /// image as its file holds it: a PSD keeps the picture of an object whose source is not here,
     /// a KDM state does not, and the next save would write the layer empty.
     pub fn keep_rendered(&mut self, from: &Document) {
-        let mut doc = (*self.doc).clone();
-        let mut kept = false;
-        let ids: Vec<LayerId> = doc.walk().into_iter().map(|(_, _, layer)| layer.id).collect();
-        for id in ids {
-            let Some(LayerContent::Smart(drawn)) = from.layer(id).map(|layer| &layer.content) else { continue };
-            if let Some(LayerContent::Smart(object)) = doc.layer_mut(id).map(|layer| &mut layer.content)
-                && object.cache.is_none()
-                && object.source == drawn.source
-                && object.transform == drawn.transform
-            {
-                object.cache.clone_from(&drawn.cache);
-                kept |= object.cache.is_some();
-            }
-        }
-        if !kept {
+        let drawn: HashMap<LayerId, &ObjectLayer> = objects(from).into_iter().filter(|(_, object)| object.cache.is_some()).collect();
+        if drawn.is_empty() {
             return;
         }
+        let picture = |id: LayerId, object: &ObjectLayer| {
+            if object.cache.is_some() {
+                return None;
+            }
+            let drawn = drawn.get(&id)?;
+            (object.source == drawn.source && object.transform == drawn.transform).then_some(drawn.cache.as_ref()?)
+        };
+        // The document is copied only when something is taken into it.
+        if objects(&self.doc).into_iter().all(|(id, object)| picture(id, object).is_none()) {
+            return;
+        }
+        let mut doc = (*self.doc).clone();
+        crate::image_cmds::for_each_layer(&mut doc.layers, &mut |layer| {
+            let id = layer.id;
+            if let LayerContent::Smart(object) = &mut layer.content
+                && let Some(picture) = picture(id, object)
+            {
+                object.cache = Some(picture.clone());
+            }
+        });
         if let Some(kdm) = &mut self.kdm {
             kdm.set_view(doc.clone());
         }
         self.doc = Arc::new(doc);
         self.synced = self.doc.clone();
     }
+}
+
+/// The object layers of `doc`, in one pass over its layers.
+fn objects(doc: &Document) -> Vec<(LayerId, &ObjectLayer)> {
+    let mut found = Vec::new();
+    let mut left: Vec<&Layer> = doc.layers.iter().collect();
+    while let Some(layer) = left.pop() {
+        if let LayerContent::Smart(object) = &layer.content {
+            found.push((layer.id, object));
+        }
+        left.extend(layer.children().unwrap_or_default());
+    }
+    found
 }
 
 /// Whether a layer tree is deeper than a KDM state holds.

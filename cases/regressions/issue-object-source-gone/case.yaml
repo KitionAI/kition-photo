@@ -4,7 +4,8 @@ feature: photo.file.place
 intent: >-
   An object layer whose source file is gone keeps its picture: a .kphoto, which could not keep it,
   is refused naming the layer, and the PSD saved from its stored state has it still. Whether the
-  source is there is known without drawing it.
+  source is there is known without drawing it, and the pictures of a file of thousands of layers are
+  found in one pass over them.
 layer: gate
 dimension: data-safety
 source:

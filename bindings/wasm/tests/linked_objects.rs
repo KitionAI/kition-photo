@@ -5,7 +5,7 @@
 
 use kition_kit::KitDocument;
 use kition_photo_engine::Session;
-use kition_photo_engine::doc::{LayerContent, Rect, SmartSource};
+use kition_photo_engine::doc::{Document, Layer, LayerContent, Rect, SmartSource};
 use kition_photo_engine::object_layer_cmds;
 use kition_photo_kit::PhotoDocument;
 use serde_json::json;
@@ -74,6 +74,42 @@ fn the_picture_stays_when_the_psd_opens_on_its_stored_state() {
         opened.execute("layer.new.layer", json!({"name": "More"})).unwrap();
         assert!(shows(&opened.save(None).unwrap()), "saved with the picture (file unchanged: {unchanged})");
     }
+}
+
+/// The pictures are found in one pass over the layers. Each layer was looked up by a walk of its own
+/// over the whole image, so one of some thousand layers took seconds to open on its stored state,
+/// and to plan for an agent, with no object in it at all.
+#[test]
+fn an_image_of_many_layers_is_gone_over_once_for_its_pictures() {
+    let mut file = kition_photo_io::import(FILE, &psd()).unwrap().document;
+    let format = file.pixel_format();
+    let logo = file.layers.pop().unwrap();
+    file.layers.push(Layer::group("Marks", vec![logo]));
+    file.layers.extend((0..4_000).map(|n| Layer::raster(format!("Layer {n}"), format)));
+    let mut s = Session::new();
+    s.add_document(file, None);
+    let state = s.active_mut().unwrap();
+    let file = Document::clone(&state.doc);
+    let picture = |doc: &Document| match &doc.layers.iter().find(|layer| layer.name == "Marks").unwrap().children().unwrap()[0] {
+        Layer { id, content: LayerContent::Smart(object), .. } => (*id, object.cache.clone()),
+        other => panic!("an object: {}", other.name),
+    };
+    let (logo, drawn) = picture(&file);
+    assert!(drawn.is_some(), "the control: the file has the picture");
+    let start = std::time::Instant::now();
+    assert_eq!(file.walk().len(), file.layers.len() + 1);
+    let one_walk = start.elapsed();
+
+    let start = std::time::Instant::now();
+    state.keep_rendered(&file);
+    assert!(start.elapsed() < one_walk * 400, "nothing to take: {:?}, one walk {one_walk:?}", start.elapsed());
+
+    let LayerContent::Smart(object) = &mut std::sync::Arc::make_mut(&mut state.doc).layer_mut(logo).unwrap().content else { panic!("an object") };
+    object.cache = None;
+    let start = std::time::Instant::now();
+    state.keep_rendered(&file);
+    assert!(start.elapsed() < one_walk * 400, "one to take: {:?}, one walk {one_walk:?}", start.elapsed());
+    assert!(picture(&state.doc) == (logo, drawn), "in a group too");
 }
 
 /// Whether a source is here is known without drawing it: a small PSD can hold one of 12,000 x
