@@ -3,7 +3,8 @@ id: regressions/issue-canvas-past-what-saves
 feature: photo.image.size
 intent: >-
   A canvas whose channels would not fit in one block of the engine's memory is refused before the
-  change, by every command that sizes one, by the file reader and by an export's size.
+  change, by every command that sizes one, by the file reader and by an export's size. A command
+  that would place an artboard past such a canvas is refused with it.
 layer: gate
 dimension: data-safety
 source:
@@ -13,6 +14,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-photo-engine, filter: a_canvas_that_could_not_be_saved_is_refused_before_the_change }
+  - cargo-test: { package: kition-photo-engine, filter: a_board_whose_canvas_could_not_be_saved_is_refused }
   - cargo-test: { package: kition-photo-io, filter: a_file_with_too_large_a_canvas_or_layer_is_refused }
   - cargo-test: { package: kition-photo-kit, filter: a_size_the_engine_has_no_room_for_is_refused }
 expected:

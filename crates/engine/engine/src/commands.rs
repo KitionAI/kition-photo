@@ -575,6 +575,7 @@ fn build() -> Vec<CommandSpec> {
                     return crate::layer_multi_cmds::duplicate_selected(s, in_place);
                 }
                 let id = layer_param(s, p)?;
+                let largest_block = s.largest_block();
                 let nid = s.edit("Duplicate Layer", |doc, active| {
                     let mut dup = layer_copy(doc, id)?;
                     if let Some(name) = name {
@@ -582,7 +583,7 @@ fn build() -> Vec<CommandSpec> {
                     }
                     let nid = doc.insert_above(Some(id), dup);
                     if !in_place {
-                        crate::artboard_cmds::place_copy(doc, nid)?;
+                        crate::artboard_cmds::place_copy(doc, nid, largest_block)?;
                     }
                     *active = Some(nid);
                     Ok(nid)

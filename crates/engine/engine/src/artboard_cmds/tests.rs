@@ -392,3 +392,34 @@ fn moving_an_artboard_past_the_canvas_grows_it() {
     s.undo();
     assert_eq!((doc(&s).size.width, doc(&s).size.height), (100, 80));
 }
+
+/// Where one block of memory is small (a browser), a canvas may not grow to where a board is asked
+/// for. The growth was left out without a word, and the board stood where nothing shows or saves it.
+#[test]
+fn a_board_whose_canvas_could_not_be_saved_is_refused_not_left_outside() {
+    const BROWSER: u64 = i32::MAX as u64;
+    let mut s = session(8);
+    s.largest_block = Some(BROWSER);
+    let board = s.execute("layer.new.artboard", json!({"frame": {"x": 0, "y": 0, "width": 100, "height": 80}})).unwrap()["layer"].clone();
+    let refused = |s: &mut Session, cmd: &str, p: Value| {
+        let before = doc(s).clone();
+        let err = s.execute(cmd, p).unwrap_err().to_string();
+        assert!(err.contains("megapixels"), "{cmd}: {err}");
+        assert!(*doc(s) == before, "{cmd} changed the image");
+    };
+    refused(&mut s, "layer.new.artboard", json!({"frame": {"x": 23_900, "y": 23_900, "width": 100, "height": 100}}));
+    refused(&mut s, "layer.artboard.set", json!({"layer": board, "frame": {"x": 23_900, "y": 23_900}}));
+    refused(&mut s, "layer.artboard.set", json!({"layer": board, "frame": {"width": 24_000, "height": 24_000}}));
+    refused(&mut s, "layer.translate", json!({"layer": board, "dx": 23_900, "dy": 23_900}));
+    // The growth itself says so, whatever else is asked of the image afterwards.
+    let mut far = doc(&s).clone();
+    let id = LayerId(board.as_u64().unwrap());
+    far.layer_mut(id).unwrap().artboard_mut().unwrap().rect = Rect::new(23_900, 23_900, 24_000, 24_000);
+    assert!(fit_canvas(&mut far, BROWSER).is_err());
+    assert_eq!(far.size, doc(&s).size);
+    // A copy goes beside its board, or in its place when there is no canvas for it there.
+    s.execute("layer.artboard.set", json!({"layer": board, "frame": {"width": 12_000, "height": 23_000}})).unwrap();
+    refused(&mut s, "layer.duplicate", json!({"layer": board}));
+    s.execute("layer.duplicate", json!({"layer": board, "inPlace": true})).unwrap();
+    assert_eq!(doc(&s).artboards().len(), 2);
+}

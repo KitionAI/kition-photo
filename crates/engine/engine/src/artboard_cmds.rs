@@ -10,7 +10,7 @@
 use kition_photo_color::{Color, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::{Artboard, ArtboardBackground, Document, Layer, LayerContent, LayerId, Size};
 use kition_photo_geom::Rect;
-use kition_photo_io::room::{Canvas, LARGEST_BLOCK};
+use kition_photo_io::room::Canvas;
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
@@ -162,7 +162,7 @@ fn xywh(r: Rect) -> [i64; 4] {
 /// it puts it right of the board, a [`GAP`] away, sliding further right past any board in the
 /// way. Moves the copy, layer `id` (just inserted on top of its original), there with its
 /// contents and grows the canvas to show it; anything that isn't an artboard is left alone.
-pub(crate) fn place_copy(doc: &mut Document, id: LayerId) -> Result<()> {
+pub(crate) fn place_copy(doc: &mut Document, id: LayerId, largest_block: u64) -> Result<()> {
     let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let Some(r) = l.artboard().map(|a| a.rect) else { return Ok(()) };
     let name = l.name.clone();
@@ -188,32 +188,32 @@ pub(crate) fn place_copy(doc: &mut Document, id: LayerId) -> Result<()> {
     })?;
     // Grow the canvas first, so shapes on the board re-render uncut where they land.
     let x1 = i64::from(doc.size.width).max(x + w);
-    grow_canvas(doc, x1, i64::from(doc.size.height));
+    grow_canvas(doc, x1, i64::from(doc.size.height), largest_block)?;
     let snapshot = doc.clone();
     let copy = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     crate::commands::translate_layer(&snapshot, copy, dx, 0);
     crate::vector_cmds::translate_vectors(&snapshot, copy, f64::from(dx), 0.0);
-    fit_canvas(doc);
+    fit_canvas(doc, largest_block)
+}
+
+/// Gives the canvas the sides `w` and `h`, at most 300000 px each (past that a board lies partly off
+/// the canvas). A canvas past `largest_block` ([`Session::largest_block`]) could not be saved: it is
+/// refused, and the command with it, rather than leave the board where nothing shows it.
+fn grow_canvas(doc: &mut Document, w: i64, h: i64, largest_block: u64) -> Result<()> {
+    let size = Size::new(w.clamp(1, 300_000) as u32, h.clamp(1, 300_000) as u32);
+    crate::grown(doc, Canvas::of(doc).sized(size), largest_block)?;
+    doc.size = size;
     Ok(())
 }
 
-/// Gives the canvas the sides `w` and `h`, as far as an image may have them: past 300000 px, or past
-/// what still saves, the board lies partly off the canvas.
-fn grow_canvas(doc: &mut Document, w: i64, h: i64) {
-    let size = Size::new(w.clamp(1, 300_000) as u32, h.clamp(1, 300_000) as u32);
-    if Canvas::of(doc).sized(size).check(LARGEST_BLOCK).is_ok() {
-        doc.size = size;
-    }
-}
-
-/// Grow the canvas (right/bottom) so every artboard fits.
-pub(crate) fn fit_canvas(doc: &mut Document) {
+/// Grow the canvas (right/bottom) so every artboard fits; refused past `largest_block`.
+pub(crate) fn fit_canvas(doc: &mut Document, largest_block: u64) -> Result<()> {
     let (mut w, mut h) = (doc.size.width as i64, doc.size.height as i64);
     for (_, _, a) in doc.artboards() {
         w = w.max(i64::from(a.rect.x1));
         h = h.max(i64::from(a.rect.y1));
     }
-    grow_canvas(doc, w, h);
+    grow_canvas(doc, w, h, largest_block)
 }
 
 fn next_artboard_name(doc: &Document) -> String {
@@ -260,11 +260,12 @@ fn new_artboard(s: &mut Session, p: &Value) -> Result<Value> {
     let rect = rect_param(p, base, cmd)?;
     let background = background_param(p, cmd)?.unwrap_or_default();
     let name = p.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).map(str::to_string);
+    let largest_block = s.largest_block();
     let id = s.edit("New Artboard", |doc, active| {
         let mut g = Layer::group(name.unwrap_or_else(|| next_artboard_name(doc)), vec![]);
         set_artboard(&mut g, Artboard { rect, background, preset });
         let id = doc.insert_above(None, g);
-        fit_canvas(doc);
+        fit_canvas(doc, largest_block)?;
         *active = Some(id);
         Ok(id)
     })?;
@@ -277,6 +278,7 @@ fn artboard_from_group(s: &mut Session, p: &Value) -> Result<Value> {
     let id = p.get("layer").and_then(Value::as_u64).map(LayerId).or(d.active_layer).ok_or(EngineError::Other("no active layer".into()))?;
     let canvas = d.doc.bounds();
     let background = background_param(p, "layer.new.artboardFromGroup")?.unwrap_or_default();
+    let largest_block = s.largest_block();
     let rect = s.edit("Artboard from Group", |doc, active| {
         if !doc.layers.iter().any(|t| t.id == id && t.is_group() && t.artboard().is_none()) {
             return Err(EngineError::Other("artboards are made from a top-level layer group".into()));
@@ -284,7 +286,7 @@ fn artboard_from_group(s: &mut Session, p: &Value) -> Result<Value> {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         let rect = crate::layer_multi_cmds::layer_bounds(l).unwrap_or(canvas);
         set_artboard(l, Artboard { rect, background, preset: String::new() });
-        fit_canvas(doc);
+        fit_canvas(doc, largest_block)?;
         *active = Some(id);
         Ok(rect)
     })?;
@@ -297,6 +299,7 @@ fn artboard_from_layers(s: &mut Session, p: &Value) -> Result<Value> {
     let canvas = d.doc.bounds();
     let name = p.get("name").and_then(Value::as_str).map(str::to_string);
     let background = background_param(p, "layer.new.artboardFromLayers")?.unwrap_or_default();
+    let largest_block = s.largest_block();
     let (gid, rect) = s.edit("Artboard from Layers", |doc, active| {
         let ids = crate::layer_multi_cmds::top_level(doc, &sel);
         if ids.is_empty() || ids.iter().any(|id| doc.artboard_of(*id).is_some()) {
@@ -311,7 +314,7 @@ fn artboard_from_layers(s: &mut Session, p: &Value) -> Result<Value> {
         set_artboard(&mut g, Artboard { rect, background, preset: String::new() });
         let gid = doc.insert_above(None, g);
         crate::layer_multi_cmds::check_group_depth(doc, "Artboard from Layers")?;
-        fit_canvas(doc);
+        fit_canvas(doc, largest_block)?;
         *active = Some(gid);
         Ok((gid, rect))
     })?;
@@ -353,6 +356,7 @@ fn set_props(s: &mut Session, p: &Value) -> Result<Value> {
             ));
         }
     };
+    let largest_block = s.largest_block();
     s.edit("Edit Artboard", |doc, _| {
         if move_contents && (dx, dy) != (0, 0) {
             let snapshot = doc.clone();
@@ -375,7 +379,7 @@ fn set_props(s: &mut Session, p: &Value) -> Result<Value> {
             None if rect.width() != old.rect.width() || rect.height() != old.rect.height() => a.preset.clear(),
             None => {}
         }
-        fit_canvas(doc);
+        fit_canvas(doc, largest_block)?;
         Ok(())
     })?;
     Ok(json!({"layer": id.0, "frame": frame_json(rect)}))

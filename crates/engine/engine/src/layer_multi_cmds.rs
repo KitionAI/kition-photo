@@ -265,6 +265,7 @@ pub fn translate(s: &mut Session, p: &Value) -> Result<Value> {
 /// it and stay as they are.
 pub(crate) fn translate_layers(s: &mut Session, roots: &[LayerId], dx: i32, dy: i32) -> Result<()> {
     let before = s.active().ok_or(EngineError::NoDocument)?.doc.clone();
+    let largest_block = s.largest_block();
     let ids = s.edit("Move", |doc, _| {
         let ids = move_targets(doc, roots);
         if ids.is_empty() {
@@ -274,7 +275,7 @@ pub(crate) fn translate_layers(s: &mut Session, roots: &[LayerId], dx: i32, dy: 
         move_layers(doc, &moves)?;
         // A board moved past the right or bottom edge grows the canvas, as a new one does.
         if ids.iter().any(|id| doc.layer(*id).is_some_and(|l| l.artboard().is_some())) {
-            crate::artboard_cmds::fit_canvas(doc);
+            crate::artboard_cmds::fit_canvas(doc, largest_block)?;
         }
         Ok(ids)
     })?;
@@ -1252,6 +1253,7 @@ pub fn delete_selected(s: &mut Session) -> Result<Value> {
 pub fn duplicate_selected(s: &mut Session, in_place: bool) -> Result<Value> {
     let sel = selected(s);
     let old_active = s.active().and_then(|d| d.active_layer);
+    let largest_block = s.largest_block();
     let (copies, active) = s.edit("Duplicate Layers", |doc, active| {
         let mut copies = Vec::new();
         let mut new_active = None;
@@ -1260,7 +1262,7 @@ pub fn duplicate_selected(s: &mut Session, in_place: bool) -> Result<Value> {
             dup.name = doc.copy_name(&dup.name);
             let nid = doc.insert_above(Some(id), dup);
             if !in_place {
-                crate::artboard_cmds::place_copy(doc, nid)?;
+                crate::artboard_cmds::place_copy(doc, nid, largest_block)?;
             }
             if Some(id) == old_active {
                 new_active = Some(nid);
