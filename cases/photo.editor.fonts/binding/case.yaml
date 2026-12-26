@@ -2,7 +2,7 @@ format: 1
 id: photo.editor.fonts/binding
 feature: photo.editor.fonts
 intent: >-
-  The binding's addFace: bytes that are not a font add nothing; a font file adds its family,
+  A font the host lends (addFonts): bytes that are not a font add nothing; a font file adds its family,
   which text.fonts then lists, without becoming a script's fallback; a type layer that names it is drawn again with
   no history step, and one that names another family is left alone.
 layer: gate

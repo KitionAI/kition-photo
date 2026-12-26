@@ -149,7 +149,7 @@ impl PhotoDocument {
     }
 
     /// Draws again the type layers whose pixels were made while a font of theirs was on its way: no
-    /// history step, and a clean image stays clean, as [`PhotoDocument::refresh_type_in`].
+    /// history step, and a clean image stays clean.
     pub(crate) fn draw_waiting_type(&mut self) {
         let Some(state) = self.session.active() else { return };
         let texts = package::drawn_without();

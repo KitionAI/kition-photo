@@ -321,19 +321,6 @@ pub fn add(file: &str, bytes: Vec<u8>) -> Vec<String> {
     text.fonts.register_file(bytes)
 }
 
-/// A font file with these `families` came by another way (the Type tool's list): one of the kit's
-/// fonts is not asked for again.
-pub fn came(families: &[String], bytes: &[u8]) {
-    let same = |font: &&PackagedFont| font.size as usize == bytes.len() && families.iter().any(|family| family == font.family);
-    let Some(font) = FONTS.iter().copied().find(same) else { return };
-    let mut text = crate::shared().lock().unwrap_or_else(PoisonError::into_inner);
-    let mut files = files();
-    let Some(at) = files.package.settle(font.file) else { return };
-    files.came.insert(at, Arc::new(bytes.to_vec()));
-    drop(files);
-    text.fonts.refresh_generics();
-}
-
 /// The files that are here: those that came from the host, or those of the repository.
 pub(crate) fn here() -> impl Iterator<Item = Arc<Vec<u8>>> {
     here_by_place().into_iter().map(|(_, file)| file)

@@ -125,9 +125,6 @@ fn type_asks_for_the_file_of_its_font_and_no_other() {
     package::add(NOTO, Vec::new());
     assert!(layout(chinese, "Inter").awaits_font);
     assert_eq!(package::wanted(), [DROID]);
-    // One that came as a served font of the Type tool is not asked for again.
-    package::came(&["Droid Sans Fallback".into()], &bytes(DROID));
-    assert!(package::wanted().is_empty());
 }
 
 /// Of a family with several files each is asked for by the type set in it: the one compiled in

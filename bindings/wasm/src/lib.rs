@@ -12,7 +12,7 @@
 //! `maskTargetCommands`, `histogram`,
 //! `navigatorImage`, `viewState`, the person's view for the host's `view-state` store, and the
 //! canvas's live strokes `strokeBegin`, `strokePush`, `strokePushTimed`, `strokeEnd`, `strokeCancel` and `omitLayer`,
-//! see [`stroke`], its dragged moves `dragShow` and `dragEnd`, see [`drag`], `addFace`, the Type tool's fonts loaded on demand, and `savePackage`, a
+//! see [`stroke`], its dragged moves `dragShow` and `dragEnd`, see [`drag`], and `savePackage`, a
 //! `.kphoto` with its assets' bytes for a process no host keeps them for) sit in [`web`].
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -804,15 +804,8 @@ impl KitDocument for PhotoDocument {
     }
 
     fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
-        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| {
-            let key = face_key(&bytes);
-            let families = kition_photo_text::package::add(file, bytes);
-            let added = families.len();
-            if added > 0 {
-                given_faces().insert(key, families);
-            }
-            added > 0
-        })
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path)
+            .is_some_and(|file| !kition_photo_text::package::add(file, bytes).is_empty())
     }
 
     fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
@@ -1103,7 +1096,6 @@ const FALLBACK_SCRIPTS: [&str; 4] = ["Hans", "Hant", "Jpan", "Kore"];
 pub fn add_font(bytes: &[u8]) -> usize {
     let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let families = text.fonts.register_font_data(bytes.to_vec());
-    given_faces().insert(face_key(bytes), families.clone());
     if let Some(family) = families.first() {
         kition_photo_text::served::add_fonts(&[kition_photo_text::served::ServedFont {
             family: family.clone(),
@@ -1116,72 +1108,6 @@ pub fn add_font(bytes: &[u8]) -> usize {
         text.fonts.refresh_generics();
     }
     families.len()
-}
-
-/// Adds a font file's faces for type to choose by name (the editor's served fonts, loaded when a
-/// person picks a family or a document uses it), unlike [`add_font`]
-/// without making it a script's fallback. Every open document of this engine can use them at
-/// once. Returns the families added (none for bytes that are not a font).
-pub fn add_face(bytes: &[u8]) -> Vec<String> {
-    add_new_face(bytes).0
-}
-
-/// [`add_face`], and whether the engine lacked these bytes. A file the engine already has (fonts of
-/// the kit's package are also served by family) is not registered again, and type drawn in it
-/// needs no redraw: a redraw would change the image's revision under a save in progress.
-pub fn add_new_face(bytes: &[u8]) -> (Vec<String>, bool) {
-    let key = face_key(bytes);
-    if let Some(families) = given_faces().get(&key) {
-        return (families.clone(), false);
-    }
-    let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let families = text.fonts.register_font_data(bytes.to_vec());
-    drop(text);
-    given_faces().insert(key, families.clone());
-    kition_photo_text::package::came(&families, bytes);
-    (families, true)
-}
-
-/// The font files given to the engine, by content ([`face_key`]), with the families each added.
-type GivenFaces = std::collections::HashMap<(usize, u64), Vec<String>>;
-
-fn given_faces() -> std::sync::MutexGuard<'static, GivenFaces> {
-    static GIVEN: std::sync::OnceLock<std::sync::Mutex<GivenFaces>> = std::sync::OnceLock::new();
-    GIVEN.get_or_init(Default::default).lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-fn face_key(bytes: &[u8]) -> (usize, u64) {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    (bytes.len(), hasher.finish())
-}
-
-impl PhotoDocument {
-    /// Draws again the type layers of the open image that name one of `families` (fonts that
-    /// arrived after they were drawn, `add_face`): no history step, and a clean image stays clean
-    /// (the engine's `refresh_type_layers`). Answers how many layers it drew.
-    pub fn refresh_type_in(&mut self, families: &[String]) -> usize {
-        let Some(st) = self.session.active() else { return 0 };
-        let doc_id = st.doc.id;
-        let names = |t: &kition_photo_engine::doc::TextLayer| {
-            families.contains(&t.font_family) || t.runs.iter().any(|run| families.contains(&run.style.font_family))
-        };
-        let layers: Vec<_> = st
-            .doc
-            .walk()
-            .into_iter()
-            .filter_map(|(_, _, layer)| match &layer.content {
-                kition_photo_engine::doc::LayerContent::Text(t) if names(t) => Some((doc_id, layer.id)),
-                _ => None,
-            })
-            .collect();
-        if layers.is_empty() {
-            return 0;
-        }
-        let busy = self.session.refresh_type_layers(&layers);
-        layers.len().saturating_sub(busy.len())
-    }
 }
 
 /// Photo's own additions to the exported class.
@@ -1252,19 +1178,6 @@ pub mod web {
         /// The document's guides `{horizontal, vertical}` (JSON) ([`crate::PhotoDocument::guides`]).
         pub fn guides(&self) -> Result<String, JsError> {
             self.0.guides().map(|answer| answer.to_string()).map_err(error)
-        }
-
-        /// Adds a font file's faces for type to choose by name ([`crate::add_face`]), and draws again
-        /// the open image's type layers that name them ([`crate::PhotoDocument::refresh_type_in`]):
-        /// answers `{families, refreshed}` as JSON (no families for bytes that are not a font).
-        #[wasm_bindgen(js_name = addFace)]
-        pub fn add_face(&mut self, bytes: &[u8]) -> String {
-            let (families, new) = crate::add_new_face(bytes);
-            let refreshed = if new { self.0.refresh_type_in(&families) } else { 0 };
-            if new {
-                self.0.draw_waiting_type();
-            }
-            json!({ "families": families, "refreshed": refreshed }).to_string()
         }
 
         /// Shows a dragged move (`request` as JSON) at (`dx`, `dy`); answers the
@@ -1709,19 +1622,27 @@ mod tests {
 
     #[test]
     fn takes_a_face_to_choose_by_name_without_a_fallback() {
-        assert!(add_face(b"not a font").is_empty());
+        let lend = |bytes: Vec<u8>| PhotoDocument::add_fonts(vec![kition_kit::fonts::FontFile { bytes, indices: Vec::new() }]);
+        assert_eq!(lend(b"not a font".to_vec()), 0);
         let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources/fonts/lora/Lora-Variable.ttf");
         let Ok(bytes) = std::fs::read(font) else { return };
-        assert_eq!(add_face(&bytes), ["Lora"]);
+        let set_in = |family: &str| {
+            let mut doc = PhotoDocument::create("new.psd", 200, 80).unwrap();
+            doc.execute("text.add", json!({ "x": 10, "y": 50, "text": "Lora", "fontSize": 30, "fontFamily": family })).unwrap();
+            doc
+        };
+        let (mut doc, mut other) = (set_in("Lora"), set_in("Tinos"));
+        let steps = doc.inspect().unwrap()["history"].as_array().unwrap().len();
+        let (revision, others) = (doc.revision(), other.revision());
+        assert_eq!(lend(bytes), 1);
         assert!(!kition_photo_text::served::script_fallback_families().iter().any(|family| family == "Lora"));
-        let mut doc = PhotoDocument::create("new.psd", 200, 80).unwrap();
         let families = doc.execute("text.fonts", json!({})).unwrap();
         assert!(families["families"].as_array().unwrap().iter().any(|family| family == "Lora"), "{families}");
         // A type layer that names it is drawn again with it, with no history step.
-        doc.execute("text.add", json!({ "x": 10, "y": 50, "text": "Lora", "fontSize": 30, "fontFamily": "Lora" })).unwrap();
-        let steps = doc.inspect().unwrap()["history"].as_array().unwrap().len();
-        assert_eq!(doc.refresh_type_in(&["Lora".to_owned()]), 1);
-        assert_eq!(doc.refresh_type_in(&["Tinos".to_owned()]), 0);
+        doc.resources_came();
+        other.resources_came();
+        assert!(doc.revision() > revision);
+        assert_eq!(other.revision(), others);
         assert_eq!(doc.inspect().unwrap()["history"].as_array().unwrap().len(), steps);
     }
 
