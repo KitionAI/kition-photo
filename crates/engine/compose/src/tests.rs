@@ -1020,10 +1020,11 @@ fn shapeless_effects_render_the_same_in_bands_and_parts() {
 
 /// Layers rendered apart for a statistic over them come in bands that together hold what was asked
 /// for, never a whole composite of each, and the bands are the layers as rendered whole: effects,
-/// a feathered mask and a fill laid out over the canvas do not end at a band.
+/// a feathered mask and a fill laid out over the canvas do not end at a band, nor does the effect of a
+/// layer that reaches farther than those of the group it is in.
 #[test]
 fn layers_rendered_apart_come_in_bands_of_the_whole() {
-    for depth in [SampleType::U8, SampleType::F32] {
+    for depth in [SampleType::U8, SampleType::U16, SampleType::F32] {
         let mut d = shapeless_fx_doc(depth);
         let mut soft = solid_layer("soft", d.bounds(), [0.1, 0.4, 0.7, 1.0]);
         let mut mask = LayerMask::hide_all();
@@ -1031,6 +1032,11 @@ fn layers_rendered_apart_come_in_bands_of_the_whole() {
         mask.feather = 9.0;
         soft.mask = Some(mask);
         d.layers.push(soft);
+        let mut far = solid_layer("far", Rect::new(20, 550, 28, 560), [0.9, 0.3, 0.1, 1.0]);
+        far.effects.items = vec![stroke(20.0, StrokePosition::Outside)];
+        let mut group = Layer::group("reach", vec![far]);
+        group.effects.items = vec![stroke(1.0, StrokePosition::Inside)];
+        d.layers.push(group);
         let canvas = d.bounds();
         let whole: Vec<Buffer> = d.layers.iter().map(|layer| render_layer(layer, canvas)).collect();
         let row = u64::from(canvas.width()) * d.layers.len() as u64;
@@ -1057,6 +1063,21 @@ fn layers_rendered_apart_come_in_bands_of_the_whole() {
         render_layers_apart(&d.layers, top, 1, |band| rows.push(band[0].rect));
         assert_eq!(rows, [Rect::new(0, 0, 48, 1), Rect::new(0, 1, 48, 2)]);
     }
+}
+
+/// The bounds of a group hold what its children's effects reach, and are the canvas when its own effects
+/// cover it whole (Transparency Shapes Layer off).
+#[test]
+fn the_bounds_of_a_group_hold_all_it_draws() {
+    let canvas = Rect::new(0, 0, 100, 100);
+    let mut far = solid_layer("far", Rect::new(40, 40, 50, 50), [0.9, 0.3, 0.1, 1.0]);
+    far.effects.items = vec![stroke(20.0, StrokePosition::Outside)];
+    let mut group = Layer::group("reach", vec![far]);
+    group.effects.items = vec![stroke(1.0, StrokePosition::Inside)];
+    let bounds = composite_bounds(&group, canvas).unwrap();
+    assert!(bounds.contains_rect(&Rect::new(20, 20, 70, 70)) && bounds != canvas, "{bounds:?}");
+    group.advanced.transparency_shapes = false;
+    assert_eq!(composite_bounds(&group, canvas), Some(canvas));
 }
 
 #[test]

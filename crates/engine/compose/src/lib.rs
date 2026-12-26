@@ -865,10 +865,12 @@ fn render_fill(f: &LayerFill, rect: Rect, canvas: Rect, patterns: &pattern::Prep
 /// vanish with it.
 fn empty_in(layer: &Layer, rect: Rect) -> bool {
     if effects::has_effects(layer) {
-        // Effects reach at most `margin` beyond the layer's pixels (when it is transparent
-        // outside them): render tiles away from a small text layer skip it entirely.
-        let canvas = Rect::new(i32::MIN / 4, i32::MIN / 4, i32::MAX / 4, i32::MAX / 4);
-        return transparent_outside(layer) && layer_bounds(layer, canvas).inflate(effects::margin(layer)).intersect(&rect).is_empty();
+        // Effects reach only so far beyond the layer's pixels, and those of a group's children beyond
+        // theirs: render tiles away from a small text layer skip it entirely. An adjustment draws
+        // nothing of its own and changes what is beneath it, wherever that is.
+        let anywhere = Rect::new(i32::MIN / 4, i32::MIN / 4, i32::MAX / 4, i32::MAX / 4);
+        return !matches!(layer.content, LayerContent::Adjustment(_))
+            && composite_bounds(layer, anywhere).is_some_and(|bounds| bounds.intersect(&rect).is_empty());
     }
     match &layer.content {
         LayerContent::Raster(_) | LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Smart(_) => match layer.surface() {
@@ -919,7 +921,7 @@ pub fn composite_bounds(layer: &Layer, canvas: Rect) -> Option<Rect> {
         return None;
     }
     let own = match &layer.content {
-        LayerContent::Group(g) if g.artboard.is_none() => {
+        LayerContent::Group(g) if g.artboard.is_none() && !advanced::shapeless(layer) => {
             let mut acc = Rect::EMPTY;
             for c in g.children.iter().filter(|c| c.visible) {
                 let b = composite_bounds(c, canvas)?;
