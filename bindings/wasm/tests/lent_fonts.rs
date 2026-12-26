@@ -112,7 +112,7 @@ fn type_is_set_in_the_fonts_the_host_lends() {
     // The faces are listed as they are, and one the host did not lend is not there.
     assert_eq!(styles(&mut doc, "Test Sans"), [json!("Bold Italic")]);
     assert!(!families(&mut doc).contains(&json!("Test Hei")));
-    let substituted = doc.check().unwrap().into_iter().any(|found| found.code == "photo.font-substituted");
+    let substituted = doc.check().into_iter().any(|found| found.code == "photo.font-substituted");
     assert!(!substituted, "every family is there");
 
     // A lent font draws no other type.
