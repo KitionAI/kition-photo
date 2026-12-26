@@ -136,31 +136,26 @@ pub fn options(params: &Value, width: u32, height: u32) -> Result<Options, Strin
     Ok(Options { format, mime, quality: quality.round() as u8, lossless, size, transparency, matte, soundtrack })
 }
 
-/// `doc` resized to `size` (bicubic, every layer, as Image Size does).
-fn resized(doc: &Document, (width, height): (u32, u32)) -> Result<Document, String> {
+/// The largest canvas an export resizes to: the resized image and the pixels of the file made from
+/// it are held at once, so each has half of what one image may take.
+const LARGEST_RESIZE: u64 = kition_photo_io::room::LARGEST_BLOCK / 2;
+
+/// `doc` resized to `size` (bicubic, every layer, as Image Size does), refused when its canvas needs
+/// more than `largest` bytes.
+fn resized(doc: &Document, (width, height): (u32, u32), largest: u64) -> Result<Document, String> {
+    kition_photo_io::room::Canvas::of(doc).sized(Size::new(width, height)).check(largest)?;
     let mut scratch = Session::new();
     scratch.add_document(doc.clone(), None);
     scratch.execute("image.imageSize", json!({"width": width, "height": height, "resample": "bicubic"})).map_err(|error| error.to_string())?;
     scratch.active().map(|state| (*state.doc).clone()).ok_or_else(|| "the resized image is gone".to_owned())
 }
 
-/// `doc` flattened onto `matte`: one opaque layer with the composite over the colour.
+/// `doc` flattened onto `matte`: one opaque layer with the composite over the colour, rendered a
+/// band at a time, so a large image never stands in memory as floats.
 fn matted(doc: &Document, matte: [f32; 3]) -> Document {
-    let area = doc.bounds();
-    let buffer = kition_photo_compose::render(doc, area);
     let format = doc.pixel_format();
     let opaque = PixelFormat::new(format.mode, format.sample, true);
-    let samples: Vec<f32> = buffer
-        .px
-        .iter()
-        .flat_map(|[r, g, b, a]| {
-            let a = a.clamp(0.0, 1.0);
-            let over = |c: f32, m: f32| c * a + m * (1.0 - a);
-            kition_photo_raster::from_rgba(&opaque, [over(*r, matte[0]), over(*g, matte[1]), over(*b, matte[2]), 1.0])
-        })
-        .collect();
-    let mut surface = Surface::new(opaque);
-    surface.write_region(area, &samples);
+    let surface = kition_photo_compose::flatten_to_surface(doc, opaque, Some(matte));
     let mut out = Document::new(doc.name.clone(), doc.size, doc.mode, doc.depth);
     out.resolution_dpi = doc.resolution_dpi;
     out.icc_profile = doc.icc_profile.clone();
@@ -182,7 +177,7 @@ pub fn export(doc: &Document, options: &Options) -> Result<Exported, String> {
         return movie(doc, options);
     }
     let mut sized = match options.size {
-        Some(size) => Some(resized(doc, size)?),
+        Some(size) => Some(resized(doc, size, LARGEST_RESIZE)?),
         None => None,
     };
     // JPEG has no alpha, and the export mattes it onto white by itself; any other colour, or a
@@ -260,7 +255,7 @@ fn movie(doc: &Document, options: &Options) -> Result<Exported, String> {
             t.current = ((f64::from(frame) * rate / f64::from(fps)).round() as usize).min(t.duration - 1);
         }
         sync_video_frames(&mut copy);
-        let sized = options.size.map(|size| resized(&copy, size)).transpose()?;
+        let sized = options.size.map(|size| resized(&copy, size, LARGEST_RESIZE)).transpose()?;
         let picture = sized.as_ref().unwrap_or(&copy);
         let buffer = kition_photo_compose::render(picture, picture.bounds());
         rgb.clear();
@@ -307,6 +302,18 @@ pub fn answer(exported: &Exported, mime: &str, base64: impl Fn(&[u8]) -> String)
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
+    use kition_photo_engine::doc::SampleType;
+
+    /// 24000 x 24000 px of 8-bit RGB is over 2 GB for the resized picture, and as much again for the
+    /// file's pixels: in a browser the export stopped the engine, and the editor with it.
+    #[test]
+    fn a_size_the_engine_has_no_room_for_is_refused() {
+        let doc = Document::new("Poster", Size::new(600, 600), ColorMode::Rgb, SampleType::U8);
+        let browser = i32::MAX as u64 / 2;
+        let refused = resized(&doc, (24_000, 24_000), browser).unwrap_err();
+        assert!(refused.contains("24000 x 24000") && refused.contains("megapixels"), "{refused}");
+        assert_eq!(resized(&doc, (1200, 1200), browser).unwrap().size, Size::new(1200, 1200));
+    }
 
     #[test]
     fn options_keep_the_aspect_ratio_of_one_side() {

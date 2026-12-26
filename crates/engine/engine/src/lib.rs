@@ -123,6 +123,7 @@ mod wia_cmds;
 use std::sync::Arc;
 
 use kition_photo_doc::{Document, LayerId};
+use kition_photo_io::room::Canvas;
 use kition_photo_ops::{History, LayerTarget};
 use serde_json::Value;
 
@@ -518,6 +519,9 @@ pub struct Session {
     /// a kit sets the commands an agent may not run (those that name files). `None` runs
     /// everything.
     pub agent_gate: Option<fn(&str, &serde_json::Value) -> Result<()>>,
+    /// The largest block of memory the channels of a canvas may need, for a host with less than this
+    /// engine's own ([`kition_photo_io::room::LARGEST_BLOCK`], which `None` is).
+    pub largest_block: Option<u64>,
     /// Background jobs (see [`jobs`]).
     jobs: jobs::Jobs,
     /// Who the running command acts for ([`Session::execute_as`]); `None` is the local person.
@@ -550,6 +554,11 @@ pub fn move_item<T>(v: &mut Vec<T>, i: usize, to: usize) -> Option<usize> {
     let to = to.min(v.len());
     v.insert(to, x);
     Some(to)
+}
+
+/// Refuses `canvas` when it is larger than what `before` has and than `largest_block`.
+fn grown(before: &Document, canvas: Canvas, largest_block: u64) -> Result<()> {
+    if canvas.bytes() > Canvas::of(before).bytes() { canvas.check(largest_block).map_err(EngineError::Other) } else { Ok(()) }
 }
 
 impl Session {
@@ -770,9 +779,22 @@ impl Session {
         (spec.enabled)(self)
     }
 
+    /// The bytes the channels of a canvas may take in one block ([`Canvas::check`]).
+    pub fn largest_block(&self) -> u64 {
+        self.largest_block.unwrap_or(kition_photo_io::room::LARGEST_BLOCK)
+    }
+
+    /// Refuses a canvas of `size` for the active image when it could not be saved. A command that
+    /// writes pixels over the whole new canvas asks before it begins; [`Session::edit`] asks for all.
+    pub(crate) fn room_for(&self, size: kition_photo_geom::Size) -> Result<()> {
+        let doc = &self.active().ok_or(EngineError::NoDocument)?.doc;
+        grown(doc, Canvas::of(doc).sized(size), self.largest_block())
+    }
+
     /// Apply an undoable edit to the active document.
     pub fn edit<R>(&mut self, label: &str, f: impl FnOnce(&mut Document, &mut Option<LayerId>) -> Result<R>) -> Result<R> {
         let restrict = self.color_restrict;
+        let largest_block = self.largest_block();
         let origin = self.origin();
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
         // Changes made outside an edit belong to the step before this one, not to this one.
@@ -794,6 +816,8 @@ impl Session {
         if let Some((id, k)) = restrict {
             channel_cmds::restrict_to_color(&before, &mut doc, id, k);
         }
+        // A canvas that grows, or takes more channels or bits, must still be one that saves.
+        grown(&before, Canvas::of(&doc), largest_block)?;
         // Before anything is taken over: a refused edit leaves the document, its history, its KDM
         // state and what it still waits for as they were.
         st.keeps_missing_pixels(&doc)?;

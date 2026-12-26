@@ -47,6 +47,7 @@ mod psd_export;
 mod psd_import;
 pub mod raw;
 mod resource_keys;
+pub mod room;
 pub mod slices_map;
 pub mod stored;
 pub mod svg;
@@ -89,6 +90,9 @@ pub enum IoError {
     /// An SVG that does not parse (or is too large to rasterise).
     #[error("SVG: {0}")]
     Svg(String),
+    /// The image is larger than this engine can save ([`room`]).
+    #[error("{0}")]
+    TooLarge(String),
     /// A background import was cancelled ([`import_with`]).
     #[error("cancelled")]
     Cancelled,
@@ -211,6 +215,10 @@ pub fn import_native(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interr
     let detached = kition_photo_doc::detached();
     let mut r = import_stages(name, bytes, ctl, native)?;
     drop(detached);
+    // A Kition Image keeps its pixels in tiles and saves at any size; the rest are saved as a PSD.
+    if !is_native(name, bytes) {
+        room::Canvas::of(&r.document).check(room::LARGEST_BLOCK).map_err(IoError::TooLarge)?;
+    }
     // Every layer gets its id the same way on every read (KHP A57): the id the file stores for it
     // (a `.kphoto`'s KDM state keeps its numbers as they are; a PSD's layers take their `lyid`), else
     // numbers from 1 in walk order.
@@ -242,6 +250,7 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
         if psd_import::group_depth(&file) > kition_photo_doc::MAX_GROUP_DEPTH {
             return Err(IoError::Unsupported(format!("layer groups nested deeper than {}", kition_photo_doc::MAX_GROUP_DEPTH)));
         }
+        room::check_psd(&file, room::LARGEST_BLOCK)?;
         ctl.check().map_err(|_| IoError::Cancelled)?;
         ctl.progress(0.05);
         let psd_import::Read { mut document, warnings, unread } = psd_import::read(&file, ctl).ok_or(IoError::Cancelled)?;
@@ -289,6 +298,8 @@ pub fn export(doc: &Document, name_or_ext: &str, opts: &ExportOptions) -> Result
         return Ok(ExportResult { bytes: native.save(doc).map_err(IoError::KitionPhoto)?, warnings: Vec::new() });
     }
     if ext == "psd" || ext == "psb" {
+        // A Kition Image made on a larger engine opens at any size; as a PSD it needs the room.
+        room::Canvas::of(doc).check(room::LARGEST_BLOCK).map_err(IoError::TooLarge)?;
         let o = PsdExportOptions { force_psb: opts.force_psb || ext == "psb", native: opts.native, ..Default::default() };
         let (mut file, mut warnings) = document_to_psd_with(doc, &o);
         if !doc.metadata.text.is_empty() {
@@ -302,6 +313,7 @@ pub fn export(doc: &Document, name_or_ext: &str, opts: &ExportOptions) -> Result
     }
     let format = kition_photo_codecs::from_extension(&ext).ok_or_else(|| IoError::UnknownFormat(name_or_ext.to_string()))?;
     if format == kition_photo_codecs::Format::Tiff && opts.tiff_layers && tiff_layers::would_write_layers(doc) {
+        room::Canvas::of(doc).check(room::LARGEST_BLOCK).map_err(IoError::TooLarge)?;
         return tiff_layers::export_layered(doc, opts);
     }
     flat::export_flat(doc, format, opts)

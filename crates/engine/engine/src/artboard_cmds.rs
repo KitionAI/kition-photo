@@ -10,6 +10,7 @@
 use kition_photo_color::{Color, ColorMode, PixelFormat, SampleType};
 use kition_photo_doc::{Artboard, ArtboardBackground, Document, Layer, LayerContent, LayerId, Size};
 use kition_photo_geom::Rect;
+use kition_photo_io::room::{Canvas, LARGEST_BLOCK};
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
@@ -187,13 +188,22 @@ pub(crate) fn place_copy(doc: &mut Document, id: LayerId) -> Result<()> {
     })?;
     // Grow the canvas first, so shapes on the board re-render uncut where they land.
     let x1 = i64::from(doc.size.width).max(x + w);
-    doc.size = Size::new(x1.clamp(1, 300_000) as u32, doc.size.height);
+    grow_canvas(doc, x1, i64::from(doc.size.height));
     let snapshot = doc.clone();
     let copy = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     crate::commands::translate_layer(&snapshot, copy, dx, 0);
     crate::vector_cmds::translate_vectors(&snapshot, copy, f64::from(dx), 0.0);
     fit_canvas(doc);
     Ok(())
+}
+
+/// Gives the canvas the sides `w` and `h`, as far as an image may have them: past 300000 px, or past
+/// what still saves, the board lies partly off the canvas.
+fn grow_canvas(doc: &mut Document, w: i64, h: i64) {
+    let size = Size::new(w.clamp(1, 300_000) as u32, h.clamp(1, 300_000) as u32);
+    if Canvas::of(doc).sized(size).check(LARGEST_BLOCK).is_ok() {
+        doc.size = size;
+    }
 }
 
 /// Grow the canvas (right/bottom) so every artboard fits.
@@ -203,7 +213,7 @@ pub(crate) fn fit_canvas(doc: &mut Document) {
         w = w.max(i64::from(a.rect.x1));
         h = h.max(i64::from(a.rect.y1));
     }
-    doc.size = Size::new(w.clamp(1, 300_000) as u32, h.clamp(1, 300_000) as u32);
+    grow_canvas(doc, w, h);
 }
 
 fn next_artboard_name(doc: &Document) -> String {

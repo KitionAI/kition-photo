@@ -67,6 +67,8 @@ pub(crate) fn rotate_arbitrary(s: &mut Session, p: &Value) -> Result<Value> {
     if deg.rem_euclid(360.0).abs() < 1e-9 {
         return Ok(json!({"width": s.active().map(|d| d.doc.size.width), "height": s.active().map(|d| d.doc.size.height)}));
     }
+    let old = s.active().ok_or(crate::EngineError::NoDocument)?.doc.size;
+    s.room_for(rotated_size(old, deg)).map_err(|e| bad(CMD, e.to_string()))?;
     let bg = s.tools.background;
     let size = s.edit("Rotate Canvas", |doc, _| {
         let old = doc.size;

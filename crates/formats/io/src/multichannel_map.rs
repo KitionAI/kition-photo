@@ -73,7 +73,7 @@ pub(crate) fn document_to_psd(doc: &Document, force_psb: bool) -> (PsdFile, Vec<
     if doc.channels.len() > 56 {
         warnings.push("only 56 channels fit in PSD; the rest were dropped".into());
     }
-    let mut planes = Vec::new();
+    let mut planes = Vec::with_capacity(channels.len().max(1) * doc.size.area() as usize * sample.bytes());
     if channels.is_empty() {
         // A PSD needs at least one channel: an empty (paper) plane.
         for _ in 0..canvas.width() as usize * canvas.height() as usize {

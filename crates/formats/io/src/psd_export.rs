@@ -1249,6 +1249,8 @@ fn document_to_psd_nested(doc: &Document, opts: &PsdExportOptions, depth: u32) -
     // round to opaque (so no alpha channel is written), encode once more without the matte.
     let (mut planes, has_alpha, translucent) = merged_planes(doc, &fmt, cmyk_of(&fmt), opts.merged_matte);
     if !has_alpha && translucent && opts.merged_matte {
+        // The first go is let go before the second is made: together they are twice the canvas.
+        drop(planes);
         planes = merged_planes(doc, &fmt, cmyk_of(&fmt), false).0;
     }
     let n = doc.size.area() as usize;
@@ -1274,6 +1276,8 @@ fn document_to_psd_nested(doc: &Document, opts: &PsdExportOptions, depth: u32) -
         }
         None => None,
     };
+    // Room for exactly the extra channels: growing by doubling would ask for twice the canvas.
+    planes.reserve_exact(extra.len() * n * ex.mask_fmt.bytes_per_pixel());
     for a in &extra {
         let s = if a.surface.format() != ex.mask_fmt { a.surface.convert(ex.mask_fmt) } else { a.surface.clone() };
         let bytes = s.to_interleaved(canvas);

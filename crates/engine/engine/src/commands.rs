@@ -360,6 +360,8 @@ fn build() -> Vec<CommandSpec> {
                 let (w, h) = (px("width", 1920), px("height", 1080));
                 let mode = color_mode(p.get("mode").and_then(Value::as_str).unwrap_or("rgb")).unwrap_or(ColorMode::Rgb);
                 let depth = sample_type(p.get("bitDepth").and_then(Value::as_u64).unwrap_or(8)).unwrap_or(SampleType::U8);
+                let canvas = kition_photo_io::room::Canvas::new(Size::new(w, h), mode, depth, 0);
+                canvas.check(s.largest_block()).map_err(|msg| EngineError::BadParams { cmd: "file.new".into(), msg })?;
                 let name = p.get("name").and_then(Value::as_str).unwrap_or("Untitled").to_string();
                 let res = p.get("resolution").and_then(Value::as_f64).unwrap_or(72.0).clamp(1.0, MAX_RESOLUTION) as f32;
                 if let Some(v @ Value::Object(_)) = p.get("background") {

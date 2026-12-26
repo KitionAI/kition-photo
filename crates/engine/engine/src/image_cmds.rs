@@ -5,6 +5,7 @@ use kition_photo_algo::resample::{Resample, crop_surface, resize_surface_in_canv
 use kition_photo_color::{ColorMode, SampleType};
 use kition_photo_doc::{Document, Effect, Effects, FxPaint, Layer, LayerContent, Size};
 use kition_photo_geom::Rect;
+use kition_photo_io::room::{Canvas, LARGEST_RESAMPLE};
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
 
@@ -108,9 +109,6 @@ fn parse_resample(s: &str) -> Option<Resample> {
     })
 }
 
-/// The largest raster Image Size resamples to: the decoders' default allocation budget.
-const MAX_RESAMPLE_BYTES: u64 = if cfg!(target_pointer_width = "64") { 8 << 30 } else { 2 << 30 };
-
 /// Image → Image Size.
 fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
@@ -126,19 +124,13 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
         (None, None) => (ow as f64, oh as f64),
     };
     let (nw, nh) = (nw.round().clamp(1.0, 300_000.0) as u32, nh.round().clamp(1.0, 300_000.0) as u32);
-    // Each side may reach 300000 px, but resampling writes real pixels: refuse a canvas whose
-    // raster alone would pass the budget, before allocating any of it.
-    let bytes = u64::from(nw).saturating_mul(u64::from(nh)).saturating_mul(d.doc.pixel_format().bytes_per_pixel() as u64);
-    if resample.is_some() && (nw, nh) != (ow, oh) && bytes > MAX_RESAMPLE_BYTES {
-        let mp = |w: u32, h: u32| u64::from(w) * u64::from(h) / 1_000_000;
-        let max_mp = MAX_RESAMPLE_BYTES / d.doc.pixel_format().bytes_per_pixel().max(1) as u64 / 1_000_000;
-        return Err(bad(
-            "image.imageSize",
-            format!(
-                "{nw} x {nh} px is {} megapixels; resampling at this bit depth is limited to {max_mp} megapixels. Choose a smaller size, or turn Resample off to change only the resolution",
-                mp(nw, nh)
-            ),
-        ));
+    // Each side may reach 300000 px, but the whole canvas has to be one that saves: refused before
+    // any of it is allocated.
+    if resample.is_some() && (nw, nh) != (ow, oh) {
+        let canvas = Canvas::of(&d.doc).sized(Size::new(nw, nh));
+        canvas
+            .check(LARGEST_RESAMPLE.min(s.largest_block()))
+            .map_err(|e| bad("image.imageSize", format!("{e}, or turn Resample off to change only the resolution")))?;
     }
     let dpi = p.get("resolution").and_then(Value::as_f64).map(|v| v as f32);
     s.edit("Image Size", |doc, _| {
@@ -275,6 +267,7 @@ fn canvas_size(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     let dx = ((nw as f64 - ow) * ax).round() as i32;
     let dy = ((nh as f64 - oh) * ay).round() as i32;
+    s.room_for(Size::new(nw, nh)).map_err(|e| bad("image.canvasSize", e.to_string()))?;
     let ext = extension_color(s, p);
     s.edit("Canvas Size", |doc, _| {
         translate_doc(doc, "image.canvasSize", dx, dy)?;
@@ -345,6 +338,7 @@ fn crop(s: &mut Session, p: &Value) -> Result<Value> {
     if r.is_empty() {
         return Err(EngineError::Other("nothing to crop: pass x/y/width/height or make a selection".into()));
     }
+    s.room_for(Size::new(r.width(), r.height())).map_err(|e| bad("image.crop", e.to_string()))?;
     s.edit("Crop", |doc, _| {
         crop_doc(doc, "image.crop", r, delete)?;
         doc.selection = None;
@@ -393,6 +387,9 @@ fn rotated_crop(s: &mut Session, r: Rect, angle: f64, delete: bool) -> Result<Va
     let limit = f64::from(i32::MAX / 2);
     if !(x.is_finite() && y.is_finite()) || x.abs() > limit || y.abs() > limit {
         return Err(far());
+    }
+    for size in [new, Size::new(r.width(), r.height())] {
+        s.room_for(size).map_err(|e| bad(CMD, e.to_string()))?;
     }
     let (x, y) = (x as i32, y as i32);
     let end = |o: i32, len: u32| i32::try_from(len).ok().and_then(|l| o.checked_add(l));
@@ -680,6 +677,38 @@ mod tests {
         s.execute("image.imageSize", json!({"width": 300_000, "height": 300_000, "resample": "none", "resolution": 300})).unwrap();
         s.execute("image.imageSize", json!({"width": 128, "height": 96})).unwrap();
         assert_eq!(doc(&s).size, Size::new(128, 96));
+    }
+
+    /// In a browser one allocation has less than 2^31 bytes, and a PSD of 24000 x 24000 px needs
+    /// 2,304,000,000 for its canvas: the size was taken, and the next save stopped the engine.
+    #[test]
+    fn a_canvas_that_could_not_be_saved_is_refused_before_the_change() {
+        let mut s = Session::new();
+        s.largest_block = Some(i32::MAX as u64);
+        s.execute("file.new", json!({"width": 64, "height": 48, "background": "transparent"})).unwrap();
+        let before = (doc(&s).clone(), s.active().unwrap().history.past_len(), s.active().unwrap().revision);
+        let refused = |s: &mut Session, cmd: &str, p: Value| {
+            let err = s.execute(cmd, p).unwrap_err().to_string();
+            assert!(err.contains("megapixels"), "{cmd}: {err}");
+            let st = s.active().unwrap();
+            assert!(*st.doc == before.0 && (st.history.past_len(), st.revision) == (before.1, before.2), "{cmd} changed the image");
+        };
+        for cmd in ["image.canvasSize", "image.imageSize", "file.new"] {
+            refused(&mut s, cmd, json!({"width": 24_000, "height": 24_000}));
+        }
+        refused(&mut s, "image.crop", json!({"x": 0, "y": 0, "width": 24_000, "height": 24_000}));
+        refused(&mut s, "image.crop", json!({"x": 0, "y": 0, "width": 24_000, "height": 24_000, "angle": 10}));
+        // A board out there would have taken the canvas along.
+        refused(&mut s, "layer.new.artboard", json!({"frame": {"x": 23_900, "y": 23_900, "width": 100, "height": 100}}));
+        // What fits is made, and then neither turned past the limit nor given more bits.
+        s.execute("image.canvasSize", json!({"width": 20_000, "height": 20_000, "origin": "topLeft"})).unwrap();
+        for (cmd, p) in [("image.rotation.arbitrary", json!({"angle": 45})), ("image.mode.bits16", json!({}))] {
+            let err = s.execute(cmd, p).unwrap_err().to_string();
+            assert!(err.contains("megapixels"), "{cmd}: {err}");
+        }
+        assert_eq!((doc(&s).size, doc(&s).depth), (Size::new(20_000, 20_000), SampleType::U8));
+        // The resolution alone changes no pixel.
+        s.execute("image.imageSize", json!({"width": 300_000, "height": 300_000, "resample": "none", "resolution": 300})).unwrap();
     }
 
     #[test]
