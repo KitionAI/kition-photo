@@ -3,7 +3,8 @@ id: regressions/issue-object-source-gone
 feature: photo.file.place
 intent: >-
   An object layer whose source file is gone keeps its picture: a .kphoto, which could not keep it,
-  is refused naming the layer, and the PSD saved from its stored state has it still.
+  is refused naming the layer, and the PSD saved from its stored state has it still. Whether the
+  source is there is known without drawing it.
 layer: gate
 dimension: data-safety
 source:

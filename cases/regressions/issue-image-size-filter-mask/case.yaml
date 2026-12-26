@@ -2,8 +2,9 @@ format: 1
 id: regressions/issue-image-size-filter-mask
 feature: photo.filter.editable
 intent: >-
-  Image Size scales the mask of an object layer's editable filters with the image, and Canvas Size
-  and Crop move it.
+  Image Size scales the mask of an object layer's editable filters with the image, Canvas Size and
+  Crop move it, and a Crop that deletes the cropped pixels crops it. A size that what lies off the
+  canvas has no room for is refused before the change.
 layer: gate
 dimension: function
 source:
@@ -13,6 +14,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-photo-engine, test: filter_masks }
+  - cargo-test: { package: kition-photo-algo, filter: a_band_of_wide_rows_has_fewer_of_them }
 expected:
   - actual: out:exit
     compare: exit

@@ -266,7 +266,7 @@ impl DocState {
             .filter(|(_, _, layer)| match &layer.content {
                 LayerContent::Smart(object) => {
                     object.cache.as_ref().is_some_and(|picture| !picture.content_bounds().is_empty())
-                        && !matches!(crate::object_layer_cmds::render(&self.doc, object), Ok(Some(_)))
+                        && !crate::object_layer_cmds::has_source(&self.doc, object)
                 }
                 _ => false,
             })

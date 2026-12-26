@@ -270,6 +270,17 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
     flat::import_flat(name, bytes)
 }
 
+/// Whether [`import`] has a reader for a file, by its name and first bytes. Nothing of it is
+/// decoded, so this costs the same for any size; a file damaged further on counts too.
+pub fn recognizes(name: &str, bytes: &[u8]) -> bool {
+    is_native(name, bytes)
+        || is_psd(bytes)
+        || affinity::is_affinity(bytes)
+        || raw::is_raw(bytes)
+        || opens_as_svg(name, bytes)
+        || kition_photo_codecs::detect(bytes).is_some()
+}
+
 /// Whether a file opens as an SVG drawing: by its name, or by what it holds.
 pub fn opens_as_svg(name: &str, bytes: &[u8]) -> bool {
     has_extension(name, "svg") || has_extension(name, "svgz") || svg::is_svg(bytes)

@@ -222,8 +222,8 @@ pub fn source_image(file_name: &str, bytes: &[u8], fmt: PixelFormat) -> Result<S
         return Ok(img);
     }
     let doc = decode_source(file_name, bytes)?;
-    let buf = kition_photo_compose::flatten(&doc);
-    let img = SourceImage { surface: Arc::new(buffer_to_surface(&buf, fmt)), bounds: doc.bounds() };
+    // In bands: the composite of a large source in one block is more than a browser's engine can have.
+    let img = SourceImage { surface: Arc::new(kition_photo_compose::flatten_to_surface(&doc, fmt, None)), bounds: doc.bounds() };
     cache_put(key, img.clone());
     Ok(img)
 }
@@ -384,6 +384,12 @@ pub fn render(doc: &Document, sm: &ObjectLayer) -> Result<Option<Surface>> {
         None => kition_photo_algo::warp::place_source(&img.surface, img.bounds, &sm.transform, sm.warp.as_ref()),
     };
     Ok(Some(apply_editable_filters(&placed, sm, doc.bounds())))
+}
+
+/// Whether the source of `sm` is here and is a file that is read. Nothing of it is decoded or drawn,
+/// which can take more memory than the image itself: for a check, not in place of [`render`].
+pub(crate) fn has_source(doc: &Document, sm: &ObjectLayer) -> bool {
+    source_bytes(&doc.metadata, &sm.source).is_some_and(|(name, bytes)| kition_photo_io::recognizes(&name, &bytes))
 }
 
 /// Whether [`render`] can draw `sm`: its source is there and decodes (which the cache keeps).

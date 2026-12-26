@@ -1,7 +1,7 @@
 //! Image menu: Image Size, Canvas Size, Crop, Trim, Mode (colour model and
 //! bit depth) conversions, Duplicate.
 
-use kition_photo_algo::resample::{Resample, crop_surface, resize_surface_in_canvas, translate_surface};
+use kition_photo_algo::resample::{Resample, crop_surface, resize_surface_in_canvas, resized_bytes, scaled_rect, translate_surface};
 use kition_photo_color::{ColorMode, SampleType};
 use kition_photo_doc::{Document, Effect, Effects, FxPaint, Layer, LayerContent, Size};
 use kition_photo_geom::Rect;
@@ -137,6 +137,7 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
             .map_err(|e| bad("image.imageSize", format!("{e}, or turn Resample off to change only the resolution")))?;
     }
     let dpi = p.get("resolution").and_then(Value::as_f64).map(|v| v as f32);
+    let largest_block = s.largest_block();
     s.edit("Image Size", |doc, _| {
         if let Some(r) = dpi {
             doc.resolution_dpi = r.clamp(1.0, 10_000.0);
@@ -146,6 +147,7 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
         if (sx - 1.0).abs() < 1e-12 && (sy - 1.0).abs() < 1e-12 {
             return Ok(());
         }
+        room_for_all(doc, sx, sy, largest_block)?;
         // Content that reaches the canvas edge keeps it: a Background stays opaque to the border.
         let canvas = Rect::new(0, 0, ow as i32, oh as i32);
         for_each_surface(&mut doc.layers, true, &mut |surf, is_mask| {
@@ -168,6 +170,33 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
     // The size the document has now: without resampling `width`/`height` are ignored.
     let size = s.active().ok_or(EngineError::NoDocument)?.doc.size;
     Ok(json!({ "width": size.width, "height": size.height }))
+}
+
+/// Refuses to scale `doc` when something that reaches past its canvas would take more than `largest`
+/// bytes scaled: the size of the canvas, which was asked for before, says nothing of it.
+fn room_for_all(doc: &mut Document, sx: f64, sy: f64, largest: u64) -> Result<()> {
+    let canvas = doc.bounds();
+    let mut past = None;
+    let mut check = |surface: &Surface| {
+        let content = surface.content_bounds();
+        if past.is_none() && !canvas.contains_rect(&content) && resized_bytes(surface, sx, sy) > largest {
+            past = Some(scaled_rect(content, sx, sy));
+        }
+    };
+    doc.channels.iter().chain(doc.quick_mask.as_ref()).for_each(|channel| check(&channel.surface));
+    if let Some(selection) = &doc.selection {
+        check(selection);
+    }
+    for_each_surface(&mut doc.layers, true, &mut |surface, _| check(surface));
+    let Some(past) = past else { return Ok(()) };
+    let (w, h) = (past.width(), past.height());
+    Err(bad(
+        "image.imageSize",
+        format!(
+            "a layer or a mask reaches past the canvas and would become {w} x {h} px, {} megapixels, more than there is room for here. Crop the image with its cropped pixels deleted, choose a smaller size, or turn Resample off to change only the resolution",
+            u64::from(w) * u64::from(h) / 1_000_000
+        ),
+    ))
 }
 
 fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
@@ -216,6 +245,14 @@ fn crop_doc(doc: &mut Document, cmd: &str, r: Rect, delete_pixels: bool) -> Resu
     };
     if delete_pixels {
         for_each_surface(&mut doc.layers, false, &mut |surf, _| *surf = crop_surface(surf, r));
+        // The mask of an object's filters goes with the pixels it was made for.
+        for_each_layer(&mut doc.layers, &mut |layer| {
+            if let LayerContent::Smart(object) = &mut layer.content
+                && let Some(mask) = &mut object.filter_mask
+            {
+                mask.surface = crop_surface(&mask.surface, r);
+            }
+        });
     }
     translate_doc(doc, cmd, dx, dy)?;
     doc.size = Size::new(r.width(), r.height());

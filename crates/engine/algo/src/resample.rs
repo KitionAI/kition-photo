@@ -135,6 +135,19 @@ pub fn scaled_rect(r: Rect, sx: f64, sy: f64) -> Rect {
     )
 }
 
+/// The bytes the tiles of `s` scaled by `(sx, sy)` take while it is resized: those of the whole
+/// rectangle around its content, wherever on or off the canvas that is.
+pub fn resized_bytes(s: &Surface, sx: f64, sy: f64) -> u64 {
+    let r = scaled_rect(s.content_bounds(), sx, sy);
+    if r.is_empty() {
+        return 0;
+    }
+    let tile = i64::from(TILE_SIZE);
+    let tiles = |from: i32, to: i32| ((i64::from(to) - 1).div_euclid(tile) - i64::from(from).div_euclid(tile) + 1) as u64;
+    let per_tile = (tile * tile) as u64 * s.format().bytes_per_pixel() as u64;
+    tiles(r.x0, r.x1).saturating_mul(tiles(r.y0, r.y1)).saturating_mul(per_tile)
+}
+
 /// Resizes a surface by `(sx, sy)` about the document origin. The surface's
 /// default pixel is kept (masks keep their "reveal all" background).
 pub fn resize_surface(s: &Surface, sx: f64, sy: f64, filter: Resample) -> Surface {
@@ -150,8 +163,14 @@ pub fn resize_surface_in_canvas(s: &Surface, sx: f64, sy: f64, filter: Resample,
     resize(s, sx, sy, filter, (!area.is_empty()).then_some(area))
 }
 
-/// Samples one source read may hold (64 MB of `f32`); larger windows are read in row chunks.
+/// Samples one source read, or one band of the output, may hold (64 MB of `f32`); larger windows
+/// are read in row chunks, and wider bands have fewer rows.
 const READ_BUDGET: usize = 1 << 24;
+
+/// The output rows worked out at once for rows of `samples` each: 64, or as many as `budget` holds.
+fn rows_per_band(samples: usize, budget: usize) -> usize {
+    (budget / samples.max(1)).clamp(1, 64)
+}
 
 // Preserve tap order and edge weights while exposing the common channel counts to LLVM.
 fn horizontal_fixed<const N: usize>(row: &[f32], out: &mut [f32], taps: &[Taps], x_lo: i32, def: &[f32]) {
@@ -211,8 +230,8 @@ fn resize_with_budget(s: &Surface, sx: f64, sy: f64, filter: Resample, edge: Opt
     let mut def = s.default_pixel();
     premultiply(&mut def, n, alpha);
     let dw = dst.width() as usize;
-    const BAND: usize = 64;
-    let bands: Vec<(usize, usize)> = (0..vy.len()).step_by(BAND).map(|b| (b, (b + BAND).min(vy.len()))).collect();
+    let rows = rows_per_band(dw * n, budget);
+    let bands: Vec<(usize, usize)> = (0..vy.len()).step_by(rows).map(|b| (b, (b + rows).min(vy.len()))).collect();
     // Horizontal pass of one source row (`row` spans `x_lo..x_hi`) into `dw` samples.
     let horizontal = |row: &[f32], out: &mut [f32]| match n {
         1 => horizontal_fixed::<1>(row, out, &hx, x_lo, &def),
@@ -377,6 +396,25 @@ mod tests {
         check::<3>();
         check::<4>();
         check::<5>();
+    }
+
+    /// A row of nine million pixels, 64 rows at once, was one block of 2.3 GB.
+    #[test]
+    fn a_band_of_wide_rows_has_fewer_of_them() {
+        for samples in [1, 1_000, 40_000, 9_000_000, 100_000_000] {
+            let rows = rows_per_band(samples, READ_BUDGET);
+            assert!((1..=64).contains(&rows) && (rows == 1 || rows * samples <= READ_BUDGET), "{samples} samples: {rows} rows");
+        }
+        assert_eq!((rows_per_band(40_000, READ_BUDGET), rows_per_band(9_000_000, READ_BUDGET)), (64, 1));
+    }
+
+    #[test]
+    fn what_a_scaled_surface_takes_is_known_before() {
+        let mut mask = Surface::new(PixelFormat::new(ColorMode::Grayscale, SampleType::U8, false));
+        mask.write_region(Rect::new(0, 0, 9_000, 64), &vec![1.0; 9_000 * 64]);
+        assert_eq!(resized_bytes(&mask, 1.0, 1.0), 36 * 256 * 256);
+        assert_eq!(resized_bytes(&mask, 1_000.0, 1.0), 35_157 * 256 * 256, "nine million pixels wide");
+        assert_eq!(resized_bytes(&Surface::new(PixelFormat::RGBA8), 1_000.0, 1_000.0), 0);
     }
 
     #[test]
