@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-object-source-gone
+feature: photo.file.place
+intent: >-
+  An object layer whose source file is gone keeps its picture: a .kphoto, which could not keep it,
+  is refused naming the layer, and the PSD saved from its stored state has it still.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/linked_objects.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: linked_objects }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

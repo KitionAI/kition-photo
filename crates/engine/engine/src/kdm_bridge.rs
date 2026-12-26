@@ -16,7 +16,7 @@
 use std::sync::Arc;
 
 use kdm_model::PhotoSession;
-use kition_photo_doc::{Document, LayerId};
+use kition_photo_doc::{Document, LayerContent, LayerId};
 
 use kition_photo_ops::SNAPSHOT_STEP;
 
@@ -293,6 +293,36 @@ impl DocState {
         crate::mask_view_cmds::fix(self);
         self.revision += 1;
         self.last_damage = None;
+    }
+}
+
+impl DocState {
+    /// Takes the pictures of the object layers this document could not draw from `from`, the same
+    /// image as its file holds it: a PSD keeps the picture of an object whose source is not here,
+    /// a KDM state does not, and the next save would write the layer empty.
+    pub fn keep_rendered(&mut self, from: &Document) {
+        let mut doc = (*self.doc).clone();
+        let mut kept = false;
+        let ids: Vec<LayerId> = doc.walk().into_iter().map(|(_, _, layer)| layer.id).collect();
+        for id in ids {
+            let Some(LayerContent::Smart(drawn)) = from.layer(id).map(|layer| &layer.content) else { continue };
+            if let Some(LayerContent::Smart(object)) = doc.layer_mut(id).map(|layer| &mut layer.content)
+                && object.cache.is_none()
+                && object.source == drawn.source
+                && object.transform == drawn.transform
+            {
+                object.cache.clone_from(&drawn.cache);
+                kept |= object.cache.is_some();
+            }
+        }
+        if !kept {
+            return;
+        }
+        if let Some(kdm) = &mut self.kdm {
+            kdm.set_view(doc.clone());
+        }
+        self.doc = Arc::new(doc);
+        self.synced = self.doc.clone();
     }
 }
 
@@ -713,13 +743,25 @@ impl Session {
         self.active()?.doc_id()
     }
 
-    /// Opens the KDM state a host stored for a `.kphoto` (`stored`, its history) with the file's
-    /// content snapshot (`file`) taken into it (`kdm_model::PhotoSession::open_stored_with_file`),
-    /// as a new document made active. `keep_comments`: the stored KDM state's comments stay (the
-    /// file is unchanged since it was stored).
-    pub fn open_stored_with_file(&mut self, stored: &[u8], file: &[u8], blobs: MemoryBlobs, name: &str, keep_comments: bool) -> Result<usize> {
-        let kdm = PhotoSession::open_stored_with_file(stored, file, blobs, keep_comments).map_err(kdm_error)?;
-        Ok(self.open_session(kdm, name))
+    /// Opens the KDM state a host stored for a `.kphoto` (`stored`, its history) with what the file
+    /// holds taken into it (`kdm_model::PhotoSession::open_stored_with_file`), as a new document
+    /// made active; it saves as the file it is, a package again and with the entries this build does
+    /// not know. `keep_comments`: the stored KDM state's comments stay (the file is unchanged since it
+    /// was stored).
+    pub fn open_stored_with_file(
+        &mut self,
+        stored: &[u8],
+        file: crate::kition_photo_bridge::Embedded,
+        name: &str,
+        keep_comments: bool,
+    ) -> Result<usize> {
+        let kdm = PhotoSession::open_stored_with_file(stored, &file.content, file.blobs, keep_comments).map_err(kdm_error)?;
+        let index = self.open_session(kdm, name);
+        if let Some(state) = self.docs.get_mut(index) {
+            state.file_extra = file.extra;
+            state.file_package = file.package;
+        }
+        Ok(index)
     }
 
     /// Opens another KDM state's snapshot as a new document (a new KDM state of the same KDM

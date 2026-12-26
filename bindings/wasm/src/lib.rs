@@ -152,6 +152,9 @@ impl PhotoDocument {
         let state = self.state()?;
         let native = kition_photo_engine::kition_photo_bridge::is_kition_photo_name;
         if native(target) {
+            if !native(&self.name) {
+                state.draws_its_objects().map_err(|error| error.to_string())?;
+            }
             return state.save_kphoto().map_err(|error| error.to_string());
         }
         state.has_all_pixels().map_err(|error| error.to_string())?;
@@ -843,6 +846,7 @@ impl KitDocument for PhotoDocument {
         };
         if let Some(opened) = fork.session.active_mut() {
             opened.unread.clone_from(&state.unread);
+            opened.keep_rendered(&state.doc);
         }
         fork.carry_kdm_state_objects(self)?;
         fork.restore_editor_state(&self.editor_state())?;

@@ -234,3 +234,32 @@ fn a_file_with_n_distinct_tiles_holds_n_pixel_entries_that_the_manifest_and_the_
     doc.execute("layer.duplicate", json!({})).unwrap();
     assert_eq!(tile_assets(&doc.save_package().unwrap()), tiles, "a duplicated layer shares its tiles");
 }
+
+/// A packaged `.kphoto` stays one when it opens on top of its stored KDM state, as when it opens
+/// plainly: the next save carries every asset it names and the entries this build does not know, so
+/// the file opens whole where no store has them.
+#[test]
+fn a_package_opened_with_its_stored_history_saves_as_a_package() {
+    const NOTE: &str = "extensions/other.json";
+    let mut made = PhotoDocument::create(FILE, 300, 280).unwrap();
+    made.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
+    made.execute("paint.stroke", json!({"points": [[10, 10], [290, 270]], "size": 12, "color": {"rgb": "#cc2200"}})).unwrap();
+    let mut parts = kition_photo_format::read(&made.save_package().unwrap()).unwrap();
+    parts.extra.push((NOTE.to_owned(), b"{}".to_vec()));
+    parts.extra.sort();
+    let file = kition_photo_format::write(&parts).unwrap();
+
+    let snapshot = PhotoDocument::open(FILE, &file).unwrap().snapshot().unwrap();
+    let mut doc = PhotoDocument::open_with_kdm_state(FILE, &file, &snapshot, &[]).unwrap();
+    assert!(doc.has_kdm_state());
+    let id = doc.inspect().unwrap()["layers"][0]["id"].as_u64().unwrap();
+    doc.execute("layer.renameLayer", json!({"layer": id, "name": "Line"})).unwrap();
+    let saved = host_save(&doc);
+    let after = kition_photo_format::read(&saved).unwrap();
+    assert!(kition_photo_format::is_package(&after.extra), "the saved file carries its assets");
+    assert!(after.extra.iter().any(|(name, bytes)| name == NOTE && bytes == b"{}"), "and the entry it does not know");
+    let assets = |extra: &[(String, Vec<u8>)]| kition_photo_format::packed_assets(extra).into_iter().map(|(hash, _)| hash).collect::<Vec<_>>();
+    assert_eq!(assets(&after.extra), assets(&parts.extra));
+    let alone = PhotoDocument::open(FILE, &saved).unwrap();
+    assert!(alone.wanted_assets().is_empty(), "nothing is left for a store to bring");
+}

@@ -22,6 +22,7 @@ use kition_kit::kdm::tool_ids::ToolIds;
 use kition_kit::session::KitModel;
 use kition_kit::session::model::{Exchange, KdmStatePort};
 use kition_kit::{KitCommand, KitDocument};
+use kition_photo_engine::doc::Document;
 use kition_photo_engine::kdm_model::PhotoModel;
 use kition_photo_engine::{Damage, MemoryBlobs, Origin, UndoScope, Version};
 use serde_json::{Value, json};
@@ -60,9 +61,9 @@ impl PhotoDocument {
             let file = kition_photo_engine::kition_photo_bridge::embedded_bundle(bytes).ok().flatten();
             let carried = file.is_some();
             match file {
-                Some((content, mut file_blobs)) => {
-                    file_blobs.0.extend(handed.0);
-                    session.open_stored_with_file(snapshot, &content, file_blobs, name, file_unchanged).map_err(|error| error.to_string())?;
+                Some(mut file) => {
+                    file.blobs.0.extend(handed.0);
+                    session.open_stored_with_file(snapshot, file, name, file_unchanged).map_err(|error| error.to_string())?;
                 }
                 None => {
                     // A PSD brings its own pixels: the bytes of the tiles it decodes to, so the
@@ -75,6 +76,9 @@ impl PhotoDocument {
             }
             if let Some(state) = session.active_mut() {
                 state.path = Some(name.to_owned());
+                if let Some(doc) = &read.doc {
+                    state.keep_rendered(doc);
+                }
             }
             Ok((session, carried))
         });
@@ -522,12 +526,15 @@ struct FileRead {
     assets: MemoryBlobs,
     /// What of it the image lacks.
     unread: Vec<kition_photo_io::Loss>,
+    /// The image it holds, with the pictures of its object layers.
+    doc: Option<Arc<Document>>,
 }
 
 /// Reads a file for [`FileRead`]; empty when it does not open.
 fn file_read(name: &str, bytes: &[u8]) -> FileRead {
     let Ok(mut file) = PhotoDocument::open(name, bytes) else { return FileRead::default() };
-    let mut read = file.state().map(|state| FileRead { unread: state.unread.clone(), ..Default::default() }).unwrap_or_default();
+    let mut read =
+        file.state().map(|state| FileRead { unread: state.unread.clone(), doc: Some(state.doc.clone()), ..Default::default() }).unwrap_or_default();
     if file.version().is_ok() {
         read.assets = file.session.blobs().cloned().unwrap_or_default();
     }

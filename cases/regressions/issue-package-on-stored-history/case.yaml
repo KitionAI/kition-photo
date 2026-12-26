@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-package-on-stored-history
+feature: photo.file.content-only
+intent: >-
+  A .kphoto package opened with the history its host stored is saved as a package again, with the
+  entries this build does not know.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/content_file.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: content_file, filter: a_package_opened_with_its_stored_history_saves_as_a_package }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

@@ -9,6 +9,8 @@
 
 use std::sync::Arc;
 
+use kition_photo_doc::LayerContent;
+
 use crate::kdm_bridge::kdm_error;
 use crate::{DocState, EngineError, MemoryBlobs, Result, Session};
 
@@ -92,10 +94,22 @@ pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     Ok(Some(file.content))
 }
 
-/// A `.kphoto`'s KDM state (its content) and the assets a package carries, with those a session of
-/// this process still holds ([`kdm_model::kphoto::recall`]); `None` for any other bytes, or a
-/// `.kphoto` whose content is not a KDM state this build reads.
-pub fn embedded_bundle(bytes: &[u8]) -> Result<Option<(Vec<u8>, MemoryBlobs)>> {
+/// What a `.kphoto` brings to the KDM state a host stored for it ([`embedded_bundle`]).
+pub struct Embedded {
+    /// The file's KDM state, as its content (`content.json`).
+    pub content: Vec<u8>,
+    /// The assets a package carries, with those a session of this process still holds
+    /// ([`kdm_model::kphoto::recall`]).
+    pub blobs: MemoryBlobs,
+    /// The entries this build does not know, written back by a save.
+    pub extra: Vec<(String, Vec<u8>)>,
+    /// The file is a package: it saves as one again.
+    pub package: bool,
+}
+
+/// What a `.kphoto` holds; `None` for any other bytes, or a `.kphoto` whose content is not a KDM
+/// state this build reads.
+pub fn embedded_bundle(bytes: &[u8]) -> Result<Option<Embedded>> {
     if !kition_photo_format::is_kphoto(bytes) {
         return Ok(None);
     }
@@ -116,7 +130,8 @@ pub fn embedded_bundle(bytes: &[u8]) -> Result<Option<(Vec<u8>, MemoryBlobs)>> {
             }
         }
     }
-    Ok(Some((file.content, blobs)))
+    let package = kition_photo_format::is_package(&file.extra);
+    Ok(Some(Embedded { content: file.content, blobs, extra: kition_photo_format::unpacked(&file.extra), package }))
 }
 
 /// `bytes` (a `.kphoto`) holding the document `snapshot` instead of its own (`file.fork`,
@@ -231,6 +246,32 @@ impl DocState {
         Err(EngineError::Other(format!(
             "{name} is not saved over, because the open image does not hold all that is in the file: {}. Save it as a Kition Image (.kphoto), or as a PSD under another name.",
             kition_photo_io::list_losses(&self.unread)
+        )))
+    }
+
+    /// Refuses a `.kphoto` of an image from another file while an object layer shows a picture that
+    /// cannot be drawn again: a `.kphoto` keeps an object's source and draws it on opening, so with
+    /// the source not here (a linked file on another computer) the layer would open empty.
+    pub fn draws_its_objects(&self) -> Result<()> {
+        let undrawn: Vec<String> = self
+            .doc
+            .walk()
+            .into_iter()
+            .filter(|(_, _, layer)| match &layer.content {
+                LayerContent::Smart(object) => {
+                    object.cache.as_ref().is_some_and(|picture| !picture.content_bounds().is_empty())
+                        && !matches!(crate::object_layer_cmds::render(&self.doc, object), Ok(Some(_)))
+                }
+                _ => false,
+            })
+            .map(|(_, _, layer)| format!("\"{}\"", layer.name))
+            .collect();
+        if undrawn.is_empty() {
+            return Ok(());
+        }
+        Err(EngineError::Other(format!(
+            "a Kition Image cannot keep the picture of {}: its source file is not here or cannot be read, and the layer would open empty. Put the file back, or rasterize the layer, then save again.",
+            undrawn.join(", ")
         )))
     }
 
