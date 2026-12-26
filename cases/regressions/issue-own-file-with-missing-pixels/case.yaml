@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-own-file-with-missing-pixels
+feature: photo.file.content-only
+intent: >-
+  A PSD or a packaged .kphoto carries its own pixels: its save waits for those on their way, 20 s
+  at most and once, and is then written without them, so what nobody has any more never keeps the
+  person's work from being saved; the image goes on asking for them, and a copy is refused until
+  they are here.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/not_kept.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: the_documents_own_file_is_saved_while_some_of_its_pixels_are_missing }
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: a_package_that_lacks_pixels_is_saved_and_not_copied }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "a file that carries its pixels waits for those on their way", src/assets.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "a tile the engine does not have either", src/assets.test.mjs] }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -229,6 +229,12 @@ impl DocState {
         self.save_kphoto_as(true)
     }
 
+    /// Whether the document's `.kphoto` carries its own pixels, needing no host to keep them: one
+    /// opened from a package, and one that has made no KDM state yet ([`DocState::save_kphoto`]).
+    pub fn saves_a_package(&self) -> bool {
+        self.file_package || self.kdm().is_none()
+    }
+
     fn save_kphoto_as(&self, package: bool) -> Result<Vec<u8>> {
         match self.kdm() {
             Some(kdm) => kdm_model::kphoto::write(kdm, &self.file_extra, package),

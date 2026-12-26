@@ -726,7 +726,7 @@ const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['notKept.channels', 'It has no room for all of the channels.', '它无法容纳全部通道。'],
   ['notKept.paths', 'It has no room for all of the saved paths.', '它无法容纳全部已存储路径。'],
   ['assets.missingTitle', 'Some of the picture is missing', '图像有部分缺失'],
-  ['assets.missing', 'Some of this image\'s pixels are not in this workspace, so they show empty. Open it in the workspace it was made in, or copy it together with that workspace. Until then it cannot be exported or saved in another format.', '此工作区中缺少该图像的部分像素，因此显示为空。请在制作它的工作区中打开，或连同该工作区一起复制。在此之前无法导出或存为其他格式。'],
+  ['assets.missing', 'Parts of this image that are not in this workspace, or have not come yet: {count}. They show empty. Your work is still saved, and each save looks for them again. Open the image in the workspace it was made in, or copy it together with that workspace. Until they are here it cannot be exported or saved in another format.', '此工作区中缺少或尚未收到该图像的 {count} 个部分，它们显示为空。您的修改仍会保存，每次保存时都会再次查找它们。请在制作该图像的工作区中打开它，或连同该工作区一起复制。在它们到达之前，无法导出或存为其他格式。'],
   ['clipboard.pastedImage', 'Pasted Image', '粘贴的图像'],
   ['clipboard.copyLocal', 'Copied inside Kition Photo only: the browser did not let the editor use the system clipboard.', '仅在 Kition Photo 内复制：浏览器不允许编辑器使用系统剪贴板。'],
   ['clipboard.readLocal', 'The browser did not let the editor read the system clipboard, so this pastes what Kition Photo copied last.', '浏览器不允许编辑器读取系统剪贴板，因此粘贴的是 Kition Photo 最近复制的内容。'],

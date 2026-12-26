@@ -263,3 +263,29 @@ fn a_package_opened_with_its_stored_history_saves_as_a_package() {
     let alone = PhotoDocument::open(FILE, &saved).unwrap();
     assert!(alone.wanted_assets().is_empty(), "nothing is left for a store to bring");
 }
+
+/// What a written `.kphoto` needs of a host is read from the file: an edit made since names other
+/// pixels, and the file still needs its own. A package needs none.
+#[test]
+fn a_written_file_names_the_assets_a_host_must_keep_for_it() {
+    use std::collections::BTreeSet;
+    let refs =
+        |listed: &Value| -> BTreeSet<String> { listed.as_array().unwrap().iter().map(|asset| asset["asset"].as_str().unwrap().to_owned()).collect() };
+    let mut doc = PhotoDocument::create(FILE, 300, 280).unwrap();
+    doc.execute("edit.fill", json!({"color": {"rgb": "#cc2200"}})).unwrap();
+    let file = host_save(&doc);
+    let red = refs(&doc.assets_named(&file).unwrap());
+    let state = KdmState::load(kition_photo_engine::kdm_model::PhotoModel::schema(), &content(&file), ActorId::random()).unwrap();
+    let named: BTreeSet<String> = kition_photo_engine::kdm_model::state_blobs(&state).iter().map(|hash| format!("kition-asset:{hash}")).collect();
+    assert_eq!(red, named, "what its content names");
+    doc.execute("edit.fill", json!({"color": {"rgb": "#0044cc"}})).unwrap();
+    let blue = refs(&doc.assets_named(&host_save(&doc)).unwrap());
+    let listed = doc.assets_named(&file).unwrap();
+    assert_eq!(refs(&listed), red, "the first file needs the first pixels");
+    assert!(red != blue && !red.is_subset(&blue), "which the image no longer names: {red:?} {blue:?}");
+    assert!(
+        listed.as_array().unwrap().iter().all(|asset| asset["size"].as_u64().is_some_and(|size| size > 0)),
+        "undo keeps them: they can still be put"
+    );
+    assert_eq!(doc.assets_named(&doc.save_package().unwrap()).unwrap(), json!([]), "a package carries its own");
+}

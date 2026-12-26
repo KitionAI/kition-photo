@@ -3,11 +3,14 @@
 // the host's store yet asked for again a moment later.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CONCURRENCY, GIVE_BATCH, NOT_KEPT, PhotoAssets, RETRIES, assetBundle, pool } from './assets.ts'
+import { CONCURRENCY, GIVE_BATCH, NOT_KEPT, PhotoAssets, RETRIES, WAIT_MS, assetBundle, pool } from './assets.ts'
 
 const ref = (n) => 'kition-asset:' + String(n).padStart(64, '0')
+/** A `.kphoto` of these tests: the references it names. */
+const file = (...names) => new TextEncoder().encode(JSON.stringify(names))
+const later = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function fakes({ fresh = [], wanted = [], store = new Map(), failPut = new Set() } = {}) {
+function fakes({ fresh = [], wanted = [], store = new Map(), failPut = new Set(), lost = new Set() } = {}) {
   const calls = { put: [], get: [], give: [], unkept: [], inFlight: 0, most: 0 }
   const host = {
     keeps: () => true,
@@ -31,6 +34,7 @@ function fakes({ fresh = [], wanted = [], store = new Map(), failPut = new Set()
   const shown = new Set()
   const engine = {
     fresh: async () => { const out = listed.map((r) => ({ asset: r, mime: 'application/x-kition-photo-tile+zstd' })); listed = []; return out },
+    named: async (bytes) => JSON.parse(new TextDecoder().decode(bytes)).map((r) => ({ asset: r, mime: 'application/x-kition-photo-tile+zstd', ...(lost.has(r) ? {} : { size: 64 }) })),
     unkept: async (refs) => { calls.unkept.push(...refs); listed.push(...refs) },
     bytes: async (r) => new TextEncoder().encode(r.slice('kition-asset:'.length)),
     wanted: async () => wanted.filter((r) => !shown.has(r)),
@@ -83,12 +87,89 @@ test('a file that names the tiles waits until the host has them all, and is not 
   const failPut = new Set([ref(2)])
   const f = fakes({ fresh: [ref(1), ref(2)], failPut })
   const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
-  // The sync of the last change is still on its way when the save asks.
+  const poster = file(ref(1), ref(2))
+  // The sync of the last change is still on its way when the save asks: each tile is put once.
   void assets.sync()
-  await assert.rejects(assets.keep(), { message: NOT_KEPT })
+  await assert.rejects(assets.keep(poster), { message: NOT_KEPT })
+  assert.equal(f.calls.put.length, 2)
   failPut.clear()
-  await assets.keep()
+  await assets.keep(poster)
   assert.deepEqual([...f.store.keys()].sort(), [ref(1), ref(2)], 'both are there before the file')
+  await assets.keep(poster)
+  assert.equal(f.calls.put.length, 3, 'and none is put again for the next file')
+})
+
+test('a file waits for the tiles it names itself, not for those the image shows since', async () => {
+  // The file names tile 1, which the host does not take; an edit has put tile 2 in its place.
+  const failPut = new Set([ref(1)])
+  const f = fakes({ fresh: [ref(2)], failPut })
+  const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
+  await assets.sync()
+  await assert.rejects(assets.keep(file(ref(1))), { message: NOT_KEPT })
+  failPut.clear()
+  await assets.keep(file(ref(1)))
+  assert.ok(f.store.has(ref(1)))
+})
+
+test('edits that go on do not hold a file that is being written', async () => {
+  const f = fakes()
+  const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
+  let edits = 0
+  f.engine.fresh = async () => {
+    await later(0)
+    edits += 1
+    if (edits < 60) void assets.sync()
+    return [{ asset: ref(100 + edits), mime: 'x' }]
+  }
+  const editing = assets.sync()
+  await assets.keep(file(ref(1)))
+  assert.ok(f.store.has(ref(1)) && edits < 60, `written while edits go on (${edits})`)
+  await editing
+})
+
+test('a tile the engine does not have either does not keep the file from being written', async () => {
+  const f = fakes({ lost: new Set([ref(3)]) })
+  const assets = new PhotoAssets(f.host, f.engine, undefined, timers())
+  await assets.keep(file(ref(1), ref(3)))
+  assert.deepEqual(f.calls.put.map(([name]) => name), [ref(1)])
+})
+
+test('a file that carries its pixels waits for those on their way, and no longer than a while', async () => {
+  const store = new Map()
+  const wait = (assets) => { const seen = { done: false }; void assets.arrived().then(() => (seen.done = true)); return seen }
+  const f = fakes({ wanted: [ref(8)], store })
+  const clock = timers()
+  const told = []
+  const assets = new PhotoAssets(f.host, f.engine, undefined, clock, (pixels, lacking) => told.push([pixels, lacking]))
+  const before = wait(assets)
+  await later()
+  assert.ok(before.done, 'nothing is on its way')
+  await assets.sync()
+  const arriving = wait(assets)
+  await later()
+  assert.ok(!arriving.done, 'one is')
+  store.set(ref(8), new TextEncoder().encode('8'))
+  await assets.sync()
+  await later()
+  assert.ok(arriving.done, 'it came')
+
+  // Nobody has it any more: the wait ends, once, and the person is told how many are missing.
+  const g = fakes({ wanted: [ref(8), ref(9)], store: new Map([[ref(9), new TextEncoder().encode('9')]]) })
+  const lost = new PhotoAssets(g.host, g.engine, undefined, clock, (pixels, lacking) => told.push([pixels, lacking]))
+  told.length = clock.queued.length = 0
+  await lost.sync()
+  const waiting = wait(lost)
+  await later()
+  assert.ok(!waiting.done)
+  const limit = clock.queued.find(({ ms }) => ms === WAIT_MS)
+  limit.run()
+  await later()
+  assert.ok(waiting.done)
+  await lost.sync()
+  assert.deepEqual(told, [['loading', 2], ['missing', 1]])
+  const next = wait(lost)
+  await later()
+  assert.ok(next.done, 'the next save does not wait again')
 })
 
 test('when the tries end with tiles still missing the editor is told, and told again when they come', async () => {

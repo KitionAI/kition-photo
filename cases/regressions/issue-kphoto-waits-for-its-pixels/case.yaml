@@ -2,9 +2,9 @@ format: 1
 id: regressions/issue-kphoto-waits-for-its-pixels
 feature: photo.file.content-only
 intent: >-
-  A .kphoto names its pixels and holds none: it is written only once the host keeps them all, and
-  one the host did not take is tried again without another change. Pixels the host never had are
-  told until they come.
+  A .kphoto names its pixels and holds none: it is written only once the host keeps all that very
+  file names, whatever is edited meanwhile, and one the host did not take is tried again without
+  another change. Pixels the host never had are told until they come.
 layer: gate
 dimension: data-safety
 source:
@@ -14,6 +14,9 @@ source:
 input: []
 steps:
   - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "a file that names the tiles waits", src/assets.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "not for those the image shows since", src/assets.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "edits that go on do not hold a file", src/assets.test.mjs] }
+  - cargo-test: { package: kition-photo-kit, test: content_file, filter: a_written_file_names_the_assets_a_host_must_keep_for_it }
   - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "tried again a moment later", src/assets.test.mjs] }
   - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "when the tries end", src/assets.test.mjs] }
 expected:

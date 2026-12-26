@@ -148,6 +148,8 @@ const PATH_EDIT_TOOLS: ReadonlySet<string> = new Set(['Pen', 'PathSelection', 'D
 /** The menu rows View answers itself, with their keys (Cmd+R Rulers, Cmd+; Guides, Cmd+' Grid…). */
 /** Edit › Transform's rows the editor answers with Free Transform's box in that mode (Warp: with its grid). */
 const TRANSFORM_MODE_ROWS: Readonly<Record<string, TransformMode | 'warp'>> = { 'edit.transform.scale': 'scale', 'edit.transform.rotate': 'rotate', 'edit.transform.skew': 'skew', 'edit.transform.distort': 'distort', 'edit.transform.perspective': 'perspective', 'edit.transform.warp': 'warp' }
+/** No pixels of the image are missing (`assets.ts`). */
+const ALL_HERE: { pixels: Pixels; lacking: number } = { pixels: 'here', lacking: 0 }
 /** The tools whose press selects, by itself or with the selection there. */
 const SELECTION_TOOLS: ReadonlySet<PhotoToolId> = new Set<PhotoToolId>(['RectMarquee', 'EllipseMarquee', 'SingleRowMarquee', 'SingleColumnMarquee', 'Lasso', 'PolygonLasso', 'MagneticLasso', 'MagicWand', 'QuickSelection', 'ObjectSelection'])
 /** The modes that move corners or points alone, which type and shapes take only rasterized (the engine's rule). */
@@ -159,16 +161,23 @@ const VIEW_KEY_ROWS = PHOTO_MENUS.filter((row) => row.shortcut && VIEW_SETTING_R
 const FIND_LAYERS_KEY = PHOTO_MENUS.find((row) => row.command === 'select.findLayers')?.shortcut ?? 'Cmd+Alt+Shift+F'
 
 export function App({ host: given, phrase }: { host: HostConnection; phrase: Phrases }) {
-  // A `.kphoto` only names the image's pixels: the host's store has them all before the file is written.
+  // A `.kphoto` that only names its pixels is written once the host's store has them; a file that
+  // carries them and was written while some were missing is written again when they come.
   const assets = useRef<PhotoAssets | null>(null)
+  const lacksPixels = useRef(false)
+  const writtenLacking = useRef(false)
   const host = useMemo<HostConnection>(
     () => ({
       ...given,
       files: {
         ...given.files,
         write: async (path, bytes, expected) => {
-          if (/\.kphoto$/i.test(path)) await assets.current?.keep()
-          return given.files.write(path, bytes, expected)
+          const lacks = lacksPixels.current
+          if (/\.kphoto$/i.test(path)) await assets.current?.keep(new Uint8Array(bytes))
+          writtenLacking.current = lacks
+          const written = await given.files.write(path, bytes, expected)
+          if (lacks) assets.current?.look()
+          return written
         },
       },
     }),
@@ -843,7 +852,7 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
   // after every change, and the engine handed the bytes of those it shows and lacks (a
   // collaborator's new tiles, an image opened from its content); the canvas redraws when they come.
   const [tileArrivals, setTileArrivals] = useState(0)
-  const [pixels, setPixels] = useState<Pixels>('here')
+  const [{ pixels, lacking }, setPixels] = useState<{ pixels: Pixels; lacking: number }>(ALL_HERE)
   const assetStore = useMemo<AssetStore>(() => ({ keeps: () => hostKeepsAssets(host), put: (bytes, mime) => putAsset(host, bytes, mime), get: (ref) => getAsset(host, ref) }), [host])
   const photoAssets = useMemo(() => {
     const open = kitSession.doc
@@ -854,20 +863,55 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
     }
     return new PhotoAssets(assetStore, {
       fresh: async () => JSON.parse(await open.invoke<string>('newAssets')) as AssetRef[],
+      named: async (file) => JSON.parse(await open.invoke<string>('assetsNamed', file)) as AssetRef[],
       unkept: (refs) => open.invoke<void>('assetsNotKept', JSON.stringify(refs)),
       bytes: (ref) => open.invoke<Uint8Array>('assetBytes', ref),
       wanted: async () => JSON.parse(await open.invoke<string>('wantedAssets')) as string[],
       give: async (assets) => JSON.parse(await open.invoke<string>('addAssets', assetBundle(assets))) != null,
-    }, redraw, undefined, setPixels)
+    }, redraw, undefined, (now, lacks) => setPixels({ pixels: now, lacking: lacks }))
   }, [assetStore, kitSession.doc])
   assets.current = photoAssets
-  useEffect(() => () => { photoAssets?.close(); setPixels('here') }, [photoAssets])
-  // Pixels that did not come: said until they do, since the image shows without them.
+  useEffect(() => () => { photoAssets?.close(); setPixels(ALL_HERE); writtenLacking.current = false }, [photoAssets])
+  // Pixels that did not come: said once, until they do, since the image shows without them.
   useEffect(() => {
     if (pixels !== 'missing') return
-    const notice = tellNotice(t('assets.missingTitle'), t('assets.missing'))
+    const notice = tellNotice(t('assets.missingTitle'), t('assets.missing', { count: lacking }))
     return () => dismissNotice(notice)
-  }, [pixels, t])
+  }, [pixels, lacking, t])
+  // Whether the document's file carries its own pixels: a PSD, or a `.kphoto` that is a package.
+  const [carries, setCarries] = useState(true)
+  useEffect(() => {
+    const open = kitSession.doc
+    if (!open) return
+    let current = true
+    void open.invoke<boolean>('carriesPixels').then((answer) => { if (current) setCarries(answer === true) }, () => undefined)
+    return () => { current = false }
+  }, [kitSession.doc])
+  lacksPixels.current = carries && pixels !== 'here'
+  // Such a file waits for the pixels on their way, a while at most (`PhotoAssets.arrived`), and is
+  // then written without them: a save the person or the host asks for as well as an autosave.
+  const awaitsPixels = carries && pixels === 'loading'
+  const edited = kitSession.doc?.info.dirty ?? false
+  const saveOwn = useRef(() => undefined as void)
+  saveOwn.current = () => { if (!kitSession.saving) void kitSession.save({ auto: true }).catch(() => undefined) }
+  const { hold, saving } = kitSession
+  useEffect(() => {
+    if (!awaitsPixels || !edited || readOnly || !photoAssets) return
+    void photoAssets.arrived()
+    const release = hold(() => photoAssets.arrived())
+    // The page goes away: what is there is saved, as far as there is time.
+    const leave = () => saveOwn.current()
+    window.addEventListener('pagehide', leave)
+    return () => {
+      release()
+      window.removeEventListener('pagehide', leave)
+    }
+  }, [awaitsPixels, edited, readOnly, photoAssets, hold])
+  useEffect(() => {
+    if (pixels !== 'here' || saving || !writtenLacking.current) return
+    writtenLacking.current = false
+    saveOwn.current()
+  }, [pixels, saving])
   useEffect(() => {
     if (photoAssets) void photoAssets.sync().then((took) => {
       if (!took) return
@@ -1592,9 +1636,9 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
     if (!told.unread && tell(unreadNotice(t, state.unread))) told.unread = true
     tell(told.notKept.next(t, state.notKept))
   }, [kitSession.doc, state, dialogShown, readOnly, otherFormat, t])
-  // An autosave the engine is known to refuse is not tried: over a file that was not read whole, and
-  // over a PSD, which carries its own pixels, while some of the image's have not come.
-  const holdsSave = (state?.unread.length ?? 0) > 0 || (pixels !== 'here' && !/\.kphoto$/i.test(host.init.document.path || host.init.document.name))
+  // An autosave the engine is known to refuse is not tried (over a file that was not read whole), and
+  // one of a file that carries its own pixels waits for those on their way.
+  const holdsSave = (state?.unread.length ?? 0) > 0 || awaitsPixels
   /** Writes the image in `extension`'s format beside it, through the host, and says where. */
   const writeCopyNow = useRef(async (_extension: 'kphoto' | 'psd') => undefined as void)
   writeCopyNow.current = async (extension) => {
@@ -1604,13 +1648,15 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
       if (!(await settleNow.current())) return
       const { path, name } = host.init.document
       const target = copyPath(path || name, extension)
+      const at = open.info.revision
       const bytes = await open.invoke<Uint8Array>('bytesAs', target.slice(target.lastIndexOf('/') + 1))
-      if (extension === 'kphoto') await assets.current?.keep()
+      if (extension === 'kphoto') await assets.current?.keep(bytes)
       const written = await host.exportFile(target, bytes)
       toast('success', t('file.copyWritten', { name: written.slice(written.lastIndexOf('/') + 1) }))
       // Saved as Kition's own format: the person goes on in the new file, in this tab (the host
-      // replaces the tab only for a file this frame just wrote; the PSD stays as last saved).
-      if (extension === 'kphoto') void host.peer.request('host/open', { link: { path: `/${written}` }, placement: 'tab' }).catch(() => undefined)
+      // replaces the tab only for a file this frame just wrote; the PSD stays as last saved),
+      // unless the image has changed since: the new file does not hold that.
+      if (extension === 'kphoto' && docNow.current === open && open.info.revision === at) void host.peer.request('host/open', { link: { path: `/${written}` }, placement: 'tab' }).catch(() => undefined)
     } catch (error) {
       reportError(t, t('file.copyFailed'), error)
     }

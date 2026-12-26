@@ -20,7 +20,7 @@
 //! basis through the history's blob reads. A tile's type is the tile codec ([`TILE_MIME`]).
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use kition_kit::kdm::KdmError;
@@ -42,6 +42,22 @@ pub fn collect(value: &Value, out: &mut Vec<String>) {
             map.values().for_each(|item| collect(item, out));
         }
         Value::Array(items) => items.iter().for_each(|item| collect(item, out)),
+        _ => {}
+    }
+}
+
+/// Every asset `value` names, its type by its hash, at any depth.
+pub(crate) fn collect_types(value: &Value, out: &mut BTreeMap<String, String>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(hash) = map.get("asset").and_then(Value::as_str).and_then(asset_hash_of) {
+                let mime = map.get("mime").and_then(Value::as_str).unwrap_or("application/octet-stream");
+                out.insert(hash.to_owned(), mime.to_owned());
+                return;
+            }
+            map.values().for_each(|item| collect_types(item, out));
+        }
+        Value::Array(items) => items.iter().for_each(|item| collect_types(item, out)),
         _ => {}
     }
 }

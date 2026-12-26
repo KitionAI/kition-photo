@@ -18,7 +18,7 @@
 //! - [`NATIVE`] is the reader and writer `kition-photo-io` takes for a `.kphoto` (an import, an
 //!   export, a nested `.kphoto` in a PSD's object layer).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -175,6 +175,21 @@ fn reserve_ids(document: &Document) {
 /// The document a `.kphoto` holds ([`open`]).
 pub fn open_document(bytes: &[u8]) -> Result<Document> {
     Ok(open(bytes)?.session.document().clone())
+}
+
+/// The assets `bytes` (a `.kphoto`) names and does not carry, each one's type by its hash: what a
+/// store must hold for this file to open whole, whatever its image has become since it was written.
+pub fn named_assets(bytes: &[u8]) -> Result<BTreeMap<String, String>> {
+    let file = kition_photo_format::read(bytes).map_err(file_error)?;
+    let content: serde_json::Value = serde_json::from_slice(&file.content).map_err(|error| KitError::new(format!("damaged: {error}")))?;
+    let mut named = BTreeMap::new();
+    crate::asset::collect_types(&content, &mut named);
+    for (name, _) in &file.extra {
+        if let Some(hash) = name.strip_prefix(kition_photo_format::PACKED) {
+            named.remove(hash);
+        }
+    }
+    Ok(named)
 }
 
 /// `bytes` (a `.kphoto`) holding `kdm_state`'s content instead of its own (`file.fork`): `meta.json`

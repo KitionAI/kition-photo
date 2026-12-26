@@ -144,26 +144,43 @@ impl PhotoDocument {
         }
     }
 
-    /// The image as the bytes of a file named `target`, in that name's format; the document and its
-    /// name are unchanged. [`KitDocument::save`] writes a file through it, and what makes a file of
-    /// another name (Save As, Save as Kition Image, Export as PSD) asks it. A file that carries its
-    /// own pixels is refused while some have not arrived ([`kition_photo_engine::loading`]).
+    /// The image as the bytes of another file, named `target`, in that name's format (Save As, Save
+    /// as Kition Image, Export as PSD); the document and its name are unchanged. A file that
+    /// carries its own pixels is refused while some have not arrived
+    /// ([`kition_photo_engine::loading`]): a copy that lacks them would never get them.
     pub fn bytes_as(&self, target: &str) -> Result<Vec<u8>, String> {
         let state = self.state()?;
         let native = kition_photo_engine::kition_photo_bridge::is_kition_photo_name;
-        if native(target) {
-            if !native(&self.name) {
-                state.draws_its_objects().map_err(|error| error.to_string())?;
-            }
+        if native(target) && !native(&self.name) {
+            state.draws_its_objects().map_err(|error| error.to_string())?;
+        }
+        if !native(target) || state.saves_a_package() {
+            state.has_all_pixels().map_err(|error| error.to_string())?;
+        }
+        self.written_as(target)
+    }
+
+    /// The image as it is now as the bytes of a file named `target`: pixels that have not arrived
+    /// are not in it. The document's own file is written so ([`KitDocument::save`]): what is
+    /// missing never keeps the rest of the person's work from being saved, and the KDM state goes
+    /// on naming it, so the save after it arrives has it.
+    pub(crate) fn written_as(&self, target: &str) -> Result<Vec<u8>, String> {
+        let state = self.state()?;
+        if kition_photo_engine::kition_photo_bridge::is_kition_photo_name(target) {
             return state.save_kphoto().map_err(|error| error.to_string());
         }
-        state.has_all_pixels().map_err(|error| error.to_string())?;
         let lower = target.to_ascii_lowercase();
         if lower.ends_with(".psd") || lower.ends_with(".psb") {
             return state.psd_bytes(target).map_err(|error| error.to_string());
         }
         let exported = kition_photo_io::export(&state.doc, target, &kition_photo_io::ExportOptions::default()).map_err(|error| error.to_string())?;
         Ok(exported.bytes)
+    }
+
+    /// Whether the document's file carries its own pixels: a `.psd`, or a `.kphoto` that is a
+    /// package. Any other `.kphoto` names them, and the host keeps them.
+    pub fn carries_pixels(&self) -> bool {
+        !kition_photo_engine::kition_photo_bridge::is_kition_photo_name(&self.name) || self.state().is_ok_and(|state| state.saves_a_package())
     }
 
     /// Notes what of its file the image lacks ([`kition_photo_engine::DocState::unread`]).
@@ -959,11 +976,13 @@ impl KitDocument for PhotoDocument {
     /// bytes. It holds no asset bytes (the host keeps them) unless the document was opened from a
     /// package or has made no KDM state yet ([`PhotoDocument::save_package`]). Under its own name it
     /// is refused while the image lacks some of what the file holds
-    /// ([`kition_photo_engine::DocState::keeps_file`]).
+    /// ([`kition_photo_engine::DocState::keeps_file`]). Pixels that have not arrived do not keep it
+    /// from being written; a file of another name is refused then ([`PhotoDocument::bytes_as`]).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let target = name.unwrap_or(&self.name);
         if target == self.name {
             self.state()?.keeps_file(target).map_err(|error| error.to_string())?;
+            return self.written_as(target);
         }
         self.bytes_as(target)
     }
@@ -1463,6 +1482,19 @@ pub mod web {
         #[wasm_bindgen(js_name = newAssets)]
         pub fn new_assets(&self) -> String {
             self.0.new_assets().to_string()
+        }
+
+        /// The assets the bytes of a `.kphoto` name without carrying them, as `newAssets` lists
+        /// them, with the `size` of those the engine has.
+        #[wasm_bindgen(js_name = assetsNamed)]
+        pub fn assets_named(&self, file: &[u8]) -> Result<String, JsError> {
+            self.0.assets_named(file).map(|named| named.to_string()).map_err(error)
+        }
+
+        /// Whether the document's file carries its own pixels (a PSD, a packaged `.kphoto`).
+        #[wasm_bindgen(js_name = carriesPixels)]
+        pub fn carries_pixels(&self) -> bool {
+            self.0.carries_pixels()
         }
 
         /// Puts assets the editor could not keep (JSON list of references) back on `newAssets`.

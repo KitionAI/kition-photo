@@ -90,7 +90,7 @@ impl PhotoDocument {
         // same bytes, and changes nothing; any other is taken in as one `import` change (reading
         // a PSD back is not exact for every layer, so its content is compared as the saved bytes).
         // A file unchanged since the KDM state was stored is the KDM state's, whose comments stay.
-        if !carried && !file_unchanged && opened.bytes_as(name).ok().as_deref() != Some(bytes) {
+        if !carried && !file_unchanged && opened.written_as(name).ok().as_deref() != Some(bytes) {
             let file = Self::open(name, bytes)?;
             // The comment threads the file still holds as the stored KDM state has them keep what
             // their notes cannot hold (their layers, area, quote, label and replies).
@@ -318,6 +318,19 @@ impl PhotoDocument {
             }
         }
         Value::Array(out)
+    }
+
+    /// The assets `file`, the bytes of a `.kphoto`, names without carrying them, as
+    /// [`PhotoDocument::new_assets`] lists them; `size` only of those the engine has. Read from the
+    /// file itself: the editor keeps these in the host's store before it writes the file, and an
+    /// edit made meanwhile names others.
+    pub fn assets_named(&self, file: &[u8]) -> Result<Value, String> {
+        let named = kition_photo_engine::kdm_model::kphoto::named_assets(file).map_err(|error| error.to_string())?;
+        let listed = named.into_iter().map(|(hash, mime)| {
+            let size = self.session.asset_bytes(&hash).map(|bytes| bytes.len() as u64);
+            serde_json::to_value(AssetRef { size, ..AssetRef::new(&hash, &mime) }).unwrap_or(Value::Null)
+        });
+        Ok(Value::Array(listed.collect()))
     }
 
     /// Puts assets the editor could not keep back on [`PhotoDocument::new_assets`]' list.

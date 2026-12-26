@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-export-of-missing-pixels
 feature: photo.file.export
 intent: >-
-  A PSD, an export or a package of an image whose pixels have not all arrived is refused, for the
+  A copy, an export or a package of an image whose pixels have not all arrived is refused, for the
   editor and an agent alike.
 layer: gate
 dimension: data-safety

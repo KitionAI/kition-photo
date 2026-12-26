@@ -92,7 +92,7 @@ fn the_sample_image_is_read_whole_and_kept_whole() {
     doc.save(Some("Sample.kphoto")).unwrap();
 }
 
-/// The image is here, its pixels are not (a host that has not brought them yet): no file that
+/// The image is here, its pixels are not (a host that has not brought them yet): no copy that
 /// carries its own pixels is made of the blanks, for the editor and an agent alike.
 #[test]
 fn an_image_whose_pixels_have_not_arrived_is_not_exported() {
@@ -107,7 +107,6 @@ fn an_image_whose_pixels_have_not_arrived_is_not_exported() {
         let error = answer.expect_err(what);
         assert!(error.contains("have not loaded yet"), "{what}: {error}");
     };
-    waits(doc.save(None).map(drop), "save");
     waits(doc.save(Some("copy.psb")).map(drop), "save as PSB");
     waits(doc.bytes_as("copy.png").map(drop), "save as PNG");
     waits(doc.export("png", &json!({})).map(drop), "the host's export");
@@ -119,4 +118,59 @@ fn an_image_whose_pixels_have_not_arrived_is_not_exported() {
     }
     doc.save(None).unwrap();
     assert!(!doc.export("png", &json!({})).unwrap().is_empty());
+}
+
+/// Pixels nobody may have any more never keep the person's own file from being saved: it holds the
+/// rest of the work, its stored state goes on naming them, and the save after they come has them.
+#[test]
+fn the_documents_own_file_is_saved_while_some_of_its_pixels_are_missing() {
+    let mut whole = PhotoDocument::create("poster.psd", 64, 40).unwrap();
+    whole.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
+    let background = whole.new_assets();
+    whole.execute("edit.fill", json!({"color": {"rgb": "#cc2200"}})).unwrap();
+    let mut doc = PhotoDocument::open_with_kdm_state_keeping("poster.psd", &[], &whole.snapshot().unwrap(), &[], true).unwrap();
+    for asset in background.as_array().unwrap() {
+        let reference = asset["asset"].as_str().unwrap();
+        doc.add_asset(reference, &whole.asset_bytes(reference)).unwrap();
+    }
+    let wanted = doc.wanted_assets();
+    assert!(!wanted.is_empty(), "the control: the ink is missing");
+    doc.execute("layer.new.layer", json!({"name": "Later work"})).unwrap();
+    let lacking = doc.save(None).unwrap();
+    let layers = |doc: &PhotoDocument| doc.inspect().unwrap()["layers"].as_array().unwrap().len();
+    assert_eq!(layers(&PhotoDocument::open("poster.psd", &lacking).unwrap()), 3, "the work since is in the file");
+    assert_eq!(doc.wanted_assets(), wanted, "and the image still asks for what is missing");
+    // On its stored state the file as it was written is the document's own: no blank is taken in.
+    let reopened = PhotoDocument::open_with_kdm_state("poster.psd", &lacking, &doc.snapshot().unwrap(), &[]).unwrap();
+    assert_eq!((reopened.wanted_assets(), layers(&reopened)), (wanted.clone(), 3));
+    for reference in wanted {
+        doc.add_asset(&reference, &whole.asset_bytes(&reference)).unwrap();
+    }
+    assert_ne!(doc.save(None).unwrap(), lacking, "the save after they came has them");
+}
+
+/// A packaged Kition Image carries its pixels: its own file is saved whatever is missing; a copy of
+/// it, which nothing would complete, is not made.
+#[test]
+fn a_package_that_lacks_pixels_is_saved_and_not_copied() {
+    const FILE: &str = "poster.kphoto";
+    let mut made = PhotoDocument::create(FILE, 64, 40).unwrap();
+    made.execute("layer.new.layer", json!({"name": "Ink"})).unwrap();
+    let (package, stored) = (made.save_package().unwrap(), made.snapshot().unwrap());
+    let mut doc = PhotoDocument::open_with_kdm_state(FILE, &package, &stored, &[]).unwrap();
+    let mut colleague = PhotoDocument::open_with_kdm_state(FILE, &package, &stored, &[]).unwrap();
+    colleague.execute("edit.fill", json!({"color": {"rgb": "#cc2200"}})).unwrap();
+    let version = doc.version().unwrap();
+    doc.import_changes(&colleague.export_changes(&version).unwrap()).unwrap();
+    let wanted = doc.wanted_assets();
+    assert!(doc.carries_pixels() && !wanted.is_empty(), "the control: a package that lacks tiles");
+    let saved = doc.save(None).unwrap();
+    assert!(kition_photo_format::is_package(&kition_photo_format::read(&saved).unwrap().extra));
+    let refused = doc.save(Some("copy.kphoto")).unwrap_err();
+    assert!(refused.contains("have not loaded yet"), "{refused}");
+    for reference in wanted {
+        doc.add_asset(&reference, &colleague.asset_bytes(&reference)).unwrap();
+    }
+    let whole = PhotoDocument::open("copy.kphoto", &doc.save(Some("copy.kphoto")).unwrap()).unwrap();
+    assert!(whole.wanted_assets().is_empty(), "with them here the copy carries them");
 }
