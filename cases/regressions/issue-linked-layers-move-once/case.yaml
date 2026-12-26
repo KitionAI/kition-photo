@@ -3,7 +3,8 @@ id: regressions/issue-linked-layers-move-once
 feature: photo.agent.act
 intent: >-
   An agent's transform of several layers moves each once, when they are linked to each other or
-  one is in a group of the call.
+  one is in a group of the call; none moves when one of them is hidden or locked, and what the
+  person is on (the active layer, a mask shown, the selection) stays.
 layer: gate
 dimension: ai
 source:

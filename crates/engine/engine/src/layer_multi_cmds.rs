@@ -218,6 +218,14 @@ pub(crate) fn with_links(doc: &Document, ids: &[LayerId]) -> Vec<LayerId> {
     out
 }
 
+/// Refuses a layer that stays where it is: its position is locked, by its own locks or by those of
+/// a group around it.
+pub(crate) fn movable(doc: &Document, id: LayerId) -> Result<()> {
+    let layer = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
+    let locks = doc.effective_locks(id);
+    if locks.position || locks.all { Err(EngineError::Other(format!("layer \"{}\" is position-locked", layer.name))) } else { Ok(()) }
+}
+
 /// Move layers by whole pixels the way the Move tool does: pixels, linked masks, type and
 /// vector content (shapes, linked vector masks) all move together.
 pub(crate) fn move_layers(doc: &mut Document, moves: &[(LayerId, i32, i32)]) -> Result<()> {
@@ -226,11 +234,8 @@ pub(crate) fn move_layers(doc: &mut Document, moves: &[(LayerId, i32, i32)]) -> 
         if dx == 0 && dy == 0 {
             continue;
         }
-        let locks = doc.effective_locks(id);
+        movable(doc, id)?;
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        if locks.position || locks.all {
-            return Err(EngineError::Other(format!("layer \"{}\" is position-locked", l.name)));
-        }
         crate::commands::translate_layer(&snapshot, l, dx, dy);
         crate::vector_cmds::translate_vectors(&snapshot, l, dx as f64, dy as f64);
     }
@@ -251,11 +256,19 @@ pub fn translate(s: &mut Session, p: &Value) -> Result<Value> {
     if roots.is_empty() {
         return Err(EngineError::Other("no active layer".into()));
     }
+    translate_layers(s, &roots, dx, dy)?;
+    Ok(Value::Null)
+}
+
+/// Moves `roots`, with what moves along ([`move_targets`]), by whole pixels, as one edit. It takes
+/// the layers it is given: the active layer, the selection and a mask that is shown play no part in
+/// it and stay as they are.
+pub(crate) fn translate_layers(s: &mut Session, roots: &[LayerId], dx: i32, dy: i32) -> Result<()> {
     let before = s.active().ok_or(EngineError::NoDocument)?.doc.clone();
     let ids = s.edit("Move", |doc, _| {
-        let ids = move_targets(doc, &roots);
+        let ids = move_targets(doc, roots);
         if ids.is_empty() {
-            return Err(EngineError::NoLayer(roots[0]));
+            return Err(roots.first().map_or(EngineError::NoDocument, |id| EngineError::NoLayer(*id)));
         }
         let moves: Vec<_> = ids.iter().map(|&id| (id, dx, dy)).collect();
         move_layers(doc, &moves)?;
@@ -266,11 +279,11 @@ pub fn translate(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(ids)
     })?;
     note_damage(s, &before, &ids);
-    Ok(Value::Null)
+    Ok(())
 }
 
-/// The layers a move of `roots` takes along: their linked layers, without layers whose group
-/// is also moving (the group carries them).
+/// The layers a move of `roots` moves: every one of them and all layers linked to one, then without
+/// those whose group is also moving (the group carries them).
 pub fn move_targets(doc: &Document, roots: &[LayerId]) -> Vec<LayerId> {
     top_level(doc, &with_links(doc, roots))
 }
@@ -282,11 +295,8 @@ pub fn move_targets(doc: &Document, roots: &[LayerId]) -> Vec<LayerId> {
 pub fn moved(doc: &Document, ids: &[LayerId], dx: i32, dy: i32) -> Result<Document> {
     let mut out = doc.clone();
     for &id in ids {
-        let locks = doc.effective_locks(id);
+        movable(doc, id)?;
         let l = out.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        if locks.position || locks.all {
-            return Err(EngineError::Other(format!("layer \"{}\" is position-locked", l.name)));
-        }
         shift_shown(doc, l, dx, dy);
     }
     Ok(out)

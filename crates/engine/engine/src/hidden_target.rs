@@ -6,7 +6,7 @@
 use kition_photo_doc::{Document, LayerId};
 use serde_json::Value;
 
-use crate::Session;
+use crate::{EngineError, Result, Session};
 
 /// The alert text.
 pub const HIDDEN: &str = "Could not complete your request because the target layer is hidden.";
@@ -38,6 +38,11 @@ const GATED: &[&str] = &[
 /// Is the layer shown: it and every group around it visible.
 fn shown(doc: &Document, id: LayerId) -> bool {
     doc.path_of(id).is_some_and(|path| (1..=path.len()).all(|n| path.get(..n).and_then(|p| doc.layer_at(p)).is_some_and(|l| l.visible)))
+}
+
+/// Refuses unless every one of `layers` is shown: a call that names several moves none otherwise.
+pub(crate) fn refuse_hidden(doc: &Document, layers: &[LayerId]) -> Result<()> {
+    if layers.iter().all(|id| shown(doc, *id)) { Ok(()) } else { Err(EngineError::Other(HIDDEN.into())) }
 }
 
 /// Why command `id` with `params` must not run: its target layer is hidden. `None` for other

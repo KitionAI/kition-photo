@@ -195,6 +195,7 @@ struct Held {
     active: Option<LayerId>,
     selected: Vec<LayerId>,
     anchor: Option<LayerId>,
+    mask_view: Option<crate::mask_view_cmds::LayerMaskView>,
     selection: Option<Surface>,
 }
 
@@ -206,7 +207,13 @@ fn set_selection(st: &mut DocState, selection: Option<Surface>) {
 
 fn hold(s: &Session) -> Result<Held> {
     let st = state(s)?;
-    Ok(Held { active: st.active_layer, selected: st.selected_layers.clone(), anchor: st.layer_anchor, selection: st.doc.selection.clone() })
+    Ok(Held {
+        active: st.active_layer,
+        selected: st.selected_layers.clone(),
+        anchor: st.layer_anchor,
+        mask_view: st.channel_view.layer_mask,
+        selection: st.doc.selection.clone(),
+    })
 }
 
 /// Makes `ids` the selected layers (the first active) and `selection` the pixel selection, for
@@ -226,6 +233,9 @@ fn put(s: &mut Session, held: Held) {
     st.active_layer = held.active.filter(has);
     st.selected_layers = held.selected.into_iter().filter(has).collect();
     st.layer_anchor = held.anchor.filter(has);
+    // A mask shown stays shown, so what the person paints next still goes to it.
+    st.channel_view.layer_mask = held.mask_view;
+    crate::mask_view_cmds::fix(st);
     set_selection(st, held.selection);
 }
 
@@ -1138,6 +1148,18 @@ pub fn frame_of(doc: &kition_photo_doc::Document, layer: &kition_photo_doc::Laye
     (!r.is_empty()).then(|| [f64::from(r.x0), f64::from(r.y0), f64::from(r.width()), f64::from(r.height())])
 }
 
+/// Whether `layer.transform` with `p` only moves its layers, by whole pixels: the Move tool's move,
+/// which takes linked layers along. The run asks it, and the binding for what the call rests on.
+pub fn only_moves(p: &Value) -> bool {
+    let number = |key: &str, none: f64| p.get(key).map_or(Some(none), Value::as_f64);
+    let whole = |key: &str| number(key, 0.0).is_some_and(|by| by.fract() == 0.0);
+    number("rotation", 0.0) == Some(0.0)
+        && number("scale", 1.0) == Some(1.0)
+        && whole("dx")
+        && whole("dy")
+        && ["flip", "frame", "quad"].iter().all(|key| p.get(*key).is_none())
+}
+
 fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "layer.transform";
     let o = p.as_object().ok_or_else(|| bad(CMD, "takes an object"))?;
@@ -1176,16 +1198,27 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
         }
         _ => None,
     };
-    let pure_move = target.is_none() && rotate == 0.0 && scale == 1.0 && flip.is_none() && dx.fract() == 0.0 && dy.fract() == 0.0;
-    // A layer inside a group of the call moves with the group.
-    let ids = crate::layer_multi_cmds::top_level(&state(s)?.doc, &ids);
-    step(s, CMD, |s, step| {
-        if pure_move {
-            // One move of them all: a layer linked to another of them moves once.
-            aim(s, &ids, None)?;
-            step.run(s, "layer.translate", json!({"dx": dx as i64, "dy": dy as i64}))?;
+    let doc = &state(s)?.doc;
+    if only_moves(p) {
+        // Every layer named is one to move, also one its group carries, before any of them moves.
+        crate::hidden_target::refuse_hidden(doc, &ids)?;
+        if dx == 0.0 && dy == 0.0 {
             return Ok(json!({}));
         }
+        ids.iter().try_for_each(|id| crate::layer_multi_cmds::movable(doc, *id))?;
+        // One move of them all: a layer linked to another of them moves once.
+        return step(s, CMD, |s, step| {
+            s.coalesce_request = Some(step.key.clone());
+            let moved = crate::layer_multi_cmds::translate_layers(s, &ids, dx as i32, dy as i32);
+            s.coalesce_request = None;
+            moved.map(|()| json!({}))
+        });
+    }
+    // A layer inside a group of the call moves with the group, unless it is locked where it is.
+    let carriers = crate::layer_multi_cmds::top_level(doc, &ids);
+    ids.iter().filter(|id| !carriers.contains(id)).try_for_each(|id| crate::layer_multi_cmds::movable(doc, *id))?;
+    let ids = carriers;
+    step(s, CMD, |s, step| {
         for id in &ids {
             aim(s, &[*id], None)?;
             if let Some(quad) = &target {

@@ -767,10 +767,9 @@ impl PhotoDocument {
                 }
             }
             "layer.transform" => {
-                let pure_move = ["rotation", "scale", "flip", "frame", "quad"].iter().all(|key| params.get(*key).is_none())
-                    && ["dx", "dy"].iter().all(|key| params.get(*key).and_then(Value::as_f64).is_none_or(|v| v.fract() == 0.0));
+                let only_moves = kition_photo_engine::agent_cmds::only_moves(params);
                 for id in &ids {
-                    if pure_move {
+                    if only_moves {
                         let (dx, dy) = (params.get("dx").cloned().unwrap_or(json!(0)), params.get("dy").cloned().unwrap_or(json!(0)));
                         self.editor_call(&mut under, "layer.translate", &json!({ "layer": id.0, "dx": dx, "dy": dy }))?;
                     } else {
