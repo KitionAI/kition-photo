@@ -4,27 +4,38 @@
 
 - A save leaves nothing out of your file without saying so. A PSD that could not be read whole (a
   damaged channel or mask), or whose colour mode is edited as another (Bitmap, Indexed Color,
-  Duotone), is not saved over: the editor says at the open what was not read, and your work saves as
-  a Kition Image or as another PSD. What a PSD has no place for (a movie, a timeline, data sets, some
-  editable filters) is told once, beside Save as Kition Image, and to an agent by `photo_check` as
-  `photo.not-kept`; the rest is saved.
-- While some of an image's pixels have not loaded, an edit over them, an export and a save as a PSD are
-  refused, and the editor says that they are missing. They were taken for empty pixels. A `.kphoto`,
-  which names its pixels and holds none, is written only once the host keeps them all.
+  Duotone), is not saved over, under no spelling of its name: the editor says at the open what was not
+  read, and your work saves as a Kition Image, or with Save As as a copy beside the file. What a PSD has
+  no place for (a movie, a timeline, data sets, some editable filters) is told once, beside Save as
+  Kition Image, and to an agent by `photo_check` as `photo.not-kept`; the rest is saved.
+- Save As, Export as PSD and Save as Kition Image tell what the format of that copy leaves out, before
+  the copy is written.
+- While some of an image's pixels have not loaded, an edit over them, an export and a copy that has to
+  hold them are refused, and the editor says that they are missing. They were taken for empty pixels.
+  Your own file is still saved: the save waits a moment for the pixels on their way, then says once how
+  many are missing. A `.kphoto`, which names its pixels and holds none, is written after the host keeps
+  every one the editor has.
 - A `.kphoto` that carries its own pixels still does after it is opened with its stored history and
   saved.
 - An object layer whose linked file is gone keeps its picture when the PSD is opened again and saved.
   Save as Kition Image, which cannot keep that picture, says so and names the layer.
 - In the browser, a canvas or an export too large to be written is refused before it is made. Canvas
-  Size, Image Size, New, Crop and artboards made it, and the save failed afterwards.
-- Save As writes the format its name says, a PSB as a PSB, with the text still being typed in it. File ›
-  Open… opens the file picked wherever the open image is.
+  Size, Image Size, New, Crop and artboards made it, and the save failed afterwards. Image Size counts
+  what a layer or a mask has off the canvas too, and an artboard the canvas has no room to grow to is
+  refused, not left where nothing shows it.
+- Save As writes the format its name says, a PSB as a PSB and a Kition Image as a Kition Image, with the
+  text still being typed in it. File › Open… opens the file picked wherever the open image is.
 - Cmd+V pastes the editor's own copy only when the clipboard still holds it. Another picture of the
   same size pasted that copy in its place.
-- Image Size scales the masks of editable filters with the image.
-- An agent's region without a pixel of the canvas is refused; it changed the whole layer. Linked
-  layers an agent moves in one call move once, and a call that fails partway leaves no change and
-  nothing to redo.
+- Image Size scales the masks of editable filters with the image, Canvas Size and Crop move them, and a
+  Crop that deletes the cropped pixels crops them.
+- An agent's region without a pixel of the canvas is refused; it changed the whole layer. Layers an
+  agent moves in one call move once each, linked ones and those of a group too, and a hidden or a locked
+  one among them stops the call before anything moves. The layer you are on and the mask you look at
+  stay as they are.
+- A call or a command of several steps that fails partway leaves no change, and your older steps to undo
+  and to redo stay. An agent's call over several layers of the image open in the editor is one step to
+  undo; it was one for each layer.
 
 ## 0.2.2026122601
 
