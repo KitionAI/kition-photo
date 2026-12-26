@@ -49,8 +49,10 @@
   commands that make a layer take its `name`.
 - In an image edited with others, a step of the program that hosts Photo runs in the form the kit's tools
   list. The leases dropped that form, and the step was refused or read as the editor's own.
-- A Crop or a Trim that deletes the cropped pixels crops layer masks and channels too. They kept what lay
-  past the new canvas, which a larger canvas showed again and Image Size could find no room for.
+- A Crop or a Trim that deletes the cropped pixels crops the masks of raster layers, and channels, too. They
+  kept what lay past the new canvas, which a larger canvas showed again and Image Size could find no room
+  for. Type, a shape, a fill, an adjustment or an object layer stays whole past the canvas, and so does its
+  mask: moved in later, it shows what it showed.
 - A Crop with a turned frame, and Image Rotation › Arbitrary, turn the masks that are not linked to their
   layer with the image. They stayed as they lay.
 - A stack mode (Layer › Object Layers) of many large photos no longer runs out of memory in the browser: the

@@ -193,7 +193,7 @@ fn room_for_all(doc: &mut Document, sx: f64, sy: f64, largest: u64) -> Result<()
     Err(bad(
         "image.imageSize",
         format!(
-            "a layer or a mask reaches past the canvas and would become {w} x {h} px, {} megapixels, more than there is room for here. Crop the image with its cropped pixels deleted, choose a smaller size, or turn Resample off to change only the resolution",
+            "a layer or a mask reaches past the canvas and would become {w} x {h} px, {} megapixels, more than there is room for here. Crop the image with its cropped pixels deleted (a type, shape, fill or object layer stays whole: rasterize it first), choose a smaller size, or turn Resample off to change only the resolution",
             u64::from(w) * u64::from(h) / 1_000_000
         ),
     ))
@@ -237,6 +237,40 @@ fn translate_doc(doc: &mut Document, cmd: &str, dx: i32, dy: i32) -> Result<()> 
     Ok(())
 }
 
+/// Deletes what `layers` hold as pixels past `keep`: a raster layer's own, with the mask over them, and
+/// the mask of an object's filters. Type, shapes, fills, object layers and adjustments are whole past
+/// the canvas after a crop too, so their masks and those of the groups they are in stay whole with
+/// them, and so does the picture of an object layer, which a move shifts and does not draw again: what
+/// is moved in later shows as it did. Answers whether one of `layers` is left whole.
+fn crop_layers(layers: &mut [Layer], keep: Rect) -> bool {
+    let cut = |surface: &mut Surface| *surface = crop_surface(surface, keep);
+    let mut any = false;
+    for l in layers {
+        if let Some(fc) = &mut l.fill_cache {
+            cut(&mut fc.surface);
+        }
+        let whole = match &mut l.content {
+            LayerContent::Raster(pixels) => {
+                cut(pixels);
+                false
+            }
+            LayerContent::Group(g) => crop_layers(&mut g.children, keep),
+            LayerContent::Smart(object) => {
+                if let Some(m) = &mut object.filter_mask {
+                    cut(&mut m.surface);
+                }
+                true
+            }
+            LayerContent::Text(_) | LayerContent::Shape(_) | LayerContent::Fill(_) | LayerContent::Adjustment(_) => true,
+        };
+        if !whole && let Some(m) = &mut l.mask {
+            cut(&mut m.surface);
+        }
+        any |= whole;
+    }
+    any
+}
+
 /// Crops the document to `r` (in current document coordinates).
 fn crop_doc(doc: &mut Document, cmd: &str, r: Rect, delete_pixels: bool) -> Result<()> {
     // The origin moves to (0, 0); `-i32::MIN` has no i32 value.
@@ -244,8 +278,7 @@ fn crop_doc(doc: &mut Document, cmd: &str, r: Rect, delete_pixels: bool) -> Resu
         return Err(bad(cmd, format!("the crop origin ({}, {}) can't be moved to (0, 0) within the 32-bit coordinate range", r.x0, r.y0)));
     };
     if delete_pixels {
-        // Masks, those of an object's filters too, and channels lie over the pixels and go with them.
-        for_each_surface(&mut doc.layers, true, &mut |surf, _| *surf = crop_surface(surf, r));
+        crop_layers(&mut doc.layers, r);
         for ch in doc.channels.iter_mut().chain(doc.quick_mask.as_mut()) {
             ch.surface = crop_surface(&ch.surface, r);
         }
@@ -917,6 +950,48 @@ mod tests {
         let mut kept = image();
         kept.execute("image.crop", json!({"x": 0, "y": 0, "width": 50, "height": 40, "deleteCroppedPixels": false})).unwrap();
         assert_eq!(at(&kept, 60), (1.0, 1.0), "kept with the pixels when they are kept");
+    }
+
+    /// A crop cut the mask of a layer that stays whole past the canvas, and moved in, the layer was hidden
+    /// where it had shown; an object layer's picture was cut with it.
+    #[test]
+    fn a_crop_leaves_the_masks_of_layers_it_leaves_whole() {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 100, "height": 40, "background": "white"})).unwrap();
+        for name in ["Pixels", "Logo"] {
+            s.execute("layer.new.layer", json!({"name": name})).unwrap();
+            s.execute("edit.fill", json!({"color": {"rgb": "#336699"}})).unwrap();
+        }
+        s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
+        s.edit("Masks", |doc, _| {
+            let shown = || {
+                let mut mask = kition_photo_doc::LayerMask::hide_all();
+                mask.surface.fill_rect(Rect::new(10, 0, 90, 40), &[1.0]);
+                Some(mask)
+            };
+            let (mut logo, mut pixels) = (doc.layers.remove(2), doc.layers.remove(1));
+            (logo.mask, pixels.mask) = (shown(), shown());
+            let mut folder = Layer::group("Folder", vec![logo]);
+            folder.mask = shown();
+            let mut flat = Layer::group("Flat", vec![pixels]);
+            flat.mask = shown();
+            flat.visible = false;
+            doc.layers.extend([flat, folder]);
+            Ok(())
+        })
+        .unwrap();
+        s.execute("image.crop", json!({"x": 0, "y": 0, "width": 50, "height": 40})).unwrap();
+        let mut past: Vec<(String, f32)> =
+            doc(&s).walk().into_iter().filter_map(|(_, _, l)| Some((l.name.clone(), l.mask.as_ref()?.value(60, 20)))).collect();
+        past.sort_by(|a, b| a.0.cmp(&b.0));
+        let past: Vec<(&str, f32)> = past.iter().map(|(name, value)| (name.as_str(), *value)).collect();
+        assert_eq!(past, [("Flat", 0.0), ("Folder", 1.0), ("Logo", 1.0), ("Pixels", 0.0)]);
+
+        let folder = doc(&s).layers.last().unwrap().id;
+        s.execute("layer.translate", json!({"layer": folder.0, "dx": -20})).unwrap();
+        // What was at 65, past the canvas, is at 45.
+        let shown = kition_photo_compose::flatten(doc(&s)).px[20 * 50 + 45];
+        assert!(shown.iter().zip([0.2, 0.4, 0.6, 1.0]).all(|(have, want)| (have - want).abs() < 0.01), "{shown:?}");
     }
 
     /// A turned crop turned the image and left the masks not linked to their layers as they lay, and then
