@@ -352,12 +352,7 @@ pub fn translate_surface(s: &Surface, dx: i32, dy: i32) -> Surface {
 
 /// Keeps only the pixels inside `keep` (others become the default pixel).
 pub fn crop_surface(s: &Surface, keep: Rect) -> Surface {
-    let mut out = Surface::with_default(s.format(), &s.default_pixel());
-    let r = s.content_bounds().intersect(&keep);
-    if !r.is_empty() {
-        out.write_interleaved(r, &s.to_interleaved(r));
-    }
-    out
+    s.cropped(keep)
 }
 
 #[cfg(test)]
@@ -582,6 +577,26 @@ mod tests {
         assert_eq!(t.pixel(15, 7), s.pixel(10, 10));
         let c = crop_surface(&s, Rect::new(0, 0, 10, 10));
         assert_eq!(c.content_bounds(), Rect::new(0, 0, 10, 10));
+    }
+
+    /// A mask with a few marks far apart is a few tiles. A crop copied the whole rectangle between them,
+    /// 2.5 GB for this one, and left every tile of it.
+    #[test]
+    fn a_crop_makes_no_tiles_between_what_is_there() {
+        let marks = |at: &[(i32, i32)], default: f32| {
+            let mut s = Surface::with_default(PixelFormat::GRAY8, &[default]);
+            at.iter().for_each(|(x, y)| s.fill_rect(Rect::new(*x, *y, x + 4, y + 4), &[0.5]));
+            s
+        };
+        for default in [0.0, 1.0] {
+            let s = marks(&[(10, 10), (1_000, 1_000), (49_990, 49_990), (49_990, 10)], default);
+            let c = crop_surface(&s, Rect::new(12, 0, 49_992, 49_980));
+            assert_eq!(c.tile_count(), 3, "the tile whose mark is cut away goes too");
+            assert_eq!(c.content_bounds(), Rect::new(12, 10, 49_992, 1_004));
+            assert_eq!([c.pixel(11, 10), c.pixel(12, 13), c.pixel(49_992, 10)], [[default], s.pixel(12, 13)[..].try_into().unwrap(), [default]]);
+            let inside = kition_photo_geom::TileCoord::containing(1_000, 1_000);
+            assert!(std::sync::Arc::ptr_eq(c.tile(inside).unwrap(), s.tile(inside).unwrap()), "a tile inside is shared");
+        }
     }
 
     /// Nearest neighbor reduction must sample single source pixels, never average.

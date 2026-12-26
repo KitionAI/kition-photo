@@ -4,7 +4,8 @@ feature: photo.image.size
 intent: >-
   A crop that deletes the cropped pixels deletes them of every layer mask and channel too, with the
   canvas looking as it did and one Undo bringing all of it back; a crop that keeps the pixels keeps
-  the masks'. A turned crop turns every mask once, one not linked to its layer too, before it cuts.
+  the masks'. A turned crop turns every mask once, one not linked to its layer too, before it cuts, and
+  the crop of a mask makes no tiles between its marks.
   Before, only the layers' pixels went.
 layer: gate
 dimension: function
@@ -13,5 +14,6 @@ input: []
 steps:
   - cargo-test: { package: kition-photo-engine, filter: a_crop_that_deletes_pixels_crops_masks_and_channels }
   - cargo-test: { package: kition-photo-engine, filter: a_turned_crop_turns_masks_that_are_not_linked }
+  - cargo-test: { package: kition-photo-algo, filter: a_crop_makes_no_tiles_between_what_is_there }
 expected: [{ actual: out:cargo-test, compare: exit, value: 0 }]
 since: "2026-12-26"

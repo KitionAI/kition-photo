@@ -554,6 +554,31 @@ impl Surface {
         out
     }
 
+    /// The surface with only the pixels inside `keep`: the others are the default one. Tiles that lie
+    /// inside are shared and none is made, so a few marks far apart cost no more than they did.
+    pub fn cropped(&self, keep: Rect) -> Surface {
+        let mut out = Surface { format: self.format, default_pixel: self.default_pixel.clone(), tiles: BTreeMap::new() };
+        let bpp = self.format.bytes_per_pixel();
+        for (c, t) in &self.tiles {
+            let whole = c.rect();
+            let part = whole.intersect(&keep);
+            if part == whole {
+                out.tiles.insert(*c, t.clone());
+            } else if !part.is_empty() {
+                let mut cut = Tile::filled(&self.format, &self.default_pixel);
+                let span = part.width() as usize * bpp;
+                for y in part.y0..part.y1 {
+                    let at = ((y - whole.y0) as usize * TILE_SIZE as usize + (part.x0 - whole.x0) as usize) * bpp;
+                    cut.data[at..at + span].copy_from_slice(&t.data[at..at + span]);
+                }
+                if cut.data.chunks_exact(bpp).any(|px| px != &*self.default_pixel) {
+                    out.tiles.insert(*c, Arc::new(cut));
+                }
+            }
+        }
+        out
+    }
+
     /// Convert to another pixel format (depth and/or model; colour models via [`convert_pixel`]).
     pub fn convert(&self, to: PixelFormat) -> Surface {
         let mut out = Surface::with_default(to, &convert_pixel(&self.format, &to, &self.default_pixel()));
