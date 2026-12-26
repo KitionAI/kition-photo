@@ -25,6 +25,11 @@ fn psd() -> Vec<u8> {
 
 /// The same PSD with the source in it.
 fn embedded() -> Vec<u8> {
+    kition_photo_io::export(&image(), FILE, &Default::default()).unwrap().bytes
+}
+
+/// The image of that PSD.
+fn image() -> Document {
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 96, "height": 64, "background": "white"})).unwrap();
     s.execute("layer.new.layer", json!({"name": "Logo"})).unwrap();
@@ -32,7 +37,7 @@ fn embedded() -> Vec<u8> {
     s.execute("edit.fill", json!({"color": {"rgb": "#cc0000"}})).unwrap();
     s.execute("edit.deselectAll", json!({})).unwrap();
     s.execute("layer.objectLayers.convertToObjectLayer", json!({})).unwrap();
-    kition_photo_io::export(&s.active().unwrap().doc, FILE, &Default::default()).unwrap().bytes
+    Document::clone(&s.active().unwrap().doc)
 }
 
 /// Whether the red square shows, in the bytes of a PSD or in `doc`.
@@ -116,16 +121,29 @@ fn an_image_of_many_layers_is_gone_over_once_for_its_pictures() {
 /// 12,000 px, and drawing that took a block of 2.3 GB, which stopped a browser's engine in the save.
 #[test]
 fn a_kition_image_is_saved_without_drawing_the_sources() {
-    let bytes = embedded();
+    // A source of this test alone: the count is the process's, and the conversion to an object layer
+    // counts its own source as drawn.
+    let mut mark = Session::new();
+    mark.execute("file.new", json!({"width": 37, "height": 23, "background": "white"})).unwrap();
+    let mark = kition_photo_io::export(&mark.active().unwrap().doc, "mark.png", &Default::default()).unwrap().bytes;
+    let mut file = image();
+    let logo = file.walk().into_iter().find(|(_, _, layer)| layer.name == "Logo").unwrap().2.id;
+    let LayerContent::Smart(object) = &mut file.layer_mut(logo).unwrap().content else { panic!("an object") };
+    object.source = SmartSource::Embedded { file_name: "mark.png".into(), bytes: mark.into() };
+    let bytes = kition_photo_io::export(&file, FILE, &Default::default()).unwrap().bytes;
+
     let file = kition_photo_io::import(FILE, &bytes).unwrap().document;
-    let (_, _, logo) = file.walk().into_iter().find(|(_, _, layer)| layer.name == "Logo").unwrap();
-    let LayerContent::Smart(object) = &logo.content else { panic!("an object: {}", logo.content.kind_name()) };
-    let (_, source) = object_layer_cmds::source_bytes(&file.metadata, &object.source).expect("the source is in the PSD");
+    let LayerContent::Smart(object) = &file.walk().into_iter().find(|(_, _, layer)| layer.name == "Logo").unwrap().2.content else {
+        panic!("an object")
+    };
+    let (name, source) = object_layer_cmds::source_bytes(&file.metadata, &object.source).expect("the source is in the PSD");
     let drawn = || object_layer_cmds::source_decode_count(&source, file.pixel_format());
     let doc = PhotoDocument::open(FILE, &bytes).unwrap();
     assert_eq!(drawn(), 0, "the control: the PSD's own picture shows");
     doc.bytes_as("poster.kphoto").unwrap();
-    assert_eq!(drawn(), 0);
+    assert_eq!(drawn(), 0, "the save looked for the source and drew nothing");
+    object_layer_cmds::source_image(&name, &source, file.pixel_format()).unwrap();
+    assert_eq!(drawn(), 1, "the control: one that is drawn is counted");
 }
 
 /// An embedded file of a kind nothing here reads is as good as gone: its layer would open empty too.
