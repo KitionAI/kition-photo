@@ -40,6 +40,30 @@ fn a_property_write_by_id_holds_the_fields_it_sets_and_no_position() {
     assert_eq!(premise.positions, Some(vec![]));
 }
 
+/// A region that holds no pixel of the image names no place to act in: the step and the question
+/// what it depends on are refused, not answered for the whole layer.
+#[test]
+fn a_region_outside_the_image_is_not_the_whole_layer() {
+    let (mut doc, _, a, _) = image();
+    let agent = kition_photo_engine::Origin::agent("agent:test");
+    let outside = json!({ "frame": { "x": 650, "y": 10, "width": 20, "height": 30 } });
+    let revision = doc.revision();
+    for (command, params) in [
+        ("layer.clear", json!({ "id": format!("layer:{a}"), "region": outside })),
+        ("filter.apply", json!({ "id": format!("layer:{a}"), "region": outside, "filter": { "kind": "invert" } })),
+        ("edit.fill", json!({ "id": format!("layer:{a}"), "region": outside, "fill": { "color": { "rgb": "#000000" } } })),
+        ("layer.setMask", json!({ "id": format!("layer:{a}"), "mask": { "region": outside } })),
+    ] {
+        if command != "layer.setMask" {
+            let refused = doc.under(command, &params).unwrap_err();
+            assert!(refused.contains("holds no pixel"), "{command}: {refused}");
+        }
+        let refused = doc.execute_as(command, params, &agent).unwrap_err();
+        assert!(refused.contains("holds no pixel"), "{command}: {refused}");
+        assert_eq!(doc.revision(), revision, "{command} changed nothing");
+    }
+}
+
 #[test]
 fn a_fill_in_a_region_holds_destination_content_and_effective_canvas_clipping() {
     let (doc, _, a, _) = image();

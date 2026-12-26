@@ -203,10 +203,7 @@ fn area(doc: &PhotoDocument, command: &str, params: &Value) -> Result<Option<Rec
         }
         return Ok(Some(selection.map_or(out, |sel| out.intersect(&sel))));
     }
-    // `"all"` resolves to a full-canvas mask, while absence of a selection means every pixel.
-    if params.get("region").is_some_and(|region| !region.is_null()) && selection.is_none() {
-        return Ok(Some(st.doc.bounds()));
-    }
+    // Absence of a selection means every pixel; a `region` that holds none is refused.
     Ok(selection)
 }
 

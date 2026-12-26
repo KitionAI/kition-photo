@@ -282,7 +282,8 @@ fn made(s: &Session, cmd: &str, before: &[LayerId]) -> Result<LayerId> {
 pub const REGION_FORMS: &str = "\"all\", {\"frame\": {x, y, width, height}}, {\"ellipse\": {x, y, width, height}}, {\"polygon\": [[x, y], …]} (3 points or more), {\"layer\": \"layer:<n>\"} (that layer's pixels, by their opacity), {\"subject\": {}} (the image's main subject), {\"sky\": {}} or {\"colorRange\": {\"color\": colour, \"fuzziness\": 0..200}}; an object form may add \"invert\": true for everything else";
 
 /// The pixel area `region` names, as a selection, computed with the editor's selection commands on
-/// a copy of the image (no edit of this one). `null` is no region.
+/// a copy of the image (no edit of this one). `null` is no region; one that holds no pixel of the
+/// image is refused, since without a selection the editor's commands take the whole layer.
 pub fn region(st: &DocState, value: &Value) -> std::result::Result<Option<Surface>, String> {
     if value.is_null() {
         return Ok(None);
@@ -360,7 +361,8 @@ pub fn region(st: &DocState, value: &Value) -> std::result::Result<Option<Surfac
     if invert {
         run(&mut scratch, "select.inverse", json!({}))?;
     }
-    Ok(scratch.active().and_then(|scratch| scratch.doc.selection.clone()))
+    let area = scratch.active().and_then(|scratch| scratch.doc.selection.clone()).filter(|area| !area.content_bounds().is_empty());
+    area.map(Some).ok_or_else(|| refuse(format!("it holds no pixel of the image, which is {} x {}", st.doc.size.width, st.doc.size.height)))
 }
 
 fn region_of(s: &Session, cmd: &str, p: &Value) -> Result<Option<Surface>> {
@@ -1102,7 +1104,7 @@ fn set_mask(s: &mut Session, p: &Value) -> Result<Value> {
     let surface = match m.get("region") {
         None | Some(Value::Null) => None,
         Some(Value::String(all)) if all == "all" => Some(LayerMask::reveal_all().surface),
-        Some(r) => Some(region(state(s)?, r).map_err(|e| bad(CMD, e))?.unwrap_or_else(|| LayerMask::hide_all().surface)),
+        Some(r) => region(state(s)?, r).map_err(|e| bad(CMD, e))?,
     };
     step(s, CMD, |s, step| {
         step.edit(s, "Layer Mask", |doc| {
@@ -1175,14 +1177,16 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
         _ => None,
     };
     let pure_move = target.is_none() && rotate == 0.0 && scale == 1.0 && flip.is_none() && dx.fract() == 0.0 && dy.fract() == 0.0;
+    // A layer inside a group of the call moves with the group.
+    let ids = crate::layer_multi_cmds::top_level(&state(s)?.doc, &ids);
     step(s, CMD, |s, step| {
+        if pure_move {
+            // One move of them all: a layer linked to another of them moves once.
+            aim(s, &ids, None)?;
+            step.run(s, "layer.translate", json!({"dx": dx as i64, "dy": dy as i64}))?;
+            return Ok(json!({}));
+        }
         for id in &ids {
-            if pure_move {
-                if dx != 0.0 || dy != 0.0 {
-                    step.run(s, "layer.translate", json!({"layer": id.0, "dx": dx as i64, "dy": dy as i64}))?;
-                }
-                continue;
-            }
             aim(s, &[*id], None)?;
             if let Some(quad) = &target {
                 step.run(s, "edit.transform", json!({"layer": id.0, "quad": quad}))?;
@@ -1700,6 +1704,38 @@ mod tests {
             .unwrap();
         assert!(s.execute("filter.apply", json!({"id": id, "filter": {"kind": "gaussianBlur", "radius": 2}})).is_ok());
         assert!(s.execute("filter.apply", json!({"id": id, "filter": {"kind": "nope"}})).is_err());
+    }
+
+    /// A region outside the image, or of a layer that draws nothing, is not "no region": every
+    /// command that takes one refuses it instead of changing the whole layer.
+    #[test]
+    fn a_region_without_a_pixel_of_the_image_is_refused() {
+        let mut s = session();
+        let px = s.execute("layer.add", json!({"kind": "raster"})).unwrap()["id"].as_str().unwrap().to_owned();
+        let empty = s.execute("layer.add", json!({"kind": "raster"})).unwrap()["id"].as_str().unwrap().to_owned();
+        s.execute("edit.fill", json!({"layer": parse(&json!(px)).unwrap().0, "contents": "black"})).unwrap();
+        let (width, height) = (s.active().unwrap().doc.size.width, s.active().unwrap().doc.size.height);
+        let outside = json!({"x": width + 20, "y": 0, "width": 10, "height": 10});
+        let before = s.active().unwrap().doc.clone();
+        for region in [
+            json!({"frame": outside}),
+            json!({"ellipse": outside}),
+            json!({"polygon": [[-30, -30], [-10, -30], [-10, -10]]}),
+            json!({"layer": empty}),
+            json!({"frame": {"x": 0, "y": 0, "width": width, "height": height}, "invert": true}),
+        ] {
+            for (command, params) in [
+                ("layer.clear", json!({"id": px, "region": region})),
+                ("filter.apply", json!({"id": px, "region": region, "filter": {"kind": "invert"}})),
+                ("filter.apply", json!({"id": px, "region": region, "filter": {"kind": "gaussianBlur", "radius": 2}})),
+                ("layer.setMask", json!({"id": px, "mask": {"region": region}})),
+            ] {
+                let error = s.execute(command, params).expect_err(&format!("{command} {region}")).to_string();
+                assert!(error.contains("region"), "{command} {region}: {error}");
+                assert!(Arc::ptr_eq(&s.active().unwrap().doc, &before), "{command} {region} changed the image");
+            }
+        }
+        s.execute("layer.clear", json!({"id": px, "region": {"frame": {"x": -5, "y": 0, "width": 10, "height": 10}}})).unwrap();
     }
 
     /// A filter's setting misspelt or in another form is refused by its path in the call, before

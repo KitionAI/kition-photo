@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-linked-layers-move-once
+feature: photo.agent.act
+intent: >-
+  An agent's transform of several layers moves each once, when they are linked to each other or
+  one is in a group of the call.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: crates/engine/engine/tests/linked_moves.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, test: linked_moves }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-region-outside-canvas
+feature: photo.agent.premises
+intent: >-
+  A region without a pixel of the canvas is refused: it is never read as no region, which would
+  change the whole layer.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: bindings/wasm/tests/places.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_region_without_a_pixel_of_the_image_is_refused }
+  - cargo-test: { package: kition-photo-kit, test: places, filter: a_region_outside_the_image_is_not_the_whole_layer }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

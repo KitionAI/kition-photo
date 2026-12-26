@@ -79,7 +79,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [photo.agent.act/badge-opacity]
+    cases: [photo.agent.act/badge-opacity, regressions/issue-linked-layers-move-once]
     since: "2026-11-17"
   - id: photo.agent.recover
     title: An agent fixes what the check reports
@@ -128,7 +128,7 @@ features:
     priority: P0
     status: has
     paths: [bindings/wasm/src/place.rs, bindings/wasm/src/rests.rs, bindings/wasm/src/names.rs, bindings/wasm/src/resource_rests.rs, bindings/wasm/src/content.rs, bindings/wasm/src/point.rs, bindings/wasm/src/agent.rs, bindings/wasm/tests/open_document_premises.rs]
-    cases: [photo.agent.premises/under, photo.agent.premises/outside, photo.agent.premises/rounds, photo.agent.premises/independent-reading, regressions/issue-index-in-layer-tree, regressions/issue-photo-guard-review, regressions/issue-resolver-declarations, regressions/issue-saved-receipts, regressions/issue-address-matrix, regressions/issue-engine-write-inputs, regressions/issue-derived-matrix, regressions/issue-late-writes, regressions/issue-resource-addresses, regressions/issue-derived-data-matrix, regressions/issue-tree-nested-id, regressions/issue-tree-nested-name, regressions/issue-tree-selected, regressions/issue-tree-group-id, regressions/issue-tree-group-name, regressions/issue-tree-selection-step, regressions/issue-slice-expectations, regressions/issue-outside-rereads, regressions/issue-hosted-smart-previews, regressions/issue-layering-wasm-kit, regressions/issue-raw-surface-masks, regressions/issue-open-document-premise-ids]
+    cases: [photo.agent.premises/under, photo.agent.premises/outside, photo.agent.premises/rounds, photo.agent.premises/independent-reading, regressions/issue-index-in-layer-tree, regressions/issue-photo-guard-review, regressions/issue-resolver-declarations, regressions/issue-saved-receipts, regressions/issue-address-matrix, regressions/issue-engine-write-inputs, regressions/issue-derived-matrix, regressions/issue-late-writes, regressions/issue-resource-addresses, regressions/issue-derived-data-matrix, regressions/issue-tree-nested-id, regressions/issue-tree-nested-name, regressions/issue-tree-selected, regressions/issue-tree-group-id, regressions/issue-tree-group-name, regressions/issue-tree-selection-step, regressions/issue-slice-expectations, regressions/issue-outside-rereads, regressions/issue-hosted-smart-previews, regressions/issue-layering-wasm-kit, regressions/issue-raw-surface-masks, regressions/issue-open-document-premise-ids, regressions/issue-region-outside-canvas]
     since: "2026-11-17"
   - id: photo.agent.saved
     title: "In memory = saved: what the kit holds after an agent's command is what its saved file opens as"
