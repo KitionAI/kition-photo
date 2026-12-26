@@ -99,6 +99,26 @@ fn a_hidden_or_locked_layer_of_the_call_stops_it_all() {
     }
 }
 
+/// A hidden layer is refused when it is the one to move. Carried by one that shows, it comes along:
+/// a link, like a group, keeps layers where they are to each other, and nothing on the image tells
+/// that one stayed behind.
+#[test]
+fn a_hidden_layer_comes_along_with_what_carries_it() {
+    let (mut s, ids) = image(&["A", "B", "C"]);
+    s.execute("layer.select", json!({"layer": ids[0].0})).unwrap();
+    s.execute("layer.select", json!({"layer": ids[1].0, "mode": "toggle"})).unwrap();
+    s.execute("layer.linkLayers", json!({})).unwrap();
+    s.execute("layer.select", json!({"layer": ids[2].0})).unwrap();
+    let group = LayerId(s.execute("layer.groupLayers", json!({})).unwrap()["layer"].as_u64().unwrap());
+    for hidden in [ids[1], ids[2]] {
+        s.execute("layer.setProps", json!({"layer": hidden.0, "hidden": true})).unwrap();
+    }
+    agent(&mut s, "layer.transform", json!({"ids": typed(&[ids[0], group]), "dx": 7})).unwrap();
+    s.execute("layer.translate", json!({"layer": ids[0].0, "dy": 5})).unwrap();
+    assert_eq!((bounds(&s, ids[0]), bounds(&s, ids[1])), (Rect::new(7, 15, 27, 35), Rect::new(47, 15, 67, 35)), "linked");
+    assert_eq!(bounds(&s, ids[2]), Rect::new(87, 10, 107, 30), "in a group");
+}
+
 /// What the person is on while an agent moves another layer stays: the active layer, the mask that
 /// is shown (so the next stroke still paints it) and the selection, after its Undo too.
 #[test]

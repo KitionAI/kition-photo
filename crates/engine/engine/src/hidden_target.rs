@@ -1,7 +1,8 @@
 //! Painting on or moving a hidden layer is refused: the painting and retouching
 //! tools, the Paint Bucket, the Gradient and the Move tool stop with "the target layer is hidden"
 //! instead of changing pixels nobody can see. A layer inside a hidden group is hidden too. An
-//! alpha channel or Quick Mask target has no layer, so it is never refused.
+//! alpha channel or Quick Mask target has no layer, so it is never refused. A hidden layer that a
+//! shown one carries, by a link or in its group, moves with it: it keeps its place to the others.
 
 use kition_photo_doc::{Document, LayerId};
 use serde_json::Value;
