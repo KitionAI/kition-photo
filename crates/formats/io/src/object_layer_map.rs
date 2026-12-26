@@ -703,25 +703,27 @@ pub fn stored_size(d: &Descriptor) -> Option<(f64, f64)> {
 // ---------- the filter mask (`FEid`) ----------
 
 /// The filter mask stored in an `FEid` item, in document coordinates and white beyond its bounds
-/// (`filterMaskExtendWithWhite`), as a grayscale mask of `sample` depth. `Ok(None)` when the
-/// item has no mask or it is all white (no mask); `Err` when it can't be decoded.
+/// (`filterMaskExtendWithWhite`), as a grayscale mask of `sample` depth, whichever the item keeps it
+/// in. `Ok(None)` when the item has no mask or it is all white (no mask); `Err` when it can't be decoded.
 pub fn mask_from_item(item: &FilterEffectsItem, sample: SampleType, stack: &FilterStack) -> Result<Option<LayerMask>, String> {
     if item.mask.is_none() {
         return Ok(None);
     }
     let (rect, plane) = item.decoded_mask().ok_or("the editable filter mask could not be decoded")?;
-    if item.depth != u32::from(crate::pixels::psd_depth(sample)) {
-        return Err(format!("the editable filter mask is {}-bit in a {:?} document", item.depth, sample));
-    }
+    let stored = [SampleType::U8, SampleType::U16, SampleType::F32].into_iter().find(|s| u32::from(crate::pixels::psd_depth(*s)) == item.depth);
+    let stored = stored.ok_or_else(|| format!("the editable filter mask is {}-bit", item.depth))?;
     let (w, h) = rect.size().map_err(|e| e.to_string())?;
-    let fmt = PixelFormat::new(ColorMode::Grayscale, sample, false);
+    let fmt = PixelFormat::new(ColorMode::Grayscale, stored, false);
     let mut surface = Surface::with_default(fmt, &[1.0]);
     let n = w.checked_mul(h).ok_or("the editable filter mask is too large")?;
-    let bytes = crate::pixels::interleave(&[Some(&plane)], &[crate::pixels::zero_sample(sample)], n, sample, &[false]);
+    let bytes = crate::pixels::interleave(&[Some(&plane)], &[crate::pixels::zero_sample(stored)], n, stored, &[false]);
     surface.write_interleaved(GeomRect::new(rect.left, rect.top, rect.right, rect.bottom), &bytes);
     surface.prune();
     if surface.content_bounds().is_empty() {
         return Ok(None);
+    }
+    if stored != sample {
+        surface = surface.convert(fmt.with_sample(sample));
     }
     Ok(Some(LayerMask { surface, enabled: stack.mask_enabled, linked: stack.mask_linked, density: 1.0, feather: 0.0 }))
 }
@@ -869,6 +871,25 @@ mod tests {
             let bytes = d.to_bytes();
             let back = filter_from_item(&Descriptor::from_bytes(&bytes).unwrap());
             assert_eq!(back, f, "{}", f.command);
+        }
+    }
+
+    /// A file may keep the mask of an object's filters in another depth than its image: it was taken for
+    /// a damaged one, and the filters lay over the whole object.
+    #[test]
+    fn a_filter_mask_of_another_depth_is_read() {
+        let depths = [SampleType::U8, SampleType::U16, SampleType::F32];
+        for (kept, image) in depths.into_iter().flat_map(|kept| depths.map(|image| (kept, image))) {
+            let area = GeomRect::new(3, 5, 40, 30);
+            let mut surface = Surface::with_default(PixelFormat::new(ColorMode::Grayscale, kept, false), &[1.0]);
+            surface.fill_rect(area, &[0.0]);
+            let mask = LayerMask { surface, enabled: true, linked: false, density: 1.0, feather: 0.0 };
+            let mut item = filter_mask_item("placed", Some(&mask), GeomRect::new(0, 0, 64, 64), kept);
+            let read = mask_from_item(&item, image, &FilterStack::default()).unwrap().unwrap().surface;
+            assert_eq!((read.format().sample, read.content_bounds()), (image, area), "{kept:?} in {image:?}");
+            assert_eq!([read.pixel(3, 5), read.pixel(2, 5)], [[0.0], [1.0]], "{kept:?} in {image:?}");
+            item.depth = 1;
+            assert!(mask_from_item(&item, image, &FilterStack::default()).is_err(), "no depth a mask has");
         }
     }
 

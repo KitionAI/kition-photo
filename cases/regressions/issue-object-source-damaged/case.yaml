@@ -4,7 +4,8 @@ feature: photo.file.place
 intent: >-
   An object layer whose source file has a good head and a damaged or missing rest is not saved as a
   .kphoto, which would open it empty or as half a picture: the save is refused naming the layer. The
-  source is read to its end for that, a cut PNG, JPEG, TIFF and PSD and a PSD with a damaged layer.
+  source is read to its end for that, a cut PNG, JPEG, TIFF and PSD and a PSD with a damaged layer. A
+  filter mask kept in another bit depth than its image is read and is no damage.
 layer: gate
 dimension: data-safety
 source:
@@ -15,6 +16,7 @@ input: []
 steps:
   - cargo-test: { package: kition-photo-kit, test: linked_objects }
   - cargo-test: { package: kition-photo-io, test: reads_whole }
+  - cargo-test: { package: kition-photo-io, filter: a_filter_mask_of_another_depth_is_read }
 expected:
   - actual: out:exit
     compare: exit

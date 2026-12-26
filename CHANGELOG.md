@@ -62,6 +62,8 @@
 - Save as Kition Image names an object layer whose source file is damaged or ends early, as it does one
   whose file is gone. A look at the first bytes took it for good, and the layer opened empty or as half a
   picture.
+- The mask of an object layer's filters is read when a PSD keeps it in another bit depth than the image. It
+  was taken for a damaged one, and the filters covered the whole layer.
 
 ## 0.2.2026122601
 
