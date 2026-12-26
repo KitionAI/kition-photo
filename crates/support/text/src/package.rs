@@ -277,9 +277,12 @@ pub fn want_for_styles<'a>(texts: impl IntoIterator<Item = &'a str>, styles: imp
     let styles: BTreeSet<(u16, bool)> = styles.into_iter().collect();
     let mut characters = BTreeSet::new();
     let mut needed = BTreeSet::new();
-    let mut named = Vec::new();
+    let (mut named, mut lent) = (Vec::new(), Vec::new());
     for text in texts {
-        if let Some(font) = FONTS.iter().find(|font| font.family.eq_ignore_ascii_case(text)) {
+        let faces = crate::lent::faces(text);
+        if !faces.is_empty() {
+            lent.extend(faces);
+        } else if let Some(font) = FONTS.iter().find(|font| font.family.eq_ignore_ascii_case(text)) {
             named.push(*font);
             needed.extend(styles.iter().filter_map(|(weight, italic)| to_come(text, *weight, *italic)));
         } else if let Some(at) = POSTSCRIPT.iter().position(|name| *name == text) {
@@ -288,7 +291,7 @@ pub fn want_for_styles<'a>(texts: impl IntoIterator<Item = &'a str>, styles: imp
             characters.extend(text.chars().filter(|c| !c.is_ascii()));
         }
     }
-    characters.retain(|c| !named.iter().any(|font| font.covers(*c)));
+    characters.retain(|c| !named.iter().any(|font| font.covers(*c)) && !lent.iter().any(|face| face.covers(*c)));
     if !characters.is_empty() {
         let mut text = crate::shared().lock().unwrap_or_else(PoisonError::into_inner);
         for (weight, italic) in styles {

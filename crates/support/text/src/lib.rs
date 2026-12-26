@@ -1,8 +1,9 @@
 //! Kition Photo's type engine.
 //!
 //! * [`fonts::FontDb`]: the face compiled in (Inter Regular; always available), the kit's other
-//!   fonts, files its host brings once type needs them ([`package`]), optional system fonts from a
-//!   directory scan (no fontconfig), user font data, TrueType collections, PostScript-name lookup.
+//!   fonts, files its host brings once type needs them ([`package`]), the installed ones the host
+//!   lends ([`lent`]), optional system fonts from a directory scan (no fontconfig), user font data,
+//!   TrueType collections, PostScript-name lookup.
 //! * [`layout`]: shaping and line layout with [parley] (HarfRust shaping, bidi, line breaking),
 //!   point and paragraph (box) text, per-run styles, leading/indent/spacing rules.
 //! * [`render`]: anti-aliased rasterization (exact-area accumulation, f32 coverage) into a
@@ -21,6 +22,7 @@ pub mod fonts;
 pub mod glyphs;
 mod hyphen;
 pub mod layout;
+pub mod lent;
 pub mod optical;
 pub mod package;
 pub mod psd;
@@ -127,6 +129,7 @@ impl TextEngine {
         let warp = render::layout_warp(&l, layer.warp.as_ref());
         let r = render::rasterize_warped(&l, &layer.transform, format, layer.antialias, warp.as_ref());
         package::drawn(&layer.text, l.awaits_font);
+        lent::drawn(layer);
         (l, r)
     }
 

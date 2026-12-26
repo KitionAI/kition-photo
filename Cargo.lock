@@ -2291,6 +2291,7 @@ dependencies = [
  "base64",
  "image",
  "kdm-model",
+ "kition-fontbook",
  "kition-kit",
  "kition-media-assembly",
  "kition-photo-algo",

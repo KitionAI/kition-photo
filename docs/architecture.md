@@ -469,7 +469,7 @@ Units:
 | Inpaint/heal | spot heal, healing brush (Poisson), smart fill (PatchMatch + multiscale EM) |
 | Warp | free transform (affine/perspective/warp mesh), liquify, pin warp (ARAP), lens correction, resampling (Lanczos/bicubic) |
 | Paint (`paint`) | dab generation (hardness, roundness, angle, spacing, scatter), dynamics from pressure/tilt/velocity, smoothing (pulled string / lazy mouse), wet edges, airbrush, eraser, clone/heal sources, blend modes per stroke, `.abr` import |
-| Text (`text`) | font database (Inter Regular compiled in, the kit's other fonts lent by the host: `package.rs`), parley layout, per-run styles, paragraph options, warp; renders to a raster cache |
+| Text (`text`) | font database (Inter Regular compiled in, the kit's other fonts, files the host brings: `package.rs`; the installed ones it lends: `lent.rs`), parley layout, per-run styles, paragraph options, warp; renders to a raster cache |
 | Vector (`vector`) | shapes, bezier paths, pen tool geometry, strokes (dash, align, caps), boolean ops → coverage via vello_cpu |
 
 **Rules for every algorithm:**

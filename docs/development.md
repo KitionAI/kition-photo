@@ -173,6 +173,11 @@ host lends. The engine knows its fonts before it has them (`crates/support/text/
 for the file of one once an image's type needs it, and a command that measures type waits for it. The page
 reads none of them for the engine; `web/src/fonts/manifest.ts` lists the faces it shows a family's name in.
 
+The fonts installed where the host runs are the host's to lend (`crates/support/text/src/lent.rs`); the
+engine looks for none itself. The kit names the families of an image's type and of a command, and type
+drawn before a font came is drawn again in it. A lent font goes before one of the kit with the same name
+and draws only type that names its family.
+
 The tests that draw with no host read the same files from the checkout (feature `from-repository` of
 `kition-photo-text`, in `[dev-dependencies]` alone); they need it.
 

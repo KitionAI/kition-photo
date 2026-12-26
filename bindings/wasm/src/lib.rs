@@ -815,10 +815,21 @@ impl KitDocument for PhotoDocument {
         })
     }
 
-    /// Only fonts the kit brings: a type command keeps what it measured in the image, so it waits for
-    /// them.
+    fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
+        self.fonts_named()
+    }
+
+    /// A type command keeps what it measured in the image, so it waits for the fonts it is set in.
     fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
-        self.want_command_fonts(command, params).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+        self.fonts_for_command(command, params)
+    }
+
+    fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
+        kition_photo_text::lent::add(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
+    }
+
+    fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
+        kition_photo_text::lent::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_name.clone())));
     }
 
     fn resources_came(&mut self) {

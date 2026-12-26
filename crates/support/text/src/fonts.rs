@@ -1,6 +1,6 @@
 //! Font database: the face compiled in (always available), the kit's other fonts, which its host
-//! brings once type needs them ([`crate::package`]), optional system
-//! fonts found by scanning the platform font directories (no fontconfig), user-registered font
+//! brings once type needs them ([`crate::package`]), those the host lends ([`crate::lent`]), optional
+//! system fonts found by scanning the platform font directories (no fontconfig), user-registered font
 //! data, and PostScript-name lookup for PSD import.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -90,6 +90,11 @@ pub struct FontDb {
     fallbacks: Vec<String>,
     face_cache: HashMap<String, Vec<FaceInfo>>,
     face_aliases: HashMap<(String, usize), String>,
+    /// The faces the host lent of a family are here under a name of their own, so no type is drawn
+    /// with them that does not name the family: how many they are, and that name.
+    lent: HashMap<String, (usize, String)>,
+    /// How many such names were made.
+    lent_names: usize,
 }
 
 impl Default for FontDb {
@@ -110,6 +115,8 @@ impl FontDb {
             fallbacks: Vec::new(),
             face_cache: HashMap::new(),
             face_aliases: HashMap::new(),
+            lent: HashMap::new(),
+            lent_names: 0,
         };
         db.register_blob(Blob::new(Arc::new(INTER_REGULAR)));
         for file in crate::package::here() {
@@ -184,6 +191,33 @@ impl FontDb {
         names
     }
 
+    /// The host lent faces, or said which families it can lend.
+    pub(crate) fn lent_changed(&mut self) {
+        self.lent.retain(|family, (count, _)| crate::lent::faces(family).len() == *count);
+        self.ps_cache.clear();
+        GENERATION.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// The name the faces the host lent of `family` are here under; `None` when it lent none.
+    pub(crate) fn lent_family(&mut self, family: &str) -> Option<String> {
+        if let Some((_, own)) = self.lent.get(family) {
+            return Some(own.clone());
+        }
+        let faces = crate::lent::faces(family);
+        if family.is_empty() || faces.is_empty() {
+            return None;
+        }
+        self.lent_names += 1;
+        let own = format!(".Kition Photo-lent-{}", self.lent_names);
+        for face in &faces {
+            if let Some(blob) = isolated_face(Blob::new(Arc::new(face.data())), face.index()) {
+                self.fcx.collection.register_fonts(blob, Some(FontInfoOverride { family_name: Some(&own), ..Default::default() }));
+            }
+        }
+        self.lent.insert(family.to_string(), (faces.len(), own.clone()));
+        Some(own)
+    }
+
     /// Refreshes generic families and script fallbacks after the host updates its served-font
     /// catalog. Registration can precede that catalog update when the file names its family.
     pub fn refresh_generics(&mut self) {
@@ -234,7 +268,7 @@ impl FontDb {
         if !crate::package::awaits() {
             return awaited;
         }
-        let named = (!family.is_empty() && self.has_family(family)).then(|| family.to_string());
+        let named = (!family.is_empty() && self.has_family(family)).then(|| self.lent_family(family).unwrap_or_else(|| family.to_string()));
         let order: Vec<String> = named.into_iter().chain(self.fallback_stack().map(str::to_string)).collect();
         let places: Vec<Option<usize>> = order.iter().map(|family| crate::package::to_come(family, weight, italic)).collect();
         // The fonts that are here have the ASCII characters.
@@ -270,6 +304,7 @@ impl FontDb {
         // Private system faces (a leading '.', e.g. macOS ".SF NS") are hidden.
         let mut v: Vec<String> = self.fcx.collection.family_names().filter(|n| !is_hidden_family(n)).map(str::to_string).collect();
         v.extend(crate::package::families_to_come().into_iter().map(str::to_string));
+        v.extend(crate::lent::families());
         v.sort_by_key(|s| s.to_lowercase());
         v.dedup();
         v
@@ -277,7 +312,7 @@ impl FontDb {
 
     /// Whether text can be set in `name`, a font of the kit whose file is still to come included.
     pub fn has_family(&mut self, name: &str) -> bool {
-        self.fcx.collection.family_id(name).is_some() || crate::package::has_to_come(name)
+        self.fcx.collection.family_id(name).is_some() || crate::package::has_to_come(name) || self.lent_family(name).is_some()
     }
 
     /// The characters of `text` (each once, in code point order) that neither `family` nor any
@@ -289,7 +324,7 @@ impl FontDb {
         pending.dedup();
         let mut families: Vec<String> = Vec::new();
         if !family.is_empty() && self.has_family(family) {
-            families.push(family.to_string());
+            families.push(self.lent_family(family).unwrap_or_else(|| family.to_string()));
         }
         families.extend(self.fallback_stack().map(str::to_string));
         for name in families {
@@ -351,9 +386,12 @@ impl FontDb {
         pool.iter().map(|f| f.weight).min_by(|a, b| (a - wanted).abs().total_cmp(&(b - wanted).abs()))
     }
 
-    /// Faces of a family, preserving names even when multiple faces share CSS attributes; those of
-    /// the kit in its order, whether their files came or not.
+    /// Faces of a family, preserving names even when multiple faces share CSS attributes: those the
+    /// host lent, else those of the kit in its order, whether their files came or not.
     pub fn faces(&mut self, family: &str) -> Vec<FaceInfo> {
+        if let Some(own) = self.lent_family(family) {
+            return self.faces_here(&own).into_iter().map(|face| FaceInfo { family: family.to_string(), ..face }).collect();
+        }
         let mut faces = self.faces_here(family);
         faces.extend(crate::package::faces_to_come(family));
         faces.sort_by_key(crate::package::place);
@@ -402,6 +440,9 @@ impl FontDb {
     /// its public family and PostScript name. CSS matching alone cannot distinguish e.g. the
     /// numeric subfamilies of Yoon fonts, all of which declare weight 400 / normal.
     pub(crate) fn select_named_face(&mut self, style: &mut kition_photo_doc::text::CharStyle) {
+        if let Some(own) = self.lent_family(&style.font_family) {
+            style.font_family = own;
+        }
         let family = style.font_family.clone();
         let faces = self.faces(&family);
         let index = style.postscript_name.as_ref().and_then(|ps| faces.iter().position(|f| f.postscript_name.as_ref() == Some(ps))).or_else(|| {

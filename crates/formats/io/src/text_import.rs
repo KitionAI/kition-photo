@@ -20,6 +20,7 @@ fn render_bounded(eng: &mut kition_photo_text::TextEngine, t: &mut TextLayer, dp
     let r = kition_photo_text::render::rasterize_warped(&layout, &t.transform, format, t.antialias, warp.as_ref());
     t.cache = Some(r.surface);
     kition_photo_text::package::drawn(&t.text, layout.awaits_font);
+    kition_photo_text::lent::drawn(t);
 }
 
 /// Prepares the type layers of a document that was just imported:

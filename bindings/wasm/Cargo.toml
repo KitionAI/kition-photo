@@ -29,6 +29,8 @@ serde_json = { workspace = true }
 [dev-dependencies]
 # The tests draw with the kit's fonts, read from where the repository has them.
 kition-photo-text = { workspace = true, features = ["from-repository"] }
+# The fonts a host lends, made in code.
+kition-fontbook = { workspace = true, features = ["testing"] }
 # The conformance fixture writer (examples/checks.rs) counts the ids a .kphoto names from a seed,
 # so every run writes the same bytes (kition-kdm `reproducible-ids`, never in [dependencies]).
 kition-kit = { workspace = true, features = ["session", "reproducible-ids"] }

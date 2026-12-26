@@ -41,6 +41,9 @@
   Arabic) are drawn everywhere an image is: by an agent and `kition-photo` too, and at once in an editor.
   Only the editor's page had them, and an image drawn elsewhere showed another font. `text.fonts` lists
   them, and Arabic in a font without it is drawn in Noto Sans Arabic instead of boxes.
+- Type is drawn in the fonts installed on the computer, when the program that hosts Photo lends them.
+  Photo asked for none, so type in Microsoft YaHei, Times New Roman or another font it does not bring was
+  drawn in Inter. The font lists offer them too.
 
 ## 0.2.2026122601
 

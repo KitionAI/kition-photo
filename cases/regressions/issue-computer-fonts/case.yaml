@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-computer-fonts
+feature: photo.editor.fonts
+intent: >-
+  Type is set in the fonts installed where the host runs, which it lends: the kit names the families of
+  an image's type and of a command, by the name the host lists for a face name a PSD has; type drawn
+  before a font came is drawn again in it, once and with no history step; text.fonts lists what the host
+  can lend and the faces it lent; a lent font goes before the kit's own of the same name, draws no type
+  that does not name it, and a character it lacks is drawn with the kit's. Before, such type was drawn in
+  Inter whatever the computer had.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: bindings/wasm/tests/lent_fonts.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: lent_fonts }
+expected: [{ actual: out:cargo-test, compare: exit, value: 0 }]
+timeout_s: 600
+since: "2026-12-26"
