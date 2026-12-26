@@ -147,9 +147,13 @@ impl PhotoDocument {
     /// The image as the bytes of another file, named `target`, in that name's format (Save As, Save
     /// as Kition Image, Export as PSD); the document and its name are unchanged. A file that
     /// carries its own pixels is refused while some have not arrived
-    /// ([`kition_photo_engine::loading`]): a copy that lacks them would never get them.
+    /// ([`kition_photo_engine::loading`]): a copy that lacks them would never get them. Under the
+    /// name of its own file one that was not read whole is refused, as a save of it is.
     pub fn bytes_as(&self, target: &str) -> Result<Vec<u8>, String> {
         let state = self.state()?;
+        if self.names_its_file(target) {
+            state.keeps_file(target).map_err(|error| error.to_string())?;
+        }
         let native = kition_photo_engine::kition_photo_bridge::is_kition_photo_name;
         if native(target) && !native(&self.name) {
             state.draws_its_objects().map_err(|error| error.to_string())?;
@@ -175,6 +179,18 @@ impl PhotoDocument {
         }
         let exported = kition_photo_io::export(&state.doc, target, &kition_photo_io::ExportOptions::default()).map_err(|error| error.to_string())?;
         Ok(exported.bytes)
+    }
+
+    /// Whether `name` is that of the document's own file, however it is written: many disks hold
+    /// `Scan.PSD` and `scan.psd` as one file.
+    fn names_its_file(&self, name: &str) -> bool {
+        name.to_lowercase() == self.name.to_lowercase()
+    }
+
+    /// What a copy named `target` leaves out of the image, as `inspect` lists what its own file
+    /// does not keep; `null` for nothing ([`kition_photo_engine::DocState::not_kept_in`]).
+    pub fn not_kept_in(&self, target: &str) -> Result<Value, String> {
+        Ok(kition_photo_engine::inspect::losses(&self.state()?.not_kept_in(target)))
     }
 
     /// Whether the document's file carries its own pixels: a `.psd`, or a `.kphoto` that is a
@@ -981,7 +997,7 @@ impl KitDocument for PhotoDocument {
     /// from being written; a file of another name is refused then ([`PhotoDocument::bytes_as`]).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let target = name.unwrap_or(&self.name);
-        if target == self.name {
+        if self.names_its_file(target) {
             self.state()?.keeps_file(target).map_err(|error| error.to_string())?;
             return self.written_as(target);
         }
@@ -1468,6 +1484,13 @@ pub mod web {
         #[wasm_bindgen(js_name = bytesAs)]
         pub fn bytes_as(&self, name: &str) -> Result<Vec<u8>, JsError> {
             self.0.bytes_as(name).map_err(error)
+        }
+
+        /// What a file named `name` leaves out of the image (JSON list of `{kind, name, text}`, as
+        /// `notKept` in the image's state; `null` for nothing), told before the copy is written.
+        #[wasm_bindgen(js_name = notKeptIn)]
+        pub fn not_kept_in(&self, name: &str) -> Result<String, JsError> {
+            self.0.not_kept_in(name).map(|lost| lost.to_string()).map_err(error)
         }
 
         /// The image as a `.kphoto` package: the file with the bytes of every asset its content

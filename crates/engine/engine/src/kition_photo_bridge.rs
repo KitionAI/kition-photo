@@ -284,9 +284,17 @@ impl DocState {
     /// What the document holds that its file, a PSD, does not keep ([`kition_photo_io::not_in_psd`]);
     /// nothing for a `.kphoto`.
     pub fn not_kept(&self) -> Vec<kition_photo_io::Loss> {
-        if !self.psd_values {
-            return Vec::new();
-        }
+        if self.psd_values { self.not_in_psd() } else { Vec::new() }
+    }
+
+    /// What a copy of the document named `name` leaves out, by the format of that name and not the
+    /// document's own: a PSD or PSB has no place for some of it, a `.kphoto` holds it all.
+    pub fn not_kept_in(&self, name: &str) -> Vec<kition_photo_io::Loss> {
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with(".psd") || lower.ends_with(".psb") { self.not_in_psd() } else { Vec::new() }
+    }
+
+    fn not_in_psd(&self) -> Vec<kition_photo_io::Loss> {
         let mut lost = kition_photo_io::not_in_psd(&self.doc);
         // The mode the file was opened in is told as what was not read.
         lost.retain(|loss| loss.kind != "colorMode" || !self.unread.iter().any(|unread| unread.kind == loss.kind && unread.name == loss.name));

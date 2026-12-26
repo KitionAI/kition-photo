@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-save-as-over-unread-file
+feature: photo.editor.file-io
+intent: >-
+  A PSD that was not read whole is never written over, under any spelling of its name: Save As
+  writes its copy beside it under a name of its own, and the file as it was opened stays.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/not_kept.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: a_file_photo_reads_as_another_mode_is_not_saved_over }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "Save As of a file that was not read whole", src/io/io.test.mjs] }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

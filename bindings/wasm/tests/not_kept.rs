@@ -44,6 +44,13 @@ fn a_file_photo_reads_as_another_mode_is_not_saved_over() {
         let refused = doc.save(name).unwrap_err();
         assert!(refused.contains("scan.psd is not saved over") && refused.contains("Bitmap") && refused.contains(".kphoto"), "{refused}");
     }
+    // The disk may hold these as one file with the one that was opened.
+    for spelled in ["Scan.PSD", "SCAN.psd"] {
+        for refused in [doc.save(Some(spelled)), doc.bytes_as(spelled)] {
+            let refused = refused.map(drop).expect_err(spelled);
+            assert!(refused.contains("is not saved over"), "{refused}");
+        }
+    }
     assert!(doc.dirty(), "the edit is still to be saved");
     let found = told(&doc, "photo.not-kept");
     assert!(found.len() == 1 && found[0]["message"].as_str().unwrap().contains("Bitmap"), "{found:?}");
@@ -81,6 +88,19 @@ fn what_a_psd_has_no_place_for_is_told_and_the_rest_is_saved() {
     // A Kition Image keeps it, and says nothing.
     let native = PhotoDocument::open("clip.kphoto", &doc.save(Some("clip.kphoto")).unwrap()).unwrap();
     assert!(told(&native, "photo.not-kept").is_empty() && !native.inspect().unwrap()["timeline"].is_null());
+}
+
+/// What a copy leaves out goes by the copy's format: an open Kition Image keeps its timeline, and
+/// says nothing of the PSD made of it.
+#[test]
+fn a_copy_tells_what_its_own_format_has_no_place_for() {
+    let mut doc = PhotoDocument::create("clip.kphoto", 64, 40).unwrap();
+    doc.execute("timeline.add", json!({"duration": 2, "fps": 24})).unwrap();
+    assert!(state(&doc, "notKept").is_null(), "the control: its own file keeps all of it");
+    for name in ["clip.psd", "Clip.PSB"] {
+        assert_eq!(doc.not_kept_in(name).unwrap()[0]["kind"], "timeline", "{name}");
+    }
+    assert_eq!(doc.not_kept_in("clip copy.kphoto").unwrap(), Value::Null);
 }
 
 /// The image the editor opens to show itself has nothing to tell.

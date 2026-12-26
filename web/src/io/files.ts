@@ -21,12 +21,13 @@ export function openLink(path: string): { path: string } {
 }
 
 /**
- * What Save As writes of the document at `path`: its name in the format the file gets. A PSB stays
- * one; every other document is written as a PSD.
+ * What Save As writes of the document at `path`: its name in the format the file gets. A PSB and a
+ * Kition Image stay one; every other document is written as a PSD.
  */
-export function saveAsFile(path: string): { name: string; format: 'psd' | 'psb' } {
+export function saveAsFile(path: string): { name: string; format: 'psd' | 'psb' | 'kphoto' } {
   const name = path.split(/[\\/]/).pop() ?? ''
-  const format = extensionOf(name) === 'psb' ? 'psb' : 'psd'
+  const extension = extensionOf(name)
+  const format = extension === 'psb' || extension === 'kphoto' ? extension : 'psd'
   return { name: `${name.replace(/\.[^.]*$/, '') || name}.${format}`, format }
 }
 

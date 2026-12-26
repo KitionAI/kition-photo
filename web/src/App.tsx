@@ -106,7 +106,8 @@ import manifest from '../../kit.json'
 import { Busy } from './io/busy'
 import { BusyIndicator } from './io/BusyIndicator'
 import { ErrorNotices, dismissNotice, reportError, tellNotice } from './io/ErrorNotices'
-import { LOSS_NOTICE_MS, NotKeptNotice, unreadNotice } from './io/lossNotice'
+import { LOSS_NOTICE_MS, NotKeptNotice, notKeptNotice, unreadNotice, type Loss } from './io/lossNotice'
+import { saveAs, writeBeside, type CopyDesk } from './io/copies'
 import { PhotoFileIo, fileAbilities, type FileIo } from './io/PhotoFileIo'
 import { usePhotoExportOptions } from './io/exportOptions'
 import { PhotoFrame } from './menus/shortcuts'
@@ -1626,37 +1627,51 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
   // file holds and the open image does not, which keeps that file from being saved over, and once
   // each what the image has come to hold and a PSD does not, which the save goes without.
   const lossesTold = useRef<{ doc: unknown; unread: boolean; notKept: NotKeptNotice } | null>(null)
+  const tellLoss = useCallback(
+    (notice: { title: string; message: string } | null) => {
+      const action = otherFormat === 'kphoto' ? { label: t('file.saveAsKphoto'), run: () => void writeCopyNow.current('kphoto') } : undefined
+      return notice && tellNotice(notice.title, notice.message, { ms: LOSS_NOTICE_MS, action })
+    },
+    [otherFormat, t],
+  )
   useEffect(() => {
     // A dialog's preview is not yet an edit.
     if (readOnly || !state || dialogShown) return
     if (lossesTold.current?.doc !== kitSession.doc) lossesTold.current = { doc: kitSession.doc, unread: false, notKept: new NotKeptNotice() }
     const told = lossesTold.current!
-    const action = otherFormat === 'kphoto' ? { label: t('file.saveAsKphoto'), run: () => void writeCopyNow.current('kphoto') } : undefined
-    const tell = (notice: { title: string; message: string } | null) => notice && tellNotice(notice.title, notice.message, { ms: LOSS_NOTICE_MS, action })
-    if (!told.unread && tell(unreadNotice(t, state.unread))) told.unread = true
-    tell(told.notKept.next(t, state.notKept))
-  }, [kitSession.doc, state, dialogShown, readOnly, otherFormat, t])
+    if (!told.unread && tellLoss(unreadNotice(t, state.unread))) told.unread = true
+    tellLoss(told.notKept.next(t, state.notKept))
+  }, [kitSession.doc, state, dialogShown, readOnly, tellLoss, t])
   // An autosave the engine is known to refuse is not tried (over a file that was not read whole), and
   // one of a file that carries its own pixels waits for those on their way.
   const holdsSave = (state?.unread.length ?? 0) > 0 || awaitsPixels
-  /** Writes the image in `extension`'s format beside it, through the host, and says where. */
-  const writeCopyNow = useRef(async (_extension: 'kphoto' | 'psd') => undefined as void)
-  writeCopyNow.current = async (extension) => {
+  /** File's copies of the image (`io/copies.ts`): Save As, or its other format beside it. Says where the copy is. */
+  const writeCopyNow = useRef(async (_copy: 'kphoto' | 'psd' | 'saveAs') => undefined as void)
+  writeCopyNow.current = async (copy) => {
     const open = kitSession.doc
     if (!open) return
+    const desk: CopyDesk = {
+      bytesAs: (name) => open.invoke<Uint8Array>('bytesAs', name),
+      lossesIn: async (name) => (JSON.parse(await open.invoke<string>('notKeptIn', name)) as Loss[] | null) ?? [],
+      keep: async (file) => assets.current?.keep(file),
+      tell: (losses) => tellLoss(notKeptNotice(t, losses)),
+      copyName: (name) => t('dialog.copyOf', { name }),
+      beside: (path, bytes) => host.exportFile(path, bytes),
+      saveAs: async ({ name, format, bytes }) => (await host.service('file.saveAs', { name, format, bytes: bytes.slice().buffer })).path,
+    }
     try {
       if (!(await settleNow.current())) return
-      const { path, name } = host.init.document
-      const target = copyPath(path || name, extension)
       const at = open.info.revision
-      const bytes = await open.invoke<Uint8Array>('bytesAs', target.slice(target.lastIndexOf('/') + 1))
-      if (extension === 'kphoto') await assets.current?.keep(bytes)
-      const written = await host.exportFile(target, bytes)
-      toast('success', t('file.copyWritten', { name: written.slice(written.lastIndexOf('/') + 1) }))
-      // Saved as Kition's own format: the person goes on in the new file, in this tab (the host
-      // replaces the tab only for a file this frame just wrote; the PSD stays as last saved),
-      // unless the image has changed since: the new file does not hold that.
-      if (extension === 'kphoto' && docNow.current === open && open.info.revision === at) void host.peer.request('host/open', { link: { path: `/${written}` }, placement: 'tab' }).catch(() => undefined)
+      const { path, name } = host.init.document
+      const written = copy === 'saveAs' ? await saveAs(desk, kitSession.path, (state?.unread.length ?? 0) > 0) : { path: await writeBeside(desk, copyPath(path || name, copy)), beside: true }
+      if (!written) return
+      if (!written.beside) return void toast('success', t('file.savedAs', { path: written.path }))
+      toast('success', t('file.copyWritten', { name: written.path.slice(written.path.lastIndexOf('/') + 1) }))
+      // Saved as a file of its own (Kition's format, or a copy of one that is not saved over): the
+      // person goes on in the new file, in this tab (the host replaces the tab only for a file this
+      // frame just wrote; the one that was open stays as last saved), unless the image has changed
+      // since: the new file does not hold that.
+      if (copy !== 'psd' && docNow.current === open && open.info.revision === at) void host.peer.request('host/open', { link: { path: `/${written.path}` }, placement: 'tab' }).catch(() => undefined)
     } catch (error) {
       reportError(t, t('file.copyFailed'), error)
     }
@@ -1668,7 +1683,7 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
         { label: t('dialog.newDocumentMenu'), icon: TesseraIcons.ImagePlusIcon, onSelect: dialogs.newDocument, testId: 'photo-file-new-document' },
         ...(abilities.open ? [{ label: t('file.open'), icon: TesseraIcons.FolderOpenIcon, onSelect: () => void fileIo.current?.open(), testId: 'photo-file-open' }] : []),
         ...(host.readOnly ? [] : [{ label: t('file.save'), icon: TesseraIcons.SaveIcon, onSelect: () => void saveNow.current(), testId: 'photo-file-save' }]),
-        ...(abilities.saveAs ? [{ label: t('file.saveAs'), icon: TesseraIcons.FilePenLineIcon, onSelect: () => void fileIo.current?.saveAs(), testId: 'photo-file-save-as' }] : []),
+        ...(abilities.saveAs ? [{ label: t('file.saveAs'), icon: TesseraIcons.FilePenLineIcon, onSelect: () => void writeCopyNow.current('saveAs'), testId: 'photo-file-save-as' }] : []),
         // The image's other format (H6): a PSD open saves as Kition's own `.kphoto` beside it, and
         // the person goes on in it, in this tab; a `.kphoto` open exports a PSD and stays.
         ...(otherFormat === 'kphoto' ? [{ label: t('file.saveAsKphoto'), icon: TesseraIcons.FilePenLineIcon, onSelect: () => void writeCopyNow.current('kphoto'), testId: 'photo-file-save-as-kphoto' }] : []),
@@ -2353,7 +2368,7 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
         >
           <PhotoMenuKeys showShortcuts={showShortcuts} onKitCommand={runKitCommand} keys={menuKeys} dialogs={dialogs} />
           <PhotoDialogs api={dialogApi} onShown={setDialogShown} info={state} colors={colors} prefs={{ value: prefs, save: savePrefs }} onPlace={() => void fileIo.current?.place()} colorRange={colorRangeHost} />
-          <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} settle={settleText} />
+          <PhotoFileIo api={fileIo} workspace={workspace} canvas={canvas} size={state ? { width: state.width, height: state.height } : null} editing={() => typeSession.active || textDraft != null} />
           <GradientEditorOutlet />
           <ColorPickerOutlet />
           <StopColor ask={stopAsk} onDone={() => setStopAsk(null)} />

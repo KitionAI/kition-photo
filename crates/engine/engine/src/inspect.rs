@@ -70,8 +70,8 @@ pub fn document(d: &DocState) -> Value {
     }))
 }
 
-/// `null` for none.
-fn losses(losses: &[kition_photo_io::Loss]) -> Value {
+/// Losses as `inspect` lists them; `null` for none.
+pub fn losses(losses: &[kition_photo_io::Loss]) -> Value {
     if losses.is_empty() {
         return Value::Null;
     }

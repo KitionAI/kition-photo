@@ -2,8 +2,8 @@ format: 1
 id: regressions/issue-files-by-their-name
 feature: photo.editor.file-io
 intent: >-
-  Save As writes the format its name says (a PSB stays one, every other image is a PSD), and a
-  file picked in File > Open is asked for from the workspace root.
+  Save As writes the format its name says (a PSB and a Kition Image stay one, every other image is
+  a PSD), and a file picked in File > Open is asked for from the workspace root.
 layer: gate
 dimension: function
 source:

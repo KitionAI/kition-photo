@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-copy-tells-what-it-leaves-out
+feature: photo.editor.file-io
+intent: >-
+  What a copy of an image leaves out is worked out for the format the copy is written in, and told
+  before it is written: a movie or a timeline of an open Kition Image, for Export as PSD and for
+  Save As to a PSD. Save As of a Kition Image writes one, and leaves nothing out.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: web/src/io/io.test.mjs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: a_copy_tells_what_its_own_format_has_no_place_for }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "a copy tells what its own format leaves out", src/io/io.test.mjs] }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

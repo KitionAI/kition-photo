@@ -34,6 +34,12 @@ export function unreadNotice(t: Strings, losses: readonly Loss[] | undefined): {
   return { title: t('loss.unreadTitle'), message: `${sentences(t, 'unread', losses)} ${t('loss.unreadWhatNow')}` }
 }
 
+/** The notice of a PSD that leaves `losses` out of the image, or `null` for one that leaves nothing out. */
+export function notKeptNotice(t: Strings, losses: readonly Loss[] | undefined): { title: string; message: string } | null {
+  if (!losses?.length) return null
+  return { title: t('loss.notKeptTitle'), message: `${sentences(t, 'notKept', losses)} ${t('loss.notKeptWhatNow')}` }
+}
+
 /**
  * Tells what a PSD does not keep, once each: `next` answers the notice when the image has come to
  * hold something the person was not told of, else `null`.
@@ -45,6 +51,6 @@ export class NotKeptNotice {
     const fresh = (losses ?? []).filter((loss) => !this.told.has(`${loss.kind}:${loss.name ?? ''}`))
     if (!fresh.length) return null
     for (const loss of fresh) this.told.add(`${loss.kind}:${loss.name ?? ''}`)
-    return { title: t('loss.notKeptTitle'), message: `${sentences(t, 'notKept', losses ?? [])} ${t('loss.notKeptWhatNow')}` }
+    return notKeptNotice(t, losses)
   }
 }

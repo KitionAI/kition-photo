@@ -1,23 +1,22 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { toast, useHostPick, useKitEditor, useUi, type KitCanvasHandle } from '@kition/sdk/editor'
-import { OPEN_ACCEPT, PLACE_ACCEPT, dragHasFiles, dropCenters, fromBase64, isPlaceable, nameFor, openLink, saveAsFile, toBase64 } from './files'
+import { OPEN_ACCEPT, PLACE_ACCEPT, dragHasFiles, dropCenters, fromBase64, isPlaceable, nameFor, openLink, toBase64 } from './files'
 import { pushNotice, reportError } from './ErrorNotices'
 import { OwnCopy, type Decode } from './ownCopy'
 
 /**
  * Files in and out, every one through the host or the browser's own clipboard and drag: Open (the
- * host's picker and `host/open`), Place Embedded (the host's picker), Save As (the host's
- * service), the system clipboard (Cmd+C and Cmd+Shift+C put the copy there as a PNG as well as in
- * the engine's clipboard; Cmd+V pastes an image from it as a new layer), and image files dragged
- * from the computer onto the canvas or the Layers panel, placed where they drop; Cmd+Alt+Shift+W
- * opens the frame's export dialog (File › Export…, `file.export`). It draws the drop targets' marks
- * and the paste catcher; App reaches it through `api`.
+ * host's picker and `host/open`), Place Embedded (the host's picker), the system clipboard (Cmd+C
+ * and Cmd+Shift+C put the copy there as a PNG as well as in the engine's clipboard; Cmd+V pastes an
+ * image from it as a new layer), and image files dragged from the computer onto the canvas or the
+ * Layers panel, placed where they drop; Cmd+Alt+Shift+W opens the frame's export dialog (File ›
+ * Export…, `file.export`). It draws the drop targets' marks and the paste catcher; App reaches it
+ * through `api`. The files File writes of the image are `copies.ts`'s.
  */
 
 export type FileIo = {
   open: () => Promise<void>
   place: () => Promise<void>
-  saveAs: () => Promise<void>
   /** Edit › Copy or Copy Merged, also onto the system clipboard. */
   copy: (command: 'edit.copy' | 'edit.copyMerged') => void
   /** Edit › Paste from the menu: the system clipboard's image when the browser lets the editor read it, else the engine's. */
@@ -67,7 +66,6 @@ export function PhotoFileIo({
   canvas,
   size,
   editing,
-  settle,
 }: {
   api: RefObject<FileIo | null>
   workspace: RefObject<HTMLDivElement | null>
@@ -75,8 +73,6 @@ export function PhotoFileIo({
   size: { width: number; height: number } | null
   /** Text is being typed on the canvas: its own clipboard keys win. */
   editing: () => boolean
-  /** Makes what is being typed part of the image, before a file of it is written; false when it could not be. */
-  settle: () => Promise<boolean>
 }) {
   const editor = useKitEditor()
   const { t, host } = editor
@@ -85,8 +81,8 @@ export function PhotoFileIo({
   const catcher = useRef<HTMLTextAreaElement>(null)
   // The image this editor last put on the system clipboard: pasting it back is the engine's paste (its place kept).
   const ownCopy = useRef(new OwnCopy(decoded))
-  const now = useRef({ editor, ui, size, hostPick, editing, settle })
-  now.current = { editor, ui, size, hostPick, editing, settle }
+  const now = useRef({ editor, ui, size, hostPick, editing })
+  now.current = { editor, ui, size, hostPick, editing }
 
   useLayoutEffect(() => {
     const surfaceBox = () => workspace.current?.querySelector('[data-testid="kit-canvas-surface"]')?.getBoundingClientRect() ?? null
@@ -315,20 +311,7 @@ export function PhotoFileIo({
         reportError(t, t('file.placeFailed'), error)
       }
     }
-    const saveAs = async () => {
-      const engine = doc()
-      if (!engine || !host.hasService('file.saveAs')) return
-      try {
-        if (!(await now.current.settle())) return
-        const { name, format } = saveAsFile(now.current.editor.session.path)
-        const bytes = await engine.invoke<Uint8Array>('bytesAs', name)
-        const answer = await host.service('file.saveAs', { name, format, bytes: bytes.slice().buffer })
-        if (answer.path) toast('success', t('file.savedAs', { path: answer.path }))
-      } catch (error) {
-        reportError(t, t('file.copyFailed'), error)
-      }
-    }
-    api.current = { open, place, saveAs, copy, paste }
+    api.current = { open, place, copy, paste }
     window.addEventListener('keydown', key, true)
     document.addEventListener('paste', pasted, true)
     window.addEventListener('dragover', over, true)

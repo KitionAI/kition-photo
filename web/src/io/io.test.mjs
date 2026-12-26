@@ -7,7 +7,8 @@ import { ERROR_KINDS, explainError } from './errors.ts'
 import { Busy } from './busy.ts'
 import { dragHasFiles, dropCenters, fingerprint, fromBase64, isPlaceable, nameFor, openLink, samePicture, saveAsFile, toBase64 } from './files.ts'
 import { OwnCopy } from './ownCopy.ts'
-import { NOT_KEPT_KINDS, NotKeptNotice, UNREAD_KINDS, unreadNotice } from './lossNotice.ts'
+import { saveAs, writeBeside } from './copies.ts'
+import { NOT_KEPT_KINDS, NotKeptNotice, UNREAD_KINDS, notKeptNotice, unreadNotice } from './lossNotice.ts'
 import { NOT_KEPT } from '../assets.ts'
 import { CATALOGS } from '../strings.ts'
 
@@ -148,11 +149,54 @@ test('a file picked in File › Open is asked for from the workspace root, where
   assert.deepEqual(openLink('/art/Other.psd'), { path: '/art/Other.psd' })
 })
 
-test('Save As writes what its name says: a PSB stays one, every other image is a PSD', () => {
+test('Save As writes what its name says: a PSB and a Kition Image stay one, every other image is a PSD', () => {
   assert.deepEqual(saveAsFile('art/Poster.psd'), { name: 'Poster.psd', format: 'psd' })
   assert.deepEqual(saveAsFile('art/Wall.PSB'), { name: 'Wall.psb', format: 'psb' })
-  assert.deepEqual(saveAsFile('art/Poster.kphoto'), { name: 'Poster.psd', format: 'psd' })
+  assert.deepEqual(saveAsFile('art/Poster.kphoto'), { name: 'Poster.kphoto', format: 'kphoto' })
   assert.deepEqual(saveAsFile('v1.2/Poster'), { name: 'Poster.psd', format: 'psd' })
+})
+
+/** An engine and a host for copies: what a PSD of the image leaves out, and what was asked, in order. */
+const desk = (notInPsd = []) => {
+  const asked = []
+  const note = (what, answer) => (asked.push(what), Promise.resolve(answer))
+  return {
+    asked,
+    bytesAs: (name) => note(`write ${name}`, new TextEncoder().encode(name)),
+    lossesIn: (name) => Promise.resolve(/\.ps[db]$/i.test(name) ? notInPsd : []),
+    keep: () => note('keep its pixels'),
+    tell: (losses) => void asked.push(`tell ${losses.map((loss) => loss.kind)}`),
+    copyName: (stem) => `${stem} copy`,
+    beside: (path) => note(`beside ${path}`, path),
+    saveAs: ({ name, format }) => note(`Save As ${name} ${format}`, `out/${name}`),
+  }
+}
+
+test('a copy tells what its own format leaves out, before it is written: the open image is a Kition Image, which holds it all', async () => {
+  const movie = [{ kind: 'movie', name: 'Clip', text: '' }, { kind: 'timeline', text: '' }]
+  const psd = desk(movie)
+  assert.equal(await writeBeside(psd, 'art/Poster.psd'), 'art/Poster.psd')
+  assert.deepEqual(psd.asked, ['write Poster.psd', 'tell movie,timeline', 'beside art/Poster.psd'])
+  const native = desk(movie)
+  assert.deepEqual(await saveAs(native, 'art/Poster.kphoto', false), { path: 'out/Poster.kphoto', beside: false })
+  assert.deepEqual(native.asked, ['write Poster.kphoto', 'keep its pixels', 'Save As Poster.kphoto kphoto'], 'it stays a Kition Image, and nothing is left out')
+  const png = desk(movie)
+  await saveAs(png, 'art/Poster.png', false)
+  assert.deepEqual(png.asked, ['write Poster.psd', 'tell movie,timeline', 'Save As Poster.psd psd'])
+  const { title, message } = notKeptNotice(strings('en-US'), movie)
+  assert.equal(title, 'This PSD does not keep everything')
+  assert.match(message, /movie in layer “Clip”.*no place for the timeline/)
+  assert.equal(notKeptNotice(strings('en-US'), []), null)
+})
+
+test('Save As of a file that was not read whole never offers that file: its copy goes beside it under another name', async () => {
+  const scan = desk()
+  assert.deepEqual(await saveAs(scan, 'in/scan.PSD', true), { path: 'in/scan copy.psd', beside: true })
+  assert.deepEqual(scan.asked, ['write scan copy.psd', 'beside in/scan copy.psd'], 'the host is not asked for a place it could be itself')
+  const top = desk()
+  assert.equal((await saveAs(top, 'Wall.psb', true)).path, 'Wall copy.psb')
+  const none = { ...desk(), saveAs: () => Promise.resolve(null) }
+  assert.equal(await saveAs(none, 'in/whole.psd', false), null, 'the person chose no place')
 })
 
 /** The editor's strings, as `createKitStrings` fills them in. */
