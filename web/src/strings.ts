@@ -744,7 +744,7 @@ const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['error.notSavedOver', 'Not all of this file could be read, so it is not saved over. Save your work as a Kition Image, or as another PSD with Save As.', '此文件未能完整读取，因此不会覆盖它。请将您的修改另存为 Kition 图像，或用“另存为”存为另一个 PSD。'],
   ['error.pixelsLoading', 'Some of the image\'s pixels have not loaded yet. Try again when the whole image shows.', '图像的部分像素尚未载入，请在图像完整显示后重试。'],
   ['error.pixelsNotKept', 'The image\'s pixels could not be stored in the workspace yet, so the file was not saved. Your changes are still here, and it is tried again.', '图像的像素尚未能存入工作区，因此文件没有保存。您的修改仍在，将会重试。'],
-  ['error.objectPicture', 'A linked object\'s file is not here, and a Kition Image cannot keep its picture without it. Put the file back, or rasterize the layer, then save again.', '链接对象的源文件不在此处，没有它 Kition 图像无法保留其画面。请放回该文件，或栅格化该图层，然后再次保存。'],
+  ['error.objectPicture', 'An object\'s source file is not here or is damaged, and a Kition Image cannot keep its picture without it. Put the file back, or rasterize the layer, then save again.', '对象的源文件不在此处或已损坏，没有它 Kition 图像无法保留其画面。请放回该文件，或栅格化该图层，然后再次保存。'],
   ['error.clipboardEmpty', 'Nothing has been copied yet.', '还没有复制任何内容。'],
   ['error.noDocument', 'No image is open.', '没有打开的图像。'],
   ['error.busy', 'The image is still busy with an earlier operation. Try again when it has finished.', '图像仍在处理之前的操作，请在完成后重试。'],

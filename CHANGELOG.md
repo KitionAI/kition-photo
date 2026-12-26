@@ -53,6 +53,9 @@
   past the new canvas, which a larger canvas showed again and Image Size could find no room for.
 - A stack mode (Layer › Object Layers) of many large photos no longer runs out of memory in the browser: the
   photos are combined a band at a time.
+- Save as Kition Image names an object layer whose source file is damaged or ends early, as it does one
+  whose file is gone. A look at the first bytes took it for good, and the layer opened empty or as half a
+  picture.
 
 ## 0.2.2026122601
 

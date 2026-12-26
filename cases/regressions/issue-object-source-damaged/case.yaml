@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-object-source-damaged
+feature: photo.file.place
+intent: >-
+  An object layer whose source file has a good head and a damaged or missing rest is not saved as a
+  .kphoto, which would open it empty or as half a picture: the save is refused naming the layer. The
+  source is read to its end for that, a cut PNG, JPEG, TIFF and PSD and a PSD with a damaged layer.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/linked_objects.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: linked_objects }
+  - cargo-test: { package: kition-photo-io, test: reads_whole }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

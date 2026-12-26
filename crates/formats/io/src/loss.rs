@@ -24,6 +24,12 @@ impl Loss {
         Self { kind, name: name.into(), layer: None, text: text.into() }
     }
 
+    /// Whether it is a part of the picture that the file has, damaged: not a mode, a channel or a
+    /// structure Photo reads as another.
+    pub(crate) fn is_damage(&self) -> bool {
+        matches!(self.kind, "layerPixels" | "layerMask" | "filterMask" | "filterMasks" | "picture")
+    }
+
     fn on(kind: &'static str, layer: &Layer, text: String) -> Self {
         Self { kind, name: layer.name.clone(), layer: Some(layer.id), text }
     }

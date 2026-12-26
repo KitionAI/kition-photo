@@ -257,8 +257,10 @@ impl DocState {
 
     /// Refuses a `.kphoto` of an image from another file while an object layer shows a picture that
     /// cannot be drawn again: a `.kphoto` keeps an object's source and draws it on opening, so with
-    /// the source not here (a linked file on another computer) the layer would open empty.
+    /// the source not here (a linked file on another computer), or damaged, the layer would open empty
+    /// or in part.
     pub fn draws_its_objects(&self) -> Result<()> {
+        let mut read = std::collections::HashMap::new();
         let undrawn: Vec<String> = self
             .doc
             .walk()
@@ -266,7 +268,7 @@ impl DocState {
             .filter(|(_, _, layer)| match &layer.content {
                 LayerContent::Smart(object) => {
                     object.cache.as_ref().is_some_and(|picture| !picture.content_bounds().is_empty())
-                        && !crate::object_layer_cmds::has_source(&self.doc, object)
+                        && !crate::object_layer_cmds::has_source(&self.doc, object, &mut read)
                 }
                 _ => false,
             })
@@ -276,7 +278,7 @@ impl DocState {
             return Ok(());
         }
         Err(EngineError::Other(format!(
-            "a Kition Image cannot keep the picture of {}: its source file is not here or cannot be read, and the layer would open empty. Put the file back, or rasterize the layer, then save again.",
+            "a Kition Image cannot keep the picture of {}: its source file is not here or cannot be read whole, and the layer would open empty or in part. Put the file back, or rasterize the layer, then save again.",
             undrawn.join(", ")
         )))
     }

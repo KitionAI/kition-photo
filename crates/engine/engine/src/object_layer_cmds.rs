@@ -389,10 +389,19 @@ pub fn render(doc: &Document, sm: &ObjectLayer) -> Result<Option<Surface>> {
     Ok(Some(apply_editable_filters(&placed, sm, doc.bounds())))
 }
 
-/// Whether the source of `sm` is here and is a file that is read. Nothing of it is decoded or drawn,
-/// which can take more memory than the image itself: for a check, not in place of [`render`].
-pub(crate) fn has_source(doc: &Document, sm: &ObjectLayer) -> bool {
-    source_bytes(&doc.metadata, &sm.source).is_some_and(|(name, bytes)| kition_photo_io::recognizes(&name, &bytes))
+/// Whether the source of `sm` is here and all of it is read ([`kition_photo_io::reads_whole`]).
+/// Nothing is drawn or kept, which can take more memory than the image itself: for a check, not in
+/// place of [`render`]. `read` holds what is known of the sources already looked at: several layers
+/// can show one.
+pub(crate) fn has_source(doc: &Document, sm: &ObjectLayer, read: &mut std::collections::HashMap<(String, [u8; 32]), bool>) -> bool {
+    let Some((name, bytes)) = source_bytes(&doc.metadata, &sm.source) else { return false };
+    let key = (name, *blake3::hash(&bytes).as_bytes());
+    if let Some(whole) = read.get(&key) {
+        return *whole;
+    }
+    let whole = kition_photo_io::reads_whole(&key.0, &bytes, Some(crate::kition_photo_bridge::NATIVE));
+    read.insert(key, whole);
+    whole
 }
 
 /// Whether [`render`] can draw `sm`: its source is there and decodes (which the cache keeps).

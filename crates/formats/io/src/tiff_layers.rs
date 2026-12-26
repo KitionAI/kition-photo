@@ -16,12 +16,13 @@ use kition_photo_doc::Document;
 use kition_photo_psd::resources::ids;
 use kition_photo_psd::tiff::{ByteOrder, ImageSourceData, resources_from_bytes, resources_to_bytes};
 use kition_photo_psd::{ColorMode as PsdMode, Compression, Header, ImageData, ImageResource, ResolutionInfo};
+use kition_photo_raster::Interrupt;
 
-use crate::flat::{csample, encode_image, image_to_document, layout_for, single_layer, try_buffer};
+use crate::flat::{csample, cut_short, encode_image, image_to_document, layout_for, single_layer, try_buffer};
 use crate::psd_export::{PsdExportOptions, document_to_psd_with};
-use crate::psd_import::psd_to_document;
+use crate::psd_import::{self, Read};
 use crate::resource_keys::{self, Container};
-use crate::{ExportOptions, ExportResult, ImportResult, IoError};
+use crate::{ExportOptions, ExportResult, ImportResult, IoError, Loss};
 
 /// `true` when saving `doc` as TIFF writes layer data: anything beyond a single Background
 /// layer (one plain, transparency-locked raster layer), which a flat TIFF already represents
@@ -108,8 +109,10 @@ pub(crate) fn import_layered(name: &str, img: &Image, layers: &[u8]) -> Result<I
     let data = planar_big_endian(&img, color_channels, mode == PsdMode::Cmyk)?;
     let image_data = ImageData { compression: Compression::Raw, data };
     let file = isd.into_psd(header, resources, image_data);
-    let (mut doc, w) = psd_to_document(&file);
+    // Never cancelled, so always there.
+    let Read { document: mut doc, warnings: w, unread } = psd_import::read(&file, &Interrupt::NONE).ok_or(IoError::Cancelled)?;
     warnings.extend(w);
+    let damaged = cut_short(&img) || unread.iter().any(Loss::is_damage);
     // The PSD importer checked the resource keys against a PSD's fingerprint, which this
     // rebuilt model cannot match; the TIFF's own fingerprint decides.
     resource_keys::read(&file, &mut doc, Container::Tiff);
@@ -118,7 +121,7 @@ pub(crate) fn import_layered(name: &str, img: &Image, layers: &[u8]) -> Result<I
         doc.icc_profile = img.icc.clone().map(Arc::new);
     }
     doc.metadata.text = img.meta.text.clone();
-    Ok(ImportResult { document: doc, warnings, unread: Vec::new(), source_read_only: false, preview_only: false })
+    Ok(ImportResult { document: doc, warnings, unread: Vec::new(), source_read_only: false, preview_only: false, damaged })
 }
 
 /// Interleaved native-endian samples → planar big-endian planes (PSD merged-image order),

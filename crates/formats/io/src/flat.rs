@@ -108,7 +108,12 @@ pub(crate) fn image_to_document(name: &str, img: &Image) -> Result<ImportResult,
         doc.resolution_dpi = x;
         warnings.extend(crate::unequal_resolution_warning(f64::from(x), f64::from(y)));
     }
-    Ok(ImportResult { document: doc, warnings, unread: Vec::new(), source_read_only: false, preview_only: false })
+    Ok(ImportResult { document: doc, warnings, unread: Vec::new(), source_read_only: false, preview_only: false, damaged: cut_short(img) })
+}
+
+/// Whether the data of `img` ended before its last pixel: what followed is empty.
+pub(crate) fn cut_short(img: &Image) -> bool {
+    img.warnings.iter().any(|warning| matches!(warning, codecs::DecodeWarning::Truncated { .. }))
 }
 
 /// `Some(surface)` when the document is exactly one visible, unmasked,

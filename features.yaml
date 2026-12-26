@@ -298,7 +298,7 @@ features:
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/file_cmds.rs, bindings/wasm/examples/checks.rs, crates/engine/engine/src/comments_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-object-source-gone]
+    cases: [regressions/issue-object-source-gone, regressions/issue-object-source-damaged]
     since: "2026-11-17"
   - id: photo.file.export
     title: "Export layers, artboards, comps, paths and images, and image assets"

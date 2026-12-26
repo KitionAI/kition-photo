@@ -162,3 +162,25 @@ fn an_object_of_an_unknown_kind_is_not_saved_away_either() {
     .unwrap();
     assert!(state(&s).unwrap_err().contains("\"Logo\""));
 }
+
+/// An embedded file whose first bytes are good and whose rest is missing is not there either: its layer
+/// would open empty, or as half a picture.
+#[test]
+fn an_object_of_a_damaged_file_is_not_saved_away_either() {
+    let picture = image();
+    for name in ["mark.png", "mark.jpg"] {
+        let whole = kition_photo_io::export(&picture, name, &Default::default()).unwrap().bytes;
+        for (source, kept) in [(whole.clone(), true), (whole[..whole.len() * 2 / 3].to_vec(), false)] {
+            let mut file = image();
+            let logo = file.walk().into_iter().find(|(_, _, layer)| layer.name == "Logo").unwrap().2.id;
+            let LayerContent::Smart(object) = &mut file.layer_mut(logo).unwrap().content else { panic!("an object") };
+            object.source = SmartSource::Embedded { file_name: name.into(), bytes: source.into() };
+            let bytes = kition_photo_io::export(&file, FILE, &Default::default()).unwrap().bytes;
+            let doc = PhotoDocument::open(FILE, &bytes).unwrap();
+            match doc.save(Some("poster.kphoto")) {
+                Ok(_) => assert!(kept, "{name}: half a file was taken for its source"),
+                Err(refused) => assert!(!kept && refused.contains("\"Logo\""), "{name}: {refused}"),
+            }
+        }
+    }
+}

@@ -113,6 +113,8 @@ pub struct ImportResult {
     /// Only a stand-in picture of the file (an Affinity document whose native data couldn't be
     /// read): Open shows it with its warning; Place and other auxiliary imports refuse it.
     pub preview_only: bool,
+    /// Some of the picture is empty, because the file is damaged or ends early.
+    pub damaged: bool,
 }
 
 /// The import note for a file whose horizontal and vertical resolutions (`x`, `y`, in pixels per
@@ -241,7 +243,7 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
         // The file keeps no title: the document is named after its file, as a PSD is.
         let mut document = native.ok_or_else(no_native)?.open(bytes).map_err(IoError::KitionPhoto)?;
         document.name = name.to_string();
-        return Ok(ImportResult { document, warnings: Vec::new(), unread: Vec::new(), source_read_only: false, preview_only: false });
+        return Ok(ImportResult { document, warnings: Vec::new(), unread: Vec::new(), source_read_only: false, preview_only: false, damaged: false });
     }
     if is_psd(bytes) {
         let file = PsdFile::from_bytes(bytes)?;
@@ -256,7 +258,8 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
         let psd_import::Read { mut document, warnings, unread } = psd_import::read(&file, ctl).ok_or(IoError::Cancelled)?;
         document.name = name.to_string();
         text_import::prepare(&mut document);
-        return Ok(ImportResult { document, warnings, unread, source_read_only: false, preview_only: false });
+        let damaged = unread.iter().any(Loss::is_damage);
+        return Ok(ImportResult { document, warnings, unread, source_read_only: false, preview_only: false, damaged });
     }
     if affinity::is_affinity(bytes) || affinity::has_extension(name) {
         return affinity::import(name, bytes);
@@ -270,15 +273,11 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
     flat::import_flat(name, bytes)
 }
 
-/// Whether [`import`] has a reader for a file, by its name and first bytes. Nothing of it is
-/// decoded, so this costs the same for any size; a file damaged further on counts too.
-pub fn recognizes(name: &str, bytes: &[u8]) -> bool {
-    is_native(name, bytes)
-        || is_psd(bytes)
-        || affinity::is_affinity(bytes)
-        || raw::is_raw(bytes)
-        || opens_as_svg(name, bytes)
-        || kition_photo_codecs::detect(bytes).is_some()
+/// Whether all of a file's picture is read ([`import_native`]): not of one that is damaged or ends
+/// early, however good its first bytes are. It is decoded and let go again; its layers are not drawn
+/// together.
+pub fn reads_whole(name: &str, bytes: &[u8], native: Option<NativeFile>) -> bool {
+    import_native(name, bytes, &kition_photo_raster::Interrupt::NONE, native).is_ok_and(|read| !read.preview_only && !read.damaged)
 }
 
 /// Whether a file opens as an SVG drawing: by its name, or by what it holds.
