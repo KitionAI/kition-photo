@@ -350,3 +350,73 @@ fn now_iso_shape() {
     assert_eq!(t.len(), 20, "{t}");
     assert!(t.ends_with('Z') && &t[4..5] == "-");
 }
+
+/// Runs two edits as one step, and fails after them when `fails`.
+fn two_as_one(s: &mut Session, fails: bool) -> Result<()> {
+    compound(s, "Both", |s| {
+        s.edit("One", |doc, _| {
+            doc.resolution_dpi = 150.0;
+            Ok(())
+        })?;
+        s.edit("Two", |doc, _| {
+            doc.layers[0].name = "Both".into();
+            Ok(())
+        })?;
+        if fails { Err(bad("test", "it fails here")) } else { Ok(()) }
+    })
+}
+
+fn rename(s: &mut Session, name: &str) {
+    s.edit("Rename", |doc, _| {
+        doc.layers[0].name = name.into();
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// What its edits wrote dropped the oldest step of a full history, and the steps to redo, for good:
+/// a step that then failed had cost them.
+#[test]
+fn a_compound_step_that_fails_costs_no_step_to_undo_or_redo() {
+    let undone = |fails: bool| {
+        let mut s = session(40, 30, 8);
+        for i in 0..60 {
+            rename(&mut s, &format!("Name {i}"));
+        }
+        if fails {
+            two_as_one(&mut s, true).unwrap_err();
+        }
+        let mut steps = 0;
+        while s.undo() {
+            steps += 1;
+        }
+        (steps, d(&s).layers[0].name.clone())
+    };
+    assert_eq!(undone(true), undone(false));
+
+    let mut s = session(40, 30, 8);
+    rename(&mut s, "Renamed");
+    let renamed = d(&s);
+    assert!(s.undo());
+    let before = d(&s);
+    two_as_one(&mut s, true).unwrap_err();
+    assert!(d(&s) == before);
+    assert!(s.redo(), "the step that was undone is still one to redo");
+    assert!(d(&s) == renamed);
+}
+
+#[test]
+fn a_compound_step_is_one_to_undo_and_to_redo() {
+    let mut s = session(40, 30, 8);
+    rename(&mut s, "Renamed");
+    let before = d(&s);
+    two_as_one(&mut s, false).unwrap();
+    let after = d(&s);
+    assert_eq!((after.resolution_dpi, after.layers[0].name.as_str()), (150.0, "Both"));
+    assert!(s.undo());
+    assert!(d(&s) == before);
+    assert!(s.redo());
+    assert!(d(&s) == after);
+    assert!(s.undo() && s.undo());
+    assert!(!s.undo(), "the step took one step of the history");
+}

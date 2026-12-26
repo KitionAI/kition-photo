@@ -87,3 +87,28 @@ fn an_agent_through_the_editor_reads_and_runs_the_agents_face_and_the_person_kee
     let person_made = doc.execute("layer.new.layer", json!({ "name": "Mine" })).unwrap();
     assert!(person_made["layer"].is_u64(), "{person_made}");
 }
+
+/// The page runs a call's edits one by one for the agent. Going back to the person between two of
+/// them made each a step of its own, so one Undo brought back only the last layer.
+#[test]
+fn an_agents_call_over_several_layers_through_the_editor_is_one_step() {
+    let mut doc = PhotoDocument::create("Editor.kphoto", 120, 80).unwrap();
+    let agent = Origin::agent("agent:editor");
+    let ids: Vec<String> = ["One", "Two"]
+        .into_iter()
+        .map(|name| format!("layer:{}", doc.execute("layer.new.layer", json!({ "name": name })).unwrap()["layer"]))
+        .collect();
+    let layers = |doc: &PhotoDocument| {
+        let mut ids = Vec::new();
+        layer_ids(&doc.inspect().unwrap(), &mut ids);
+        ids
+    };
+    let before = layers(&doc);
+    doc.execute_as("edit.delete", json!({ "ids": ids }), &agent).unwrap();
+    let after = layers(&doc);
+    assert_eq!(after.len() + 2, before.len());
+    doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!(layers(&doc), before, "one Undo brings both layers back");
+    doc.execute_as("edit.redo", json!({}), &agent).unwrap();
+    assert_eq!(layers(&doc), after, "one Redo deletes both again");
+}

@@ -708,9 +708,12 @@ impl Session {
         // error instead of taking the app down. `edit` only commits a document after its closure
         // returns, so the documents are unchanged.
         self.depth += 1;
+        let holds = (self.kdm_hold, self.step_hold);
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &run_params)))
             .unwrap_or_else(|_| Err(EngineError::Other(format!("`{id}` failed with an internal error (logged); the document is unchanged"))));
         self.depth = self.depth.saturating_sub(1);
+        // One that panicked in a step of several edits ended none.
+        (self.kdm_hold, self.step_hold) = holds;
         self.jobs.spawn = false;
         self.coalesce_request = None;
         self.color_restrict = None;

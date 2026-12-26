@@ -320,33 +320,34 @@ impl PhotoDocument {
     /// takes back what the call changed. The answer names layers by their typed ids.
     fn run_kept(&mut self, command: &str, params: &Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
         let calls = agent::translate(command, params)?;
+        // One origin from the first call to the last: a gesture never spans two undo scopes, so
+        // going back to the person's between two calls would make each a step of its own.
+        let previous = origin.map(|origin| self.session.set_origin(Some(origin.clone())));
+        let done = self.run_calls(command, calls, origin);
+        if let Some(previous) = previous {
+            self.session.set_origin(previous);
+        }
+        done.map(agent::typed_answer)
+    }
+
+    fn run_calls(&mut self, command: &str, calls: Vec<agent::Call>, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {
         let key = (calls.len() > 1).then(|| format!("{command}#agent#{}", self.revision()));
-        let mut start = self.acting_as(origin, Session::begin_step).ok();
-        let mut last = Value::Null;
-        for call in calls {
+        let start = self.session.begin_step().ok();
+        let done = calls.into_iter().try_fold(Value::Null, |_, call| {
             let mut step = call.params;
             if let Some(key) = &key {
                 step["coalesce"] = json!(key);
             }
-            match self.run_unchecked(&call.command, step, origin) {
-                Ok(answer) => last = answer,
-                Err(error) => {
-                    if let Some(start) = start.take() {
-                        self.acting_as(origin, |session| session.take_back(start));
-                    }
-                    return Err(error);
-                }
+            self.run_unchecked(&call.command, step, origin)
+        });
+        match (done, start) {
+            (Ok(last), Some(start)) => self.session.end_step(start).map(|()| last).map_err(engine_error),
+            (Err(error), Some(start)) => {
+                self.session.take_back(start);
+                Err(error)
             }
+            (done, None) => done,
         }
-        Ok(agent::typed_answer(last))
-    }
-
-    /// `f` on the session as `origin` acts on it.
-    fn acting_as<T>(&mut self, origin: Option<&kition_photo_engine::Origin>, f: impl FnOnce(&mut Session) -> T) -> T {
-        let previous = self.session.set_origin(origin.cloned());
-        let done = f(&mut self.session);
-        self.session.set_origin(previous);
-        done
     }
 
     fn run_unchecked(&mut self, command: &str, params: Value, origin: Option<&kition_photo_engine::Origin>) -> Result<Value, String> {

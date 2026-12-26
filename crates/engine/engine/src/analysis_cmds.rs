@@ -183,43 +183,43 @@ fn set_quiet(s: &mut Session, f: impl FnOnce(&mut Document)) -> Result<()> {
     Ok(())
 }
 
-/// Run several commands as one history step labelled `label`.
+/// Run several commands as one history step labelled `label`. They are written to the KDM state
+/// together, once all of them succeeded: a step that fails leaves every step to undo and to redo.
 pub(crate) fn compound<R>(s: &mut Session, label: &str, f: impl FnOnce(&mut Session) -> Result<R>) -> Result<R> {
     let origin = s.origin();
+    let nested = s.kdm_hold > 0;
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
-    // Earlier changes not written yet belong to the step before this one.
-    let pending = st.sync_kdm(&origin)?;
-    st.history.add_current_external(pending);
-    // The commands' edits are one undo group on the KDM state, as they are one history step.
-    st.begin_kdm_step(true);
+    if !nested {
+        // Earlier changes not written yet belong to the step before this one.
+        st.sync_kdm_loose(&origin)?;
+    }
     let start = st.step_start();
-    let (before, history, prior, steps) = (st.doc.clone(), st.history.clone(), st.layer_target(), st.kdm_steps);
+    let (before, history, prior) = (st.doc.clone(), st.history.clone(), st.layer_target());
     s.kdm_hold += 1;
     let r = f(s);
     s.kdm_hold = s.kdm_hold.saturating_sub(1);
+    let later = s.writes_later();
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
-    // A change outside the commands' own edits that is refused fails the step as theirs would.
-    match r.and_then(|v| st.sync_kdm(&origin).map(|_| v)) {
-        Ok(v) => {
-            st.history = history;
-            if let Some(kdm) = st.kdm.as_mut() {
-                kdm.end_undo_group();
-            }
-            let taken = u32::try_from(st.kdm_steps.saturating_sub(steps)).unwrap_or(u32::MAX);
-            // As in `Session::edit`: undo targets what was selected just before the step.
-            st.history.set_current_layers(prior);
-            st.history.record(label, before, st.layer_target());
-            st.history.set_current_external(taken);
-            st.trim_kdm();
-            st.history.trim(&st.doc);
-            st.coalesce = None;
-            Ok(v)
+    let done = r.and_then(|v| {
+        st.history = history;
+        // As in `Session::edit`: undo targets what was selected just before the step.
+        st.history.set_current_layers(prior);
+        st.history.record(label, before, st.layer_target());
+        st.history.trim(&st.doc);
+        if !nested {
+            st.begin_kdm_step(false);
         }
-        Err(e) => {
-            st.take_back(start);
-            Err(e)
+        st.coalesce = None;
+        if !later {
+            // A change it refuses fails the step as one of the commands' own would.
+            st.sync_kdm_step(&origin)?;
         }
+        Ok(v)
+    });
+    if done.is_err() {
+        st.take_back(start);
     }
+    done
 }
 
 /// Current time as ISO 8601 UTC (`2026-10-01T12:34:56Z`); empty on the web (no clock).

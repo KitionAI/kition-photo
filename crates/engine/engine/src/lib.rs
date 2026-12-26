@@ -536,8 +536,12 @@ pub struct Session {
     pub comment_name: Option<String>,
     /// Commands running, counting the ones a command runs itself (0 between commands).
     depth: u32,
-    /// Inside [`analysis_cmds::compound`]: edits leave the KDM state's undo groups alone.
+    /// Inside [`analysis_cmds::compound`]: the edits are written to the KDM state once, when all of
+    /// them succeeded.
     kdm_hold: u32,
+    /// Inside a step of several edits ([`Session::begin_step`]): what they change is written to the
+    /// KDM state when the step ends, or a next history step begins in it.
+    step_hold: u32,
     /// The try-out the running command is part of ([`Session::try_out`]).
     trial: Option<trial::Trial>,
     /// Whether the command heeded it ([`Session::heeded_trial`]).
@@ -796,9 +800,16 @@ impl Session {
         let restrict = self.color_restrict;
         let largest_block = self.largest_block();
         let origin = self.origin();
+        let key = self.coalesce_request.clone();
+        // A step of several edits writes nothing before it is known to succeed: what a write
+        // drops (the steps to redo, the oldest ones) would be gone for a step that is taken back.
+        let (one_step, later) = (self.kdm_hold > 0, self.writes_later());
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
+        let new_step = key.is_none() || st.coalesce != key || !st.history.can_undo();
         // Changes made outside an edit belong to the step before this one, not to this one.
-        st.sync_kdm_loose(&origin)?;
+        if !later || (new_step && !one_step) {
+            st.sync_kdm_loose(&origin)?;
+        }
         let before = st.doc.clone();
         // Selecting layers is not a step, so the state this edit leaves behind targets what was
         // selected just before it: undoing a stroke keeps the painted layer active.
@@ -830,11 +841,7 @@ impl Session {
         // its own damage after this. A new lasso selection on a large document used to cost a
         // full recomposite (seconds on the CPU path).
         let unchanged = layer_multi_cmds::same_pixels(&before, &st.doc);
-        let key = self.coalesce_request.clone();
-        let hold = self.kdm_hold > 0;
-        let st = self.active_mut().ok_or(EngineError::NoDocument)?;
         let layers = st.layer_target();
-        let new_step = key.is_none() || st.coalesce != key || !st.history.can_undo();
         if new_step {
             st.history.set_current_layers(prior);
             st.history.record(label, before, layers);
@@ -844,12 +851,17 @@ impl Session {
         }
         // One transaction per edit; a coalescing gesture's edits share one undo group, as they
         // share one history step.
-        if new_step && !hold {
+        if new_step && !one_step {
             st.begin_kdm_step(key.is_some());
         }
-        let steps = st.sync_kdm(&origin)?;
-        st.history.add_current_external(steps);
-        st.trim_kdm();
+        if later {
+            // The next edit of the step names the layers by the numbers they keep.
+            st.number_layers();
+        } else {
+            let steps = st.sync_kdm(&origin)?;
+            st.history.add_current_external(steps);
+            st.trim_kdm();
+        }
         st.coalesce = key;
         st.revision += 1;
         st.last_damage = unchanged.then_some(kition_photo_geom::Rect::EMPTY);

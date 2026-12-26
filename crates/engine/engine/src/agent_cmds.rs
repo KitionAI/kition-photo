@@ -268,10 +268,13 @@ fn step(s: &mut Session, cmd: &str, f: impl FnOnce(&mut Session, &Step) -> Resul
     let held = hold(s)?;
     let start = s.begin_step()?;
     let step = Step { key: format!("{cmd}#{}", STEPS.fetch_add(1, Ordering::Relaxed)) };
-    let result = f(s, &step);
-    if result.is_err() {
-        s.take_back(start);
-    }
+    let result = match f(s, &step) {
+        Ok(answer) => s.end_step(start).map(|()| answer),
+        Err(error) => {
+            s.take_back(start);
+            Err(error)
+        }
+    };
     put(s, held);
     result
 }

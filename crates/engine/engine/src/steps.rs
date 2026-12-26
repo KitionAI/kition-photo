@@ -21,19 +21,49 @@ pub struct StepStart {
 }
 
 impl Session {
-    /// Where the active document is before a step of several edits, to go back to with
-    /// [`Session::take_back`] when one fails. Call both as the origin the step runs as.
+    /// Where the active document is before a step of several edits, which ends with
+    /// [`Session::end_step`], or with [`Session::take_back`] when one of them fails. Call all of
+    /// them as the origin the step runs as. The edits are written to the KDM state at the end: a
+    /// step that fails has dropped no step to redo there, nor the oldest ones.
     pub fn begin_step(&mut self) -> Result<StepStart> {
         let origin = self.origin();
+        let nested = self.writes_later();
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
-        // A change not written yet belongs to the step before this one.
-        st.sync_kdm_loose(&origin)?;
-        Ok(st.step_start())
+        if !nested {
+            // A change not written yet belongs to the step before this one.
+            st.sync_kdm_loose(&origin)?;
+        }
+        let start = st.step_start();
+        self.step_hold += 1;
+        Ok(start)
+    }
+
+    /// Ends a step whose edits all succeeded, and writes them to the KDM state. One it refuses is
+    /// taken back as a failed one is.
+    pub fn end_step(&mut self, start: StepStart) -> Result<()> {
+        self.step_hold = self.step_hold.saturating_sub(1);
+        if self.writes_later() {
+            return Ok(());
+        }
+        let origin = self.origin();
+        if let Some(st) = self.active_mut().filter(|st| st.doc.id == start.id)
+            && let Err(refused) = st.sync_kdm_step(&origin)
+        {
+            st.take_back(start);
+            return Err(refused);
+        }
+        if self.depth == 0 { self.sync_kdm_after_command() } else { Ok(()) }
+    }
+
+    /// Whether the running edits are part of a step that is written to the KDM state at its end.
+    pub(crate) fn writes_later(&self) -> bool {
+        self.kdm_hold > 0 || self.step_hold > 0
     }
 
     /// Takes a failed step back: the image, its history and its layer targets are as they were at
     /// `start`, and the step is not one to redo.
     pub fn take_back(&mut self, start: StepStart) {
+        self.step_hold = self.step_hold.saturating_sub(1);
         if let Some(st) = self.active_mut().filter(|st| st.doc.id == start.id && st.revision != start.revision) {
             st.take_back(start);
         }
@@ -62,12 +92,17 @@ impl DocState {
             self.history.mark_snapshot_steps();
         }
         self.doc = if taken > 0 {
-            // The edits' writes are taken back on the KDM state, and are not steps to redo there.
+            // A part that was written (the step held several history steps) is taken back on the
+            // KDM state, and is no step to redo there.
             self.history.clear_redo();
             let doc = self.kdm_step(start.doc, taken, true);
             self.trim_kdm();
             doc
         } else {
+            // Nothing was: only the undo group its first edit opened ends.
+            if let Some(kdm) = self.kdm.as_mut() {
+                kdm.end_undo_group();
+            }
             start.doc
         };
         self.coalesce = start.coalesce;

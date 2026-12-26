@@ -204,6 +204,19 @@ impl DocState {
         Ok(())
     }
 
+    /// Writes what a step of several edits changed ([`Session::end_step`]) as its history step's.
+    /// One that recorded none changed only what is kept outside an edit
+    /// ([`DocState::sync_kdm_loose`]).
+    pub(crate) fn sync_kdm_step(&mut self, origin: &Origin) -> Result<()> {
+        if self.history.can_redo() {
+            return self.sync_kdm_loose(origin);
+        }
+        let steps = self.sync_kdm(origin)?;
+        self.history.add_current_external(steps);
+        self.trim_kdm();
+        Ok(())
+    }
+
     /// Whether the KDM state can take `steps` undo (or redo) steps for the next history step.
     pub(crate) fn kdm_can_step(&self, steps: u32, undo: bool) -> bool {
         match &self.kdm {
@@ -478,8 +491,12 @@ impl Session {
     }
 
     /// Writes what the finished command changed outside an edit, in every document (a command
-    /// can change another document than the active one).
+    /// can change another document than the active one). A step of several commands writes at its
+    /// end ([`Session::end_step`]).
     pub(crate) fn sync_kdm_after_command(&mut self) -> Result<()> {
+        if self.writes_later() {
+            return Ok(());
+        }
         let origin = self.origin();
         let mut result = Ok(());
         for st in &mut self.docs {

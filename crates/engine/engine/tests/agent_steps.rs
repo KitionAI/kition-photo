@@ -79,3 +79,75 @@ fn a_call_that_fails_partway_leaves_nothing_without_a_kdm_state() {
     assert!(s.active().unwrap().kdm().is_none(), "the control: it has none");
     fails_partway(&mut s, &ids);
 }
+
+/// A call that fails over two layers, the second one locked where it stands.
+fn failing(s: &mut Session, ids: &[LayerId]) {
+    let error = agent(s, "layer.transform", json!({"ids": typed(ids), "rotation": 90})).unwrap_err().to_string();
+    assert!(error.contains("locked"), "{error}");
+}
+
+fn name(s: &Session, id: LayerId) -> String {
+    s.active().unwrap().doc.layer(id).unwrap().name.clone()
+}
+
+/// The history is as long as it gets, so one more step drops the oldest: the edits of a call that
+/// then fails would drop it from the KDM state, and the agent's first step could not be undone.
+#[test]
+fn a_call_that_fails_partway_drops_no_older_step() {
+    let undone = |fails: bool| {
+        let (mut s, ids) = image(&["A", "B"]);
+        s.execute("layer.setProps", json!({"layer": ids[1].0, "locks": {"position": true}})).unwrap();
+        for i in 0..60 {
+            agent(&mut s, "layer.renameLayer", json!({"layer": ids[0].0, "name": format!("A {i}")})).unwrap();
+        }
+        if fails {
+            failing(&mut s, &ids);
+        }
+        let previous = s.set_origin(Some(Origin::agent("agent:a")));
+        let mut steps = 0;
+        while s.undo() {
+            steps += 1;
+        }
+        s.set_origin(previous);
+        (steps, name(&s, ids[0]))
+    };
+    let without = undone(false);
+    assert!(without.0 > 1 && without.0 < 60, "the control: the history let go of its oldest steps ({})", without.0);
+    assert_eq!(undone(true), without, "every step the history holds is still undone, down to the same name");
+}
+
+/// The agent took a step back: a call that then fails leaves it to be redone.
+#[test]
+fn a_call_that_fails_partway_keeps_what_there_is_to_redo() {
+    let (mut s, ids) = image(&["A", "B"]);
+    s.execute("layer.setProps", json!({"layer": ids[1].0, "locks": {"position": true}})).unwrap();
+    agent(&mut s, "layer.renameLayer", json!({"layer": ids[0].0, "name": "Renamed"})).unwrap();
+    let previous = s.set_origin(Some(Origin::agent("agent:a")));
+    assert!(s.undo());
+    s.set_origin(previous);
+    assert_eq!(name(&s, ids[0]), "A");
+    failing(&mut s, &ids);
+    let previous = s.set_origin(Some(Origin::agent("agent:a")));
+    assert!(s.redo(), "the step that was undone is still one to redo");
+    assert_eq!(name(&s, ids[0]), "Renamed");
+    assert!(s.undo());
+    s.set_origin(previous);
+    assert_eq!(name(&s, ids[0]), "A");
+}
+
+/// The edits of a call that succeeds are one step, to undo and to redo.
+#[test]
+fn a_call_over_several_layers_is_one_step() {
+    let (mut s, ids) = image(&["A", "B"]);
+    let before = s.active().unwrap().doc.clone();
+    agent(&mut s, "layer.transform", json!({"ids": typed(&ids), "rotation": 90})).unwrap();
+    let after = s.active().unwrap().doc.clone();
+    assert!(before != after);
+    let previous = s.set_origin(Some(Origin::agent("agent:a")));
+    assert!(s.undo());
+    assert!(s.active().unwrap().doc == before, "one Undo takes back both layers");
+    assert!(!s.undo(), "and there is no other of the agent's");
+    assert!(s.redo());
+    assert!(s.active().unwrap().doc == after);
+    s.set_origin(previous);
+}

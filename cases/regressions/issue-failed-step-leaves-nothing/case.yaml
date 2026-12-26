@@ -3,7 +3,9 @@ id: regressions/issue-failed-step-leaves-nothing
 feature: photo.agent.recover
 intent: >-
   An agent's command that fails partway leaves the image, its history and its KDM state as they
-  were, with nothing to redo, also when the image has no KDM state.
+  were, also when the image has no KDM state: nothing of it to redo, every older step still there
+  to undo when the history is full, and a step undone before it still there to redo. One that
+  succeeds over several layers is one step, through the open editor too.
 layer: gate
 dimension: ai
 source:
@@ -13,6 +15,8 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-photo-engine, test: agent_steps }
+  - cargo-test: { package: kition-photo-engine, filter: "analysis_cmds::tests::a_compound_step" }
+  - cargo-test: { package: kition-photo-kit, test: editor_agent_face, filter: an_agents_call_over_several_layers }
 expected:
   - actual: out:exit
     compare: exit
