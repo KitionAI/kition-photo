@@ -16,6 +16,8 @@ use kition_photo_doc::{Document, Layer, LayerContent, Metadata, SmartSource};
 use kition_photo_geom::Rect;
 use serde_json::json;
 
+use crate::DocState;
+
 /// At most this many diagnostics of one code; the rest are counted in one `photo.truncated`.
 pub const PER_CODE: usize = 100;
 
@@ -55,15 +57,51 @@ impl Fonts for Families<'_> {
     }
 }
 
+/// [`check_document`], and what the image's file does not hold: what of a PSD the reader could not
+/// read ([`DocState::unread`]), and what of the image a PSD has no place for ([`DocState::not_kept`]).
+pub fn check_state(state: &DocState) -> Vec<Diagnostic> {
+    let mut found = shared(&state.doc);
+    if !state.unread.is_empty() {
+        found.push(Diagnostic::new(
+            NOT_KEPT,
+            Severity::Warning,
+            format!(
+                "The image does not hold all that is in the file it was opened from: {}. A save under the file's own name is refused, so the file keeps it: save the image as a Kition Image (.kphoto), or as a PSD under another name.",
+                kition_photo_io::list_losses(&state.unread)
+            ),
+        ));
+    }
+    for loss in state.not_kept() {
+        let told = Diagnostic::new(
+            NOT_KEPT,
+            Severity::Warning,
+            format!("A PSD does not keep {}: save the image as a Kition Image (.kphoto) to keep it.", loss.text),
+        );
+        found.push(match loss.layer {
+            Some(layer) => told.on(on(layer.0)),
+            None => told,
+        });
+    }
+    found.finish()
+}
+
+/// The code of [`check_state`]'s own findings.
+const NOT_KEPT: &str = "photo.not-kept";
+
 /// [`check_fonts`] with the engine's own font database (bundled, served, and system fonts).
 pub fn check_document(doc: &Document) -> Vec<Diagnostic> {
+    shared(doc).finish()
+}
+
+/// [`check_document`]'s findings.
+fn shared(doc: &Document) -> Found {
     let mut found = {
         let mut text = kition_photo_text::shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         structural(doc, &mut text.fonts)
     };
     poster_check::check(doc, &mut found);
     split_check::check(doc, &mut found);
-    found.finish()
+    found
 }
 
 /// [`check_fonts`] where `has_font` says whether a family can be drawn here, and every

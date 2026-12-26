@@ -322,7 +322,25 @@ pub fn fixture_files() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
         };
         out.push((name, bytes));
     }
+    out.push(("check-not-kept.psd", bitmap()));
     Ok(out)
+}
+
+/// A PSD in a colour mode the kit reads as another and does not write: 1-bit Bitmap, 16 x 2 px,
+/// black on the left and white on the right.
+fn bitmap() -> Vec<u8> {
+    let mut file = b"8BPS".to_vec();
+    file.extend_from_slice(&1u16.to_be_bytes());
+    file.extend_from_slice(&[0; 6]);
+    file.extend_from_slice(&1u16.to_be_bytes()); // channels
+    file.extend_from_slice(&2u32.to_be_bytes()); // height
+    file.extend_from_slice(&16u32.to_be_bytes()); // width
+    file.extend_from_slice(&1u16.to_be_bytes()); // bits a channel
+    file.extend_from_slice(&0u16.to_be_bytes()); // Bitmap
+    file.extend_from_slice(&[0; 12]); // no colour data, resources or layers
+    file.extend_from_slice(&0u16.to_be_bytes()); // the picture, uncompressed
+    file.extend_from_slice(&[0xff, 0x00, 0xff, 0x00]);
+    file
 }
 
 /// A `.kphoto` as the kit saves it once it has opened it (a package opened saves as one): what a

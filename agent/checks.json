@@ -124,5 +124,11 @@
     "severity": "warning",
     "summary": "The background a layer split completed behind its subjects shows a visible seam along the edge of the filled area.",
     "fixture": "check-split-fill-seam.psd"
+  },
+  {
+    "code": "photo.not-kept",
+    "severity": "warning",
+    "summary": "The image and its PSD do not hold the same: something in the file could not be read, so the file is not saved over, or the image holds something a PSD has no place for, so a save goes without it.",
+    "fixture": "check-not-kept.psd"
   }
 ]

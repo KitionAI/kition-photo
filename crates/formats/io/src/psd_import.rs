@@ -15,6 +15,7 @@ use kition_photo_raster::Surface;
 
 use crate::adjust_map::{self, ADJUSTMENT_KEYS};
 use crate::blocks;
+use crate::loss::{Loss, mode_name};
 use crate::pixels::{interleave, max_sample, sample_for_depth, zero_sample};
 
 /// Resources that are mapped to document fields or regenerated on export.
@@ -51,6 +52,8 @@ pub(crate) struct Ctx<'a> {
     pub cc: usize,
     pub cmyk: bool,
     pub warnings: Vec<String>,
+    /// What of the file the document lacks ([`crate::ImportResult::unread`]).
+    pub unread: Vec<Loss>,
     /// Document resolution (type sizes are converted to points with it).
     pub dpi: f32,
     /// The parsed `Txt2` block (type settings EngineData lacks, e.g. optical kerning).
@@ -64,7 +67,7 @@ pub(crate) struct Ctx<'a> {
     pub total: usize,
 }
 
-fn doc_mode(m: PsdMode) -> Option<ColorMode> {
+pub(crate) fn doc_mode(m: PsdMode) -> Option<ColorMode> {
     Some(match m {
         PsdMode::Bitmap => ColorMode::Bitmap,
         PsdMode::Grayscale => ColorMode::Grayscale,
@@ -108,12 +111,26 @@ impl Ctx<'_> {
         self.warnings.push(s.into());
     }
 
+    /// Notes what of the file the document lacks, once.
+    fn lost(&mut self, loss: Loss) {
+        if !self.unread.contains(&loss) {
+            self.unread.push(loss);
+        }
+    }
+
     fn channel_plane(&mut self, rec: &LayerRecord, id: i16, name: &str) -> Option<Vec<u8>> {
         rec.channel(id)?;
         match rec.decode_channel(id, self.file.header.depth, self.file.header.version) {
             Ok(p) => Some(p),
             Err(e) => {
                 self.warn(format!("layer \"{name}\": channel {id} could not be decoded ({e}); treated as empty"));
+                let mask = matches!(id, CHANNEL_USER_MASK | CHANNEL_REAL_USER_MASK);
+                let loss = if mask {
+                    Loss::new("layerMask", name, format!("the mask of layer \"{name}\" is damaged"))
+                } else {
+                    Loss::new("layerPixels", name, format!("the pixels of layer \"{name}\" are damaged"))
+                };
+                self.lost(loss);
                 None
             }
         }
@@ -195,6 +212,7 @@ impl Ctx<'_> {
             Ok(m) => m,
             Err(e) => {
                 self.warn(format!("layer \"{name}\": {e}; the filter mask was ignored"));
+                self.lost(Loss::new("filterMask", name, format!("the filter mask of layer \"{name}\" is damaged")));
                 None
             }
         }
@@ -210,6 +228,7 @@ impl Ctx<'_> {
             Some(b) => b,
             None => {
                 self.warn(format!("layer \"{}\": unknown blend mode {:?}; using Normal", l.name, String::from_utf8_lossy(&key)));
+                self.lost(Loss::new("blendMode", &l.name, format!("the blend mode of layer \"{}\" is one Photo does not know", l.name)));
                 BlendMode::Normal
             }
         };
@@ -461,6 +480,7 @@ impl Ctx<'_> {
                             rec.name(),
                             kition_photo_doc::MAX_GROUP_DEPTH
                         ));
+                        self.lost(Loss::new("group", rec.name(), format!("group \"{}\" is nested too deep to read", rec.name())));
                         Vec::new()
                     } else {
                         self.build(children, depth + 1)
@@ -567,12 +587,26 @@ pub fn psd_to_document(file: &PsdFile) -> (Document, Vec<String>) {
 /// [`psd_to_document`] for a background open: checks `ctl` per layer record and reports
 /// progress. `None` when cancelled.
 pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt) -> Option<(Document, Vec<String>)> {
+    read(file, ctl).map(|read| (read.document, read.warnings))
+}
+
+/// A PSD as a document ([`read`]).
+pub(crate) struct Read {
+    pub document: Document,
+    pub warnings: Vec<String>,
+    pub unread: Vec<Loss>,
+}
+
+/// [`psd_to_document_with`], with what of the file the document lacks.
+pub(crate) fn read(file: &PsdFile, ctl: &kition_photo_raster::Interrupt) -> Option<Read> {
     // Layers made while reading take no numbers of a document being edited around this.
     let _detached = kition_photo_doc::detached();
     let h = &file.header;
     let mut warnings = Vec::new();
+    let mut unread = Vec::new();
     let mode = doc_mode(h.color_mode).unwrap_or_else(|| {
         warnings.push(format!("unknown color mode {}; importing as RGB", h.color_mode.as_u16()));
+        unread.push(Loss::new("unknownMode", "", "its color mode is one Photo does not know"));
         ColorMode::Rgb
     });
     let layered = matches!(mode, ColorMode::Grayscale | ColorMode::Rgb | ColorMode::Cmyk | ColorMode::Lab) && h.depth != 1;
@@ -655,6 +689,7 @@ pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt
         cc,
         cmyk: fmt.mode == ColorMode::Cmyk,
         warnings,
+        unread,
         dpi: doc.resolution_dpi,
         txt2: file.global_blocks.iter().find(|b| &b.key == b"Txt2").and_then(|b| kition_photo_text::psd::parse_txt2(&b.data)),
         filter_effects: Vec::new(),
@@ -669,7 +704,10 @@ pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt
         }
         match kition_photo_psd::filter_effects::FilterEffects::parse(&b.data) {
             Ok(fx) => cx.filter_effects.extend(fx.items),
-            Err(e) => cx.warn(format!("editable filter masks ({}) could not be read: {e}", b.key_str())),
+            Err(e) => {
+                cx.warn(format!("editable filter masks ({}) could not be read: {e}", b.key_str()));
+                cx.lost(Loss::new("filterMasks", "", "the masks of its editable filters are damaged"));
+            }
         }
     }
     if ctl.cancelled() {
@@ -692,6 +730,11 @@ pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt
         ctl.progress(0.1);
         if let Err(e) = &m {
             cx.warn(format!("merged image could not be decoded: {e}"));
+            cx.lost(if layered && !file.layers().is_empty() {
+                Loss::new("channels", "", "its alpha and spot channels are damaged")
+            } else {
+                Loss::new("picture", "", "its picture is damaged")
+            });
         }
         Some(m)
     } else {
@@ -706,6 +749,7 @@ pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt
         }
         if !file.layers().is_empty() {
             cx.warn(format!("Multichannel documents have no layers: {} layer records were not imported", file.layers().len()));
+            cx.lost(Loss::new("layers", mode_name(mode), "its layers are not read: a Multichannel image has none"));
         }
     } else if layered {
         let tree = file.layer_tree();
@@ -781,6 +825,8 @@ pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt
         } else {
             cx.warn(format!("{:?} {}-bit document converted to {:?} 8-bit for editing", h.color_mode, h.depth, fmt.mode));
         }
+        let (from, to) = (mode_name(mode), mode_name(fmt.mode));
+        cx.lost(Loss::new("colorMode", from, format!("it is {}-bit {from}, which Photo edits as 8-bit {to}", h.depth)));
         if h.color_mode == PsdMode::Indexed && file.color_mode_data.len() >= 768 {
             // Planar palette: 256 reds, 256 greens, 256 blues (the Color Table).
             let m = &file.color_mode_data;
@@ -877,5 +923,5 @@ pub fn psd_to_document_with(file: &PsdFile, ctl: &kition_photo_raster::Interrupt
     }
     crate::resource_keys::read(file, &mut doc, crate::resource_keys::Container::Psd);
     ctl.progress(1.0);
-    Some((doc, cx.warnings))
+    Some(Read { document: doc, warnings: cx.warnings, unread: cx.unread })
 }

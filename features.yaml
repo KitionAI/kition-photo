@@ -12,7 +12,7 @@ features:
     commands: [file.placeEmbedded, layer.add, file.export]
     paths: [crates/engine/engine/src/file_cmds/movie.rs, bindings/wasm/src/export.rs, web/src/io/files.ts, web/src/io/exportOptions.tsx]
     gap: Sound follows layer visibility and playback rate. Individual frame edits do not splice the source recording.
-    cases: [photo.timeline.movie/placed-frames, photo.timeline.movie/sound]
+    cases: [photo.timeline.movie/placed-frames, photo.timeline.movie/sound, regressions/issue-psd-does-not-keep]
     since: "2026-12-14"
   - id: photo.poster.layout
     title: Editable poster typography and revisions
@@ -287,7 +287,7 @@ features:
     paths: [crates/engine/automation/src/workspace.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/file_cmds.rs, bindings/wasm/src/mutates.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-11]
+    cases: [regressions/issue-11, regressions/issue-file-not-read-whole]
     since: "2026-11-17"
   - id: photo.file.place
     title: "Place embedded and linked files; import comments, video frames and data sets"

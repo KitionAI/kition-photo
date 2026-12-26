@@ -53,6 +53,7 @@ impl PhotoDocument {
     /// read again (the stored KDM state holds what it holds, plus the comments). A file changed
     /// since wins whole, its comments with it.
     pub fn open_with_kdm_state_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
+        let mut read = FileRead::default();
         let restored = decode_assets(blobs).and_then(|handed| {
             let mut session = crate::new_session();
             // The new document is the active one, as after `open`, and is saved to `name`.
@@ -66,7 +67,8 @@ impl PhotoDocument {
                 None => {
                     // A PSD brings its own pixels: the bytes of the tiles it decodes to, so the
                     // stored KDM state shows what the file holds before the host's store answers.
-                    let mut assets = file_assets(name, bytes);
+                    read = file_read(name, bytes);
+                    let mut assets = std::mem::take(&mut read.assets);
                     assets.0.extend(handed.0);
                     session.open_snapshot(snapshot, assets, name).map_err(|error| error.to_string())?;
                 }
@@ -78,12 +80,13 @@ impl PhotoDocument {
         });
         let Ok((session, carried)) = restored else { return Self::open(name, bytes) };
         let mut opened = Self::saved_as(session, name);
+        opened.hold_unread(&read.unread);
         // A PSD carries no KDM state: the host hands back the stored one whatever the file's stamp
         // (UI-R1), and the file is the document. The file the KDM state was saved with saves to the
         // same bytes, and changes nothing; any other is taken in as one `import` change (reading
         // a PSD back is not exact for every layer, so its content is compared as the saved bytes).
         // A file unchanged since the KDM state was stored is the KDM state's, whose comments stay.
-        if !carried && !file_unchanged && opened.save(Some(name)).ok().as_deref() != Some(bytes) {
+        if !carried && !file_unchanged && opened.bytes_as(name).ok().as_deref() != Some(bytes) {
             let file = Self::open(name, bytes)?;
             // The comment threads the file still holds as the stored KDM state has them keep what
             // their notes cannot hold (their layers, area, quote, label and replies).
@@ -512,14 +515,23 @@ fn decode_assets(bytes: &[u8]) -> Result<MemoryBlobs, String> {
     Ok(MemoryBlobs(map))
 }
 
-/// The bytes of the assets a file decodes to (a PSD's tiles and kept parts): what it brings of
-/// its own when it opens on a stored KDM state. Empty when it does not open.
-fn file_assets(name: &str, bytes: &[u8]) -> MemoryBlobs {
-    let Ok(mut file) = PhotoDocument::open(name, bytes) else { return MemoryBlobs::default() };
-    if file.version().is_err() {
-        return MemoryBlobs::default();
+/// What a file brings of its own when it opens on a stored KDM state.
+#[derive(Default)]
+struct FileRead {
+    /// The bytes of the assets it decodes to: a PSD's tiles and kept parts.
+    assets: MemoryBlobs,
+    /// What of it the image lacks.
+    unread: Vec<kition_photo_io::Loss>,
+}
+
+/// Reads a file for [`FileRead`]; empty when it does not open.
+fn file_read(name: &str, bytes: &[u8]) -> FileRead {
+    let Ok(mut file) = PhotoDocument::open(name, bytes) else { return FileRead::default() };
+    let mut read = file.state().map(|state| FileRead { unread: state.unread.clone(), ..Default::default() }).unwrap_or_default();
+    if file.version().is_ok() {
+        read.assets = file.session.blobs().cloned().unwrap_or_default();
     }
-    file.session.blobs().cloned().unwrap_or_default()
+    read
 }
 
 /// The comment members (`reconcileComments`, `setCommentRole`, `setCommentName`), exported by

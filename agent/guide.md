@@ -236,3 +236,7 @@ what the person asked for. Every code the kit reports is on the [checks page](/k
   much of its matte. Split again with `include`/`exclude` points on that edge.
 - `photo.split-fill-seam` (warning) flags a visible seam around the background a split completed
   behind its subjects. Retouch it, or keep the subjects over it.
+- `photo.not-kept` (warning): the image and its PSD do not hold the same. The message says which:
+  something in the file could not be read, so a save over the file is refused, or the image holds
+  something a PSD has no place for (a movie, a timeline), so a save goes without it. Save it as a
+  `.kphoto`, which keeps everything.

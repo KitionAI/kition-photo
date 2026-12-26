@@ -38,6 +38,7 @@ pub mod effects_map;
 mod flat;
 mod gradient_bake;
 pub mod linked;
+mod loss;
 mod multichannel_map;
 pub mod object_layer_map;
 pub mod pattern_map;
@@ -60,6 +61,7 @@ use kition_photo_psd::{PsdError, PsdFile};
 
 pub use adjust_map::ADJUSTMENT_KEYS;
 pub use flat::{document_to_image, import_tiff_page};
+pub use loss::{Loss, list as list_losses, not_in_psd};
 pub use psd_export::{PsdExportOptions, document_to_psd, document_to_psd_with};
 pub use psd_import::{psd_to_document, psd_to_document_with};
 
@@ -99,6 +101,9 @@ pub struct ImportResult {
     pub document: Document,
     /// Human-readable notes about anything approximated or dropped.
     pub warnings: Vec<String>,
+    /// What the reader could not read of a PSD, or converted: a save under the file's own name
+    /// would take it out of the file.
+    pub unread: Vec<Loss>,
     /// Save must not write back to the source (an Affinity document: Kition Photo can't write it).
     pub source_read_only: bool,
     /// Only a stand-in picture of the file (an Affinity document whose native data couldn't be
@@ -228,7 +233,7 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
         // The file keeps no title: the document is named after its file, as a PSD is.
         let mut document = native.ok_or_else(no_native)?.open(bytes).map_err(IoError::KitionPhoto)?;
         document.name = name.to_string();
-        return Ok(ImportResult { document, warnings: Vec::new(), source_read_only: false, preview_only: false });
+        return Ok(ImportResult { document, warnings: Vec::new(), unread: Vec::new(), source_read_only: false, preview_only: false });
     }
     if is_psd(bytes) {
         let file = PsdFile::from_bytes(bytes)?;
@@ -239,10 +244,10 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &kition_photo_raster::Interrupt,
         }
         ctl.check().map_err(|_| IoError::Cancelled)?;
         ctl.progress(0.05);
-        let (mut document, warnings) = psd_import::psd_to_document_with(&file, ctl).ok_or(IoError::Cancelled)?;
+        let psd_import::Read { mut document, warnings, unread } = psd_import::read(&file, ctl).ok_or(IoError::Cancelled)?;
         document.name = name.to_string();
         text_import::prepare(&mut document);
-        return Ok(ImportResult { document, warnings, source_read_only: false, preview_only: false });
+        return Ok(ImportResult { document, warnings, unread, source_read_only: false, preview_only: false });
     }
     if affinity::is_affinity(bytes) || affinity::has_extension(name) {
         return affinity::import(name, bytes);

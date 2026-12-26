@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-psd-does-not-keep
+feature: photo.timeline.movie
+intent: >-
+  What an image holds and a PSD has no place for (a movie, a timeline) is told by check and by
+  inspect; the rest is saved, and a .kphoto keeps all of it.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/not_kept.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: what_a_psd_has_no_place_for_is_told_and_the_rest_is_saved }
+  - cargo-test: { package: kition-photo-io, filter: what_a_psd_has_no_place_for_is_named }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

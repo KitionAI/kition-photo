@@ -446,6 +446,7 @@ impl Session {
                 let (index, color) = s.open_document(r.document, None);
                 if let Some(st) = s.active_mut() {
                     st.source_read_only = r.source_read_only;
+                    st.unread = r.unread;
                 }
                 Ok(json!({"document": index, "name": name_a, "warnings": r.warnings, "color": color}))
             },

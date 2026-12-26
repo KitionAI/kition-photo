@@ -215,6 +215,10 @@ pub struct DocState {
     /// The document was opened from a package (a `.kphoto` carrying its assets' bytes): it saves
     /// as one again.
     pub(crate) file_package: bool,
+    /// What of the PSD it was opened from the document lacks, because the reader could not read it
+    /// or converted it ([`kition_photo_io::ImportResult::unread`]): the document is not saved over
+    /// that file ([`DocState::keeps_file`]).
+    pub unread: Vec<kition_photo_io::Loss>,
     /// `doc` as last written to (or read from) `kdm`: a different pointer means there is
     /// something to write.
     pub(crate) synced: Arc<Document>,
@@ -279,6 +283,7 @@ impl Clone for DocState {
             file_doc_id: self.file_doc_id.clone(),
             file_extra: self.file_extra.clone(),
             file_package: self.file_package,
+            unread: self.unread.clone(),
             doc: self.doc.clone(),
             history: self.history.clone(),
             other_history: self.other_history.clone(),
@@ -333,6 +338,7 @@ impl DocState {
             file_doc_id: None,
             file_extra: Vec::new(),
             file_package: false,
+            unread: Vec::new(),
             kdm_steps: 0,
             active_layer,
             selected_layers: active_layer.into_iter().collect(),

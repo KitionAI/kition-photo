@@ -144,6 +144,30 @@ impl PhotoDocument {
         }
     }
 
+    /// The image as the bytes of a file named `target`, in that name's format; the document and its
+    /// name are unchanged. [`KitDocument::save`] writes a file through it, and what makes a file of
+    /// another name (Save As, Save as Kition Image, Export as PSD) asks it.
+    pub fn bytes_as(&self, target: &str) -> Result<Vec<u8>, String> {
+        let state = self.state()?;
+        let native = kition_photo_engine::kition_photo_bridge::is_kition_photo_name;
+        if native(target) {
+            return state.save_kphoto().map_err(|error| error.to_string());
+        }
+        let lower = target.to_ascii_lowercase();
+        if lower.ends_with(".psd") || lower.ends_with(".psb") {
+            return state.psd_bytes(target).map_err(|error| error.to_string());
+        }
+        let exported = kition_photo_io::export(&state.doc, target, &kition_photo_io::ExportOptions::default()).map_err(|error| error.to_string())?;
+        Ok(exported.bytes)
+    }
+
+    /// Notes what of its file the image lacks ([`kition_photo_engine::DocState::unread`]).
+    pub(crate) fn hold_unread(&mut self, unread: &[kition_photo_io::Loss]) {
+        if let Some(state) = self.session.active_mut() {
+            state.unread = unread.to_vec();
+        }
+    }
+
     fn state(&self) -> Result<&kition_photo_engine::DocState, String> {
         self.session.active().ok_or_else(|| "no document is open".to_owned())
     }
@@ -782,6 +806,7 @@ impl KitDocument for PhotoDocument {
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
         let saved = self.take_editor_state();
         self.session.reconcile_reread(&fresh.state()?.doc).map_err(|error| error.to_string())?;
+        self.hold_unread(&fresh.state()?.unread);
         self.put_back(&saved)?;
         Ok(true)
     }
@@ -802,8 +827,11 @@ impl KitDocument for PhotoDocument {
                 }
                 Self::saved_as(session, &self.name)
             }
-            _ => Self::open(&self.name, &self.save(None)?)?,
+            _ => Self::open(&self.name, &self.bytes_as(&self.name)?)?,
         };
+        if let Some(opened) = fork.session.active_mut() {
+            opened.unread.clone_from(&state.unread);
+        }
         fork.carry_kdm_state_objects(self)?;
         fork.restore_editor_state(&self.editor_state())?;
         Ok(fork)
@@ -913,19 +941,15 @@ impl KitDocument for PhotoDocument {
     /// has none yet): `content.json`, the state alone (kition-sdk data model 7.4), so reopening it
     /// keeps the same document identity and object ids, and an unchanged document saves the same
     /// bytes. It holds no asset bytes (the host keeps them) unless the document was opened from a
-    /// package or has made no KDM state yet ([`PhotoDocument::save_package`]).
+    /// package or has made no KDM state yet ([`PhotoDocument::save_package`]). Under its own name it
+    /// is refused while the image lacks some of what the file holds
+    /// ([`kition_photo_engine::DocState::keeps_file`]).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let target = name.unwrap_or(&self.name);
-        let state = self.state()?;
-        if kition_photo_engine::kition_photo_bridge::is_kition_photo_name(target) {
-            return state.save_kphoto().map_err(|error| error.to_string());
+        if target == self.name {
+            self.state()?.keeps_file(target).map_err(|error| error.to_string())?;
         }
-        let lower = target.to_ascii_lowercase();
-        if lower.ends_with(".psd") || lower.ends_with(".psb") {
-            return state.psd_bytes(target).map_err(|error| error.to_string());
-        }
-        let exported = kition_photo_io::export(&state.doc, target, &kition_photo_io::ExportOptions::default()).map_err(|error| error.to_string())?;
-        Ok(exported.bytes)
+        self.bytes_as(target)
     }
 
     /// The host (KHP A41) and `file.export` expose the same formats. MP4 requires a timeline.
@@ -976,14 +1000,14 @@ impl KitDocument for PhotoDocument {
         if agent::serves_agents() {
             return self.agent_check();
         }
-        self.state().map(|state| kition_photo_engine::check::check_document(&state.doc)).unwrap_or_default()
+        self.state().map(kition_photo_engine::check::check_state).unwrap_or_default()
     }
 
     /// What is wrong with the image as an agent reads it, in the headless kit and through the
     /// person's editor alike: each fix a step an agent runs as it is, naming layers by their typed
     /// ids ([`agent::agent_fix`]).
     fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let found = self.state().map(|state| kition_photo_engine::check::check_document(&state.doc)).unwrap_or_default();
+        let found = self.state().map(kition_photo_engine::check::check_state).unwrap_or_default();
         found.into_iter().map(agent::agent_fix).collect()
     }
 
@@ -1405,7 +1429,7 @@ pub mod web {
         /// document and its name are unchanged.
         #[wasm_bindgen(js_name = bytesAs)]
         pub fn bytes_as(&self, name: &str) -> Result<Vec<u8>, JsError> {
-            kition_kit::KitDocument::save(&self.0, Some(name)).map_err(error)
+            self.0.bytes_as(name).map_err(error)
         }
 
         /// The image as a `.kphoto` package: the file with the bytes of every asset its content

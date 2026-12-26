@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-file-not-read-whole
+feature: photo.file.documents
+intent: >-
+  A PSD the kit could not read whole, or reads as another colour mode, is not saved over: a save
+  under its name is refused with a sentence, check names it, and the image saves as another file.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: bindings/wasm/tests/not_kept.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: a_file_photo_reads_as_another_mode_is_not_saved_over }
+  - cargo-test: { package: kition-photo-kit, test: not_kept, filter: the_same_file_on_its_stored_state_is_not_saved_over_either }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

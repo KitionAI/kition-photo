@@ -189,7 +189,11 @@ impl Session {
             return Ok(index);
         }
         let imported = kition_photo_io::import(name, bytes).map_err(|error| EngineError::Other(error.to_string()))?;
-        Ok(self.add_document(imported.document, Some(name.to_owned())))
+        let index = self.add_document(imported.document, Some(name.to_owned()));
+        if let Some(state) = self.docs.get_mut(index) {
+            state.unread = imported.unread;
+        }
+        Ok(index)
     }
 }
 
@@ -216,6 +220,30 @@ impl DocState {
             None => kdm_model::kphoto::save(&self.doc, self.doc_id().as_deref()),
         }
         .map_err(kdm_error)
+    }
+
+    /// Refuses a save over the file the document was opened from while the document lacks some of
+    /// what the file holds ([`DocState::unread`]): the file keeps it.
+    pub fn keeps_file(&self, name: &str) -> Result<()> {
+        if self.unread.is_empty() {
+            return Ok(());
+        }
+        Err(EngineError::Other(format!(
+            "{name} is not saved over, because the open image does not hold all that is in the file: {}. Save it as a Kition Image (.kphoto), or as a PSD under another name.",
+            kition_photo_io::list_losses(&self.unread)
+        )))
+    }
+
+    /// What the document holds that its file, a PSD, does not keep ([`kition_photo_io::not_in_psd`]);
+    /// nothing for a `.kphoto`.
+    pub fn not_kept(&self) -> Vec<kition_photo_io::Loss> {
+        if !self.psd_values {
+            return Vec::new();
+        }
+        let mut lost = kition_photo_io::not_in_psd(&self.doc);
+        // The mode the file was opened in is told as what was not read.
+        lost.retain(|loss| loss.kind != "colorMode" || !self.unread.iter().any(|unread| unread.kind == loss.kind && unread.name == loss.name));
+        lost
     }
 
     /// This person's view of the image, which the file does not hold (the selection, the quick
