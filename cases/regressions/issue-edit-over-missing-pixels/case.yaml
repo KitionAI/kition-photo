@@ -4,7 +4,7 @@ feature: photo.collab.live
 intent: >-
   An edit over pixels whose bytes have not arrived is refused and changes nothing: the image, its
   history, its KDM state and the bytes it waits for stay, and the same edit works once they are
-  here.
+  here. An agent's filter is asked about the layer it names, not the one the person is on.
 layer: gate
 dimension: data-safety
 source:

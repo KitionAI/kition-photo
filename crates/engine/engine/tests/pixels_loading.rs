@@ -120,3 +120,35 @@ fn commands_that_take_every_pixel_wait_for_them() {
     // One changed channel writes them all again.
     refused(&mut s, "channel.new", json!({"name": "Second"}));
 }
+
+/// An agent's filter names its layer by its typed id: that layer's pixels are asked for, whichever
+/// layer the person is on.
+#[test]
+fn an_agents_filter_waits_for_the_layer_it_names() {
+    let mut whole = Session::new();
+    whole.execute("file.new", json!({"width": 300, "height": 200, "background": "white"})).unwrap();
+    whole.version().unwrap();
+    let mut filled = |name: &str, color: &str| -> Vec<String> {
+        let hashes = |s: &Session| s.assets().into_iter().map(|(hash, _)| hash).collect::<Vec<_>>();
+        let before = hashes(&whole);
+        whole.execute("layer.new.layer", json!({ "name": name })).unwrap();
+        whole.execute("edit.fill", json!({"color": {"rgb": color}})).unwrap();
+        hashes(&whole).into_iter().filter(|hash| !before.contains(hash)).collect()
+    };
+    let (ink, sky) = (filled("Ink", "#cc2200"), filled("Sky", "#0044cc"));
+    let invert = |id: u64| json!({"id": format!("layer:{id}"), "filter": {"kind": "invert"}});
+    let area = Rect::new(0, 0, 300, 200);
+    for (missing, lacking, other) in [("Ink", &ink, "Sky"), ("Sky", &sky, "Ink")] {
+        let mut s = arriving(&mut whole);
+        hand_over(&whole, &mut s, |hash| !lacking.iter().any(|lacks| lacks == hash));
+        assert_eq!(s.wanted_assets().len(), lacking.len(), "the control: only {missing} lacks pixels");
+        let (lacks, has) = (layer(&s, missing), layer(&s, other));
+        s.select_layer(kition_photo_doc::LayerId(has)).unwrap();
+        refused(&mut s, "filter.apply", invert(lacks));
+        s.select_layer(kition_photo_doc::LayerId(lacks)).unwrap();
+        let pixels = |s: &Session| s.active().unwrap().doc.layer(kition_photo_doc::LayerId(has)).unwrap().surface().unwrap().read_region(area);
+        let before = pixels(&s);
+        s.execute("filter.apply", invert(has)).unwrap();
+        assert_ne!(pixels(&s), before, "{other} is inverted while {missing} still waits");
+    }
+}

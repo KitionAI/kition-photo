@@ -3,7 +3,7 @@
 //! refused by [`crate::Session::edit`] ([`kdm_model::PhotoSession::overwrites_missing`]); a command
 //! that makes new pixels of all the image has, or writes them to a file, is refused here.
 
-use kition_photo_doc::Document;
+use kition_photo_doc::{Document, LayerId};
 use serde_json::Value;
 
 pub use kdm_model::PIXELS_LOADING;
@@ -66,13 +66,19 @@ const TAKES_ALL: &[&str] = &[
 /// and still answer that they did.
 const TAKES_LAYER: &[&str] = &["filter.", "image.adjustments."];
 
+/// The layer a command takes: the one it names, by its typed id in an agent's form (`"id":
+/// "layer:3"`, as [`crate::agent_cmds`] reads it) or as `layer` in the editor's, else the active one.
+fn taken(s: &Session, params: &Value) -> Result<LayerId> {
+    params.get("id").and_then(crate::agent_cmds::parse).map_or_else(|| layer_param(s, params), Ok)
+}
+
 /// Refuses command `id` while the active document lacks pixels it would take.
 pub(crate) fn refuse(s: &Session, id: &str, params: &Value) -> Result<()> {
     let Some(state) = s.active() else { return Ok(()) };
     if TAKES_ALL.iter().any(|taking| id.starts_with(taking)) {
         return state.has_all_pixels();
     }
-    let lacks = match (&state.kdm, layer_param(s, params)) {
+    let lacks = match (&state.kdm, taken(s, params)) {
         (Some(kdm), Ok(layer)) if TAKES_LAYER.iter().any(|taking| id.starts_with(taking)) => kdm.layer_lacks_pixels(layer).map_err(kdm_error)?,
         _ => false,
     };
