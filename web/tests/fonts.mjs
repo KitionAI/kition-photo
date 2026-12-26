@@ -1,18 +1,21 @@
 // The Type tool's fonts in a real browser: node tests/fonts.mjs [chromium|webkit]
-// The font list has the served families by name; choosing one fetches it and gives it to the engine
-// (a serif changes the drawn glyphs, a Chinese serif draws Chinese without boxes); type that names a
-// served family loads it; a family nothing has shows as substituted. Each check reads the engine's
-// state or the drawn canvas, and prints PASS or FAIL per step.
+// The font list has the kit's families by name, before a file of theirs is read; choosing one has its
+// file read (a serif changes the drawn glyphs, a Chinese serif draws Chinese without boxes); type that
+// names a family has its file read; a family nothing has shows as substituted. Each check reads the
+// engine's state, what was asked of the server or the drawn canvas, and prints PASS or FAIL per step.
+import { readFileSync } from 'node:fs'
 import { openEditor } from './canvas-harness.mjs'
 /** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
 const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)
 
 const which = process.argv[2] ?? 'chromium'
 const e = await openEditor(which)
-const { page, kit, step, until, details, query, choose, selectLayer, settle, shot, workspace, view } = e
+const { page, kit, step, until, details, query, choose, selectLayer, settle, shot, workspace, view, requests } = e
+const LOCK = JSON.parse(readFileSync(new URL('../../resources.lock.json', import.meta.url), 'utf8'))
+/** Whether the kit's file at `path` was read: it is served by its content's name. */
+const wasRead = (path) => requests.some((address) => address.includes(LOCK.files.find((file) => file.path === path).sha256))
 
-
-/** The families the engine has now (`text.fonts`). */
+/** The families the engine knows (`text.fonts`). */
 const engineFamilies = async () => (await query('text.fonts'))?.families ?? []
 /** Type layer `id`'s first run's family (`text.info`). */
 const familyOf = async (id) => (await query('text.info', { layer: id }))?.runs?.[0]?.style?.fontFamily ?? null
@@ -71,8 +74,8 @@ try {
   const wanted = ['Inter', 'JetBrains Mono', 'Droid Sans Fallback', 'Arimo', 'Carlito', 'Bricolage Grotesque', 'Lora', 'Tinos', 'Caladea', 'Cousine', 'Ma Shan Zheng', 'Shippori Mincho', 'BIZ UDMincho', 'BIZ UDPGothic', 'NanumGothic', 'Noto Sans Arabic']
   const missing = wanted.filter((family) => !listed.includes(family))
   step('the Type tool’s font list has the 16 families by their own names (Latin sans, serif, mono, display; Chinese Hei, Kai and a Mincho; Japanese, Korean, Arabic)', missing.length === 0 && listed.length >= 16, missing.length ? `missing ${missing.join(', ')}` : `${listed.length}: ${listed.join(', ')}`)
-  const lazily = !(await engineFamilies()).includes('Lora')
-  step('a served family is not loaded before it is used', lazily, (await engineFamilies()).join(', '))
+  const lazily = !wasRead('fonts/lora/Lora-Variable.ttf')
+  step('a family’s file is not read before it is used, and the engine knows the family', lazily && (await engineFamilies()).includes('Lora'), (await engineFamilies()).join(', '))
 
   // ---------------------------------------------------------------- a serif changes the glyphs
   const latin = await addText({ x: 80, y: 260, text: 'Hamburgefonstiv', fontSize: 72, fontFamily: 'Inter', name: 'Latin' })
@@ -102,7 +105,7 @@ try {
   await kit.getByTestId('photo-cmd-edit.redo').click()
   await until(async () => (await familyOf(latin)) === 'Lora', 40)
   await workspace.focus()
-  step('choosing Lora loads it (a moment’s loading note) and the layer is drawn in it: the glyphs change', seenLoading && (await familyOf(latin)) === 'Lora' && (await engineFamilies()).includes('Lora') && unlike(sans, serif) > 4, `family ${await familyOf(latin)}, difference ${unlike(sans, serif).toFixed(1)}`)
+  step('choosing Lora loads it (a moment’s loading note) and the layer is drawn in it: the glyphs change', seenLoading && (await familyOf(latin)) === 'Lora' && wasRead('fonts/lora/Lora-Variable.ttf') && unlike(sans, serif) > 4, `family ${await familyOf(latin)}, difference ${unlike(sans, serif).toFixed(1)}`)
   step('the field shows the chosen family, in its own face', (await fontField.inputValue()) === 'Lora' && ownFace, `${await fontField.inputValue()}, page has Lora ${ownFace}`)
 
   // ---------------------------------------------------------------- Chinese in a serif, without boxes
@@ -128,11 +131,11 @@ try {
   step('Chinese in Shippori Mincho (a Mincho, Song-style serif) draws four different characters, not boxes', inked && alike > 6, `least difference between characters ${alike.toFixed(1)}, ink ${song.map((cell) => ink(cell).toFixed(0)).join('/')}`)
   step('… and in another face than the Hei (Droid Sans Fallback) it was in', changed > 4, `difference ${changed.toFixed(1)}`)
 
-  // ---------------------------------------------------------------- a document's type loads its served family
-  const before = (await engineFamilies()).includes('Tinos')
+  // ---------------------------------------------------------------- a document's type has its family's file read
+  const before = wasRead('fonts/tinos/Tinos-Regular.ttf')
   await addText({ x: 80, y: 700, text: 'Times-like Tinos', fontSize: 40, fontFamily: 'Tinos', name: 'Tinos type' })
-  const loaded = await until(async () => (await engineFamilies()).includes('Tinos'), 100)
-  step('type that names a served family (Tinos) loads it without being chosen', !before && loaded, (await engineFamilies()).join(', '))
+  const loaded = await until(async () => wasRead('fonts/tinos/Tinos-Regular.ttf'), 100)
+  step('type that names a family (Tinos) has its file read without being chosen', !before && loaded, `read before ${before}, after ${loaded}`)
 
   // ---------------------------------------------------------------- a family nothing has
   const gone = await addText({ x: 80, y: 760, text: 'Not here', fontSize: 30, fontFamily: 'Helvetica Neue', name: 'Missing' })

@@ -1,8 +1,8 @@
-// The Type tool's served fonts: the manifest, the font list and what a
-// document needs loaded. Run with `pnpm --dir web test:parity`.
+// The Type tool's font list: the manifest and the families with their states. Run with
+// `pnpm --dir web test:parity`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { familiesToLoad, fontList, parseManifest } from './catalog.ts'
+import { fontList, parseManifest } from './catalog.ts'
 
 const MANIFEST = `# kition-resources' format
 Lora | Regular | fonts/lora/Lora-Variable.ttf | Latn,Cyrl | OFL-1.1 | fonts/lora/OFL.txt | 822a | https://example.org
@@ -32,9 +32,4 @@ test('the font list has the engine’s and the served families by name, each wit
     { family: 'Tinos', state: 'loading' },
   ])
   assert.deepEqual(fontList(['Inter'], catalog, new Set(), 'Tinos').map((item) => [item.family, item.state]), [['Inter', 'loaded'], ['Lora', 'served'], ['Tinos', 'served']])
-})
-
-test('a document loads the served families its type names that the engine lacks, once each', () => {
-  const catalog = parseManifest(MANIFEST)
-  assert.deepEqual(familiesToLoad(['Tinos', 'Inter', 'Lora', 'Tinos', 'Helvetica', ''], ['Inter', 'Lora'], catalog), ['Tinos'])
 })

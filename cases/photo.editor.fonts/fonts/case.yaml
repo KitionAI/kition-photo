@@ -3,10 +3,10 @@ id: photo.editor.fonts/fonts
 feature: photo.editor.fonts
 intent: >-
   The Type tool's fonts in a real browser: the options bar's font list names the 16
-  families (Latin sans, serif, mono and display; Chinese Hei, Kai and a Mincho; Japanese, Korean, Arabic), and a served
-  family is not loaded before it is used; choosing Lora for a type layer says it is loading, loads it and draws the
+  families (Latin sans, serif, mono and display; Chinese Hei, Kai and a Mincho; Japanese, Korean, Arabic), and a
+  family's file is not read before it is used; choosing Lora for a type layer says it is loading, reads it and draws the
   layer in it (the glyphs change) and the field shows it; Chinese in Shippori Mincho draws four different characters,
-  not boxes, in another face than Droid Sans Fallback's; type that names Tinos loads it without being chosen; a family
+  not boxes, in another face than Droid Sans Fallback's; type that names Tinos has its file read without being chosen; a family
   nothing has shows as substituted.
 layer: gate
 source:

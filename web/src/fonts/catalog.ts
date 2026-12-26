@@ -43,10 +43,3 @@ export function fontList(engine: readonly string[], catalog: FontCatalog, loadin
   const list = sorted.map((family) => ({ family, state: stateOf(family) }))
   return current && !names.has(current) ? [{ family: current, state: 'missing' }, ...list] : list
 }
-
-/** The served families a document's type names that the engine does not have yet (to load when it opens). */
-export function familiesToLoad(named: Iterable<string>, engine: readonly string[], catalog: FontCatalog): string[] {
-  const out: string[] = []
-  for (const family of named) if (family && catalog.has(family) && !engine.includes(family) && !out.includes(family)) out.push(family)
-  return out
-}

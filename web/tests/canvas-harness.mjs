@@ -15,6 +15,9 @@ export async function openEditor(which, { query: search = '', clipboard = false 
   if (shots) mkdirSync(shots, { recursive: true })
   const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
   await server.listen()
+  // The addresses asked of the server, by the page and by its engine's worker alike.
+  const requests = []
+  server.httpServer.on('request', (request) => requests.push(request.url))
   const browser = await (which === 'webkit' ? webkit : chromium).launch()
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -135,5 +138,5 @@ export async function openEditor(which, { query: search = '', clipboard = false 
     await server.close().catch(() => undefined)
     process.exit(1)
   }
-  return { page, kit, surface, workspace, primary, inspect, details, query, view, at, drag, click, settle, layerNamed, tool, choose, selectLayer, menuAt, menuLabels, step, until, shot, finish, fail }
+  return { page, kit, surface, workspace, primary, inspect, details, query, view, at, drag, click, settle, layerNamed, tool, choose, selectLayer, menuAt, menuLabels, step, until, shot, finish, fail, requests }
 }
