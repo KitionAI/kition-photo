@@ -2,6 +2,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent }
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, EyeButton, IconButton, KitElement, RenameField, Thumbnail } from '@kition/sdk/editor'
 import type { PhotoLayer } from '../photo'
+import { shownName } from '../layerNames'
 import { ADJUSTMENTS } from './AdjustmentsPanel'
 import { BLEND_MODES } from '../tools/options'
 
@@ -160,7 +161,7 @@ export function LayerRow({ layer, kind, primary, maskTarget, image, maskImage, d
         ) : (
           <span className="photo-layer-text">
             <button type="button" className="photo-layer-name" data-part="name" data-italic={layer.background} aria-pressed={selected} aria-current={primary || undefined} tabIndex={focusable ? 0 : -1} data-layer-focus={id} data-testid={`photo-layer-${id}`}>
-              {layer.name}
+              {shownName(layer, label)}
             </button>
             {kind ? (
               <span className="photo-layer-kind" data-testid={`photo-layer-kind-${id}`}>

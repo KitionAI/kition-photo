@@ -268,11 +268,17 @@ pub(crate) fn mask_new_layer(doc: &Document, l: &mut Layer, p: &Value, cmd: &str
 /// The `"path"` param of the new fill and adjustment layer commands ([`mask_new_layer`]).
 pub(crate) const NEW_LAYER_PATH: &str = r##""path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask, or white with no selection)"##;
 
+/// The name a command gives the layer it makes: its `name`, which the editor sends in the person's
+/// language, else the next free one of `usual` ("Color Fill 1").
+pub(crate) fn new_layer_name(doc: &Document, p: &Value, usual: &str) -> String {
+    p.get("name").and_then(Value::as_str).map_or_else(|| doc.next_layer_name(usual), str::to_owned)
+}
+
 fn new_adjustment(s: &mut Session, adj: Adjustment, p: &Value, cmd: &str) -> Result<Value> {
     let label = format!("New {} Layer", adj.label());
     let name = adj.label().to_string();
     let id = s.edit(&label, |doc, active| {
-        let mut l = Layer::new(doc.next_layer_name(&name), LayerContent::Adjustment(adj));
+        let mut l = Layer::new(new_layer_name(doc, p, &name), LayerContent::Adjustment(adj));
         mask_new_layer(doc, &mut l, p, cmd)?;
         let id = doc.insert_new(*active, l);
         *active = Some(id);
@@ -527,7 +533,7 @@ fn build() -> Vec<CommandSpec> {
         // Layer
         cmd!("layer.new.layer", "Layer…", ["Layer", "New"], Some("Cmd+Shift+N"), r##"{"name":str?}"##, has_doc, |s, p| {
             let id = s.edit("New Layer", |doc, active| {
-                let name = p.get("name").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| doc.next_layer_name("Layer"));
+                let name = new_layer_name(doc, p, "Layer");
                 let id = doc.insert_new(*active, Layer::raster(name, doc.pixel_format()));
                 *active = Some(id);
                 Ok(id)
@@ -537,7 +543,7 @@ fn build() -> Vec<CommandSpec> {
         }),
         cmd!("layer.new.group", "Group…", ["Layer", "New"], None, r##"{"name":str?}"##, has_doc, |s, p| {
             let id = s.edit("New Group", |doc, active| {
-                let name = p.get("name").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| doc.next_layer_name("Group"));
+                let name = new_layer_name(doc, p, "Group");
                 let id = doc.insert_new(*active, Layer::group(name, vec![]));
                 *active = Some(id);
                 Ok(id)
@@ -799,13 +805,13 @@ fn build() -> Vec<CommandSpec> {
             "Solid Color…",
             ["Layer", "New Fill Layer"],
             None,
-            r##"{"color":object=foreground,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask, making a shape; else the selection is the layer mask)}"##,
+            r##"{"name":str?,"color":object=foreground,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask, making a shape; else the selection is the layer mask)}"##,
             has_doc,
             |s, p| {
                 let c = color_param(p, "color", s.tools.foreground);
                 let id = s.edit("New Color Fill Layer", |doc, active| {
                     let fill = LayerFill::Solid(Color::rgba(c[0], c[1], c[2], c[3])).in_mode(doc.mode);
-                    let mut l = Layer::new(doc.next_layer_name("Color Fill"), LayerContent::Fill(fill));
+                    let mut l = Layer::new(new_layer_name(doc, p, "Color Fill"), LayerContent::Fill(fill));
                     mask_new_layer(doc, &mut l, p, "layer.newFillLayer.solidColor")?;
                     let id = doc.insert_new(*active, l);
                     *active = Some(id);
@@ -819,7 +825,7 @@ fn build() -> Vec<CommandSpec> {
             "Gradient…",
             ["Layer", "New Fill Layer"],
             None,
-            r##"{"from":object,"to":object,"angle":deg=-90,"style":"linear|radial|angle|reflected|diamond","reverse":bool,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
+            r##"{"name":str?,"from":object,"to":object,"angle":deg=-90,"style":"linear|radial|angle|reflected|diamond","reverse":bool,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
             has_doc,
             |s, p| {
                 let a = color_param(p, "from", s.tools.foreground);
@@ -836,7 +842,7 @@ fn build() -> Vec<CommandSpec> {
                         reverse,
                     )
                     .in_mode(doc.mode);
-                    let mut l = Layer::new(doc.next_layer_name("Gradient Fill"), LayerContent::Fill(fill));
+                    let mut l = Layer::new(new_layer_name(doc, p, "Gradient Fill"), LayerContent::Fill(fill));
                     mask_new_layer(doc, &mut l, p, "layer.newFillLayer.gradient")?;
                     let id = doc.insert_new(*active, l);
                     *active = Some(id);
@@ -1109,7 +1115,7 @@ fn build() -> Vec<CommandSpec> {
             label,
             menu: &["Layer", "New Adjustment Layer"],
             shortcut: None,
-            params: Box::leak(format!("{params} + {{{NEW_LAYER_PATH}}}").into_boxed_str()),
+            params: Box::leak(format!("{params} + {{\"name\":str?,{NEW_LAYER_PATH}}}").into_boxed_str()),
             enabled: has_doc,
             run: |s, p| {
                 let kind = p.get("__kind").and_then(Value::as_str).unwrap_or("invert").to_string();

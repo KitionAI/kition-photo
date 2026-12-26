@@ -168,7 +168,7 @@ fn paste(s: &mut Session, p: &Value, in_place: bool) -> Result<Value> {
     let target = PixelFormat::new(fmt.mode, fmt.sample, true);
     let surf = if moved.format() == target { moved } else { moved.convert(target) };
     let id = s.edit("Paste", |doc, active| {
-        let mut l = Layer::raster(doc.next_layer_name("Layer"), target);
+        let mut l = Layer::raster(crate::commands::new_layer_name(doc, p, "Layer"), target);
         *crate::pixels_mut(&mut l)? = surf;
         let id = doc.insert_new(*active, l);
         *active = Some(id);
@@ -237,7 +237,7 @@ fn new_from_clipboard(s: &mut Session) -> Result<Value> {
     Ok(json!({"document": i, "width": w, "height": h}))
 }
 
-fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
+fn layer_via(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let id = active_id(s)?;
     let has_sel = d.doc.selection.is_some();
@@ -246,7 +246,7 @@ fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
         let nid = s.edit("Layer Via Copy", |doc, active| {
             let src = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
             let mut dup = src.duplicate();
-            dup.name = doc.copy_name(&src.name);
+            dup.name = p.get("name").and_then(Value::as_str).map_or_else(|| doc.copy_name(&src.name), str::to_owned);
             dup.locks = Default::default();
             let nid = doc.insert_above(Some(id), dup);
             *active = Some(nid);
@@ -265,7 +265,7 @@ fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
         if cut {
             clear_selected(doc, id, bg)?;
         }
-        let mut l = Layer::raster(doc.next_layer_name("Layer"), clip.surface.format());
+        let mut l = Layer::raster(crate::commands::new_layer_name(doc, p, "Layer"), clip.surface.format());
         *crate::pixels_mut(&mut l)? = clip.surface;
         let nid = doc.insert_above(Some(id), l);
         *active = Some(nid);
@@ -568,7 +568,7 @@ pub fn specs() -> Vec<CommandSpec> {
             &["Edit"],
             Some("Cmd+V"),
             concat!(
-                r#"{"center":[x,y]? (view centre; default keeps the position when it overlaps the canvas),"#,
+                r#"{"name":str? (the new layer's),"center":[x,y]? (view centre; default keeps the position when it overlaps the canvas),"#,
                 paste_target!(),
                 "} (with no document open: a new document from the clipboard)"
             ),
@@ -589,12 +589,16 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paste in Place",
             &["Edit", "Paste Special"],
             Some("Cmd+Shift+V"),
-            concat!("{", paste_target!(), "}"),
+            concat!(r#"{"name":str? (the new layer's),"#, paste_target!(), "}"),
             has_clip,
             |s, p| paste(s, p, true)
         ),
-        spec!("layer.new.layerViaCopy", "Layer via Copy", &["Layer", "New"], Some("Cmd+J"), "{}", has_doc, |s, _| layer_via(s, false)),
-        spec!("layer.new.layerViaCut", "Layer via Cut", &["Layer", "New"], Some("Cmd+Shift+J"), "{}", has_pixels, |s, _| layer_via(s, true)),
+        spec!("layer.new.layerViaCopy", "Layer via Copy", &["Layer", "New"], Some("Cmd+J"), r#"{"name":str?}"#, has_doc, |s, p| layer_via(
+            s, p, false
+        )),
+        spec!("layer.new.layerViaCut", "Layer via Cut", &["Layer", "New"], Some("Cmd+Shift+J"), r#"{"name":str?}"#, has_pixels, |s, p| layer_via(
+            s, p, true
+        )),
         spec!("layer.mergeVisible", "Merge Visible", &["Layer"], Some("Cmd+Shift+E"), "{}", has_doc, |s, _| merge_visible(s)),
         spec!("image.autoTone", "Auto Tone", &["Image"], Some("Cmd+Shift+L"), "{}", has_pixels, |s, _| auto_adjust(s, "tone")),
         spec!("image.autoContrast", "Auto Contrast", &["Image"], Some("Cmd+Alt+Shift+L"), "{}", has_pixels, |s, _| auto_adjust(s, "contrast")),

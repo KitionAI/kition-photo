@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-layer-names-in-the-language
+feature: photo.editor.layer-rows
+intent: >-
+  A layer a person makes is named in the language of the editor, "图层 1" or "颜色填充 1", by the name the
+  editor gives the command: the first number free, also when a second one is made before the first is
+  there, and a copy after its layer. Without a name (an agent, an English editor) the engine names it in
+  English as before. The Background and "Layer 0" are shown in the language and stored as they are, and a
+  type layer nobody renamed is named after its text as it changes. Before, every new layer had an English
+  name in every language.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: web/src/layerNames.test.mjs, license: owned }
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/layerNames.test.mjs]
+  - cargo-test: { package: kition-photo-engine, test: new_layer_names }
+  - cargo-test: { package: kition-photo-engine, filter: auto_name_follows_the_text }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+timeout_s: 600
+since: "2026-12-26"

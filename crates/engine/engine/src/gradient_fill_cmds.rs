@@ -318,7 +318,7 @@ pub fn new_layer(s: &Session, doc: &Document, p: &Value) -> Result<Layer> {
         align: false,
     }
     .in_mode(doc.mode);
-    let mut l = Layer::new(doc.next_layer_name("Gradient Fill"), LayerContent::Fill(fill));
+    let mut l = Layer::new(crate::commands::new_layer_name(doc, p, "Gradient Fill"), LayerContent::Fill(fill));
     l.opacity = opacity;
     l.blend = blend;
     l.mask = crate::commands::selection_mask(doc);
@@ -566,7 +566,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Gradient (Live)",
             menu: &[],
             shortcut: None,
-            params: r##"{"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"opacityStops":[[t 0..1,opacity 0..1],…]? (default: the current gradient),"reverse":bool=false,"dither":bool=true,"opacity":0..1=1,"mode":"normal|multiply|…"="normal"} → {"layer":id}; a Gradient Fill layer above the active layer, masked by the selection"##,
+            params: r##"{"name":str?,"from":[x,y],"to":[x,y],"style":"linear|radial|angle|reflected|diamond"="linear","gradient":preset name?,"stops":[[t,object|"foreground"|"background"],…]?,"opacityStops":[[t 0..1,opacity 0..1],…]? (default: the current gradient),"reverse":bool=false,"dither":bool=true,"opacity":0..1=1,"mode":"normal|multiply|…"="normal"} → {"layer":id}; a Gradient Fill layer above the active layer, masked by the selection"##,
             enabled: has_doc,
             run: create,
             journal: true,

@@ -3,6 +3,7 @@ import { useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { ContextMenu, EyeButton, IconButton, KitElement, MenuItem, MenuSeparator, PanelFooter, RenameField, Thumbnail, deviceScale, useKitEditor, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
 import type { PhotoInfo } from '../photo'
+import { shownName } from '../layerNames'
 import { loadOperation } from './LayersPanel'
 import { useChannelThumbnails, useThumbnails } from './thumbnails'
 
@@ -110,7 +111,7 @@ export function ChannelsPanel({ info, maskTarget, onMaskTarget }: { info: PhotoI
       case 'quickMask':
         return { name: label('Quick Mask'), visible: channels!.quickMask ? !channels!.quickMask.hidden : false, selected: target.kind === 'composite', slot: null }
       case 'mask':
-        return { name: t('channels.layerMask', { name: masked?.name ?? '' }), visible: layerMaskView != null, selected: maskTargeted, slot: null }
+        return { name: t('channels.layerMask', { name: masked ? shownName(masked, label) : '' }), visible: layerMaskView != null, selected: maskTargeted, slot: null }
     }
   }
 

@@ -4,6 +4,7 @@ import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, Checkbox, Choice, IconButton, KitElement, NumberField, TextInput, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import type { PhotoInfo, PhotoLayer } from '../photo'
+import { shownName } from '../layerNames'
 import { isHiddenCommand } from '../menus/hidden'
 import { ADJUSTMENTS } from './AdjustmentsPanel'
 import { AdjustmentSettings } from './AdjustmentSettings'
@@ -160,7 +161,7 @@ function LayerProperties({ layer, info, foreground, background, typeTarget }: Pr
     <>
       <div className="photo-props-header" data-testid="photo-props-header">
         <KindIcon size={15} aria-hidden="true" />
-        <span className="photo-props-name">{layer.name}</span>
+        <span className="photo-props-name">{shownName(layer, phrase)}</span>
         <span className="photo-props-kind">{phrase(kindLabel(layer.kind, adjustmentLabel, layer.artboard))}</span>
       </div>
       {layer.adjustment ? (

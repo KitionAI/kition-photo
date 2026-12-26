@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, Choice, ContextMenu, IconButton, KitElement, MenuButton, TextInput, MenuItem, MenuSeparator, NumberField, PanelFooter, deviceScale, useKitEditor, useLeases, useReadOnly, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
 import { SOLID_COLOR, type PhotoInfo, type PhotoLayer, type PhotoLocks } from '../photo'
+import { shownName } from '../layerNames'
 import { BLEND_MODES } from '../tools/options'
 import { hiddenReason } from '../menus/hidden'
 import { ICON_KINDS, LayerRow, THUMB, kindLine, partOf } from './LayerRow'
@@ -171,7 +172,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget, onProperties }: { 
     if (layer.id == null) return false
     if (!filtering) return !layer.folded
     const kindOk = kinds.length === 0 || KIND_FILTERS.some(([key, engineKinds]) => kinds.includes(key) && (engineKinds as readonly string[]).includes(layer.kind))
-    return kindOk && (!needle || layer.name.toLowerCase().includes(needle))
+    return kindOk && (!needle || [layer.name, shownName(layer, phrase)].some((name) => name.toLowerCase().includes(needle)))
   })
   const groups = useMemo(() => new Set(info.layers.filter((layer) => layer.kind === 'Group').map((layer) => layer.id!)), [info.layers])
 
@@ -260,7 +261,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget, onProperties }: { 
     if (part === 'thumb' && (layer.kind === 'Adjustment' || layer.kind === 'Fill') && layer.id != null) return openContents(layer.id, layer.fillColor)
     // The Background becomes a normal layer; a name renames in place; elsewhere opens Blending Options.
     if (layer.background) void run('layer.new.layerFromBackground', {})
-    else if (part === 'name') setRenaming({ key: layer.id!, text: layer.name })
+    else if (part === 'name') setRenaming({ key: layer.id!, text: shownName(layer, phrase) })
     else if (enabled('layer.layerStyle.blendingOptions')) askFirst('layer.layerStyle.blendingOptions')
   }
 
@@ -321,7 +322,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget, onProperties }: { 
     } else if ((event.key === 'F2' || event.key === 'Enter') && (event.target as HTMLElement).matches('[data-layer-focus]') && active && !active.background && !readOnly) {
       event.preventDefault()
       event.stopPropagation()
-      setRenaming({ key: active.id!, text: active.name })
+      setRenaming({ key: active.id!, text: shownName(active, phrase) })
     }
   }
 
@@ -331,7 +332,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget, onProperties }: { 
     focusActive.current = true
     const layer = info.layers.find((item) => item.id === current?.key)
     const name = current?.text.trim()
-    if (commit && layer && name && name !== layer.name) void run('layer.renameLayer', { layer: layer.id, name })
+    if (commit && layer && name && name !== shownName(layer, phrase)) void run('layer.renameLayer', { layer: layer.id, name })
   }
 
   /** A context-menu row ("…" rows open their dialog); the menu's row is already selected. */
@@ -557,7 +558,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget, onProperties }: { 
                       ),
                     )}
                     <MenuSeparator />
-                    <MenuItem label={label('Rename Layer…')} onSelect={() => setRenaming({ key: layer.id!, text: layer.name })} uiId="control:layers.menu" testId="photo-layers-menu-rename" />
+                    <MenuItem label={label('Rename Layer…')} onSelect={() => setRenaming({ key: layer.id!, text: shownName(layer, phrase) })} uiId="control:layers.menu" testId="photo-layers-menu-rename" />
                     {comment ? <MenuSeparator /> : null}
                     {comment}
                   </>
@@ -568,7 +569,7 @@ export function LayersPanel({ info, maskTarget, onMaskTarget, onProperties }: { 
       </KitElement>
       {drag.ghost && ghostLayer ? (
         <div className="photo-layer-ghost" style={{ left: drag.ghost.x + 12, top: drag.ghost.y + 8 }} aria-hidden="true">
-          {ghostLayer.name}
+          {shownName(ghostLayer, phrase)}
         </div>
       ) : null}
     </div>

@@ -65,7 +65,7 @@ fn stamp_visible(s: &mut Session, p: &Value) -> Result<Value> {
         if !doc.walk().iter().any(|(path, _, l)| !l.is_group() && (1..=path.len()).all(|n| doc.layer_at(&path[..n]).is_some_and(|a| a.visible))) {
             return Err(EngineError::Other("there are no visible layers to stamp".into()));
         }
-        let layer = stamp_layer(doc, doc.next_layer_name("Layer"))?;
+        let layer = stamp_layer(doc, crate::commands::new_layer_name(doc, p, "Layer"))?;
         let id = doc.insert_new(*active, layer);
         *active = Some(id);
         Ok(id)
@@ -148,7 +148,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Stamp Visible",
             menu: &[],
             shortcut: Some("Cmd+Alt+Shift+E"),
-            params: r##"{} → {layer} (every visible layer merged into a new layer above the active one; the originals stay)"##,
+            params: r##"{"name":str?} → {layer} (every visible layer merged into a new layer above the active one; the originals stay)"##,
             enabled: has_doc,
             journal: true,
             run: stamp_visible,

@@ -374,8 +374,10 @@ fn paste_into(s: &mut Session, p: &Value, outside: bool) -> Result<Value> {
     };
     let label = if outside { "Paste Outside" } else { "Paste Into" };
     let mut params = json!({"center": [(b.x0 + b.x1) as f64 / 2.0, (b.y0 + b.y1) as f64 / 2.0]});
-    if let Some(c) = p.get("center") {
-        params["center"] = c.clone();
+    for key in ["center", "name"] {
+        if let Some(given) = p.get(key) {
+            params[key] = given.clone();
+        }
     }
     if crate::channel_cmds::target_of(p) != crate::channel_cmds::Target::Pixels {
         // A targeted mask or channel: the paste goes into it, only where `limit` allows.
@@ -712,7 +714,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paste Into",
             &["Edit", "Paste Special"],
             Some("Cmd+Alt+Shift+V"),
-            concat!(r#"{"center":[x,y]?,"#, crate::edit_cmds::paste_target!(), "}"),
+            concat!(r#"{"name":str? (the new layer's),"center":[x,y]?,"#, crate::edit_cmds::paste_target!(), "}"),
             has_clip_and_selection,
             |s, p| paste_into(s, p, false)
         ),
@@ -721,7 +723,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paste Outside",
             &["Edit", "Paste Special"],
             None,
-            concat!(r#"{"center":[x,y]?,"#, crate::edit_cmds::paste_target!(), "}"),
+            concat!(r#"{"name":str? (the new layer's),"center":[x,y]?,"#, crate::edit_cmds::paste_target!(), "}"),
             has_clip_and_selection,
             |s, p| paste_into(s, p, true)
         ),

@@ -5,6 +5,7 @@
  * one by one, and `withSources` puts them together again.
  */
 import type { PhotoInfo } from '../photo'
+import { shownName } from '../layerNames.ts'
 import type { ParamField, ParamValues } from './params'
 
 type Words = { t: (key: string, values?: Record<string, string | number>) => string; phrase: (english: string) => string }
@@ -28,7 +29,7 @@ export type SourceField = { field: ParamField; labels: Record<string, string>; l
 export function sourceFields(command: string, info: Pick<PhotoInfo, 'layers' | 'channels' | 'hasSelection'>, values: ParamValues, { t, phrase }: Words): SourceField[] {
   const layers = info.layers.filter((layer) => layer.id !== undefined && hasPixels(layer.kind))
   const ids = layers.map((layer) => String(layer.id))
-  const names = Object.fromEntries(layers.map((layer) => [String(layer.id), layer.name]))
+  const names = Object.fromEntries(layers.map((layer) => [String(layer.id), shownName(layer, phrase)]))
   const choice = (key: string, options: string[], labels: Record<string, string>, last: boolean): SourceField => ({ field: { key, kind: 'choice', options, initial: options[0] }, labels, last })
   if (command === MATCH_COLOR) return [choice('sourceLayer', ['none', 'merged', ...ids], { ...names, none: phrase('None'), merged: t('dialog.merged') }, false)]
   return (PARTS[command] ?? []).flatMap(({ name, gray, mask }) => {

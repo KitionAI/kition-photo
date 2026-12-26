@@ -1100,15 +1100,15 @@ features:
     cases: [photo.text.search/by-hand, photo.text.search/excerpt, photo.text.search/other-scripts]
     since: "2026-12-24"
   - id: photo.editor.layer-rows
-    title: "A layer's row by hand: the chain between its picture and its mask links and unlinks them, an effect's row chooses the layer and opens Layer Style at that effect, the Layer menu's row hides the chosen layers and shows them again, a fill's or an adjustment's picture opens what it is made of (a solid colour in the Color Picker, which the layer follows), and Bevel & Emboss shows its contour's and texture's settings while it has one"
+    title: "A layer's row by hand: the chain between its picture and its mask links and unlinks them, an effect's row chooses the layer and opens Layer Style at that effect, the Layer menu's row hides the chosen layers and shows them again, a fill's or an adjustment's picture opens what it is made of (a solid colour in the Color Picker, which the layer follows), and Bevel & Emboss shows its contour's and texture's settings while it has one; a layer made in the editor is named in its language, and the Background and Layer 0 are shown in it"
     dimension: [function]
     priority: P1
     status: has
     commands: [layer.hideLayers, layer.showLayers, layer.fill.setSolidColor, layer.layerMask.linked, layer.layerStyle.bevelEmboss, layer.layerStyle.stroke]
-    paths: [web/src/menus/photoMenus.tsx, web/src/panels/LayerRow.tsx, web/src/panels/LayersPanel.tsx, web/src/panels/PropertiesPanel.tsx, web/src/dialogs/LayerStyleDialog.tsx, web/tests/layer-rows.mjs]
+    paths: [web/src/menus/photoMenus.tsx, web/src/panels/LayerRow.tsx, web/src/panels/LayersPanel.tsx, web/src/panels/PropertiesPanel.tsx, web/src/dialogs/LayerStyleDialog.tsx, web/src/layerNames.ts, web/src/layerNames.test.mjs, crates/engine/engine/tests/new_layer_names.rs, web/tests/layer-rows.mjs]
     target: "Photoshop"
     gap: "An effect's row is not dragged to another layer, and an object layer's filters have no rows of their own."
-    cases: [photo.editor.layer-rows/by-hand]
+    cases: [photo.editor.layer-rows/by-hand, regressions/issue-layer-names-in-the-language]
     since: "2026-12-24"
   - id: photo.editor.adjustment-dialogs
     title: "Channel Mixer, Gradient Map and Selective Color ask for all they have, in the settings the Properties panel shows: each output channel's mix, the gradient in the gradient editor, and every colour range at once; a dialog about the picture never dims it, so its preview is the colour OK gives; the wheel and the zoom keys are the canvas's while a dialog is open; and the canvas shows a colour while it is being picked"

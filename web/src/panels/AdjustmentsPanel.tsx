@@ -1,6 +1,7 @@
 import { type IconComponent } from '@kition/sdk/editor'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { IconButton, KitElement, useKitEditor, type KitUiItem } from '@kition/sdk/editor'
+import { ADJUSTMENT_NAMES } from '../layerNames'
 
 const Blend = TesseraIcons.BlendIcon
 const CircleDot = TesseraIcons.CircleDotIcon
@@ -28,22 +29,22 @@ const SwatchBook = TesseraIcons.SwatchBookIcon
 
 /** Upstream's grid, in its order: the kind, its icon, and its label (the tooltip). */
 export const ADJUSTMENTS: readonly (readonly [string, IconComponent, string])[] = [
-  ['brightnessContrast', Sun, 'Brightness/Contrast'],
-  ['levels', Gauge, 'Levels'],
-  ['curves', PenTool, 'Curves'],
-  ['exposure', Scan, 'Exposure'],
-  ['vibrance', Sparkles, 'Vibrance'],
-  ['hueSaturation', Droplet, 'Hue/Saturation'],
-  ['colorBalance', Blend, 'Color Balance'],
-  ['blackWhite', Contrast, 'Black & White'],
-  ['photoFilter', CircleDot, 'Photo Filter'],
-  ['channelMixer', SlidersHorizontal, 'Channel Mixer'],
-  ['invert', SquaresSubtract, 'Invert'],
-  ['posterize', Layers, 'Posterize'],
-  ['threshold', Square, 'Threshold'],
-  ['gradientMap', Palette, 'Gradient Map'],
-  ['selectiveColor', SwatchBook, 'Selective Color'],
-  ['colorLookup', Grid3x3, 'Color Lookup'],
+  ['brightnessContrast', Sun, ADJUSTMENT_NAMES.brightnessContrast],
+  ['levels', Gauge, ADJUSTMENT_NAMES.levels],
+  ['curves', PenTool, ADJUSTMENT_NAMES.curves],
+  ['exposure', Scan, ADJUSTMENT_NAMES.exposure],
+  ['vibrance', Sparkles, ADJUSTMENT_NAMES.vibrance],
+  ['hueSaturation', Droplet, ADJUSTMENT_NAMES.hueSaturation],
+  ['colorBalance', Blend, ADJUSTMENT_NAMES.colorBalance],
+  ['blackWhite', Contrast, ADJUSTMENT_NAMES.blackWhite],
+  ['photoFilter', CircleDot, ADJUSTMENT_NAMES.photoFilter],
+  ['channelMixer', SlidersHorizontal, ADJUSTMENT_NAMES.channelMixer],
+  ['invert', SquaresSubtract, ADJUSTMENT_NAMES.invert],
+  ['posterize', Layers, ADJUSTMENT_NAMES.posterize],
+  ['threshold', Square, ADJUSTMENT_NAMES.threshold],
+  ['gradientMap', Palette, ADJUSTMENT_NAMES.gradientMap],
+  ['selectiveColor', SwatchBook, ADJUSTMENT_NAMES.selectiveColor],
+  ['colorLookup', Grid3x3, ADJUSTMENT_NAMES.colorLookup],
 ]
 
 /** The grid's buttons as Kit UI elements: a host hides or disables each kind by its id. */

@@ -44,6 +44,9 @@
 - Type is drawn in the fonts installed on the computer, when the program that hosts Photo lends them.
   Photo asked for none, so type in Microsoft YaHei, Times New Roman or another font it does not bring was
   drawn in Inter. The font lists offer them too.
+- A new layer is named in the language of the editor: 颜色填充 1 instead of Color Fill 1. The Background
+  and Layer 0 are shown in it too, and keep the names other programs know them by in the file. The
+  commands that make a layer take its `name`.
 
 ## 0.2.2026122601
 

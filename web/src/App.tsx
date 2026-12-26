@@ -40,6 +40,7 @@ import { TileArrivals } from './panels/tileArrivals'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
 import { describe, pictureArea, picturePanBounds, type PhotoLayer } from './photo'
+import { LayerNames, shownName } from './layerNames'
 import { CanvasScrollbars } from './CanvasScrollbars'
 import { dashed, forgetStrokeEnd, photoCanvasTool, transformTool, ALT_PICKS, type CropFrame, type PendingClicks, type PhotoToolEnv, type TransformMode } from './tools/canvas'
 import { brushSizeStep, cropParams, digitPercent, hardnessStep, nudgeStep, type BoxTurn, type DigitEntry } from './tools/canvas/geometry'
@@ -219,6 +220,7 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
   photoRun.current = photoSession
   // Whether the person has selected layers since the image opened (see `layerChoice` below).
   const layerChosen = useRef(false)
+  const layerNames = useMemo(() => new LayerNames(phrase), [phrase])
   const runSession = useCallback((...args: Parameters<typeof photoSession.run>) => {
     commandSequence.current += 1
     if (args[0] === 'layer.select') layerChosen.current = true
@@ -228,6 +230,10 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
       noteThread.current = null
       args[1] = { ...args[1], color: toEngine(note.color) }
     }
+    // A layer the person makes is named in their language, unless the command says its name.
+    const open = photoRun.current.doc
+    const layerName = open && layerNames.names(args[0]) ? layerNames.take(args[0], args[1] ?? {}, describe(open.info)) : null
+    if (layerName !== null) args[1] = { ...args[1], name: layerName }
     const [id, params] = args
     // A dialog shows its own progress (its preview), and History's own steps are not ones to cancel.
     const tracked = !document.querySelector('.kui-dialog') && !id.startsWith('history.') && !(typeof params?.coalesce === 'string' && params.coalesce.startsWith('photo-dialog'))
@@ -236,7 +242,10 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
     // Moved pixels land at once (one step): every read would drop them, after the canvas was drawn.
     const command = id === 'select.float' ? photoSession.run(id, params, NO_REPAINT).then((answer) => (answer === null ? null : photoSession.run('select.drop', {}, args[2]).then(() => answer))) : photoSession.run(...args)
     pendingCommands.current.add(command)
-    const finished = () => { pendingCommands.current.delete(command) }
+    const finished = () => {
+      pendingCommands.current.delete(command)
+      if (layerName !== null) layerNames.release(layerName)
+    }
     void command.then(finished, finished)
     if (job) {
       void command.then(
@@ -251,7 +260,7 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
       )
     }
     return command
-  }, [photoSession.run, busy])
+  }, [photoSession.run, busy, layerNames])
   const session = { ...photoSession, run: runSession }
   // The engine's errors in the editor's words, never its English with command ids.
   const editorOptions = useMemo(() => ({ report: (title: string, error: unknown) => void reportError(t, title, error) }), [t])
@@ -2001,7 +2010,7 @@ export function App({ host: given, phrase }: { host: HostConnection; phrase: Phr
         layersOnly: meta,
         hasSelection: latest?.hasSelection ?? false,
         layer: active ? { kind: active.kind, background: active.background } : null,
-        layersHere: (picked?.layers ?? []).map((layer) => ({ id: layer.layer, name: layer.name })),
+        layersHere: (picked?.layers ?? []).map((layer) => ({ id: layer.layer, name: shownName(latest?.layers.find((row) => row.id === layer.layer) ?? { name: layer.name, background: false }, phrase) })),
         activeLayer: latest?.activeLayer ?? null,
         typeEditing: typeSession.active || textDraft != null,
         path: target?.kind ?? null,

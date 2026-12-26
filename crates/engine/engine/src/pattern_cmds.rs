@@ -315,7 +315,7 @@ fn new_fill_layer(s: &mut Session, p: &Value) -> Result<Value> {
     let id = s.edit("New Pattern Fill Layer", |doc, active| {
         ensure_in_doc(doc, &pat);
         let fill = LayerFill::Pattern { name: pat.name.clone(), scale, id: pat.id.clone(), angle, link, phase };
-        let mut l = Layer::new(doc.next_layer_name("Pattern Fill"), LayerContent::Fill(fill));
+        let mut l = Layer::new(crate::commands::new_layer_name(doc, p, "Pattern Fill"), LayerContent::Fill(fill));
         crate::commands::mask_new_layer(doc, &mut l, p, "layer.newFillLayer.pattern")?;
         let id = doc.insert_new(*active, l);
         *active = Some(id);
@@ -422,7 +422,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Pattern…",
             menu: &["Layer", "New Fill Layer"],
             shortcut: None,
-            params: r##"{"pattern":id|name?=first library pattern,"scale":0.01..10=1,"angle":deg=0,"link":bool=true,"phase":[x,y]?,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
+            params: r##"{"name":str?,"pattern":id|name?=first library pattern,"scale":0.01..10=1,"angle":deg=0,"link":bool=true,"phase":[x,y]?,"path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask)}"##,
             enabled: has_doc,
             journal: true,
             run: new_fill_layer,

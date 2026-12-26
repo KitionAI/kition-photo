@@ -579,7 +579,12 @@ fn stop(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "gradient.presets.apply";
-    let g = preset_param(s, p, CMD)?;
+    // `name` is the layer's, not the gradient's.
+    let mut asked = p.clone();
+    if let Some(asked) = asked.as_object_mut() {
+        asked.remove("name");
+    }
+    let g = preset_param(s, &asked, CMD)?;
     let stops = g.doc_stops(s.tools.foreground, s.tools.background);
     let angle = p.get("angle").and_then(Value::as_f64).unwrap_or(-90.0) as f32;
     let scale = (p.get("scale").and_then(Value::as_f64).unwrap_or(1.0) as f32).clamp(0.1, 1.5);
@@ -587,7 +592,7 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
     let id = s.edit("New Gradient Fill Layer", |doc, active| {
         let fill = LayerFill::gradient(stops, angle, scale, style, reverse).in_mode(doc.mode);
-        let id = doc.insert_new(*active, Layer::new(doc.next_layer_name("Gradient Fill"), LayerContent::Fill(fill)));
+        let id = doc.insert_new(*active, Layer::new(crate::commands::new_layer_name(doc, p, "Gradient Fill"), LayerContent::Fill(fill)));
         *active = Some(id);
         Ok(id)
     })?;
@@ -674,7 +679,7 @@ pub fn specs() -> Vec<CommandSpec> {
             menu: &[],
             shortcut: None,
             params: leak(format!(
-                r##"{{"preset":name?=current|{stops},"angle":deg=-90,"style":"linear|radial|angle|reflected|diamond"="linear","scale":0.1..1.5=1,"reverse":bool}} → {{layer}}"##
+                r##"{{"name":str?,"preset":name?=current|{stops},"angle":deg=-90,"style":"linear|radial|angle|reflected|diamond"="linear","scale":0.1..1.5=1,"reverse":bool}} → {{layer}}"##
             )),
             enabled: super::has_doc,
             run: apply,

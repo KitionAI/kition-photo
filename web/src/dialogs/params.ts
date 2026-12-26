@@ -43,6 +43,9 @@ export const GIVEN_KEYS: Readonly<Record<string, readonly string[]>> = {
 /** Values a dialog has no control for: a gradient fill layer's end colour is its gradient's, set in the gradient editor; Smart Scale's size is asked in percent alone; one document is open, and Apply Image's sources are asked with its layers (`sources.ts`). */
 const NOT_ASKED: Readonly<Record<string, readonly string[]>> = { 'layer.newFillLayer.gradient': ['to'], 'edit.smartScale': ['width', 'height'], 'image.applyImage': ['sourceDocument', 'sourceInvert', 'maskDocument', 'maskInvert'] }
 
+/** A new fill or adjustment layer's name, which the editor gives it (`layerNames.ts`); Layer › New asks for one. */
+const namedByTheEditor = (command: string, key: string) => key === 'name' && /^layer\.new(Fill|Adjustment)Layer\./.test(command)
+
 /** The part of `given` that names what the command acts on (`GIVEN_KEYS`), for its params. */
 export function givenTarget(command: string, given: Readonly<Record<string, unknown>> | undefined): Record<string, unknown> {
   return Object.fromEntries(Object.entries(given ?? {}).filter(([key, value]) => value !== undefined && GIVEN_KEYS[command]?.includes(key)))
@@ -151,7 +154,7 @@ function colorField(command: ParamsCommand, key: string, node: SchemaNode, color
 
 /** One key's field, or null when the dialog does not ask for it. */
 export function fieldFor(command: ParamsCommand, key: string, node: SchemaNode, colors: CurrentColors = PLAIN_COLORS): ParamField | null {
-  if (SHARED_KEYS.has(key) || GIVEN_KEYS[command.id]?.includes(key) || NOT_ASKED[command.id]?.includes(key)) return null
+  if (SHARED_KEYS.has(key) || GIVEN_KEYS[command.id]?.includes(key) || NOT_ASKED[command.id]?.includes(key) || namedByTheEditor(command.id, key)) return null
   const starting = STARTING[command.id]?.[key]
   if (node.enum?.length && node.enum.every((value) => typeof value === 'string')) {
     const options = node.enum as string[]

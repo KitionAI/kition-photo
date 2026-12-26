@@ -1027,6 +1027,14 @@ export const PHRASES: Record<string, Record<string, string>> = {
     'Status Bar': '状态栏',
     'Show Layers': '显示图层',
     'Solid Color': '纯色',
+    // The names of new layers (`layerNames.ts`).
+    'Color Fill': '颜色填充',
+    'Pattern Fill': '图案填充',
+    'Rectangle': '矩形',
+    'Rounded Rectangle': '圆角矩形',
+    'Ellipse': '椭圆',
+    'Polygon': '多边形',
+    '{name} copy': '{name} 拷贝',
     // The dialogs' labels of their own (`dialogs/labels.ts`).
     'Number of Tiles': '拼贴数',
     'Filter Number (0 Is the Lowest)': '滤镜序号（最下面为 0）',
