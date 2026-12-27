@@ -924,7 +924,7 @@ async fn a_movie_larger_than_a_message_arrives_whole() {
     let mut state = 0x9e37_79b9_7f4a_7c15_u64;
     let mut picture = vec![0; 3 * (SIZE * SIZE) as usize];
     for _ in 0..spec.count {
-        for point in picture.chunks_exact_mut(3) {
+        for point in picture.as_chunks_mut::<3>().0 {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
