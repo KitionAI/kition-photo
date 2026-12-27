@@ -2,7 +2,7 @@ format: 1
 id: photo.layer.artboards/save-reopen
 feature: photo.layer.artboards
 intent: >-
-  Artboards made new, from a group or from layers, with black, custom, transparent and white backgrounds, an artboard moved, resized and renamed with its layers, and a frame made from layers survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, the whole canvas's pixels).
+  Artboards made new, from a group or from layers, with black, custom, transparent and white backgrounds, an artboard moved, resized and renamed with its layers, and a frame made from layers survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, the layers inside each board and frame, the whole canvas's pixels), once with the black board and once after its colour changed.
 layer: unit
 source:
   kind: synthetic

@@ -674,7 +674,8 @@ fn transfer_effects(s: &mut Session, p: &Value) -> Result<Value> {
                     src.effects.psd_raw = None;
                 }
                 Some(_) => {}
-                None => src.effects = Effects::default(),
+                // As a new layer has it: empty, and not hidden.
+                None => src.effects = Effects { enabled: true, ..Default::default() },
             }
         }
         Ok(())

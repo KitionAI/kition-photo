@@ -594,6 +594,9 @@ fn transfer_effects_moves_or_copies_between_layers() {
     assert_eq!(labels(&layer(&s, a)), both);
     assert!(layer(&s, b).effects.items.is_empty());
 
+    // The layer the style left has none, which is not a hidden one.
+    assert_eq!(s.execute("layer.layerStyle.get", json!({"layer": b.0})).unwrap(), json!({"layer": b.0, "hidden": false, "items": []}));
+
     // Bad input is an error and changes nothing.
     for bad in [
         json!({"from": a.0, "to": a.0}),
