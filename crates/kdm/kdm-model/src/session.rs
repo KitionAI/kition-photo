@@ -603,6 +603,11 @@ impl PhotoSession {
         self.kdm_state.state_hash().map_err(kit_err)
     }
 
+    /// The KDM state alone.
+    pub(crate) fn into_kdm_state(self) -> KdmState {
+        self.kdm_state
+    }
+
     pub fn kdm_state(&self) -> &KdmState {
         &self.kdm_state
     }

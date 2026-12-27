@@ -112,6 +112,8 @@ pub const AGENT_SHARED: &[&str] = &[
     "comment.reply",
     "comment.edit",
     "comment.resolve",
+    "comment.move",
+    "comment.delete",
 ];
 
 /// Refuses an agent's call of a command outside the agent's set ([`agent_cmds::COMMANDS`],
@@ -750,7 +752,7 @@ const FRAME_DESCRIPTION: &str = "A box {\"x\", \"y\", \"width\", \"height\"} in 
 /// Sets the schemas and descriptions an agent reads for the commands it is offered; `agent`: the
 /// list is the agent's (the headless kit's, or `agent_commands` through the person's editor), so
 /// the comment commands are in the agent's form too.
-pub fn declare(commands: &mut [KitCommand], agent: bool) {
+pub fn declare(commands: &mut [KitCommand]) {
     for command in commands.iter_mut() {
         let id = command.id.clone();
         if agent_cmds::COMMANDS.contains(&id.as_str()) {
@@ -761,56 +763,8 @@ pub fn declare(commands: &mut [KitCommand], agent: bool) {
             command.targets = None;
         } else if KEPT_EDITOR.contains(&id.as_str()) {
             kept_editor(command);
-        } else if AGENT_COMMENTS.contains(&id.as_str()) && agent {
-            agent_comment(command);
         }
     }
-}
-
-/// A comment command as an agent writes it ([`comment_call`]): threads, comments and layers by
-/// their typed ids, `comment.edit` naming the comment itself.
-fn agent_comment(command: &mut KitCommand) {
-    let thread = || id_prop("The thread, as comment.list reads its `id`, such as \"thread:…\".");
-    let name = || prop("string", "Your display name, shown with the comment (the author is the caller); absent: the name Kition knows you by.");
-    let mut s = Map::new();
-    command.description = match command.id.as_str() {
-        "comment.list" => {
-            s.insert("resolved".into(), prop("boolean", "Only resolved threads (true) or only open ones (false); absent: all."));
-            s.insert("author".into(), prop("string", "Only threads with a comment by this principal."));
-            "Lists the image's comment threads, oldest first: {\"threads\": [{\"id\": \"thread:…\", \"anchor\": {\"point\": {\"x\", \"y\"}, \"ids\": [\"image\" or \"layer:<n>\"], \"label\"?}, \"resolved\", \"comments\": [{\"id\": \"comment:…\", \"author\", \"name\"?, \"body\", \"created\"}]}]}."
-        }
-        "comment.add" => {
-            s.insert("anchor".into(), required(object_prop(&format!("Where the thread is. {ANCHOR_FORM}; `ids` absent: the image."))));
-            s.insert("body".into(), required(prop("string", "The comment's text.")));
-            s.insert("name".into(), name());
-            "Starts a comment thread at a point of the image, about the image or layers, and answers {\"id\": \"thread:…\"}."
-        }
-        "comment.reply" => {
-            s.insert("id".into(), thread());
-            s.insert("body".into(), required(prop("string", "The reply's text.")));
-            s.insert("name".into(), name());
-            "Adds a comment to thread `id` and answers {\"id\": \"comment:…\"}."
-        }
-        "comment.edit" => {
-            s.insert("id".into(), id_prop("The comment, as comment.list reads its `id`, such as \"comment:…\"; only its author changes it."));
-            s.insert("body".into(), required(prop("string", "The comment's new text.")));
-            "Changes the text of comment `id`."
-        }
-        "comment.resolve" => {
-            s.insert("id".into(), thread());
-            s.insert("resolved".into(), prop("boolean", "false opens the thread again; absent: true."));
-            "Marks thread `id` resolved (an agent resolves a thread it has dealt with; deleting one is the person's)."
-        }
-        _ => return,
-    }
-    .to_owned();
-    command.schema = Some(Value::Object(s));
-    // As the shared comment commands (`kition_kit::comments::commands`): no parameter is declared
-    // an object; what a write holds of its thread or comment is the shared contract's premise, by
-    // the typed id (`kition_kit::comments::premise`), and the kit adds an anchor's layers
-    // (`resource_rests::under`).
-    command.objects = &[];
-    command.object_types = &[];
 }
 
 fn agent_command(id: &str) -> (String, Map<String, Value>) {
@@ -1065,15 +1019,6 @@ fn kept_editor(command: &mut KitCommand) {
 
 // ---------- comments ----------
 
-/// A comment thread as an agent names it: `thread:<its object id>`, as `kition_kit::comments` does.
-pub const THREAD: &str = "thread:";
-/// A comment as an agent names it: `comment:<its object id>`, as `kition_kit::comments` does.
-pub const COMMENT: &str = "comment:";
-
-/// The comment commands an agent writes in their one form (KitCommon CM-C, the shared contract of
-/// `kition_kit::comments`): `comment.move` and `comment.delete` are the person's (`agent.editorOnly`).
-pub const AGENT_COMMENTS: &[&str] = &["comment.list", "comment.add", "comment.reply", "comment.edit", "comment.resolve"];
-
 /// The layers' object ids (what a stored anchor names) by their stored numbers.
 fn layer_objects(st: &DocState) -> Vec<(u64, String)> {
     let Some(kdm) = st.kdm() else { return Vec::new() };
@@ -1081,113 +1026,24 @@ fn layer_objects(st: &DocState) -> Vec<(u64, String)> {
     st.doc.walk().into_iter().filter_map(|(_, _, layer)| ids.object(layer.id).map(|id| (layer.id.0, id.as_str().to_owned()))).collect()
 }
 
-/// The object id behind a typed thread or comment id (`thread:<id>`).
-fn untyped<'a>(params: &'a Value, key: &str, prefix: &str, command: &str, what: &str) -> Result<&'a str, String> {
-    let value = params.get(key).filter(|v| !v.is_null()).ok_or_else(|| invalid(format!("`{command}` needs `{key}`: {what}")))?;
-    value
-        .as_str()
-        .and_then(|text| text.strip_prefix(prefix))
-        .filter(|rest| !rest.is_empty())
-        .ok_or_else(|| invalid(format!("`{key}` is {value}: {what}")))
-}
-
-const THREAD_NAMED: &str = "a thread's id as comment.list reads it, such as \"thread:…\"";
-const COMMENT_NAMED: &str = "a comment's own id as comment.list reads it, such as \"comment:…\"";
-const ANCHOR_FORM: &str = "`anchor` is {\"point\": {\"x\", \"y\"} in image pixels, \"ids\"?: [\"image\" or layers such as \"layer:3\"], \"label\"?: a short name of the place}, as comment.list reads it";
-
-/// An agent's anchor in the stored form: its layers by their object ids.
-fn stored_anchor(st: &DocState, anchor: &Value) -> Result<Value, String> {
-    let Some(fields) = anchor.as_object() else { return Err(invalid(format!("`anchor` is {anchor}: {ANCHOR_FORM}"))) };
-    let mut out = fields.clone();
-    if let Some(point) = fields.get("point")
-        && !point.is_object()
-    {
-        return Err(invalid(format!("`anchor.point` is {point}: {ANCHOR_FORM}")));
+/// The engine's answer of comment command `command` as an agent reads it: `comment.list` names layers by their typed
+/// ids, which say their numbers.
+pub fn comment_answer(st: &DocState, command: &str, mut answer: Value) -> Value {
+    if command != "comment.list" {
+        return answer;
     }
-    if let Some(ids) = fields.get("ids").filter(|ids| !ids.is_null()) {
-        let items = ids.as_array().ok_or_else(|| invalid(format!("`anchor.ids` is {ids}: {ANCHOR_FORM}")))?;
-        let layers = layer_objects(st);
-        let mut stored = Vec::new();
-        for item in items {
-            if item == kition_photo_engine::doc::comments::IMAGE_OBJECT {
-                stored.push(item.clone());
-                continue;
+    let layers = layer_objects(st);
+    for thread in answer["threads"].as_array_mut().into_iter().flatten() {
+        for id in thread["anchor"]["ids"].as_array_mut().into_iter().flatten() {
+            if let Some((n, _)) = layers.iter().find(|(_, object)| Some(object.as_str()) == id.as_str()) {
+                *id = json!(typed(kition_photo_engine::doc::LayerId(*n)));
             }
-            let object = parse(item)
-                .and_then(|id| layers.iter().find(|(n, _)| *n == id.0))
-                .ok_or_else(|| invalid(format!("`anchor.ids` holds {item}: \"image\" or a layer by its id ({NAMED})")))?;
-            stored.push(json!(object.1));
         }
-        out.insert("ids".into(), Value::Array(stored));
+        if let Some(anchor) = thread["anchor"].as_object_mut() {
+            anchor.remove("layers");
+        }
     }
-    Ok(Value::Object(out))
-}
-
-/// The engine's call of an agent's comment command `command`: the typed ids made the object ids
-/// the engine keeps, and `comment.edit`'s comment found in its thread.
-///
-/// An agent's comment carries the agent's own name when it gives none: `label`, the name Kition
-/// knows the agent by (its origin's label, `originLabel`), as the shared contract writes it. A step
-/// the editor runs for its person (`ai/run`) names no agent: the engine writes the person's name.
-pub fn comment_call(st: &DocState, command: &str, params: &Value, label: Option<&str>) -> Result<Value, String> {
-    let mut p = params.as_object().cloned().unwrap_or_default();
-    if matches!(command, "comment.add" | "comment.reply")
-        && p.get("name").and_then(Value::as_str).is_none_or(|name| name.trim().is_empty())
-        && let Some(label) = label.filter(|label| !label.trim().is_empty() && *label != kition_kit::comments::RUN_LABEL)
-    {
-        p.insert("name".into(), json!(label));
-    }
-    match command {
-        "comment.add" => {
-            let anchor = p.get("anchor").ok_or_else(|| invalid(format!("`comment.add` needs `anchor`: {ANCHOR_FORM}")))?;
-            let anchor = stored_anchor(st, anchor)?;
-            p.insert("anchor".into(), anchor);
-        }
-        // The engine takes a thread's id as it is (`thread:<id>`).
-        "comment.reply" | "comment.resolve" => {
-            untyped(params, "id", THREAD, command, THREAD_NAMED)?;
-        }
-        "comment.edit" => {
-            let comment = untyped(params, "id", COMMENT, command, COMMENT_NAMED)?;
-            let thread = st
-                .doc
-                .comments
-                .iter()
-                .find(|thread| thread.comments.iter().any(|c| c.id == comment))
-                .ok_or_else(|| invalid(format!("no comment {COMMENT}{comment}: {COMMENT_NAMED}")))?;
-            p.insert("id".into(), json!(kition_photo_engine::comments_cmds::thread_id(thread)));
-            p.insert("comment".into(), json!(format!("{COMMENT}{comment}")));
-        }
-        _ => {}
-    }
-    Ok(Value::Object(p))
-}
-
-/// The engine's answer of comment command `command` as an agent reads it: a new thread or comment
-/// is `{"id": "thread:…"}` / `{"id": "comment:…"}`, another write answers `{}`, and `comment.list`
-/// names threads, comments and layers by their typed ids.
-pub fn comment_answer(st: &DocState, command: &str, answer: Value) -> Value {
-    match command {
-        "comment.add" => json!({ "id": answer["thread"] }),
-        "comment.reply" => json!({ "id": answer["comment"] }),
-        "comment.list" => {
-            let layers = layer_objects(st);
-            let mut answer = answer;
-            for thread in answer["threads"].as_array_mut().into_iter().flatten() {
-                for id in thread["anchor"]["ids"].as_array_mut().into_iter().flatten() {
-                    if let Some((n, _)) = layers.iter().find(|(_, object)| Some(object.as_str()) == id.as_str()) {
-                        *id = json!(typed(kition_photo_engine::doc::LayerId(*n)));
-                    }
-                }
-                // The typed ids say the numbers.
-                if let Some(anchor) = thread["anchor"].as_object_mut() {
-                    anchor.remove("layers");
-                }
-            }
-            answer
-        }
-        _ => json!({}),
-    }
+    answer
 }
 
 // ---------- diagnostics ----------

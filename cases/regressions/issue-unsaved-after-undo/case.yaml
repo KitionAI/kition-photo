@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-unsaved-after-undo
+feature: photo.file.documents
+intent: >-
+  An image has something to save exactly while it is not what its file holds: an undo or a redo that
+  comes back to the file leaves nothing to save, in a .kphoto and in a PSD, and so does one made while
+  a save was written that then failed; a change made after it is unsaved. What a host changes in an
+  image is no step of the person's Undo, which keeps it. Before, an image undone to its file asked to
+  be saved, and the person's Undo took back what the host had written.
+layer: gate
+dimension: data-safety
+source: { kind: synthetic, from: bindings/wasm/tests/unsaved.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: unsaved }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

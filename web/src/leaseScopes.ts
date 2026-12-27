@@ -22,7 +22,7 @@
 export type Params = Record<string, unknown>
 export type SceneLayer = { local: number; id: string; parent: string; group: boolean; text: string | null; mask: string | null; frames: string[]; styles: string[]; link: number | null }
 export type SceneResource = { id: string; name?: string; key?: string; number?: number; surface?: string; position?: [number, number] }
-export type PhotoScene = { root: string; layers: SceneLayer[]; lists: Record<string, SceneResource[]>; active: number | null; selected: number[]; frame: number }
+export type PhotoScene = { root: string; layers: SceneLayer[]; lists: Record<string, SceneResource[]>; threads?: Record<string, string>; active: number | null; selected: number[]; frame: number }
 /** What of the editor's state the rules read: the channel a pixel command paints. */
 export type ScopeInfo = { channels?: { quickMask?: unknown; target: { kind: string; index?: number } } | null } | null
 /** An agent's call: its saved editor state names the active and selected layers it acts on. */
@@ -61,7 +61,7 @@ function statePart(command: string, p: Params): string | null {
   return null
 }
 
-/** Comment commands on a thread: they hold `thread:<id>`. */
+/** Comment commands on a thread or on a comment in it: they hold `thread:<id>`. */
 const THREAD_COMMANDS = new Set(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
 
 /** Commands that insert a new layer at the active one (into it, when it is a group). */
@@ -91,12 +91,13 @@ export function scopesFor(scene: PhotoScene, command: string, p: Params, info: S
     || (command === 'edit.checkSpelling' && ['change', 'changeAll'].includes(p.action as string))
   if (onlyText || p.target === 'quickMask' || APPLICATION.test(command)) return []
   // A thread's commands hold the thread (taken with the comment permission), never the image; a
-  // new thread is new: no lease.
-  // Every caller names a thread `thread:<id>`, its lease's scope; a comment an agent edits
-  // (`comment:<id>`) names no thread the scene knows, so that edit takes none.
+  // new thread is new: no lease. A comment (`comment:<id>`) is held by its thread, and one no thread
+  // has cannot be held, nor written.
   if (command.startsWith('comment.')) {
-    if (!THREAD_COMMANDS.has(command) || typeof p.id !== 'string' || !p.id.startsWith('thread:')) return []
-    return [p.id]
+    if (!THREAD_COMMANDS.has(command) || typeof p.id !== 'string') return []
+    if (p.id.startsWith('thread:')) return [p.id]
+    const thread = scene.threads?.[p.id]
+    return thread ? [thread] : null
   }
   if (command.startsWith('timeline.') || ['layerComp.apply', 'layerComp.previous', 'layerComp.next', 'layerComp.restoreLastDocumentState', 'channel.merge', 'channel.split'].includes(command)) return ['*']
   if (/^(image\.(?!adjustments\.)|canvas\.|file\.(?!place|import\.videoFramesToLayers)|action\.|history\.|edit\.(undo|redo|assignProfile|convertToProfile)$)/.test(command)) return ['*']

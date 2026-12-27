@@ -202,10 +202,12 @@ pub(crate) fn compound<R>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sess
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     let done = r.and_then(|v| {
         st.history = history;
-        // As in `Session::edit`: undo targets what was selected just before the step.
-        st.history.set_current_layers(prior);
-        st.history.record(label, before, st.layer_target());
-        st.history.trim(&st.doc);
+        if st.keeps_steps(&origin) {
+            // As in `Session::edit`: undo targets what was selected just before the step.
+            st.history.set_current_layers(prior);
+            st.history.record(label, before, st.layer_target());
+            st.history.trim(&st.doc);
+        }
         if !nested {
             st.begin_kdm_step(false);
         }

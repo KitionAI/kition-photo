@@ -13,10 +13,12 @@
 //! keeps edits imported from collaborators. The selection and the quick mask are this person's
 //! own state: never written, restored from the history snapshot on undo and redo.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use kdm_model::PhotoSession;
+use kdm_model::kition_kit::session::SavedState;
 use kition_photo_doc::{Document, Layer, LayerContent, LayerId, ObjectLayer};
 
 use kition_photo_ops::SNAPSHOT_STEP;
@@ -32,7 +34,83 @@ pub(crate) fn kdm_error(error: impl std::fmt::Display) -> EngineError {
     EngineError::Other(format!("document KDM state: {error}"))
 }
 
+/// What the document's file holds of its KDM state (`kition_kit::session::SavedState`): an undo, a redo or a
+/// change of another editor that gives what the file holds leaves nothing unsaved. Pixels are held by hash there,
+/// so keeping it keeps none. While there is no KDM state nothing shared was edited.
+#[derive(Default)]
+pub(crate) struct FileState {
+    state: Option<SavedState>,
+    /// A save gave bytes while there was no KDM state, and its answer has not come.
+    gave: Cell<bool>,
+    /// The document's revision when it was last compared with the file: a later change is not told to `state`.
+    compared: Option<u64>,
+}
+
+impl std::fmt::Debug for FileState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FileState").field("unsaved", &self.state.as_ref().map(SavedState::unsaved)).finish_non_exhaustive()
+    }
+}
+
+impl FileState {
+    /// The file holds what `kdm` does.
+    pub(crate) fn opened(kdm: Option<&PhotoSession>) -> Self {
+        Self { state: kdm.map(|kdm| SavedState::opened(kdm.kdm_state())), ..Self::default() }
+    }
+
+    /// The bytes given last are in the file. Answers whether the document is what they hold.
+    pub(crate) fn saved(&mut self, kdm: Option<&PhotoSession>) -> bool {
+        self.gave.set(false);
+        match (&mut self.state, kdm) {
+            (Some(state), Some(kdm)) => {
+                state.saved(kdm.kdm_state());
+                !state.unsaved()
+            }
+            _ => {
+                *self = Self::opened(kdm);
+                true
+            }
+        }
+    }
+}
+
 impl DocState {
+    /// A save gave the bytes of the document for the file; its answer is [`DocState::saved_to`], or
+    /// [`DocState::save_dropped`].
+    pub fn save_gave(&self) {
+        match (&self.file.state, &self.kdm) {
+            (Some(state), Some(kdm)) => state.gave(kdm.kdm_state()),
+            _ => self.file.gave.set(true),
+        }
+    }
+
+    /// The bytes the last save gave did not reach the file: it holds what it held before, and a document undone
+    /// to that while they were written is saved.
+    pub fn save_dropped(&mut self) {
+        self.file.gave.set(false);
+        let compared = self.file.compared == Some(self.revision);
+        if let Some(state) = &mut self.file.state {
+            if !compared {
+                state.changed();
+            }
+            state.dropped();
+            if compared && !state.unsaved() {
+                self.saved_revision = self.revision;
+            }
+        }
+    }
+
+    /// The document stepped on its KDM state: when that is what the file holds, nothing is unsaved.
+    pub(crate) fn stepped(&mut self) {
+        if let (Some(state), Some(kdm)) = (&mut self.file.state, &self.kdm) {
+            state.stepped(kdm.kdm_state());
+            if !state.unsaved() {
+                self.saved_revision = self.revision;
+            }
+            self.file.compared = Some(self.revision);
+        }
+    }
+
     /// The document's KDM state, if it has one.
     pub fn kdm(&self) -> Option<&PhotoSession> {
         self.kdm.as_ref()
@@ -49,6 +127,13 @@ impl DocState {
         } else {
             kdm.end_undo_group();
         }
+    }
+
+    /// Whether a change of `origin` is a step to undo. One of a host (`system`, `import`) is nobody's, and the steps
+    /// before it, undone on the KDM state, keep it; without a KDM state they undo from their snapshots, which would
+    /// take it back, so it is a step there.
+    pub(crate) fn keeps_steps(&self, origin: &Origin) -> bool {
+        UndoScope::of(origin.kind).is_some() || self.kdm_blocked || self.kdm_unbacked
     }
 
     /// How many times the document left its KDM state because the KDM state refused a write or an
@@ -133,6 +218,13 @@ impl DocState {
         }
         match PhotoSession::create_with_id(base, self.file_doc_id.as_deref()) {
             Ok(kdm) => {
+                // Without a KDM state nothing shared was edited, so it starts as what the file holds; one made
+                // after a reset does not.
+                let state = if self.kdm_unbacked { SavedState::new_document() } else { SavedState::opened(kdm.kdm_state()) };
+                if self.file.gave.take() {
+                    state.gave(kdm.kdm_state());
+                }
+                self.file.state = Some(state);
                 if self.kdm_unbacked {
                     // Steps taken without a KDM state (after a reset) undo from their snapshots.
                     self.history.mark_snapshot_steps();
@@ -164,6 +256,7 @@ impl DocState {
     /// The KDM state refused the document: leave it (see [`DocState::kdm_resets`]).
     fn detach_kdm(&mut self) {
         self.kdm = None;
+        self.file = FileState::default();
         self.kdm_resets += 1;
         self.kdm_unbacked = true;
         self.synced = self.doc.clone();
@@ -527,7 +620,7 @@ impl Session {
     }
 
     /// The active document's KDM state, made now if it has none yet.
-    fn active_kdm(&mut self) -> Result<&mut PhotoSession> {
+    pub(crate) fn active_kdm(&mut self) -> Result<&mut PhotoSession> {
         let origin = self.origin();
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
         st.sync_kdm_loose(&origin)?;
@@ -540,7 +633,9 @@ impl Session {
         let receive = matches!(request, kdm_model::kition_kit::kdm::live_port::LiveRequest::Receive(..));
         let damage = self.active_kdm()?.apply_live(request).map_err(kdm_error)?;
         if receive {
-            self.active_mut().ok_or(EngineError::NoDocument)?.follow_kdm();
+            let st = self.active_mut().ok_or(EngineError::NoDocument)?;
+            st.follow_kdm();
+            st.stepped();
         }
         Ok(damage)
     }
@@ -627,6 +722,9 @@ impl Session {
             // What is stored beside the file is nothing to save.
             if clean {
                 st.saved_revision = st.revision;
+            }
+            if let (Some(state), Some(kdm)) = (&mut st.file.state, &st.kdm) {
+                state.took_in(kdm.kdm_state(), clean);
             }
         }
         Ok(damage)

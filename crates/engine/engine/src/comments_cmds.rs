@@ -4,21 +4,17 @@
 //! Comments…, which takes the notes of another PSD or `.kphoto` in as threads. A PSD's notes open
 //! as threads and threads are saved as its notes (`kition_photo_io::annotations_map`).
 //!
-//! A thread is at a point of the image, in document pixels (`anchor.point`), on the image
+//! The writes are kition-sdk's shared ones (`kition_kit::comments`: who may write what, the mentions,
+//! the ids and the answers are every kit's); the image gives them only where a thread may be
+//! ([`PhotoAnchors`]): at a point of the image, in document pixels (`anchor.point`), on the image
 //! (`anchor.ids` `["image"]`) or about layers (their object ids); it is `orphaned` once every
-//! layer it names is gone. A comment is written as its caller: the page's own person names
-//! themselves (`author`, the principal the host knows them by), an agent acting for a person
-//! writes as that person's agent (`agent:local` for `person:local`), anyone else writes as the
-//! principal they run as; only a comment's author changes its text. Who may delete or move what is
-//! KitCommon CM-C12's one rule, by the session's comment role ([`Session::comment_role`], which the
-//! editor sets, `setCommentRole`): one who may edit deletes and moves any comment or thread, a
-//! commenter only their own (a thread only when every comment in it is theirs), one who may only
-//! view writes nothing. A comment keeps the people its text mentions (`mentions`,
-//! `kdm.CommentMentions`, CM-C13), checked against its body; a PSD note holds only the text. Each
-//! write is one history step and writes only threads.
+//! layer it names is gone. A PSD note holds only the text of a comment. Each write is one history
+//! step and writes only threads.
 
-use kdm_model::kition_kit::comments::{COMMENT, Role, THREAD};
-use kdm_model::kition_kit::kdm::comment::CommentMention;
+use kdm_model::kition_kit::comments::{Anchors, COMMENT, Caller, THREAD};
+use kdm_model::kition_kit::kdm::comment::{AnchorArea, AnchorPoint, CommentAnchor};
+use kdm_model::kition_kit::kdm::{OriginKind, Tx};
+use kdm_model::kition_kit::session::KitError;
 use kition_photo_doc::comments::{IMAGE_OBJECT, sort_threads};
 use kition_photo_doc::{Comment, CommentThread, Document, ThreadAnchor};
 use serde_json::{Value, json};
@@ -26,18 +22,12 @@ use serde_json::{Value, json};
 use crate::commands::CommandSpec;
 use crate::{EngineError, Result, Session};
 
-/// The longest comment, in characters.
-pub const MAX_BODY: usize = 10_000;
-/// The longest anchor label and display name, in characters.
+/// The longest anchor label, in characters.
 pub const MAX_LABEL: usize = 200;
 /// The most layers one anchor names.
 pub const MAX_ANCHOR_IDS: usize = 100;
 /// The longest quote, in characters (the protocol's limit for an anchor's text).
 pub const MAX_QUOTE: usize = 500;
-
-/// The commands that write only comment threads (kit.json `collaboration.comments.commands`): a
-/// person who may only comment runs them.
-pub const WRITES: &[&str] = &["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"];
 
 fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
@@ -50,31 +40,6 @@ fn has_doc(s: &Session) -> std::result::Result<(), String> {
 fn has_threads(s: &Session) -> std::result::Result<(), String> {
     has_doc(s)?;
     if s.active().is_some_and(|d| !d.doc.comments.is_empty()) { Ok(()) } else { Err("the image has no comments".into()) }
-}
-
-/// Now, ISO 8601 UTC to the second: the page's clock in WebAssembly, the system's natively.
-fn now() -> String {
-    #[cfg(target_arch = "wasm32")]
-    {
-        #[allow(clippy::cast_possible_truncation)]
-        let seconds = (js_sys::Date::now() / 1000.0).floor() as i64;
-        let days = seconds.div_euclid(86_400);
-        let of_day = seconds.rem_euclid(86_400);
-        let z = days + 719_468;
-        let era = z.div_euclid(146_097);
-        let doe = z.rem_euclid(146_097);
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let day = doy - (153 * mp + 2) / 5 + 1;
-        let month = if mp < 10 { mp + 3 } else { mp - 9 };
-        let year = yoe + era * 400 + i64::from(month <= 2);
-        format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", of_day / 3600, of_day % 3600 / 60, of_day % 60)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        crate::analysis_cmds::now_iso()
-    }
 }
 
 /// A new object id for a thread or a comment.
@@ -223,369 +188,237 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "threads": threads }))
 }
 
-/// Who runs a comment command, when, and what their role lets them do (CM-C12).
-struct Caller {
-    principal: String,
-    /// The page's own person, whose principal the host knows and passes as `author`.
-    local: bool,
-    now: String,
-    role: Role,
-    /// The caller's display name, written on a comment given no `name` and by which a comment whose
-    /// author is only a name is theirs: the page's person's ([`Session::comment_name`]), also for a
-    /// step the editor runs for them, or an agent's own (`kition_kit::comments::Caller::serving`).
-    name: Option<String>,
+/// Where a thread may be on an image, for the shared comment commands (see the module).
+#[derive(Default)]
+pub struct PhotoAnchors {
+    /// The layers' object ids, each with its layer's number.
+    pub layers: std::collections::HashMap<String, u64>,
+    /// An agent asks: it names a layer by its id (`layer:<n>`) alone, and a point in the one form it is read in.
+    pub agent: bool,
 }
 
-/// Whether `comment` is the own comment of `caller`, who writes as `who` (CM-C12: by id, or for an
-/// author that is only a name, by the person's display name).
-fn owns(comment: &Comment, caller: &Caller, who: &str) -> bool {
-    kdm_model::kition_kit::comments::is_own(&comment.author, comment.name.as_deref(), who, caller.name.as_deref())
+impl Anchors for PhotoAnchors {
+    fn schema(&self) -> Value {
+        let text = |description: &str| json!({ "type": "string", "description": description });
+        let number = |description: &str| json!({ "type": "number", "required": true, "description": description });
+        let point =
+            json!({ "type": "object", "additionalProperties": false, "properties": { "x": { "type": "number" }, "y": { "type": "number" } } });
+        let mut point = if self.agent { point } else { json!({ "oneOf": [{ "type": "array", "items": { "type": "number" } }, point] }) };
+        point["required"] = json!(true);
+        point["description"] = json!(if self.agent {
+            "Where its pin is, {x, y} in image pixels"
+        } else {
+            "Where its pin is, in image pixels: [x, y], or {x, y} as comment.list reads it"
+        });
+        let ids = if self.agent {
+            "What the thread is about: \"image\" (the default) or layers, such as \"layer:3\""
+        } else {
+            "What the thread is about: \"image\" (the default) or layers, by their object ids or as \"layer:3\""
+        };
+        let mut schema = json!({
+            "type": "object",
+            "x-khp-type": "kdm.CommentAnchor",
+            "additionalProperties": false,
+            "description": format!("Where the thread is: {}", self.notation()),
+            "properties": {
+                "ids": { "type": "array", "items": { "type": "string" }, "description": ids },
+                "point": point,
+                "area": { "type": "object", "additionalProperties": false, "description": "The part of the image the thread is about, in image pixels", "properties": {
+                    "x": number("Its left"), "y": number("Its top"), "width": number("Its width"), "height": number("Its height"),
+                } },
+                "quote": text("The words of a type layer the thread is about"),
+                "label": text("A short name of the place, shown with the thread"),
+            },
+        });
+        if !self.agent {
+            schema["properties"]["layers"] = json!({ "type": "array", "items": { "type": "integer" }, "description": "The numbers of the layers `ids` names, as comment.list reads them" });
+        }
+        schema
+    }
+
+    fn notation(&self) -> String {
+        if self.agent {
+            "{ point: { x, y } in image pixels, ids?: [\"image\" or layers such as \"layer:3\"], area?: { x, y, width, height }, quote?, label? }"
+        } else {
+            "{ point: [x, y] or { x, y } in image pixels, ids?: [\"image\" or layers' object ids], area?: { x, y, width, height }, quote?, label? }"
+        }
+        .to_owned()
+    }
+
+    fn check(&self, _tx: &Tx<'_>, value: &Value) -> kdm_model::kition_kit::session::Result<CommentAnchor> {
+        self.read(value).map_err(|message| KitError::new(format!("invalid-params: {message}")))
+    }
 }
 
+impl PhotoAnchors {
+    /// The anchor `value` writes: `{ ids?, point, area?, quote?, label? }`, `ids` the image's id (the default) or
+    /// layers (a stored anchor names them by their object ids), `point` `[x, y]` or `{ x, y }` in document pixels, `area` the part of the image a thread is
+    /// about, `quote` a type layer's words. An anchor `comment.list` read goes back as it is, so its `layers` (the
+    /// numbers of the layers `ids` names) are taken where they agree with `ids`.
+    fn read(&self, value: &Value) -> std::result::Result<CommentAnchor, String> {
+        let Value::Object(fields) = value else { return Err(format!("`anchor` is {value}: {}", self.notation())) };
+        for key in fields.keys() {
+            if !matches!(key.as_str(), "ids" | "layers" | "point" | "area" | "quote" | "label") {
+                return Err(format!("`anchor.{key}` is not part of an image anchor (ids, point, area, quote, label)"));
+            }
+        }
+        let layers = &self.layers;
+        // The object id of the layer an id names.
+        let object = |id: &str| match crate::agent_cmds::parse(&json!(id)) {
+            Some(number) => layers.iter().find(|(_, n)| **n == number.0).map(|(object, _)| object.clone()),
+            None => layers.contains_key(id).then(|| id.to_owned()).filter(|_| !self.agent),
+        };
+        let mut ids: Vec<String> = Vec::new();
+        match fields.get("ids") {
+            None | Some(Value::Null) => {}
+            Some(Value::Array(items)) => {
+                if items.len() > MAX_ANCHOR_IDS {
+                    return Err(format!("`anchor.ids` names more than {MAX_ANCHOR_IDS} objects"));
+                }
+                for item in items {
+                    let id = item.as_str().and_then(|id| if id == IMAGE_OBJECT { Some(id.to_owned()) } else { object(id) });
+                    let id = id.ok_or_else(|| {
+                        format!("`anchor.ids` holds {item}, which names nothing here: \"image\", or a layer the image has, such as \"layer:3\"")
+                    })?;
+                    if !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
+            }
+            Some(ids) => return Err(format!("`anchor.ids` is {ids}: a list of \"image\" or layers such as \"layer:3\"")),
+        }
+        if let Some(numbers) = fields.get("layers").filter(|value| !value.is_null())
+            && *numbers != json!(layer_numbers(&ids, layers))
+        {
+            return Err(format!("`anchor.layers` is {numbers}, not the numbers of the layers `anchor.ids` names: name layers by `ids`"));
+        }
+        if ids.is_empty() {
+            ids.push(IMAGE_OBJECT.to_owned());
+        }
+        let point = match fields.get("point") {
+            Some(point @ Value::Array(_)) if self.agent => {
+                return Err(format!("`anchor.point` is {point}: {{\"x\", \"y\"}} in image pixels, as comment.list reads it"));
+            }
+            Some(Value::Array(pair)) if pair.len() == 2 => [pair[0].as_f64(), pair[1].as_f64()],
+            // The form comment.list reads it in, so a thread's anchor read goes back as it is.
+            Some(Value::Object(pair)) => {
+                if let Some(member) = pair.keys().find(|key| !matches!(key.as_str(), "x" | "y")) {
+                    return Err(format!("`anchor.point.{member}` is not a member of a point: write [x, y] or {{x, y}} in document pixels"));
+                }
+                [pair.get("x").and_then(Value::as_f64), pair.get("y").and_then(Value::as_f64)]
+            }
+            _ => [None, None],
+        };
+        let [Some(x), Some(y)] = point else { return Err("`anchor.point` must be [x, y] or {x, y} in document pixels".into()) };
+        if !x.is_finite() || !y.is_finite() || x.abs() > 1e7 || y.abs() > 1e7 {
+            return Err("`anchor.point` must be finite and within 10,000,000 pixels".into());
+        }
+        let text = |key: &str, most: usize| -> std::result::Result<Option<String>, String> {
+            match fields.get(key) {
+                None | Some(Value::Null) => Ok(None),
+                Some(Value::String(text)) if text.chars().count() > most => Err(format!("`anchor.{key}` is longer than {most} characters")),
+                Some(Value::String(text)) => Ok(Some(text.clone()).filter(|text| !text.trim().is_empty())),
+                Some(_) => Err(format!("`anchor.{key}` must be a string")),
+            }
+        };
+        let label = text("label", MAX_LABEL)?;
+        let quote = text("quote", MAX_QUOTE)?;
+        let area = match fields.get("area") {
+            None | Some(Value::Null) => None,
+            Some(area) => {
+                let member = |key: &str| area.get(key).and_then(Value::as_f64).filter(|v| v.is_finite() && v.abs() <= 1e7);
+                match (member("x"), member("y"), member("width"), member("height")) {
+                    (Some(x), Some(y), Some(width), Some(height)) if width >= 0.0 && height >= 0.0 => Some(AnchorArea { x, y, width, height }),
+                    _ => return Err("`anchor.area` must be { x, y, width, height } in document pixels, finite, its size not negative".into()),
+                }
+            }
+        };
+        Ok(CommentAnchor { ids, point: Some(AnchorPoint { x, y }), area, quote, label, ..Default::default() })
+    }
+}
+
+/// Who runs the running comment command (`kition_kit::comments::Caller::serving`). Only the page's own person names
+/// themselves (`author`, the principal the host knows them by), and only they and an agent take the name of the
+/// person served: another person's command is written as who its origin says.
 fn caller(s: &Session) -> Caller {
     let origin = s.origin();
-    // An agent acting for the person `person:<p>` writes as that person's agent, `agent:<p>`
-    // (the SDK's shared comment contract); anyone else as the principal they run as.
     let local = origin == crate::kdm_bridge::local_person();
-    // The person's name goes on their comments and on those of a step the editor runs for them
-    // (an `ai/run` origin); any other agent keeps its own name.
-    let served = s.comment_name.as_deref().filter(|_| local || origin.kind == kdm_model::kition_kit::kdm::OriginKind::Agent);
-    Caller {
-        local,
-        principal: kdm_model::kition_kit::comments::author_of(&origin),
-        now: now(),
-        role: s.comment_role,
-        name: kdm_model::kition_kit::comments::Caller::serving(&origin, s.comment_role, served).name,
-    }
-}
-
-/// The caller of comment write `cmd`, refused when they may only view (CM-C12).
-fn writer(s: &Session, cmd: &str) -> Result<Caller> {
-    let caller = caller(s);
-    if caller.role == Role::View {
-        return Err(EngineError::Other(format!("read-only: {cmd} changes comments, and this document is open to view only")));
-    }
-    Ok(caller)
-}
-
-/// Refuses a whole thread to a caller who may only comment unless every comment in it is `who`'s
-/// (CM-C12): `does` is what they tried (`deletes`, `moves`).
-fn own_thread(thread: &CommentThread, caller: &Caller, who: &str, cmd: &str, does: &str) -> Result<()> {
-    if caller.role == Role::Edit {
-        return Ok(());
-    }
-    match thread.comments.iter().find(|comment| !owns(comment, caller, who)) {
-        Some(other) => Err(bad(
-            cmd,
-            format!(
-                "thread {} holds comment {}, {:?}'s: one who may only comment {does} a thread only when its every comment is their own; only its author deletes that comment",
-                thread_id(thread),
-                comment_id(other),
-                other.author
-            ),
-        )),
-        None => Ok(()),
-    }
-}
-
-/// `p.mentions` (`kdm.CommentMentions`) checked against `body` (CM-C13): none when left out.
-fn mentions(p: &Value, cmd: &str, body: &str) -> Result<Vec<CommentMention>> {
-    let mentions: Vec<CommentMention> = match p.get("mentions") {
-        None | Some(Value::Null) => return Ok(Vec::new()),
-        Some(value @ Value::Array(_)) => serde_json::from_value(value.clone()).map_err(|error| {
-            bad(cmd, format!("`mentions` is a list of {{person, name, start, length}} (start and length in UTF-16 units of `body`): {error}"))
-        })?,
-        Some(other) => return Err(bad(cmd, format!("`mentions` is {other}: a list of {{person, name, start, length}}"))),
-    };
-    match kdm_model::kition_kit::comments::mentions_problem(body, &mentions) {
-        Some(problem) => Err(bad(cmd, format!("`mentions`: {problem}"))),
-        None => Ok(mentions),
-    }
-}
-
-fn opt_string<'a>(p: &'a Value, cmd: &str, key: &str) -> Result<Option<&'a str>> {
-    match p.get(key) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(text)) => Ok(Some(text.as_str())),
-        Some(_) => Err(bad(cmd, format!("`{key}` must be a string"))),
-    }
-}
-
-/// A comment's text: not blank, at most [`MAX_BODY`] characters.
-fn body(p: &Value, cmd: &str) -> Result<String> {
-    let body = opt_string(p, cmd, "body")?.ok_or_else(|| bad(cmd, "`body` must be the comment's text"))?;
-    if body.trim().is_empty() {
-        return Err(bad(cmd, "`body` is empty"));
-    }
-    if body.chars().count() > MAX_BODY {
-        return Err(bad(cmd, format!("`body` is longer than {MAX_BODY} characters")));
-    }
-    Ok(body.to_owned())
-}
-
-/// Whom a comment is written as: the caller (see the module).
-fn author(p: &Value, cmd: &str, caller: &Caller) -> Result<String> {
-    match opt_string(p, cmd, "author")? {
-        Some(author) if caller.local || author == caller.principal => Ok(author.to_owned()),
-        Some(author) => Err(bad(cmd, format!("author {author:?} is not the caller ({}); a comment is written as its caller", caller.principal))),
-        None => Ok(caller.principal.clone()),
-    }
-}
-
-fn new_comment(p: &Value, cmd: &str, caller: &Caller) -> Result<Comment> {
-    let body = body(p, cmd)?;
-    let author = author(p, cmd, caller)?;
-    let name = match opt_string(p, cmd, "name")? {
-        Some(name) if name.chars().count() > MAX_LABEL => return Err(bad(cmd, format!("`name` is longer than {MAX_LABEL} characters"))),
-        Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
-        _ => caller.name.clone(),
-    };
-    let created = opt_string(p, cmd, "created")?.map_or_else(|| caller.now.clone(), str::to_owned);
-    let mentions = mentions(p, cmd, &body)?;
-    Ok(Comment { id: new_id(), author, name, body, created: Some(created), mentions })
-}
-
-/// A Photo anchor: `{ ids?, point, area?, quote?, label? }`, `ids` the image's id (the default) or
-/// layers' object ids, `point` `[x, y]` or `{ x, y }` in document pixels, `area` `{ x, y, width,
-/// height }` in document pixels (the part of the image a thread is about), `quote` a type layer's
-/// words. An anchor `comment.list` read goes back as it is, so its `layers` (the numbers of the
-/// layers `ids` names) are taken where they agree with `ids`.
-fn anchor(s: &Session, value: Option<&Value>, cmd: &str) -> Result<ThreadAnchor> {
-    let Some(Value::Object(fields)) = value else {
-        return Err(bad(cmd, "`anchor` must be { ids?, point, area?, quote?, label? }"));
-    };
-    for key in fields.keys() {
-        if !matches!(key.as_str(), "ids" | "layers" | "point" | "area" | "quote" | "label") {
-            return Err(bad(cmd, format!("`anchor.{key}` is not part of an image anchor (ids, point, area, quote, label)")));
-        }
-    }
-    let layers = layer_objects(s);
-    let mut ids: Vec<String> = Vec::new();
-    match fields.get("ids") {
-        None | Some(Value::Null) => {}
-        Some(Value::Array(items)) => {
-            if items.len() > MAX_ANCHOR_IDS {
-                return Err(bad(cmd, format!("`anchor.ids` names more than {MAX_ANCHOR_IDS} objects")));
-            }
-            for item in items {
-                let id = item.as_str().ok_or_else(|| bad(cmd, "`anchor.ids` must hold object ids (strings)"))?;
-                if id != IMAGE_OBJECT && !layers.contains_key(id) {
-                    return Err(bad(cmd, format!("no layer or image {id}: `anchor.ids` names \"image\" or layers by their object ids")));
-                }
-                if !ids.iter().any(|known| known == id) {
-                    ids.push(id.to_owned());
-                }
-            }
-        }
-        Some(_) => return Err(bad(cmd, "`anchor.ids` must be a list of object ids")),
-    }
-    if let Some(numbers) = fields.get("layers").filter(|value| !value.is_null())
-        && *numbers != json!(layer_numbers(&ids, &layers))
-    {
-        return Err(bad(cmd, format!("`anchor.layers` is {numbers}, not the numbers of the layers `anchor.ids` names: name layers by `ids`")));
-    }
-    if ids.is_empty() {
-        ids.push(IMAGE_OBJECT.to_owned());
-    }
-    let point = match fields.get("point") {
-        Some(Value::Array(pair)) if pair.len() == 2 => [pair[0].as_f64(), pair[1].as_f64()],
-        // The form comment.list reads it in, so a thread's anchor read goes back as it is.
-        Some(Value::Object(pair)) => {
-            if let Some(member) = pair.keys().find(|key| !matches!(key.as_str(), "x" | "y")) {
-                return Err(bad(cmd, format!("`anchor.point.{member}` is not a member of a point: write [x, y] or {{x, y}} in document pixels")));
-            }
-            [pair.get("x").and_then(Value::as_f64), pair.get("y").and_then(Value::as_f64)]
-        }
-        _ => return Err(bad(cmd, "`anchor.point` must be [x, y] or {x, y} in document pixels")),
-    };
-    let [Some(x), Some(y)] = point else { return Err(bad(cmd, "`anchor.point` must be [x, y] or {x, y} in document pixels")) };
-    if !x.is_finite() || !y.is_finite() || x.abs() > 1e7 || y.abs() > 1e7 {
-        return Err(bad(cmd, "`anchor.point` must be finite and within 10,000,000 pixels"));
-    }
-    let text = |key: &str, most: usize| -> Result<Option<String>> {
-        match fields.get(key) {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::String(text)) if text.chars().count() > most => Err(bad(cmd, format!("`anchor.{key}` is longer than {most} characters"))),
-            Some(Value::String(text)) => Ok(Some(text.clone()).filter(|text| !text.trim().is_empty())),
-            Some(_) => Err(bad(cmd, format!("`anchor.{key}` must be a string"))),
-        }
-    };
-    let label = text("label", MAX_LABEL)?;
-    let quote = text("quote", MAX_QUOTE)?;
-    let area = match fields.get("area") {
-        None | Some(Value::Null) => None,
-        Some(Value::Object(area)) => {
-            let member = |key: &str| area.get(key).and_then(Value::as_f64).filter(|v| v.is_finite() && v.abs() <= 1e7);
-            match (member("x"), member("y"), member("width"), member("height")) {
-                (Some(x), Some(y), Some(width), Some(height)) if width >= 0.0 && height >= 0.0 => Some([x, y, width, height]),
-                _ => return Err(bad(cmd, "`anchor.area` must be { x, y, width, height } in document pixels, finite, its size not negative")),
-            }
-        }
-        Some(_) => return Err(bad(cmd, "`anchor.area` must be { x, y, width, height } in document pixels")),
-    };
-    Ok(ThreadAnchor { ids, point: [x, y], area, quote, label })
-}
-
-/// The index of the thread `id` names (`thread:<id>`, as comment.list answers it).
-fn thread_at(doc: &Document, p: &Value, cmd: &str) -> Result<usize> {
-    let named = opt_string(p, cmd, "id")?.ok_or_else(|| bad(cmd, "`id` must be a comment thread's id (thread:<id>), as comment.list answers it"))?;
-    let id = named
-        .strip_prefix(THREAD)
-        .ok_or_else(|| bad(cmd, format!("`id` {named:?} is no thread's id: a thread's id is thread:<id>, as comment.list answers it")))?;
-    doc.comments.iter().position(|thread| thread.id == id).ok_or_else(|| bad(cmd, format!("no comment thread {named}")))
-}
-
-/// The index of the comment `comment` names in `thread` (`comment:<id>`, as comment.list answers it).
-fn comment_at(thread: &CommentThread, p: &Value, cmd: &str) -> Result<usize> {
-    let named = opt_string(p, cmd, "comment")?.ok_or_else(|| bad(cmd, "`comment` must be a comment's id (comment:<id>)"))?;
-    let id = named
-        .strip_prefix(COMMENT)
-        .ok_or_else(|| bad(cmd, format!("`comment` {named:?} is no comment's id: a comment's id is comment:<id>, as comment.list answers it")))?;
-    thread.comments.iter().position(|comment| comment.id == id).ok_or_else(|| bad(cmd, format!("no comment {named} in thread {}", thread_id(thread))))
+    let served = s.comment_name.as_deref().filter(|_| local || origin.kind == OriginKind::Agent);
+    Caller { person: local, ..Caller::serving(&origin, s.comment_role, served) }
 }
 
 fn doc_of(s: &Session) -> Result<Document> {
     Ok((*s.active().ok_or(EngineError::NoDocument)?.doc).clone())
 }
 
-fn add(s: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "comment.add";
-    let caller = writer(s, CMD)?;
-    let anchor = anchor(s, p.get("anchor"), CMD)?;
-    let first = new_comment(p, CMD, &caller)?;
-    let mut thread = CommentThread::new(new_id(), anchor, first);
-    if p.get("color").is_some() {
-        let c = crate::commands::color_param(p, "color", [1.0, 1.0, 0.51, 1.0]);
-        thread.color = kition_photo_color::Color::rgb(c[0], c[1], c[2]);
+/// Runs the shared comment write `command` as one history step labelled `label`; one that changes nothing makes
+/// none.
+fn write(s: &mut Session, command: &str, p: &Value, label: &str) -> Result<Value> {
+    let caller = caller(s);
+    let mut params = p.clone();
+    let mut color = None;
+    if let Some(fields) = params.as_object_mut() {
+        // The session has read it, as every command's.
+        fields.remove("coalesce");
+        // The colour a PSD shows a note's icon with is the person's to give, and the image's own.
+        if caller.person && command == "comment.add" && fields.remove("color").is_some_and(|color| !color.is_null()) {
+            let c = crate::commands::color_param(p, "color", [1.0, 1.0, 0.51, 1.0]);
+            color = Some(kition_photo_color::Color::rgb(c[0], c[1], c[2]));
+        }
     }
-    let out = json!({ "thread": thread_id(&thread), "comment": comment_id(&thread.comments[0]) });
-    s.edit("New Comment", |d, _| {
-        d.comments.push(thread);
-        sort_threads(&mut d.comments);
+    // The layers an anchor names are objects of the image's KDM state.
+    let named = params.get("anchor").and_then(|anchor| anchor.get("ids")).and_then(Value::as_array);
+    if named.is_some_and(|ids| ids.iter().any(|id| id != IMAGE_OBJECT)) {
+        s.active_kdm().ok();
+    }
+    let anchors = PhotoAnchors { layers: layer_objects(s), agent: s.origin().kind == OriginKind::Agent };
+    let before = &s.active().ok_or(EngineError::NoDocument)?.doc.comments;
+    let (answer, mut after) =
+        kdm_model::comments::written(before, command, &params, &caller, &anchors).map_err(|e| EngineError::Other(e.to_string()))?;
+    for thread in &mut after {
+        match before.iter().find(|before| before.id == thread.id) {
+            // The note's popup travels with its icon.
+            Some(before) if thread.popup != [0.0; 4] => {
+                let [x, y] = [0, 1].map(|axis| thread.anchor.point[axis] - before.anchor.point[axis]);
+                thread.popup = [thread.popup[0] + x, thread.popup[1] + y, thread.popup[2] + x, thread.popup[3] + y];
+            }
+            Some(_) => {}
+            None => thread.color = color.take().unwrap_or(kition_photo_doc::comments::DEFAULT_THREAD_COLOR),
+        }
+    }
+    if after == *before {
+        return Ok(answer);
+    }
+    s.edit(label, |d, _| {
+        d.comments = after;
         Ok(())
     })?;
-    Ok(out)
+    Ok(answer)
+}
+
+fn add(s: &mut Session, p: &Value) -> Result<Value> {
+    write(s, "comment.add", p, "New Comment")
 }
 
 fn reply(s: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "comment.reply";
-    let caller = writer(s, CMD)?;
-    let at = thread_at(&doc_of(s)?, p, CMD)?;
-    let comment = new_comment(p, CMD, &caller)?;
-    let out = json!({ "thread": thread_id(&doc_of(s)?.comments[at]), "comment": comment_id(&comment) });
-    s.edit("Reply", |d, _| {
-        d.comments[at].comments.push(comment);
-        Ok(())
-    })?;
-    Ok(out)
+    write(s, "comment.reply", p, "Reply")
 }
 
 fn edit(s: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "comment.edit";
-    let caller = writer(s, CMD)?;
-    let doc = doc_of(s)?;
-    let at = thread_at(&doc, p, CMD)?;
-    let index = comment_at(&doc.comments[at], p, CMD)?;
-    let body = body(p, CMD)?;
-    let who = author(p, CMD, &caller)?;
-    let written = &doc.comments[at].comments[index];
-    // Whoever may edit the document changes only their own comments' text, as does a commenter.
-    if !owns(written, &caller, &who) {
-        return Err(bad(CMD, format!("the comment is {:?}'s; only its author changes it", written.author)));
-    }
-    // The new text's mentions replace the old ones: none when left out.
-    let mentions = mentions(p, CMD, &body)?;
-    let out = json!({ "thread": thread_id(&doc.comments[at]), "comment": comment_id(written) });
-    if written.body == body && written.mentions == mentions {
-        return Ok(out);
-    }
-    s.edit("Edit Comment", |d, _| {
-        let comment = &mut d.comments[at].comments[index];
-        comment.body = body;
-        comment.mentions = mentions;
-        Ok(())
-    })?;
-    Ok(out)
+    write(s, "comment.edit", p, "Edit Comment")
 }
 
 fn resolve(s: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "comment.resolve";
-    writer(s, CMD)?;
-    let doc = doc_of(s)?;
-    let at = thread_at(&doc, p, CMD)?;
-    let resolved = match p.get("resolved") {
-        None | Some(Value::Null) => true,
-        Some(Value::Bool(flag)) => *flag,
-        Some(_) => return Err(bad(CMD, "`resolved` must be true or false")),
-    };
-    let out = json!({ "thread": thread_id(&doc.comments[at]), "resolved": resolved });
-    if doc.comments[at].resolved == resolved {
-        return Ok(out);
-    }
-    s.edit(if resolved { "Resolve Comment" } else { "Reopen Comment" }, |d, _| {
-        d.comments[at].resolved = resolved;
-        Ok(())
-    })?;
-    Ok(out)
+    write(s, "comment.resolve", p, if p.get("resolved") == Some(&Value::Bool(false)) { "Reopen Comment" } else { "Resolve Comment" })
 }
 
 fn move_thread(s: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "comment.move";
-    let caller = writer(s, CMD)?;
-    let doc = doc_of(s)?;
-    let at = thread_at(&doc, p, CMD)?;
-    let who = author(p, CMD, &caller)?;
-    own_thread(&doc.comments[at], &caller, &who, CMD, "moves")?;
-    let anchor = anchor(s, p.get("anchor"), CMD)?;
-    let out = json!({ "thread": thread_id(&doc.comments[at]) });
-    if doc.comments[at].anchor == anchor {
-        return Ok(out);
-    }
-    s.edit("Move Comment", |d, _| {
-        let thread = &mut d.comments[at];
-        // The note's popup travels with its icon.
-        let (dx, dy) = (anchor.point[0] - thread.anchor.point[0], anchor.point[1] - thread.anchor.point[1]);
-        if thread.popup != [0.0; 4] {
-            thread.popup = [thread.popup[0] + dx, thread.popup[1] + dy, thread.popup[2] + dx, thread.popup[3] + dy];
-        }
-        thread.anchor = anchor;
-        Ok(())
-    })?;
-    Ok(out)
+    write(s, "comment.move", p, "Move Comment")
 }
 
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "comment.delete";
-    let caller = writer(s, CMD)?;
-    let doc = doc_of(s)?;
-    let at = thread_at(&doc, p, CMD)?;
-    let id = thread_id(&doc.comments[at]);
-    let who = author(p, CMD, &caller)?;
-    match opt_string(p, CMD, "comment")? {
-        Some(_) => {
-            let index = comment_at(&doc.comments[at], p, CMD)?;
-            let written = &doc.comments[at].comments[index];
-            if caller.role != Role::Edit && !owns(written, &caller, &who) {
-                return Err(bad(CMD, format!("the comment is {:?}'s; only its author deletes it", written.author)));
-            }
-            s.edit("Delete Comment", |d, _| {
-                d.comments[at].comments.remove(index);
-                // Its last comment takes the thread with it.
-                if d.comments[at].comments.is_empty() {
-                    d.comments.remove(at);
-                }
-                Ok(())
-            })?;
-        }
-        None => {
-            own_thread(&doc.comments[at], &caller, &who, CMD, "deletes")?;
-            s.edit("Delete Comment Thread", |d, _| {
-                d.comments.remove(at);
-                Ok(())
-            })?;
-        }
-    }
-    Ok(json!({ "thread": id }))
+    let whole = p.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with(THREAD));
+    write(s, "comment.delete", p, if whole { "Delete Comment Thread" } else { "Delete Comment" })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -642,6 +475,8 @@ pub fn import_comments_from(s: &mut Session, name: &str, bytes: &[u8]) -> Result
     Ok(r)
 }
 
+/// The comment commands' parameters and answers are described by the shared contract
+/// (`kition_kit::comments::commands`), which the binding gives them.
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec {
@@ -649,7 +484,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Comments",
             menu: &[],
             shortcut: None,
-            params: r#"{"resolved":bool?,"author":str?} → threads (id, anchor with the numbers of its `layers`, resolved, comments: id, author, name, body, created, mentions; orphaned)"#,
+            params: r#"{"resolved":bool?,"author":str?}"#,
             enabled: has_doc,
             run: list,
             journal: false,
@@ -659,7 +494,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "New Comment",
             menu: &[],
             shortcut: None,
-            params: r##"{"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?},"body":str,"mentions":[{"person":str,"name":str,"start":int,"length":int}]?,"author":str?,"name":str?,"created":ISO 8601?,"color":object?}"##,
+            params: r#"{"anchor":object,"body":str}"#,
             enabled: has_doc,
             run: add,
             journal: true,
@@ -669,7 +504,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Reply",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"body":str,"mentions":[{"person":str,"name":str,"start":int,"length":int}]?,"author":str?,"name":str?,"created":ISO 8601?}"#,
+            params: r#"{"id":str,"body":str}"#,
             enabled: has_threads,
             run: reply,
             journal: true,
@@ -679,7 +514,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Edit Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"comment":comment id,"body":str,"mentions":[{"person":str,"name":str,"start":int,"length":int}]?,"author":str?}"#,
+            params: r#"{"id":str,"body":str}"#,
             enabled: has_threads,
             run: edit,
             journal: true,
@@ -689,7 +524,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Resolve Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"resolved":bool=true}"#,
+            params: r#"{"id":str,"resolved":bool=true}"#,
             enabled: has_threads,
             run: resolve,
             journal: true,
@@ -699,7 +534,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Move Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"anchor":{"ids":["image"|layer object id]?,"point":[x,y]|{x,y} px,"area":{"x":px,"y":px,"width":px,"height":px}?,"quote":str?,"label":str?},"author":str?}"#,
+            params: r#"{"id":str,"anchor":object}"#,
             enabled: has_threads,
             run: move_thread,
             journal: true,
@@ -709,7 +544,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Delete Comment",
             menu: &[],
             shortcut: None,
-            params: r#"{"id":thread id,"comment":comment id? (the whole thread without it),"author":str?}"#,
+            params: r#"{"id":str}"#,
             enabled: has_threads,
             run: delete,
             journal: true,
@@ -730,6 +565,7 @@ pub fn specs() -> Vec<CommandSpec> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kdm_model::kition_kit::comments::Role;
     use kdm_model::kition_kit::kdm::Origin;
 
     fn session() -> Session {
@@ -746,6 +582,16 @@ mod tests {
         thread["comments"].as_array().unwrap().iter().map(|c| c["body"].as_str().unwrap().to_owned()).collect()
     }
 
+    /// The id a new thread or comment answers.
+    fn id(answer: &Value) -> String {
+        answer["id"].as_str().unwrap_or_else(|| panic!("no id in {answer}")).to_owned()
+    }
+
+    /// The id of the first comment of the first thread.
+    fn first_comment(s: &mut Session) -> String {
+        id(&threads(s)[0]["comments"][0])
+    }
+
     #[test]
     fn add_reply_edit_resolve_move_delete_each_one_step() {
         let mut s = session();
@@ -753,8 +599,8 @@ mod tests {
         let added = s
             .execute("comment.add", json!({"anchor": {"point": [10, 12], "label": "Sky"}, "body": "fix this", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z"}))
             .unwrap();
-        let thread = added["thread"].as_str().unwrap().to_owned();
-        let first = added["comment"].as_str().unwrap().to_owned();
+        let thread = id(&added);
+        let first = first_comment(&mut s);
         let listed = threads(&mut s);
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0]["anchor"], json!({"ids": ["image"], "point": {"x": 10.0, "y": 12.0}, "label": "Sky"}));
@@ -766,11 +612,11 @@ mod tests {
         let steps = s.active().unwrap().history.past_len();
 
         let reply = s.execute("comment.reply", json!({"id": thread, "body": "done", "author": "person:bob"})).unwrap();
-        let second = reply["comment"].as_str().unwrap().to_owned();
+        let second = id(&reply);
         assert_eq!(bodies(&threads(&mut s)[0]), ["fix this", "done"]);
         let created = threads(&mut s)[0]["comments"][1]["created"].as_str().unwrap().to_owned();
         assert!(created.len() == 20 && created.ends_with('Z') && created.as_str() > "2026-01-01", "{created}");
-        s.execute("comment.edit", json!({"id": thread, "comment": first, "body": "fix the sky", "author": "person:ann"})).unwrap();
+        s.execute("comment.edit", json!({"id": first, "body": "fix the sky", "author": "person:ann"})).unwrap();
         s.execute("comment.resolve", json!({"id": thread})).unwrap();
         assert_eq!(threads(&mut s)[0]["resolved"], true);
         assert_eq!(s.execute("comment.list", json!({"resolved": false})).unwrap()["threads"], json!([]));
@@ -780,10 +626,10 @@ mod tests {
         // Undo takes the last write back.
         assert!(s.undo());
         assert_eq!(threads(&mut s)[0]["anchor"]["point"], json!({"x": 10.0, "y": 12.0}));
-        s.execute("comment.delete", json!({"id": thread, "comment": second})).unwrap();
+        s.execute("comment.delete", json!({"id": second})).unwrap();
         assert_eq!(bodies(&threads(&mut s)[0]), ["fix the sky"]);
         // The last comment takes the thread with it.
-        s.execute("comment.delete", json!({"id": thread, "comment": first})).unwrap();
+        s.execute("comment.delete", json!({"id": first})).unwrap();
         assert!(threads(&mut s).is_empty());
         assert!(s.execute("comment.reply", json!({"id": thread, "body": "late"})).is_err());
         assert!(s.undo());
@@ -806,10 +652,11 @@ mod tests {
             assert!(s.execute("comment.add", params.clone()).is_err(), "{params}");
         }
         assert!(threads(&mut s).is_empty(), "nothing was written by the refused calls");
-        let thread = s.execute("comment.add", json!({"anchor": {"point": [1, 2]}, "body": "fine"})).unwrap()["thread"].as_str().unwrap().to_owned();
-        assert!(s.execute("comment.delete", json!({"id": thread, "comment": "missing"})).is_err());
-        assert!(s.execute("comment.edit", json!({"id": thread, "comment": "missing", "body": "x"})).is_err());
-        assert!(s.execute("comment.resolve", json!({"id": "missing"})).is_err());
+        let thread = id(&s.execute("comment.add", json!({"anchor": {"point": [1, 2]}, "body": "fine"})).unwrap());
+        assert!(s.execute("comment.delete", json!({"id": "comment:missing"})).is_err());
+        assert!(s.execute("comment.edit", json!({"id": "comment:missing", "body": "x"})).is_err());
+        assert!(s.execute("comment.edit", json!({"id": thread, "body": "x"})).is_err(), "a thread's id is no comment's");
+        assert!(s.execute("comment.resolve", json!({"id": "thread:missing"})).is_err());
         assert!(s.execute("file.import.comments", json!({})).is_err());
         assert!(s.execute("file.import.comments", json!({"path": "/nonexistent/x.psd"})).is_err());
     }
@@ -819,15 +666,14 @@ mod tests {
         let mut s = session();
         let carol = Origin::person("person:carol");
         let added = s.execute_as("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "From Carol"}), &carol).unwrap();
-        let thread = added["thread"].as_str().unwrap().to_owned();
-        let first = added["comment"].as_str().unwrap().to_owned();
+        let (thread, first) = (id(&added), first_comment(&mut s));
         assert_eq!(threads(&mut s)[0]["comments"][0]["author"], "person:carol");
         let error = s.execute_as("comment.reply", json!({"id": thread, "body": "As Dave", "author": "person:dave"}), &carol).unwrap_err();
-        assert!(error.to_string().contains("caller"), "{error}");
+        assert!(error.to_string().contains("`author` is not yours to give"), "{error}");
         let dave = Origin::person("person:dave");
-        let error = s.execute_as("comment.edit", json!({"id": thread, "comment": first, "body": "Dave's"}), &dave).unwrap_err();
+        let error = s.execute_as("comment.edit", json!({"id": first, "body": "Dave's"}), &dave).unwrap_err();
         assert!(error.to_string().contains("only its author"), "{error}");
-        s.execute_as("comment.edit", json!({"id": thread, "comment": first, "body": "Carol's words"}), &carol).unwrap();
+        s.execute_as("comment.edit", json!({"id": first, "body": "Carol's words"}), &carol).unwrap();
         assert_eq!(bodies(&threads(&mut s)[0]), ["Carol's words"]);
         let agent = Origin::agent("agent:helper");
         s.execute_as("comment.reply", json!({"id": thread, "body": "Noted"}), &agent).unwrap();
@@ -842,21 +688,20 @@ mod tests {
         let carol = Origin::person("person:carol");
         let dave = Origin::person("person:dave");
         let added = s.execute_as("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "From Carol"}), &carol).unwrap();
-        let thread = added["thread"].as_str().unwrap().to_owned();
-        let first = added["comment"].as_str().unwrap().to_owned();
-        let reply = s.execute_as("comment.reply", json!({"id": thread, "body": "From Dave"}), &dave).unwrap()["comment"].as_str().unwrap().to_owned();
+        let (thread, first) = (id(&added), first_comment(&mut s));
+        let reply = id(&s.execute_as("comment.reply", json!({"id": thread, "body": "From Dave"}), &dave).unwrap());
         s.comment_role = Role::Comment;
-        let refused = s.execute_as("comment.delete", json!({"id": thread, "comment": first}), &dave).unwrap_err();
+        let refused = s.execute_as("comment.delete", json!({"id": first}), &dave).unwrap_err();
         assert!(refused.to_string().contains("only its author"), "{refused}");
         let refused = s.execute_as("comment.delete", json!({"id": thread}), &dave).unwrap_err();
         assert!(refused.to_string().contains("only when its every comment is their own"), "{refused}");
         assert!(s.execute_as("comment.move", json!({"id": thread, "anchor": {"point": [9, 9]}}), &dave).is_err());
-        s.execute_as("comment.delete", json!({"id": thread, "comment": reply}), &dave).unwrap();
+        s.execute_as("comment.delete", json!({"id": reply}), &dave).unwrap();
         s.comment_role = Role::View;
         let refused = s.execute_as("comment.reply", json!({"id": thread, "body": "Late"}), &carol).unwrap_err();
         assert!(refused.to_string().starts_with("read-only:"), "{refused}");
         s.comment_role = Role::Edit;
-        s.execute_as("comment.delete", json!({"id": thread, "comment": first}), &dave).unwrap();
+        s.execute_as("comment.delete", json!({"id": first}), &dave).unwrap();
         assert!(threads(&mut s).is_empty());
     }
 
@@ -867,11 +712,11 @@ mod tests {
         let mut s = session();
         let mention = json!([{"person": "u_7", "name": "Bo", "start": 0, "length": 3}]);
         let added = s.execute("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "@Bo look", "mentions": mention})).unwrap();
-        let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+        let (thread, first) = (id(&added), first_comment(&mut s));
         assert_eq!(threads(&mut s)[0]["comments"][0]["mentions"], mention);
         let outside = json!([{"person": "u_7", "name": "Bo", "start": 4, "length": 3}]);
         assert!(s.execute("comment.reply", json!({"id": thread, "body": "@Bo hi", "mentions": outside})).is_err());
-        s.execute("comment.edit", json!({"id": thread, "comment": first, "body": "look again"})).unwrap();
+        s.execute("comment.edit", json!({"id": first, "body": "look again"})).unwrap();
         assert!(threads(&mut s)[0]["comments"][0].get("mentions").is_none(), "an edit without mentions has none");
     }
 

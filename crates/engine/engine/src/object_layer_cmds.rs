@@ -840,6 +840,7 @@ pub fn commit_child(s: &mut Session, index: usize) -> Result<bool> {
     r?;
     if let Some(st) = s.docs.get_mut(index) {
         st.saved_revision = st.revision;
+        st.file = crate::kdm_bridge::FileState::opened(st.kdm.as_ref());
     }
     Ok(true)
 }

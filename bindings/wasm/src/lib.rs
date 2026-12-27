@@ -275,9 +275,9 @@ impl PhotoDocument {
             ..Default::default()
         });
         commands.extend(render::commands(self.state().is_ok()));
-        comments::declare(&mut commands);
         described::fill(&mut commands);
-        agent::declare(&mut commands, agent);
+        comments::declare(&mut commands, agent);
+        agent::declare(&mut commands);
         kition_kit::files::declare(&mut commands, files::FILES);
         params::declare(&mut commands);
         acts::declare(&mut commands);
@@ -311,11 +311,9 @@ impl PhotoDocument {
         let served_agent = for_agent || (agent::serves_agents() && self.is_agent());
         if served_agent {
             agent::refuse_outside(command, &params)?;
-            // Threads and comments by their typed ids, layers in an anchor too ([`agent::comment_call`]).
-            if agent::AGENT_COMMENTS.contains(&command) {
-                let label = origin.and_then(|origin| origin.label.as_deref());
-                let call = agent::comment_call(self.state()?, command, &params, label)?;
-                let answer = self.run_unchecked(command, call, origin)?;
+            // The layers of an anchor by their typed ids ([`agent::comment_answer`]).
+            if kition_kit::comments::COMMANDS.contains(&command) {
+                let answer = self.run_unchecked(command, params, origin)?;
                 return Ok(agent::comment_answer(self.state()?, command, answer));
             }
         }
@@ -822,7 +820,7 @@ impl KitDocument for PhotoDocument {
     }
 
     fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
-        kition_photo_text::lent::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_name.clone())));
+        kition_photo_text::lent::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_names.clone())));
     }
 
     fn resources_came(&mut self) {
@@ -1001,11 +999,15 @@ impl KitDocument for PhotoDocument {
     /// from being written; a file of another name is refused then ([`PhotoDocument::bytes_as`]).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let target = name.unwrap_or(&self.name);
-        if self.names_its_file(target) {
-            self.state()?.keeps_file(target).map_err(|error| error.to_string())?;
-            return self.written_as(target);
-        }
-        self.bytes_as(target)
+        let state = self.state()?;
+        let bytes = if self.names_its_file(target) {
+            state.keeps_file(target).map_err(|error| error.to_string())?;
+            self.written_as(target)
+        } else {
+            self.bytes_as(target)
+        }?;
+        state.save_gave();
+        Ok(bytes)
     }
 
     /// The host (KHP A41) and `file.export` expose the same formats. MP4 requires a timeline.
@@ -1079,6 +1081,12 @@ impl KitDocument for PhotoDocument {
         let target = self.name.clone();
         if let Some(state) = self.session.active_mut() {
             state.saved_to(target);
+        }
+    }
+
+    fn save_dropped(&mut self) {
+        if let Some(state) = self.session.active_mut() {
+            state.save_dropped();
         }
     }
 }

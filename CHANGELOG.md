@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- An agent moves a comment thread to another place and deletes a comment, by the same rules as the
+  person it works for: one who may only comment takes back their own comments alone. A comment is named
+  by its own id, `comment:…`, in every command.
+- An undo that comes back to what the file holds leaves nothing to save, and neither does an agent's
+  step that failed.
+- What a host changes in an image is no step of the person's Undo, and undoing the steps before it
+  keeps it.
+- A font of the computer is offered and found by each of its names, also the one in another language.
 - An object layer may link to a file above the image's folder (`../assets/logo.png`), and an agent may
   place one: the host follows it as far as the workspace. What leaves the workspace is refused as before
   and reads as a missing file.

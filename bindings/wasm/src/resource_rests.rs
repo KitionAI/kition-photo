@@ -15,26 +15,10 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
         // A comp and a saved path are items of the image's lists, addressed by id or name: the
         // premise is the item the address named at basis, followed through the image's
         // `~compContents` and `~pathContents` ([`resource_covered`]).
-        // A comment command writes only comment threads, never the image: an anchor's layers
-        // must be there, and a thread command holds what of the thread (and the comment) it
-        // reads or writes.
-        // Every caller names a thread `thread:<id>` and a comment `comment:<id>`, the tool ids the
-        // model declares for them. Served to agents (and in the agent's `comment.edit`, whose `id`
-        // is the comment), what a write holds of the thread or the comment is the shared comment
-        // contract's premise, which Kition states for every kit (`kition_kit::comments::premise`);
-        // the kit adds only the anchor's layers. The editor's own form keeps the kit's premises
-        // below, on the objects themselves.
-        "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => {
-            let agent_edit = command == "comment.edit" && p.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with(crate::agent::COMMENT));
-            if crate::agent::serves_agents() || agent_edit {
-                let mut anchor = p.clone();
-                if let Some(fields) = anchor.as_object_mut() {
-                    fields.remove("id");
-                }
-                return Some(thread_under(command, &anchor));
-            }
-            Some(thread_under(command, p))
-        }
+        // A comment command writes only comment threads, never the image: the layers its anchor names must be
+        // there. What it holds of the thread or the comment is the shared contract's premise, which Kition states
+        // for every kit (`kition_kit::comments::premise`).
+        "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => Some(anchored_under(p)),
         "layerComp.rename" => {
             p.get("comp")?;
             Some(contents_under(&["~compContents"], NONE.to_vec()))
@@ -216,37 +200,13 @@ fn image_untouched(asks: &[CoveredAsk]) -> CoveredAt {
     }
 }
 
-/// What a comment command holds: the layers its anchor names (they must be there; nothing of them
-/// is read), and of its thread: a reply the thread being there, a resolve its `resolved`, a move
-/// its `anchor` (and the note's `popup`, which travels with it), an edit the thread's list and the
-/// comment's author and text, a delete of one comment the list and the comment whole, a delete of
-/// the thread the thread whole. None moves: no position is read.
-fn thread_under(command: &str, p: &Value) -> Under {
+/// What a comment command holds of the image: that the layers its anchor names are there (nothing of them is read,
+/// and no position).
+fn anchored_under(p: &Value) -> Under {
     const NONE: [&str; 0] = [];
-    let on = |id: &str| Premise::on(json!(id)).positions(NONE);
-    let mut premises: Vec<Premise> = p
-        .get("anchor")
-        .and_then(|anchor| anchor.get("ids"))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|id| *id != crate::place::IMAGE)
-        .map(|id| on(id).fields(NONE))
-        .collect();
-    // A premise names the object: the id the command takes less its `thread:` or `comment:`.
-    if let Some(thread) = p.get("id").and_then(Value::as_str).map(|id| id.strip_prefix(crate::agent::THREAD).unwrap_or(id)) {
-        let comment = p.get("comment").and_then(Value::as_str).map(|id| id.strip_prefix(crate::agent::COMMENT).unwrap_or(id));
-        match (command, comment) {
-            ("comment.reply", _) => premises.push(on(thread).fields(NONE)),
-            ("comment.resolve", _) => premises.push(on(thread).fields(["resolved"])),
-            ("comment.move", _) => premises.push(on(thread).fields(["anchor", "popup"])),
-            ("comment.edit", Some(comment)) => premises.extend([on(thread).fields(["comments"]), on(comment).fields(["author", "body"])]),
-            ("comment.delete", Some(comment)) => premises.extend([on(thread).fields(["comments"]), on(comment)]),
-            ("comment.delete", None) => premises.push(on(thread)),
-            _ => {}
-        }
-    }
+    let ids = p.get("anchor").and_then(|anchor| anchor.get("ids")).and_then(Value::as_array).into_iter().flatten();
+    let premises =
+        ids.filter_map(Value::as_str).filter(|id| *id != crate::place::IMAGE).map(|id| Premise::on(json!(id)).fields(NONE).positions(NONE)).collect();
     Under { premises, ..Default::default() }
 }
 

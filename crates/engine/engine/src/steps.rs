@@ -16,6 +16,7 @@ pub struct StepStart {
     layers: LayerTarget,
     coalesce: Option<String>,
     revision: u64,
+    dirty: bool,
     kdm_steps: u64,
     kdm_resets: u64,
 }
@@ -79,6 +80,7 @@ impl DocState {
             layers: self.layer_target(),
             coalesce: self.coalesce.clone(),
             revision: self.revision,
+            dirty: self.is_dirty(),
             kdm_steps: self.kdm_steps,
             kdm_resets: self.kdm_resets,
         }
@@ -108,6 +110,9 @@ impl DocState {
         self.coalesce = start.coalesce;
         crate::restore_target(self, start.layers);
         self.revision += 1;
+        if !start.dirty {
+            self.saved_revision = self.revision;
+        }
         self.last_damage = None;
     }
 }

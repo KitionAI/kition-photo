@@ -190,8 +190,9 @@ Make a `.kphoto` only when the person asks for Kition's own format.
 - [`comment.add`](/kits/photo/commands/comment.add/) `{anchor: {point: {x, y}, ids?, label?}, body}`
   starts a thread and answers `{id: "thread:…"}`; `comment.reply {id: "thread:…", body}` answers
   `{id: "comment:…"}`; `comment.edit {id: "comment:…", body}` changes your own comment;
-  `comment.resolve {id: "thread:…"}` resolves a thread you have dealt with. A comment is written
-  as you, now, under the name Kition knows you by unless you give `name`.
+  `comment.resolve {id: "thread:…"}` resolves a thread you have dealt with;
+  `comment.move {id: "thread:…", anchor}` puts it elsewhere; `comment.delete {id}` takes a comment or
+  a thread away. A comment is written as you, now, under the name Kition knows you by.
 
 ## What an agent does not do
 

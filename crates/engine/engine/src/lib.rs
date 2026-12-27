@@ -209,6 +209,8 @@ pub struct DocState {
     pub(crate) kdm_blocked: bool,
     /// How many times the document left its KDM state (see [`DocState::kdm_resets`]).
     pub(crate) kdm_resets: u64,
+    /// What the document's file holds of the KDM state ([`DocState::is_dirty`]).
+    pub(crate) file: kdm_bridge::FileState,
     /// The document's identity a PSD carried (H5, [`kdm_bridge::DOC_ID_BLOCK`]): the KDM state
     /// made for it takes this `docId`.
     pub(crate) file_doc_id: Option<String>,
@@ -283,6 +285,7 @@ impl Clone for DocState {
             kdm_snapshot_steps: false,
             kdm_blocked: self.kdm_blocked,
             kdm_resets: self.kdm_resets,
+            file: Default::default(),
             file_doc_id: self.file_doc_id.clone(),
             file_extra: self.file_extra.clone(),
             file_package: self.file_package,
@@ -333,6 +336,7 @@ impl DocState {
             other_history: history.clone(),
             history,
             history_scope: UndoScope::Person,
+            file: kdm_bridge::FileState::opened(kdm.as_ref()),
             kdm,
             kdm_unbacked: false,
             kdm_snapshot_steps: false,
@@ -410,6 +414,8 @@ impl DocState {
     pub fn is_layer_selected(&self, id: LayerId) -> bool {
         self.active_layer == Some(id) || (self.active_layer.is_some_and(|a| self.selected_layers.contains(&a)) && self.selected_layers.contains(&id))
     }
+    /// Whether the document has changes its file does not: a selection counts, a layer selected does not. An undo,
+    /// a redo or a failed step taken back that gives what the file holds leaves nothing unsaved.
     pub fn is_dirty(&self) -> bool {
         self.revision != self.saved_revision
     }
@@ -805,6 +811,8 @@ impl Session {
         // drops (the steps to redo, the oldest ones) would be gone for a step that is taken back.
         let (one_step, later) = (self.kdm_hold > 0, self.writes_later());
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
+        let steps = st.keeps_steps(&origin);
+        let key = key.filter(|_| steps);
         let new_step = key.is_none() || st.coalesce != key || !st.history.can_undo();
         // Changes made outside an edit belong to the step before this one, not to this one.
         if !later || (new_step && !one_step) {
@@ -842,7 +850,9 @@ impl Session {
         // full recomposite (seconds on the CPU path).
         let unchanged = layer_multi_cmds::same_pixels(&before, &st.doc);
         let layers = st.layer_target();
-        if new_step {
+        if !steps {
+            st.history.set_current_layers(layers);
+        } else if new_step {
             st.history.set_current_layers(prior);
             st.history.record(label, before, layers);
             st.history.trim(&st.doc);
@@ -964,6 +974,7 @@ impl Session {
                 restore_target(st, layers);
                 st.trim_kdm();
                 st.revision += 1;
+                st.stepped();
                 st.last_damage = damage;
                 true
             }
@@ -1000,6 +1011,7 @@ impl Session {
                 restore_target(st, layers);
                 st.trim_kdm();
                 st.revision += 1;
+                st.stepped();
                 st.last_damage = damage;
                 true
             }

@@ -22,6 +22,7 @@ use kition_kit::kdm::tool_ids::ToolIds;
 use kition_kit::session::KitModel;
 use kition_kit::session::model::{Exchange, KdmStatePort};
 use kition_kit::{KitCommand, KitDocument};
+use kition_photo_engine::comments_cmds::{comment_id, thread_id};
 use kition_photo_engine::doc::Document;
 use kition_photo_engine::kdm_model::PhotoModel;
 use kition_photo_engine::{Damage, MemoryBlobs, Origin, UndoScope, Version};
@@ -422,7 +423,14 @@ impl PhotoDocument {
             }
             lists.insert(field.into(), Value::Array(entries));
         }
-        Ok(json!({ "root": root.as_str(), "layers": layers, "lists":lists,
+        // A comment is held by its thread.
+        let threads: serde_json::Map<String, Value> = state
+            .doc
+            .comments
+            .iter()
+            .flat_map(|thread| thread.comments.iter().map(|comment| (comment_id(comment), json!(thread_id(thread)))))
+            .collect();
+        Ok(json!({ "root": root.as_str(), "layers": layers, "lists":lists, "threads": threads,
             "active":state.active_layer.map(|l| l.0), "selected":state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(),
             "frame":state.doc.timeline.as_ref().map_or(0, |t| t.current)
         }))

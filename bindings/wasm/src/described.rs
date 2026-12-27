@@ -1481,19 +1481,6 @@ fn describe(id: &str) -> &'static str {
         "measurementLog.list" => "Answers the Measurement Log rows and columns recorded by image.analysis.recordMeasurements.",
         "measurementLog.delete" => "Deletes Measurement Log `rows` by id, or all rows.",
         "measurementLog.export" => "The Export Measurements command (changes the document); takes `path`, `rows`.",
-        "comment.list" => {
-            "Lists the comment threads with their comments, resolved state and anchor (a point of the image in pixels, on the image or about layers by object id, with the layers' numbers in `layers`); a thread whose layers are all gone is `orphaned`. Use it to get the thread ids the other comment commands take."
-        }
-        "comment.add" => {
-            "Starts a comment thread at `anchor.point` [x, y] px of the image (about the layers `anchor.ids` names by object id, the image by default) and answers the thread's and the comment's ids. Comments sit beside the image; a PSD saves them as notes."
-        }
-        "comment.reply" => "Adds a reply to the comment thread `id` and answers the new comment's id.",
-        "comment.edit" => "Changes the text of the comment `comment` of the thread `id`; a comment is changed by its author only.",
-        "comment.resolve" => "Marks the comment thread `id` resolved, or open again with `resolved: false`.",
-        "comment.move" => "Moves the comment thread `id` to another point of the image, or about other layers.",
-        "comment.delete" => {
-            "Deletes the comment `comment` of the thread `id` (deleting its last one removes the thread), or the whole thread without `comment`."
-        }
         "file.import.comments" => {
             "The File › Import › Comments command (changes the document): the comment threads, or a PSD's notes, of the file at `path`."
         }
@@ -1940,9 +1927,6 @@ fn output(id: &str) -> Option<Value> {
             r#"{"type":"object","additionalProperties":true,"properties":{"count":{"type":"object","additionalProperties":true,"properties":{"activeGroup":{"type":"integer"},"groups":{"type":"array"},"total":{"type":"integer"}}},"logRows":{"type":"integer"},"comments":{"type":"integer"},"ruler":{"type":"json"},"scale":{"type":"object","additionalProperties":true,"properties":{"default":{"type":"boolean"},"factor":{"type":"number"},"logicalLength":{"type":"number"},"pixelLength":{"type":"number"},"text":{"type":"string"},"units":{"type":"string"}}}}}"#
         }
         "measurementLog.list" => r#"{"type":"object","additionalProperties":true,"properties":{"columns":{"type":"array"},"rows":{"type":"array"}}}"#,
-        "comment.list" => {
-            r#"{"type":"object","additionalProperties":false,"properties":{"threads":{"type":"array","required":true,"description":"The threads, oldest first","items":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","required":true,"description":"The thread's id: what the other comment commands take"},"anchor":{"type":"json","required":true,"description":"Where it is: { ids, layers?, point: { x, y }, label? }, `layers` the numbers of the layers `ids` names"},"resolved":{"type":"boolean","required":true},"orphaned":{"type":"boolean","description":"true when every layer it names is gone"},"comments":{"type":"array","required":true,"description":"Its comments in order; the first opened it","items":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","required":true},"author":{"type":"string","required":true,"description":"The principal who wrote it, or a file's author name"},"name":{"type":"string","description":"Their display name then"},"body":{"type":"string","required":true},"created":{"type":"string","required":true,"description":"ISO 8601 UTC; empty when a file did not say"}}}}}}}}}"#
-        }
         "view.proofSetup.workingCyanPlate" => {
             r#"{"type":"object","additionalProperties":true,"properties":{"profile":{"type":"string"},"proof":{"type":"string"},"proofColors":{"type":"boolean"}}}"#
         }

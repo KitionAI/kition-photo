@@ -74,7 +74,10 @@ fn type_is_set_in_the_fonts_the_host_lends() {
     assert!(plain.command_fonts("paint.stroke", &json!({ "points": [[0, 0, 1]] })).is_empty());
 
     // What the host has is there to choose before type names it.
-    let entry = |name: &str, local_name: Option<&str>| FontFamilyEntry { font_family: name.into(), local_name: local_name.map(str::to_owned) };
+    let entry = |name: &str, local_name: Option<&str>| FontFamilyEntry {
+        font_family: name.into(),
+        local_names: local_name.map(str::to_owned).into_iter().collect(),
+    };
     PhotoDocument::set_font_families(&[entry("Test Song", Some("测试宋体")), entry("Test Sans", None), entry("Tinos", None)]);
     let offered = families(&mut doc);
     assert!(offered.contains(&json!("Test Song")) && offered.contains(&json!("Test Sans")), "{offered:?}");

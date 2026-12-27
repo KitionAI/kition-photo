@@ -11,5 +11,7 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_photo_kit',
     documentClass: 'PhotoDocument',
     commentCommands: COMMENT_COMMANDS,
+    // They are kition-sdk's shared ones: the editor names a comment by its own `comment:…` id.
+    sharedComments: true,
   }
 }

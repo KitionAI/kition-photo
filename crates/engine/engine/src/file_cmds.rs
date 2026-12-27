@@ -150,7 +150,9 @@ impl crate::DocState {
             Arc::make_mut(&mut self.doc).name = name;
         }
         self.path = Some(path);
-        self.saved_revision = self.revision;
+        if self.file.saved(self.kdm.as_ref()) {
+            self.saved_revision = self.revision;
+        }
     }
 }
 
@@ -329,6 +331,7 @@ fn revert(s: &mut Session) -> Result<Value> {
     })?;
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     st.saved_revision = st.revision;
+    st.file = crate::kdm_bridge::FileState::opened(st.kdm.as_ref());
     Ok(json!({"path": path, "layers": st.doc.layers.len()}))
 }
 

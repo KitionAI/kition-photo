@@ -11,16 +11,18 @@
 
 use std::collections::{HashMap, HashSet};
 
-use kition_kit::comments::{COMMENT, THREAD};
+use kition_kit::comments::{Anchors, COMMENT, Caller, THREAD};
 use kition_kit::kdm::comment::{self, COMMENT_THREAD_TYPE, COMMENT_TYPE};
 use kition_kit::kdm::comments_part::KitionComments;
-use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, Origin, Tx};
+use kition_kit::session::KitError;
+use kition_photo_color::{ColorMode, SampleType};
 use kition_photo_doc::comments::{DEFAULT_THREAD_COLOR, IMAGE_OBJECT, sort_threads};
-use kition_photo_doc::{Color, Comment, CommentThread, ThreadAnchor};
+use kition_photo_doc::{Color, Comment, CommentThread, Document, Size, ThreadAnchor};
 use serde_json::{Map, Value, json};
 
-use crate::kdm_err;
 use crate::lists::{set_if, splice_text};
+use crate::{PhotoSession, kdm_err, kit_err};
 
 type KdmResult<T> = Result<T, KdmError>;
 
@@ -274,6 +276,40 @@ pub(crate) fn read(kdm_state: &KdmState) -> KdmResult<Vec<CommentThread>> {
         .collect();
     sort_threads(&mut threads);
     Ok(threads)
+}
+
+/// Runs the comment write `command` (`kition_kit::comments::write`, every kit's) on `threads`, an image's, and
+/// answers what it does with the threads as it leaves them, in their order. The threads alone are written, in a
+/// KDM state of their own, so an image that has made none yet takes comments; the engine takes them over as an edit
+/// of the image. What a PSD note shows a thread with stays as it was.
+pub fn written(
+    threads: &[CommentThread],
+    command: &str,
+    params: &Value,
+    caller: &Caller,
+    anchors: &dyn Anchors,
+) -> Result<(Value, Vec<CommentThread>), KitError> {
+    let mut image = Document::new(String::new(), Size::new(1, 1), ColorMode::Rgb, SampleType::U8);
+    image.comments = threads.to_vec();
+    let mut state = PhotoSession::create(&image)?.into_kdm_state();
+    let mut refused = None;
+    let answer = state.transact(&Origin::system("comments"), |tx| {
+        kition_kit::comments::write(tx, command, params, caller, anchors).map_err(|error| {
+            let message = error.to_string();
+            refused = Some(error);
+            KdmError::Engine(message)
+        })
+    });
+    if let Some(refused) = refused {
+        return Err(refused);
+    }
+    let answer = answer.map_err(kit_err)?;
+    let mut after = read(&state).map_err(kit_err)?;
+    for thread in &mut after {
+        let Some(before) = threads.iter().find(|before| before.id == thread.id) else { continue };
+        (thread.color, thread.popup) = (before.color.clone(), before.popup);
+    }
+    Ok((answer, after))
 }
 
 /// Whether `id` is a thread or a comment: one the KDM state holds, or one `known` held.
