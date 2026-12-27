@@ -1,0 +1,17 @@
+format: 1
+id: photo.layer.comps/save-reopen
+feature: photo.layer.comps
+intent: >-
+  Layer comps, with the visibility and position they record, made, updated, duplicated, renamed, commented, given options, deleted, applied directly, as next and as previous, the Last Document State restored, and comp warnings cleared survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, composite pixels), the comps list answers the same, and restoring the Last Document State and applying each comp give the same layers and picture after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (layer_comps_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: layer_comps_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

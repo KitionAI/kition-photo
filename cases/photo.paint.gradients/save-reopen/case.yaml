@@ -1,0 +1,17 @@
+format: 1
+id: photo.paint.gradients/save-reopen
+feature: photo.paint.gradients
+intent: >-
+  Gradient fill layers made with their handles, stops, style, reverse and dither, then edited (style, angle, scale, offset, alignment, handles, stops and midpoints, and single stops added, moved, recoloured and deleted) survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and each gradient fill's settings are the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (gradient_fill_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: gradient_fill_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

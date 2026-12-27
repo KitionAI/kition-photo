@@ -1,0 +1,20 @@
+format: 1
+id: photo.layer.manage/save-reopen
+feature: photo.layer.manage
+intent: >-
+  Grouped, ungrouped, collapsed, moved, copied, renamed, locked, deleted, hidden and shown layers, a hidden layer effect, merged, stamped and flattened layers, layers lifted by copy and cut, a layer from the Background, a background removed, a layer-based slice and layers copied to another document survive saving to PSD and reopening: each document is saved as PSD, reopened and compared whole (inspected document, composite pixels, layer styles), and a second save reopens the same; the slices and Auto-Select's list of layers at a point answer the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (grouped_moved_and_locked_layers_survive_save_and_reopen, merged_stamped_and_lifted_layers_survive_save_and_reopen, merged_visible_and_flattened_images_survive_save_and_reopen, layers_copied_to_another_document_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: grouped_moved_and_locked_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: merged_stamped_and_lifted_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: merged_visible_and_flattened_images_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: layers_copied_to_another_document_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

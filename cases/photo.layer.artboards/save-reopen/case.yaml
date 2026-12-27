@@ -1,0 +1,17 @@
+format: 1
+id: photo.layer.artboards/save-reopen
+feature: photo.layer.artboards
+intent: >-
+  Artboards made new, from a group or from layers, with black, custom, transparent and white backgrounds, an artboard moved, resized and renamed with its layers, and a frame made from layers survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, the whole canvas's pixels).
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (artboards_and_frames_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: artboards_and_frames_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

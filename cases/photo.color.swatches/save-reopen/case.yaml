@@ -1,0 +1,17 @@
+format: 1
+id: photo.color.swatches/save-reopen
+feature: photo.color.swatches
+intent: >-
+  A pattern the document keeps, renamed and deleted from the library, survives saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and the reopened file lists the same document pattern and exports the same pattern file.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (document_patterns_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: document_patterns_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

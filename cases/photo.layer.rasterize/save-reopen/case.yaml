@@ -1,0 +1,20 @@
+format: 1
+id: photo.layer.rasterize/save-reopen
+feature: photo.layer.rasterize
+intent: >-
+  Rasterized vector masks, shapes, type, fill, object and video layers, a document with every layer rasterized, shapes combined by unite, subtract, intersect and exclude or merged into one outline, and layers matted by Defringe, Remove Black Matte, Remove White Matte and Color Decontaminate survive saving to PSD and reopening: each document is saved as PSD, reopened and compared whole (inspected document, composite pixels), and every shape's path answers the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (rasterized_layers_survive_save_and_reopen, rasterized_documents_survive_save_and_reopen, combined_shapes_survive_save_and_reopen, matted_layers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: rasterized_layers_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: rasterized_documents_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: combined_shapes_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: matted_layers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

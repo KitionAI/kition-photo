@@ -1,0 +1,18 @@
+format: 1
+id: photo.type.styles/save-reopen
+feature: photo.type.styles
+intent: >-
+  Character and paragraph styles that are made from attributes and from text, applied, renamed, changed, duplicated, redefined, cleared of overrides and deleted survive saving to PSD and reopening: the document is saved as PSD, reopened and compared whole (inspected document, each type layer's text and style), and both style lists and the styles each type layer uses read the same after reopening.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (character_styles_survive_save_and_reopen, paragraph_styles_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: character_styles_survive_save_and_reopen }
+  - cargo-test: { package: kition-photo-kit, test: round_trip, filter: paragraph_styles_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
