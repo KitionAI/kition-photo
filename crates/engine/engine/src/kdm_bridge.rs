@@ -40,10 +40,19 @@ pub(crate) fn kdm_error(error: impl std::fmt::Display) -> EngineError {
 #[derive(Default)]
 pub(crate) struct FileState {
     state: Option<SavedState>,
-    /// A save gave bytes while there was no KDM state, of the document at this revision, and its answer has not come.
-    gave: Cell<Option<u64>>,
+    /// The save whose answer has not come.
+    gave: Cell<Option<Gave>>,
     /// The document's revision when it was last compared with the file: a later change is not told to `state`.
     compared: Option<u64>,
+}
+
+/// A save that gave its bytes and was not answered yet.
+#[derive(Clone, Copy)]
+struct Gave {
+    /// The document's revision when it gave them.
+    revision: u64,
+    /// [`FileState::state`] knows of them: the KDM state they were made of, or one of the same document, is still here.
+    known: bool,
 }
 
 impl std::fmt::Debug for FileState {
@@ -63,13 +72,15 @@ impl FileState {
     pub(crate) fn saved(&mut self, kdm: Option<&PhotoSession>, revision: u64, unheld: bool) -> bool {
         let gave = self.gave.take();
         match (&mut self.state, kdm) {
+            // The bytes of a document no KDM state held, which it is no longer.
+            (Some(_), Some(_)) if gave.is_some_and(|gave| !gave.known) => false,
             (Some(state), Some(kdm)) => {
                 state.saved(kdm.kdm_state());
                 !state.unsaved()
             }
             _ => {
                 *self = Self::opened(kdm);
-                !unheld || gave.is_none_or(|gave| gave == revision)
+                !unheld || gave.is_none_or(|gave| gave.revision == revision)
             }
         }
     }
@@ -79,16 +90,20 @@ impl DocState {
     /// A save gave the bytes of the document for the file; its answer is [`DocState::saved_to`], or
     /// [`DocState::save_dropped`].
     pub fn save_gave(&self) {
-        match (&self.file.state, &self.kdm) {
-            (Some(state), Some(kdm)) => state.gave(kdm.kdm_state()),
-            _ => self.file.gave.set(Some(self.revision)),
-        }
+        let known = match (&self.file.state, &self.kdm) {
+            (Some(state), Some(kdm)) => {
+                state.gave(kdm.kdm_state());
+                true
+            }
+            _ => false,
+        };
+        self.file.gave.set(Some(Gave { revision: self.revision, known }));
     }
 
     /// The bytes the last save gave did not reach the file: it holds what it held before, and a document undone
     /// to that while they were written is saved.
     pub fn save_dropped(&mut self) {
-        self.file.gave.set(None);
+        let known = self.file.gave.take().is_none_or(|gave| gave.known);
         let compared = self.file.compared == Some(self.revision);
         if let Some(state) = &mut self.file.state {
             if !compared {
@@ -222,8 +237,11 @@ impl DocState {
                 // Without a KDM state nothing shared was edited, so it starts as what the file holds; one made
                 // after a reset does not.
                 let state = if self.kdm_unbacked { SavedState::new_document() } else { SavedState::opened(kdm.kdm_state()) };
-                if self.file.gave.take().is_some() {
+                // Bytes given before are those of this state, unless the document changed since without one.
+                let unchanged = |gave: &Gave| gave.revision == self.revision && same_shared(&self.synced, base);
+                if let Some(gave) = self.file.gave.get().filter(|gave| !self.kdm_unbacked || unchanged(gave)) {
                     state.gave(kdm.kdm_state());
+                    self.file.gave.set(Some(Gave { known: true, ..gave }));
                 }
                 self.file.state = Some(state);
                 if self.kdm_unbacked {
@@ -257,7 +275,9 @@ impl DocState {
     /// The KDM state refused the document: leave it (see [`DocState::kdm_resets`]).
     fn detach_kdm(&mut self) {
         self.kdm = None;
-        self.file = FileState::default();
+        // The answer to a save under way is about the document as it was then.
+        let gave = self.file.gave.get().map(|gave| Gave { known: false, ..gave });
+        self.file = FileState { gave: Cell::new(gave), ..FileState::default() };
         self.kdm_resets += 1;
         self.kdm_unbacked = true;
         self.synced = self.doc.clone();
@@ -720,12 +740,12 @@ impl Session {
         if kdm.version() != version {
             let st = self.active_mut().ok_or(EngineError::NoDocument)?;
             st.follow_kdm();
-            // What is stored beside the file is nothing to save.
-            if clean {
-                st.saved_revision = st.revision;
-            }
             if let (Some(state), Some(kdm)) = (&mut st.file.state, &st.kdm) {
                 state.took_in(kdm.kdm_state(), clean);
+            }
+            // What is stored beside the file is nothing to save, unless a save under way may yet write it as it was.
+            if clean && st.file.state.as_ref().is_none_or(|state| !state.unsaved()) {
+                st.saved_revision = st.revision;
             }
         }
         Ok(damage)

@@ -47,9 +47,12 @@ export function refusalError(refusal: Refusal, command: string, scope?: string) 
 type Held = { count: number; ready: Promise<void>; lease: boolean }
 const heldByHost = new WeakMap<HostConnection, Map<string, Held>>()
 
+/** A thread is taken with the comment permission, which a person who may only comment has. */
+const permissionFor = (scope: string) => (scope.startsWith('thread:') ? { permission: 'comment' as const } : undefined)
+
 /** Confirms `scope` is still this session's; tells the person when it is not. */
 async function reconfirm(kit: LeaseKit, host: HostConnection, scope: string): Promise<boolean> {
-  const outcome = await kit.kitLeases(host).reconfirm(scope)
+  const outcome = await kit.kitLeases(host).reconfirm(scope, permissionFor(scope))
   if (outcome.granted) return true
   kit.refused(host, outcome, true)
   return false
@@ -79,8 +82,7 @@ async function take(kit: LeaseKit, host: HostConnection, scope: string, command:
   const entry: Held = { count: 1, lease: false, ready: Promise.resolve() }
   entry.ready = (async () => {
     const known = leases.heldByOther(scope)
-    // A thread is taken with the comment permission, which a person who may only comment has.
-    const outcome: LeaseOutcome = known ? { granted: false, reason: 'held', holder: known.holder } : await leases.acquire(scope, scope.startsWith('thread:') ? { permission: 'comment' } : undefined)
+    const outcome: LeaseOutcome = known ? { granted: false, reason: 'held', holder: known.holder } : await leases.acquire(scope, permissionFor(scope))
     if (!outcome.granted) {
       kit.refused(host, outcome, false)
       throw refusalError(outcome, command, scope)

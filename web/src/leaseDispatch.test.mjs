@@ -32,10 +32,10 @@ function host({ refuse = {}, available = true, others = [] } = {}) {
       held.add(scope)
       return { granted: true, lease: { scope, holder: me } }
     },
-    reconfirm: async scope => {
+    reconfirm: async (scope, options) => {
       calls.push(['reconfirm', scope])
       if (held.has(scope)) return { granted: true, lease: { scope, holder: me } }
-      return refuse[scope] ?? leases.acquire(scope)
+      return refuse[scope] ?? leases.acquire(scope, options)
     },
     release: async scope => { calls.push(['release', scope]); held.delete(scope) },
   }
@@ -100,6 +100,10 @@ test('a thread is taken with the comment permission, which a person who may only
   const hold = await reserve(h.kit, h.connection, engine(three), 'comment.reply', { id: 'thread:T1', body: 'x' }, null)
   assert.deepEqual(hold.scopes, ['thread:T1'])
   assert.deepEqual(h.permissions, [['thread:T1', 'comment']])
+  // One that expired is asked for again with it.
+  h.held.clear()
+  assert.equal(await hold.confirm(), true)
+  assert.deepEqual(h.permissions.splice(1), [['thread:T1', 'comment']])
   await hold.release()
   // An edit of the image asks for no such permission.
   const edit = await reserve(h.kit, h.connection, engine(three), 'layer.setProps', { layer: 2, opacity: 0.5 }, null)
