@@ -100,7 +100,7 @@ async fn a_crop_rests_on_the_canvas() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reply_rests_on_its_thread() {
     let mut doc = image_doc(FILE, LAYERS);
-    let thread = doc.execute("comment.add", json!({ "anchor": { "point": [10, 10] }, "body": "first" })).unwrap()["thread"].clone();
+    let thread = doc.execute("comment.add", json!({ "anchor": { "point": [10, 10] }, "body": "first" })).unwrap()["id"].clone();
     let bytes = doc.save(Some(FILE)).unwrap();
     for relevant in [true, false] {
         let f = Fixture::from_bytes(FILE, &bytes, kition_kits::tools::CallOptions::default());

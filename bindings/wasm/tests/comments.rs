@@ -23,6 +23,16 @@ fn threads(doc: &mut PhotoDocument) -> Vec<Value> {
     run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().clone()
 }
 
+/// The id a new thread or comment answers.
+fn id(answer: &Value) -> String {
+    answer["id"].as_str().unwrap_or_else(|| panic!("no id in {answer}")).to_owned()
+}
+
+/// The id of the first comment of the first thread.
+fn first_comment(doc: &mut PhotoDocument) -> String {
+    id(&threads(doc)[0]["comments"][0])
+}
+
 fn bodies(thread: &Value) -> Vec<String> {
     thread["comments"].as_array().unwrap().iter().map(|comment| comment["body"].as_str().unwrap().to_owned()).collect()
 }
@@ -43,8 +53,7 @@ fn a_thread_on_the_image_takes_replies_edits_resolve_move_and_delete() {
         "comment.add",
         json!({ "anchor": { "point": [40, 30], "label": "Sky" }, "body": "Too bright?", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z" }),
     );
-    let thread = added["thread"].as_str().unwrap().to_owned();
-    let first = added["comment"].as_str().unwrap().to_owned();
+    let (thread, first) = (id(&added), first_comment(&mut doc));
     let listed = threads(&mut doc);
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["id"], json!(thread));
@@ -55,10 +64,9 @@ fn a_thread_on_the_image_takes_replies_edits_resolve_move_and_delete() {
         json!({ "id": first, "author": "person:ann", "name": "Ann", "body": "Too bright?", "created": "2026-12-03T09:00:00Z" })
     );
 
-    let second =
-        run(&mut doc, "comment.reply", json!({ "id": thread, "body": "A little.", "author": "person:bob" }))["comment"].as_str().unwrap().to_owned();
+    let second = id(&run(&mut doc, "comment.reply", json!({ "id": thread, "body": "A little.", "author": "person:bob" })));
     assert_eq!(bodies(&threads(&mut doc)[0]), ["Too bright?", "A little."]);
-    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": first, "body": "Is the sky too bright?", "author": "person:ann" }));
+    run(&mut doc, "comment.edit", json!({ "id": first, "body": "Is the sky too bright?", "author": "person:ann" }));
     assert_eq!(bodies(&threads(&mut doc)[0]), ["Is the sky too bright?", "A little."]);
     run(&mut doc, "comment.resolve", json!({ "id": thread }));
     assert_eq!(threads(&mut doc)[0]["resolved"], true);
@@ -67,7 +75,7 @@ fn a_thread_on_the_image_takes_replies_edits_resolve_move_and_delete() {
     run(&mut doc, "comment.move", json!({ "id": thread, "anchor": { "point": { "x": 150, "y": 90 } } }));
     assert_eq!(threads(&mut doc)[0]["anchor"]["point"], json!({ "x": 150.0, "y": 90.0 }));
 
-    run(&mut doc, "comment.delete", json!({ "id": thread, "comment": second }));
+    run(&mut doc, "comment.delete", json!({ "id": second }));
     assert_eq!(bodies(&threads(&mut doc)[0]), ["Is the sky too bright?"]);
     run(&mut doc, "comment.delete", json!({ "id": thread }));
     assert!(threads(&mut doc).is_empty());
@@ -79,13 +87,10 @@ fn a_thread_on_the_image_takes_replies_edits_resolve_move_and_delete() {
 #[test]
 fn a_thread_about_a_layer_is_orphaned_when_the_layer_goes() {
     let mut doc = image();
-    let (id, object) = layer(&mut doc, "Sky");
-    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [10, 10] }, "body": "Warmer" }))["thread"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let (sky, object) = layer(&mut doc, "Sky");
+    let thread = id(&run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [10, 10] }, "body": "Warmer" })));
     assert!(threads(&mut doc)[0].get("orphaned").is_none());
-    run(&mut doc, "layer.delete", json!({ "layer": id }));
+    run(&mut doc, "layer.delete", json!({ "layer": sky }));
     let gone = threads(&mut doc);
     assert_eq!(gone[0]["id"], json!(thread));
     assert_eq!(gone[0]["orphaned"], true, "{gone:?}");
@@ -104,15 +109,14 @@ fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
     let mut doc = image();
     let carol = Origin::person("person:carol");
     let added = doc.execute_as("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "From Carol" }), &carol).unwrap();
-    let thread = added["thread"].as_str().unwrap().to_owned();
-    let first = added["comment"].as_str().unwrap().to_owned();
+    let (thread, first) = (id(&added), first_comment(&mut doc));
     assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], "person:carol");
     let error = doc.execute_as("comment.reply", json!({ "id": thread, "body": "As Dave", "author": "person:dave" }), &carol).unwrap_err();
-    assert!(error.contains("caller"), "{error}");
+    assert!(error.contains("`author` is not yours to give"), "{error}");
     let dave = Origin::person("person:dave");
-    let error = doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Dave's words" }), &dave).unwrap_err();
+    let error = doc.execute_as("comment.edit", json!({ "id": first, "body": "Dave's words" }), &dave).unwrap_err();
     assert!(error.contains("only its author"), "{error}");
-    doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "Carol's words" }), &carol).unwrap();
+    doc.execute_as("comment.edit", json!({ "id": first, "body": "Carol's words" }), &carol).unwrap();
     assert_eq!(bodies(&threads(&mut doc)[0]), ["Carol's words"]);
     // An agent names the thread by the same id, as comment.list reads it for everyone.
     let agent = Origin::agent("agent:helper");
@@ -168,7 +172,7 @@ fn a_psd_keeps_threads_as_notes_and_opens_them_as_threads() {
         "comment.add",
         json!({ "anchor": { "point": [12, 34] }, "body": "Crop tighter", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z" }),
     );
-    let thread = added["thread"].as_str().unwrap().to_owned();
+    let thread = id(&added);
     run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Done", "author": "person:bob", "name": "Bob", "created": "2026-12-03T09:30:00Z" }));
     run(
         &mut doc,
@@ -212,8 +216,8 @@ fn the_comment_commands_declare_their_parameters() {
     assert_eq!(add["body"]["required"], true);
     assert!(add.get("author").is_some() && add.get("name").is_some());
     assert!(find("comment.reply").schema.clone().unwrap().get("author").is_some());
-    assert_eq!(find("comment.reply").objects, ["id"]);
-    assert_eq!(find("comment.edit").objects, ["id", "comment"]);
+    // The one id they name is a thread's or a comment's, which every kit's shared contract holds, and no layer's.
+    assert!(find("comment.reply").objects.is_empty() && find("comment.edit").objects.is_empty());
     assert!(find("comment.list").output_schema.is_some());
     assert!(commands.iter().all(|command| !command.id.starts_with("note.")), "no note commands are left");
 }
@@ -224,7 +228,7 @@ fn the_comment_commands_declare_their_parameters() {
 #[test]
 fn a_listed_anchor_goes_back_to_comment_move_as_it_is() {
     let mut doc = image();
-    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "point": [10, 12] }, "body": "here" }))["thread"].as_str().unwrap().to_owned();
+    let thread = id(&run(&mut doc, "comment.add", json!({ "anchor": { "point": [10, 12] }, "body": "here" })));
     let mut anchor = threads(&mut doc)[0]["anchor"].clone();
     anchor["point"] = json!({ "x": 30.0, "y": 40.0 });
     let call = json!({ "id": thread, "anchor": anchor });
@@ -268,18 +272,14 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
 #[test]
 fn a_thread_on_a_layer_follows_the_layer() {
     let mut doc = image();
-    let (id, object) = layer(&mut doc, "Patch");
+    let (patch, object) = layer(&mut doc, "Patch");
     run(&mut doc, "select.rect", json!({ "x": 20, "y": 10, "width": 30, "height": 20 }));
     run(&mut doc, "edit.fill", json!({ "color": { "rgb": "#ff0000" } }));
     run(&mut doc, "edit.deselectAll", json!({}));
-    let thread =
-        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [50, 10], "label": "Patch" }, "body": "Redder" }))["thread"]
-            .as_str()
-            .unwrap()
-            .to_owned();
+    let thread = id(&run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [50, 10], "label": "Patch" }, "body": "Redder" })));
     let point = |doc: &mut PhotoDocument| threads(doc).into_iter().find(|t| t["id"] == json!(thread)).unwrap()["anchor"]["point"].clone();
     assert_eq!(point(&mut doc), json!({ "x": 50.0, "y": 10.0 }));
-    run(&mut doc, "layer.translate", json!({ "layer": id, "dx": 15, "dy": 25 }));
+    run(&mut doc, "layer.translate", json!({ "layer": patch, "dx": 15, "dy": 25 }));
     assert_eq!(point(&mut doc), json!({ "x": 65.0, "y": 35.0 }), "the pin moved with the layer");
     // One undo takes the move and the pin's move back together.
     assert!(doc.undo().unwrap().0);
@@ -295,8 +295,8 @@ fn a_thread_on_a_layer_follows_the_layer() {
     let mut reopened = PhotoDocument::open("Review.kphoto", &doc.save(None).unwrap()).unwrap();
     assert_eq!(threads(&mut reopened), listed);
     // A thread on the image stays where it is.
-    let still = run(&mut doc, "comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "Here" }))["thread"].as_str().unwrap().to_owned();
-    run(&mut doc, "layer.translate", json!({ "layer": id, "dx": -5, "dy": 0 }));
+    let still = id(&run(&mut doc, "comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "Here" })));
+    run(&mut doc, "layer.translate", json!({ "layer": patch, "dx": -5, "dy": 0 }));
     let on_image = threads(&mut doc).into_iter().find(|t| t["id"] == json!(still)).unwrap();
     assert_eq!(on_image["anchor"]["point"], json!({ "x": 5.0, "y": 5.0 }));
 }
@@ -404,7 +404,7 @@ fn a_commenters_thread_in_the_stored_kdm_state_stays_while_the_file_is_unchanged
 
         let mut kept = PhotoDocument::open_with_kdm_state_keeping(name, &file, &snapshot, &blobs, true).unwrap();
         assert_eq!(firsts(&mut kept), ["In the file", "Can it wait?"], "{name}");
-        assert!(threads(&mut kept).iter().any(|thread| thread["id"] == theirs["thread"]), "{name}");
+        assert!(threads(&mut kept).iter().any(|thread| thread["id"] == theirs["id"]), "{name}");
 
         let mut file_wins = PhotoDocument::open_with_kdm_state_keeping(name, &file, &snapshot, &blobs, false).unwrap();
         assert_eq!(firsts(&mut file_wins), ["In the file"], "{name}");
@@ -435,22 +435,24 @@ fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
 fn ids_are_thread_and_comment_kdm_object_ids_and_only_those_forms_are_taken() {
     let mut doc = image();
     let added = run(&mut doc, "comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "Here", "author": "person:ann" }));
-    let (thread, comment) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
-    assert!(thread.starts_with("thread:") && comment.starts_with("comment:"), "{added}");
-    let listed = threads(&mut doc);
-    assert_eq!((listed[0]["id"].as_str(), listed[0]["comments"][0]["id"].as_str()), (Some(thread.as_str()), Some(comment.as_str())));
+    let (thread, comment) = (id(&added), first_comment(&mut doc));
+    assert_eq!(added, json!({ "id": thread }), "a new thread answers its id and nothing else");
+    assert!(thread.starts_with("thread:") && comment.starts_with("comment:"), "{thread} {comment}");
+    assert_eq!(id(&threads(&mut doc)[0]), thread);
     // The bare KDM object id, or a comment's id where the thread's is asked, is refused.
     let (bare, bare_comment) = (thread.trim_start_matches("thread:"), comment.trim_start_matches("comment:"));
     assert!(doc.execute("comment.reply", json!({ "id": bare, "body": "x" })).is_err(), "a bare id is no thread's id");
     assert!(doc.execute("comment.reply", json!({ "id": comment, "body": "x" })).is_err(), "a comment's id is no thread's id");
+    assert!(doc.execute("comment.edit", json!({ "id": bare_comment, "body": "x", "author": "person:ann" })).is_err(), "a bare id is no comment's id");
     assert!(
-        doc.execute("comment.edit", json!({ "id": thread, "comment": bare_comment, "body": "x", "author": "person:ann" })).is_err(),
-        "a bare id is no comment's id"
+        doc.execute("comment.edit", json!({ "id": thread, "comment": comment, "body": "x", "author": "person:ann" })).is_err(),
+        "a comment is named by its own id alone"
     );
-    let edited = run(&mut doc, "comment.edit", json!({ "id": thread, "comment": comment, "body": "There", "author": "person:ann" }));
-    assert_eq!(edited, json!({ "thread": thread, "comment": comment }));
-    // What the person's edit rests on names the KDM objects themselves.
-    let under = doc.under("comment.edit", &json!({ "id": thread, "comment": comment, "body": "x" })).unwrap().unwrap();
+    assert_eq!(run(&mut doc, "comment.edit", json!({ "id": comment, "body": "There", "author": "person:ann" })), json!({}));
+    assert_eq!(bodies(&threads(&mut doc)[0]), ["There"]);
+    // What the person's edit rests on is the comment, by the id it is named by, and nothing of the image.
+    let edit = json!({ "id": comment, "body": "x" });
+    let under = kition_kit::comments::with_premise("comment.edit", &edit, doc.under("comment.edit", &edit).unwrap()).unwrap();
     let named: Vec<Value> = under.premises.iter().map(|premise| premise.id.clone()).collect();
-    assert_eq!(named, vec![json!(bare), json!(bare_comment)]);
+    assert_eq!(named, vec![json!(comment)]);
 }

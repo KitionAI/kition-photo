@@ -68,12 +68,13 @@ fn an_agent_through_the_editor_reads_and_runs_the_agents_face_and_the_person_kee
         assert!(offered.contains(kept), "{kept} offered");
     }
     assert!(offered.iter().all(|id| kition_photo_kit::agent::allowed(id)), "only the agent's set: {offered:?}");
-    assert!(!offered.contains("layer.new.layer") && !offered.contains("comment.delete"), "{offered:?}");
-    let reply = doc.agent_commands().into_iter().find(|command| command.id == "comment.reply").unwrap();
-    let schema = serde_json::to_string(&reply.schema).unwrap();
-    assert!(schema.contains("thread:"), "the comment commands in the agent's form: {schema}");
-    let person_reply = doc.commands().into_iter().find(|command| command.id == "comment.reply").unwrap();
-    assert!(!serde_json::to_string(&person_reply.schema).unwrap().contains("thread:"), "the person's comment form stays the editor's");
+    assert!(!offered.contains("layer.new.layer") && offered.contains("comment.delete"), "{offered:?}");
+    // A place on layers: the agent's names them by their typed ids alone, the editor's by their object ids too.
+    let add = doc.agent_commands().into_iter().find(|command| command.id == "comment.add").unwrap();
+    let schema = add.schema.unwrap();
+    assert!(schema["anchor"]["properties"].get("layers").is_none(), "the comment commands in the agent's form: {schema}");
+    let person_add = doc.commands().into_iter().find(|command| command.id == "comment.add").unwrap();
+    assert!(person_add.schema.unwrap()["anchor"]["properties"].get("layers").is_some(), "the person's comment form stays the editor's");
     let editor = doc.commands();
     assert!(editor.iter().any(|command| command.id == "layer.new.layer"), "the person's commands stay listed for the editor");
 

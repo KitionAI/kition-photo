@@ -188,7 +188,7 @@ async fn a_psd_whose_note_changed_outside_is_read_as_the_file_has_it() {
     let mut elsewhere = PhotoDocument::open(FILE, &std::fs::read(dir.join(FILE)).unwrap()).unwrap();
     let thread = elsewhere.execute("comment.list", json!({})).unwrap()["threads"][0].clone();
     let author = thread["comments"][0]["author"].clone();
-    let edit = json!({ "id": thread["id"], "comment": thread["comments"][0]["id"], "body": "Look again", "author": author });
+    let edit = json!({ "id": thread["comments"][0]["id"], "body": "Look again", "author": author });
     elsewhere.execute("comment.edit", edit).unwrap();
     std::fs::write(dir.join(FILE), elsewhere.save(Some(FILE)).unwrap()).unwrap();
 

@@ -30,7 +30,10 @@ fn photo() -> (PhotoDocument, Vec<(&'static str, Value)>) {
     let group = new("arrange.group", json!({ "ids": [below, above] }));
     assert!([&ink, &wash, &text, &below, &above, &group].iter().all(|id| id.as_str().is_some_and(|id| id.starts_with("layer:"))), "{group}");
     let agent = Origin::agent("agent:test");
-    let thread = doc.execute_as("comment.add", json!({ "anchor": { "ids": [ink], "point": { "x": 10, "y": 10 } }, "body": "Look" }), &agent).unwrap();
+    let thread = doc.execute_as("comment.add", json!({ "anchor": { "ids": [ink], "point": { "x": 10, "y": 10 } }, "body": "Look" }), &agent).unwrap()
+        ["id"]
+        .clone();
+    let comment = doc.execute("comment.list", json!({})).unwrap()["threads"][0]["comments"][0]["id"].clone();
     let frame = json!({ "x": 0, "y": 0, "width": 60, "height": 40 });
     let red = json!({ "color": { "rgb": "#FF0000" } });
     let calls = vec![
@@ -75,9 +78,12 @@ fn photo() -> (PhotoDocument, Vec<(&'static str, Value)>) {
         ("file.render", json!({})),
         ("comment.list", json!({})),
         ("comment.add", json!({ "anchor": { "ids": [wash], "point": { "x": 20, "y": 20 } }, "body": "And this" })),
-        ("comment.reply", json!({ "id": thread["thread"], "body": "Yes" })),
-        ("comment.edit", json!({ "id": thread["comment"], "body": "See" })),
-        ("comment.resolve", json!({ "id": thread["thread"] })),
+        ("comment.reply", json!({ "id": thread, "body": "Yes" })),
+        ("comment.edit", json!({ "id": comment, "body": "See" })),
+        ("comment.resolve", json!({ "id": thread })),
+        ("comment.move", json!({ "id": thread, "anchor": { "ids": [wash], "point": { "x": 5, "y": 5 } } })),
+        ("comment.delete", json!({ "id": comment })),
+        ("comment.delete", json!({ "id": thread })),
     ];
     (doc, calls)
 }

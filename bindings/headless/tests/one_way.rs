@@ -55,8 +55,10 @@ const OFFERED: &[&str] = &[
     "arrange.sendToBack",
     "arrange.ungroup",
     "comment.add",
+    "comment.delete",
     "comment.edit",
     "comment.list",
+    "comment.move",
     "comment.reply",
     "comment.resolve",
     "edit.delete",
@@ -772,24 +774,27 @@ async fn an_image_saved_by_an_agents_run_keeps_every_layer_and_its_id() {
 /// Comments as an agent writes them (KitCommon CM-C, the shared contract): each command lists
 /// exactly its members; threads, comments and an anchor's layers are written by the typed ids
 /// `comment.list` reads; a new thread or comment answers `{id}`; an anchor read back is written
-/// again as it reads; other spellings, moving and deleting are refused naming the one way.
+/// again as it reads; a thread is moved, a comment and a thread are deleted by the one `id`; other
+/// spellings, and what a person alone gives, are refused naming the one way.
 #[tokio::test(flavor = "multi_thread")]
 async fn comments_are_written_and_read_by_their_typed_ids() {
     let ws = Workspace::new("comments");
     ws.ok("photo_create", json!({ "path": "Plan.psd", "size": { "width": 64, "height": 48 } })).await;
     for (command, takes) in [
         ("comment.list", &["resolved", "author"][..]),
-        ("comment.add", &["anchor", "body", "name"][..]),
-        ("comment.reply", &["id", "body", "name"][..]),
-        ("comment.edit", &["id", "body"][..]),
+        ("comment.add", &["anchor", "body", "mentions"][..]),
+        ("comment.reply", &["id", "body", "mentions"][..]),
+        ("comment.edit", &["id", "body", "mentions"][..]),
         ("comment.resolve", &["id", "resolved"][..]),
+        ("comment.move", &["id", "anchor"][..]),
+        ("comment.delete", &["id"][..]),
     ] {
         let listed = ws.listed("Plan.psd", command).await.unwrap_or_else(|| panic!("{command} is listed"));
         assert_eq!(members(&listed), names(takes), "{command} lists what it takes");
     }
     let layer = ws.step("Plan.psd", "layer.add", json!({ "kind": "raster", "name": "Spot" })).await["id"].as_str().unwrap().to_owned();
     let anchor = json!({ "point": { "x": 4.5, "y": 6.5 }, "ids": [layer], "label": "Here" });
-    let thread = ws.step("Plan.psd", "comment.add", json!({ "anchor": anchor, "body": "Look", "name": "Helper" })).await;
+    let thread = ws.step("Plan.psd", "comment.add", json!({ "anchor": anchor, "body": "Look" })).await;
     let thread = thread["id"].as_str().unwrap_or_else(|| panic!("an id: {thread}")).to_owned();
     assert!(thread.starts_with("thread:"), "{thread}");
     let reply = ws.step("Plan.psd", "comment.reply", json!({ "id": thread, "body": "Again" })).await;
@@ -825,13 +830,25 @@ async fn comments_are_written_and_read_by_their_typed_ids() {
         ("comment.edit", json!({ "id": bare_thread, "comment": bare_comment, "body": "x" }), "comment:"),
         ("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 }, "ids": [number] }, "body": "x" }), "layer:3"),
         ("comment.add", json!({ "anchor": { "point": [1, 1] }, "body": "x" }), "{\"x\", \"y\"}"),
-        ("comment.delete", json!({ "id": thread }), "comment.resolve"),
-        ("comment.move", json!({ "id": thread, "anchor": { "point": { "x": 2, "y": 2 } } }), "comment.add"),
+        ("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 } }, "body": "x", "name": "Helper" }), "`name`"),
+        ("comment.delete", json!({ "id": thread, "comment": reply }), "`comment`"),
+        ("comment.move", json!({ "id": bare_thread, "anchor": { "point": { "x": 2, "y": 2 } } }), "thread:"),
     ] {
         let refused = ws.step_refused("Plan.psd", command, params.clone()).await;
         assert!(refused.contains(says), "{command} {params}: {refused}");
     }
     assert_eq!(ws.read("Plan.psd"), before, "nothing refused was written");
+
+    // The thread goes to another place, a comment by its own id, then the thread whole.
+    let there = json!({ "point": { "x": 20.0, "y": 30.0 }, "ids": ["image"] });
+    assert_eq!(ws.step("Plan.psd", "comment.move", json!({ "id": thread, "anchor": there })).await, json!({}));
+    assert_eq!(ws.step("Plan.psd", "comment.delete", json!({ "id": reply })).await, json!({}));
+    let listed = ws.step("Plan.psd", "comment.list", json!({})).await;
+    let moved = listed["threads"].as_array().unwrap().iter().find(|read| read["id"] == json!(thread)).unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!((&moved["anchor"], moved["comments"].as_array().unwrap().len()), (&there, 1), "{listed}");
+    assert_eq!(ws.step("Plan.psd", "comment.delete", json!({ "id": thread })).await, json!({}));
+    let listed = ws.step("Plan.psd", "comment.list", json!({})).await;
+    assert!(listed["threads"].as_array().unwrap().iter().all(|read| read["id"] != json!(thread)), "{listed}");
     ws.close().await;
 }
 

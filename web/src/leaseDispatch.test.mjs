@@ -82,8 +82,15 @@ test('a new layer takes only its container\'s order, a deleted one itself and th
 
 test("a comment thread's commands hold the thread and nothing of the image; a new thread holds nothing", () => {
   const three = scene([layer(1, 'L1'), layer(2, 'L2')], 2)
-  for (const command of ['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete']) {
-    assert.deepEqual(scopesFor(three, command, { id: 'thread:T1', comment: 'comment:C1', body: 'x' }, null), ['thread:T1'], command)
+  for (const command of ['comment.reply', 'comment.resolve', 'comment.move', 'comment.delete']) {
+    assert.deepEqual(scopesFor(three, command, { id: 'thread:T1', body: 'x' }, null), ['thread:T1'], command)
+  }
+  // A comment is held by its thread, which the engine names; one that no thread has is not written.
+  const commented = { ...three, threads: { 'comment:C1': 'thread:T1' } }
+  for (const command of ['comment.edit', 'comment.delete']) {
+    assert.deepEqual(scopesFor(commented, command, { id: 'comment:C1', body: 'x' }, null), ['thread:T1'], command)
+    assert.equal(scopesFor(commented, command, { id: 'comment:C2', body: 'x' }, null), null, command)
+    assert.equal(scopesFor(three, command, { id: 'comment:C1', body: 'x' }, null), null, command)
   }
   assert.deepEqual(scopesFor(three, 'comment.add', { body: 'x', anchor: { point: [1, 2] } }, null), [])
 })

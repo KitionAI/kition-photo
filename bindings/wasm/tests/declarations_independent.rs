@@ -5169,22 +5169,14 @@ const ROWS: &[Row] = &[
     r("measurementLog.export", r##"{}"##, "", &[]),
     // comment.add: layer none; editor -; reads the layers anchor.ids names (none here); writes a new thread
     r("comment.add", r##"{"anchor": {"point": [10, 12]}, "body": "fix this", "color": {"rgb": "#ff0000"}}"##, "", &[]),
-    // comment.reply: layer none; editor -; reads the thread (that it is there); writes a new comment into its list
-    r("comment.reply", r##"{"id": "$THREAD", "body": "done"}"##, "", &[("$THREAD", "-", false)]),
-    // comment.edit: layer none; editor -; reads the thread's comments and the comment's author and body
-    r(
-        "comment.edit",
-        r##"{"id": "$THREAD", "comment": "$COMMENT", "body": "fixed"}"##,
-        "",
-        &[("$COMMENT", "author,body", false), ("$THREAD", "comments", false)],
-    ),
-    // comment.resolve: layer none; editor -; reads the thread's resolved
-    r("comment.resolve", r##"{"id": "$THREAD"}"##, "", &[("$THREAD", "resolved", false)]),
-    // comment.move: layer none; editor -; reads the thread's anchor and popup
-    r("comment.move", r##"{"id": "$THREAD", "anchor": {"point": [20, 20]}}"##, "", &[("$THREAD", "anchor,popup", false)]),
-    // comment.delete: layer none; editor -; reads the thread's comments and the comment whole, or the thread whole
-    r("comment.delete", r##"{"id": "$THREAD", "comment": "$COMMENT"}"##, "", &[("$COMMENT", "*", false), ("$THREAD", "comments", false)]),
-    r("comment.delete", r##"{"id": "$THREAD"}"##, "", &[("$THREAD", "*", false)]),
+    // What a comment command holds of the thread or the comment it names is every kit's (`kition_kit::comments::premise`),
+    // stated by the host: of the image itself they hold nothing, and `comment.move` the layers `anchor.ids` names (none here).
+    r("comment.reply", r##"{"id": "$THREAD", "body": "done"}"##, "", &[]),
+    r("comment.edit", r##"{"id": "$COMMENT", "body": "fixed"}"##, "", &[]),
+    r("comment.resolve", r##"{"id": "$THREAD"}"##, "", &[]),
+    r("comment.move", r##"{"id": "$THREAD", "anchor": {"point": [20, 20]}}"##, "", &[]),
+    r("comment.delete", r##"{"id": "$COMMENT"}"##, "", &[]),
+    r("comment.delete", r##"{"id": "$THREAD"}"##, "", &[]),
     // file.import.comments: layer none; editor -; reads image.size
     r("file.import.comments", r##"{"path": "/tmp/other.psd"}"##, "", &[]),
     // history.goTo: layer none; editor -; reads -

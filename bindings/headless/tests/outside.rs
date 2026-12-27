@@ -557,7 +557,7 @@ async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_n
 async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another() {
     let mut doc = image_doc(FILE, LAYERS);
     let added = doc.execute("comment.add", json!({ "anchor": { "point": [10, 10] }, "body": "first" })).unwrap();
-    let thread = added["thread"].as_str().unwrap().to_owned();
+    let thread = added["id"].as_str().unwrap().to_owned();
     let bytes = doc.save(Some(FILE)).unwrap();
     let other = ids_by_name(&doc.inspect().unwrap())["L5"];
     let layer = vec![("layer.setProps", json!({ "layer": other, "opacity": 0.5 }))];
@@ -569,7 +569,7 @@ async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_rea
             let mine = mine["completed"][0]["result"]["id"].as_str().unwrap_or_else(|| panic!("an id: {mine}")).to_owned();
             let (_, basis) = f.inspect().await;
             let (params, related) = match command {
-                "comment.edit" => (json!({ "id": mine, "body": "changed" }), vec![("comment.delete", json!({ "id": thread, "comment": mine }))]),
+                "comment.edit" => (json!({ "id": mine, "body": "changed" }), vec![("comment.delete", json!({ "id": mine }))]),
                 "comment.reply" => (json!({ "id": thread.clone(), "body": "again" }), vec![("comment.delete", json!({ "id": thread }))]),
                 _ => (json!({ "id": thread.clone() }), vec![("comment.resolve", json!({ "id": thread, "resolved": true }))]),
             };
