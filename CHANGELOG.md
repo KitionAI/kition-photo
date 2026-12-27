@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122801
+
 - An agent moves a comment thread to another place and deletes a comment, by the same rules as the
   person it works for: one who may only comment takes back their own comments alone. A comment is named
   by its own id, `comment:…`, in every command. A place in the image is `{"x": …, "y": …}`, its one form.
