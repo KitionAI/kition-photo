@@ -123,15 +123,20 @@ function makeEditor(page) {
     }, { message: `Document pixel (${x},${y}) should be ${rgba}` }).toBe(true)
   }
   const unsaved = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)
-  // An image undone to what its file holds has nothing to save, and no Save button: the file is as it is.
+  const file = async (name) => Buffer.from(await page.evaluate((name) => [...new Uint8Array(window.devHost.files.get(name).bytes)], name))
   const saved = async (name = 'Scenario.psd') => {
-    if (await unsaved()) {
-      const version = await page.evaluate((name) => window.devHost.files.get(name).version, name)
-      await kit.getByTestId('photo-save').click()
-      await expect.poll(() => page.evaluate((name) => window.devHost.files.get(name).version, name)).toBeGreaterThan(version)
-      await expect.poll(unsaved).toBe(false)
-    } else await expect(kit.getByTestId('photo-save')).toHaveCount(0)
-    return Buffer.from(await page.evaluate((name) => [...new Uint8Array(window.devHost.files.get(name).bytes)], name))
+    const version = await page.evaluate((name) => window.devHost.files.get(name).version, name)
+    await kit.getByTestId('photo-save').click()
+    await expect.poll(() => page.evaluate((name) => window.devHost.files.get(name).version, name)).toBeGreaterThan(version)
+    await expect.poll(unsaved).toBe(false)
+    return file(name)
+  }
+  // An image that is again what its file holds, by Undo or by Redo of what was saved: nothing to save,
+  // and no Save button.
+  const reopenAsSaved = async (name = 'Scenario.psd') => {
+    await expect.poll(unsaved).toBe(false)
+    await expect(kit.getByTestId('photo-save')).toHaveCount(0)
+    await reopen(name, await file(name))
   }
   const reopen = async (name = 'Scenario.psd', savedBytes) => {
     const before = structure(await state())
@@ -160,7 +165,7 @@ function makeEditor(page) {
       await expect(kit.getByTestId('photo-cmd-edit.undo')).toHaveCount(0)
     }
   }
-  return { menu, page, kit, state, run, open, point, drag, sparseDrag, click, sample, color, saved, reopen, undo, redo, redoControl }
+  return { menu, page, kit, state, run, open, point, drag, sparseDrag, click, sample, color, saved, reopen, reopenAsSaved, undo, redo, redoControl }
 }
 
 const layer = (name = 'Artwork') => ({ command: 'layer.new.layer', params: { name } })
@@ -230,7 +235,7 @@ test('UI04 / SC02: cancel crop, apply square crop, undo and save', async ({ edit
   await e.undo()
   await expect.poll(async () => (await e.state()).width).toBe(128)
   expect((await e.state()).height).toBe(96)
-  await e.reopen()
+  await e.reopenAsSaved()
 })
 
 test('UI05 / SC01, SC06: compose a poster with Chinese editable text', async ({ editor: e, browserName }) => {
@@ -273,7 +278,7 @@ test('UI06 / SC08: rasterization cancel is lossless, confirm paints, undo restor
   await e.color(64, 48, [255, 0, 0, 255])
   await e.undo()
   await expect.poll(async () => (await e.state()).layers[0].kind).toBe('shape')
-  await e.reopen()
+  await e.reopenAsSaved()
 })
 
 test('UI07 / SC11: two open tabs keep documents and undo histories isolated', async ({ editor: a, context }) => {
@@ -2159,7 +2164,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect.poll(async () => (await texts()).length).toBe(0)
       await e.redo()
       await expect.poll(async () => (await texts()).length).toBe(1)
-      await e.reopen()
+      await e.reopenAsSaved()
       expect(await e.run('text.info', { layer: (await texts())[0].id })).toMatchObject({ text: `${title} restored` })
     })
   }
@@ -2713,7 +2718,7 @@ for (const tool of ['Type', 'VerticalType']) {
       await expect.poll(async () => (await titles()).length).toBe(0)
       await e.menu('edit.redo')
       await expect.poll(async () => (await titles()).length).toBe(1)
-      await e.reopen()
+      await (route === 'Save' ? e.reopenAsSaved() : e.reopen())
       expect((await e.run('text.info', { layer: (await titles())[0].id })).runs[0].style.fontFamily).toBe('JetBrains Mono')
     })
   }
