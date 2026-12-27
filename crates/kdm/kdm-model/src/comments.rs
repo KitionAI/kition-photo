@@ -307,7 +307,7 @@ pub fn written(
     let mut after = read(&state).map_err(kit_err)?;
     for thread in &mut after {
         let Some(before) = threads.iter().find(|before| before.id == thread.id) else { continue };
-        (thread.color, thread.popup) = (before.color.clone(), before.popup);
+        (thread.color, thread.popup) = (before.color, before.popup);
     }
     Ok((answer, after))
 }

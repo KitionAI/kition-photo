@@ -38,6 +38,10 @@ Third-party material
   Atkinson, SCOWL licence (assets/dict/LICENSE-SCOWL.txt).
 - The brush in some tool icons (web/src/tools/icons.ts): from Lucide (https://lucide.dev), Copyright
   (c) 2026 Lucide Icons and Contributors, ISC License (text below).
+- MPL-2.0 crates used unmodified (source on crates.io): symphonia, symphonia-bundle-flac,
+  symphonia-bundle-mp3, symphonia-codec-aac, symphonia-codec-adpcm, symphonia-codec-alac,
+  symphonia-codec-pcm, symphonia-codec-vorbis, symphonia-common, symphonia-core,
+  symphonia-format-caf, symphonia-format-ogg, symphonia-format-riff, symphonia-metadata.
 
 MIT License (PhotoCraft)
 
