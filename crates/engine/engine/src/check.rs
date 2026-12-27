@@ -250,7 +250,7 @@ fn layers(list: &[Layer], meta: &Metadata, canvas: Rect, fonts: &mut BTreeMap<St
                             "photo.missing-object-source",
                             Severity::Error,
                             format!(
-                                "Object layer \"{name}\" links to \"{path}\", which is not a file of the workspace, so its source is missing: it {shows} and cannot be updated. Put the file in the workspace beside the image and link it there, or embed it."
+                                "Object layer \"{name}\" links to \"{path}\", which is not a file of the workspace, so its source is missing: it {shows} and cannot be updated. Put the file in the workspace and link it there, or embed it."
                             ),
                         )
                         .on(on(id)),

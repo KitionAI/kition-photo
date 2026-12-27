@@ -284,14 +284,14 @@ fn act(root: &Path) -> Vec<String> {
             wrong.push(format!("{name}: the check does not report the link outside the workspace as a missing source: {found}"));
         }
         // Saved as PSD and as the kit's own format, and exported: nothing of the outside file.
-        for format in ["psd", "kphoto"] {
+        for (format, extension) in [("psd", "psd"), ("photo", "kphoto")] {
             let saved = agent.model("model.save", json!({ "documentId": escape, "format": format }));
             if let Ok(saved) = saved {
                 let bytes = base64::decode(saved["data"].as_str().unwrap_or_default());
                 if holds(&bytes, &secret_png) {
                     wrong.push(format!("{name}: saving it as {format} embedded the file outside the workspace"));
                 }
-                if let Ok(reopened) = PhotoDocument::open(&format!("again.{format}"), &bytes)
+                if let Ok(reopened) = PhotoDocument::open(&format!("again.{extension}"), &bytes)
                     && shows(&reopened.render(0.0, 0.0, 1.0, 40, 40).unwrap(), OUTSIDE_RGB)
                 {
                     wrong.push(format!("{name}: the {format} it saves shows the picture outside the workspace"));

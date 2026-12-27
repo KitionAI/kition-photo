@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An object layer may link to a file above the image's folder (`../assets/logo.png`), and an agent may
+  place one: the host follows it as far as the workspace. What leaves the workspace is refused as before
+  and reads as a missing file.
 - A save leaves nothing out of your file without saying so. A PSD that could not be read whole (a
   damaged channel or mask), or whose colour mode is edited as another (Bitmap, Indexed Color,
   Duotone), is not saved over, under no spelling of its name: the editor says at the open what was not

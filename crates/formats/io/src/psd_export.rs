@@ -709,7 +709,7 @@ impl Ex {
                 Ok(Source { uuid: path.clone(), size, dpi })
             }
             // Read as every linked source is (`host_files::read_linked`): through the host while it
-            // owns every file, and never a link that leaves the workspace.
+            // owns every file, which reads nothing outside the workspace.
             SmartSource::Linked { path } => {
                 #[cfg(not(target_arch = "wasm32"))]
                 {

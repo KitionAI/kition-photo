@@ -74,8 +74,8 @@ fn base_name(path: &str) -> String {
 }
 
 /// A linked source's bytes. While the host owns every file (a kit's documents, KHP A29, A42) only
-/// the host's lender is asked, and never for a link that leaves the workspace: the link stays as
-/// data and the check reports the source missing ([`kition_photo_format::host_files::read_linked`]).
+/// the host's lender is asked, and only for a plain relative link: any other stays as data and the
+/// check reports the source missing ([`kition_photo_format::host_files::read_linked`]).
 fn read_file(path: &str) -> Option<Vec<u8>> {
     kition_photo_format::host_files::read_linked(path)
 }

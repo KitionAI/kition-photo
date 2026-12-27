@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-links-above-the-document
+feature: photo.layer.object-layers
+intent: >-
+  An object layer may link to a file above the image's own folder: the host counts `../` from that
+  folder and lends what is in the workspace, and an agent places such a file the same way. Before,
+  every link with `..` was refused. A link that leaves the workspace, by its steps or a symbolic link,
+  a hidden file, an absolute path, a URL, a drive, a backslash and a step up in the middle stay
+  refused; the link stays in the document as it is, and reads as one whose file is not there.
+layer: gate
+dimension: security
+tags: [headless, security]
+source: { kind: synthetic, from: bindings/headless/tests/links_above_the_folder.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-photo, test: links_above_the_folder }
+  - cargo-test: { package: kition-photo-format, filter: a_link_that_steps_up_is_the_hosts_to_confine }
+expected: [{ actual: out:cargo-test, compare: exit, value: 0 }]
+timeout_s: 60
+since: "2026-12-26"
