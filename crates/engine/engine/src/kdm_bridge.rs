@@ -103,7 +103,7 @@ impl DocState {
     /// The bytes the last save gave did not reach the file: it holds what it held before, and a document undone
     /// to that while they were written is saved.
     pub fn save_dropped(&mut self) {
-        let known = self.file.gave.take().is_none_or(|gave| gave.known);
+        self.file.gave.take();
         let compared = self.file.compared == Some(self.revision);
         if let Some(state) = &mut self.file.state {
             if !compared {
