@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-script-past-failed-action
+feature: photo.file.automate
+intent: >-
+  A script that plays an action stops where the action stopped and answers that it failed. An action
+  that stops at a step answers with the step and is no error, so the script ran its next commands on
+  an image the action had left halfway, and answered success.
+layer: gate
+source:
+  kind: probe
+  from: "file.scripts.browse of an action that narrows a 40 px canvas by 40 px, then a rotation"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_script_stops_at_an_action_that_failed }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-26"

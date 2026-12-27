@@ -109,9 +109,14 @@ pub fn declare(commands: &mut [KitCommand]) {
         if matches!(id.as_str(), "image.imageSize" | "image.canvasSize") {
             for key in ["width", "height"] {
                 if let Some(node) = schema.get_mut(key).and_then(Value::as_object_mut) {
-                    let delta = if id == "image.canvasSize" { " With relative canvas sizing this parameter is a delta." } else { "" };
-                    let text =
-                        format!("Pixels, 1..300000; the resulting canvas side is rounded. Below 1 is refused, above 300000 is clamped.{delta}");
+                    let more = if id == "image.canvasSize" {
+                        "With relative canvas sizing this parameter is a delta."
+                    } else {
+                        "Not used with `resample` none."
+                    };
+                    let text = format!(
+                        "Pixels; the resulting canvas side is rounded and in 1..300000: one that rounds to 0 or less is refused, a larger one is clamped. {more}"
+                    );
                     node.insert("description".to_owned(), json!(text));
                 }
             }

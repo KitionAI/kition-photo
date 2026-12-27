@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-refused-size-changes-nothing
+feature: photo.image.size
+intent: >-
+  Image Size, Canvas Size and Fit Image refused for a side that rounds to no pixel name the value
+  they got and change nothing, a floating selection included: it was dropped, one history step,
+  before the size was looked at, and Fit Image made the picture one pixel. A change of the
+  resolution alone uses no size, and is made whatever size comes with it.
+layer: gate
+source:
+  kind: probe
+  from: "image.imageSize {width: 0}, image.canvasSize {width: -45, relative: true} and file.automate.fitImage {height: -8} with a selection afloat on a 40 x 20 image"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_refused_size_leaves_a_floating_selection_afloat }
+  - cargo-test: { package: kition-photo-engine, filter: a_resolution_only_change_takes_any_size }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-26"

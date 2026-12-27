@@ -330,6 +330,7 @@ features:
     paths: [crates/engine/engine/src/automate_cmds.rs, crates/engine/engine/src/actions_cmds.rs, crates/engine/engine/src/file_cmds.rs, crates/engine/automation/src/workspace.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-script-past-failed-action]
     since: "2026-11-17"
   - id: photo.edit.history
     title: "Undo, redo, history states, purge, cut, copy, paste and clear"
@@ -448,7 +449,7 @@ features:
     paths: [crates/engine/engine/src/image_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/analysis_cmds.rs, crates/engine/engine/src/automate_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [photo.image.size/save-reopen, regressions/issue-canvas-past-what-saves, regressions/issue-crop-keeps-masks, regressions/issue-size-below-one-pixel]
+    cases: [photo.image.size/save-reopen, regressions/issue-canvas-past-what-saves, regressions/issue-crop-keeps-masks, regressions/issue-size-below-one-pixel, regressions/issue-refused-size-changes-nothing]
     since: "2026-11-17"
   - id: photo.image.calculations
     title: "Apply Image, Calculations and Trap"

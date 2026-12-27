@@ -55,6 +55,24 @@ fn browse_runs_a_script_file() {
     assert_eq!(r["results"].as_array().unwrap().len(), 1);
 }
 
+/// An action that stops at a step answers `failed`, not an error: a script that plays one went on
+/// with its next command and answered `ok`.
+#[test]
+fn a_script_stops_at_an_action_that_failed() {
+    let mut s = Session::new();
+    s.execute("file.new", json!({"width": 80, "height": 20})).unwrap();
+    s.execute("action.record", json!({"name": "Narrower"})).unwrap();
+    s.execute("image.canvasSize", json!({"width": -40, "relative": true})).unwrap();
+    s.execute("action.stop", json!({})).unwrap();
+    assert_eq!(s.active().unwrap().doc.size.width, 40);
+    let steps = json!([["action.play", {"action": "Narrower"}], ["image.imageRotation.rotate90cw", {}]]);
+    let r = s.execute("file.scripts.browse", json!({"steps": steps})).unwrap();
+    assert_eq!((&r["ok"], r["results"].as_array().unwrap().len()), (&json!(false), 1), "{r}");
+    assert!(r["results"][0]["error"].as_str().unwrap().contains("got -40 on a side of 40 px"), "{r}");
+    let size = s.active().unwrap().doc.size;
+    assert_eq!((size.width, size.height), (40, 20), "nothing after the failed action ran");
+}
+
 #[test]
 fn script_events_fire_on_new_and_close() {
     let mut s = Session::new();

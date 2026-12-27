@@ -113,7 +113,14 @@ fn run_steps(s: &mut Session, steps: &[(String, Value)]) -> Vec<Value> {
             break;
         }
         match s.execute(id, params.clone()) {
-            Ok(r) => results.push(json!({"command": id, "result": r})),
+            // An action that stopped at a step answers with that step: the script stops there too.
+            Ok(r) => match crate::actions_cmds::nested_failure(id, &r) {
+                None => results.push(json!({"command": id, "result": r})),
+                Some(error) => {
+                    results.push(json!({"command": id, "result": r, "error": error}));
+                    break;
+                }
+            },
             Err(e) => {
                 results.push(json!({"command": id, "error": e.to_string()}));
                 break;

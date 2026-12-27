@@ -120,11 +120,6 @@ fn image_size(s: &mut Session, p: &Value) -> Result<Value> {
     let resample = parse_resample(p.get("resample").and_then(Value::as_str).unwrap_or("bicubic"));
     let pw = p.get("width").and_then(Value::as_f64);
     let ph = p.get("height").and_then(Value::as_f64);
-    for (key, v) in [("width", pw), ("height", ph)] {
-        if let Some(v) = v {
-            at_least_a_pixel("image.imageSize", key, v)?;
-        }
-    }
     // Missing dimension keeps the aspect ratio.
     let (nw, nh) = match (pw, ph) {
         (Some(w), Some(h)) => (w, h),
@@ -208,11 +203,25 @@ fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
 
-/// Refuses a side that rounds to no pixel: clamped to 1 px, a size of 0 or less reduced the
-/// picture to one pixel and answered success.
-fn at_least_a_pixel(cmd: &str, key: &str, side: f64) -> Result<()> {
-    if side.round() < 1.0 {
-        return Err(bad(cmd, format!("the {key} would be {} px; a side is at least 1 px", side.round())));
+/// Refuses a call of Image Size, Canvas Size or Fit Image with a side that rounds to no pixel, by
+/// the value it got: clamped to 1 px, a size of 0 or less reduced the picture to one pixel and
+/// answered success. `Session::dispatch` asks before the call does anything, so that a refused one
+/// leaves a floating selection afloat. Without resampling Image Size takes no size, and refuses none.
+pub(crate) fn refuse_no_pixel(s: &Session, cmd: &str, p: &Value) -> Result<()> {
+    let relative = match cmd {
+        "image.imageSize" if p.get("resample").and_then(Value::as_str) == Some("none") => return Ok(()),
+        "image.imageSize" | "file.automate.fitImage" => false,
+        "image.canvasSize" => p.get("relative").and_then(Value::as_bool).unwrap_or(false),
+        _ => return Ok(()),
+    };
+    let Some(size) = s.active().map(|d| d.doc.size) else { return Ok(()) };
+    for (key, now) in [("width", size.width), ("height", size.height)] {
+        let Some(given) = p.get(key).and_then(Value::as_f64) else { continue };
+        let side = if relative { f64::from(now) + given } else { given };
+        if side.round() < 1.0 {
+            let of = if relative { format!(" on a side of {now} px") } else { String::new() };
+            return Err(bad(cmd, format!("{key}: got {}{of}; the side has to be at least 1 px", p[key])));
+        }
     }
     Ok(())
 }
@@ -341,8 +350,6 @@ fn canvas_size(s: &mut Session, p: &Value) -> Result<Value> {
     let w = p.get("width").and_then(Value::as_f64).unwrap_or(if relative { 0.0 } else { ow });
     let h = p.get("height").and_then(Value::as_f64).unwrap_or(if relative { 0.0 } else { oh });
     let (nw, nh) = if relative { (ow + w, oh + h) } else { (w, h) };
-    at_least_a_pixel("image.canvasSize", "width", nw)?;
-    at_least_a_pixel("image.canvasSize", "height", nh)?;
     let (nw, nh) = (nw.round().clamp(1.0, 300_000.0) as u32, nh.round().clamp(1.0, 300_000.0) as u32);
     let origin = p.get("origin").map_or(Some("center"), Value::as_str);
     let (ax, ay) = origin.and_then(origin_factors).ok_or_else(|| {
@@ -824,6 +831,46 @@ mod tests {
                     assert!(sel.pixel(x, y)[0] > 0.99, "{depth} {resample}: selection at ({x},{y})");
                 }
             }
+        }
+    }
+
+    /// A refused size says what it got and changes nothing: a floating selection was dropped, one
+    /// history step, before Image Size, Canvas Size and Fit Image looked at their size.
+    #[test]
+    fn a_refused_size_leaves_a_floating_selection_afloat() {
+        for (command, params, got) in [
+            ("image.imageSize", json!({"width": 0}), "width: got 0;"),
+            ("image.imageSize", json!({"width": 20, "height": 0.4}), "height: got 0.4;"),
+            ("image.canvasSize", json!({"height": -3}), "height: got -3;"),
+            ("image.canvasSize", json!({"width": -45, "relative": true}), "width: got -45 on a side of 40 px;"),
+            ("file.automate.fitImage", json!({"width": 0, "height": 10}), "width: got 0;"),
+            ("file.automate.fitImage", json!({"height": -8}), "height: got -8;"),
+        ] {
+            let mut s = session();
+            s.execute("select.rect", json!({"x": 10, "y": 5, "width": 6, "height": 6})).unwrap();
+            s.execute("select.float", json!({"dx": 12})).unwrap();
+            let st = s.active().unwrap();
+            let before = (st.doc.clone(), st.history.entries(), st.revision);
+            let err = s.execute(command, params.clone()).expect_err(&format!("{command} {params}")).to_string();
+            assert!(err.contains(command) && err.contains(got), "{command} {params}: {err}");
+            let st = s.active().unwrap();
+            assert!(crate::float_cmds::floating(st).is_some(), "{command} {params} dropped the floating selection");
+            assert!(std::sync::Arc::ptr_eq(&st.doc, &before.0) && (st.history.entries(), st.revision) == (before.1, before.2), "{command} {params}");
+        }
+    }
+
+    /// Without resampling the size is not used, whatever it is: only the resolution changes.
+    #[test]
+    fn a_resolution_only_change_takes_any_size() {
+        let mut s = session();
+        for (resolution, params) in [(300.0, json!({"width": 0})), (150.0, json!({"width": -5, "height": 0}))] {
+            let pixels = kition_photo_compose::flatten(doc(&s)).px;
+            let mut params = params;
+            params["resample"] = json!("none");
+            params["resolution"] = json!(resolution);
+            assert_eq!(s.execute("image.imageSize", params).unwrap(), json!({"width": 40, "height": 20}));
+            assert_eq!((doc(&s).size, f64::from(doc(&s).resolution_dpi)), (Size::new(40, 20), resolution));
+            assert_eq!(kition_photo_compose::flatten(doc(&s)).px, pixels);
         }
     }
 
