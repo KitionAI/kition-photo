@@ -122,11 +122,15 @@ function makeEditor(page) {
       return actual.every((value, i) => Math.abs(value - rgba[i]) <= 1)
     }, { message: `Document pixel (${x},${y}) should be ${rgba}` }).toBe(true)
   }
+  const unsaved = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)
+  // An image undone to what its file holds has nothing to save, and no Save button: the file is as it is.
   const saved = async (name = 'Scenario.psd') => {
-    const version = await page.evaluate((name) => window.devHost.files.get(name).version, name)
-    await kit.getByTestId('photo-save').click()
-    await expect.poll(() => page.evaluate((name) => window.devHost.files.get(name).version, name)).toBeGreaterThan(version)
-    await expect.poll(() => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).dirty)).toBe(false)
+    if (await unsaved()) {
+      const version = await page.evaluate((name) => window.devHost.files.get(name).version, name)
+      await kit.getByTestId('photo-save').click()
+      await expect.poll(() => page.evaluate((name) => window.devHost.files.get(name).version, name)).toBeGreaterThan(version)
+      await expect.poll(unsaved).toBe(false)
+    } else await expect(kit.getByTestId('photo-save')).toHaveCount(0)
     return Buffer.from(await page.evaluate((name) => [...new Uint8Array(window.devHost.files.get(name).bytes)], name))
   }
   const reopen = async (name = 'Scenario.psd', savedBytes) => {
