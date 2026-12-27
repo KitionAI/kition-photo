@@ -92,7 +92,7 @@ test("a comment thread's commands hold the thread and nothing of the image; a ne
     assert.equal(scopesFor(commented, command, { id: 'comment:C2', body: 'x' }, null), null, command)
     assert.equal(scopesFor(three, command, { id: 'comment:C1', body: 'x' }, null), null, command)
   }
-  assert.deepEqual(scopesFor(three, 'comment.add', { body: 'x', anchor: { point: [1, 2] } }, null), [])
+  assert.deepEqual(scopesFor(three, 'comment.add', { body: 'x', anchor: { point: { x: 1, y: 2 } } }, null), [])
 })
 
 test('a thread is taken with the comment permission, which a person who may only comment has', async () => {
@@ -107,11 +107,34 @@ test('a thread is taken with the comment permission, which a person who may only
   await edit.release()
 })
 
+test('a comment named by its own id takes the lease of its thread, on a page that may only comment too', async () => {
+  const h = host()
+  const ran = []
+  const listed = JSON.stringify({ threads: [{ id: 'thread:T1', comments: [{ id: 'comment:C1' }] }] })
+  const doc = {
+    invoke: async () => assert.fail('a person who may only comment cannot ask for the image'),
+    commands: async () => [{ id: 'comment.edit', mutates: true }, { id: 'layer.setProps', mutates: true }, { id: 'comment.list', mutates: false }],
+    execute: async (command, params) => { ran.push([command, params, [...h.held]]); return command === 'comment.list' ? listed : '{}' },
+  }
+  const off = leasedEngine(h.kit, h.connection, doc, () => null, true)
+  await doc.execute('comment.edit', { id: 'comment:C1', body: 'x' })
+  assert.deepEqual(ran.at(-1), ['comment.edit', { id: 'comment:C1', body: 'x' }, ['thread:T1']])
+  assert.deepEqual(h.permissions, [['thread:T1', 'comment']])
+  assert.equal(h.held.size, 0)
+  // One that no thread has is not written.
+  await assert.rejects(doc.execute('comment.edit', { id: 'comment:C2', body: 'x' }))
+  assert.equal(ran.at(-1)[0], 'comment.list')
+  // Nothing else is leased there.
+  await doc.execute('layer.setProps', { opacity: 1 })
+  assert.deepEqual(ran.at(-1), ['layer.setProps', { opacity: 1 }, []])
+  off()
+})
+
 test('a writing command naming nothing is refused, one that needs nothing takes nothing (L4)', async () => {
   const empty = scene([], null)
   assert.equal(scopesFor(empty, 'layer.setProps', { opacity: 0.5 }, null), null)
   assert.equal(scopesFor(empty, 'filter.blur.gaussianBlur', { radius: 2 }, null), null)
-  assert.deepEqual(scopesFor(empty, 'comment.add', { body: 'x', anchor: { point: [1, 2] } }, null), [])
+  assert.deepEqual(scopesFor(empty, 'comment.add', { body: 'x', anchor: { point: { x: 1, y: 2 } } }, null), [])
   assert.deepEqual(scopesFor(empty, 'swatch.add', {}, null), [])
   assert.deepEqual(scopesFor(empty, 'text.edit', { layer: 4, text: 'x' }, null), [])
   const h = host()

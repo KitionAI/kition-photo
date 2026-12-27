@@ -193,7 +193,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
 pub struct PhotoAnchors {
     /// The layers' object ids, each with its layer's number.
     pub layers: std::collections::HashMap<String, u64>,
-    /// An agent asks: it names a layer by its id (`layer:<n>`) alone, and a point in the one form it is read in.
+    /// An agent asks: it names a layer by its id (`layer:<n>`) alone.
     pub agent: bool,
 }
 
@@ -201,14 +201,10 @@ impl Anchors for PhotoAnchors {
     fn schema(&self) -> Value {
         let text = |description: &str| json!({ "type": "string", "description": description });
         let number = |description: &str| json!({ "type": "number", "required": true, "description": description });
-        let point =
-            json!({ "type": "object", "additionalProperties": false, "properties": { "x": { "type": "number" }, "y": { "type": "number" } } });
-        let mut point = if self.agent { point } else { json!({ "oneOf": [{ "type": "array", "items": { "type": "number" } }, point] }) };
-        point["required"] = json!(true);
-        point["description"] = json!(if self.agent {
-            "Where its pin is, {x, y} in image pixels"
-        } else {
-            "Where its pin is, in image pixels: [x, y], or {x, y} as comment.list reads it"
+        let point = json!({
+            "type": "object", "additionalProperties": false, "required": true,
+            "description": "Where its pin is, {\"x\", \"y\"} in image pixels, as comment.list reads it",
+            "properties": { "x": number("Its x"), "y": number("Its y") },
         });
         let ids = if self.agent {
             "What the thread is about: \"image\" (the default) or layers, such as \"layer:3\""
@@ -221,7 +217,7 @@ impl Anchors for PhotoAnchors {
             "additionalProperties": false,
             "description": format!("Where the thread is: {}", self.notation()),
             "properties": {
-                "ids": { "type": "array", "items": { "type": "string" }, "description": ids },
+                "ids": { "type": "array", "items": { "type": "string", "examples": ["layer:3"] }, "description": ids },
                 "point": point,
                 "area": { "type": "object", "additionalProperties": false, "description": "The part of the image the thread is about, in image pixels", "properties": {
                     "x": number("Its left"), "y": number("Its top"), "width": number("Its width"), "height": number("Its height"),
@@ -240,7 +236,7 @@ impl Anchors for PhotoAnchors {
         if self.agent {
             "{ point: { x, y } in image pixels, ids?: [\"image\" or layers such as \"layer:3\"], area?: { x, y, width, height }, quote?, label? }"
         } else {
-            "{ point: [x, y] or { x, y } in image pixels, ids?: [\"image\" or layers' object ids], area?: { x, y, width, height }, quote?, label? }"
+            "{ point: { x, y } in image pixels, ids?: [\"image\" or layers' object ids], area?: { x, y, width, height }, quote?, label? }"
         }
         .to_owned()
     }
@@ -252,7 +248,7 @@ impl Anchors for PhotoAnchors {
 
 impl PhotoAnchors {
     /// The anchor `value` writes: `{ ids?, point, area?, quote?, label? }`, `ids` the image's id (the default) or
-    /// layers (a stored anchor names them by their object ids), `point` `[x, y]` or `{ x, y }` in document pixels, `area` the part of the image a thread is
+    /// layers (a stored anchor names them by their object ids), `point` `{ x, y }` in document pixels, `area` the part of the image a thread is
     /// about, `quote` a type layer's words. An anchor `comment.list` read goes back as it is, so its `layers` (the
     /// numbers of the layers `ids` names) are taken where they agree with `ids`.
     fn read(&self, value: &Value) -> std::result::Result<CommentAnchor, String> {
@@ -296,20 +292,19 @@ impl PhotoAnchors {
             ids.push(IMAGE_OBJECT.to_owned());
         }
         let point = match fields.get("point") {
-            Some(point @ Value::Array(_)) if self.agent => {
+            Some(point @ Value::Array(_)) => {
                 return Err(format!("`anchor.point` is {point}: {{\"x\", \"y\"}} in image pixels, as comment.list reads it"));
             }
-            Some(Value::Array(pair)) if pair.len() == 2 => [pair[0].as_f64(), pair[1].as_f64()],
             // The form comment.list reads it in, so a thread's anchor read goes back as it is.
             Some(Value::Object(pair)) => {
                 if let Some(member) = pair.keys().find(|key| !matches!(key.as_str(), "x" | "y")) {
-                    return Err(format!("`anchor.point.{member}` is not a member of a point: write [x, y] or {{x, y}} in document pixels"));
+                    return Err(format!("`anchor.point.{member}` is not a member of a point: write {{x, y}} in document pixels"));
                 }
                 [pair.get("x").and_then(Value::as_f64), pair.get("y").and_then(Value::as_f64)]
             }
             _ => [None, None],
         };
-        let [Some(x), Some(y)] = point else { return Err("`anchor.point` must be [x, y] or {x, y} in document pixels".into()) };
+        let [Some(x), Some(y)] = point else { return Err("`anchor.point` must be {x, y} in document pixels".into()) };
         if !x.is_finite() || !y.is_finite() || x.abs() > 1e7 || y.abs() > 1e7 {
             return Err("`anchor.point` must be finite and within 10,000,000 pixels".into());
         }
@@ -597,7 +592,7 @@ mod tests {
         let mut s = session();
         assert!(!s.is_enabled("comment.reply"));
         let added = s
-            .execute("comment.add", json!({"anchor": {"point": [10, 12], "label": "Sky"}, "body": "fix this", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z"}))
+            .execute("comment.add", json!({"anchor": {"point": { "x": 10, "y": 12 }, "label": "Sky"}, "body": "fix this", "author": "person:ann", "name": "Ann", "created": "2026-12-03T09:00:00Z"}))
             .unwrap();
         let thread = id(&added);
         let first = first_comment(&mut s);
@@ -643,16 +638,16 @@ mod tests {
         for params in [
             json!({"body": "where?"}),
             json!({"anchor": {}, "body": "where?"}),
-            json!({"anchor": {"point": [1, 2], "page": "p"}, "body": "where?"}),
-            json!({"anchor": {"ids": ["missing"], "point": [1, 2]}, "body": "where?"}),
-            json!({"anchor": {"point": [1e300, 0]}, "body": "far"}),
-            json!({"anchor": {"point": [1, 2]}, "body": "   "}),
-            json!({"anchor": {"point": [1, 2]}}),
+            json!({"anchor": {"point": { "x": 1, "y": 2 }, "page": "p"}, "body": "where?"}),
+            json!({"anchor": {"ids": ["missing"], "point": { "x": 1, "y": 2 }}, "body": "where?"}),
+            json!({"anchor": {"point": { "x": 1e300, "y": 0 }}, "body": "far"}),
+            json!({"anchor": {"point": { "x": 1, "y": 2 }}, "body": "   "}),
+            json!({"anchor": {"point": { "x": 1, "y": 2 }}}),
         ] {
             assert!(s.execute("comment.add", params.clone()).is_err(), "{params}");
         }
         assert!(threads(&mut s).is_empty(), "nothing was written by the refused calls");
-        let thread = id(&s.execute("comment.add", json!({"anchor": {"point": [1, 2]}, "body": "fine"})).unwrap());
+        let thread = id(&s.execute("comment.add", json!({"anchor": {"point": { "x": 1, "y": 2 }}, "body": "fine"})).unwrap());
         assert!(s.execute("comment.delete", json!({"id": "comment:missing"})).is_err());
         assert!(s.execute("comment.edit", json!({"id": "comment:missing", "body": "x"})).is_err());
         assert!(s.execute("comment.edit", json!({"id": thread, "body": "x"})).is_err(), "a thread's id is no comment's");
@@ -665,7 +660,7 @@ mod tests {
     fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() {
         let mut s = session();
         let carol = Origin::person("person:carol");
-        let added = s.execute_as("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "From Carol"}), &carol).unwrap();
+        let added = s.execute_as("comment.add", json!({"anchor": {"point": { "x": 5, "y": 5 }}, "body": "From Carol"}), &carol).unwrap();
         let (thread, first) = (id(&added), first_comment(&mut s));
         assert_eq!(threads(&mut s)[0]["comments"][0]["author"], "person:carol");
         let error = s.execute_as("comment.reply", json!({"id": thread, "body": "As Dave", "author": "person:dave"}), &carol).unwrap_err();
@@ -687,7 +682,7 @@ mod tests {
         let mut s = session();
         let carol = Origin::person("person:carol");
         let dave = Origin::person("person:dave");
-        let added = s.execute_as("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "From Carol"}), &carol).unwrap();
+        let added = s.execute_as("comment.add", json!({"anchor": {"point": { "x": 5, "y": 5 }}, "body": "From Carol"}), &carol).unwrap();
         let (thread, first) = (id(&added), first_comment(&mut s));
         let reply = id(&s.execute_as("comment.reply", json!({"id": thread, "body": "From Dave"}), &dave).unwrap());
         s.comment_role = Role::Comment;
@@ -695,7 +690,7 @@ mod tests {
         assert!(refused.to_string().contains("only its author"), "{refused}");
         let refused = s.execute_as("comment.delete", json!({"id": thread}), &dave).unwrap_err();
         assert!(refused.to_string().contains("only when its every comment is their own"), "{refused}");
-        assert!(s.execute_as("comment.move", json!({"id": thread, "anchor": {"point": [9, 9]}}), &dave).is_err());
+        assert!(s.execute_as("comment.move", json!({"id": thread, "anchor": {"point": { "x": 9, "y": 9 }}}), &dave).is_err());
         s.execute_as("comment.delete", json!({"id": reply}), &dave).unwrap();
         s.comment_role = Role::View;
         let refused = s.execute_as("comment.reply", json!({"id": thread, "body": "Late"}), &carol).unwrap_err();
@@ -711,7 +706,7 @@ mod tests {
     fn mentions_are_kept_checked_and_replaced() {
         let mut s = session();
         let mention = json!([{"person": "u_7", "name": "Bo", "start": 0, "length": 3}]);
-        let added = s.execute("comment.add", json!({"anchor": {"point": [5, 5]}, "body": "@Bo look", "mentions": mention})).unwrap();
+        let added = s.execute("comment.add", json!({"anchor": {"point": { "x": 5, "y": 5 }}, "body": "@Bo look", "mentions": mention})).unwrap();
         let (thread, first) = (id(&added), first_comment(&mut s));
         assert_eq!(threads(&mut s)[0]["comments"][0]["mentions"], mention);
         let outside = json!([{"person": "u_7", "name": "Bo", "start": 4, "length": 3}]);

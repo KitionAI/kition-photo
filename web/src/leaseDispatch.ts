@@ -104,16 +104,28 @@ async function drop(kit: LeaseKit, host: HostConnection, table: Map<string, Held
   if (held.lease) await kit.kitLeases(host).release(scope)
 }
 
+/** What a reservation asks of the open engine: the image's layers and lists, and for a comment command its threads. */
+type LeaseEngine = Pick<KitEngine, 'invoke'> & Partial<Pick<KitEngine, 'execute'>>
+
+/** The thread of the comment `id` names (`comment:…`), as `comment.list` tells it, which a person who may only comment reads too. */
+async function threadsOf(doc: LeaseEngine, id: unknown): Promise<Record<string, string>> {
+  if (!doc.execute || typeof id !== 'string' || !id.startsWith('comment:')) return {}
+  const listed = JSON.parse(await doc.execute('comment.list', {})) as { threads?: { id: string; comments?: { id: string }[] }[] }
+  return Object.fromEntries((listed.threads ?? []).flatMap((thread) => (thread.comments ?? []).map((comment) => [comment.id, thread.id])))
+}
+
 /**
  * Takes every scope `command` with `params` needs (none where the host coordinates no leases).
  * A writing command no scope can be named for is refused (L4).
  */
-export async function reserve(kit: LeaseKit, host: HostConnection, doc: Pick<KitEngine, 'invoke'>, command: string, params: Params, info: ScopeInfo, agent?: ScopeAgent): Promise<Hold> {
+export async function reserve(kit: LeaseKit, host: HostConnection, doc: LeaseEngine, command: string, params: Params, info: ScopeInfo, agent?: ScopeAgent): Promise<Hold> {
   const leases = kit.kitLeases(host)
   if (!leases.available) return NOTHING
   // A comment command's scope is its thread: it reads nothing of the image (which a person who may
   // only comment cannot ask for).
-  const scene = command.startsWith('comment.') ? { root: '', layers: [], lists: {}, active: null, selected: [], frame: 0 } : await sceneOf(doc)
+  const scene = command.startsWith('comment.')
+    ? { root: '', layers: [], lists: {}, threads: await threadsOf(doc, params.id), active: null, selected: [], frame: 0 }
+    : await sceneOf(doc)
   const planned = scopesFor(scene, command, params, info, agent)
   if (planned === null) {
     const refusal: Refusal = { granted: false, reason: 'unscoped', holder: null }
@@ -168,7 +180,7 @@ export function editLeases(kit: LeaseKit, host: HostConnection, doc: Pick<KitEng
 }
 
 /** A command runner under leases: every writing command takes its scopes while it runs. */
-export function leasedExecute<T>(kit: LeaseKit, host: HostConnection, doc: Pick<KitEngine, 'invoke'>, writes: (command: string) => Promise<boolean>, info: () => ScopeInfo, execute: (command: string, params: Params, agent?: ScopeAgent) => Promise<T>) {
+export function leasedExecute<T>(kit: LeaseKit, host: HostConnection, doc: LeaseEngine, writes: (command: string) => Promise<boolean>, info: () => ScopeInfo, execute: (command: string, params: Params, agent?: ScopeAgent) => Promise<T>) {
   return async (command: string, params: Params = {}, agent?: ScopeAgent): Promise<T> => {
     if (!(await writes(command)) || params.peek === true) return execute(command, params, agent)
     const hold = await reserve(kit, host, doc, command, params, info(), agent)
@@ -183,13 +195,14 @@ type Rest = Parameters<KitEngine['execute']> extends [unknown, unknown?, ...infe
  * Puts the open engine's `execute` under the leases: the SDK session's commands and its live agent
  * both run through it. What a caller states after the parameters (whose step it is, an agent's
  * state, that a host's step is in the form the kit's tools list) reaches the engine as it came.
+ * On a page that may only comment (`commentsOnly`), nothing but comment commands writes or is leased.
  * Returns what takes the leases off again.
  */
-export function leasedEngine(kit: LeaseKit, host: HostConnection, doc: Pick<KitEngine, 'execute' | 'commands' | 'invoke'>, info: () => ScopeInfo): () => void {
+export function leasedEngine(kit: LeaseKit, host: HostConnection, doc: Pick<KitEngine, 'execute' | 'commands' | 'invoke'>, info: () => ScopeInfo, commentsOnly = false): () => void {
   const execute = doc.execute.bind(doc)
   const mutations = doc.commands().then(commands => new Set(commands.filter(c => c.mutates).map(c => c.id)))
   doc.execute = async (command, params = {}, ...rest: Rest) => {
-    const run = leasedExecute<string>(kit, host, doc, async id => (await mutations).has(id), info, (id, p) => execute(id, p, ...rest))
+    const run = leasedExecute<string>(kit, host, doc, async id => (!commentsOnly || id.startsWith('comment.')) && (await mutations).has(id), info, (id, p) => execute(id, p, ...rest))
     return run(command, params, rest[1])
   }
   return () => { doc.execute = execute }

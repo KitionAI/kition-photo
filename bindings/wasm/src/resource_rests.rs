@@ -18,7 +18,15 @@ pub fn under(doc: &Document, command: &str, p: &Value) -> Option<Under> {
         // A comment command writes only comment threads, never the image: the layers its anchor names must be
         // there. What it holds of the thread or the comment is the shared contract's premise, which Kition states
         // for every kit (`kition_kit::comments::premise`).
-        "comment.add" | "comment.move" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => Some(anchored_under(p)),
+        // A move takes a note's popup along with its icon, so it holds that beside the shared contract's fields.
+        "comment.move" => {
+            let mut under = anchored_under(p);
+            if let Some(thread) = p.get("id").filter(|id| id.as_str().is_some_and(|id| id.starts_with(kition_kit::comments::THREAD))) {
+                under.premises.push(Premise::on(thread.clone()).fields(["resolved", "anchor", "popup"]).positions(NONE));
+            }
+            Some(under)
+        }
+        "comment.add" | "comment.reply" | "comment.resolve" | "comment.edit" | "comment.delete" => Some(anchored_under(p)),
         "layerComp.rename" => {
             p.get("comp")?;
             Some(contents_under(&["~compContents"], NONE.to_vec()))

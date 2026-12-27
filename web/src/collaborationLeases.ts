@@ -47,8 +47,8 @@ export function editLeases(kit: LeaseKit, host: HostConnection, doc: KitEngine, 
 /** Both the SDK session's commands and its live agent use the open engine's execute port. */
 export function usePhotoCommandLeases(kit: LeaseKit, host: HostConnection, doc: KitEngine | null, info: React.RefObject<PhotoInfo | null>) {
   useLayoutEffect(() => {
-    if (!doc || host.readOnly || !kit.kitLeases(host).available) return
-    return dispatch.leasedEngine(kit, host, doc, () => info.current)
+    if (!doc || !kit.kitLeases(host).available) return
+    return dispatch.leasedEngine(kit, host, doc, () => info.current, host.readOnly === true)
   }, [kit, doc, host, info])
 }
 

@@ -150,7 +150,7 @@ impl crate::DocState {
             Arc::make_mut(&mut self.doc).name = name;
         }
         self.path = Some(path);
-        if self.file.saved(self.kdm.as_ref()) {
+        if self.file.saved(self.kdm.as_ref(), self.revision, self.kdm_blocked || self.kdm_unbacked) {
             self.saved_revision = self.revision;
         }
     }

@@ -27,7 +27,7 @@ use crate::{Damage, DocState, EngineError, MemoryBlobs, Origin, Result, Session,
 
 /// The origin of the local person's commands.
 pub fn local_person() -> Origin {
-    Origin::person("local")
+    Origin::person("person:local")
 }
 
 pub(crate) fn kdm_error(error: impl std::fmt::Display) -> EngineError {
@@ -40,8 +40,8 @@ pub(crate) fn kdm_error(error: impl std::fmt::Display) -> EngineError {
 #[derive(Default)]
 pub(crate) struct FileState {
     state: Option<SavedState>,
-    /// A save gave bytes while there was no KDM state, and its answer has not come.
-    gave: Cell<bool>,
+    /// A save gave bytes while there was no KDM state, of the document at this revision, and its answer has not come.
+    gave: Cell<Option<u64>>,
     /// The document's revision when it was last compared with the file: a later change is not told to `state`.
     compared: Option<u64>,
 }
@@ -58,9 +58,10 @@ impl FileState {
         Self { state: kdm.map(|kdm| SavedState::opened(kdm.kdm_state())), ..Self::default() }
     }
 
-    /// The bytes given last are in the file. Answers whether the document is what they hold.
-    pub(crate) fn saved(&mut self, kdm: Option<&PhotoSession>) -> bool {
-        self.gave.set(false);
+    /// The bytes given last are in the file. Answers whether the document, at `revision` now, is what they hold.
+    /// `unheld`: no KDM state can hold it, so nothing compares it with them: only the one they were made of is.
+    pub(crate) fn saved(&mut self, kdm: Option<&PhotoSession>, revision: u64, unheld: bool) -> bool {
+        let gave = self.gave.take();
         match (&mut self.state, kdm) {
             (Some(state), Some(kdm)) => {
                 state.saved(kdm.kdm_state());
@@ -68,7 +69,7 @@ impl FileState {
             }
             _ => {
                 *self = Self::opened(kdm);
-                true
+                !unheld || gave.is_none_or(|gave| gave == revision)
             }
         }
     }
@@ -80,14 +81,14 @@ impl DocState {
     pub fn save_gave(&self) {
         match (&self.file.state, &self.kdm) {
             (Some(state), Some(kdm)) => state.gave(kdm.kdm_state()),
-            _ => self.file.gave.set(true),
+            _ => self.file.gave.set(Some(self.revision)),
         }
     }
 
     /// The bytes the last save gave did not reach the file: it holds what it held before, and a document undone
     /// to that while they were written is saved.
     pub fn save_dropped(&mut self) {
-        self.file.gave.set(false);
+        self.file.gave.set(None);
         let compared = self.file.compared == Some(self.revision);
         if let Some(state) = &mut self.file.state {
             if !compared {
@@ -221,7 +222,7 @@ impl DocState {
                 // Without a KDM state nothing shared was edited, so it starts as what the file holds; one made
                 // after a reset does not.
                 let state = if self.kdm_unbacked { SavedState::new_document() } else { SavedState::opened(kdm.kdm_state()) };
-                if self.file.gave.take() {
+                if self.file.gave.take().is_some() {
                     state.gave(kdm.kdm_state());
                 }
                 self.file.state = Some(state);
@@ -783,7 +784,9 @@ impl Session {
         Ok(scope)
     }
 
-    /// Applies only the file difference, outside both undo histories, retaining local steps.
+    /// Applies only the file difference, outside both undo histories, retaining local steps. A PSD's note holds one text
+    /// at a point: a thread the file still holds as this document's keeps what its note cannot hold (its replies apart,
+    /// its layers, area, quote, label and that it is resolved).
     pub fn reconcile_reread(&mut self, fresh: &Document) -> Result<()> {
         if self.active_job().is_some() {
             return Err(EngineError::Other("a background job is running on the document".into()));
@@ -792,6 +795,14 @@ impl Session {
         if st.kdm_snapshot_steps {
             return Err(EngineError::Other("snapshot history cannot reconcile a file reread".into()));
         }
+        let mut noted;
+        let fresh = if st.psd_values && !fresh.comments.is_empty() {
+            noted = fresh.clone();
+            kition_photo_io::annotations_map::keep_stored_threads(&st.doc.comments, &mut noted.comments);
+            &noted
+        } else {
+            fresh
+        };
         let kdm = st.ensure_kdm().ok_or_else(|| EngineError::Other("the document cannot be held in a KDM state".into()))?;
         kdm.record(&Origin::new(kdm_model::kition_kit::kdm::OriginKind::Import, "file reread"), fresh).map_err(kdm_error)?;
         st.follow_kdm();

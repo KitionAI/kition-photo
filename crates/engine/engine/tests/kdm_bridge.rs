@@ -363,6 +363,30 @@ fn a_compound_command_is_one_undo_step_on_both_stacks() {
     assert_same(&mut a, &mut b, "crop undone");
 }
 
+/// An image no KDM state can hold is not compared with the bytes a save gave: only the one they were made of is
+/// saved by them, not one changed while they were written.
+#[test]
+fn a_change_during_a_save_is_unsaved_without_a_kdm_state() {
+    let mut s = new_session();
+    s.edit("Deep", |doc, _| {
+        let mut layer = Layer::raster("Leaf", doc.pixel_format());
+        for i in 0..=kition_photo_doc::MAX_GROUP_DEPTH + 1 {
+            layer = Layer::group(format!("G{i}"), vec![layer]);
+        }
+        doc.layers.push(layer);
+        Ok(())
+    })
+    .unwrap();
+    assert!(s.active().unwrap().kdm().is_none(), "nested deeper than a KDM state holds");
+    s.active().unwrap().save_gave();
+    s.active_mut().unwrap().saved_to("deep.psd".into());
+    assert!(!s.active().unwrap().is_dirty());
+    s.active().unwrap().save_gave();
+    s.execute("layer.setProps", json!({"opacity": 0.5})).unwrap();
+    s.active_mut().unwrap().saved_to("deep.psd".into());
+    assert!(s.active().unwrap().is_dirty(), "the file does not hold the opacity");
+}
+
 #[test]
 fn a_document_that_leaves_its_kdm_state_gets_a_fresh_one_on_the_next_edit() {
     let mut s = new_session();

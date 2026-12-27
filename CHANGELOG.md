@@ -4,7 +4,9 @@
 
 - An agent moves a comment thread to another place and deletes a comment, by the same rules as the
   person it works for: one who may only comment takes back their own comments alone. A comment is named
-  by its own id, `comment:…`, in every command.
+  by its own id, `comment:…`, in every command. A place in the image is `{"x": …, "y": …}`, its one form.
+- A change made while a save is on its way is still unsaved after it, also in an image that keeps no KDM state.
+- A PSD that is read again after another program wrote it keeps the replies to its comments.
 - An undo that comes back to what the file holds leaves nothing to save, and neither does an agent's
   step that failed.
 - What a host changes in an image is no step of the person's Undo, and undoing the steps before it
