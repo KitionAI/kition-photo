@@ -62,7 +62,7 @@ export function DialogFrame({
   const run = useCommandPreview(command, params, previewing)
   const place = useDialogPlace()
   const { preview } = run
-  const told = preview && onPreviewing ? { ...preview, begin: () => (onPreviewing(true), preview.begin()), end: () => (onPreviewing(false), preview.end()) } : preview
+  const told = preview && onPreviewing ? { ...preview, begin: (signal: AbortSignal) => (onPreviewing(true), preview.begin(signal)), end: () => (onPreviewing(false), preview.end()) } : preview
   return (
     <PreviewDialog
       position={place.position}
