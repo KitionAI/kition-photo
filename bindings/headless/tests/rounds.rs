@@ -192,7 +192,9 @@ fn steps(target: u64, rect: [i32; 4], up: bool) -> [Value; 4] {
     ]
 }
 
-/// One round: a fresh image, the agent's inspect, the colleague's change `kind`, the four writes.
+/// One round: a fresh image, the agent's inspect, the colleague's change `kind`, the four writes. Each write has
+/// a file and a connection of its own, with the same change in it: on one connection the second write to the target
+/// would rest on a `basis` from before the first, and be refused for that.
 async fn round(bytes: &[u8], options: CallOptions, kind: usize, rng: &mut Rng) -> ([Result<Value, Value>; 4], [bool; 4], String) {
     let t = rng.below(LAYERS);
     let o = (t + 1 + rng.below(LAYERS - 1)) % LAYERS;
@@ -205,14 +207,25 @@ async fn round(bytes: &[u8], options: CallOptions, kind: usize, rng: &mut Rng) -
     let up = layer_number(&details["layers"][0]["id"]) != target;
     let mut before = on_disk(&f.file());
     let (width, height) = (details["width"].as_i64().unwrap(), details["height"].as_i64().unwrap());
-    f.colleague(&change(kind, t, o, &names, rng, width, height));
+    let theirs = change(kind, t, o, &names, rng, width, height);
+    f.colleague(&theirs);
     let mut after = on_disk(&f.file());
     let needed = needed(&mut before, &mut after, target, rect, up);
     let mut outcomes = Vec::new();
+    let mut first = Some((f, basis));
     for step in steps(target, rect, up) {
+        let (f, basis) = match first.take() {
+            Some(first) => first,
+            None => {
+                let f = Fixture::from_bytes(FILE, bytes, options);
+                let (_, basis) = f.inspect().await;
+                f.colleague(&theirs);
+                (f, basis)
+            }
+        };
         outcomes.push(f.call("run", json!({ "basis": basis, "steps": [step] })).await);
+        f.shutdown().await;
     }
-    f.shutdown().await;
     (outcomes.try_into().unwrap(), needed, format!("L{t} other L{o}"))
 }
 
