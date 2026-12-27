@@ -907,6 +907,47 @@ async fn place_and_export_movie() {
     ws.close().await;
 }
 
+/// A movie longer in base64 than one message of the Kit Process Protocol (64 MiB): the answer comes in parts (the
+/// feature `answer.parts`). The host skipped such an answer, and the export never ended.
+// regressions/issue-large-movie-in-one-message
+#[tokio::test(flavor = "multi_thread")]
+async fn a_movie_larger_than_a_message_arrives_whole() {
+    use kition_media_assembly::{MovieWriter, RawFrames, SampleOptions, samples};
+    /// In base64 this is more than a message holds.
+    const MORE_THAN_A_MESSAGE: usize = 48 << 20;
+    const SIZE: u32 = 1024;
+    // Points of black, white and the six colours between, in no order: what a movie holds least well. No picture is
+    // like the one before it.
+    let mut source = std::io::Cursor::new(Vec::new());
+    let spec = RawFrames { size: [SIZE; 2], fps: 24, count: 48, rgba: false, quality: 16 };
+    let mut writer = MovieWriter::new(&mut source, &spec, None).unwrap();
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut picture = vec![0; 3 * (SIZE * SIZE) as usize];
+    for _ in 0..spec.count {
+        for point in picture.chunks_exact_mut(3) {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            for (bit, value) in point.iter_mut().enumerate() {
+                *value = if state >> (40 + bit) & 1 == 1 { 255 } else { 0 };
+            }
+        }
+        writer.push(&picture).unwrap();
+    }
+    writer.finish().unwrap();
+
+    let ws = Workspace::new("large-movie");
+    ws.write("noise.mp4", &source.into_inner());
+    ws.ok("photo_create", json!({"path":"Noise.kphoto","size":{"width":SIZE,"height":SIZE}})).await;
+    ws.step("Noise.kphoto", "layer.add", json!({"kind":"raster","path":"noise.mp4"})).await;
+    ws.ok("photo_export", json!({"path":"Noise.kphoto","to":"Noise.mp4"})).await;
+    let movie = ws.read("Noise.mp4");
+    assert!(movie.len() > MORE_THAN_A_MESSAGE, "{} bytes are one message", movie.len());
+    let result = samples(movie, SampleOptions::default(), std::io::sink()).unwrap();
+    assert_eq!((result.size, result.frames), (Some([SIZE; 2]), 48));
+    ws.close().await;
+}
+
 fn tone() -> Vec<u8> {
     use kition_media_assembly::{Wave, wave};
     let pcm: Vec<u8> = (0..12000).flat_map(|i| (0.36 * (i as f64 * 0.12).sin()).to_le_bytes()).collect();

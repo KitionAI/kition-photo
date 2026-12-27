@@ -11,6 +11,7 @@
   step that failed.
 - What a host changes in an image is no step of the person's Undo, and undoing the steps before it
   keeps it.
+- An agent gets the file of a large movie. An export over 48 MB never ended.
 - A font of the computer is offered and found by each of its names, also the one in another language.
 - An object layer may link to a file above the image's folder (`../assets/logo.png`), and an agent may
   place one: the host follows it as far as the workspace. What leaves the workspace is refused as before
