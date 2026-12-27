@@ -298,13 +298,13 @@ pub(super) fn compare(doc: &mut PhotoDocument, roles: &[(&str, u64)], rows: &[Ro
     let mut objects: BTreeMap<String, Value> = state["objects"].as_object().unwrap().iter().map(|(id, v)| (id.clone(), v.clone())).collect();
     // Layers by their roles; the image's saved paths, comps and patterns by their tool ids
     // (`comp:1`), the fixture's one saved path as `$PATH`, its one comment thread and its comment
-    // as `$THREAD` and `$COMMENT`.
+    // (`thread:<object>`, `comment:<object>`) as `$THREAD` and `$COMMENT`.
     let mut aliases = BTreeMap::<String, String>::new();
     for (id, value) in objects.clone() {
         let text = |field: &str| value.get(field).map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned));
         let tool = match value.get("$type").and_then(Value::as_str) {
-            Some("CommentThread") => Some((id.clone(), "$THREAD".to_owned())),
-            Some("Comment") => Some((id.clone(), "$COMMENT".to_owned())),
+            Some("CommentThread") => Some((format!("thread:{id}"), "$THREAD".to_owned())),
+            Some("Comment") => Some((format!("comment:{id}"), "$COMMENT".to_owned())),
             Some("Path") => text("key").map(|key| (format!("path:{key}"), "$PATH".to_owned())),
             Some("Comp") => text("number").map(|n| (format!("comp:{n}"), format!("comp:{n}"))),
             Some("Pattern") => text("key").map(|key| (format!("pattern:{key}"), format!("pattern:{key}"))),
@@ -329,9 +329,9 @@ pub(super) fn compare(doc: &mut PhotoDocument, roles: &[(&str, u64)], rows: &[Ro
     // The fixture's thread and its comment, for the rows' `$THREAD` and `$COMMENT`.
     let listed = doc.execute("comment.list", json!({})).unwrap();
     let thread = (listed["threads"][0]["id"].as_str().unwrap().to_owned(), listed["threads"][0]["comments"][0]["id"].as_str().unwrap().to_owned());
-    // A premise names them by those ids.
-    aliases.insert(thread.0.clone(), "$THREAD".to_owned());
-    aliases.insert(thread.1.clone(), "$COMMENT".to_owned());
+    // Named there as the document holds them, and by a premise so too.
+    assert_eq!(aliases.get(&thread.0).map(String::as_str), Some("$THREAD"), "{}", thread.0);
+    assert_eq!(aliases.get(&thread.1).map(String::as_str), Some("$COMMENT"), "{}", thread.1);
     let commands = doc.commands();
     let mut totals = BTreeMap::<String, (usize, usize, usize, usize)>::new();
     let mut precision = BTreeMap::<&str, usize>::new();
