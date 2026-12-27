@@ -73,6 +73,12 @@ fn an_agent_through_the_editor_reads_and_runs_the_agents_face_and_the_person_kee
     let add = doc.agent_commands().into_iter().find(|command| command.id == "comment.add").unwrap();
     let schema = add.schema.unwrap();
     assert!(schema["anchor"]["properties"].get("layers").is_none(), "the comment commands in the agent's form: {schema}");
+    // A reply names its thread by its typed id, on either side.
+    for listed in [doc.agent_commands(), doc.commands()] {
+        let reply = listed.into_iter().find(|command| command.id == "comment.reply").unwrap();
+        let schema = serde_json::to_string(&reply.schema).unwrap();
+        assert!(schema.contains("thread:"), "{schema}");
+    }
     let person_add = doc.commands().into_iter().find(|command| command.id == "comment.add").unwrap();
     assert!(person_add.schema.unwrap()["anchor"]["properties"].get("layers").is_some(), "the person's comment form stays the editor's");
     let editor = doc.commands();

@@ -329,6 +329,9 @@ pub(super) fn compare(doc: &mut PhotoDocument, roles: &[(&str, u64)], rows: &[Ro
     // The fixture's thread and its comment, for the rows' `$THREAD` and `$COMMENT`.
     let listed = doc.execute("comment.list", json!({})).unwrap();
     let thread = (listed["threads"][0]["id"].as_str().unwrap().to_owned(), listed["threads"][0]["comments"][0]["id"].as_str().unwrap().to_owned());
+    // A premise names them by those ids.
+    aliases.insert(thread.0.clone(), "$THREAD".to_owned());
+    aliases.insert(thread.1.clone(), "$COMMENT".to_owned());
     let commands = doc.commands();
     let mut totals = BTreeMap::<String, (usize, usize, usize, usize)>::new();
     let mut precision = BTreeMap::<&str, usize>::new();
