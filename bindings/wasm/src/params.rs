@@ -110,7 +110,8 @@ pub fn declare(commands: &mut [KitCommand]) {
             for key in ["width", "height"] {
                 if let Some(node) = schema.get_mut(key).and_then(Value::as_object_mut) {
                     let delta = if id == "image.canvasSize" { " With relative canvas sizing this parameter is a delta." } else { "" };
-                    let text = format!("Pixels; the resulting canvas side is rounded and clamped to 1..300000.{delta}");
+                    let text =
+                        format!("Pixels, 1..300000; the resulting canvas side is rounded. Below 1 is refused, above 300000 is clamped.{delta}");
                     node.insert("description".to_owned(), json!(text));
                 }
             }

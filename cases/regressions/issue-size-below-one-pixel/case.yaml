@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-size-below-one-pixel
+feature: photo.image.size
+intent: >-
+  Image Size and Canvas Size given a side that rounds to no pixel (0 or a negative number, or a
+  relative change that takes the whole side) are refused and the picture and its history stay as
+  they were. They made the picture one pixel and answered success.
+layer: gate
+source:
+  kind: probe
+  from: "photo_run of image.imageSize {width: 0} on a 400 x 300 PSD"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_side_below_one_pixel_is_refused }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-25"

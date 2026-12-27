@@ -64,6 +64,8 @@
   the layer opened empty or as half a picture.
 - The mask of an object layer's filters is read when a PSD keeps it in another bit depth than the image. It
   was taken for a damaged one, and the filters covered the whole layer.
+- Image Size and Canvas Size refuse a width or height below 1 px and leave the picture as it is. `0` or a
+  negative number was taken as 1: the picture became one pixel, was saved, and the answer said it had worked.
 
 ## 0.2.2026122601
 
