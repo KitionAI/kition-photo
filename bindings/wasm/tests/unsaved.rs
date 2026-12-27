@@ -78,7 +78,7 @@ fn a_change_of_the_host_is_no_step_of_the_persons_undo() {
     let mut doc = image("Ink.kphoto");
     faded(&mut doc, 0.5);
     let host = Origin::system("host");
-    doc.execute_as("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "From the host" }), &host).unwrap();
+    doc.execute_as("comment.add", json!({ "anchor": { "point": { "x": 5, "y": 5 } }, "body": "From the host" }), &host).unwrap();
     // The undo takes the person's own step back, and the host's change stays.
     assert!(doc.undo().unwrap().0);
     assert_eq!(opacity(&doc), 1.0);

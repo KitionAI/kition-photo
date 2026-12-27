@@ -32,7 +32,7 @@ fn picture() -> (Vec<u8>, u64) {
     doc.execute("select.rect", json!({ "x": 20, "y": 30, "width": 120, "height": 80 })).unwrap();
     doc.execute("edit.fill", json!({ "color": {"rgb": "#c04020"} })).unwrap();
     doc.execute("edit.deselectAll", json!({})).unwrap();
-    doc.execute("comment.add", json!({ "anchor": { "point": [4, 4] }, "body": "a comment" })).unwrap();
+    doc.execute("comment.add", json!({ "anchor": { "point": { "x": 4, "y": 4 } }, "body": "a comment" })).unwrap();
     doc.execute("timeline.add", json!({ "duration": 12 })).unwrap();
     doc.execute("layer.setExpanded", json!({ "layer": group, "expanded": false })).unwrap();
     doc.execute("select.rect", json!({ "x": 1, "y": 1, "width": 9, "height": 9 })).unwrap();

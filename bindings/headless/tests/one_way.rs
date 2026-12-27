@@ -827,7 +827,7 @@ async fn comments_are_written_and_read_by_their_typed_ids() {
         ("comment.reply", json!({ "id": bare_thread, "body": "x" }), "thread:"),
         ("comment.resolve", json!({ "id": reply, "resolved": false }), "thread:"),
         ("comment.edit", json!({ "id": thread, "body": "x" }), "comment:"),
-        ("comment.edit", json!({ "id": bare_thread, "comment": bare_comment, "body": "x" }), "comment:"),
+        ("comment.edit", json!({ "id": bare_comment, "body": "x" }), "comment:"),
         ("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 }, "ids": [number] }, "body": "x" }), "layer:3"),
         ("comment.add", json!({ "anchor": { "point": [1, 1] }, "body": "x" }), "{\"x\", \"y\"}"),
         ("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 } }, "body": "x", "name": "Helper" }), "`name`"),

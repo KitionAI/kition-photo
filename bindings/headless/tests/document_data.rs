@@ -57,7 +57,7 @@ async fn a_thread_keeps_its_author_through_the_mirror_part() {
 
     let first = kits(&dir);
     let view = first.create_at(Caller::User, FILE, Map::new()).await.unwrap();
-    let thread = json!({"anchor": {"point": [10, 10]}, "body": "Check this before it ships."});
+    let thread = json!({"anchor": {"point": { "x": 10, "y": 10 }}, "body": "Check this before it ships."});
     let file = view.path.clone().unwrap();
     first.execute(Caller::User, view.kit_id, &view.document_id, "comment.add", params(thread)).await.unwrap();
     let written = comments(&first, &view).await;

@@ -88,7 +88,7 @@ pub fn fixture() -> (PhotoDocument, Vec<(&'static str, u64)>) {
     ex("path.set", json!({ "name": "Path 1", "path": { "subpaths": [{ "closed": true, "knots": [[10, 10], [90, 10], [90, 90], [10, 90]] }] } }));
     ex("layerComp.new", json!({ "name": "Comp 1" }));
     ex("view.newGuide", json!({ "orientation": "vertical", "position": 100 }));
-    ex("comment.add", json!({ "anchor": { "point": [5, 5] }, "body": "n" }));
+    ex("comment.add", json!({ "anchor": { "point": { "x": 5, "y": 5 } }, "body": "n" }));
     ex("slice.new", json!({ "frame": {"x": 0, "y": 0, "width": 50, "height": 50} }));
     let bytes = d.save(None).unwrap();
     let mut d = PhotoDocument::open("fx.psd", &bytes).unwrap();
@@ -184,7 +184,9 @@ fn held(doc: &PhotoDocument, command: &KitCommand, params: &Value, names: &BTree
             holds.insert(name(id), ("*".to_owned(), true));
         }
     }
-    if let Some(under) = doc.under(&command.id, params).unwrap_or_else(|e| panic!("{}: {e}", command.id)) {
+    // With the premise Kition states of a shared comment write in every kit, as every host asks it.
+    let under = doc.under(&command.id, params).unwrap_or_else(|e| panic!("{}: {e}", command.id));
+    if let Some(under) = kition_kit::comments::with_premise(&command.id, params, under) {
         let mut explicit = BTreeMap::<String, (BTreeSet<String>, bool)>::new();
         for premise in &under.premises {
             let object = premise.id.as_u64().map_or_else(|| premise.id.as_str().unwrap_or_default().to_owned(), name);
@@ -5168,15 +5170,20 @@ const ROWS: &[Row] = &[
     r("measurementLog.export", r##"{"path": "/tmp/m.csv"}"##, "", &[]),
     r("measurementLog.export", r##"{}"##, "", &[]),
     // comment.add: layer none; editor -; reads the layers anchor.ids names (none here); writes a new thread
-    r("comment.add", r##"{"anchor": {"point": [10, 12]}, "body": "fix this", "color": {"rgb": "#ff0000"}}"##, "", &[]),
-    // What a comment command holds of the thread or the comment it names is every kit's (`kition_kit::comments::premise`),
-    // stated by the host: of the image itself they hold nothing, and `comment.move` the layers `anchor.ids` names (none here).
-    r("comment.reply", r##"{"id": "$THREAD", "body": "done"}"##, "", &[]),
-    r("comment.edit", r##"{"id": "$COMMENT", "body": "fixed"}"##, "", &[]),
-    r("comment.resolve", r##"{"id": "$THREAD"}"##, "", &[]),
-    r("comment.move", r##"{"id": "$THREAD", "anchor": {"point": [20, 20]}}"##, "", &[]),
-    r("comment.delete", r##"{"id": "$COMMENT"}"##, "", &[]),
-    r("comment.delete", r##"{"id": "$THREAD"}"##, "", &[]),
+    r("comment.add", r##"{"anchor": {"point": {"x": 10, "y": 12}}, "body": "fix this", "color": {"rgb": "#ff0000"}}"##, "", &[]),
+    // What a comment command holds of the thread or the comment it names is every kit's (`kition_kit::comments::premise`);
+    // of the image itself it holds the layers `anchor.ids` names (none here).
+    // comment.reply: layer none; editor -; reads the thread (open, where it was); writes a new comment into its list
+    r("comment.reply", r##"{"id": "$THREAD", "body": "done"}"##, "", &[("$THREAD", "anchor,resolved", false)]),
+    // comment.edit: layer none; editor -; reads the comment's body
+    r("comment.edit", r##"{"id": "$COMMENT", "body": "fixed"}"##, "", &[("$COMMENT", "body", false)]),
+    // comment.resolve: layer none; editor -; reads the thread's resolved
+    r("comment.resolve", r##"{"id": "$THREAD"}"##, "", &[("$THREAD", "anchor,resolved", false)]),
+    // comment.move: layer none; editor -; reads the thread's anchor and popup
+    r("comment.move", r##"{"id": "$THREAD", "anchor": {"point": {"x": 20, "y": 20}}}"##, "", &[("$THREAD", "anchor,popup,resolved", false)]),
+    // comment.delete: layer none; editor -; reads the comment, or the thread with every comment in it
+    r("comment.delete", r##"{"id": "$COMMENT"}"##, "", &[("$COMMENT", "body", false)]),
+    r("comment.delete", r##"{"id": "$THREAD"}"##, "", &[("$THREAD", "anchor,comments,resolved", false)]),
     // file.import.comments: layer none; editor -; reads image.size
     r("file.import.comments", r##"{"path": "/tmp/other.psd"}"##, "", &[]),
     // history.goTo: layer none; editor -; reads -

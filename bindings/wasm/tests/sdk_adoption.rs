@@ -9,7 +9,7 @@ fn reread_keeps_active_selection_and_agent_history() {
     live.execute("layer.select", json!({"layer":layer})).unwrap();
     live.mark_saved();
     let mut fresh = PhotoDocument::open("reread.kphoto", &live.save(None).unwrap()).unwrap();
-    fresh.execute("comment.add", json!({"body":"outside","anchor":{"point":[1,2]}})).unwrap();
+    fresh.execute("comment.add", json!({"body":"outside","anchor":{"point":{ "x": 1, "y": 2 }}})).unwrap();
     fresh.carry_kdm_state_objects(&live).unwrap();
     fresh.restore_editor_state(&live.editor_state()).unwrap();
     assert!(live.reconcile_reread(&fresh).unwrap());

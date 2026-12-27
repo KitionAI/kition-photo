@@ -62,7 +62,7 @@ async fn derived_resource_matrix() {
                 } else if relevant {
                     f.colleague(&[("layer.layerStyle.globalLight", json!({"angle":0,"altitude":60}))]);
                 } else {
-                    f.colleague(&[("comment.add", json!({"anchor":{"point":[10,10]},"body":"Colleague"}))]);
+                    f.colleague(&[("comment.add", json!({"anchor":{"point":{ "x": 10, "y": 10 }},"body":"Colleague"}))]);
                 }
                 let params = if command.starts_with("layer.") { json!({"layer":id}) } else { json!({}) };
                 if command != "layer.mergeDown" {

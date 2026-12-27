@@ -56,7 +56,7 @@ impl TemplateProbe for Probe {
 }
 
 fn comment(doc: &mut PhotoDocument, body: &str) {
-    doc.execute("comment.add", json!({ "anchor": { "point": [8, 8] }, "body": body, "author": "person:ann", "name": "Ann" })).unwrap();
+    doc.execute("comment.add", json!({ "anchor": { "point": { "x": 8, "y": 8 } }, "body": body, "author": "person:ann", "name": "Ann" })).unwrap();
 }
 
 fn filled(doc: &mut PhotoDocument) {

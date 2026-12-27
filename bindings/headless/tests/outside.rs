@@ -556,7 +556,7 @@ async fn s12_each_agent_command_is_refused_after_a_change_of_what_it_reads_and_n
 #[tokio::test(flavor = "multi_thread")]
 async fn s13_each_agent_comment_command_is_refused_after_a_change_of_what_it_reads_and_not_after_another() {
     let mut doc = image_doc(FILE, LAYERS);
-    let added = doc.execute("comment.add", json!({ "anchor": { "point": [10, 10] }, "body": "first" })).unwrap();
+    let added = doc.execute("comment.add", json!({ "anchor": { "point": { "x": 10, "y": 10 } }, "body": "first" })).unwrap();
     let thread = added["id"].as_str().unwrap().to_owned();
     let bytes = doc.save(Some(FILE)).unwrap();
     let other = ids_by_name(&doc.inspect().unwrap())["L5"];

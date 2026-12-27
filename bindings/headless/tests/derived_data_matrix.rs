@@ -282,7 +282,7 @@ async fn matrix(waiting: bool) -> Counts {
             let f = Fixture::from_bytes(FILE, &pair.bytes, CallOptions::default());
             let (_, basis) = f.inspect().await;
             let label = format!("{}/{related}", pair.name);
-            let unrelated = vec![("comment.add", json!({"anchor":{"point":[1,1]},"body":"Colleague"}))];
+            let unrelated = vec![("comment.add", json!({"anchor":{"point":{ "x": 1, "y": 1 }},"body":"Colleague"}))];
             f.colleague(if related { &pair.change } else { &unrelated });
             let before = std::fs::read(f.file()).unwrap();
             let expected = if related && pair.refuse {
