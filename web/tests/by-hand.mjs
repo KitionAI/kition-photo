@@ -6,20 +6,6 @@ import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { snapOff } from './snap-off.mjs'
 
-/**
- * WebKit on Linux loses an accelerated canvas's pixels now and then: one that was drawn from and then
- * gets a small area (a stroke's) keeps that area alone, and the picture behind it goes transparent.
- * The shared canvas keeps its rendered picture in such a canvas. Here it stays in memory, so these
- * tests see what the editor painted; this goes once the shared canvas asks for that itself.
- */
-function keepPicture() {
-  if (!navigator.platform.startsWith('Linux')) return
-  const get = HTMLCanvasElement.prototype.getContext
-  HTMLCanvasElement.prototype.getContext = function (kind, options) {
-    return get.call(this, kind, kind === '2d' && !this.isConnected ? { ...options, willReadFrequently: true } : options)
-  }
-}
-
 /** Counts what the editor has asked its engine and has no answer to yet (`engineAsked`). */
 function countAsked() {
   const engines = new Map()
@@ -66,7 +52,6 @@ export async function openByHand(which, { locale = 'en-US', width = 1440, height
     return false
   }
   if (!snapping) await snapOff(page)
-  if (which === 'webkit') await page.addInitScript(keepPicture)
   await page.addInitScript(countAsked)
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=${locale}`)
   const ready = async () => {
