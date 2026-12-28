@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122821
+
 - A dialog whose preview could not begin, because someone else edits the layer, keeps the preview off. It came
   back when a slider moved.
 
