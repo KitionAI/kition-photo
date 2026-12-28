@@ -597,7 +597,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "text.resolveMissingFonts",
             "Resolve Missing Fonts…",
             &["Type"],
-            r##"{"map":{"Missing Family":"Installed Family"}?} (no map: list the missing families)"##,
+            r##"{"map":{…}? (by missing family, the installed family to use: "Missing Family":"Installed Family")} (no map: list the missing families)"##,
             any_text,
             resolve_missing
         ),

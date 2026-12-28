@@ -1658,7 +1658,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Keyboard Shortcuts…",
             ["Edit"],
             Some("Cmd+Alt+Shift+K"),
-            r##"{"set":{"<command id>|tools.temporary.hand|zoomIn|zoomOut":"Cmd+Shift+X"|""(remove)|null(default)}?,"reset":true|["<id>",…]?,"removeConflicts":bool=true,"filter":str?,"list":bool=false}"##,
+            r##"{"set":{…}? (by command id, or tools.temporary.hand, zoomIn, zoomOut, its keys: "Cmd+Shift+X", "" removes them, null is the default),"reset":true|["<id>",…]?,"removeConflicts":bool=true,"filter":str?,"list":bool=false}"##,
             keyboard_shortcuts,
             true
         ),
@@ -1667,7 +1667,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Menus…",
             ["Edit"],
             Some("Cmd+Alt+Shift+M"),
-            r##"{"hide":["<id>",…]?,"show":["<id>",…]?,"color":{"<id>":"red|orange|yellow|green|blue|violet|gray|none"}?,"reset":bool=false}"##,
+            r##"{"hide":["<id>",…]?,"show":["<id>",…]?,"color":{…}? (by command id, one of red, orange, yellow, green, blue, violet, gray, none),"reset":bool=false}"##,
             menus,
             true
         ),

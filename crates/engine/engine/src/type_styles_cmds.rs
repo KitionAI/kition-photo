@@ -684,7 +684,13 @@ macro_rules! target_doc {
 }
 macro_rules! attrs_doc {
     () => {
-        r##""attrs":{model fields as in text.info ("fontSize":36,"fontFamily":"Inter","align":"center",…) or Character/Paragraph panel keys as in text.setStyle ("fontSize":36,"fontFamily":"Inter","color":object,"align":"center",…)}"##
+        r##""attrs":{…}"##
+    };
+}
+
+macro_rules! attrs_note {
+    () => {
+        r##" (model fields as in text.info: "fontSize":36, "fontFamily":"Inter", "align":"center"; or Character/Paragraph panel keys as in text.setStyle: "fontSize":36, "fontFamily":"Inter", "color":object, "align":"center")"##
     };
 }
 
@@ -696,7 +702,7 @@ macro_rules! style_specs {
                 label: concat!("New ", $noun, " Style"),
                 menu: &[],
                 shortcut: None,
-                params: concat!(r#"{"name":str?,"#, attrs_doc!(), r#"?,"fromSelection":bool=true (start from the targeted text's formatting),"apply":bool=false,"#, target_doc!(), r#"} → {"id","name"}"#),
+                params: concat!(r#"{"name":str?,"#, attrs_doc!(), "?", attrs_note!(), r#","fromSelection":bool=true (start from the targeted text's formatting),"apply":bool=false,"#, target_doc!(), r#"} → {"id","name"}"#),
                 enabled: has_doc,
                 journal: true,
                 run: |s, p| new_style(s, p, $paragraph),
@@ -709,7 +715,7 @@ macro_rules! style_specs {
                 label: concat!($noun, " Style Options"),
                 menu: &[],
                 shortcut: None,
-                params: concat!(r#"{"id":u32 (paragraph: 0 = Basic Paragraph),"name":str?,"#, attrs_doc!(), r#","replace":bool=false (drop attributes not given),"clear":[field]?} (text using the style updates, overrides kept)"#),
+                params: concat!(r#"{"id":u32 (paragraph: 0 = Basic Paragraph),"name":str?,"#, attrs_doc!(), attrs_note!(), r#","replace":bool=false (drop attributes not given),"clear":[field]?} (text using the style updates, overrides kept)"#),
                 enabled: has_doc,
                 journal: true,
                 run: |s, p| set_options(s, p, $paragraph),
