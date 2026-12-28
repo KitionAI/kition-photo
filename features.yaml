@@ -816,7 +816,7 @@ features:
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/PhotoCanvas.tsx, web/src/overlays.ts, web/src/CanvasScrollbars.tsx, web/src/PhotoStatus.tsx, web/src/tools/PhotoToolRail.tsx, web/src/tools/held.ts, web/src/tools/canvasKeys.ts, web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/live.ts, web/src/tools/canvas/move.ts, web/src/tools/canvas/crop.ts, web/src/tools/canvas/select.ts, web/src/tools/canvas/lasso.ts, web/src/tools/canvas/common.ts, web/src/options/OptionsBar.tsx, web/tests/handles.mjs, web/src/tools/canvas/liveMove.ts, web/src/tools/canvas/moveChoice.ts, web/src/tools/canvas/heldPreview.ts, web/src/tools/canvas/viewport.ts, bindings/wasm/src/drag.rs, web/tests/move-live.mjs]
+    paths: [web/src/PhotoCanvas.tsx, web/src/overlays.ts, web/src/CanvasScrollbars.tsx, web/src/PhotoStatus.tsx, web/src/tools/PhotoToolRail.tsx, web/src/tools/held.ts, web/src/tools/canvasKeys.ts, web/src/tools/useFreeTransform.ts, web/src/tools/canvas/geometry.ts, web/src/tools/canvas/live.ts, web/src/tools/canvas/move.ts, web/src/tools/canvas/crop.ts, web/src/tools/canvas/select.ts, web/src/tools/canvas/lasso.ts, web/src/tools/canvas/common.ts, web/src/options/OptionsBar.tsx, web/tests/handles.mjs, web/src/tools/canvas/liveMove.ts, web/src/tools/canvas/moveChoice.ts, web/src/tools/canvas/heldPreview.ts, bindings/wasm/src/drag.rs, web/tests/move-live.mjs]
     target: "Photoshop"
     gap: "Crop presets with a size are not there."
     cases: [photo.editor.canvas-handles/handles, photo.editor.canvas-handles/geometry, photo.editor.canvas-handles/move-live, photo.editor.canvas-handles/held-preview]
@@ -1074,7 +1074,7 @@ features:
     priority: P1
     status: has
     commands: []
-    paths: [web/src/i18n/phrases.ts, web/src/i18n/commandTitles.ts, web/src/strings.ts, web/src/main.tsx]
+    paths: [web/src/i18n/commandTitles.ts, web/src/strings.ts, web/src/main.tsx]
     target: "Photoshop"
     gap: "The built-in names and the titles no menu holds are translated to Chinese only; the other languages show them in English."
     cases: [photo.editor.words/phrases]

@@ -3,11 +3,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { plainCatalogs, plainLast } from './phrases.ts'
+import { parsePhrases } from '@kition/sdk/editor'
 import { PHRASES } from '../strings.ts'
 
 const at = (path) => new URL(path, import.meta.url)
-const unescape = (text) => text.replace(/\\(.)/g, '$1')
+const unescape = (text) => text.replace(/\\(.)/g, (_, next) => ({ n: '\n', t: '\t' })[next] ?? next)
 /** A catalog's lines as [context, English, translation]. */
 const rows = (catalog) =>
   catalog
@@ -15,23 +15,23 @@ const rows = (catalog) =>
     .filter((line) => line.trim() && !line.startsWith('#'))
     .map((line) => line.split('\t'))
     .filter((columns) => columns.length >= 3 && columns[1] && columns[2])
-/** The words as the editor looks them up: by the English alone, a later line replacing an earlier one. */
-const words = (catalog) => new Map(rows(catalog).map(([, english, text]) => [unescape(english), unescape(text)]))
+/** The words as the editor looks them up by the English alone (a key with U+0004 in it is a word in one context). */
+const words = (catalog) => new Map([...parsePhrases(catalog)].filter(([key]) => !key.includes('\u0004')))
 const catalogs = readdirSync(at('./upstream/')).filter((name) => name.endsWith('.tsv'))
 
-test('a word with a meaning of its own is not shown as the one it has in a single context', async () => {
+test('a word with a meaning of its own is not shown as the one it has in a single context', () => {
   const chinese = readFileSync(at('./upstream/zh-hans.tsv'), 'utf8')
-  assert.equal(words(plainLast(chinese)).get('Black'), '黑色')
-  assert.equal(words(plainLast(chinese)).get('Tint'), '色调')
-  const [read] = Object.values(plainCatalogs({ 'a.tsv': async () => 'fontWeight\tBlack\tB\n\tBlack\tA\nfontWeight\tHeavy\tC' }))
-  assert.deepEqual([...words(await read())], [['Black', 'A'], ['Heavy', 'C']])
+  assert.equal(words(chinese).get('Black'), '黑色')
+  assert.equal(words(chinese).get('Tint'), '色调')
+  assert.deepEqual([...words('fontWeight\tBlack\tB\n\tBlack\tA\nfontWeight\tHeavy\tC')], [['Black', 'A'], ['Heavy', 'C']])
+  assert.deepEqual([...words('\tBlack\tA\nfontWeight\tBlack\tB')], [['Black', 'A']])
   assert.ok(catalogs.length >= 16, `${catalogs.length} catalogs`)
   for (const name of catalogs) {
     const catalog = readFileSync(at(`./upstream/${name}`), 'utf8')
-    const shown = words(plainLast(catalog))
+    const shown = words(catalog)
     const plain = new Map(rows(catalog).filter(([context]) => context === '').map(([, english, text]) => [unescape(english), unescape(text)]))
     assert.deepEqual([...plain].filter(([english, text]) => shown.get(english) !== text), [], name)
-    assert.equal(shown.size, words(catalog).size, name)
+    assert.equal(shown.size, new Set(rows(catalog).map(([, english]) => unescape(english))).size, name)
   }
 })
 
@@ -45,7 +45,7 @@ const engine = existsSync(new URL('kition_photo_kit_bg.wasm', engineDir))
   : null
 
 test('every change the History panel can list has its Chinese', { skip: engine ? false : 'the web engine is not built' }, () => {
-  const chinese = words(plainLast(readFileSync(at('./upstream/zh-hans.tsv'), 'utf8')))
+  const chinese = words(readFileSync(at('./upstream/zh-hans.tsv'), 'utf8'))
   // The same in both languages.
   const same = new Set(['180°', 'HSB/HSL', 'Windows', 'Windows LCD'])
   const titles = JSON.parse(engine.PhotoDocument.create('Untitled', 16, 16).commands())
@@ -56,7 +56,7 @@ test('every change the History panel can list has its Chinese', { skip: engine ?
 })
 
 test("every name in the engine's own brushes, shapes and swatches has its Chinese", () => {
-  const chinese = words(plainLast(readFileSync(at('./upstream/zh-hans.tsv'), 'utf8')))
+  const chinese = words(readFileSync(at('./upstream/zh-hans.tsv'), 'utf8'))
   const phrased = (english) => english in PHRASES['zh-CN'] || chinese.has(english)
   const source = (path) => readFileSync(at(`../../../crates/engine/${path}`), 'utf8').split('#[cfg(test)]')[0]
   const names = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1])

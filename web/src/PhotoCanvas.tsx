@@ -4,7 +4,6 @@ import type { PhotoToolId } from './tools/catalog'
 import { useLive, type Live } from './panels/live'
 import { modifiersOf, takesSpace, type HeldKeys } from './tools/held'
 import { wheelZoomFactor } from './tools/canvas/geometry'
-import { plainViewport } from './tools/canvas/viewport'
 import { holdPreview, type HeldPreview } from './tools/canvas/heldPreview'
 
 type CanvasProps = ComponentProps<typeof KitDocumentCanvas> & {
@@ -74,7 +73,7 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, r
       ...tool,
       begin(pointer, nextContext) {
         context = nextContext
-        viewport.current = plainViewport(nextContext.viewport)
+        viewport.current = nextContext.viewport
         held.set({ ...held.get(), meta: pointer.meta, alt: pointer.alt, shift: pointer.shift })
         if (!allowedNow.current) return HAND_TOOL.begin(pointer, nextContext)
         const kept = holdPreview(nextContext.overlay)
@@ -129,11 +128,11 @@ export function PhotoCanvas({ activeTool, tool, onDenied, held, temporaryMove, r
       },
       hover(pointer, current) {
         context = current
-        viewport.current = plainViewport(current.viewport)
+        viewport.current = current.viewport
         if (allowedNow.current && !held.get().space) tool.hover?.(pointer, current)
       },
       track(pointer, current) {
-        viewport.current = plainViewport(current.viewport)
+        viewport.current = current.viewport
         tool.track?.(pointer, current)
       },
       doubleClick(pointer, current) {

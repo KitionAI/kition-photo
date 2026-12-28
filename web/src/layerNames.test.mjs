@@ -4,18 +4,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADJUSTMENT_NAMES, LayerNames, shownName } from './layerNames.ts'
-import { plainLast } from './i18n/phrases.ts'
+import { parsePhrases } from '@kition/sdk/editor'
 import { paramFields } from './dialogs/params.ts'
 import { PHRASES } from './strings.ts'
 
 const at = (path) => new URL(path, import.meta.url)
-const upstream = new Map(
-  plainLast(readFileSync(at('./i18n/upstream/zh-hans.tsv'), 'utf8'))
-    .split('\n')
-    .map((line) => line.split('\t'))
-    .filter((columns) => columns.length >= 3 && columns[2])
-    .map(([, english, text]) => [english, text]),
-)
+const upstream = parsePhrases(readFileSync(at('./i18n/upstream/zh-hans.tsv'), 'utf8'))
 const chinese = (english) => PHRASES['zh-CN'][english] ?? upstream.get(english) ?? english
 const english = (text) => text
 
