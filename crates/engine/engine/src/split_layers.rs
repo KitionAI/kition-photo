@@ -316,7 +316,7 @@ pub fn specs() -> Vec<CommandSpec> {
         label: "Split into Layers",
         menu: &[],
         shortcut: None,
-        params: r##"{"layer":id?,"subjects":[{"name":str?,"area":{"x":px,"y":px,"width":px,"height":px},"include":[[x,y]]?,"exclude":[[x,y]]?}]?,"autoSubjects":bool=true,"overlays":bool=true,"strata":bool=true,"fill":bool=true,"keepOriginal":bool=true,"names":{"sky"|"background"|"foreground"|"overlay"|"original":str}?} → {group,layers:[{layer,name,role,area,edge?,marks?}],original,filled:{pixels,seam},compositeError,warnings} (replaces the layer by a group: hidden Original, Sky/Background/Foreground masks over one completed plate, one masked layer per subject, an overlay of small bright marks)"##,
+        params: r##"{"layer":id?,"subjects":[{"name":str?,"area":{"x":px,"y":px,"width":px,"height":px},"include":[[x,y]]?,"exclude":[[x,y]]?}]?,"autoSubjects":bool=true,"overlays":bool=true,"strata":bool=true,"fill":bool=true,"keepOriginal":bool=true,"names":{"sky":str?,"background":str?,"foreground":str?,"overlay":str?,"original":str?}?} → {group,layers:[{layer,name,role,area,edge?,marks?}],original,filled:{pixels,seam},compositeError,warnings} (replaces the layer by a group: hidden Original, Sky/Background/Foreground masks over one completed plate, one masked layer per subject, an overlay of small bright marks)"##,
         enabled,
         run,
         journal: true,
