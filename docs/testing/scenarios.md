@@ -46,6 +46,7 @@ For development:
 ```sh
 pnpm --dir web test:scenarios:engine
 pnpm --dir web test:scenarios:ui
+pnpm --dir web test:scenarios:webkit
 pnpm --dir web exec playwright test --project=chromium --grep UI04
 pnpm --dir web exec playwright test --headed
 pnpm --dir web dev --host 127.0.0.1
