@@ -162,20 +162,14 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
     opened.current = ''
     live?.move(paramsNow.current)
   }, [moved, live, previewing])
-  // `PreviewDialog` ends a preview once the picture being worked out is whole and drawn, which may
-  // take seconds: Preview turned off gives it up at once.
-  useEffect(() => {
-    if (!live) return
-    const switched = (event: Event) => {
-      const box = event.target
-      if (box instanceof HTMLInputElement && box.dataset.kitUiId === PREVIEW_SWITCH && !box.checked) live.stop()
-    }
-    document.addEventListener('change', switched, true)
-    return () => document.removeEventListener('change', switched, true)
-  }, [live])
   const dialogPreview: PreviewDialogPreview | undefined = previewing
     ? {
-        begin: () => preview.show(settledNow.current),
+        // `PreviewDialog` ends a preview once the picture being worked out is whole and drawn, which may
+        // take seconds: a preview that is over (Preview turned off) gives it up at once.
+        begin: (signal) => {
+          if (live) signal.addEventListener('abort', () => live.stop(), { once: true })
+          return preview.show(settledNow.current)
+        },
         update: () => preview.show(settledNow.current),
         end: () => preview.end(),
         draft: [settled, rests.current],
