@@ -4,7 +4,7 @@ import { editLeases, photoLeaseKit } from '../collaborationLeases'
 import type { PhotoInfo } from '../photo'
 import { pointerHeld, whenReleased } from '../hands'
 import { createGlimpse, glimpses, inSlices, pixelBudget, type GlimpsePreview } from './glimpse'
-import { createPreview, previewCanvas, previewSteps, PREVIEW_DEBOUNCE_MS } from './preview'
+import { beginPreview, createPreview, previewCanvas, previewSteps, PREVIEW_DEBOUNCE_MS } from './preview'
 
 /** `value`, once it has stayed the same (as JSON) for `ms`, and `waits` (asked then) lets it: while it does, once the pointer is let go. */
 export function useDebounced<T>(value: T, ms: number, waits: () => boolean = () => false): T {
@@ -168,7 +168,7 @@ export function useStepsPreview(id: string, steps: (params: Record<string, unkno
         // take seconds: a preview that is over (Preview turned off) gives it up at once.
         begin: (signal) => {
           if (live) signal.addEventListener('abort', () => live.stop(), { once: true })
-          return preview.show(settledNow.current)
+          return beginPreview(preview, settledNow.current)
         },
         update: () => preview.show(settledNow.current),
         end: () => preview.end(),

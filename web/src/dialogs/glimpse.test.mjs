@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGlimpse, glimpses, glimpseView, inSlices, pixelBudget } from './glimpse.ts'
-import { END_GRACE_MS } from './preview.ts'
+import { beginPreview, END_GRACE_MS } from './preview.ts'
 
 /** An engine that writes down what it is asked; `hold()` makes the shows wait until it is released. */
 function fakeEngine({ refuses = () => false } = {}) {
@@ -345,4 +345,20 @@ test('a slice keeps the engine busy for about two frames', async () => {
   assert.equal(await run(2e6, 300), true)
   // Slower: a tile at a time at the least.
   assert.deepEqual(asked.slice(0, 3), [65536, 65536, 65536])
+})
+
+test('a preview that was refused as it began stays off while the values move on', async () => {
+  let refused = true
+  const engine = fakeEngine({ refuses: () => refused })
+  const timers = fakeTimers()
+  const glimpse = createGlimpse(engine.api, timers.schedule, timers.unschedule)
+  await assert.rejects(beginPreview(glimpse, { radius: 1 }), /refused/)
+  refused = false
+  glimpse.move({ radius: 2 })
+  await engine.frame()
+  assert.deepEqual(engine.calls, ['dropped', 'paint'], 'nothing is shown')
+  await glimpse.show({ radius: 2 })
+  glimpse.move({ radius: 3 })
+  await engine.frame()
+  assert.deepEqual(engine.calls.slice(2), ['show 2', 'paint', 'move 3', 'paint'], 'turned on again, it follows')
 })

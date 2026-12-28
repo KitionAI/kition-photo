@@ -226,3 +226,13 @@ export function createPreview(engine: PreviewEngine, schedule: (task: () => void
 
 /** How long the values must stay the same before the preview runs again. */
 export const PREVIEW_DEBOUNCE_MS = 150
+
+/** Shows the first values of `preview`. Refused, it is over: the dialog turns it off, and values that move on must not bring it back. */
+export async function beginPreview(preview: Preview, params: Record<string, unknown>) {
+  try {
+    await preview.show(params)
+  } catch (error) {
+    await preview.drop()
+    throw error
+  }
+}

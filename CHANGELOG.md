@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A dialog whose preview could not begin, because someone else edits the layer, keeps the preview off. It came
+  back when a slider moved.
+
 ## 0.2.2026122801
 
 - An agent moves a comment thread to another place and deletes a comment, by the same rules as the
