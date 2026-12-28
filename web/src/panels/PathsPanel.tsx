@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { ContextMenu, IconButton, KitElement, MenuItem, MenuSeparator, PanelFooter, useKitEditor, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { ContextMenu, IconButton, KitElement, MenuItem, MenuSeparator, PanelFooter, useKitEditor, useUi, type ContextMenuPoint } from '@kition/base/editor'
 import { ListBox } from '@kition/tessera/ui'
 import type { PhotoInfo } from '../photo'
 import { toEngine } from '../engineColor'

@@ -1,4 +1,4 @@
-import { BarSeparator, Checkbox, Choice, IconButton, NumberField, TesseraIcons, useKitEditor } from '@kition/sdk/editor'
+import { BarSeparator, Checkbox, Choice, IconButton, NumberField, TesseraIcons, useKitEditor } from '@kition/base/editor'
 import { optionLabel } from '../dialogs/labels'
 import { SplitWarpBothIcon, SplitWarpLevelIcon, SplitWarpUprightIcon } from '../tools/icons'
 import { WARP_STYLES, gridName, type SplitKind, type WarpStyle } from '../tools/canvas/warp'

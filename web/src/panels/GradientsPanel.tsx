@@ -1,4 +1,4 @@
-import { MenuItem, MenuSeparator, TesseraIcons, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { MenuItem, MenuSeparator, TesseraIcons, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import type { PhotoColorStore } from '../colors'
 import { cssGradient, fromEngine, toEngine } from '../gradient/gradient'
 import type { PhotoInfo } from '../photo'

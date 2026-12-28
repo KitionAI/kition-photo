@@ -1,4 +1,4 @@
-import type { KitPointer } from '@kition/sdk/editor'
+import type { KitPointer } from '@kition/base/editor'
 import { accent, type KitGesture, type PhotoToolEnv, type ToScreen } from '../tools/canvas/common'
 import type { LivePreview } from '../tools/canvas/live'
 import { dragGradient, gradientGrab, gradientPoint, midpointAt, stopOf, withStop, type CanvasGradient, type GradientEdit, type GradientGrab } from './onCanvas'

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, Choice, Hint, NumberField, toast, useEngineQuery, useHostPick, useKitEditor } from '@kition/sdk/editor'
+import { Button, Checkbox, Choice, Hint, NumberField, toast, useEngineQuery, useHostPick, useKitEditor } from '@kition/base/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import type { PhotoLayer } from '../photo'
 import { hexOf, toEngine } from '../engineColor'

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { toast, useKitEditor, type KitCommand } from '@kition/sdk/editor'
+import { toast, useKitEditor, type KitCommand } from '@kition/base/editor'
 import type { PhotoInfo } from '../photo'
 import { DialogFrame } from './DialogFrame'
 import { CheckRow, ChoiceRow, ColorRow, NumberRow, SliderRow, TextRow } from './controls'

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useKitEditor, type PreviewDialogPreview } from '@kition/sdk/editor'
+import { useKitEditor, type PreviewDialogPreview } from '@kition/base/editor'
 import { editLeases, photoLeaseKit } from '../collaborationLeases'
 import type { PhotoInfo } from '../photo'
 import { pointerHeld, whenReleased } from '../hands'

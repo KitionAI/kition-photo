@@ -1,5 +1,5 @@
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { DockArea, useKitEditor, useKitStore, useReadOnly, type DockAreaHandle, type DockGroup, type KitCanvasHandle, type KitCanvasView, type KitUiItem } from '@kition/sdk/editor'
+import { DockArea, useKitEditor, useKitStore, useReadOnly, type DockAreaHandle, type DockGroup, type KitCanvasHandle, type KitCanvasView, type KitUiItem } from '@kition/base/editor'
 import type { PhotoInfo } from '../photo'
 import type { PhotoColorStore } from '../colors'
 import type { ToolOptions } from '../tools/options'

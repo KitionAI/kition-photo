@@ -1,5 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, type KeyboardEvent, type RefObject } from 'react'
-import { catalogTabs, fileTab, registerCommandIcons, shortcutMatches, TesseraIcons, useFrameShortcuts, useKitEditor, useUi, type FileMenuRow, type FrameTab, type KitCommand, type KitEditor, type MenuAction, type MenuRow, type Phrases, type Strings } from '@kition/sdk/editor'
+import { catalogTabs, fileTab, registerCommandIcons, shortcutMatches, TesseraIcons, useFrameShortcuts, useKitEditor, useUi, type FileMenuRow, type FrameTab, type KitCommand, type KitEditor, type MenuAction, type MenuRow, type Phrases, type Strings } from '@kition/base/editor'
 import { PHOTO_MENUS } from './catalog'
 import { PhotoMenuRibbon } from './PhotoMenuRibbon'
 import { isHiddenCommand, isHiddenInMenus } from './hidden'

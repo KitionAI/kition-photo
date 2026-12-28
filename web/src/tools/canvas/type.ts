@@ -1,4 +1,4 @@
-import type { KitTool } from '@kition/sdk/editor'
+import type { KitTool } from '@kition/base/editor'
 import type { PhotoToolEnv } from './common'
 
 /**

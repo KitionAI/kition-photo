@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
-import type { KitCanvasView } from '@kition/sdk/editor'
+import type { KitCanvasView } from '@kition/base/editor'
 import { useLive, type Live } from '../panels/live'
 import type { TypeSession, TypeSessionView } from './session'
 import type { Point, Quad } from './text'

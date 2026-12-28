@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ContextMenu, IconButton, KitElement, MenuItem, MenuSeparator, PanelFooter, SubMenu, TesseraIcons, toast, useKitEditor, useKitStore, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, KitElement, MenuItem, MenuSeparator, PanelFooter, SubMenu, TesseraIcons, toast, useKitEditor, useKitStore, type ContextMenuPoint } from '@kition/base/editor'
 import { Slider } from '@kition/tessera/ui'
 import { DEFAULT_PRESET_VIEW, PRESET_SIZE, groupOpen, groupTaken, isList, nameTaken, presetLabel, toggleGroup, validPresetView, type PresetGroup, type PresetItem, type PresetView } from './library'
 

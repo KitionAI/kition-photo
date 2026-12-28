@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import { toEngine } from './engineColor'
 import { answerOf } from './answer'
-import { TesseraIcons, getAsset, hostKeepsAssets, putAsset } from '@kition/sdk/editor'
+import { TesseraIcons, getAsset, hostKeepsAssets, putAsset } from '@kition/base/editor'
 import {
   IconButton,
   KitElement,
@@ -29,7 +29,7 @@ import {
   type Strings,
   type RasterRect,
   type RasterView,
-} from '@kition/sdk/editor'
+} from '@kition/base/editor'
 import { leasedGesture, photoLeaseKit, reserve, usePhotoCommandLeases } from './collaborationLeases'
 import { PhotoCollaboration } from './PhotoCollaboration'
 import { anchorPoint, CommentPins } from './CommentPins'

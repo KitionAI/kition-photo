@@ -1,4 +1,4 @@
-import { dragRect, type KitPointer, type KitTool, type RasterRect } from '@kition/sdk/editor'
+import { dragRect, type KitPointer, type KitTool, type RasterRect } from '@kition/base/editor'
 import type { ToolOptions } from '../options'
 import { CORNERS, CROP_GUIDES, EDGES, HANDLE_AT, cropQuad, quadPoint, snap45, type CropBox, type Point, type Quad } from './geometry'
 import type { LivePreview } from './live'

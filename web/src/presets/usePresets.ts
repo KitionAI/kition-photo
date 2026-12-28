@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useKitStore } from '@kition/sdk/editor'
+import { useKitStore } from '@kition/base/editor'
 import { parseGradients, rebuildSteps, type GradientLibrary } from './library'
 
 type Query = <R>(id: string, params?: Record<string, unknown>) => Promise<R | null>

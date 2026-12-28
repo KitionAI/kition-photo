@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADJUSTMENT_NAMES, LayerNames, shownName } from './layerNames.ts'
-import { parsePhrases } from '@kition/sdk/editor'
+import { parsePhrases } from '@kition/base/editor'
 import { paramFields } from './dialogs/params.ts'
 import { PHRASES } from './strings.ts'
 

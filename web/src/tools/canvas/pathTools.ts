@@ -1,4 +1,4 @@
-import type { KitPointer, KitTool } from '@kition/sdk/editor'
+import type { KitPointer, KitTool } from '@kition/base/editor'
 import { shapeStyle } from '../options'
 import { toEngine } from '../../engineColor'
 import { anchorsIn, convertPoint, deleteAnchor, deleteAnchors, hitAnchor, hitHandle, hitSegment, hitSubpath, moveAnchors, moveHandle, movePath, splitSegment, subpathAnchors, type AnchorRef, type PathData, type Pt } from '../../paths/bezier'

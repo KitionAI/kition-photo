@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useKitStore, type KitEngine, type KitTool } from '@kition/sdk/editor'
+import { useKitStore, type KitEngine, type KitTool } from '@kition/base/editor'
 import { HIT_RADIUS } from '../tools/canvas/common'
 import { DEFAULT_VIEW, validView, type ViewSettings } from './view'
 import { NO_GUIDES, guideAt, guidePosition, type Guides } from './snap'

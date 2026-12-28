@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { IconButton, KitElement, PanelFooter, useKitEditor } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { IconButton, KitElement, PanelFooter, useKitEditor } from '@kition/base/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import type { PhotoColorStore } from '../colors'
 import { hexOf } from '../engineColor'

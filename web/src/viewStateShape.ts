@@ -2,7 +2,7 @@
  * The view state's shape and timing, without the SDK (`viewState.ts` uses them; a unit test runs
  * them): `{ v: 1, camera, ...Photo's own fields }`, written a pause after the view rests.
  */
-import type { KitViewState } from '@kition/sdk/editor'
+import type { KitViewState } from '@kition/base/editor'
 
 export type Camera = { x: number; y: number; zoom: number }
 

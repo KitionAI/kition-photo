@@ -1,4 +1,4 @@
-import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
+import type { KitEngineInfo, RasterRect } from '@kition/base/editor'
 import { EFFECT_LABELS, isEffectKind } from './dialogs/layerStyle.ts'
 import { hexOf } from './engineColor.ts'
 import type { Loss } from './io/lossNotice.ts'

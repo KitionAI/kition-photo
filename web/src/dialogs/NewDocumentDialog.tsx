@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KitEngine, PreviewDialog, toast, useKitEditor } from '@kition/sdk/editor'
+import { KitEngine, PreviewDialog, toast, useKitEditor } from '@kition/base/editor'
 import { engineManifest } from '../engine'
 import { toEngine } from '../engineColor'
 import { ChoiceRow, NumberRow, TextRow } from './controls'

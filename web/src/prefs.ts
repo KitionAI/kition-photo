@@ -1,4 +1,4 @@
-import { useKitStore } from '@kition/sdk/editor'
+import { useKitStore } from '@kition/base/editor'
 
 /**
  * Edit › Preferences › General: only settings

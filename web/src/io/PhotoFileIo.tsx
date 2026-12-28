@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { toast, useHostPick, useKitEditor, useUi, type KitCanvasHandle } from '@kition/sdk/editor'
+import { toast, useHostPick, useKitEditor, useUi, type KitCanvasHandle } from '@kition/base/editor'
 import { OPEN_ACCEPT, PLACE_ACCEPT, dragHasFiles, dropCenters, fromBase64, isPlaceable, nameFor, openLink, toBase64 } from './files'
 import { pushNotice, reportError } from './ErrorNotices'
 import { OwnCopy, type Decode } from './ownCopy'

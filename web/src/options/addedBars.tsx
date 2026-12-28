@@ -1,4 +1,4 @@
-import { TesseraIcons, useKitEditor } from '@kition/sdk/editor'
+import { TesseraIcons, useKitEditor } from '@kition/base/editor'
 import { BrushTip, PatternChoice, StampStrength } from './brushBars'
 import { Check, Choice, Hint, Icons, Num, Sep } from './fields'
 

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { Button, IconButton, TesseraIcons, type Strings } from '@kition/sdk/editor'
+import { Button, IconButton, TesseraIcons, type Strings } from '@kition/base/editor'
 import { explainError } from './errors'
 
 /**

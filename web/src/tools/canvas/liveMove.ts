@@ -6,7 +6,7 @@
  * latest: a fast pointer never queues up work in the engine. The release runs the tool's command
  * as before; Escape ends the preview, and the canvas draws the area again from the document.
  */
-import type { RasterRect } from '@kition/sdk/editor'
+import type { RasterRect } from '@kition/base/editor'
 import { areaOf } from './stroke.ts'
 
 /** What moves: the selected layers, or the active layer's selected `pixels`; with `copy` a duplicate. */

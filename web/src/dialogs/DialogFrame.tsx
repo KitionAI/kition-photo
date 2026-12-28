@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { PreviewDialog } from '@kition/sdk/editor'
+import { PreviewDialog } from '@kition/base/editor'
 import { PREVIEW_SWITCH, useCommandPreview } from './useCommandPreview'
 
 /** The dialogs' OK, Cancel and Preview: the shared Kit UI ids `photoUi.ts` declares. */

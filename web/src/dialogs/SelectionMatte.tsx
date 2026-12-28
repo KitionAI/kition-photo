@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { deviceScale, useKitEditor, type KitCanvasView } from '@kition/sdk/editor'
+import { deviceScale, useKitEditor, type KitCanvasView } from '@kition/base/editor'
 import { decodeThumbnail } from '../panels/thumbnails'
 import { useLive, type Live } from '../panels/live'
 import { mattePixel, type Matte } from './colorRange'

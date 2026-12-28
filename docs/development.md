@@ -31,7 +31,7 @@ that was not there before.
 | --- | --- |
 | `crates/` | The engine (Rust), grouped as `crates/{support,render,formats,engine,kdm}/<name>` |
 | `bindings/` | The engine's two outlets: `wasm` (the editor's engine) and `headless` (the kit executable `kition-photo` for agents) |
-| `web/` | The kit's editor (React, on kition-sdk's `@kition/sdk/editor`) |
+| `web/` | The kit's editor (React, on kition-sdk's `@kition/base/editor`) |
 | `kit.json` | The kit manifest (KHP) |
 | `agent/` | The agent guide and checks (KHP) |
 | `conformance/` | KHP conformance fixtures and their expected previews |
@@ -51,7 +51,7 @@ Feature notes: [plug-ins](features/plugins.md), [Raw Develop histogram](features
 
 ## The kit and its rules
 
-- The kit draws **its own editor**: `web/` is a React app on `@kition/sdk/editor` (kition-sdk's
+- The kit draws **its own editor**: `web/` is a React app on `@kition/base/editor` (kition-sdk's
   shared kit UI library) with the menu bar, options bar, toolbox, canvas tools, and Properties and
   Layers panels. A host (Kition, or `web/dev.html` for development) shows it in an iframe and talks
   to it over the Kit UI protocol (`kition-kit-ui/1`, kition-sdk
@@ -110,11 +110,11 @@ change is done when the CI run of HEAD passes and HEAD is on `origin/main`.
 
 Image code is slow at `opt-level 0`, so the workspace profile builds dependencies at `opt-level 2`.
 
-By default `pnpm install` in `web/` installs the published `@kition/sdk` and `@kition/tessera`
+By default `pnpm install` in `web/` installs the published `@kition/base` and `@kition/tessera`
 packages from npm, at the versions the committed `web/pnpm-lock.yaml` pins, so the editor needs no
 other checkout. To work against local checkouts instead, run `KITION_LINK=1 pnpm install` in
-`web/`: `web/.pnpmfile.cjs` then links `@kition/sdk` from the kition-sdk checkout
-(`packages/sdk`) and `@kition/tessera` from the kition-tessera checkout (`packages/tessera`) next
+`web/`: `web/.pnpmfile.cjs` then links `@kition/base` from the kition-sdk checkout
+(`packages/base`) and `@kition/tessera` from the kition-tessera checkout (`packages/tessera`) next
 to this repository (or the ones `KITION_SDK` and `KITION_TESSERA` name), each one whose package is
 there. Both packages' `exports` point at their built `dist/`, so run `pnpm build` in those two
 package folders first. The linked install rewrites `web/pnpm-lock.yaml`; do not commit that

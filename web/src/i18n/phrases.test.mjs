@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parsePhrases } from '@kition/sdk/editor'
+import { parsePhrases } from '@kition/base/editor'
 import { PHRASES } from '../strings.ts'
 
 const at = (path) => new URL(path, import.meta.url)

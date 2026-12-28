@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { PreviewDialog, useEngineQuery, useKitEditor, type KitCommand } from '@kition/sdk/editor'
-import { Checkbox } from '@kition/sdk/editor'
+import { PreviewDialog, useEngineQuery, useKitEditor, type KitCommand } from '@kition/base/editor'
+import { Checkbox } from '@kition/base/editor'
 import { ListBox, SwatchButton } from '@kition/tessera/ui'
 import type { PhotoLayer } from '../photo'
 import { DIALOG_BUTTONS, useDialogPlace } from './DialogFrame'

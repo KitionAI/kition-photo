@@ -1,4 +1,4 @@
-import { defineKitUi } from '@kition/sdk/editor'
+import { defineKitUi } from '@kition/base/editor'
 import { RAIL_TOOLS } from './tools/catalog'
 import { PHOTO_MENUS } from './menus/catalog'
 import { isHiddenInMenus } from './menus/hidden'

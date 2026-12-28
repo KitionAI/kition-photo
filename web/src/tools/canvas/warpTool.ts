@@ -1,4 +1,4 @@
-import type { KitPointer } from '@kition/sdk/editor'
+import type { KitPointer } from '@kition/base/editor'
 import { accent, accentTint, type KitGesture, type PhotoToolEnv, type ToScreen } from './common'
 import { HANDLE_REACH, type Point } from './geometry'
 import { dragMesh, fitMesh, isOnePatch, meshHandleAt, meshHandles, meshParam, meshPoint, quickSplit, type BoxWarp, type SplitKind, type WarpMesh } from './warp'

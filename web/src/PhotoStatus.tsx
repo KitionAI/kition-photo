@@ -1,4 +1,4 @@
-import { BarSeparator, Hint, KitElement, useKitEditor } from '@kition/sdk/editor'
+import { BarSeparator, Hint, KitElement, useKitEditor } from '@kition/base/editor'
 import type { PhotoInfo } from './photo'
 import type { PhotoToolId } from './tools/catalog'
 import { TOOL_HINTS } from './tools/hints'

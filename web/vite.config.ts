@@ -11,8 +11,8 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {
-    exclude: ['@kition/sdk'],
-    include: ['@kition/sdk > use-sync-external-store/shim'],
+    exclude: ['@kition/base'],
+    include: ['@kition/base > use-sync-external-store/shim'],
   },
   worker: { format: 'es' },
   server: {

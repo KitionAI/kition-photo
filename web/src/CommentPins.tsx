@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react'
-import { CommentMarker, useFrameComments, type CommentAnchor, type KitCanvasView } from '@kition/sdk/editor'
+import { CommentMarker, useFrameComments, type CommentAnchor, type KitCanvasView } from '@kition/base/editor'
 import { useLive, type Live } from './panels/live'
 import type { PlaceRequest } from './commentTarget'
 

@@ -1,4 +1,4 @@
-import type { Catalog } from '@kition/sdk/editor'
+import type { Catalog } from '@kition/base/editor'
 import { COMMAND_TITLES_ZH } from './i18n/commandTitles.ts'
 
 /**

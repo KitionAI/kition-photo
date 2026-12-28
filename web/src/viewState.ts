@@ -13,7 +13,7 @@
  * goes away and after each save (the session's `viewState` option).
  */
 import { useCallback, useEffect, useRef } from 'react'
-import { readViewState, writeViewState, type HostConnection, type KitEngine, type KitViewState } from '@kition/sdk/editor'
+import { readViewState, writeViewState, type HostConnection, type KitEngine, type KitViewState } from '@kition/base/editor'
 import { cameraOf, putBackView, viewWriter, withCamera, type Camera } from './viewStateShape'
 
 export type { Camera } from './viewStateShape'

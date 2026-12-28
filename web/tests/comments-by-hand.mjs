@@ -8,7 +8,7 @@
 //
 // Without --record it is a test: every check must pass (exit status 1 otherwise). With --record it
 // goes on after a failed check, takes a PNG of the 1440x900 page after each step into <dir> and
-// writes <dir>/result.json. A check that needs what the installed @kition/sdk lacks is skipped and
+// writes <dir>/result.json. A check that needs what the installed @kition/base lacks is skipped and
 // says so (found from the installed package, not from its version). Needs the engine and fonts
 // built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { execFileSync } from 'node:child_process'
@@ -30,10 +30,10 @@ const commit = (() => {
     return 'unknown'
   }
 })()
-/** Whether the installed @kition/sdk has the shared comment additions of its next release (the selection's button). */
+/** Whether the installed @kition/base has the shared comment additions of its next release (the selection's button). */
 const sdkNext = (() => {
   try {
-    const types = readFileSync(fileURLToPath(new URL('../node_modules/@kition/sdk/dist/types/kit-editor/src/index.d.ts', import.meta.url)), 'utf8')
+    const types = readFileSync(fileURLToPath(new URL('../node_modules/@kition/base/dist/types/kit-editor/src/index.d.ts', import.meta.url)), 'utf8')
     return /CommentSelectionButton/.test(types)
   } catch {
     return false
@@ -608,7 +608,7 @@ try {
     await showPanel(false)
     // The selection's button (the shared one of the next SDK): Photo shows it once that SDK is
     // released and pinned; until then there is none.
-    skip("the selection's button", sdkNext ? 'Photo does not place the shared selection button yet (it waits for the SDK release)' : 'the installed @kition/sdk has no shared selection button')
+    skip("the selection's button", sdkNext ? 'Photo does not place the shared selection button yet (it waits for the SDK release)' : 'the installed @kition/base has no shared selection button')
     for (const [name, why] of entries) console.log(`  ${why ? 'FAIL' : 'PASS'} ${which} 9-entries ${name}${why ? ` - ${why}` : ''}`)
     const failed = entries.filter(([, why]) => why)
     check(!failed.length, failed.map(([, why]) => why).join('; '))

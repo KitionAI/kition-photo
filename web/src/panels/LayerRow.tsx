@@ -1,6 +1,6 @@
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, EyeButton, IconButton, KitElement, RenameField, Thumbnail } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { Button, EyeButton, IconButton, KitElement, RenameField, Thumbnail } from '@kition/base/editor'
 import type { PhotoLayer } from '../photo'
 import { shownName } from '../layerNames'
 import { ADJUSTMENTS } from './AdjustmentsPanel'

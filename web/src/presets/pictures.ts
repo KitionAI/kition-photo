@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { KitEngine } from '@kition/sdk/editor'
+import type { KitEngine } from '@kition/base/editor'
 import { decodeThumbnail } from '../panels/thumbnails'
 
 /** A pattern's picture as a data URL, or null when the engine has none for it. */

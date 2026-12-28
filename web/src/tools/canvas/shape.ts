@@ -1,4 +1,4 @@
-import type { KitPointer, KitTool } from '@kition/sdk/editor'
+import type { KitPointer, KitTool } from '@kition/base/editor'
 import { shapeStyle } from '../options'
 import { SOFT_EDGE, dashed, lineDrag, rectArea, rectDrag, type Area, type PhotoToolEnv, type ToScreen } from './common'
 import { snap45 } from './geometry'

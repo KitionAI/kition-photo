@@ -1,4 +1,4 @@
-import { Button, Dialog, useKitEditor } from '@kition/sdk/editor'
+import { Button, Dialog, useKitEditor } from '@kition/base/editor'
 
 export function AboutDialog({ version, onClose }: { version: string; onClose: () => void }) {
   const { t, phrase, testId } = useKitEditor()

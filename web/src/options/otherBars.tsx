@@ -1,5 +1,5 @@
-import { TesseraIcons } from '@kition/sdk/editor'
-import { Checkbox, Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Segmented, useEngineQuery, useKitEditor, useUi } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { Checkbox, Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, NumberField, Segmented, useEngineQuery, useKitEditor, useUi } from '@kition/base/editor'
 import { MenuGroup, SwatchButton } from '@kition/tessera/ui'
 import { CROP_RATIOS, cropRatioKey, cropRatioSize, shapeStyle } from '../tools/options'
 import { hexOf, toEngine } from '../engineColor'

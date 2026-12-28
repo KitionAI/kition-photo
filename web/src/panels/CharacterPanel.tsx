@@ -1,4 +1,4 @@
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 import { CharacterSection } from './TypeSections'
 import { useTypeStyle, type TypeTarget } from './useTypeStyle'
 

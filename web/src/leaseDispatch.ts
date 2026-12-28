@@ -1,5 +1,5 @@
-import type { HostConnection, KitEngine, KitLeases, KitTool, LeaseOutcome } from '@kition/sdk/editor'
-import { KitRpcError } from '@kition/sdk/protocol'
+import type { HostConnection, KitEngine, KitLeases, KitTool, LeaseOutcome } from '@kition/base/editor'
+import { KitRpcError } from '@kition/base/protocol'
 import { peerPrincipals, scopesFor, type Params, type PhotoScene, type ScopeAgent, type ScopeInfo } from './leaseScopes.ts'
 
 /**

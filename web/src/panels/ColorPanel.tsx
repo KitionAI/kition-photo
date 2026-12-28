@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { ColorPicker, GradientSlider, KitElement, parseHex, rgbToHex, useKitEditor, type RGB } from '@kition/sdk/editor'
+import { ColorPicker, GradientSlider, KitElement, parseHex, rgbToHex, useKitEditor, type RGB } from '@kition/base/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import type { PhotoColorStore } from '../colors'
 import { fieldsOfHsb, rgbToHsb } from '../color/colorMath'

@@ -1,5 +1,5 @@
-import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, Dialog, useKitEditor } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { Button, Dialog, useKitEditor } from '@kition/base/editor'
 
 const TriangleAlert = TesseraIcons.TriangleAlertIcon
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react'
-import { useKitEditor, type KitCanvasHandle, type KitCanvasView, type RasterRect } from '@kition/sdk/editor'
+import { useKitEditor, type KitCanvasHandle, type KitCanvasView, type RasterRect } from '@kition/base/editor'
 import { Scrollbar } from '@kition/tessera/ui'
 
 /** The canvas's view as the scrollbars read it (the editor's live view): a scroll renders them, not the editor around them. */

@@ -1,4 +1,4 @@
-import { KitEngine } from '@kition/sdk/editor'
+import { KitEngine } from '@kition/base/editor'
 import { engineManifest } from '../engine'
 import { toEngine } from '../engineColor'
 import { THUMB_HEIGHT, THUMB_WIDTH, thumbnailSize, thumbnailStroke, type BrushPreset } from './brushes'

@@ -1,4 +1,4 @@
-import { Choice, CurveEditor, Histogram, NumberField, useKitEditor, type CurvePoint } from '@kition/sdk/editor'
+import { Choice, CurveEditor, Histogram, NumberField, useKitEditor, type CurvePoint } from '@kition/base/editor'
 import { HandleTrack } from './HandleTrack'
 import { gammaForMidtone, midtoneInput, RGB_CHANNELS, setLevel, type Levels, type RgbChannel } from './levels'
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RGB_IDENTITY, SLIDER_GRADIENTS, Segmented, useKitEditor, type CurvePoint, type KitCommand } from '@kition/sdk/editor'
+import { RGB_IDENTITY, SLIDER_GRADIENTS, Segmented, useKitEditor, type CurvePoint, type KitCommand } from '@kition/base/editor'
 import { DialogFrame } from './DialogFrame'
 import { CheckRow, ChoiceRow, SliderRow } from './controls'
 import { dialogTitle } from './labels'

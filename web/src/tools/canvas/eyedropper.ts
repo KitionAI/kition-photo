@@ -1,4 +1,4 @@
-import type { KitPointer } from '@kition/sdk/editor'
+import type { KitPointer } from '@kition/base/editor'
 import { hexToRgb } from '../../color/colorMath'
 import { toolParams } from '../options'
 import type { KitGesture, KitOverlay, PhotoToolEnv } from './common'

@@ -1,5 +1,5 @@
-import { TesseraIcons } from '@kition/sdk/editor'
-import { useKitEditor } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { useKitEditor } from '@kition/base/editor'
 import { useDialogs } from '../dialogs/DialogHost'
 import { BrushTip } from './brushBars'
 import { Act, Check, Choice, FillSampling, Hint, Icon, Icons, Num, Sep, fill, useBar } from './fields'

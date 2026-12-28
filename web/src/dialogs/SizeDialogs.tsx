@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useKitEditor, type KitCommand } from '@kition/sdk/editor'
+import { useKitEditor, type KitCommand } from '@kition/base/editor'
 import type { PhotoInfo } from '../photo'
 import { toEngine } from '../engineColor'
 import { DialogFrame } from './DialogFrame'

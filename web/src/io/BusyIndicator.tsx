@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Button, type Strings } from '@kition/sdk/editor'
+import { Button, type Strings } from '@kition/base/editor'
 import type { Busy } from './busy'
 
 /**

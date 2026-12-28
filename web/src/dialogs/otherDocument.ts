@@ -5,7 +5,7 @@
  * a second engine, over a copy of the document, and the host is given what comes out: in a new tab
  * where it opens documents, else as a file beside this one.
  */
-import { KitEngine, type HostConnection } from '@kition/sdk/editor'
+import { KitEngine, type HostConnection } from '@kition/base/editor'
 import { engineManifest } from '../engine'
 
 /** `name` without characters a file system refuses, in the format of the document it comes from. */

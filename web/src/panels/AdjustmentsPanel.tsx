@@ -1,6 +1,6 @@
-import { type IconComponent } from '@kition/sdk/editor'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { IconButton, KitElement, useKitEditor, type KitUiItem } from '@kition/sdk/editor'
+import { type IconComponent } from '@kition/base/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { IconButton, KitElement, useKitEditor, type KitUiItem } from '@kition/base/editor'
 import { ADJUSTMENT_NAMES } from '../layerNames'
 
 const Blend = TesseraIcons.BlendIcon

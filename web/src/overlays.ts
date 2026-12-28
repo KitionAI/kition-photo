@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import type { KitChange, KitEngine, RasterDecoration } from '@kition/sdk/editor'
+import type { KitChange, KitEngine, RasterDecoration } from '@kition/base/editor'
 import { accent, drawCropProposal, drawReadout, drawSelectionAnts, drawTransformBox } from './tools/canvas/common'
 import type { CropBox, Point, Quad } from './tools/canvas/geometry'
 import type { BoxWarp } from './tools/canvas/warp'

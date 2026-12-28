@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentProps, type MutableRefObject } from 'react'
-import { HAND_TOOL, KitDocumentCanvas, ZOOM_TOOL, useKitEditor, useUi, type KitPointer, type KitTool } from '@kition/sdk/editor'
+import { HAND_TOOL, KitDocumentCanvas, ZOOM_TOOL, useKitEditor, useUi, type KitPointer, type KitTool } from '@kition/base/editor'
 import type { PhotoToolId } from './tools/catalog'
 import { useLive, type Live } from './panels/live'
 import { modifiersOf, takesSpace, type HeldKeys } from './tools/held'

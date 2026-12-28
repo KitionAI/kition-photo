@@ -1,4 +1,4 @@
-import { ContextMenu, MenuItem, MenuSeparator, useKitEditor, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator, useKitEditor, type ContextMenuPoint, type Phrases } from '@kition/base/editor'
 import { rowCommand, type CanvasMenuRow } from './rows'
 
 /**

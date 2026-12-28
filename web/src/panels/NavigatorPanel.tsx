@@ -1,6 +1,6 @@
 import { useThumbnailRevision } from './tileArrivals'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
-import { Button, KitElement, deviceScale, useKitEditor, type KitCanvasHandle, type KitCanvasView } from '@kition/sdk/editor'
+import { Button, KitElement, deviceScale, useKitEditor, type KitCanvasHandle, type KitCanvasView } from '@kition/base/editor'
 import { Slider } from '@kition/tessera/ui'
 import type { PhotoInfo } from '../photo'
 import { useLive, type Live } from './live'

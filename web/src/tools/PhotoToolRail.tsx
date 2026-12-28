@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
-import { ToolRail, useEngineQuery, useKitEditor, useKitStore, useUi } from '@kition/sdk/editor'
+import { ToolRail, useEngineQuery, useKitEditor, useKitStore, useUi } from '@kition/base/editor'
 import { RAIL_TOOLS, isToolKey, toolFor, toolForKey, type PhotoToolId } from './catalog'
 import { SHIFT_SWITCH } from '../prefs'
 

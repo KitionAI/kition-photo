@@ -1,4 +1,4 @@
-import type { KitTool } from '@kition/sdk/editor'
+import type { KitTool } from '@kition/base/editor'
 import { toolParams } from '../options'
 import { lineDrag, type PhotoToolEnv } from './common'
 import { lassoGesture } from './lasso'

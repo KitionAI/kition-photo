@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { checkUiIds } from '@kition/sdk/dev-host/check-ui-ids'
+import { checkUiIds } from '@kition/base/dev-host/check-ui-ids'
 import { TOOL_FIELDS } from '../src/tools/options.ts'
 /** A readout's area {x, y, width, height} as [x, y, width, height], or null when it is left out. */
 const xywh = (area) => (area ? [area.x, area.y, area.width, area.height] : null)

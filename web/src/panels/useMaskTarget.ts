@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KitEngine, RasterRect } from '@kition/sdk/editor'
+import type { KitEngine, RasterRect } from '@kition/base/editor'
 import type { PhotoInfo } from '../photo'
 import { NO_REPAINT } from '../tools/canvas/common'
 import { disabledWithMaskTarget, maskAdded, maskedLayers, maskTargetApplies, maskTargeted, usesUpSelection, withMaskTarget, type MaskChoice, type MaskTargetCommands } from './maskTarget'

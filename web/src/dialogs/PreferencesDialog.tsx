@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PreviewDialog, useKitEditor } from '@kition/sdk/editor'
+import { PreviewDialog, useKitEditor } from '@kition/base/editor'
 import { SHIFT_SWITCH, type PhotoPrefs } from '../prefs'
 import { CheckRow, ChoiceRow } from './controls'
 import { DIALOG_BUTTONS, DIALOG_TEST_ID, useDialogPlace } from './DialogFrame'

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ColorWell } from '../color/ColorWell'
-import { Disclosure, KitElement, useReadOnly } from '@kition/sdk/editor'
+import { Disclosure, KitElement, useReadOnly } from '@kition/base/editor'
 
 /**
  * The Properties panel's shared parts (upstream `props_layout.rs`): collapsible sections, rows,

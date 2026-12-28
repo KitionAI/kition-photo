@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { presetLabel } from '../presets/library'
-import { Button, GradientSlider, PreviewDialog, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { Button, GradientSlider, PreviewDialog, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { DIALOG_BUTTONS } from '../dialogs/DialogFrame'
 import { SwatchButton } from '@kition/tessera/ui'
 import { ColorWell } from '../color/ColorWell'

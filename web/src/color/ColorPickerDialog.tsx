@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { PreviewDialog, TextInput, useKitEditor } from '@kition/sdk/editor'
+import { PreviewDialog, TextInput, useKitEditor } from '@kition/base/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import { DIALOG_BUTTONS, useDialogPlace } from '../dialogs/DialogFrame'
 import { fieldsOf, fieldsOfHsb, hexToRgb, normalHex, squarePoint, squareValue, stripHue, withField, type ColorField, type ColorFields } from './colorMath'

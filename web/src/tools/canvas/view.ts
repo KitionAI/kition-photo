@@ -1,4 +1,4 @@
-import { dragRect, ZOOM_TOOL, type KitTool } from '@kition/sdk/editor'
+import { dragRect, ZOOM_TOOL, type KitTool } from '@kition/base/editor'
 import { eyedropperGesture } from './eyedropper'
 import { dashed, type PhotoToolEnv } from './common'
 

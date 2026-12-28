@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitCanvasView, type KitPresenceCaret, type KitPresenceRange } from '@kition/sdk/editor'
+import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitCanvasView, type KitPresenceCaret, type KitPresenceRange } from '@kition/base/editor'
 import { sceneOf, type PhotoScene } from './collaborationLeases'
 import { useLive, type Live } from './panels/live'
 import type { PhotoInfo } from './photo'

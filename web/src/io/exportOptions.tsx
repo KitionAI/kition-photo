@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Select, useKitStore, type ExportOptions } from '@kition/sdk/editor'
+import { Select, useKitStore, type ExportOptions } from '@kition/base/editor'
 import { DOCUMENT_PRESETS } from '../dialogs/sizes'
 import type { PhotoInfo } from '../photo'
 import { fromBase64 } from './files'

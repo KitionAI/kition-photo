@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Checkbox, Choice, GradientSlider, TextInput } from '@kition/sdk/editor'
+import { Checkbox, Choice, GradientSlider, TextInput } from '@kition/base/editor'
 import { ColorWell } from '../color/ColorWell'
 
 /**

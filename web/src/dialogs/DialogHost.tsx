@@ -1,5 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { useKitEditor, useUi, type KitCommand } from '@kition/sdk/editor'
+import { useKitEditor, useUi, type KitCommand } from '@kition/base/editor'
 import type { PhotoInfo } from '../photo'
 import { AdjustmentFieldsDialog, BrightnessContrastDialog, ColorBalanceDialog, CurvesDialog, HueSaturationDialog, LevelsDialog } from './AdjustmentDialogs'
 import { FillDialog, StrokeDialog } from './FillStrokeDialogs'

@@ -1,4 +1,4 @@
-import type { KitPointer, KitTool } from '@kition/sdk/editor'
+import type { KitPointer, KitTool } from '@kition/base/editor'
 import { NO_MEASURES, countAt, dragRuler, rulerPart, rulerReading, sliceAt, slicesOf, type MeasureView, type Pt, type RulerLine, type SliceFrame, type SliceMark } from '../../measure/marks'
 import { HIT_RADIUS, NO_REPAINT, drawReadout, rectDrag, type PhotoToolEnv } from './common'
 import { dragCrop, handleAt, handleCursor, rectQuad, snap45, type Handle, type Quad } from './geometry'

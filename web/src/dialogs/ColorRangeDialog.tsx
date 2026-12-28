@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, IconButton, Segmented, TesseraIcons, useKitEditor, type KitCommand } from '@kition/sdk/editor'
+import { Button, IconButton, Segmented, TesseraIcons, useKitEditor, type KitCommand } from '@kition/base/editor'
 import { decodeThumbnail } from '../panels/thumbnails'
 import type { Live } from '../panels/live'
 import type { PhotoInfo } from '../photo'

@@ -1,5 +1,5 @@
-import { TesseraIcons } from '@kition/sdk/editor'
-import { CommandButton, CommandItem, MenuSeparator, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack, useKitEditor, useUi } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { CommandButton, CommandItem, MenuSeparator, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack, useKitEditor, useUi } from '@kition/base/editor'
 import { toolFor, type PhotoToolId } from './tools/catalog'
 import { useDialogs } from './dialogs/DialogHost'
 

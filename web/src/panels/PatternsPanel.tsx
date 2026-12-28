@@ -1,4 +1,4 @@
-import { deviceScale, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { deviceScale, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import type { PhotoInfo } from '../photo'
 import { PresetBrowser } from '../presets/PresetBrowser'
 import { PRESET_SIZE, patternGroups, type PatternLibrary } from '../presets/library'

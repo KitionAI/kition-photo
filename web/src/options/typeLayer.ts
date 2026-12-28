@@ -1,4 +1,4 @@
-import { rgbToHex, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { rgbToHex, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { typeLayerOf, type TypeInfo, type TypeLayer } from './typeStyle'
 import { fontList } from '../fonts/catalog'
 import { useServedFonts } from '../fonts/served'

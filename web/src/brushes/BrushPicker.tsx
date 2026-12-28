@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Checkbox, GradientSlider, useKitEditor } from '@kition/sdk/editor'
+import { Checkbox, GradientSlider, useKitEditor } from '@kition/base/editor'
 import { AnchoredPanel, ListBox } from '@kition/tessera/ui'
 import { createLive, useLive } from '../panels/live'
 import { presetOptions, presetsOf, settingsOf, settingsPatch, type BrushPreset, type BrushSettings, type EngineBrush } from './brushes'

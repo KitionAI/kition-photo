@@ -1,4 +1,4 @@
-import { dragRect, type KitPointer, type KitTool } from '@kition/sdk/editor'
+import { dragRect, type KitPointer, type KitTool } from '@kition/base/editor'
 import { cropRatioSize, marqueeEnd, pixelArea } from '../options'
 import { dashed, drawReadout, rectDrag, tracePolyline, type CropFrame, type KitGesture, type PhotoToolEnv } from './common'
 import { cropQuad, dragCrop, edgeAt, handleAt, handleCursor, straightenAngle, turnedCrop, type Handle, type Point, type Quad } from './geometry'

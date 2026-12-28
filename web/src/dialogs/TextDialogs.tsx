@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, PreviewDialog, useKitEditor, type KitCommand } from '@kition/sdk/editor'
+import { Button, PreviewDialog, useKitEditor, type KitCommand } from '@kition/base/editor'
 import type { PhotoInfo } from '../photo'
 import { CheckRow, FieldRow, TextRow } from './controls'
 import { DIALOG_BUTTONS, DIALOG_TEST_ID, useDialogPlace } from './DialogFrame'

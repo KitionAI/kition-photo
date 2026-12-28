@@ -8,7 +8,7 @@ are written in the cases. No test regenerates an expected image from the current
 
 Required sibling checkouts: `kition-resources` (the kit's fonts; or set `KITION_RESOURCES_DIR`) and `kition-sdk`
 (`tools/resources.mjs`, which `pnpm engine` lays them out with; or set `KITION_SDK_DIR`).
-The web packages (`@kition/sdk`, `@kition/tessera`) come from npm, locked by
+The web packages (`@kition/base`, `@kition/tessera`) come from npm, locked by
 `web/pnpm-lock.yaml`; with `KITION_LINK=1`, `web/.pnpmfile.cjs` links `kition-sdk` and
 `kition-tessera` checkouts instead (next to this repository, or `KITION_SDK` and `KITION_TESSERA`).
 

@@ -1,4 +1,4 @@
-import { EditorFrame, useKitEditor, useUi, type EditorFrameProps, type KitShortcutRow } from '@kition/sdk/editor'
+import { EditorFrame, useKitEditor, useUi, type EditorFrameProps, type KitShortcutRow } from '@kition/base/editor'
 import { PHOTO_TOOLS } from '../tools/catalog'
 import { PHOTO_MENUS } from './catalog'
 import { isHiddenInMenus } from './hidden'

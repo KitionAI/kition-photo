@@ -1,4 +1,4 @@
-import type { KitPointer, KitTool } from '@kition/sdk/editor'
+import type { KitPointer, KitTool } from '@kition/base/editor'
 import type { PhotoToolId } from '../catalog'
 import { clearsSelection, marqueeEnd, pixelArea, pressMode, selectionModeFor, toolParams } from '../options'
 import { NO_REPAINT, ellipseOutline, rectDrag, type KitGesture, type PhotoToolEnv } from './common'

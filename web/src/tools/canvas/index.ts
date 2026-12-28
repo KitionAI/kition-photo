@@ -1,4 +1,4 @@
-import { HAND_TOOL, type KitTool } from '@kition/sdk/editor'
+import { HAND_TOOL, type KitTool } from '@kition/base/editor'
 import { toolFor, type PhotoToolId } from '../catalog'
 import { toolParams } from '../options'
 import { toEngine } from '../../engineColor'

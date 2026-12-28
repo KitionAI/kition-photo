@@ -1,5 +1,5 @@
-import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, Checkbox, Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { Button, Checkbox, Choice as KitChoice, IconButton, MenuButton, MenuItem, MenuSeparator, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { AirbrushIcon, PressureOpacityIcon, PressureSizeIcon, SymmetryIcon } from '../tools/icons'
 import { usePresets } from '../presets/usePresets'
 import { controlOf } from './controls'

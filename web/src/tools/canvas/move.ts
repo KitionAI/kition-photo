@@ -1,4 +1,4 @@
-import type { KitPointer, KitTool } from '@kition/sdk/editor'
+import type { KitPointer, KitTool } from '@kition/base/editor'
 import { NO_REPAINT, accent, dashed, drawReadout, type KitGesture, type KitViewport, type PhotoToolEnv, type TransformBox } from './common'
 import { constrainEight, dragTransform, handleAt, handleCursor, isParallelogram, quadAngle, quadCentre, rectQuad, transformFields, type Handle, type Point, type Quad } from './geometry'
 import type { LiveMove } from './liveMove'

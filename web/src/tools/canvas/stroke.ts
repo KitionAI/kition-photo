@@ -8,7 +8,7 @@
  * its jitter with), once the engine has every point: the Brush's and the Pencil's commit then takes
  * the preview's pixels; Escape drops it, and the canvas draws the area again from the document.
  */
-import type { RasterRect } from '@kition/sdk/editor'
+import type { RasterRect } from '@kition/base/editor'
 
 /** The commands whose strokes the engine shows while they are drawn; the others paint on release. */
 export const LIVE_COMMANDS: ReadonlySet<string> = new Set([

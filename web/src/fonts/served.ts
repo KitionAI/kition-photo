@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { pageFonts } from '@kition/sdk/editor'
+import { pageFonts } from '@kition/base/editor'
 import { engineManifest } from '../engine'
 import { parseManifest, type FontCatalog, type ServedFile } from './catalog'
 import { MANIFEST } from './manifest'

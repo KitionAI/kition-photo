@@ -1,4 +1,4 @@
-import type { KitPointer } from '@kition/sdk/editor'
+import type { KitPointer } from '@kition/base/editor'
 import { drawReadout, type KitGesture, type KitOverlay, type KitViewport } from './common'
 import { resizedBrush, type BrushTip } from './brushTip'
 

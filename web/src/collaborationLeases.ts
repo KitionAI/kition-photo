@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react'
-import { colourOf, kitLeases, type HostConnection, type KitEngine, type KitTool, type Strings } from '@kition/sdk/editor'
+import { colourOf, kitLeases, type HostConnection, type KitEngine, type KitTool, type Strings } from '@kition/base/editor'
 import * as dispatch from './leaseDispatch'
 import type { LeaseKit, Refusal } from './leaseDispatch'
 import type { Params } from './leaseScopes'

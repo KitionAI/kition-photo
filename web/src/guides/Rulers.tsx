@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import type { KitCanvasView } from '@kition/sdk/editor'
+import type { KitCanvasView } from '@kition/base/editor'
 import { useLive, type Live } from '../panels/live'
 import type { CanvasPoint } from '../tools/BrushCursor'
 import { accent } from '../tools/canvas/common'

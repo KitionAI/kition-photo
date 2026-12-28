@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useKitStore } from '@kition/sdk/editor'
+import { useKitStore } from '@kition/base/editor'
 import { hexOf, toEngine } from './engineColor'
 
 /** A query as the editor's `query` runs it: a command answered as JSON, null when refused or failed. */
