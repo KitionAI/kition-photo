@@ -134,7 +134,7 @@ kition-photo/
 │  │  ├─ psd/                  kition-photo-psd       PSD/PSB read + write; its OWN format-level model; depends on nothing in this workspace
 │  │  ├─ codecs/               kition-photo-codecs    flat raster decode/encode at format-supported depths; AVIF encode only (feature `avif`), HEIF/HEIC decode only (feature `heif`); no JPEG XL
 │  │  ├─ heif/                 kition-photo-heif      optional HEIF/HEIC decoder (heic-rs, pure Rust); used only by codecs behind its `heif` feature (standalone)
-│  │  ├─ affinity/             kition-photo-affinity  native Affinity documents to layers, vectors, text and pixels, over kition-sdk's `kition-affinity` (standalone; read only)
+│  │  ├─ affinity/             kition-photo-affinity  native Affinity documents to layers, vectors, text and pixels, over kition-base's `kition-affinity` (standalone; read only)
 │  │  ├─ raw/                  kition-photo-raw       raw camera file decode (DNG, CR2, TIFF/EP) + develop pipeline (standalone, like psd)
 │  │  ├─ format/               kition-photo-format    the .kphoto file (kition-container), packages, the tile codec, the host's files
 │  │  └─ io/                   kition-photo-io        import/export orchestration; doc ⇄ PSD mapping
@@ -358,11 +358,11 @@ psd/src/
 
 ## 9. Native file format (`kition-photo-format`)
 
-- **Format:** a `.kphoto` is kition-sdk's Kition document file (`KitModel` M25 to M27), read and
+- **Format:** a `.kphoto` is kition-base's Kition document file (`KitModel` M25 to M27), read and
   written by `kition-container` for Photo's format (`kition_photo_format::PHOTO`): a ZIP of
   `mimetype` (stored, first: `application/vnd.kition.photo+zip`), `meta.json` (`format`
   `kition.photo`, `formatVersion`, `kit` `kit.photo`, and copies of `kdm`, `schemaVersion` and
-  `docId`) and `content.json`, the image's KDM content (`KdmState::content_snapshot`, kition-sdk
+  `docId`) and `content.json`, the image's KDM content (`KdmState::content_snapshot`, kition-base
   data model 7.4): the state alone, one object per line, no version, no deleted or overwritten
   content, no authors; the same state is the same bytes. The content holds the document's id and
   every object's id, so a byte copy of the file is the same document. Any other entry with a safe
@@ -404,7 +404,7 @@ psd/src/
 
 ### 9.1 Stored values
 
-What a document's content holds follows kition-sdk's `KitModel` M28 to M30, and it is the same
+What a document's content holds follows kition-base's `KitModel` M28 to M30, and it is the same
 JSON that commands take and answer where they name the value, that `inspect` and `text.info`
 report and the editor reads (one value, one JSON form). The engine's Rust types keep their own
 serde shapes; `kition_photo_doc::stored` (`to_value`, `from_value`) writes and reads any of them in
@@ -563,7 +563,7 @@ The editor negotiates `live-editing` when the host offers it and the engine open
 | Layer tree or frame sequence | `order:<parent ID>:layers` or `order:<Layer ID>:frames` protects the affected container's membership and order, not its layers' contents: a new layer or a copy takes only that order, so others keep painting the container's other layers. Moving a layer takes the layer and the orders it leaves and enters; deleting one takes it with all it holds and its container's order; grouping and ungrouping take the layers moved. Merging and flattening rewrite their container and take all of it. |
 | Document state | `state:<Image ID>:<part>` for one part of `Image.docState` (a map, one register per part): `global_light`, `work_path`, `clipping_path`, `measurement` (counts), `text_styles`, `slices`; `state:<Image ID>:guides` for the guides. Two people changing two parts both keep their change. |
 | Independent list objects | `object:<ID>` identifies an existing comp, path, pattern or channel. Channel structure uses the image's channel order. A newly allocated standalone object needs no existing object lease. |
-| Comment threads | `thread:<ID>` for a thread's reply, edit, resolve, move or delete, taken with the comment permission (a person who may only comment has it), also for a comment in it (`comment:<ID>`); a new thread takes none. A thread never holds anything of the image. The commands are kition-sdk's shared ones (`kition_kit::comments`), for an agent as for a person: the image says where a thread may be (`PhotoAnchors`). Who may change what is KitCommon CM-C12's one rule, by the comment role the editor sets (`setCommentRole`, `Session::comment_role`): a comment's author changes its text, one who may edit deletes and moves any comment or thread, a commenter only their own, one who may only view nothing. A comment keeps the people it mentions (`mentions`, CM-C13; a PSD note holds only its text, and the comments part gives the ids back, `reconcileComments`). |
+| Comment threads | `thread:<ID>` for a thread's reply, edit, resolve, move or delete, taken with the comment permission (a person who may only comment has it), also for a comment in it (`comment:<ID>`); a new thread takes none. A thread never holds anything of the image. The commands are kition-base's shared ones (`kition_kit::comments`), for an agent as for a person: the image says where a thread may be (`PhotoAnchors`). Who may change what is KitCommon CM-C12's one rule, by the comment role the editor sets (`setCommentRole`, `Session::comment_role`): a comment's author changes its text, one who may edit deletes and moves any comment or thread, a commenter only their own, one who may only view nothing. A comment keeps the people it mentions (`mentions`, CM-C13; a PSD note holds only its text, and the comments part gives the ids back, `reconcileComments`). |
 | Crop, canvas dimensions and colour mode | `*` for the image-wide operation. |
 | Pixel selection, quick mask and viewport | Personal. The selection and quick mask are kept nowhere; the camera is in the host's view state. The selected layer IDs and type selection travel as presence. |
 

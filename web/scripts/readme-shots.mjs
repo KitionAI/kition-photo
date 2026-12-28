@@ -1,5 +1,5 @@
 // Takes the README's pictures of the Photo editor (assets/readme/*.png at the repository root) on
-// kition-sdk's shared runner (tools/readme-shots/shots.mjs): the development host opens the
+// kition-base's shared runner (tools/readme-shots/shots.mjs): the development host opens the
 // showcase sample autumn-sale-poster, and each shot shows one ability. Not a test; re-run it by hand
 // when the editor changes:
 //
@@ -13,9 +13,9 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const sdk = path.resolve(process.env.KITION_SDK ?? path.join(web, '..', '..', 'kition-sdk'))
+const base = path.resolve(process.env.KITION_BASE ?? path.join(web, '..', '..', 'kition-base'))
 const showcase = path.resolve(process.env.KITION_SHOWCASE ?? path.join(web, '..', '..', 'kition-showcase'))
-const { takeShots } = await import(pathToFileURL(path.join(sdk, 'tools/readme-shots/shots.mjs')).href)
+const { takeShots } = await import(pathToFileURL(path.join(base, 'tools/readme-shots/shots.mjs')).href)
 
 /** The editor's state as the engine reports it (layers with ids, names and kinds). */
 const details = (page) => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)

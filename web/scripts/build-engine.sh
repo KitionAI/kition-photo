@@ -19,4 +19,4 @@ rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # The files the kit brings that are not in the engine (kit.json `resources`), and their lock, where a
 # page reads them that no host keeps them for: the fonts type is drawn with, each once an image needs
 # it (crates/support/text/src/package.rs), and the Type tool's other families (web/src/fonts/).
-node "${KITION_SDK_DIR:-$repo/../kition-sdk}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"
+node "${KITION_BASE_DIR:-$repo/../kition-base}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"

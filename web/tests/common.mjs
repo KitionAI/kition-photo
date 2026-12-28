@@ -1,5 +1,5 @@
 // KitCommon 1.0's shared editor test on Photo's sample, through the development host:
-// node tests/common.mjs [chromium|webkit]. kition-sdk's `checkCommonEditor`
+// node tests/common.mjs [chromium|webkit]. kition-base's `checkCommonEditor`
 // (`@kition/base/dev-host/common-smoke`) checks what the editor frame draws for every kit: the status
 // bar, File ▸ Export and the export dialog with the manifest's formats and Cancel before Export
 // (Mod+Shift+E is Photo's Merge Visible, so the key is not pressed: CM-T4), the File menu's shared

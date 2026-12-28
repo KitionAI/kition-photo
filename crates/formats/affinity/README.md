@@ -2,7 +2,7 @@
 
 Maps native Affinity documents to what the import reads: `.af` from Affinity 3 and
 `.afdesign`, `.afphoto` and `.afpub` from Affinity 1 and 2 (container versions 8 to 12). The
-archive, the tagged object stream in `doc.dat` and the embedded preview are read by kition-sdk's
+archive, the tagged object stream in `doc.dat` and the embedded preview are read by kition-base's
 `kition-affinity`; this crate reads the part of the document model listed below from them and hands `kition-photo-io` a document in pixels with every transform composed. It does not write
 Affinity files.
 
@@ -109,7 +109,7 @@ test fixtures, not an exporter.
 
 ## Safety limits
 
-The archive and the object stream are read within the limits of kition-sdk's `kition-affinity`
+The archive and the object stream are read within the limits of kition-base's `kition-affinity`
 (its README; the largest of those 189 public documents uses 3.3 million of the 16 777 216 values a
 stream may hold). This crate adds 128 levels of layers, 500 000 layers, four million curve
 nodes per curve, 64 megapixels per pixel layer (cropped to its content first) and 1024 gradient

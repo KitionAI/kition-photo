@@ -6,17 +6,17 @@ are written in the cases. No test regenerates an expected image from the current
 
 ## Run locally
 
-Required sibling checkouts: `kition-resources` (the kit's fonts; or set `KITION_RESOURCES_DIR`) and `kition-sdk`
-(`tools/resources.mjs`, which `pnpm engine` lays them out with; or set `KITION_SDK_DIR`).
+Required sibling checkouts: `kition-resources` (the kit's fonts; or set `KITION_RESOURCES_DIR`) and `kition-base`
+(`tools/resources.mjs`, which `pnpm engine` lays them out with; or set `KITION_BASE_DIR`).
 The web packages (`@kition/base`, `@kition/tessera`) come from npm, locked by
-`web/pnpm-lock.yaml`; with `KITION_LINK=1`, `web/.pnpmfile.cjs` links `kition-sdk` and
-`kition-tessera` checkouts instead (next to this repository, or `KITION_SDK` and `KITION_TESSERA`).
+`web/pnpm-lock.yaml`; with `KITION_LINK=1`, `web/.pnpmfile.cjs` links `kition-base` and
+`kition-tessera` checkouts instead (next to this repository, or `KITION_BASE` and `KITION_TESSERA`).
 
 ```text
 workspace/
   kition-photo/
   kition-resources/
-  kition-sdk/
+  kition-base/
   kition-tessera/    (optional, for KITION_LINK=1 development)
 ```
 
@@ -180,7 +180,7 @@ The workflow is `.github/workflows/ci.yml`, which runs Kition's kit CI: every `t
 `web/` (flow, modes, focus, auto-select, parity, engine scenarios, UI scenarios) is its own job, on pushes to `ci/**`, pull requests, manual runs
 and a nightly run on `main`. The workflow needs no secrets: it installs
 the published web packages from npm (locked by `web/pnpm-lock.yaml`), Cargo
-fetches the kition-sdk crates at the commit pinned in `Cargo.toml`, and `KitionAI/kition-resources` is checked out at `main`. No `pull_request_target` execution is used.
+fetches the kition-base crates at the commit pinned in `Cargo.toml`, and `KitionAI/kition-resources` is checked out at `main`. No `pull_request_target` execution is used.
 
 The scenarios use zero retries, isolated documents, stable test IDs and condition polling.
 Missing fonts/engines and uncaught page errors are failures. Static parity metadata is
