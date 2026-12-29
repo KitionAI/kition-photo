@@ -34,7 +34,7 @@ commands:
   stats [--exact] count tests and lines per crate (--exact: ask the test harness via `-- --list`)
   version [set X.Y.Z[-pre]]
                   print the workspace version, or set it (Cargo.toml + Cargo.lock)
-  eval [options]  the real-model layer: eval cases (maintainers only; kition-sdk tools/eval-cases.mjs)
+  eval [options]  the real-model layer: eval cases (maintainers only; kition-base tools/eval-cases.mjs)
 ";
 
 fn main() -> ExitCode {
@@ -64,15 +64,15 @@ fn main() -> ExitCode {
     }
 }
 
-/// The eval cases (docs/quality.md layer `eval`), run by kition-sdk's
-/// `tools/eval-cases.mjs` (KITION_SDK_DIR, or ../kition-sdk beside this repository). Only a
+/// The eval cases (docs/quality.md layer `eval`), run by kition-base's
+/// `tools/eval-cases.mjs` (KITION_BASE_DIR, or ../kition-base beside this repository). Only a
 /// maintainer starts it; it asks at the terminal before calling any model. `--dry-run`
 /// calls none.
 fn cmd_eval(args: &[&str]) -> Result<(), String> {
     let root = root();
-    let sdk = std::env::var_os("KITION_SDK_DIR").map(PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-sdk"));
+    let base = std::env::var_os("KITION_BASE_DIR").map(PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-base"));
     let status = Command::new("node")
-        .arg(sdk.join("tools").join("eval-cases.mjs"))
+        .arg(base.join("tools").join("eval-cases.mjs"))
         .arg("--repo")
         .arg(&root)
         .args(args)
