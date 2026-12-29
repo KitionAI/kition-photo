@@ -10,7 +10,7 @@
 - Images whose object layers link each other open, each with the picture of the other in it. An object that comes
   upon itself again is left out there.
 - What a host does with the comments of an image with more than a hundred nested groups stays when you undo,
-  as in every other image.
+  as in every other image, also when the groups were nested after it.
 
 ## 0.2.2026122913
 

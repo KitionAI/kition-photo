@@ -5,7 +5,8 @@ intent: >-
   What a host does with the comments of an image whose groups nest past a hundred is no step of the
   person's Undo, and undoing and redoing their steps keeps it, as in every other image: a reply
   stands without the comment that opened its thread, a thread goes with its last comment, and one
-  the host deletes stays deleted.
+  the host deletes stays deleted. The same holds for what the host did before the person nested the
+  groups so deep.
 layer: gate
 dimension: function
 source:
@@ -15,6 +16,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-photo-engine, test: kdm_bridge, filter: a_hosts_comment_is_no_step_without_a_kdm_state_either }
+  - cargo-test: { package: kition-photo-engine, test: kdm_bridge, filter: a_hosts_comment_stays_after_the_image_leaves_its_kdm_state }
   - cargo-test: { package: kition-photo-engine, test: kdm_bridge, filter: a_thread_goes_with_its_last_comment_as_the_person_undoes }
   - cargo-test: { package: kition-photo-engine, test: kdm_bridge, filter: a_deleted_reply_comes_back_unless_its_thread_was_deleted }
   - cargo-test: { package: kition-photo-doc, filter: a_change_is_carried_into_another_state_of_the_threads }

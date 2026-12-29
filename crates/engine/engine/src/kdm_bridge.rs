@@ -152,12 +152,11 @@ impl DocState {
         UndoScope::of(origin.kind).is_some() || self.kdm_blocked || self.kdm_unbacked
     }
 
-    /// Writes `change` into the snapshots that steps undo and redo from; the steps on the KDM state keep it there.
+    /// Writes `change` into the snapshot of every step. The steps on the KDM state keep it there, and undo from
+    /// their snapshots once the document leaves it ([`DocState::detach_kdm`]).
     pub(crate) fn write_into_steps(&mut self, change: &dyn Fn(&mut Document)) {
-        if self.kdm.is_none() || self.kdm_snapshot_steps {
-            self.history.rewrite(change);
-            self.other_history.rewrite(change);
-        }
+        self.history.rewrite(change);
+        self.other_history.rewrite(change);
     }
 
     /// How many times the document left its KDM state because the KDM state refused a write or an

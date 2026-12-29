@@ -531,6 +531,52 @@ fn a_hosts_comment_is_no_step_without_a_kdm_state_either() {
     }
 }
 
+/// What a host did with the comments while the image had a KDM state stays too when the person then nests groups
+/// deeper than one holds, and undoes that and their steps before it.
+#[test]
+fn a_hosts_comment_stays_after_the_image_leaves_its_kdm_state() {
+    let host = Origin::system("host");
+    let [_, mut s] = deep_and_flat();
+    let layer = doc(&s).layers.last().unwrap().id;
+    let mine = ask(&mut s, 5, "Mine");
+    s.execute("layer.setProps", json!({"layer": layer.0, "opacity": 0.5})).unwrap();
+    s.execute("layer.setProps", json!({"layer": layer.0, "opacity": 0.25})).unwrap();
+    // One step is undone, so that there is a state to redo as well.
+    assert!(s.undo());
+    s.execute_as("comment.add", json!({"anchor": {"point": {"x": 50, "y": 50}}, "body": "From the host"}), &host).unwrap();
+    s.execute_as("comment.reply", json!({"id": mine, "body": "Seen"}), &host).unwrap();
+    // In the order of their text: two threads can be opened at one time.
+    let told = |s: &Session| {
+        let mut threads: Vec<String> = told(s).iter().map(|bodies| bodies.join(", ")).collect();
+        threads.sort();
+        threads
+    };
+    let all = ["From the host", "Mine, Seen"].map(str::to_owned).to_vec();
+    let opacity = |s: &Session| doc(s).layer(layer).unwrap().opacity;
+    assert!(s.redo());
+    assert_eq!((opacity(&s), told(&s)), (0.25, all.clone()), "on the KDM state");
+    s.edit("Nest", |doc, _| {
+        let mut nested = Layer::raster("Leaf", doc.pixel_format());
+        for i in 0..=kition_photo_doc::MAX_GROUP_DEPTH + 1 {
+            nested = Layer::group(format!("G{i}"), vec![nested]);
+        }
+        doc.layers.push(nested);
+        Ok(())
+    })
+    .unwrap();
+    assert!(s.active().unwrap().kdm().is_none(), "the control: the KDM state is gone");
+    for left in [0.25, 0.5, 1.0] {
+        assert!(s.undo());
+        assert_eq!((opacity(&s), told(&s)), (left, all.clone()));
+    }
+    assert!(s.undo());
+    assert_eq!(told(&s), ["From the host", "Seen"], "the person's own comment is taken back");
+    for _ in 0..3 {
+        assert!(s.redo());
+    }
+    assert_eq!((opacity(&s), told(&s)), (0.25, all.clone()));
+}
+
 /// A host deletes the comment that opened a thread, and the person takes their reply back: the thread is gone, and
 /// their reply stands in it again when they redo.
 #[test]
