@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-host-comment-in-a-deep-image
+feature: photo.review.comments
+intent: >-
+  What a host does with the comments of an image whose groups nest past a hundred is no step of the
+  person's Undo, and undoing and redoing their steps keeps it, as in every other image: a reply
+  stands without the comment that opened its thread, a thread goes with its last comment, and one
+  the host deletes stays deleted.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, test: kdm_bridge, filter: a_hosts_comment_is_no_step_without_a_kdm_state_either }
+  - cargo-test: { package: kition-photo-engine, test: kdm_bridge, filter: a_thread_goes_with_its_last_comment_as_the_person_undoes }
+  - cargo-test: { package: kition-photo-engine, test: kdm_bridge, filter: a_deleted_reply_comes_back_unless_its_thread_was_deleted }
+  - cargo-test: { package: kition-photo-doc, filter: a_change_is_carried_into_another_state_of_the_threads }
+  - cargo-test: { package: kition-photo-doc, filter: a_deleted_comment_and_a_deleted_thread_are_told_apart }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-29"

@@ -470,6 +470,104 @@ fn a_document_that_leaves_its_kdm_state_gets_a_fresh_one_on_the_next_edit() {
     assert!(doc(&s).layer(deep).is_some());
 }
 
+/// An image with groups nested deeper than a KDM state holds, and one with none: what a host does with comments
+/// while the person undoes and redoes ends the same in both.
+fn deep_and_flat() -> [Session; 2] {
+    [true, false].map(|deep| {
+        let mut s = new_session();
+        s.edit("Layers", |doc, _| {
+            let mut layer = Layer::raster("Leaf", doc.pixel_format());
+            for i in 0..=if deep { kition_photo_doc::MAX_GROUP_DEPTH + 1 } else { 0 } {
+                layer = Layer::group(format!("G{i}"), vec![layer]);
+            }
+            doc.layers.push(layer);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(s.active().unwrap().kdm().is_none(), deep);
+        s
+    })
+}
+
+/// What each thread says, in its order.
+fn told(s: &Session) -> Vec<Vec<String>> {
+    doc(s).comments.iter().map(|thread| thread.comments.iter().map(|comment| comment.body.clone()).collect()).collect()
+}
+
+/// The person's comment at `x`, which opens a thread; answers the thread's id.
+fn ask(s: &mut Session, x: u32, body: &str) -> Value {
+    s.execute("comment.add", json!({"anchor": {"point": {"x": x, "y": 5}}, "body": body})).unwrap()["id"].clone()
+}
+
+/// The id of the comment that says `body`.
+fn comment_named(s: &Session, body: &str) -> String {
+    let doc = doc(s);
+    let comment = doc.comments.iter().flat_map(|thread| &thread.comments).find(|comment| comment.body == body).unwrap();
+    kition_photo_engine::comments_cmds::comment_id(comment)
+}
+
+/// A host's comment on an image no KDM state can hold is no step of the person's Undo, which keeps it as it does on
+/// a KDM state; the person's own comment is one, and stays theirs to take back.
+#[test]
+fn a_hosts_comment_is_no_step_without_a_kdm_state_either() {
+    let host = Origin::system("host");
+    for mut s in deep_and_flat() {
+        let layer = doc(&s).layers.last().unwrap().id;
+        s.execute("layer.setProps", json!({"layer": layer.0, "opacity": 0.5})).unwrap();
+        let mine = ask(&mut s, 5, "Mine");
+        let steps = s.active().unwrap().history.past_len();
+        s.execute_as("comment.add", json!({"anchor": {"point": {"x": 50, "y": 50}}, "body": "From the host"}), &host).unwrap();
+        s.execute_as("comment.reply", json!({"id": mine, "body": "Seen"}), &host).unwrap();
+        assert_eq!(s.active().unwrap().history.past_len(), steps, "the host's are no steps");
+        let has = |s: &Session, thread: &[&str]| told(s).iter().any(|bodies| bodies.iter().map(String::as_str).eq(thread.iter().copied()));
+        assert!(has(&s, &["Mine", "Seen"]) && has(&s, &["From the host"]), "{:?}", told(&s));
+        assert!(s.undo());
+        assert!(has(&s, &["Seen"]) && has(&s, &["From the host"]), "the person's own comment is taken back: {:?}", told(&s));
+        assert!(s.undo());
+        let opacity = |s: &Session| doc(s).layer(layer).unwrap().opacity;
+        assert_eq!((opacity(&s), told(&s).len()), (1.0, 2), "and then their edit");
+        assert!(s.redo() && s.redo());
+        assert!(opacity(&s) == 0.5 && has(&s, &["Mine", "Seen"]) && has(&s, &["From the host"]), "{:?}", told(&s));
+    }
+}
+
+/// A host deletes the comment that opened a thread, and the person takes their reply back: the thread is gone, and
+/// their reply stands in it again when they redo.
+#[test]
+fn a_thread_goes_with_its_last_comment_as_the_person_undoes() {
+    let host = Origin::system("host");
+    for mut s in deep_and_flat() {
+        let thread = ask(&mut s, 5, "Why?");
+        s.execute("comment.reply", json!({"id": thread, "body": "Because"})).unwrap();
+        let first = comment_named(&s, "Why?");
+        s.execute_as("comment.delete", json!({"id": first}), &host).unwrap();
+        assert_eq!(told(&s), [["Because"]]);
+        assert!(s.undo());
+        assert!(doc(&s).comments.is_empty(), "no thread without a comment: {:?}", doc(&s).comments);
+        assert!(s.redo());
+        assert_eq!(told(&s), [["Because"]]);
+    }
+}
+
+/// A host deletes the last comment of a thread the person had deleted their reply from: undoing brings the reply
+/// back. When the host deletes the thread, nothing of it comes back.
+#[test]
+fn a_deleted_reply_comes_back_unless_its_thread_was_deleted() {
+    let host = Origin::system("host");
+    for whole in [false, true] {
+        let [mut s, _] = deep_and_flat();
+        let thread = ask(&mut s, 5, "Why?");
+        s.execute("comment.reply", json!({"id": thread, "body": "Because"})).unwrap();
+        let reply = comment_named(&s, "Because");
+        s.execute("comment.delete", json!({"id": reply})).unwrap();
+        let first = comment_named(&s, "Why?");
+        s.execute_as("comment.delete", json!({"id": if whole { thread } else { json!(first) }}), &host).unwrap();
+        assert!(told(&s).is_empty());
+        assert!(s.undo());
+        assert_eq!(told(&s).concat(), if whole { vec![] } else { vec!["Because".to_owned()] });
+    }
+}
+
 /// Every frame's pixels, for comparing video stacks.
 fn frames(s: &Session, id: LayerId) -> Option<Vec<String>> {
     let d = doc(s);

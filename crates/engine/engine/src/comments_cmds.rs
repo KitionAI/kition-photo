@@ -15,7 +15,7 @@ use kdm_model::kition_kit::comments::{Anchors, COMMENT, Caller, THREAD};
 use kdm_model::kition_kit::kdm::comment::{AnchorArea, AnchorPoint, CommentAnchor};
 use kdm_model::kition_kit::kdm::{OriginKind, Tx};
 use kdm_model::kition_kit::session::KitError;
-use kition_photo_doc::comments::{IMAGE_OBJECT, sort_threads};
+use kition_photo_doc::comments::{IMAGE_OBJECT, carry, sort_threads};
 use kition_photo_doc::{Comment, CommentThread, Document, ThreadAnchor};
 use serde_json::{Value, json};
 
@@ -384,11 +384,19 @@ fn write(s: &mut Session, command: &str, p: &Value, label: &str) -> Result<Value
     if after == *before {
         return Ok(answer);
     }
-    s.edit(label, |d, _| {
-        d.comments = after;
-        Ok(())
-    })?;
+    let deleted = p.get("id").and_then(Value::as_str).and_then(|id| id.strip_prefix(THREAD)).filter(|_| command == "comment.delete");
+    take(s, label, after, deleted)?;
     Ok(answer)
+}
+
+/// The edit that leaves the image with the threads `after`, `deleted` being the one it deleted as a whole.
+fn take(s: &mut Session, label: &str, after: Vec<CommentThread>, deleted: Option<&str>) -> Result<()> {
+    let before = doc_of(s)?.comments;
+    let kept = |d: &mut Document| carry(&mut d.comments, &before, &after, deleted);
+    s.edit_kept(label, Some(&kept), |d, _| {
+        d.comments.clone_from(&after);
+        Ok(())
+    })
 }
 
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
@@ -460,11 +468,10 @@ pub fn import_comments_from(s: &mut Session, name: &str, bytes: &[u8]) -> Result
         }
     }
     let count = threads.len();
-    s.edit("Import Comments", |d, _| {
-        d.comments.extend(threads);
-        sort_threads(&mut d.comments);
-        Ok(())
-    })?;
+    let mut after = d.comments;
+    after.extend(threads);
+    sort_threads(&mut after);
+    take(s, "Import Comments", after, None)?;
     let mut r = list(s, &json!({}))?;
     r["imported"] = json!(count);
     Ok(r)

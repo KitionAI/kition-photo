@@ -200,6 +200,14 @@ impl History {
         }
     }
 
+    /// Writes `change` into the document of every held state, for a change that is no step and that undoing and
+    /// redoing keep. It must leave the pixels as they are.
+    pub fn rewrite(&mut self, change: impl Fn(&mut Document)) {
+        for state in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            change(Arc::make_mut(&mut state.doc));
+        }
+    }
+
     /// Entries for a History panel: past labels oldest→newest, then the current label.
     pub fn entries(&self) -> Vec<String> {
         self.undo.iter().map(|s| s.label.clone()).chain(std::iter::once(self.current_label.clone())).collect()

@@ -110,6 +110,49 @@ pub fn sort_threads(threads: &mut [CommentThread]) {
     threads.sort_by(|a, b| a.opened().cmp(b.opened()).then_with(|| a.id.cmp(&b.id)));
 }
 
+/// Writes the change of the threads from `before` to `after` into `threads`, another state of the same ones: what it
+/// added, removed or set, and nothing else. A comment added to a thread that `threads` does not hold stands there in
+/// that thread alone. `deleted` is the thread the change deleted as a whole. Any other thread that is gone went with
+/// its last comment, so a comment only `threads` still holds of it stays; a thread left without a comment is gone.
+pub fn carry(threads: &mut Vec<CommentThread>, before: &[CommentThread], after: &[CommentThread], deleted: Option<&str>) {
+    fn set<T: Clone + PartialEq>(at: &mut T, before: &T, after: &T) {
+        if before != after {
+            at.clone_from(after);
+        }
+    }
+    let holds = |comments: &[Comment], id: &str| comments.iter().any(|comment| comment.id == id);
+    threads.retain(|thread| deleted != Some(thread.id.as_str()));
+    for was in before {
+        let Some(thread) = threads.iter_mut().find(|thread| thread.id == was.id) else { continue };
+        let now = after.iter().find(|now| now.id == was.id);
+        let kept = now.map_or(&[][..], |now| now.comments.as_slice());
+        thread.comments.retain(|comment| holds(kept, &comment.id) || !holds(&was.comments, &comment.id));
+        for comment in kept {
+            match (was.comments.iter().find(|was| was.id == comment.id), thread.comments.iter_mut().find(|at| at.id == comment.id)) {
+                (Some(was), Some(at)) => set(at, was, comment),
+                (None, None) => thread.comments.push(comment.clone()),
+                _ => {}
+            }
+        }
+        if let Some(now) = now {
+            set(&mut thread.anchor, &was.anchor, &now.anchor);
+            set(&mut thread.resolved, &was.resolved, &now.resolved);
+            set(&mut thread.color, &was.color, &now.color);
+            set(&mut thread.popup, &was.popup, &now.popup);
+        }
+    }
+    for now in after {
+        if threads.iter().any(|thread| thread.id == now.id) {
+            continue;
+        }
+        let was = before.iter().find(|was| was.id == now.id).map_or(&[][..], |was| was.comments.as_slice());
+        let comments = now.comments.iter().filter(|comment| !holds(was, &comment.id)).cloned().collect();
+        threads.push(CommentThread { comments, ..now.clone() });
+    }
+    threads.retain(|thread| !thread.comments.is_empty());
+    sort_threads(threads);
+}
+
 /// A new object id for a thread or a comment read from a file: a random UUID (version 4), in the
 /// lowercase hyphenated form the KDM state keeps; `None` without entropy.
 pub fn fresh_object_id() -> Option<String> {
@@ -144,6 +187,56 @@ mod tests {
         assert_eq!(follow([60.0, 45.0], [10.0, 20.0, 110.0, 70.0], [0.0, 0.0, 200.0, 100.0]), [100.0, 50.0]);
         // A box without width moves the point by its corner.
         assert_eq!(follow([5.0, 5.0], [5.0, 5.0, 5.0, 5.0], [8.0, 9.0, 8.0, 9.0]), [8.0, 9.0]);
+    }
+
+    fn said(id: &str, body: &str) -> Comment {
+        Comment { id: id.into(), author: "a".into(), name: None, body: body.into(), created: None, mentions: Vec::new() }
+    }
+
+    /// A thread with the comments `said` in it, each named by its text.
+    fn thread(id: &str, bodies: &[&str]) -> CommentThread {
+        let mut thread = CommentThread::new(id, ThreadAnchor::on_image([1.0, 1.0]), said("", ""));
+        thread.comments = bodies.iter().map(|body| said(body, body)).collect();
+        thread
+    }
+
+    /// Another state of the threads takes what changed, and keeps what else is different in it.
+    #[test]
+    fn a_change_is_carried_into_another_state_of_the_threads() {
+        let before = [thread("a", &["one"]), thread("b", &["gone"]), thread("d", &["later"])];
+        let mut after = [thread("a", &["one", "reply"]), thread("c", &["new"]), thread("d", &["later"])];
+        after[2].resolved = true;
+        // The state as it was: "a" read otherwise, and "d" was not there yet.
+        let mut earlier = vec![thread("a", &["one"]), thread("b", &["gone"])];
+        earlier[0].comments[0].body = "Then".into();
+        carry(&mut earlier, &before, &after, None);
+        let mut kept = thread("a", &["one", "reply"]);
+        kept.comments[0].body = "Then".into();
+        assert_eq!(earlier, [kept, thread("c", &["new"])]);
+        // A state before the thread was opened holds the reply alone, and nothing once that is deleted.
+        let mut earlier = Vec::new();
+        carry(&mut earlier, &[thread("a", &["one"])], &[thread("a", &["one", "reply"])], None);
+        assert_eq!(earlier, [thread("a", &["reply"])]);
+        carry(&mut earlier, &[thread("a", &["one", "reply"])], &[thread("a", &["one"])], None);
+        assert_eq!(earlier, []);
+    }
+
+    /// Deleting a comment takes that one alone from another state, where the thread goes with its last comment and
+    /// stays with one this state no longer has. Deleting the thread takes it from every state.
+    #[test]
+    fn a_deleted_comment_and_a_deleted_thread_are_told_apart() {
+        // The thread's first comment is deleted; the other state had no other.
+        let mut earlier = vec![thread("t", &["first"])];
+        carry(&mut earlier, &[thread("t", &["first", "reply"])], &[thread("t", &["reply"])], None);
+        assert_eq!(earlier, []);
+        // Its only comment is deleted, and the thread with it; the other state had a reply too.
+        let mut earlier = vec![thread("t", &["first", "reply"])];
+        carry(&mut earlier, &[thread("t", &["first"])], &[], None);
+        assert_eq!(earlier, [thread("t", &["reply"])]);
+        // The thread is deleted.
+        let mut earlier = vec![thread("t", &["first", "reply"])];
+        carry(&mut earlier, &[thread("t", &["first"])], &[], Some("t"));
+        assert_eq!(earlier, []);
     }
 
     #[test]

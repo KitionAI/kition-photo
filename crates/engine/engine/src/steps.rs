@@ -13,6 +13,7 @@ pub struct StepStart {
     id: DocId,
     doc: Arc<Document>,
     history: History,
+    other_history: History,
     layers: LayerTarget,
     coalesce: Option<String>,
     revision: u64,
@@ -77,6 +78,7 @@ impl DocState {
             id: self.doc.id,
             doc: self.doc.clone(),
             history: self.history.clone(),
+            other_history: self.other_history.clone(),
             layers: self.layer_target(),
             coalesce: self.coalesce.clone(),
             revision: self.revision,
@@ -89,9 +91,11 @@ impl DocState {
     pub(crate) fn take_back(&mut self, start: StepStart) {
         let taken = u32::try_from(self.kdm_steps.saturating_sub(start.kdm_steps)).unwrap_or(u32::MAX);
         self.history = start.history;
+        self.other_history = start.other_history;
         if self.kdm_resets != start.kdm_resets {
             // The KDM state that held the earlier steps is gone.
             self.history.mark_snapshot_steps();
+            self.other_history.mark_snapshot_steps();
         }
         self.doc = if taken > 0 {
             // A part that was written (the step held several history steps) is taken back on the

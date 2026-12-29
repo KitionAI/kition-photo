@@ -147,9 +147,17 @@ impl DocState {
 
     /// Whether a change of `origin` is a step to undo. One of a host (`system`, `import`) is nobody's, and the steps
     /// before it, undone on the KDM state, keep it; without a KDM state they undo from their snapshots, which would
-    /// take it back, so it is a step there.
+    /// take it back, so it is a step there, but for one written into them ([`Session::edit_kept`]).
     pub(crate) fn keeps_steps(&self, origin: &Origin) -> bool {
         UndoScope::of(origin.kind).is_some() || self.kdm_blocked || self.kdm_unbacked
+    }
+
+    /// Writes `change` into the snapshots that steps undo and redo from; the steps on the KDM state keep it there.
+    pub(crate) fn write_into_steps(&mut self, change: &dyn Fn(&mut Document)) {
+        if self.kdm.is_none() || self.kdm_snapshot_steps {
+            self.history.rewrite(change);
+            self.other_history.rewrite(change);
+        }
     }
 
     /// How many times the document left its KDM state because the KDM state refused a write or an

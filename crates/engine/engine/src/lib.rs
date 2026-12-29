@@ -803,6 +803,17 @@ impl Session {
 
     /// Apply an undoable edit to the active document.
     pub fn edit<R>(&mut self, label: &str, f: impl FnOnce(&mut Document, &mut Option<LayerId>) -> Result<R>) -> Result<R> {
+        self.edit_kept(label, None, f)
+    }
+
+    /// [`Session::edit`] of what `kept` writes into another state of the document. Made by a host it is no step
+    /// ([`DocState::keeps_steps`]) even where the steps undo from their snapshots: `kept` writes it into each.
+    pub(crate) fn edit_kept<R>(
+        &mut self,
+        label: &str,
+        kept: Option<&dyn Fn(&mut Document)>,
+        f: impl FnOnce(&mut Document, &mut Option<LayerId>) -> Result<R>,
+    ) -> Result<R> {
         let restrict = self.color_restrict;
         let largest_block = self.largest_block();
         let origin = self.origin();
@@ -811,7 +822,8 @@ impl Session {
         // drops (the steps to redo, the oldest ones) would be gone for a step that is taken back.
         let (one_step, later) = (self.kdm_hold > 0, self.writes_later());
         let st = self.active_mut().ok_or(EngineError::NoDocument)?;
-        let steps = st.keeps_steps(&origin);
+        let kept = kept.filter(|_| UndoScope::of(origin.kind).is_none());
+        let steps = kept.is_none() && st.keeps_steps(&origin);
         let key = key.filter(|_| steps);
         let new_step = key.is_none() || st.coalesce != key || !st.history.can_undo();
         // Changes made outside an edit belong to the step before this one, not to this one.
@@ -850,6 +862,9 @@ impl Session {
         // full recomposite (seconds on the CPU path).
         let unchanged = layer_multi_cmds::same_pixels(&before, &st.doc);
         let layers = st.layer_target();
+        if let Some(kept) = kept {
+            st.write_into_steps(kept);
+        }
         if !steps {
             st.history.set_current_layers(layers);
         } else if new_step {

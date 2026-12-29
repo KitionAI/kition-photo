@@ -9,6 +9,8 @@
 - The description of Trim says that it measures the whole image, whatever is selected.
 - Images whose object layers link each other open, each with the picture of the other in it. An object that comes
   upon itself again is left out there.
+- What a host does with the comments of an image with more than a hundred nested groups stays when you undo,
+  as in every other image.
 
 ## 0.2.2026122913
 
