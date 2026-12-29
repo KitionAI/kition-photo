@@ -405,7 +405,7 @@ features:
     paths: [crates/engine/engine/src/type_styles_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-14, photo.type.styles/save-reopen]
+    cases: [regressions/issue-14, photo.type.styles/save-reopen, regressions/issue-character-style-paragraph-attributes]
     since: "2026-11-17"
   - id: photo.type.features
     title: "OpenType features, anti-aliasing and orientation"

@@ -427,10 +427,18 @@ fn list(s: &Session, p: &Value, paragraph: bool) -> Result<Value> {
     })
 }
 
+/// A character style holds no paragraph attributes: `align` belongs in a paragraph style.
+fn no_paragraph_attrs(cmd: &str, attrs: &StyleAttrs) -> Result<()> {
+    if attrs.is_empty() { Ok(()) } else { Err(bad(cmd, "character styles have no paragraph attributes")) }
+}
+
 fn new_style(s: &mut Session, p: &Value, paragraph: bool) -> Result<Value> {
     let cmd = if paragraph { "text.paragraphStyle.new" } else { "text.characterStyle.new" };
     let mut st = styles(s)?;
     let (mut ca, mut pa) = parse_attrs(cmd, p.get("attrs").unwrap_or(&Value::Null))?;
+    if !paragraph {
+        no_paragraph_attrs(cmd, &pa)?;
+    }
     // With a type layer targeted, the style starts from the text's formatting.
     let from_text = p.get("fromSelection").and_then(Value::as_bool).unwrap_or(true);
     if from_text && let Some((run, para, _, _)) = sample(s, p) {
@@ -599,9 +607,7 @@ fn set_options(s: &mut Session, p: &Value, paragraph: bool) -> Result<Value> {
             d.name = n;
         }
     } else {
-        if !pa.is_empty() {
-            return Err(bad(cmd, "character styles have no paragraph attributes"));
-        }
+        no_paragraph_attrs(cmd, &pa)?;
         let d = st.char_style_mut(id).ok_or_else(|| bad(cmd, "no such style"))?;
         merge(&mut d.attrs, ca);
         if let Some(n) = name {
@@ -688,21 +694,27 @@ macro_rules! attrs_doc {
     };
 }
 
-macro_rules! attrs_note {
+macro_rules! character_attrs_note {
+    () => {
+        r##" (model fields as in text.info: "fontSize":36, "fontFamily":"Inter"; or Character panel keys as in text.setStyle: "fontSize":36, "fontFamily":"Inter", "color":object)"##
+    };
+}
+
+macro_rules! paragraph_attrs_note {
     () => {
         r##" (model fields as in text.info: "fontSize":36, "fontFamily":"Inter", "align":"center"; or Character/Paragraph panel keys as in text.setStyle: "fontSize":36, "fontFamily":"Inter", "color":object, "align":"center")"##
     };
 }
 
 macro_rules! style_specs {
-    ($paragraph:expr, $prefix:literal, $noun:literal) => {
+    ($paragraph:expr, $prefix:literal, $noun:literal, $attrs_note:ident) => {
         vec![
             CommandSpec {
                 id: concat!($prefix, ".new"),
                 label: concat!("New ", $noun, " Style"),
                 menu: &[],
                 shortcut: None,
-                params: concat!(r#"{"name":str?,"#, attrs_doc!(), "?", attrs_note!(), r#","fromSelection":bool=true (start from the targeted text's formatting),"apply":bool=false,"#, target_doc!(), r#"} → {"id","name"}"#),
+                params: concat!(r#"{"name":str?,"#, attrs_doc!(), "?", $attrs_note!(), r#","fromSelection":bool=true (start from the targeted text's formatting),"apply":bool=false,"#, target_doc!(), r#"} → {"id","name"}"#),
                 enabled: has_doc,
                 journal: true,
                 run: |s, p| new_style(s, p, $paragraph),
@@ -715,7 +727,7 @@ macro_rules! style_specs {
                 label: concat!($noun, " Style Options"),
                 menu: &[],
                 shortcut: None,
-                params: concat!(r#"{"id":u32 (paragraph: 0 = Basic Paragraph),"name":str?,"#, attrs_doc!(), attrs_note!(), r#","replace":bool=false (drop attributes not given),"clear":[field]?} (text using the style updates, overrides kept)"#),
+                params: concat!(r#"{"id":u32 (paragraph: 0 = Basic Paragraph),"name":str?,"#, attrs_doc!(), $attrs_note!(), r#","replace":bool=false (drop attributes not given),"clear":[field]?} (text using the style updates, overrides kept)"#),
                 enabled: has_doc,
                 journal: true,
                 run: |s, p| set_options(s, p, $paragraph),
@@ -756,8 +768,8 @@ macro_rules! style_specs {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    let mut v = style_specs!(false, "text.characterStyle", "Character");
-    v.extend(style_specs!(true, "text.paragraphStyle", "Paragraph"));
+    let mut v = style_specs!(false, "text.characterStyle", "Character", character_attrs_note);
+    v.extend(style_specs!(true, "text.paragraphStyle", "Paragraph", paragraph_attrs_note));
     v
 }
 

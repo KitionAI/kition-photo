@@ -131,6 +131,28 @@ fn paragraph_styles_and_basic_paragraph() {
     assert_eq!(t.paragraph_runs()[0].style.style_sheet, None);
 }
 
+/// A character style is not made without what was asked of it: `align` is a paragraph's.
+#[test]
+fn a_character_style_refuses_paragraph_attributes() {
+    let (mut s, _) = session("ab");
+    let before = s.active().unwrap().doc.text_styles.clone();
+    for attrs in [json!({"fontSize": 36, "align": "center"}), json!({"align": "center"}), json!({"spaceBefore": 6})] {
+        for from_selection in [true, false] {
+            let error = s.execute("text.characterStyle.new", json!({"fromSelection": from_selection, "attrs": attrs})).unwrap_err();
+            assert!(error.to_string().contains("character styles have no paragraph attributes"), "{attrs}: {error}");
+        }
+    }
+    assert_eq!(s.active().unwrap().doc.text_styles, before, "nothing was made");
+    // The description of each names what it takes.
+    let described = |id: &str| crate::commands::find(id).unwrap().params;
+    for id in ["text.characterStyle.new", "text.characterStyle.set"] {
+        assert!(!described(id).contains("align"), "{id}: {}", described(id));
+    }
+    for id in ["text.paragraphStyle.new", "text.paragraphStyle.set"] {
+        assert!(described(id).contains("\"align\":\"center\""), "{id}: {}", described(id));
+    }
+}
+
 #[test]
 fn styles_survive_typing_and_save() {
     let (mut s, id) = session("ab");
