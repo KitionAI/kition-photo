@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.2026122913
+
+- Changes since 0.2.2026122801.
+
 ## 0.2.2026122821
 
 - A dialog whose preview could not begin, because someone else edits the layer, keeps the preview off. It came

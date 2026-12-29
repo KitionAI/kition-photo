@@ -4,7 +4,7 @@ members = ["crates/*/*", "bindings/*", "tools/xtask"]
 default-members = ["crates/*/*", "bindings/headless", "tools/xtask"]
 
 [workspace.package]
-version = "0.2.2026122821"
+version = "0.2.2026122913"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.95"
@@ -35,25 +35,25 @@ kition-photo-engine = { path = "crates/engine/engine" }
 kition-photo-kit = { path = "bindings/wasm" }
 
 # kition-base, pinned by commit (one revision for every crate of it)
-kition-kit = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
-kition-media-playback = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
-kition-media-assembly = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
-kition-kit-server = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-kit = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
+kition-media-playback = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
+kition-media-assembly = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
+kition-kit-server = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 # The files the kit brings, beside the executable a build writes.
-kition-resources = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-resources = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 # What the fonts of the kit hold, before their files are here (engine contract E9c).
-kition-fontbook = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-fontbook = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 # The archive, object stream and preview of an Affinity document.
-kition-affinity = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
-kition-headless = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-affinity = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
+kition-headless = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-kit-host = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 # The Kition document file (`mimetype`, `meta.json`, `content.json`) every kit writes.
-kition-container = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-container = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 # The shared document model: kdm.Color, the one colour every stored, taken and read colour is.
-kition-kdm = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-kdm = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 # The `kition` command line's MCP tools (the `kition-kits` library), for the headless kit's end-to-end tests.
-kition-kits = { git = "https://github.com/KitionPkg/kition-base", rev = "f5b0b92600734c3cc25e0ca959190792228c0f4e" }
+kition-kits = { git = "https://github.com/KitionPkg/kition-base", rev = "68fb576a20da749964e1a62f8a175a8d84e668bf" }
 
 # external
 thiserror = "2"
