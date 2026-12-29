@@ -278,7 +278,7 @@ impl DocState {
             return Ok(());
         }
         Err(EngineError::Other(format!(
-            "a Kition Image cannot keep the picture of {}: its source file is not here or cannot be read whole, and the layer would open empty or in part. Put the file back, or rasterize the layer, then save again.",
+            "a Kition Image cannot keep the picture of {}: its source file is not here, cannot be read whole or holds the picture itself, and the layer would open empty or in part. Put the file back, or rasterize the layer, then save again.",
             undrawn.join(", ")
         )))
     }

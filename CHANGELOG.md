@@ -7,6 +7,8 @@
 - A new character style asked for with a paragraph's attribute, such as an alignment, is refused; it was made
   without it.
 - The description of Trim says that it measures the whole image, whatever is selected.
+- Images whose object layers link each other open, each with the picture of the other in it. An object that comes
+  upon itself again is left out there.
 
 ## 0.2.2026122913
 

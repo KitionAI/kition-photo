@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-images-that-link-each-other
+feature: photo.file.place
+intent: >-
+  Two images whose object layers link each other open, each with the picture of the other in it and
+  the same whichever is drawn first, and a picture that holds itself that way is named before a
+  Kition Image is saved without it. An object that comes upon itself again is left out there, and a picture
+  that was drawn without one is used again where it comes up as deep in the same image. Objects that hold no
+  image of themselves are all drawn, however deep they are, a picture or a drawing in the innermost with them.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: crates/engine/engine/src/object_layer_cmds/tests/nested.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: images_that_link_each_other_open_with_each_others_picture }
+  - cargo-test: { package: kition-photo-engine, filter: objects_many_deep_are_all_drawn }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-29"

@@ -130,9 +130,13 @@ pub struct SourceImage {
 
 type CacheKey = ([u8; 32], PixelFormat);
 
+#[derive(Clone)]
 struct CacheEntry {
     key: CacheKey,
     image: SourceImage,
+    /// It was drawn without an object in it ([`Nest::cut`]): good for an object of the open image, and not
+    /// for one in another.
+    cut: bool,
     decodes: u32,
 }
 
@@ -146,26 +150,116 @@ fn cache_key(bytes: &[u8], fmt: PixelFormat) -> CacheKey {
     (*blake3::hash(bytes).as_bytes(), fmt)
 }
 
-fn cache_get(key: &CacheKey) -> Option<SourceImage> {
+fn cache_get(key: &CacheKey) -> Option<CacheEntry> {
     let mut c = SOURCE_CACHE.lock().ok()?;
     let i = c.iter().position(|e| e.key == *key)?;
     let e = c.remove(i);
-    let img = e.image.clone();
-    c.push(e);
-    Some(img)
+    c.push(e.clone());
+    Some(e)
 }
 
-fn cache_put(key: CacheKey, image: SourceImage) {
+fn cache_put(key: CacheKey, image: SourceImage, cut: bool) {
     let Ok(mut c) = SOURCE_CACHE.lock() else { return };
     let decodes = match c.iter().position(|e| e.key == key) {
         Some(i) => c.remove(i).decodes + 1,
         None => 1,
     };
-    c.push(CacheEntry { key, image, decodes });
+    c.push(CacheEntry { key, image, cut, decodes });
     let size = |e: &CacheEntry| e.image.bounds.width() as usize * e.image.bounds.height() as usize * e.key.1.channels() * 4;
     while c.len() > CACHE_ENTRIES || (c.len() > 1 && c.iter().map(size).sum::<usize>() > CACHE_BYTES) {
         c.remove(0);
     }
+}
+
+/// The sources being drawn on this thread, each for an object in the one before it.
+#[derive(Default)]
+struct Nest {
+    sources: Vec<[u8; 32]>,
+    /// The innermost was drawn without an object in it, one that holds it.
+    cut: bool,
+    /// The images so drawn, each with how deep it was. Within the outermost source alone one is used again
+    /// where it comes up as deep, also when it is reached there through other sources and would hold the
+    /// object it lacks. The outermost source's own image is the same whatever was drawn before it.
+    cut_images: Vec<(CacheKey, usize, SourceImage)>,
+}
+
+thread_local! {
+    static NEST: std::cell::RefCell<Nest> = std::cell::RefCell::default();
+}
+
+/// A source's place in [`NEST`] while it is drawn.
+struct Drawing {
+    outer_cut: bool,
+}
+
+impl Drawing {
+    /// `None` for a source that is being drawn already: asked before the image is looked for among those
+    /// that were drawn, so an image never holds itself, whatever was drawn before it.
+    fn begin(source: [u8; 32]) -> Option<Drawing> {
+        NEST.with_borrow_mut(|nest| {
+            if nest.sources.contains(&source) {
+                nest.cut = true;
+                return None;
+            }
+            nest.sources.push(source);
+            Some(Drawing { outer_cut: std::mem::take(&mut nest.cut) })
+        })
+    }
+
+    /// The image under `key`, when it was drawn before. One that lacks an object is used again only as deep as
+    /// it was drawn: for an object of the open image, or within the same outermost source.
+    fn known(&self, key: &CacheKey) -> Option<SourceImage> {
+        NEST.with_borrow_mut(|nest| {
+            let level = nest.sources.len();
+            if let Some(entry) = cache_get(key).filter(|entry| level == 1 || !entry.cut) {
+                return Some(entry.image);
+            }
+            let img = nest.cut_images.iter().find(|(known, at, _)| known == key && *at == level).map(|(_, _, img)| img.clone())?;
+            nest.cut = true;
+            Some(img)
+        })
+    }
+
+    /// Keeps the image drawn: for good, or for this one drawing when it lacks an object.
+    fn keep(&self, key: CacheKey, img: &SourceImage) {
+        let (level, cut) = NEST.with_borrow(|nest| (nest.sources.len(), nest.cut));
+        if cut && level > 1 {
+            NEST.with_borrow_mut(|nest| nest.cut_images.push((key, level, img.clone())));
+        } else {
+            cache_put(key, img.clone(), cut);
+        }
+    }
+}
+
+impl Drop for Drawing {
+    fn drop(&mut self) {
+        NEST.with_borrow_mut(|nest| {
+            nest.sources.pop();
+            nest.cut |= self.outer_cut;
+            if nest.sources.is_empty() {
+                *nest = Nest::default();
+            }
+        });
+    }
+}
+
+/// The image `draw` makes of the source `bytes`, whose hash is `source`, decoded once and then cached under
+/// `key`. A `.kphoto` draws the objects in it on opening, and they the ones in them. Two files can link each
+/// other: an object that holds itself that way is left out where it comes up again.
+fn cached_image(
+    source: [u8; 32],
+    key: CacheKey,
+    file_name: &str,
+    bytes: &[u8],
+    draw: impl FnOnce(&Document) -> Result<SourceImage>,
+) -> Result<SourceImage> {
+    let drawing = Drawing::begin(source).ok_or_else(|| other(format!("object layer contents \"{file_name}\" hold themselves")))?;
+    if let Some(img) = drawing.known(&key) {
+        return Ok(img);
+    }
+    let img = draw(&decode_source(file_name, bytes)?)?;
+    drawing.keep(key, &img);
+    Ok(img)
 }
 
 /// How many times these contents were decoded at this pixel format (0 = never / evicted).
@@ -200,12 +294,12 @@ pub fn svg_source_image(bytes: &[u8], fmt: PixelFormat, scale: f64) -> Result<So
     h.update(bytes);
     h.update(&scale.to_bits().to_le_bytes());
     let key = (*h.finalize().as_bytes(), fmt);
-    if let Some(img) = cache_get(&key) {
-        return Ok(img);
+    if let Some(known) = cache_get(&key) {
+        return Ok(known.image);
     }
     let buf = kition_photo_io::svg::rasterize(bytes, scale as f32).map_err(|e| other(format!("can't render the SVG object layer: {e}")))?;
     let img = SourceImage { surface: Arc::new(buffer_to_surface(&buf, fmt)), bounds: buf.rect };
-    cache_put(key, img.clone());
+    cache_put(key, img.clone(), false);
     Ok(img)
 }
 
@@ -223,26 +317,24 @@ fn vector_scale(sm: &ObjectLayer) -> f64 {
 /// The composited source image of `bytes` in pixel format `fmt` (decoded once, then cached).
 pub fn source_image(file_name: &str, bytes: &[u8], fmt: PixelFormat) -> Result<SourceImage> {
     let key = cache_key(bytes, fmt);
-    if let Some(img) = cache_get(&key) {
-        return Ok(img);
-    }
-    let doc = decode_source(file_name, bytes)?;
-    // In bands: the composite of a large source in one block is more than a browser's engine can have.
-    let img = SourceImage { surface: Arc::new(kition_photo_compose::flatten_to_surface(&doc, fmt, None)), bounds: doc.bounds() };
-    cache_put(key, img.clone());
-    Ok(img)
+    cached_image(key.0, key, file_name, bytes, |doc| {
+        // In bands: the composite of a large source in one block is more than a browser's engine can have.
+        Ok(SourceImage { surface: Arc::new(kition_photo_compose::flatten_to_surface(doc, fmt, None)), bounds: doc.bounds() })
+    })
 }
 
 /// Layer › Object Layers › Stack Mode: the source's layers (or, when it holds a single group, the
 /// group's layers) combined per pixel with `mode`. Cached like [`source_image`], keyed by mode.
 pub fn stack_image(file_name: &str, bytes: &[u8], fmt: PixelFormat, mode: kition_photo_doc::StackMode) -> Result<SourceImage> {
-    use kition_photo_algo::stack::Stat;
     let mut key = cache_key(bytes, fmt);
+    let source = key.0;
     key.0 = *blake3::hash(&[&key.0[..], b"stack:", mode.id().as_bytes()].concat()).as_bytes();
-    if let Some(img) = cache_get(&key) {
-        return Ok(img);
-    }
-    let doc = decode_source(file_name, bytes)?;
+    cached_image(source, key, file_name, bytes, |doc| stacked(doc, fmt, mode))
+}
+
+/// The layers of an object's source combined per pixel ([`stack_image`]).
+fn stacked(doc: &Document, fmt: PixelFormat, mode: kition_photo_doc::StackMode) -> Result<SourceImage> {
+    use kition_photo_algo::stack::Stat;
     let layers: &[Layer] = match doc.layers.as_slice() {
         [only] if only.is_group() => only.children().unwrap_or_default(),
         all => all,
@@ -273,9 +365,7 @@ pub fn stack_image(file_name: &str, bytes: &[u8], fmt: PixelFormat, mode: kition
         write_buffer(&mut surface, &kition_photo_compose::Buffer { rect, px: kition_photo_algo::stack::combine(&px, stat) });
     });
     surface.prune();
-    let img = SourceImage { surface: Arc::new(surface), bounds };
-    cache_put(key, img.clone());
-    Ok(img)
+    Ok(SourceImage { surface: Arc::new(surface), bounds })
 }
 
 // ---------- rendering ----------
@@ -390,16 +480,18 @@ pub fn render(doc: &Document, sm: &ObjectLayer) -> Result<Option<Surface>> {
 }
 
 /// Whether the source of `sm` is here and all of it is read ([`kition_photo_io::reads_whole`]), with the
-/// sources of the objects in it when it is a `.kphoto`, which draws them anew on opening. Nothing is
-/// drawn or kept, which can take more memory than the image itself: for a check, not in place of
-/// [`render`]. `read` holds what is known of the sources already looked at: several layers
-/// can show one.
+/// sources of the objects in it when it is a `.kphoto`, which draws them anew on opening. An object
+/// that holds itself, by files that link each other, is not drawn whole. Nothing is drawn or kept, which
+/// can take more memory than the image itself: for a check, not in place of [`render`]. `read` holds
+/// what is known of the sources already looked at: several layers can show one.
 pub(crate) fn has_source(doc: &Document, sm: &ObjectLayer, read: &mut std::collections::HashMap<(String, [u8; 32]), bool>) -> bool {
     let Some((name, bytes)) = source_bytes(&doc.metadata, &sm.source) else { return false };
     let key = (name, *blake3::hash(&bytes).as_bytes());
     if let Some(whole) = read.get(&key) {
         return *whole;
     }
+    // While it is looked at: what the source itself finds when it comes up in itself.
+    read.insert(key.clone(), false);
     let whole = if kition_photo_format::is_kphoto(&bytes) {
         kdm_model::kphoto::open_document(&bytes).is_ok_and(|inner| {
             inner.walk().into_iter().all(|(_, _, layer)| match &layer.content {
@@ -678,7 +770,7 @@ pub fn layer_to_smart(doc: &Document, l: &Layer) -> Result<Layer> {
     sub.size = Size::new(b.width(), b.height());
     let bytes = encode_source(&sub)?;
     // Seed the decode cache with the composite we already have.
-    cache_put(cache_key(&bytes, fmt), SourceImage { surface: Arc::new(translate_surface(&cache, -b.x0, -b.y0)), bounds: sub.bounds() });
+    cache_put(cache_key(&bytes, fmt), SourceImage { surface: Arc::new(translate_surface(&cache, -b.x0, -b.y0)), bounds: sub.bounds() }, false);
 
     let source = SmartSource::Embedded { file_name: sub.name.clone(), bytes: Arc::new(bytes) };
     let mut out = Layer::new(
