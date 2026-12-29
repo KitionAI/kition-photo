@@ -276,6 +276,28 @@ fn temporary_tools_and_fill_keys_are_rebindable() {
     assert!(s.execute("edit.keyboardShortcuts", json!({"set": {"tools.temporary.hand": 7}})).is_err());
 }
 
+/// A reset and new keys in one call are one change: a refused key leaves every shortcut as it was.
+#[test]
+fn a_refused_shortcut_keeps_the_ones_there_were() {
+    let mut s = session();
+    s.execute("edit.keyboardShortcuts", json!({"set": {"edit.fill": "Cmd+Alt+9", "tools.temporary.hand": "Ctrl+Space"}})).unwrap();
+    let kept = s.prefs().shortcuts.clone();
+    assert_eq!(kept.len(), 2);
+    for set in [json!({"zoomIn": "Ctrl+Alt+Space"}), json!({"edit.fill": "Cmd+Alt+8", "no.such.command": "F9"}), json!({"tools.temporary.hand": 7})] {
+        for reset in [json!(true), json!(["edit.fill", "tools.temporary.hand"])] {
+            assert!(s.execute("edit.keyboardShortcuts", json!({"reset": reset, "set": set})).is_err(), "{reset} {set}");
+            assert_eq!(s.prefs().shortcuts, kept, "{reset} {set}");
+        }
+    }
+    // Taken as named in the description, both happen.
+    s.execute("edit.keyboardShortcuts", json!({"reset": true, "set": {"tools.temporary.zoomIn": "Ctrl+Alt+Space"}})).unwrap();
+    assert_eq!(s.prefs().shortcuts.keys().collect::<Vec<_>>(), ["tools.temporary.zoomIn"]);
+    let described = crate::commands::find("edit.keyboardShortcuts").unwrap().params;
+    for (id, ..) in TEMPORARY_TOOLS {
+        assert!(described.contains(id), "{id} is named whole in the description");
+    }
+}
+
 #[test]
 fn menus_and_toolbar_customisation_persist() {
     let mut s = session();
