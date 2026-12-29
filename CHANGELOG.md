@@ -6,6 +6,7 @@
   shortcuts as they were; they were cleared.
 - A new character style asked for with a paragraph's attribute, such as an alignment, is refused; it was made
   without it.
+- The description of Trim says that it measures the whole image, whatever is selected.
 
 ## 0.2.2026122913
 

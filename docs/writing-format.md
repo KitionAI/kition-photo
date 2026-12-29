@@ -296,7 +296,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `image.crop` (writes): Crops the image to `frame` (turned by `angle` degrees when given).
   - `angle` integer, default `0`, -3600 to 3600
   - `frame` object, required, The box kept. A box {"x", "y", "width", "height"} in image pixels.
-- `image.trim` (writes): Crops away borders that are transparent or match the top-left/bottom-right color (`basedOn`), on the chosen sides.
+- `image.trim` (writes): Crops away the image's borders that are transparent or match the top-left/bottom-right color (`basedOn`), on the chosen sides, whatever is selected.
   - `basedOn` string, default `"transparent"`, one of `transparent` | `topLeft` | `bottomRight`
   - `bottom` boolean, default `true`
   - `left` boolean, default `true`

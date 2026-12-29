@@ -811,7 +811,9 @@ fn describe(id: &str) -> &'static str {
         "image.crop" => {
             "Crops the canvas to the rectangle `x`,`y`,`width`,`height` px, optionally rotated by `angle`; `deleteCroppedPixels: false` keeps hidden pixels outside."
         }
-        "image.trim" => "Crops away borders that are transparent or match the top-left/bottom-right color (`basedOn`), on the chosen sides.",
+        "image.trim" => {
+            "Crops away the image's borders that are transparent or match the top-left/bottom-right color (`basedOn`), on the chosen sides, whatever is selected."
+        }
         "image.mode.rgb" => "Converts the document to RGB color with ICC `profile` and rendering `intent`.",
         "image.mode.grayscale" => "Converts the document to grayscale, discarding color, with ICC `profile` and rendering `intent`.",
         "image.mode.cmyk" => "Converts the document to CMYK for print with ICC `profile` and rendering `intent`; colors outside the gamut shift.",
