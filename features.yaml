@@ -427,7 +427,7 @@ features:
     paths: [crates/engine/engine/src/type_extra_cmds.rs, crates/engine/engine/src/type_caret_cmds.rs, crates/engine/engine/src/type_cmds.rs, crates/engine/engine/src/type_spell_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1, regressions/issue-3, regressions/issue-4, regressions/issue-12, photo.type.text/save-reopen]
+    cases: [regressions/issue-1, regressions/issue-3, regressions/issue-4, regressions/issue-12, photo.type.text/save-reopen, regressions/issue-update-all-type]
     since: "2026-11-17"
   - id: photo.image.adjustments
     title: "Image adjustments and auto tone, contrast and colour"

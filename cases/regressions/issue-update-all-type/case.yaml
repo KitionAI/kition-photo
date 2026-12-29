@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-update-all-type
+feature: photo.type.text
+intent: >-
+  Update All Text Layers draws each type layer of a file whose font measured otherwise as the same
+  type written here is drawn, pixel by pixel, in place of the picture the file holds, in one step.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: crates/engine/engine/src/type_extra_cmds/tests.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: update_all_text_layers_draws_a_files_old_picture_anew }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-29"

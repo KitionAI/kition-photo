@@ -282,6 +282,61 @@ fn lorem_update_fonts_and_default_styles() {
     assert_eq!((st.font_family.as_str(), st.font_size), ("JetBrains Mono", 50.0));
 }
 
+/// The type of a file made where its font measures otherwise shows the picture the file holds. Updated, in one step,
+/// every layer is, pixel by pixel, what the same type is when it is written here.
+#[test]
+fn update_all_text_layers_draws_a_files_old_picture_anew() {
+    // What the layer shows: its colour by how much of it covers, so what an empty pixel holds does not count.
+    fn shown(s: &Session, id: LayerId) -> Vec<f32> {
+        let doc = &s.active().unwrap().doc;
+        let surface = doc.layer(id).unwrap().surface().unwrap();
+        let n = surface.channels();
+        surface.read_region(doc.bounds()).chunks_exact(n).flat_map(|px| px.iter().map(|v| v * px[n - 1])).collect()
+    }
+    let apart = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    let mut s = session(8);
+    let ids = [text_layer(&mut s, "Will it"), text_layer(&mut s, "Mmmm")];
+    let here = ids.map(|id| shown(&s, id));
+    // The file: its layers name the same font, and are laid out and drawn with one of other widths.
+    let mut file = Document::clone(&s.active().unwrap().doc);
+    let there = ids.map(|id| {
+        s.execute("text.setStyle", json!({"layer": id.0, "fontFamily": kition_photo_text::fonts::MONO_FAMILY})).unwrap();
+        let drawn = text(&s, id).clone();
+        let (dpi, bounds) = (file.resolution_dpi, layout(&file, &drawn).bounds().unwrap());
+        let own = layout(
+            &file,
+            match &file.layer(id).unwrap().content {
+                LayerContent::Text(t) => t,
+                _ => panic!("type"),
+            },
+        );
+        let own = own.bounds().unwrap();
+        assert!(((bounds[2] - bounds[0]) - (own[2] - own[0])).abs() > 10.0, "the fonts measure otherwise: {bounds:?}, {own:?}");
+        let LayerContent::Text(t) = &mut file.layer_mut(id).unwrap().content else { panic!("type") };
+        t.cache.clone_from(&drawn.cache);
+        t.psd_raw = Some(std::sync::Arc::new(kition_photo_text::psd::build_tysh(t, dpi, Some(bounds))));
+        shown(&s, id)
+    });
+    let bytes = kition_photo_io::export(&file, "poster.psd", &Default::default()).unwrap().bytes;
+    s.add_document(kition_photo_io::import("poster.psd", &bytes).unwrap().document, None);
+    let types = |s: &Session| -> Vec<LayerId> {
+        s.active().unwrap().doc.walk().into_iter().filter(|(_, _, l)| matches!(l.content, LayerContent::Text(_))).map(|(_, _, l)| l.id).collect()
+    };
+    let opened = types(&s);
+    assert_eq!(opened.len(), 2);
+    for (i, id) in opened.iter().enumerate() {
+        let now = shown(&s, *id);
+        assert!(apart(&now, &there[i]) <= 1.0 / 255.0 && apart(&now, &here[i]) > 0.5, "the control: the file's picture shows");
+    }
+    let steps = s.active().unwrap().history.past_len();
+    assert_eq!(s.execute("text.updateAllTextLayers", json!({})).unwrap()["updated"], 2);
+    assert_eq!(s.active().unwrap().history.past_len(), steps + 1);
+    for (i, id) in opened.iter().enumerate() {
+        let off = apart(&shown(&s, *id), &here[i]);
+        assert!(off <= 1.0 / 255.0, "layer {i} is as it is written here, off by {off}");
+    }
+}
+
 #[test]
 fn rasterize_type_layer() {
     let mut s = session(8);
