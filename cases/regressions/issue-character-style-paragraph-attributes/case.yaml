@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-character-style-paragraph-attributes
+feature: photo.type.styles
+intent: >-
+  A new character style asked for with a paragraph's attribute (an alignment, a space before) is
+  refused, as a change of one is, and nothing is made; its description names character attributes
+  only. Before, the style was made without the attribute and nothing said so.
+layer: gate
+source:
+  kind: probe
+  from: 'text.characterStyle.new {"fromSelection": false, "attrs": {"fontSize": 36, "align": "center"}}'
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_character_style_refuses_paragraph_attributes }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-28"

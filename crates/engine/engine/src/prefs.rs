@@ -1474,19 +1474,18 @@ fn preferences_section(s: &mut Session, p: &Value) -> Result<Value> {
 /// Edit › Keyboard Shortcuts (engine part): list, change and reset application shortcuts.
 fn keyboard_shortcuts(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "edit.keyboardShortcuts";
-    if let Some(r) = p.get("reset") {
-        match r {
-            Value::Bool(true) => s.edit_prefs(|p| p.shortcuts.clear()),
-            Value::Array(ids) => s.edit_prefs(|p| {
-                for id in ids.iter().filter_map(Value::as_str) {
-                    p.shortcuts.remove(id);
-                }
-            }),
-            _ => {}
+    // What is reset and what is set are one change: a refused key leaves every shortcut as it was.
+    let mut next = s.prefs().clone();
+    match p.get("reset") {
+        Some(Value::Bool(true)) => next.shortcuts.clear(),
+        Some(Value::Array(ids)) => {
+            for id in ids.iter().filter_map(Value::as_str) {
+                next.shortcuts.remove(id);
+            }
         }
+        _ => {}
     }
     if let Some(m) = p.get("set").and_then(Value::as_object) {
-        let mut next = s.prefs().clone();
         for (id, v) in m {
             if !bindable().any(|(b, _)| b == id) && !p.get("allowUnknown").and_then(Value::as_bool).unwrap_or(false) {
                 return Err(bad(cmd, format!("unknown command `{id}`")));
@@ -1511,6 +1510,8 @@ fn keyboard_shortcuts(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
         }
+    }
+    if p.get("reset").is_some() || p.get("set").is_some() {
         s.edit_prefs(|p| *p = next);
     }
     let prefs = s.prefs();
@@ -1658,7 +1659,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Keyboard Shortcuts…",
             ["Edit"],
             Some("Cmd+Alt+Shift+K"),
-            r##"{"set":{…}? (by command id, or tools.temporary.hand, zoomIn, zoomOut, its keys: "Cmd+Shift+X", "" removes them, null is the default),"reset":true|["<id>",…]?,"removeConflicts":bool=true,"filter":str?,"list":bool=false}"##,
+            r##"{"set":{…}? (by command id, or tools.temporary.hand, tools.temporary.zoomIn, tools.temporary.zoomOut, its keys: "Cmd+Shift+X", "" removes them, null is the default),"reset":true|["<id>",…]?,"removeConflicts":bool=true,"filter":str?,"list":bool=false}"##,
             keyboard_shortcuts,
             true
         ),

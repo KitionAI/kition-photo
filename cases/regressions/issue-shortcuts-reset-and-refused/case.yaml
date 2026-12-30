@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-shortcuts-reset-and-refused
+feature: photo.app.preferences
+intent: >-
+  A reset of the keyboard shortcuts and new keys given in one call are one change: with a command id
+  that is none, or a key that is no text, the call is refused and every shortcut stays as the person
+  set it. The description names the temporary tools by their whole ids. Before, the shortcuts were
+  cleared first, and the refusal left them so.
+layer: gate
+source:
+  kind: probe
+  from: 'edit.keyboardShortcuts {"reset": true, "set": {"zoomIn": "Ctrl+Space"}} with shortcuts of the person''s own'
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_refused_shortcut_keeps_the_ones_there_were }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-28"
