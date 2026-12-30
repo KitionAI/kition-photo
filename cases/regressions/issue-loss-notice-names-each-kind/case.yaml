@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-loss-notice-names-each-kind
+feature: photo.editor.file-io
+intent: >-
+  The editor's notice that a PSD does not keep everything puts what it tells of together by kind: it
+  names up to five layers of a kind and says how many more there are, so that seven movies leave the
+  timeline in it. A long notice scrolls, and so do the details of an error; in a window without room
+  for all of them the newest is in view.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: web/src/io/io.test.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "the notice of a PSD names every kind", src/io/io.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, editor.spec.mjs, --project=chromium, --grep, UI65] }
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, editor.spec.mjs, --project=chromium, --grep, UI66] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-30"

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The editor's notice that a PSD does not keep everything puts what it tells of together by kind: it names up to five
+  layers of a kind and says how many more there are, so that a timeline is in it, however many layers have a movie.
+  A long notice scrolls, and so do the details of an error; the newest is in view.
+
 ## 0.2.2026123007
 
 - New keyboard shortcuts given with a reset, one of them for a command there is not, are refused and leave the

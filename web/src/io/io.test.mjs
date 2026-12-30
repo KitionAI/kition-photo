@@ -228,6 +228,30 @@ test('what a PSD does not keep is told when it comes, once', () => {
   assert.equal(notice.next(t, [movie]), null)
 })
 
+test('the notice of a PSD names every kind it does not keep, however many layers one of them is on', () => {
+  const timeline = { kind: 'timeline', text: 'the timeline' }
+  const layers = (kind, count) => Array.from({ length: count }, (_, i) => ({ kind, name: `L${i}`, text: '' }))
+  for (const locale of ['en-US', 'zh-CN']) {
+    const t = strings(locale)
+    for (const kind of NOT_KEPT_KINDS.filter((kind) => kind !== 'timeline')) {
+      const { message } = notKeptNotice(t, [...layers(kind, 7), timeline])
+      const said = t(`notKept.${kind}`, { name: ['L0', 'L1', 'L2', 'L3', 'L4'].join(t('loss.between')) })
+      assert.notEqual(said, `notKept.${kind}`)
+      assert.ok(message.includes(said), `${locale} ${kind}: ${message}`)
+      assert.ok(message.includes(t('notKept.timeline')), `${locale} ${kind}: ${message}`)
+      assert.ok(message.includes(t('loss.moreAlike', { count: 2 })), `${locale} ${kind}: ${message}`)
+    }
+  }
+  const t = strings('en-US')
+  assert.match(notKeptNotice(t, [...layers('movie', 7), timeline]).message, /layer “L0”, “L1”, “L2”, “L3”, “L4” it keeps.* for 2 more\. It has no place for the timeline\. The rest/)
+  assert.match(notKeptNotice(t, layers('movie', 2)).message, /layer “L0”, “L1” it keeps only the frame that shows\. The rest/)
+  // One that comes later is named, though the ones before it had filled the sentence.
+  const notice = new NotKeptNotice()
+  notice.next(t, layers('movie', 6))
+  assert.equal(notice.next(t, layers('movie', 6)), null, 'the sixth was counted')
+  assert.match(notice.next(t, layers('movie', 7)).message, /layer “L6”, “L0”/)
+})
+
 test('the picture on the clipboard is the editor\'s own copy only when it is that picture', async () => {
   // An "image" here is a header byte (how it was written) and its pixels.
   const png = (written, ...pixels) => new Uint8Array([written, ...pixels])

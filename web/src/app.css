@@ -2562,17 +2562,29 @@ html[data-photo-picks] .kui-dialog-backdrop {
     left: 100%;
   }
 }
+/* Where the window has no room for all of them the area scrolls, from its end: the newest is at the bottom.
+   The padding is for their shadows, which the area would cut off. */
 .photo-notices {
   position: fixed;
-  right: 16px;
-  bottom: 40px;
+  right: 8px;
+  bottom: 32px;
   z-index: 60;
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column-reverse;
+  width: 356px;
+  max-height: calc(100vh - 40px);
+  padding: 8px;
+  overflow-y: auto;
+}
+.photo-notices-list {
+  display: flex;
+  flex: none;
   flex-direction: column;
   gap: 8px;
-  width: 340px;
 }
 .photo-notice {
+  flex: none;
   padding: 10px 12px;
   border: 1px solid var(--kit-border);
   border-left: 3px solid var(--kit-danger);
@@ -2584,6 +2596,13 @@ html[data-photo-picks] .kui-dialog-backdrop {
 }
 .photo-notice[data-told] {
   border-left-color: var(--kit-primary);
+}
+/* What a notice says scrolls in it when it is long, so that the others have room beside it. */
+.photo-notice-message,
+.photo-notice-detail[open] {
+  max-height: calc(50vh / var(--photo-notices));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 .photo-notice-actions {
   display: flex;

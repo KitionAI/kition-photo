@@ -2813,3 +2813,99 @@ for (const control of ['options', 'properties']) {
     expect((await e.run('text.info', { layer: (await e.state()).activeLayer })).runs[0].style.fontFamily).toBe('JetBrains Mono')
   })
 }
+
+test('UI65: a notice that tells much stays in the window and scrolls', async ({ editor: e }) => {
+  await e.open('Scenario.psd')
+  await e.page.setViewportSize({ width: 1024, height: 600 })
+  const body = e.kit.locator('body')
+  await body.evaluate(async () => {
+    const { tellNotice } = await import('/src/io/ErrorNotices.tsx')
+    const { NOT_KEPT_KINDS, notKeptNotice } = await import('/src/io/lossNotice.ts')
+    const { CATALOGS } = await import('/src/strings.ts')
+    const t = (key, values = {}) => (CATALOGS['en-US'][key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''))
+    const losses = NOT_KEPT_KINDS.flatMap((kind) => [1, 2, 3, 4, 5].map((n) => ({ kind, name: `A layer with a long name, as people give them ${n}`, text: '' })))
+    const { title, message } = notKeptNotice(t, losses)
+    tellNotice(title, message, { action: { label: 'Save as', run: () => {} } })
+  })
+  const notices = e.kit.locator('.photo-notice')
+  // Whether each notice is in the window, with a line of its text in sight.
+  const seen = () => notices.evaluateAll((all) => all.map((notice) => {
+    const { top, bottom } = notice.getBoundingClientRect()
+    return top >= 0 && bottom <= window.innerHeight && notice.querySelector('.photo-notice-message').clientHeight >= 14
+  }))
+  await expect(notices).toHaveCount(1)
+  expect(await seen()).toEqual([true])
+  const message = e.kit.getByTestId('photo-notice-message')
+  const toTheEnd = () => message.evaluate((text) => text.scrollHeight - text.clientHeight - text.scrollTop)
+  expect(await toTheEnd()).toBeGreaterThan(100)
+  await message.hover()
+  await e.page.mouse.wheel(0, 100_000)
+  await expect.poll(toTheEnd).toBeLessThanOrEqual(1)
+  // Two more beside it, as many as there can be: a long one and an error.
+  await body.evaluate(async () => {
+    const { pushNotice, tellNotice } = await import('/src/io/ErrorNotices.tsx')
+    tellNotice('Another', 'Words to read. '.repeat(100))
+    pushNotice('An error', 'It did not work.', null, true)
+  })
+  await expect(notices).toHaveCount(3)
+  expect(await seen()).toEqual([true, true, true])
+  for (const left of [1, 0]) {
+    await e.kit.getByTestId('photo-notice-close').first().click()
+    await expect(e.kit.getByTestId('photo-notice')).toHaveCount(left)
+  }
+})
+
+test('UI66: the details of an error leave room for the notices after it', async ({ editor: e }) => {
+  await e.open('Scenario.psd')
+  await e.page.setViewportSize({ width: 1024, height: 600 })
+  const body = e.kit.locator('body')
+  const notices = e.kit.locator('.photo-notice')
+  const details = e.kit.getByTestId('photo-error-detail')
+  const fail = (title) => body.evaluate(async (_, title) => {
+    const { pushNotice } = await import('/src/io/ErrorNotices.tsx')
+    pushNotice(title, 'It did not work.', 'What the engine said about it. '.repeat(200), true)
+  }, title)
+  // Whether each notice is in the window with its close button and a line of its text, and nothing of it hangs out below.
+  const seen = () => notices.evaluateAll((all) => all.map((notice) => {
+    const text = notice.querySelector('.photo-notice-message')
+    const inside = [notice, notice.querySelector('button'), text].map((part) => part.getBoundingClientRect())
+      .every(({ top, bottom }) => top >= 0 && bottom <= window.innerHeight)
+    return inside && text.clientHeight >= 14 && notice.scrollHeight <= notice.clientHeight + 1
+  }))
+  await fail('An error')
+  await details.locator('summary').click()
+  await expect(details).toHaveAttribute('open', '')
+  expect(await seen()).toEqual([true])
+  await body.evaluate(async () => {
+    const { tellNotice } = await import('/src/io/ErrorNotices.tsx')
+    tellNotice('Not in the file', 'The timeline.')
+  })
+  await expect(notices).toHaveCount(2)
+  expect(await seen()).toEqual([true, true])
+  const toTheEnd = () => details.evaluate((text) => text.scrollHeight - text.clientHeight - text.scrollTop)
+  expect(await toTheEnd()).toBeGreaterThan(100)
+  await details.hover()
+  await e.page.mouse.wheel(0, 100_000)
+  await expect.poll(toTheEnd).toBeLessThanOrEqual(1)
+  // As many as there can be, both errors with their details open.
+  await fail('Another error')
+  await expect(notices).toHaveCount(3)
+  await details.nth(1).locator('summary').click()
+  await expect(details.nth(1)).toHaveAttribute('open', '')
+  expect(await seen()).toEqual([true, true, true])
+  // A window with no room for three: the newest is in view, and the ones before it are above.
+  await e.page.setViewportSize({ width: 1024, height: 240 })
+  await body.evaluate(async () => {
+    const { tellNotice } = await import('/src/io/ErrorNotices.tsx')
+    tellNotice('This PSD does not keep everything', 'It has no place for the timeline.', { action: { label: 'Save as', run: () => {} } })
+  })
+  await expect(notices.last()).toContainText('It has no place for the timeline.')
+  expect((await seen()).map((all, at) => at === 1 || all)).toEqual([false, true, true])
+  await notices.last().locator('.photo-notice-title').hover()
+  await e.page.mouse.wheel(0, -100_000)
+  await expect.poll(async () => (await seen())[0]).toBe(true)
+  // So is one that comes while the person looks at those above.
+  await fail('A third error')
+  await expect(notices.last()).toContainText('A third error')
+  expect((await seen()).at(-1)).toBe(true)
+})

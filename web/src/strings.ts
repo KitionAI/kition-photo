@@ -704,6 +704,8 @@ const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['loss.notKeptTitle', 'This PSD does not keep everything', '此 PSD 不会保留全部内容'],
   ['loss.notKeptWhatNow', 'The rest is saved. A Kition Image keeps all of it.', '其余内容会正常保存。Kition 图像可保留全部内容。'],
   ['loss.more', 'And {count} more.', '另有 {count} 项。'],
+  ['loss.between', '”, “', '”“'],
+  ['loss.moreAlike', 'The same goes for {count} more.', '另有 {count} 项也是如此。'],
   ['unread.layerPixels', 'The pixels of layer “{name}” are damaged.', '图层“{name}”的像素已损坏。'],
   ['unread.layerMask', 'The mask of layer “{name}” is damaged.', '图层“{name}”的蒙版已损坏。'],
   ['unread.filterMask', 'The filter mask of layer “{name}” is damaged.', '图层“{name}”的滤镜蒙版已损坏。'],
