@@ -286,3 +286,36 @@ fn turns_on_empty_and_tiny_documents_never_panic() {
         assert!(s.execute(command(t), json!({})).is_err(), "no document");
     }
 }
+
+#[test]
+fn a_gradient_stroke_keeps_its_direction_after_a_canvas_turn_and_move() {
+    let square = |x: i32, angle: f64| {
+        let mut s = Session::new();
+        s.execute("file.new", json!({"width": 100, "height": 100})).unwrap();
+        s.execute(
+            "shape.add",
+            json!({"frame": {"x": x, "y": 20, "width": 60, "height": 60}, "fill": null,
+            "stroke": {"width": 8, "paint": {"gradient": {"angle": angle, "stops": [[0, {"rgb": "#ff0000"}], [1, {"rgb": "#0000ff"}]]}}}}),
+        )
+        .unwrap();
+        s
+    };
+    for (turn, angle) in
+        [(Turn::Cw90, 90.0), (Turn::Ccw90, -90.0), (Turn::Rotate180, 180.0), (Turn::FlipHorizontal, 180.0), (Turn::FlipVertical, 0.0)]
+    {
+        let mut s = square(20, 0.0);
+        s.execute(command(turn), json!({})).unwrap();
+        let info = s.execute("shape.info", json!({})).unwrap();
+        assert_eq!(info["stroke"]["paint"]["gradient"]["angle"], angle);
+        let before = kition_photo_compose::flatten(doc(&s));
+        s.execute("layer.translate", json!({"dx": 1})).unwrap();
+        let moved = kition_photo_compose::flatten(doc(&s));
+        // A linear gradient samples the top-left corner of each pixel. Compare a fresh
+        // rendering with the same sampling grid, including for a reversed axis.
+        let drawn = kition_photo_compose::flatten(doc(&square(21, angle)));
+        assert!(moved.px == drawn.px, "{turn:?}");
+        if matches!(turn, Turn::Cw90) {
+            assert_eq!(before.px[70 * 100 + 20], moved.px[70 * 100 + 21]);
+        }
+    }
+}
