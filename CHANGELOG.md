@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026123007
+
 - New keyboard shortcuts given with a reset, one of them for a command there is not, are refused and leave the
   shortcuts as they were; they were cleared.
 - A new character style asked for with a paragraph's attribute, such as an alignment, is refused; it was made
