@@ -595,3 +595,30 @@ fn path_stroke_rejects_oversized_brush_before_rendering() {
     let result = s.execute("path.stroke", json!({"size": 1e30}));
     assert!(result.is_err(), "path strokes share the bounded paint renderer");
 }
+
+#[test]
+fn editing_a_resized_line_keeps_the_width_of_its_path() {
+    let mut s = session(100, 80, 8);
+    s.execute("shape.add", json!({"kind": "line", "from": [20, 40], "to": [80, 40], "strokeWidth": 12})).unwrap();
+    s.execute("image.imageSize", json!({"width": 200, "height": 160})).unwrap();
+    let scaled = s.execute("shape.info", json!({})).unwrap();
+    assert_eq!(scaled["area"]["height"], 24);
+    let longer = s.execute("shape.edit", json!({"to": [180, 80]})).unwrap();
+    assert_eq!(longer["area"]["height"], 24);
+    assert_eq!(scaled["live"]["strokeWidth"], 24.0);
+    assert!(s.undo());
+    assert!(s.undo());
+    assert_eq!(s.execute("shape.info", json!({})).unwrap()["live"]["strokeWidth"], 12.0);
+    s.execute("image.imageSize", json!({"width": 200, "height": 80})).unwrap();
+    assert_eq!(s.execute("shape.info", json!({})).unwrap()["live"]["strokeWidth"], 12.0);
+    s.execute("image.imageSize", json!({"width": 200, "height": 40})).unwrap();
+    assert_eq!(s.execute("shape.info", json!({})).unwrap()["live"]["strokeWidth"], 6.0);
+
+    // A 3-4-5 line becomes a 12-5-13 line. Its area grows fivefold, from 5 × 13 to 13 × 25.
+    let mut s = session(40, 40, 8);
+    s.execute("shape.add", json!({"kind": "line", "from": [10, 10], "to": [13, 14], "strokeWidth": 13})).unwrap();
+    s.execute("image.imageSize", json!({"width": 160, "height": 50})).unwrap();
+    assert_eq!(s.execute("shape.info", json!({})).unwrap()["live"]["strokeWidth"], 25.0);
+    s.execute("image.imageRotation.rotate90cw", json!({})).unwrap();
+    assert_eq!(s.execute("shape.info", json!({})).unwrap()["live"]["strokeWidth"], 25.0);
+}
