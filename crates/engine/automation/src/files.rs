@@ -37,8 +37,8 @@ fn with_native(opts: &ExportOptions) -> ExportOptions {
 }
 
 /// Save or export `doc` to `path`, choosing the format from the extension (or `format_override`,
-/// an extension such as `"png"`). Returns warnings about lost data.
-pub fn save(doc: &Document, path: &Path, format_override: Option<&str>, opts: &ExportOptions) -> Result<Vec<String>, AutomationError> {
+/// an extension such as `"png"`). Returns the bytes written and warnings about lost data.
+pub fn save(doc: &Document, path: &Path, format_override: Option<&str>, opts: &ExportOptions) -> Result<(Vec<u8>, Vec<String>), AutomationError> {
     let ext = format_override
         .map(|f| f.trim_start_matches('.').to_ascii_lowercase())
         .or_else(|| path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()))
@@ -46,7 +46,7 @@ pub fn save(doc: &Document, path: &Path, format_override: Option<&str>, opts: &E
     let r = kition_photo_io::export(doc, &ext, &with_native(opts))?;
     // Crash-safe: a failed write never destroys the previous file.
     kition_photo_format::atomic_write(path, &r.bytes).map_err(|e| AutomationError::Io(e.to_string()))?;
-    Ok(r.warnings)
+    Ok((r.bytes, r.warnings))
 }
 
 /// Encode a document for a capability-scoped write. Unlike [`save`], this never obtains ambient

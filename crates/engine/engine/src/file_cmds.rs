@@ -294,7 +294,7 @@ pub(crate) fn flattened(doc: &Document, fmt: PixelFormat) -> Surface {
 fn close_all(s: &mut Session) -> Result<Value> {
     let n = s.documents().len();
     while !s.documents().is_empty() {
-        s.close(s.documents().len() - 1);
+        s.remove_document(s.documents().len() - 1);
     }
     Ok(json!({"closed": n}))
 }
@@ -304,14 +304,10 @@ fn close_others(s: &mut Session, p: &Value) -> Result<Value> {
     if keep >= s.documents().len() {
         return Err(EngineError::BadParams { cmd: "file.closeOthers".into(), msg: format!("no document {keep}") });
     }
-    let n = s.documents().len() - 1;
-    for i in (0..s.documents().len()).rev() {
-        if i != keep {
-            s.close(i);
-        }
-    }
+    let others: Vec<usize> = (0..s.documents().len()).filter(|i| *i != keep).collect();
+    s.close_documents(&others)?;
     s.set_active(0);
-    Ok(json!({"closed": n}))
+    Ok(json!({"closed": others.len()}))
 }
 
 /// File › Revert: reload the saved file as one history step (undoable, as a
@@ -350,13 +346,22 @@ fn save_a_copy(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let mut doc = (*d.doc).clone();
-    if p.get("layers").and_then(Value::as_bool) == Some(false) {
+    let layered = p.get("layers").and_then(Value::as_bool) != Some(false);
+    if !layered {
         // "Layers" unchecked in Save a Copy: write the flattened image.
         let fmt = doc.pixel_format();
         let px = flattened(&doc, fmt);
         doc.layers = vec![Layer::new("Background", LayerContent::Raster(px))];
     }
-    let warnings = save_doc(&doc, &path, SaveOpts::default())?;
+    let (bytes, warnings) = encode(&doc, &path, SaveOpts::default())?;
+    write_file(&path, &bytes)?;
+    // A PSD does not keep everything.
+    if layered
+        && extension == "kphoto"
+        && let Some(index) = s.active_index()
+    {
+        crate::object_layer_cmds::saved_whole(s, index, &path, &bytes, false);
+    }
     Ok(json!({"path": path, "warnings": warnings}))
 }
 

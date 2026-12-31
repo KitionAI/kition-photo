@@ -5,6 +5,7 @@ use std::io::Write;
 
 use base64::Engine as _;
 use kition_photo_automation::{AuthorizedWorkspace, Headless};
+use kition_photo_doc::{LayerContent, LayerId, SmartSource};
 use serde_json::{Value, json};
 
 fn ok(h: &mut Headless, method: &str, params: Value) -> Value {
@@ -24,6 +25,35 @@ fn run(h: &mut Headless, id: &str, params: Value) -> Value {
 
 fn run_err(h: &mut Headless, id: &str, params: Value) -> String {
     err(h, "engine.execute", json!({"command": id, "params": params}))
+}
+
+/// A layer of `color` over everything in the active document.
+fn cover(h: &mut Headless, color: &str) {
+    run(h, "layer.new.layer", json!({}));
+    run(h, "edit.fill", json!({"color": {"rgb": color}}));
+}
+
+/// The colour in the middle of the document at `index`, 16 px wide and 8 px high.
+fn middle(h: &mut Headless, index: usize) -> [u8; 4] {
+    decode_render(&ok(h, "doc.render", json!({"index": index, "maxSide": 0}))).to_rgba8().as_chunks::<4>().0[4 * 16 + 8]
+}
+
+/// What the object layer `layer` of the first document has as its source.
+fn source(h: &Headless, layer: u64) -> SmartSource {
+    let LayerContent::Smart(object) = &h.session.documents()[0].doc.layer(LayerId(layer)).unwrap().content else { panic!("an object layer") };
+    object.source.clone()
+}
+
+/// The contents at `index` do not close: they were saved, and would embed their linked layer.
+fn stays_open(h: &mut Headless, index: usize) {
+    let before = ok(h, "session.list", json!({}));
+    let error = err(h, "doc.close", json!({"index": index}));
+    assert!(error.contains(&format!("nothing was closed: the changes of document {index} ")), "{error}");
+    assert!(
+        error.contains("Save them into the layer (layer.objectLayers.saveContents), which embeds them, or save a copy of the document as a .kphoto"),
+        "{error}"
+    );
+    assert_eq!(ok(h, "session.list", json!({})), before);
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {
@@ -315,6 +345,284 @@ fn object_layer_commands_refuse_real_linked_files_without_changing_the_session()
         assert_eq!(ok(&mut h, "session.list", json!({}))["documents"].as_array().unwrap().len(), 1);
     }
     assert_eq!(std::fs::read(dir.join("external.png")).unwrap(), original);
+    drop(h);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Closing the changed contents of an object layer saves them into the layer, also when they were saved as a
+/// file before; when the layer is gone, they stay open. A .kphoto file of their own has all of them while it is as
+/// it was saved, and a PSD does not.
+#[test]
+fn closing_object_contents_keeps_what_cannot_go_into_the_layer() {
+    let dir = tmp("object-contents");
+    let mut h = workspace(&dir);
+    let shown = |h: &mut Headless| decode_render(&ok(h, "doc.render", json!({"index": 0, "maxSide": 0}))).to_rgba8()[..4].to_vec();
+    ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+    cover(&mut h, "#ff0000");
+    let layer = run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}))["layer"].clone();
+    run(&mut h, "layer.objectLayers.editContents", json!({}));
+    cover(&mut h, "#0000ff");
+    ok(&mut h, "doc.save", json!({"path": "contents.kphoto"}));
+    cover(&mut h, "#00ff00");
+    assert_eq!(shown(&mut h), [255, 0, 0, 255]);
+    ok(&mut h, "doc.close", json!({"index": 1}));
+    assert_eq!(shown(&mut h), [0, 255, 0, 255]);
+
+    // A selection that floats is where it was moved to: it shows what is below the place it left.
+    run(&mut h, "layer.objectLayers.editContents", json!({"layer": layer}));
+    cover(&mut h, "#ffff00");
+    cover(&mut h, "#0000ff");
+    run(&mut h, "select.rect", json!({"x": 0, "y": 0, "width": 1, "height": 1}));
+    run(&mut h, "select.float", json!({"dx": 1}));
+    ok(&mut h, "doc.close", json!({"index": 1}));
+    assert_eq!(shown(&mut h), [255, 255, 0, 255]);
+
+    for (file, now) in [("own.kphoto", [255, 255, 0, 255]), ("own.psd", [255, 0, 255, 255])] {
+        run(&mut h, "layer.objectLayers.editContents", json!({"layer": layer}));
+        cover(&mut h, "#ff00ff");
+        ok(&mut h, "doc.save", json!({"path": file}));
+        ok(&mut h, "doc.close", json!({"index": 1}));
+        assert_eq!(shown(&mut h), now, "{file}");
+    }
+
+    run(&mut h, "layer.objectLayers.editContents", json!({"layer": layer}));
+    cover(&mut h, "#0000ff");
+    ok(&mut h, "doc.select", json!({"index": 0}));
+    run(&mut h, "layer.delete", json!({"layer": layer}));
+    let before = ok(&mut h, "session.list", json!({}));
+    assert_eq!(before["documents"].as_array().unwrap().len(), 2);
+    for error in [err(&mut h, "doc.close", json!({"index": 1})), run_err(&mut h, "file.close", json!({"document": 1}))] {
+        assert!(error.contains("nothing was closed: the changes of document 1 ") && error.contains("the layer was deleted"), "{error}");
+        assert!(error.contains("save a copy of the document as a .kphoto file (file.saveCopy, or doc.save in automation)"), "{error}");
+        assert_eq!(ok(&mut h, "session.list", json!({})), before);
+    }
+    ok(&mut h, "doc.save", json!({"index": 1, "path": "copy.psd"}));
+    let gone = |h: &mut Headless| {
+        let error = err(h, "doc.close", json!({"index": 1}));
+        assert!(error.contains("nothing was closed: the changes of document 1 ") && error.contains("the layer was deleted"), "{error}");
+    };
+    gone(&mut h);
+    // As the error says; another document takes the file, then it is gone.
+    let save = |h: &mut Headless, index: usize| ok(h, "doc.save", json!({"index": index, "path": "copy.kphoto"}));
+    save(&mut h, 1);
+    save(&mut h, 0);
+    gone(&mut h);
+    save(&mut h, 1);
+    std::fs::remove_file(dir.join("copy.kphoto")).unwrap();
+    gone(&mut h);
+    save(&mut h, 1);
+    ok(&mut h, "doc.close", json!({"index": 1}));
+    assert_eq!(ok(&mut h, "session.list", json!({}))["documents"].as_array().unwrap().len(), 1);
+    drop(h);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Contents of a linked layer that were saved as a PSD count as saved, and closing does not embed them: they stay
+/// open and the layer stays linked, whether its file is there or not. They close once they are saved as a .kphoto
+/// file, with the layer still linked, or into the layer, which embeds them.
+#[test]
+fn contents_of_a_linked_layer_saved_as_a_psd_stay_open() {
+    let dir = tmp("linked-contents");
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let file = at("Card.kphoto");
+    let linked = SmartSource::Linked { path: file.clone() };
+    for embed in [false, true] {
+        let mut h = Headless::trusted_local();
+        ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+        cover(&mut h, "#ff0000");
+        let layer = run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}))["layer"].as_u64().unwrap();
+        run(&mut h, "layer.objectLayers.convertToLinked", json!({"path": file}));
+        run(&mut h, "layer.objectLayers.editContents", json!({}));
+        cover(&mut h, "#0000ff");
+        ok(&mut h, "doc.save", json!({"index": 1, "path": at("copy.psd")}));
+        std::fs::rename(&file, at("away")).unwrap();
+        stays_open(&mut h, 1);
+        assert_eq!(source(&h, layer), linked);
+        std::fs::rename(at("away"), &file).unwrap();
+        stays_open(&mut h, 1);
+        assert_eq!(source(&h, layer), linked);
+        if embed {
+            run(&mut h, "layer.objectLayers.saveContents", json!({}));
+        } else {
+            ok(&mut h, "doc.save", json!({"index": 1, "path": at("copy.kphoto")}));
+        }
+        ok(&mut h, "doc.close", json!({"index": 1}));
+        assert_eq!((h.session.documents().len(), source(&h, layer) == linked), (1, !embed));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Contents of a layer that is linked to a file close once they were saved to that file, a PSD too, and the layer stays
+/// linked. A copy beside it is not the layer's. A flat image has not all of them: they are saved into the layer as well.
+#[test]
+fn contents_saved_to_the_file_of_their_layer_close() {
+    let dir = tmp("linked-own-file");
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    for (name, stays_linked) in [("Card.psd", true), ("Card.png", false)] {
+        let linked = SmartSource::Linked { path: at(name) };
+        let mut h = Headless::trusted_local();
+        ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+        cover(&mut h, "#ff0000");
+        ok(&mut h, "doc.save", json!({"path": at(name)}));
+        let layer = run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}))["layer"].as_u64().unwrap();
+        run(&mut h, "layer.objectLayers.relinkToFile", json!({"path": at(name)}));
+        assert_eq!(source(&h, layer), linked);
+        run(&mut h, "layer.objectLayers.editContents", json!({}));
+        cover(&mut h, "#0000ff");
+        if stays_linked {
+            ok(&mut h, "doc.save", json!({"index": 1, "path": at("copy.psd")}));
+            stays_open(&mut h, 1);
+        }
+        ok(&mut h, "doc.save", json!({"index": 1, "path": at(name)}));
+        ok(&mut h, "doc.close", json!({"index": 1}));
+        assert_eq!((h.session.documents().len(), source(&h, layer) == linked), (1, stays_linked), "{name}");
+        run(&mut h, "layer.objectLayers.editContents", json!({"layer": layer}));
+        assert_eq!(middle(&mut h, 1), [0, 0, 255, 255], "{name}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A change of one frame of a video layer is saved into the layer the contents are in when they close at another frame,
+/// also when a file of their own has them as they were before it.
+#[test]
+fn a_change_of_another_video_frame_is_saved_when_contents_close() {
+    let dir = tmp("video-contents");
+    for own in [false, true] {
+        let mut h = Headless::trusted_local();
+        ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+        cover(&mut h, "#ff0000");
+        let layer = run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}))["layer"].as_u64().unwrap();
+        run(&mut h, "layer.objectLayers.editContents", json!({}));
+        run(&mut h, "timeline.add", json!({"duration": 3}));
+        run(&mut h, "layer.videoLayers.newBlankVideoLayer", json!({}));
+        if own {
+            ok(&mut h, "doc.save", json!({"index": 1, "path": dir.join("Card.kphoto")}));
+        } else {
+            run(&mut h, "layer.objectLayers.saveContents", json!({}));
+        }
+        run(&mut h, "timeline.setFrame", json!({"frame": 1}));
+        run(&mut h, "edit.fill", json!({"color": {"rgb": "#0000ff"}}));
+        run(&mut h, "timeline.setFrame", json!({"frame": 0}));
+        assert_eq!(middle(&mut h, 1), [255, 0, 0, 255]);
+        ok(&mut h, "doc.close", json!({"index": 1}));
+        assert_eq!(h.session.documents().len(), 1);
+        run(&mut h, "layer.objectLayers.editContents", json!({"layer": layer}));
+        assert_eq!(middle(&mut h, 1), [255, 0, 0, 255]);
+        run(&mut h, "timeline.setFrame", json!({"frame": 1}));
+        assert_eq!(middle(&mut h, 1), [0, 0, 255, 255], "own file: {own}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Card is linked, and Badge in it is changed, saved as a PSD and closed, twice: it goes into Card. Nothing in Card is
+/// unsaved by that, so closing Card does not embed it, as closing both at once does not, also after an undo and a
+/// redo, or with a selection when the history is cleared. A change of Card itself is unsaved, and closing Card saves it
+/// into the layer.
+#[test]
+fn saved_contents_closed_into_a_linked_object_do_not_embed_it() {
+    let dir = tmp("linked-chain");
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let linked = SmartSource::Linked { path: at("Card.kphoto") };
+    let mut h = Headless::trusted_local();
+    ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+    cover(&mut h, "#ff0000");
+    run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}));
+    let card = run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}))["layer"].as_u64().unwrap();
+    run(&mut h, "layer.objectLayers.convertToLinked", json!({"path": at("Card.kphoto")}));
+    run(&mut h, "layer.objectLayers.editContents", json!({}));
+    let badge = h.session.active().unwrap().doc.layers[0].id.0;
+    for (color, now) in [("#0000ff", [0, 0, 255, 255]), ("#00ff00", [0, 255, 0, 255])] {
+        run(&mut h, "layer.objectLayers.editContents", json!({"layer": badge}));
+        cover(&mut h, color);
+        ok(&mut h, "doc.save", json!({"index": 2, "path": at("Badge.psd")}));
+        ok(&mut h, "doc.close", json!({"index": 2}));
+        assert_eq!(middle(&mut h, 1), now);
+        stays_open(&mut h, 1);
+    }
+    assert!(h.session.undo());
+    assert_eq!(middle(&mut h, 1), [0, 0, 255, 255]);
+    stays_open(&mut h, 1);
+    assert!(h.session.redo());
+    stays_open(&mut h, 1);
+    run(&mut h, "select.rect", json!({"x": 0, "y": 0, "width": 4, "height": 4}));
+    stays_open(&mut h, 1);
+    run(&mut h, "edit.purge.histories", json!({}));
+    stays_open(&mut h, 1);
+    assert_eq!((middle(&mut h, 0), source(&h, card)), ([255, 0, 0, 255], linked.clone()));
+
+    run(&mut h, "edit.deselectAll", json!({}));
+    cover(&mut h, "#ffff00");
+    ok(&mut h, "doc.close", json!({"index": 1}));
+    assert_eq!((h.session.documents().len(), middle(&mut h, 0)), (1, [255, 255, 0, 255]));
+    assert_ne!(source(&h, card), linked);
+    drop(h);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// An image with a file of its own takes the saved contents of its object when they close, and is unsaved then.
+#[test]
+fn an_image_that_takes_saved_contents_is_unsaved() {
+    let dir = tmp("contents-into-a-file");
+    let mut h = workspace(&dir);
+    ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+    cover(&mut h, "#ff0000");
+    run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}));
+    ok(&mut h, "doc.save", json!({"path": "Card.kphoto"}));
+    run(&mut h, "layer.objectLayers.editContents", json!({}));
+    cover(&mut h, "#0000ff");
+    ok(&mut h, "doc.save", json!({"index": 1, "path": "Badge.psd"}));
+    assert!(!h.session.documents()[0].is_dirty());
+    ok(&mut h, "doc.close", json!({"index": 1}));
+    assert_eq!((h.session.documents()[0].is_dirty(), middle(&mut h, 0)), (true, [0, 0, 255, 255]));
+    drop(h);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The object of a PSD that has its file in it is no linked one: its contents, saved as a PSD, close into the layer.
+#[test]
+fn contents_of_an_object_inside_a_psd_close_into_it() {
+    let dir = tmp("object-inside-a-psd");
+    let mut h = workspace(&dir);
+    ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+    cover(&mut h, "#ff0000");
+    run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}));
+    ok(&mut h, "doc.save", json!({"path": "Sheet.psd"}));
+    ok(&mut h, "doc.close", json!({}));
+    ok(&mut h, "doc.open", json!({"path": "Sheet.psd"}));
+    let layer = h.session.documents()[0].doc.layers.last().unwrap().id.0;
+    // By the id that the file has in the PSD.
+    assert!(matches!(source(&h, layer), SmartSource::Linked { .. }));
+    run(&mut h, "layer.objectLayers.editContents", json!({"layer": layer}));
+    cover(&mut h, "#0000ff");
+    ok(&mut h, "doc.save", json!({"index": 1, "path": "Card.psd"}));
+    ok(&mut h, "doc.close", json!({"index": 1}));
+    assert_eq!((h.session.documents().len(), middle(&mut h, 0)), (1, [0, 0, 255, 255]));
+    assert!(matches!(source(&h, layer), SmartSource::Embedded { .. }));
+    drop(h);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Where it may only write, the session knows whether its own file is still as it wrote it: contents close with that,
+/// as they always did, and stay open once another program replaced it. A client is given nothing of the file.
+#[test]
+fn object_contents_saved_where_only_writing_is_granted_close_while_the_file_is_theirs() {
+    let dir = tmp("object-contents-write-only");
+    let mut h = Headless::with_workspace(AuthorizedWorkspace::new(None, Some(dir.as_path())).unwrap());
+    ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+    cover(&mut h, "#ff0000");
+    let layer = run(&mut h, "layer.objectLayers.convertToObjectLayer", json!({}))["layer"].clone();
+    run(&mut h, "layer.objectLayers.editContents", json!({}));
+    cover(&mut h, "#0000ff");
+    ok(&mut h, "doc.select", json!({"index": 0}));
+    run(&mut h, "layer.delete", json!({"layer": layer}));
+    ok(&mut h, "doc.save", json!({"index": 1, "path": "copy.kphoto"}));
+    std::fs::write(dir.join("copy.kphoto"), b"of another program").unwrap();
+    let error = err(&mut h, "doc.close", json!({"index": 1}));
+    assert!(error.contains("nothing was closed: the changes of document 1 ") && error.contains("the layer was deleted"), "{error}");
+    ok(&mut h, "doc.save", json!({"index": 1, "path": "copy.kphoto"}));
+    ok(&mut h, "doc.close", json!({"index": 1}));
+    assert_eq!(ok(&mut h, "session.list", json!({}))["documents"].as_array().unwrap().len(), 1);
+    assert!(err(&mut h, "doc.open", json!({"path": "copy.kphoto"})).contains("read authority is absent"));
     drop(h);
     std::fs::remove_dir_all(dir).unwrap();
 }

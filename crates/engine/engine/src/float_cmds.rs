@@ -8,7 +8,8 @@
 //! - `select.drop` drops the piece into its layer and moves the selection with it, as one history
 //!   step.
 //! - Any other command drops the piece first (so it lands exactly where it was shown), except Undo,
-//!   which puts it back where it was cut (nothing was changed yet).
+//!   which puts it back where it was cut (nothing was changed yet), and those that close documents,
+//!   which drop it once the documents can close.
 //!
 //! While floating, the document is unchanged; [`displayed`] gives the document with the piece at
 //! its offset, for the canvas. The selection stays where it was until the drop.
@@ -173,6 +174,27 @@ fn float(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"layer": f.layer.0, "offset": [f.offset.0.saturating_sub(f.from.0), f.offset.1.saturating_sub(f.from.1)]}))
 }
 
+/// Puts `f` down in `doc`, which has it at `f.from`: its layer's pixels and the selection move.
+fn put_down_in(doc: &mut Document, f: &Floating) -> Result<()> {
+    let (dx, dy) = (f.offset.0.saturating_sub(f.from.0), f.offset.1.saturating_sub(f.from.1));
+    let moved = f.parts.moved(doc, f.offset.0, f.offset.1)?;
+    let surf = moved.layer(f.layer).and_then(|l| l.surface()).cloned().ok_or(EngineError::NoLayer(f.layer))?;
+    *doc.layer_mut(f.layer).ok_or(EngineError::NoLayer(f.layer))?.surface_mut().ok_or(EngineError::NoLayer(f.layer))? = surf;
+    doc.selection = doc.selection.as_ref().map(|sel| kition_photo_algo::resample::translate_surface(sel, dx, dy));
+    Ok(())
+}
+
+/// The document of `st` as [`drop_floating`] leaves it; its own when no piece floats or none has moved.
+pub(crate) fn put_down(st: &DocState) -> Result<Arc<Document>> {
+    let Some(f) = floating(st).filter(|f| f.offset != f.from) else { return Ok(st.doc.clone()) };
+    let mut doc = (*st.doc).clone();
+    put_down_in(&mut doc, f)?;
+    st.keeps_missing_pixels(&doc)?;
+    let mut doc = Arc::new(doc);
+    crate::kdm_bridge::follow_threads(st.kdm(), &st.doc, &mut doc);
+    Ok(doc)
+}
+
 /// Drop the floating piece into its layer and move the selection with it (one history step).
 pub fn drop_floating(s: &mut Session) -> Result<Value> {
     let Some(st) = s.active_mut() else { return Ok(json!({"dropped": false})) };
@@ -186,22 +208,18 @@ pub fn drop_floating(s: &mut Session) -> Result<Value> {
     if (dx, dy) == (0, 0) {
         return Ok(json!({"dropped": true, "offset": [0, 0]}));
     }
-    s.edit("Move", |doc, _| {
-        let moved = f.parts.moved(doc, f.offset.0, f.offset.1)?;
-        let surf = moved.layer(f.layer).and_then(|l| l.surface()).cloned().ok_or(EngineError::NoLayer(f.layer))?;
-        *doc.layer_mut(f.layer).ok_or(EngineError::NoLayer(f.layer))?.surface_mut().ok_or(EngineError::NoLayer(f.layer))? = surf;
-        doc.selection = doc.selection.as_ref().map(|sel| kition_photo_algo::resample::translate_surface(sel, dx, dy));
-        Ok(())
-    })?;
+    s.edit("Move", |doc, _| put_down_in(doc, &f))?;
     if let Some(st) = s.active_mut() {
         st.dropped = Some(Floating { from: f.offset, revision: st.revision, ..f });
     }
     Ok(json!({"dropped": true, "offset": [dx, dy]}))
 }
 
-/// Commands that leave a floating piece floating: its own, and ones that don't touch documents.
+/// Commands that leave a floating piece floating: its own, ones that don't touch documents, and those that close
+/// some, which drop it themselves ([`Session::close_documents`]).
 fn keeps_floating(id: &str) -> bool {
-    matches!(id, "select.float" | "select.drop") || ["view.", "window.", "help.", "prefs."].iter().any(|p| id.starts_with(p))
+    matches!(id, "select.float" | "select.drop" | "file.close" | "file.closeOthers" | "channel.split" | "channel.merge")
+        || ["view.", "window.", "help.", "prefs."].iter().any(|p| id.starts_with(p))
 }
 
 /// Before any command (`Session::dispatch`): Undo puts a floating piece back (and is used up:

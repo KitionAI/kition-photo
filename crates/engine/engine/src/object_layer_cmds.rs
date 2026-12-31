@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 use kition_photo_algo::resample::translate_surface;
 use kition_photo_algo::transform::Homography;
 use kition_photo_color::{BlendMode, PixelFormat};
-use kition_photo_doc::{DocId, Document, Layer, LayerContent, LayerId, LayerMask, Metadata, ObjectLayer, SmartSource};
+use kition_photo_doc::{DocId, Document, Layer, LayerContent, LayerFill, LayerId, LayerMask, Metadata, ObjectLayer, SmartSource};
 use kition_photo_geom::{Affine, Rect, Size};
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
@@ -34,11 +34,105 @@ use crate::commands::{CommandSpec, blend_from_str, layer_param};
 use crate::{EngineError, Result, Session};
 
 /// An open Edit Contents document and the object layer it updates when saved or closed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct SmartLink {
     pub child: DocId,
-    pub parent: DocId,
+    /// `None` once the layer's document was closed: another can be opened under its id.
+    pub parent: Option<DocId>,
     pub layer: LayerId,
+    /// The layer's source that the contents were opened from or last saved as, and the hash of the bytes they were
+    /// opened from.
+    source: SmartSource,
+    version: [u8; 32],
+    /// The contents as opened, or as last saved into the layer or its file, and the [`pictures`] in them then.
+    saved: Contents,
+    pictures: [u8; 32],
+    /// The contents as last saved as a file of their own (`doc.save` in automation), and as a copy (`file.saveCopy`).
+    own: Option<WholeCopy>,
+    copied: Option<WholeCopy>,
+    /// The contents as they were each time that contents of an object in them, which had nothing unsaved, were closed
+    /// into them, while they had nothing unsaved themselves: they have nothing unsaved then ([`counts_as_saved`]).
+    taken: Vec<Contents>,
+}
+
+/// A .kphoto file that was written with all of some contents.
+#[derive(Clone, Debug)]
+struct WholeCopy {
+    of: Contents,
+    path: String,
+    /// The hash of the bytes written ([`kition_photo_format::content_hash`]).
+    version: String,
+}
+
+/// What is saved of contents of an object layer, to compare them by: all but the selection, the view and what is drawn
+/// from the rest. A ruler line alone is no change either, as in every document. Of the pixels, those of every video frame
+/// too, and of the files in object layers it has a hash, and does not keep them.
+#[derive(Clone, Debug, PartialEq)]
+struct Contents {
+    rest: Document,
+    hash: [u8; 32],
+}
+
+impl Contents {
+    fn of(doc: &Document) -> Self {
+        fn take(surface: &mut Surface, hash: &mut blake3::Hasher) {
+            hash_pixels(surface, hash);
+            *surface = Surface::with_default(surface.format(), &surface.default_pixel());
+        }
+        fn layers(list: &mut [Layer], hash: &mut blake3::Hasher) {
+            for layer in list {
+                if let Some(mask) = &mut layer.mask {
+                    take(&mut mask.surface, hash);
+                }
+                for frame in layer.video.iter_mut().flat_map(|video| &mut video.frames) {
+                    take(frame, hash);
+                }
+                match &mut layer.content {
+                    LayerContent::Raster(surface) => take(surface, hash),
+                    LayerContent::Smart(object) => {
+                        if let Some(mask) = &mut object.filter_mask {
+                            take(&mut mask.surface, hash);
+                        }
+                        if let SmartSource::Embedded { bytes, .. } = &mut object.source {
+                            hash.update(&bytes.len().to_le_bytes()).update(bytes);
+                            *bytes = Arc::default();
+                        }
+                    }
+                    LayerContent::Group(group) => layers(&mut group.children, hash),
+                    _ => {}
+                }
+            }
+        }
+        let mut rest = crate::kdm_bridge::without_caches(&kition_photo_format::view_state::without_view(doc));
+        (rest.id, rest.name, rest.measurement.ruler) = (DocId(0), String::new(), None);
+        let mut hash = blake3::Hasher::new();
+        for channel in &mut rest.channels {
+            take(&mut channel.surface, &mut hash);
+        }
+        layers(&mut rest.layers, &mut hash);
+        Self { rest, hash: *hash.finalize().as_bytes() }
+    }
+}
+
+fn hash_pixels(surface: &Surface, hash: &mut blake3::Hasher) {
+    for value in surface.default_pixel() {
+        hash.update(&value.to_le_bytes());
+    }
+    hash.update(&surface.tile_count().to_le_bytes());
+    for (at, tile) in surface.tiles() {
+        hash.update(&at.tx.to_le_bytes()).update(&at.ty.to_le_bytes()).update(tile.bytes());
+    }
+}
+
+/// A hash of the pictures that the object layers of `doc` show.
+fn pictures(doc: &Document) -> [u8; 32] {
+    let mut hash = blake3::Hasher::new();
+    for (_, _, layer) in doc.walk() {
+        if let LayerContent::Smart(ObjectLayer { cache: Some(picture), .. }) = &layer.content {
+            hash_pixels(picture, &mut hash);
+        }
+    }
+    *hash.finalize().as_bytes()
 }
 
 /// PSD placed-layer keys that describe the object layer's source; stale once we change it.
@@ -151,15 +245,25 @@ fn cache_key(bytes: &[u8], fmt: PixelFormat) -> CacheKey {
 }
 
 fn cache_get(key: &CacheKey) -> Option<CacheEntry> {
-    let mut c = SOURCE_CACHE.lock().ok()?;
+    find(&mut *SOURCE_CACHE.lock().ok()?, key)
+}
+
+fn cache_put(key: CacheKey, image: SourceImage, cut: bool) {
+    if let Ok(mut c) = SOURCE_CACHE.lock() {
+        add(&mut c, key, image, cut);
+    }
+}
+
+/// The image under `key` in the cache `c`, which is the most recent then.
+fn find(c: &mut Vec<CacheEntry>, key: &CacheKey) -> Option<CacheEntry> {
     let i = c.iter().position(|e| e.key == *key)?;
     let e = c.remove(i);
     c.push(e.clone());
     Some(e)
 }
 
-fn cache_put(key: CacheKey, image: SourceImage, cut: bool) {
-    let Ok(mut c) = SOURCE_CACHE.lock() else { return };
+/// Puts `image` in the cache `c`, and lets the oldest go beyond its limits.
+fn add(c: &mut Vec<CacheEntry>, key: CacheKey, image: SourceImage, cut: bool) {
     let decodes = match c.iter().position(|e| e.key == key) {
         Some(i) => c.remove(i).decodes + 1,
         None => 1,
@@ -181,6 +285,8 @@ struct Nest {
     /// where it comes up as deep, also when it is reached there through other sources and would hold the
     /// object it lacks. The outermost source's own image is the same whatever was drawn before it.
     cut_images: Vec<(CacheKey, usize, SourceImage)>,
+    /// The cache of this one drawing in place of [`SOURCE_CACHE`] ([`draws_alike`]).
+    afresh: Option<Vec<CacheEntry>>,
 }
 
 thread_local! {
@@ -211,7 +317,8 @@ impl Drawing {
     fn known(&self, key: &CacheKey) -> Option<SourceImage> {
         NEST.with_borrow_mut(|nest| {
             let level = nest.sources.len();
-            if let Some(entry) = cache_get(key).filter(|entry| level == 1 || !entry.cut) {
+            let known = nest.afresh.as_mut().map_or_else(|| cache_get(key), |images| find(images, key));
+            if let Some(entry) = known.filter(|entry| level == 1 || !entry.cut) {
                 return Some(entry.image);
             }
             let img = nest.cut_images.iter().find(|(known, at, _)| known == key && *at == level).map(|(_, _, img)| img.clone())?;
@@ -222,12 +329,16 @@ impl Drawing {
 
     /// Keeps the image drawn: for good, or for this one drawing when it lacks an object.
     fn keep(&self, key: CacheKey, img: &SourceImage) {
-        let (level, cut) = NEST.with_borrow(|nest| (nest.sources.len(), nest.cut));
-        if cut && level > 1 {
-            NEST.with_borrow_mut(|nest| nest.cut_images.push((key, level, img.clone())));
-        } else {
-            cache_put(key, img.clone(), cut);
-        }
+        NEST.with_borrow_mut(|nest| {
+            let (level, cut) = (nest.sources.len(), nest.cut);
+            if cut && level > 1 {
+                nest.cut_images.push((key, level, img.clone()));
+            } else if let Some(images) = &mut nest.afresh {
+                add(images, key, img.clone(), cut);
+            } else {
+                cache_put(key, img.clone(), cut);
+            }
+        });
     }
 }
 
@@ -504,6 +615,108 @@ pub(crate) fn has_source(doc: &Document, sm: &ObjectLayer, read: &mut std::colle
     };
     read.insert(key, whole);
     whole
+}
+
+/// The layers of `doc` whose picture is lost when `doc` is kept as a `.kphoto`, which has no picture of an object, a text, a
+/// path or a pattern fill: it draws them on opening. So they are drawn here. That is done of what came with a PSD, which has
+/// the pictures another program or version made, and of objects whose source is not here or not whole: whatever
+/// the reason is, an object that is not drawn alike is lost. A text is set in the fonts there are, and a path is drawn a
+/// little differently by each program: these are lost when nothing is drawn of them.
+fn lost_pictures(doc: &Document) -> Vec<&Layer> {
+    let empty = |picture: Option<&Surface>| picture.is_none_or(|picture| picture.content_bounds().is_empty());
+    let mut read = std::collections::HashMap::new();
+    let mut lost = |layer: &Layer| {
+        let from_psd = !layer.psd_blocks.is_empty();
+        match &layer.content {
+            LayerContent::Smart(object) if !empty(object.cache.as_ref()) => {
+                let whole = has_source(doc, object, &mut read);
+                (from_psd || !whole) && !draws_alike(doc, object, !whole)
+            }
+            LayerContent::Text(text) if from_psd && !empty(text.cache.as_ref()) => {
+                let mut again = text.clone();
+                crate::type_cmds::refresh(doc, &mut again);
+                empty(again.cache.as_ref())
+            }
+            LayerContent::Shape(shape) if from_psd && !empty(shape.cache.as_ref()) => {
+                let mut again = shape.clone();
+                crate::vector_cmds::refresh_shape(doc, &mut again);
+                empty(again.cache.as_ref())
+            }
+            LayerContent::Fill(fill @ LayerFill::Pattern { id, name, .. }) => {
+                let shown = layer.fill_cache.as_ref().filter(|cache| cache.fill == *fill);
+                !empty(shown.map(|cache| &cache.surface)) && kition_photo_doc::pattern::find(&doc.patterns, id, name).is_none_or(|p| p.is_empty())
+            }
+            _ => false,
+        }
+    };
+    doc.walk().into_iter().map(|(_, _, layer)| layer).filter(|layer| lost(layer)).collect()
+}
+
+/// Whether `sm`, drawn from what its source gives now, looks like the picture it shows; `afresh`: with no image that was
+/// drawn before, when a file in it can have been there then.
+fn draws_alike(doc: &Document, sm: &ObjectLayer, afresh: bool) -> bool {
+    NEST.with_borrow_mut(|nest| nest.afresh = afresh.then(Vec::new));
+    let drawn = render(doc, sm);
+    NEST.with_borrow_mut(|nest| nest.afresh = None);
+    drawn.ok().flatten().zip(sm.cache.as_ref()).is_some_and(|(drawn, shown)| look_alike(&drawn, shown))
+}
+
+/// Whether `a` and `b`, pictures of one source, look alike. Every program reduces, turns and filters a picture in a way of
+/// its own, which moves an edge a little and changes single pixels along it. So they are compared by cells of 8 x 8 px:
+/// the mean colour of a cell is the same but for a twentieth, or each pixel in it lies within what the other picture has up
+/// to two pixels around it, give or take a quarter of the contrast there and a hundredth.
+fn look_alike(a: &Surface, b: &Surface) -> bool {
+    const AROUND: usize = 2;
+    const CELL: usize = 8;
+    /// A whole number of cells.
+    const BLOCK: usize = 512;
+    if a == b || a.format() != b.format() {
+        return a == b;
+    }
+    let (format, area) = (a.format(), a.content_bounds().union(&b.content_bounds()));
+    let n = format.channels();
+    let read = |surface: &Surface, block: Rect| {
+        let mut px = surface.read_region(block);
+        // The colour of what is transparent does not show.
+        for px in px.chunks_exact_mut(n).filter(|_| format.alpha) {
+            let alpha = px[n - 1];
+            px[..n - 1].iter_mut().for_each(|v| *v *= alpha);
+        }
+        px
+    };
+    // The cell from `x0`, `y0` of a block `w` px wide and `h` px high, which has the pixels around it too.
+    let cell = |p: &[f32], q: &[f32], (w, h): (usize, usize), (x0, y0): (usize, usize)| {
+        let at = |x: usize, y: usize, c: usize| (y * w + x) * n + c;
+        let pixels = || (y0..h.min(y0 + CELL + AROUND) - AROUND).flat_map(move |y| (x0..w.min(x0 + CELL + AROUND) - AROUND).map(move |x| (x, y)));
+        // What a cell has less at the edge of the pictures is the same in both: transparent.
+        let mean = (0..n).all(|c| pixels().map(|(x, y)| p[at(x, y, c)] - q[at(x, y, c)]).sum::<f32>().abs() <= 0.05 * (CELL * CELL) as f32);
+        let within = |p: &[f32], q: &[f32]| {
+            pixels().all(|(x, y)| {
+                (0..n).all(|c| {
+                    let near = (y - AROUND..=y + AROUND).flat_map(|y| (x - AROUND..=x + AROUND).map(move |x| (x, y))).map(|(x, y)| q[at(x, y, c)]);
+                    let (low, high) = near.fold((f32::MAX, f32::MIN), |(low, high), v| (low.min(v), high.max(v)));
+                    let give = (high - low) / 4.0 + 0.01;
+                    (low - give..=high + give).contains(&p[at(x, y, c)])
+                })
+            })
+        };
+        mean || within(p, q) && within(q, p)
+    };
+    // A few pixels are little of a cell, but not when they are all there is.
+    let mut seen = [false; 2];
+    for y in (area.y0..area.y1).step_by(BLOCK) {
+        for x in (area.x0..area.x1).step_by(BLOCK) {
+            let block = Rect::new(x, y, area.x1.min(x + BLOCK as i32), area.y1.min(y + BLOCK as i32)).inflate(AROUND as i32);
+            let (p, q) = (read(a, block), read(b, block));
+            seen = [seen[0] || p.iter().any(|v| *v != 0.0), seen[1] || q.iter().any(|v| *v != 0.0)];
+            let size = (block.width() as usize, block.height() as usize);
+            let mut cells = (AROUND..size.1 - AROUND).step_by(CELL).flat_map(|y| (AROUND..size.0 - AROUND).step_by(CELL).map(move |x| (x, y)));
+            if p != q && !cells.all(|at| cell(&p, &q, size, at)) {
+                return false;
+            }
+        }
+    }
+    seen[0] == seen[1]
 }
 
 /// Whether [`render`] can draw `sm`: its source is there and decodes (which the cache keeps).
@@ -888,68 +1101,357 @@ fn edit_contents(s: &mut Session, p: &Value) -> Result<Value> {
     let parent = st.doc.id;
     // Already open for editing: switch to that document rather than opening another copy.
     if let Some(index) =
-        s.smart_links.iter().find(|l| l.parent == parent && l.layer == id).and_then(|l| s.documents().iter().position(|d| d.doc.id == l.child))
+        s.smart_links.iter().find(|l| l.parent == Some(parent) && l.layer == id).and_then(|l| s.documents().iter().position(|d| d.doc.id == l.child))
     {
         s.set_active(index);
         return Ok(json!({"document": index, "parentLayer": id.0}));
     }
-    let source = &smart(&st.doc, id)?.source;
-    let (name, bytes) = authorized_source_bytes(s, "layer.objectLayers.editContents", &st.doc.metadata, source)?
+    let source = smart(&st.doc, id)?.source.clone();
+    let (name, bytes) = authorized_source_bytes(s, "layer.objectLayers.editContents", &st.doc.metadata, &source)?
         .ok_or_else(|| other("the object layer's contents are unavailable"))?;
+    let version = *blake3::hash(&bytes).as_bytes();
     let mut child = decode_source(&name, &bytes)?;
     // Bundles keep their document id; each open copy needs its own.
     child.id = DocId::fresh();
     child.name = name;
     let index = s.add_document(child, None);
     // Admission may replace an ID already owned by another open document.
-    let child_id = s.documents().get(index).ok_or(EngineError::NoDocument)?.doc.id;
-    s.smart_links.retain(|l| l.child != child_id);
-    s.smart_links.push(SmartLink { child: child_id, parent, layer: id });
+    let doc = s.documents().get(index).ok_or(EngineError::NoDocument)?.doc.clone();
+    s.smart_links.retain(|l| l.child != doc.id);
+    s.smart_links.push(SmartLink {
+        child: doc.id,
+        parent: Some(parent),
+        layer: id,
+        source,
+        version,
+        saved: Contents::of(&doc),
+        pictures: pictures(&doc),
+        own: None,
+        copied: None,
+        taken: Vec::new(),
+    });
     Ok(json!({"document": index, "parentLayer": id.0}))
+}
+
+/// Puts `child`, an Edit Contents document, into the object layer `layer` of `doc`, as a `.kphoto`; an error when that
+/// loses a picture in `child` ([`lost_pictures`]).
+fn put_contents(doc: &mut Document, layer: LayerId, child: &Document) -> Result<()> {
+    let lost: Vec<String> = lost_pictures(child).iter().map(|l| format!("\"{}\"", l.name)).collect();
+    if !lost.is_empty() {
+        return Err(other(format!(
+            "the picture of {} in the contents would be lost: drawn again, it does not look the same. Its source file may be missing, incomplete or changed, or a filter, a setting or a color conversion of it may be drawn in another way here. Rasterize the layer in the contents, or put the file back, then try again",
+            lost.join(", ")
+        )));
+    }
+    let bytes = Arc::new(encode_source(child)?);
+    let sm = smart_mut(doc, layer)?;
+    let stem = match &sm.source {
+        SmartSource::Embedded { file_name, .. } => file_name.rsplit_once('.').map_or(file_name.as_str(), |(a, _)| a).to_string(),
+        SmartSource::Linked { .. } => child.name.rsplit_once('.').map_or(child.name.as_str(), |(a, _)| a).to_string(),
+    };
+    sm.source = SmartSource::Embedded { file_name: format!("{stem}.kphoto"), bytes };
+    detach_psd(doc.layer_mut(layer).ok_or(EngineError::NoLayer(layer))?);
+    refresh_or_fail(doc, layer)
+}
+
+/// One undoable step in the document at `parent`, which takes contents into an object layer.
+fn commit<R>(s: &mut Session, parent: usize, f: impl FnOnce(&mut Document) -> Result<R>) -> Result<R> {
+    let prev = s.active;
+    s.active = Some(parent);
+    let r = s.edit("Edit Contents", |doc, _| f(doc));
+    s.active = prev;
+    r
+}
+
+/// The link of the document at `index`, if it is an Edit Contents document.
+fn link_of(s: &Session, index: usize) -> Option<&SmartLink> {
+    let id = s.docs.get(index)?.doc.id;
+    s.smart_links.iter().find(|l| l.child == id)
+}
+
+/// Where the document with the object layer of `link` is.
+fn parent_of(s: &Session, link: &SmartLink) -> Option<usize> {
+    s.docs.iter().position(|d| Some(d.doc.id) == link.parent)
 }
 
 /// Writes an Edit Contents document back into its parent object layer (one undoable step in the
 /// parent) and marks it saved. Returns false if `index` isn't an Edit Contents document.
 pub fn commit_child(s: &mut Session, index: usize) -> Result<bool> {
-    let Some(st) = s.docs.get(index) else { return Ok(false) };
-    let child = st.doc.clone();
-    let Some(link) = s.smart_links.iter().find(|l| l.child == child.id).copied() else { return Ok(false) };
-    let parent = s.docs.iter().position(|d| d.doc.id == link.parent).ok_or_else(|| other("the object layer's document was closed"))?;
-    let bytes = Arc::new(encode_source(&child)?);
-    let prev = s.active;
-    s.active = Some(parent);
-    let r = s.edit("Edit Contents", |doc, _| {
-        let sm = smart_mut(doc, link.layer)?;
-        let stem = match &sm.source {
-            SmartSource::Embedded { file_name, .. } => file_name.rsplit_once('.').map_or(file_name.as_str(), |(a, _)| a).to_string(),
-            SmartSource::Linked { .. } => child.name.rsplit_once('.').map_or(child.name.as_str(), |(a, _)| a).to_string(),
-        };
-        sm.source = SmartSource::Embedded { file_name: format!("{stem}.kphoto"), bytes: bytes.clone() };
-        detach_psd(doc.layer_mut(link.layer).ok_or(EngineError::NoLayer(link.layer))?);
-        refresh_or_fail(doc, link.layer)
-    });
-    s.active = prev;
-    r?;
+    let Some(link) = link_of(s, index) else { return Ok(false) };
+    let parent = parent_of(s, link).ok_or_else(|| other("the document of the object layer was closed"))?;
+    let layer = link.layer;
+    let child = s.docs.get(index).ok_or(EngineError::NoDocument)?.doc.clone();
+    let source = commit(s, parent, |doc| {
+        put_contents(doc, layer, &child)?;
+        Ok(smart(doc, layer)?.source.clone())
+    })?;
     if let Some(st) = s.docs.get_mut(index) {
         st.saved_revision = st.revision;
         st.file = crate::kdm_bridge::FileState::opened(st.kdm.as_ref());
     }
+    if let Some(link) = s.smart_links.iter_mut().find(|l| l.child == child.id) {
+        link.source = source;
+        (link.saved, link.pictures) = (Contents::of(&child), pictures(&child));
+    }
     Ok(true)
 }
 
-/// Called before a document closes: an edited Edit Contents document updates its parent.
-pub(crate) fn on_close(s: &mut Session, index: usize) {
-    let Some(st) = s.docs.get(index) else { return };
-    let id = st.doc.id;
-    if st.is_dirty() && s.smart_links.iter().any(|l| l.child == id) {
-        let _ = commit_child(s, index);
+/// `document 1 ("Card")`.
+fn named(s: &Session, index: usize) -> String {
+    format!("document {index} (\"{}\")", s.docs.get(index).map_or("", |st| st.doc.name.as_str()))
+}
+
+/// Why the changes of contents that close have no place to go. But for `NotYet`, contents saved as a copy close all
+/// the same.
+enum NoPlace {
+    /// Their layer is gone, or has other contents.
+    Gone(&'static str),
+    /// Their layer is linked to a file, and stays so: why, and what else to do than to save a copy.
+    Linked(String),
+    /// Their layer cannot take them yet: why, and what to do first.
+    NotYet(String),
+}
+
+/// That `object`, an object layer of `doc`, still has the source that `link` knows: embedded as that is, or linked to
+/// the same file, with the same bytes. One linked to a file takes no contents that are `saved` as a file: it would be
+/// embedded. A file that a PSD has in it is linked by its id, and is embedded already.
+fn same_source(s: &Session, doc: &Document, object: &ObjectLayer, link: &SmartLink, saved: bool) -> std::result::Result<(), NoPlace> {
+    let same = match (&object.source, &link.source) {
+        (SmartSource::Embedded { bytes, .. }, SmartSource::Embedded { bytes: known, .. }) => bytes == known,
+        (SmartSource::Linked { path }, SmartSource::Linked { path: known }) if path == known => {
+            match authorized_source_bytes(s, "layer.objectLayers.editContents", &doc.metadata, &object.source) {
+                Ok(Some((_, bytes))) if *blake3::hash(&bytes).as_bytes() != link.version => false,
+                _ if saved && embedded_source_bytes(&doc.metadata, &object.source).is_none() => {
+                    return Err(NoPlace::Linked(format!(
+                        "the layer is linked to {path}, and they were saved, but not as a .kphoto file that has all of them now. Save them into the layer (layer.objectLayers.saveContents), which embeds them"
+                    )));
+                }
+                Ok(Some(_)) => true,
+                _ => return Err(NoPlace::Linked(format!("the layer is linked to {path}, which cannot be read now. Put the file back"))),
+            }
+        }
+        _ => false,
+    };
+    if same { Ok(()) } else { Err(NoPlace::Gone("the layer has other contents now")) }
+}
+
+/// Whether `copy` has all of `contents` and is still there as it was written.
+fn has_all(s: &Session, copy: Option<&WholeCopy>, contents: &Contents) -> bool {
+    copy.is_some_and(|copy| {
+        copy.of == *contents
+            && match &s.still_written {
+                Some(ask) => ask(&copy.path, &copy.version),
+                None => kition_photo_format::read_file(std::path::Path::new(&copy.path))
+                    .is_ok_and(|bytes| kition_photo_format::content_hash(&bytes) == copy.version),
+            }
+    })
+}
+
+/// Whether the contents at `index` have nothing unsaved: as every document, or but for contents that had nothing unsaved
+/// either and were closed into them. An undo or a redo that gives what they were then counts too. `docs` as in
+/// [`goes_into`].
+fn counts_as_saved(s: &Session, docs: &[Arc<Document>], index: usize) -> bool {
+    let taken = |(link, doc): (&SmartLink, &Arc<Document>)| !link.taken.is_empty() && link.taken.contains(&Contents::of(doc));
+    s.docs.get(index).is_some_and(|st| !st.is_dirty()) || link_of(s, index).zip(docs.get(index)).is_some_and(taken)
+}
+
+/// Where the contents of `link` go when the documents `closing` close: the index of the document with their layer.
+/// `docs` are the open documents with what floats put down; `saved`: see [`same_source`].
+fn goes_into(s: &Session, docs: &[Arc<Document>], link: &SmartLink, closing: &[usize], saved: bool) -> std::result::Result<usize, NoPlace> {
+    let Some((parent, doc)) = docs.iter().enumerate().find(|(_, doc)| Some(doc.id) == link.parent) else {
+        return Err(NoPlace::Gone("the document of the layer was closed"));
+    };
+    let Some(layer) = doc.layer(link.layer) else { return Err(NoPlace::Gone("the layer was deleted")) };
+    let LayerContent::Smart(object) = &layer.content else { return Err(NoPlace::Gone("the layer is no object layer any more")) };
+    same_source(s, doc, object, link, saved)?;
+    if crate::commands::check_pixels_unlocked(doc, link.layer).is_err() {
+        return Err(NoPlace::NotYet(format!(
+            "the layer \"{}\" of {}, or a group it is in, is locked. Unlock it first",
+            layer.name,
+            named(s, parent)
+        )));
     }
-    s.smart_links.retain(|l| l.child != id && l.parent != id);
+    if closing.contains(&parent) && link_of(s, parent).is_none() {
+        let parent = named(s, parent);
+        return Err(NoPlace::NotYet(format!(
+            "{parent}, which has the layer, closes too. Close the contents first, the inner ones before the outer ones, and save {parent} then"
+        )));
+    }
+    Ok(parent)
+}
+
+/// The way of the contents at `index` out to a document that stays open: each document on it with the one that has
+/// its object layer. An error has the document whose contents cannot go on, and why.
+fn way_out(s: &Session, docs: &[Arc<Document>], index: usize, closing: &[usize]) -> std::result::Result<Vec<(usize, usize)>, (usize, NoPlace)> {
+    let mut way: Vec<(usize, usize)> = Vec::new();
+    let mut at = index;
+    let mut saved = true;
+    while let Some(link) = link_of(s, at).filter(|_| at == index || closing.contains(&at)) {
+        if way.iter().any(|(contents, _)| *contents == at) {
+            return Err((at, NoPlace::NotYet("it is among its own contents".into())));
+        }
+        saved = saved && counts_as_saved(s, docs, at);
+        let parent = goes_into(s, docs, link, closing, saved).map_err(|why| (at, why))?;
+        way.push((at, parent));
+        at = parent;
+    }
+    Ok(way)
+}
+
+/// The contents that are saved into their layers when the documents `closing` close, each with the document of its
+/// layer, the innermost first: those that hold something else than their layer was given last ([`Contents`]), or of
+/// which an object was drawn anew since, and those that one of them goes into. When they have no place to go, that is an
+/// error, unless all of them is saved. A file of their own that has all of them ([`has_all`]) is theirs instead of the
+/// layer; a copy counts when the layer is gone or stays linked.
+fn saved_on_closing(s: &Session, docs: &[Arc<Document>], closing: &[usize]) -> Result<Vec<(usize, usize)>> {
+    let mut found = Vec::new();
+    for &index in closing {
+        let (Some(doc), Some(link)) = (docs.get(index), link_of(s, index)) else { continue };
+        let contents = Contents::of(doc);
+        let saved = link.saved == contents || has_all(s, link.own.as_ref(), &contents);
+        // An update of the objects in them changes no more than their pictures, which the layer shows once it has them.
+        let drawn_anew = s.docs.get(index).is_some_and(crate::DocState::is_dirty) && link.pictures != pictures(doc);
+        if saved && !drawn_anew {
+            continue;
+        }
+        match way_out(s, docs, index, closing) {
+            Ok(way) => {
+                let depth = way.len();
+                found.extend(way.into_iter().enumerate().map(|(i, (contents, parent))| (depth - i, contents, parent)));
+            }
+            Err((at, why)) => {
+                if saved || !matches!(why, NoPlace::NotYet(_)) && has_all(s, link.copied.as_ref(), &contents) {
+                    continue;
+                }
+                let through = if at == index {
+                    String::new()
+                } else {
+                    format!("they go into {}, which closes too and cannot be saved into its own: ", named(s, at))
+                };
+                let copy = "save a copy of the document as a .kphoto file (file.saveCopy, or doc.save in automation), and close it then";
+                let why = match why {
+                    NoPlace::Gone(why) => format!("{why}. Undo them, or {copy}"),
+                    NoPlace::Linked(why) => format!("{why}, or {copy}"),
+                    NoPlace::NotYet(why) => why,
+                };
+                return Err(cannot_close(s, index, &format!("{through}{why}")));
+            }
+        }
+    }
+    found.sort_unstable_by(|a, b| b.cmp(a));
+    found.dedup();
+    Ok(found.into_iter().map(|(_, contents, parent)| (contents, parent)).collect())
+}
+
+fn cannot_close(s: &Session, index: usize, why: &str) -> EngineError {
+    other(format!("nothing was closed: the changes of {} are not saved into its object layer: {why}", named(s, index)))
+}
+
+/// What closing the documents `closing` writes, worked out in copies in which every floating piece is put down, the
+/// innermost contents first: each document that stays open and takes contents, with the layer as it is then, and
+/// whether it still counts as saved with it ([`counts_as_saved`]).
+fn rehearse_closing(s: &Session, closing: &[usize]) -> Result<Vec<(usize, Layer, bool)>> {
+    let mut docs = s.docs.iter().map(crate::float_cmds::put_down).collect::<Result<Vec<_>>>()?;
+    let mut unsaved: Vec<usize> = (0..docs.len()).filter(|index| !counts_as_saved(s, &docs, *index)).collect();
+    let mut layers = Vec::new();
+    for (index, parent) in saved_on_closing(s, &docs, closing)? {
+        let (Some(child), Some(before), Some(outer), Some(link)) =
+            (docs.get(index).cloned(), docs.get(parent).cloned(), s.docs.get(parent), link_of(s, index))
+        else {
+            return Err(EngineError::NoDocument);
+        };
+        let mut after = before.clone();
+        put_contents(Arc::make_mut(&mut after), link.layer, &child)
+            .and_then(|()| outer.keeps_missing_pixels(&after))
+            .map_err(|e| cannot_close(s, index, &e.to_string()))?;
+        if unsaved.contains(&index) {
+            unsaved.push(parent);
+        }
+        if closing.contains(&parent) {
+            // It is saved into its own layer as an edit leaves it.
+            crate::kdm_bridge::follow_threads(outer.kdm(), &before, &mut after);
+        } else {
+            layers.push((parent, after.layer(link.layer).cloned().ok_or(EngineError::NoLayer(link.layer))?, !unsaved.contains(&parent)));
+        }
+        if let Some(doc) = docs.get_mut(parent) {
+            *doc = after;
+        }
+    }
+    Ok(layers)
+}
+
+/// Before the documents `closing` close: the changes of the contents among them are saved into their layers, all
+/// of them or none ([`rehearse_closing`]), and what floats in the active document or in one that takes contents is
+/// put down.
+pub(crate) fn save_before_closing(s: &mut Session, closing: &[usize]) -> Result<()> {
+    let layers = rehearse_closing(s, closing)?;
+    let active = s.active;
+    for index in layers.iter().map(|(parent, ..)| *parent).chain(active).filter(|index| !closing.contains(index)) {
+        s.active = Some(index);
+        let dropped = crate::float_cmds::drop_floating(s);
+        s.active = active;
+        dropped?;
+    }
+    for (parent, layer, saved) in layers {
+        let id = layer.id;
+        commit(s, parent, |doc| {
+            *doc.layer_mut(id).ok_or(EngineError::NoLayer(id))? = layer;
+            Ok(())
+        })?;
+        let doc = s.docs.get(parent).ok_or(EngineError::NoDocument)?.doc.clone();
+        if saved && let Some(link) = s.smart_links.iter_mut().find(|l| l.child == doc.id) {
+            link.taken.push(Contents::of(&doc));
+        }
+    }
+    Ok(())
+}
+
+/// The .kphoto file at `path` was written with all of the document at `index`, as `bytes`: `own` when it is the
+/// document's own file now, not a copy. Closing contents of an object layer asks for it; of these it answers the
+/// content hash of `bytes`, which [`Session::still_written`] is asked with.
+pub fn saved_whole(s: &mut Session, index: usize, path: &str, bytes: &[u8], own: bool) -> Option<String> {
+    let doc = s.docs.get(index)?.doc.clone();
+    let link = s.smart_links.iter_mut().find(|l| l.child == doc.id)?;
+    let version = kition_photo_format::content_hash(bytes);
+    let copy = Some(WholeCopy { of: Contents::of(&doc), path: path.into(), version: version.clone() });
+    if own {
+        link.own = copy;
+    } else {
+        link.copied = copy;
+    }
+    Some(version)
+}
+
+/// `bytes` were written to a file with the document at `index`, contents of an object layer. When that is the file the
+/// layer is linked to, it is the layer's still. With `all`, for a layered file, which is the document's own then, the
+/// contents have nothing unsaved.
+pub fn saved_to_source(s: &mut Session, index: usize, bytes: &[u8], all: bool) {
+    let Some((link, child)) = link_of(s, index).zip(s.docs.get(index)) else { return };
+    let Some(parent) = parent_of(s, link).and_then(|parent| s.docs.get(parent)) else { return };
+    let now = authorized_source_bytes(s, "layer.objectLayers.editContents", &parent.doc.metadata, &link.source);
+    if !matches!(link.source, SmartSource::Linked { .. }) || !matches!(now, Ok(Some((_, now))) if *now == bytes) {
+        return;
+    }
+    let child = child.doc.clone();
+    if let Some(link) = s.smart_links.iter_mut().find(|l| l.child == child.id) {
+        link.version = *blake3::hash(bytes).as_bytes();
+        if all {
+            (link.saved, link.pictures) = (Contents::of(&child), pictures(&child));
+        }
+    }
+}
+
+/// The document `id` closes. What is open of its own objects has no layer to go into any more.
+pub(crate) fn forget_document(s: &mut Session, id: DocId) {
+    s.smart_links.retain(|l| l.child != id);
+    for link in s.smart_links.iter_mut().filter(|l| l.parent == Some(id)) {
+        link.parent = None;
+    }
 }
 
 fn is_smart_child(s: &Session) -> std::result::Result<(), String> {
-    let d = s.active().ok_or("no document open")?;
-    if s.smart_links.iter().any(|l| l.child == d.doc.id) { Ok(()) } else { Err("this document isn't object layer contents".into()) }
+    let link = link_of(s, s.active_index().ok_or("no document open")?).ok_or("this document isn't object layer contents")?;
+    if link.parent.is_some() { Ok(()) } else { Err("the document of the object layer was closed".into()) }
 }
 
 fn update_all(s: &mut Session) -> Result<Value> {

@@ -1,0 +1,46 @@
+format: 1
+id: regressions/issue-contents-stay-open-unsaved
+feature: photo.file.documents
+intent: >-
+  Unsaved changes in the contents of an object layer are saved into the layer when Close, Close
+  Others, Split Channels or Merge Channels closes them, through every object they are in,
+  whatever the order of the tabs, and comments and a floating selection land where they were
+  moved to. A change of a video frame that does not show is one, and so is an object in them
+  drawn anew from its changed file. Contents with only another selection, or with groups folded,
+  leave each layer on that way as it is, linked when it is, and so do contents that were saved to
+  the .kphoto, .psd or .psb file their layer is linked to. When some changes cannot be saved,
+  because the layer is locked, was deleted, was given another source (also one with the same
+  bytes), is linked to a file that cannot be read now or cannot draw them, or its document is
+  closed or closes too, no document closes, none is changed, a floating selection stays afloat,
+  and the error names the one and the reason. Contents whose layer is gone, has another source or
+  a file that cannot be read close while a .kphoto file that has all of them is there as it was
+  written; a PSD is none. Contents of a linked layer stay open too when automation saved them as
+  another PSD, or closed the contents of an object in them that it saved so while they had no
+  unsaved change of their own, and nothing changed since: until they are saved as a .kphoto file,
+  and the layer stays linked, or into the layer, which embeds them. An object whose file is
+  inside the PSD it came with is embedded. Contents are not saved, by closing or by Save
+  Contents, when an object in them that came with a PSD, or whose source is not all here, does
+  not look alike when it is drawn again, whatever the reason, or nothing is drawn of a text, a
+  path or a pattern fill that a PSD has a picture of. Pictures look alike when every cell of 8 x
+  8 px has the same mean colour but for a twentieth, or differs only as an edge does that was
+  moved a little.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: crates/engine/engine/tests/close_document.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, test: close_document }
+  - cargo-test: { package: kition-photo-automation, test: headless_session }
+  - cargo-test: { package: kition-photo-engine, filter: contents_are_saved_when_their_objects_draw_the_same_again }
+  - cargo-test: { package: kition-photo-engine, filter: an_object_drawn_anew_in_contents_shows_in_their_layer }
+  - cargo-test: { package: kition-photo-engine, filter: pictures_look_alike_but_for_how_they_were_reduced }
+  - cargo-test: { package: kition-photo-engine, filter: what_only_the_picture_in_a_psd_shows_is_found }
+  - cargo-test: { package: kition-photo-kit, filter: contents_do_not_take_the_picture_of_an_object_that_is_not_drawn_again }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-30"

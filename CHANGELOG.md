@@ -5,6 +5,21 @@
 - The editor's notice that a PSD does not keep everything puts what it tells of together by kind: it names up to five
   layers of a kind and says how many more there are, so that a timeline is in it, however many layers have a movie.
   A long notice scrolls, and so do the details of an error; the newest is in view.
+- Changed contents of object layers are saved into their layers when they close, from the innermost out, whatever the
+  order of the tabs; a change of any frame of a video is one. Contents with only another selection, or with groups
+  folded, leave their layer as it is: a linked one stays linked, as it does when automation saved them to its file, a
+  .kphoto, .psd or .psb. When some changes cannot be saved, because the layer is locked, was deleted, was given
+  another source or is linked to a file that cannot be read now, or its document is closed or closes too, Close, Close
+  Others, Split Channels and Merge Channels close and change nothing, and the error names the document and says why
+  and what to do. Contents close without their layer while a .kphoto file that has all of them is there: their own,
+  saved with `doc.save` in automation, or a copy when the layer is gone, has another source or is linked to a file
+  that cannot be read. Contents of a linked layer stay open too when automation saved them as another file, a PSD, or
+  closed the contents of an object in them that it saved so while they had no unsaved change of their own, and nothing
+  changed since: until they are saved as a .kphoto file, and the layer stays linked, or into the layer, which embeds
+  them. Before closing or Save Contents puts contents into their layer, the objects in them that came with a PSD, or
+  whose source file is gone, are drawn again. When one does not look the same then, for example because its file is
+  missing or a filter is not supported, nothing changes and the error names the layer. Rasterize it, or put the file
+  back, and they are saved.
 
 ## 0.2.2026123007
 

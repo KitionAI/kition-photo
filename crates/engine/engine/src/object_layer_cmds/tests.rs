@@ -1021,3 +1021,101 @@ fn inspect_reports_the_smart_source() {
     assert_eq!(source(&s)["kind"], "embedded");
     assert!(source(&s)["fileName"].is_string());
 }
+
+/// Two pictures of one source look alike when they were only reduced or turned by other means, and not when something is
+/// missing in one, or is elsewhere, in another colour or blurred. A single pixel is something when it is all there is.
+#[test]
+fn pictures_look_alike_but_for_how_they_were_reduced() {
+    let picture = |alpha: &dyn Fn(i32, i32) -> f32| {
+        let mut surface = Surface::new(PixelFormat::RGBA8);
+        let at = Rect::new(0, 0, 64, 64);
+        let px: Vec<f32> = (at.y0..at.y1).flat_map(|y| (at.x0..at.x1).map(move |x| (x, y))).flat_map(|(x, y)| [1.0, 0.0, 0.0, alpha(x, y)]).collect();
+        surface.write_region(at, &px);
+        surface
+    };
+    let disc = |x: i32, y: i32| (20.5 - f64::from((x - 32).pow(2) + (y - 32).pow(2)).sqrt() as f32).clamp(0.0, 1.0);
+    let smoothed = |by: i32| {
+        move |x: i32, y: i32| {
+            let around = (y - by..=y + by).flat_map(|y| (x - by..=x + by).map(move |x| disc(x, y)));
+            around.sum::<f32>() / ((2 * by + 1) * (2 * by + 1)) as f32
+        }
+    };
+    let shown = picture(&disc);
+    let other: [(&str, Surface, bool); 9] = [
+        ("the same", picture(&disc), true),
+        ("its edge softer", picture(&smoothed(1)), true),
+        ("a pixel on", picture(&|x, y| disc(x - 1, y)), true),
+        ("eight pixels on", picture(&|x, y| disc(x - 8, y)), false),
+        ("with a pixel astray", picture(&|x, y| if (x, y) == (2, 2) { 1.0 } else { disc(x, y) }), true),
+        ("with one at its edge, in what is less than a cell", picture(&|x, y| if (x, y) == (52, 20) { 1.0 } else { disc(x, y) }), true),
+        ("with a spot", picture(&|x, y| if x < 4 && y < 4 { 1.0 } else { disc(x, y) }), false),
+        ("paler", picture(&|x, y| disc(x, y) * 0.9), false),
+        ("blurred", picture(&smoothed(7)), false),
+    ];
+    for (how, surface, alike) in other {
+        assert_eq!((look_alike(&shown, &surface), look_alike(&surface, &shown)), (alike, alike), "{how}");
+    }
+    let (dot, nothing) = (picture(&|x, y| if (x, y) == (9, 9) { 1.0 } else { 0.0 }), Surface::new(PixelFormat::RGBA8));
+    assert!(!look_alike(&dot, &nothing) && !look_alike(&nothing, &dot));
+    let mut white = Surface::new(PixelFormat::RGBA8);
+    white.fill_rect(Rect::new(0, 0, 8, 8), &[1.0, 1.0, 1.0, 0.0]);
+    assert!(look_alike(&white, &nothing), "nothing shows in either");
+}
+
+/// The objects of real files that another program reduced, turned and blurred are drawn alike here. The first file has a
+/// photo with a light edge, 491 x 540 px, reduced to 58 x 64 px. Run with `cargo xtask test-corpus`.
+#[cfg(feature = "corpus")]
+#[test]
+fn objects_of_real_files_are_drawn_alike() {
+    let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../corpus");
+    for (file, objects) in [
+        ("psd-tools/blend-modes/rgb-blend-modes.psd", 54),
+        ("authored/smart-filters/sf-none-transformed.psd", 1),
+        ("authored/smart-filters/sf-transformed-gaussian.psd", 1),
+    ] {
+        if file.starts_with("authored/") && !corpus.join("authored").is_dir() {
+            eprintln!("{file} is missing (the maintainers' private authored corpus, not distributed): skipped");
+            continue;
+        }
+        let path = corpus.join(file);
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e} (run `cargo xtask corpus --all`)", path.display()));
+        let doc = decode_source(file, &bytes).unwrap();
+        assert_eq!(doc.walk().iter().filter(|(_, _, layer)| matches!(layer.content, LayerContent::Smart(_))).count(), objects, "{file}");
+        let lost: Vec<&str> = lost_pictures(&doc).iter().map(|layer| layer.name.as_str()).collect();
+        assert_eq!(lost, [""; 0], "{file}");
+    }
+}
+
+/// A text, a path or a pattern fill of a PSD of which nothing can be drawn is only in the picture that the PSD has of it.
+#[test]
+fn what_only_the_picture_in_a_psd_shows_is_found() {
+    let mut picture = Surface::new(PixelFormat::RGBA8);
+    picture.fill_rect(Rect::new(4, 4, 20, 20), &[1.0, 0.0, 0.0, 1.0]);
+    let dots = LayerFill::Pattern { name: "Dots".into(), scale: 1.0, id: String::new(), angle: 0.0, link: true, phase: (0.0, 0.0) };
+    let image = |known: bool| {
+        let mut doc = Document::new("card", Size::new(32, 32), kition_photo_color::ColorMode::Rgb, kition_photo_color::SampleType::U8);
+        let text = kition_photo_doc::TextLayer { text: if known { "Logo" } else { "" }.into(), cache: Some(picture.clone()), ..Default::default() };
+        let mut path = kition_photo_doc::ShapeLayer {
+            fill: Some(LayerFill::Solid(kition_photo_color::Color::rgb(1.0, 0.0, 0.0))),
+            cache: Some(picture.clone()),
+            ..Default::default()
+        };
+        if known {
+            path.path = kition_photo_vector::shapes::rect(4.0, 4.0, 16.0, 16.0);
+            doc.patterns.push(kition_photo_doc::Pattern { id: "dots".into(), name: "Dots".into(), width: 8, height: 8, surface: picture.clone() });
+        }
+        doc.layers = vec![
+            Layer::new("Text", LayerContent::Text(text)),
+            Layer::new("Path", LayerContent::Shape(path)),
+            Layer::new("Dots", LayerContent::Fill(dots.clone())),
+        ];
+        doc.layers[2].fill_cache = Some(kition_photo_doc::FillCache { fill: dots.clone(), surface: picture.clone() });
+        for layer in &mut doc.layers {
+            layer.psd_blocks.push((*b"shmd", Arc::default()));
+        }
+        doc
+    };
+    let lost = |doc: &Document| -> Vec<String> { lost_pictures(doc).iter().map(|layer| layer.name.clone()).collect() };
+    assert_eq!(lost(&image(false)), ["Text", "Path", "Dots"]);
+    assert_eq!(lost(&image(true)), [""; 0]);
+}

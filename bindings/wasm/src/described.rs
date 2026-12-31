@@ -34,7 +34,9 @@ pub fn fill(commands: &mut [KitCommand]) {
 fn describe(id: &str) -> &'static str {
     match id {
         "file.new" => "Creates a new document of `width` × `height` pixels (resolution, color mode, background) and makes it the active one.",
-        "file.close" => "Closes the active document, or document `document` (index from 0).",
+        "file.close" => {
+            "Closes the active document, or document `document` (index from 0). Contents of an object layer (layer.objectLayers.editContents) with changes not saved yet are saved into the layer first; when they cannot be, the document stays open and the error says why."
+        }
         "file.render" => {
             "Draws an explicit view of the image as a PNG, without the editor's state: the composite, or only the given layers (even hidden), framed to a region; answers how its pixels map to image coordinates and what it drew. Changes nothing."
         }
@@ -923,7 +925,9 @@ fn describe(id: &str) -> &'static str {
             "Compose editable poster type in the band, fullBleed or minimal layout. Give a title on the first call. To enlarge the default title, set emphasis to 1.25. Set position to topRight to move a fullBleed title and its supporting copy into the safe upper-right quadrant. Omitted copy is retained."
         }
         "file.closeAll" => "Closes every open document; unsaved changes are lost unless saved first.",
-        "file.closeOthers" => "Closes every document except `document` (index from 0; default the active one).",
+        "file.closeOthers" => {
+            "Closes every document except `document` (index from 0; default the active one), and answers how many it `closed`. Contents of object layers with changes not saved yet are saved into their layers first; when some cannot be, no document closes and the error names the one."
+        }
         "file.revealInFinder" => "The Reveal in Finder command (reads, or changes only the view or selection); takes `document`, `dryRun`.",
         "file.revert" => "The File › Revert command (changes the document) (reloads the saved file as one undoable step).",
         "file.saveCopy" => {
@@ -1306,8 +1310,12 @@ fn describe(id: &str) -> &'static str {
             "Sets an alpha or spot channel's name, what it indicates (masked or selected areas, spot), overlay `color` and `opacity`."
         }
         "channel.mergeSpot" => "Merges spot `channel` into the color channels, simulating its ink, and deletes it; flattens the document.",
-        "channel.split" => "Splits the document into one grayscale document per channel; flattens; `closeOriginal` closes the source.",
-        "channel.merge" => "Merges open grayscale documents (`documents`) into one RGB, CMYK or Lab document, one per channel.",
+        "channel.split" => {
+            "Splits the document into one grayscale document per channel; flattens; `closeOriginal` closes the source, as file.close does."
+        }
+        "channel.merge" => {
+            "Merges open grayscale documents (`documents`) into one RGB, CMYK or Lab document, one per channel, and closes them, as file.close does."
+        }
         "channel.list" => "Answers the document's channels: color channels, alpha and spot channels, and which is targeted and visible.",
         "channel.target.composite" => "Targets the composite channel, so edits apply to all color channels.",
         "channel.target.slot3" => "Targets the channel in slot 3 of the Channels panel (the third row, as ⌘3 does), e.g. a color or alpha channel.",

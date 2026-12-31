@@ -2,8 +2,9 @@
 //! and UI-free; the headless kit (`bindings/headless`) drives it.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use kition_photo_engine::{Session, command_specs, file_cmds};
+use kition_photo_engine::{Session, command_specs, file_cmds, object_layer_cmds};
 use kition_photo_io::ExportOptions;
 use serde_json::{Value, json};
 
@@ -50,7 +51,11 @@ impl Headless {
     /// Create an automation session with capability-scoped file access.
     /// Each step of `action.play` is checked with [`authorize_engine_step`].
     pub fn with_workspace(workspace: AuthorizedWorkspace) -> Self {
-        untrusted(Filesystem::Workspace(workspace))
+        let workspace = workspace.for_a_session();
+        let written = workspace.clone();
+        let mut headless = untrusted(Filesystem::Workspace(workspace));
+        headless.session.still_written = Some(Arc::new(move |path, hash| written.still_written(path, hash)));
+        headless
     }
 
     /// Apply background jobs that finished since the last request, so every request (save,
@@ -125,7 +130,7 @@ impl Headless {
             }
         };
         let target_text = target.to_str().ok_or_else(|| AutomationError::BadRequest("automation paths must be valid UTF-8".into()))?;
-        let warnings = match &self.filesystem {
+        let (bytes, warnings) = match &self.filesystem {
             Filesystem::Denied => {
                 return Err(AutomationError::BadRequest("automation filesystem access is not granted: write authority is absent".into()));
             }
@@ -133,7 +138,7 @@ impl Headless {
             Filesystem::Workspace(workspace) => {
                 let (bytes, warnings) = files::save_bytes(&doc, target_text, format, opts)?;
                 workspace.write(target_text, &bytes)?;
-                warnings
+                (bytes, warnings)
             }
         };
         // A layered document save (PSD, PSB or .kphoto) is a full write, not a flattened copy:
@@ -144,6 +149,14 @@ impl Headless {
             .map(|f| f.trim_start_matches('.').to_ascii_lowercase())
             .or_else(|| target.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
         let layered = matches!(ext.as_deref(), Some("psd" | "psb")) || ext.as_deref() == Some(kition_photo_format::EXTENSION);
+        object_layer_cmds::saved_to_source(&mut self.session, i, &bytes, layered);
+        // A PSD does not keep everything.
+        if ext.as_deref() == Some(kition_photo_format::EXTENSION)
+            && let Some(hash) = object_layer_cmds::saved_whole(&mut self.session, i, target_text, &bytes, true)
+            && let Filesystem::Workspace(workspace) = &self.filesystem
+        {
+            workspace.remember(target_text, hash);
+        }
         if layered {
             // Saving by index must not retarget the next automation command.
             let previously_active = self.session.active_index();
@@ -200,7 +213,7 @@ impl Headless {
 
     pub fn close(&mut self, index: Option<usize>) -> Result<Value, AutomationError> {
         let i = self.doc_index(index)?;
-        self.session.close(i);
+        self.session.close_documents(&[i])?;
         Ok(self.session_list())
     }
 

@@ -208,17 +208,8 @@ impl DocState {
                 return Ok(0);
             }
         }
-        // A thread on a layer follows its layer, in the same transaction as the layer's change.
-        if let Some(kdm) = self.kdm.as_ref() {
-            let ids = kdm.model().ids();
-            let moves = crate::comments_cmds::follow_layers(&self.synced, &self.doc, |layer| ids.object(layer).map(|id| id.as_str().to_owned()));
-            if !moves.is_empty() {
-                let doc = Arc::make_mut(&mut self.doc);
-                for (index, point) in moves {
-                    doc.comments[index].anchor.point = point;
-                }
-            }
-        }
+        // In the same transaction as the layer's change.
+        follow_threads(self.kdm.as_ref(), &self.synced, &mut self.doc);
         let Some(kdm) = self.kdm.as_mut() else { return Ok(0) };
         match kdm.record(origin, &self.doc) {
             Ok(steps) => {
@@ -486,6 +477,20 @@ fn too_deep(doc: &Document) -> bool {
     doc.walk().iter().any(|(path, _, _)| path.len() > kition_photo_doc::MAX_GROUP_DEPTH)
 }
 
+/// A thread on a layer follows its layer, as the document that `kdm` holds changed from `before` to `after`
+/// ([`crate::comments_cmds::follow_layers`]).
+pub(crate) fn follow_threads(kdm: Option<&PhotoSession>, before: &Document, after: &mut Arc<Document>) {
+    let Some(kdm) = kdm else { return };
+    let ids = kdm.model().ids();
+    let moves = crate::comments_cmds::follow_layers(before, after, |layer| ids.object(layer).map(|id| id.as_str().to_owned()));
+    if !moves.is_empty() {
+        let doc = Arc::make_mut(after);
+        for (index, point) in moves {
+            doc.comments[index].anchor.point = point;
+        }
+    }
+}
+
 /// Whether two documents hold the same shared state: equal apart from rendered caches and this
 /// person's own state (the selection, the quick mask, the view's identity and title).
 fn same_shared(a: &Document, b: &Document) -> bool {
@@ -502,24 +507,26 @@ fn same_shared(a: &Document, b: &Document) -> bool {
 
 /// Whether two documents are equal apart from rendered caches (which the KDM state does not hold).
 fn same_but_caches(a: &Document, b: &Document) -> bool {
-    fn strip(doc: &Document) -> Document {
-        fn layers(list: &mut [kition_photo_doc::Layer], depth: usize) {
-            for layer in list {
-                layer.fill_cache = None;
-                match &mut layer.content {
-                    kition_photo_doc::LayerContent::Text(t) => t.cache = None,
-                    kition_photo_doc::LayerContent::Shape(sh) => sh.cache = None,
-                    kition_photo_doc::LayerContent::Smart(sm) => sm.cache = None,
-                    kition_photo_doc::LayerContent::Group(g) if depth < kition_photo_doc::MAX_GROUP_DEPTH => layers(&mut g.children, depth + 1),
-                    _ => {}
-                }
+    a == b || without_caches(a) == without_caches(b)
+}
+
+/// `doc` without its rendered caches.
+pub(crate) fn without_caches(doc: &Document) -> Document {
+    fn layers(list: &mut [kition_photo_doc::Layer], depth: usize) {
+        for layer in list {
+            layer.fill_cache = None;
+            match &mut layer.content {
+                kition_photo_doc::LayerContent::Text(t) => t.cache = None,
+                kition_photo_doc::LayerContent::Shape(sh) => sh.cache = None,
+                kition_photo_doc::LayerContent::Smart(sm) => sm.cache = None,
+                kition_photo_doc::LayerContent::Group(g) if depth < kition_photo_doc::MAX_GROUP_DEPTH => layers(&mut g.children, depth + 1),
+                _ => {}
             }
         }
-        let mut doc = doc.clone();
-        layers(&mut doc.layers, 0);
-        doc
     }
-    a == b || strip(a) == strip(b)
+    let mut doc = doc.clone();
+    layers(&mut doc.layers, 0);
+    doc
 }
 
 /// Renders the type, shape and object layers the KDM state brought without their rendered

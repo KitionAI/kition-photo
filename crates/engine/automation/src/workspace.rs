@@ -1,8 +1,9 @@
 //! Capability-based filesystem policy for untrusted automation paths.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
@@ -18,6 +19,19 @@ struct RootCapability {
     dir: Arc<Dir>,
 }
 
+impl RootCapability {
+    /// One regular file at `relative`, which a client named `path`.
+    fn read(&self, relative: &Path, path: &str) -> Result<Vec<u8>, AutomationError> {
+        let mut file = self.dir.open(relative).map_err(|e| file_error("read", path, e))?;
+        let metadata = file.metadata().map_err(|e| file_error("read", path, e))?;
+        if !metadata.is_file() {
+            return Err(AutomationError::BadRequest(format!("automation read path is not a regular file: `{path}`")));
+        }
+        // Bounded reads, and a clear error for a file larger than memory.
+        kition_photo_format::read::read_all(&mut file, metadata.len()).map_err(|e| file_error("read", path, e))
+    }
+}
+
 /// Separate directory capabilities for automation reads and writes.
 ///
 /// Root paths are trusted launch-time configuration. Request paths are always
@@ -28,26 +42,42 @@ struct RootCapability {
 pub struct AuthorizedWorkspace {
     read: Option<RootCapability>,
     write: Option<RootCapability>,
+    /// The content hash of files the session wrote and has to know again ([`AuthorizedWorkspace::remember`]), by path.
+    written: Arc<Mutex<BTreeMap<String, String>>>,
 }
 
 impl AuthorizedWorkspace {
     /// Open the configured roots as capabilities. Either authority may be
     /// omitted; omitted authority fails closed.
     pub fn new(read_root: Option<&Path>, write_root: Option<&Path>) -> Result<Self, AutomationError> {
-        Ok(Self { read: open_root(read_root, "read")?, write: open_root(write_root, "write")? })
+        Ok(Self { read: open_root(read_root, "read")?, write: open_root(write_root, "write")?, written: Arc::default() })
     }
 
     /// Read one regular file below the configured read root.
     pub fn read(&self, path: &str) -> Result<Vec<u8>, AutomationError> {
         let relative = relative_path(path)?;
         let root = self.read.as_ref().ok_or_else(|| AutomationError::BadRequest(format!("{DENIED}: read authority is absent")))?;
-        let mut file = root.dir.open(&relative).map_err(|e| file_error("read", path, e))?;
-        let metadata = file.metadata().map_err(|e| file_error("read", path, e))?;
-        if !metadata.is_file() {
-            return Err(AutomationError::BadRequest(format!("automation read path is not a regular file: `{path}`")));
+        root.read(&relative, path)
+    }
+
+    /// The same folders for a session, which has written nothing yet.
+    pub(crate) fn for_a_session(self) -> Self {
+        Self { written: Arc::default(), ..self }
+    }
+
+    /// The session wrote the file at `path`, with this content hash.
+    pub(crate) fn remember(&self, path: &str, hash: String) {
+        self.written.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), hash);
+    }
+
+    /// Whether the file at `path` is still the one the session wrote there with this content hash. The write authority
+    /// is enough to ask it: it is no for a file the session did not write, and nothing of the file is answered.
+    pub(crate) fn still_written(&self, path: &str, hash: &str) -> bool {
+        if self.written.lock().unwrap_or_else(PoisonError::into_inner).get(path).is_none_or(|known| known != hash) {
+            return false;
         }
-        // Bounded reads, and a clear error for a file larger than memory.
-        kition_photo_format::read::read_all(&mut file, metadata.len()).map_err(|e| file_error("read", path, e))
+        let (Some(root), Ok(relative)) = (&self.write, relative_path(path)) else { return false };
+        root.read(&relative, path).is_ok_and(|bytes| kition_photo_format::content_hash(&bytes) == hash)
     }
 
     /// Create or replace one file below the configured write root, crash-safely: the bytes go to
@@ -473,6 +503,25 @@ mod tests {
         let write_only = AuthorizedWorkspace::new(None, Some(&inside)).unwrap();
         assert!(write_only.read("read.txt").is_err());
         write_only.write("written.txt", b"ok").unwrap();
+    }
+
+    #[test]
+    fn only_a_file_the_session_wrote_is_said_to_be_as_written() {
+        let (inside, _, _) = roots("as-written");
+        let hash = |bytes: &[u8]| kition_photo_format::content_hash(bytes);
+        let folder = AuthorizedWorkspace::new(None, Some(&inside)).unwrap();
+        let (session, other) = (folder.clone().for_a_session(), folder.for_a_session());
+        std::fs::write(inside.join("theirs.kphoto"), b"theirs").unwrap();
+        assert!(!session.still_written("theirs.kphoto", &hash(b"theirs")));
+        session.write("ours.kphoto", b"ours").unwrap();
+        session.remember("ours.kphoto", hash(b"ours"));
+        assert!(session.still_written("ours.kphoto", &hash(b"ours")));
+        assert!(!other.still_written("ours.kphoto", &hash(b"ours")));
+        std::fs::write(inside.join("ours.kphoto"), b"theirs").unwrap();
+        assert!(!session.still_written("ours.kphoto", &hash(b"ours")));
+        assert!(!session.still_written("ours.kphoto", &hash(b"theirs")));
+        std::fs::remove_file(inside.join("ours.kphoto")).unwrap();
+        assert!(!session.still_written("ours.kphoto", &hash(b"ours")));
     }
 
     #[test]

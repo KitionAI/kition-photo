@@ -466,6 +466,9 @@ impl Default for ToolState {
     }
 }
 
+/// [`Session::still_written`]: whether the file at a path is there as this session wrote it, with this content hash.
+pub type StillWritten = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
+
 #[derive(Default)]
 pub struct Session {
     docs: Vec<DocState>,
@@ -487,6 +490,9 @@ pub struct Session {
     pub color: color_cmds::ColorState,
     /// Open Edit Contents documents and the object layers they update.
     pub smart_links: Vec<object_layer_cmds::SmartLink>,
+    /// Whether a file the session wrote is still as it wrote it, where the session has only a folder it was granted;
+    /// of a file it did not write the answer is no. `None` looks at the path itself.
+    pub still_written: Option<StillWritten>,
     /// Type › Save Default Type Styles: character and paragraph style new type layers start from.
     pub type_defaults: Option<(kition_photo_doc::text::CharStyle, kition_photo_doc::text::ParagraphStyle)>,
     /// Quick Mask Options (colour, opacity, colour indicates) used when entering Quick Mask.
@@ -710,14 +716,38 @@ impl Session {
         i
     }
 
+    /// Closes documents, the last tab first. The changed contents of object layers among them are saved into their
+    /// layers before; when some cannot be, nothing closes or changes, and the error names the document and says why.
+    pub fn close_documents(&mut self, closing: &[usize]) -> Result<()> {
+        let mut closing = closing.to_vec();
+        // The last tab first, so that the others keep their indices.
+        closing.sort_unstable_by(|a, b| b.cmp(a));
+        if closing.first().is_some_and(|last| *last >= self.docs.len()) {
+            return Err(EngineError::NoDocument);
+        }
+        if let Some(twice) = closing.windows(2).find_map(|pair| (pair.first() == pair.last()).then(|| pair.first().copied()).flatten()) {
+            return Err(EngineError::Other(format!("document {twice} is listed more than once")));
+        }
+        object_layer_cmds::save_before_closing(self, &closing)?;
+        for index in closing {
+            self.remove_document(index);
+        }
+        Ok(())
+    }
+
+    /// [`Session::close_documents`] of the document at `index`. `None` when there is none, and when it stays open
+    /// because its changes cannot be saved into its object layer.
     pub fn close(&mut self, index: usize) -> Option<DocState> {
-        if index >= self.docs.len() {
-            return None;
-        }
-        object_layer_cmds::on_close(self, index);
-        if let Some(id) = self.docs.get(index).map(|d| d.doc.id) {
-            self.cancel_jobs_on(id);
-        }
+        self.docs.get(index)?;
+        object_layer_cmds::save_before_closing(self, &[index]).ok()?;
+        self.remove_document(index)
+    }
+
+    /// Takes the document at `index` out of the session, whatever becomes of its changes.
+    pub(crate) fn remove_document(&mut self, index: usize) -> Option<DocState> {
+        let id = self.docs.get(index)?.doc.id;
+        object_layer_cmds::forget_document(self, id);
+        self.cancel_jobs_on(id);
         let d = self.docs.remove(index);
         self.active = if self.docs.is_empty() {
             None

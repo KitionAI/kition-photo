@@ -61,6 +61,74 @@ fn images_that_link_each_other_open_with_each_others_picture() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Contents go into their layer as a `.kphoto`, which draws its objects from their files. An object in an object in
+/// them whose file is gone is not drawn again: they are not saved over the picture that has it. A picture that never
+/// had it loses nothing.
+#[test]
+fn contents_are_saved_when_their_objects_draw_the_same_again() {
+    let dir = std::env::temp_dir().join(format!("kition-photo-drawn-again-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let logo = dir.join("logo.kphoto");
+    let file = encode_source(&with_a_square(2, [0.0, 0.75, 0.0, 1.0], None)).unwrap();
+    for (here, seed) in [(true, 0.25), (false, 0.5)] {
+        if here {
+            std::fs::write(&logo, &file).unwrap();
+        }
+        let marks = with_a_square(1, [seed, 0.0, 1.0, 1.0], Some(linked(&logo)));
+        let card = with_a_square(0, [1.0, seed, 0.0, 1.0], Some(kept(&marks)));
+        let mut sheet = with_a_square(0, [0.0, 0.0, 0.0, 1.0], Some(kept(&card)));
+        let layer = sheet.layers[1].id;
+        assert!(refresh(&mut sheet, layer).unwrap());
+        let mut s = Session::new();
+        s.add_document(sheet, None);
+        let shown = |s: &Session| {
+            let LayerContent::Smart(object) = &s.documents()[0].doc.layer(layer).unwrap().content else { panic!("an object") };
+            columns(object.cache.as_ref().unwrap())
+        };
+        assert_eq!(shown(&s), [true, true, here]);
+        s.execute("layer.objectLayers.editContents", json!({"layer": layer.0})).unwrap();
+        s.execute("layer.new.layer", json!({})).unwrap();
+        if here {
+            std::fs::remove_file(&logo).unwrap();
+            let before = s.documents()[0].doc.clone();
+            let refused = s.execute("file.close", json!({"document": 1})).unwrap_err().to_string();
+            assert!(refused.contains("the picture of \"Object\" in the contents would be lost"), "{refused}");
+            assert!(s.documents().len() == 2 && s.documents()[0].doc == before);
+            std::fs::write(&logo, &file).unwrap();
+        }
+        s.execute("file.close", json!({"document": 1})).unwrap();
+        assert_eq!((s.documents().len(), shown(&s)), (1, [true, true, here]));
+        let _ = std::fs::remove_file(&logo);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// An object in contents is drawn anew from its file, which changed: that is no change of what a file of the contents holds,
+/// and the layer they are in shows it once they close.
+#[test]
+fn an_object_drawn_anew_in_contents_shows_in_their_layer() {
+    let dir = std::env::temp_dir().join(format!("kition-photo-anew-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let logo = dir.join("logo.kphoto");
+    std::fs::write(&logo, encode_source(&with_a_square(1, [0.0, 0.5, 0.25, 1.0], None)).unwrap()).unwrap();
+    let mut sheet = with_a_square(0, [0.0, 0.0, 0.0, 1.0], Some(kept(&with_a_square(0, [1.0, 0.5, 0.25, 1.0], Some(linked(&logo))))));
+    let layer = sheet.layers[1].id;
+    assert!(refresh(&mut sheet, layer).unwrap());
+    let mut s = Session::new();
+    s.add_document(sheet, None);
+    let shown = |s: &Session| {
+        let LayerContent::Smart(object) = &s.documents()[0].doc.layer(layer).unwrap().content else { panic!("an object") };
+        columns(object.cache.as_ref().unwrap())
+    };
+    assert_eq!(shown(&s), [true, true, false]);
+    s.execute("layer.objectLayers.editContents", json!({"layer": layer.0})).unwrap();
+    std::fs::write(&logo, encode_source(&with_a_square(2, [0.0, 0.5, 0.25, 1.0], None)).unwrap()).unwrap();
+    s.execute("layer.objectLayers.updateAllModifiedContent", json!({})).unwrap();
+    s.execute("file.close", json!({"document": 1})).unwrap();
+    assert_eq!((s.documents().len(), shown(&s)), (1, [true, false, true]));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// `source` in an image, that image in another, and so on: `deep` images. Each has a color of its own by
 /// `seed`, so none was drawn before. The source shows in the third column, the innermost image in the
 /// second, and the others in the first.

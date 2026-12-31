@@ -1286,7 +1286,7 @@ fn merge_spot(s: &mut Session, p: &Value) -> Result<Value> {
 /// Split Channels: one grayscale document per colour and alpha channel; closes the original.
 fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let idx = s.active_index().ok_or(EngineError::NoDocument)?;
-    let doc = s.documents()[idx].doc.clone();
+    let doc = crate::float_cmds::put_down(&s.documents()[idx])?;
     let area = doc.bounds();
     let (px, n) = native_pixels(&doc, None)?;
     let mode = edit_mode(&doc);
@@ -1300,9 +1300,8 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     for ch in &doc.channels {
         docs.push(gray_document(&format!("{}_{}", doc.name, ch.name), &doc, &read_plane(&ch.surface, area)));
     }
-    if p.get("closeOriginal").and_then(Value::as_bool).unwrap_or(true) {
-        s.close(idx);
-    }
+    let closes = p.get("closeOriginal").and_then(Value::as_bool).unwrap_or(true);
+    s.close_documents(if closes { std::slice::from_ref(&idx) } else { &[] })?;
     let made: Vec<usize> = docs.into_iter().map(|d| s.add_document(d, None)).collect();
     Ok(json!({ "documents": made }))
 }
@@ -1347,7 +1346,7 @@ fn merge(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let mut planes = Vec::new();
     for &i in &srcs {
-        let d = &s.documents()[i].doc;
+        let d = &crate::float_cmds::put_down(&s.documents()[i])?;
         if d.size != first.size || d.mode != ColorMode::Grayscale {
             return Err(bad(cmd, format!("\"{}\" is not a grayscale document of the same size", d.name)));
         }
@@ -1378,11 +1377,7 @@ fn merge(s: &mut Session, p: &Value) -> Result<Value> {
     for (k, pl) in planes[cc..].iter().enumerate() {
         out.channels.push(AlphaChannel::new(format!("Alpha {}", k + 1), plane_surface(pl, area, cf)));
     }
-    let mut close: Vec<usize> = srcs.clone();
-    close.sort_unstable();
-    for i in close.into_iter().rev() {
-        s.close(i);
-    }
+    s.close_documents(&srcs)?;
     let i = s.add_document(out, None);
     Ok(json!({ "document": i }))
 }
