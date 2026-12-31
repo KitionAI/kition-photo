@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-psd-tells-polygons-and-stars
+feature: photo.path.shapes
+intent: >-
+  The editor and the check tell of a polygon or a star in a PSD that the file itself does not hold
+  its number of sides. They do not of another shape, nor in a Multichannel image. The notice comes
+  for each of two stars of one name and again when a layer gets another polygon, and does not say
+  beside it that the rest is saved. In the check a hundred of them leave the movies and the
+  timeline listed.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: crates/formats/io/tests/vector.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-io, test: vector, filter: a_shape_stays_the_kind_it_is_or_is_told }
+  - cargo-test: { package: kition-photo-engine, filter: polygons_take_no_place_from_the_rest }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "that the rest is saved is not said beside a polygon", --test-name-pattern, "a polygon is told for each layer", src/io/io.test.mjs] }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-30"

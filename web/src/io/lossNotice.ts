@@ -10,13 +10,13 @@ type Strings = (key: string, values?: Record<string, string | number>) => string
 
 /** The kinds of each the editor words itself. */
 export const UNREAD_KINDS = ['layerPixels', 'layerMask', 'filterMask', 'filterMasks', 'blendMode', 'group', 'picture', 'channels', 'layers', 'colorMode', 'unknownMode'] as const
-export const NOT_KEPT_KINDS = ['movie', 'adjustment', 'stackMode', 'editableFilter', 'warp', 'effects', 'glowPattern', 'lastState', 'timeline', 'variables', 'colorMode', 'channels', 'paths'] as const
+export const NOT_KEPT_KINDS = ['movie', 'adjustment', 'stackMode', 'editableFilter', 'warp', 'effects', 'glowPattern', 'polygon', 'lastState', 'timeline', 'variables', 'colorMode', 'channels', 'paths'] as const
 
 /** What a Kition Image does not keep either: effects that only the Last Document State has. */
 const LAST_STATE = 'lastState'
 
 /** Beside one of these it is not said that the rest is saved. */
-const REST_UNSAID: ReadonlySet<string> = new Set(['effects', 'glowPattern', LAST_STATE])
+const REST_UNSAID: ReadonlySet<string> = new Set(['effects', 'glowPattern', 'polygon', LAST_STATE])
 
 /** Each of these is about one effect of a layer, the one of its `parts`. */
 const OF_AN_EFFECT: ReadonlySet<string> = new Set(['effects', 'glowPattern', LAST_STATE])

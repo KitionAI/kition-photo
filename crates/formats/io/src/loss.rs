@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use kition_photo_color::ColorMode;
-use kition_photo_doc::{Adjustment, Document, Effect, FxPaint, Layer, LayerContent, LayerId, ObjectLayer};
+use kition_photo_doc::{Adjustment, Document, Effect, FxPaint, Layer, LayerContent, LayerId, LiveShape, ObjectLayer};
 use kition_photo_geom::warp::WarpStyle;
 
 /// One thing a save would leave out of the file.
@@ -17,7 +17,7 @@ pub struct Loss {
     pub name: String,
     /// The layer it is on, when the image has it.
     pub layer: Option<LayerId>,
-    /// Which of the layer's effects, or which of its filters, where it can lose several.
+    /// Which of the layer's effects, or which of its filters, where it can lose several, or which polygon or star it is.
     pub parts: Vec<String>,
     /// The same in words.
     pub text: String,
@@ -87,9 +87,10 @@ pub(crate) fn mode_name(mode: ColorMode) -> &'static str {
 
 /// What `doc` holds that its PSD or PSB does not: movies, the timeline, variables and data sets, a
 /// colour mode written as another, editable filters, warps and stack modes with no PSD form, a second
-/// effect of some kinds and the pattern of a glow, and channels and paths past the format's limits. A
-/// `.kphoto` holds them all, but for the effects that only the Last Document State has ([`LAST_STATE`]).
-/// The layers of a Multichannel image are not written: of effects nothing is told there.
+/// effect of some kinds and the pattern of a glow, the number of sides of a polygon or a star, and
+/// channels and paths past the format's limits. A `.kphoto` holds them all, but for the effects that only
+/// the Last Document State has ([`LAST_STATE`]). The layers of a Multichannel image are not written: of
+/// effects and polygons nothing is told there.
 pub fn not_in_psd(doc: &Document) -> Vec<Loss> {
     let mut lost = Vec::new();
     let holds_layers = doc.mode != ColorMode::Multichannel;
@@ -124,7 +125,7 @@ pub fn not_in_psd(doc: &Document) -> Vec<Loss> {
 /// The channels a PSD holds, the colour ones and transparency among them.
 const CHANNELS: usize = 56;
 
-/// `held` says that the file has the layer: what it does not keep of an effect is told only then.
+/// `held` says that the file has the layer: what it does not keep of an effect or a shape is told only then.
 fn layer_losses(layer: &Layer, held: bool, lost: &mut Vec<Loss>) {
     let name = &layer.name;
     if layer.video.is_some() {
@@ -135,6 +136,13 @@ fn layer_losses(layer: &Layer, held: bool, lost: &mut Vec<Loss>) {
             lost.push(Loss::on("adjustment", layer, format!("the {} adjustment of layer \"{name}\"", a.label())));
         }
         LayerContent::Smart(object) => object_losses(layer, object, lost),
+        LayerContent::Shape(shape) if held => {
+            if let Some(LiveShape::Polygon { sides, star_ratio, .. }) = shape.live {
+                let part = format!("{} of {sides}", if star_ratio < 1.0 { "star" } else { "polygon" });
+                let text = format!("the number of sides of the polygon or star in layer \"{name}\"");
+                lost.push(Loss::on("polygon", layer, text).of([part.as_str()]));
+            }
+        }
         _ => {}
     }
     if held {

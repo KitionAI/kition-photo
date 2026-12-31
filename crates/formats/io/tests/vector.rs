@@ -49,6 +49,45 @@ fn shape_layer(sh: ShapeLayer) -> Layer {
     Layer::new("Shape", LayerContent::Shape(sh))
 }
 
+/// A new shape is read from the bytes of its PSD as the same kind of shape, or it is told what of it they do not hold.
+#[test]
+fn a_shape_stays_the_kind_it_is_or_is_told() {
+    let rect = [32.0, 32.0, 64.0, 64.0];
+    let told = |d: &Document| not_in_psd(d).into_iter().map(|loss| (loss.kind, loss.name, loss.parts)).collect::<Vec<_>>();
+    for (live, lost) in [
+        (LiveShape::Rect { rect, radii: [0.0; 4] }, None),
+        (LiveShape::Rect { rect, radii: [8.0; 4] }, None),
+        (LiveShape::Ellipse { rect }, None),
+        (LiveShape::Line { from: [32.0, 32.0], to: [96.0, 96.0], weight: 4.0 }, None),
+        (LiveShape::Polygon { rect, sides: 6, star_ratio: 1.0 }, Some("polygon of 6")),
+        (LiveShape::Polygon { rect, sides: 5, star_ratio: 0.5 }, Some("star of 5")),
+    ] {
+        let mut d = doc();
+        let path = kition_photo_vector::shapes::live_path(&live);
+        d.layers.push(shape_layer(ShapeLayer { path, fill: Some(LayerFill::Solid(Color::BLACK)), live: Some(live.clone()), ..Default::default() }));
+        let read = roundtrip(&d);
+        let LayerContent::Shape(shape) = &read.layers[1].content else { panic!("a shape layer") };
+        assert_eq!(shape.live, lost.is_none().then_some(live.clone()));
+        // Its path is there either way, to a part of a pixel.
+        let LayerContent::Shape(drawn) = &d.layers[1].content else { panic!("a shape layer") };
+        let points = |path: &Path| -> Vec<Vec<Point>> {
+            path.subpaths.iter().map(|part| part.knots.iter().flat_map(|knot| [knot.in_ctrl, knot.anchor, knot.out_ctrl]).collect()).collect()
+        };
+        let (drawn, kept) = (points(&drawn.path), points(&shape.path));
+        assert_eq!(drawn.iter().map(Vec::len).collect::<Vec<_>>(), kept.iter().map(Vec::len).collect::<Vec<_>>(), "{live:?}");
+        assert!(drawn.iter().map(Vec::len).sum::<usize>() >= 6, "{live:?}");
+        for (a, b) in drawn.iter().flatten().zip(kept.iter().flatten()) {
+            assert!((a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3, "{live:?}: {a:?} and {b:?}");
+        }
+        let lost: Vec<_> = lost.into_iter().map(|which| ("polygon", "Shape".to_owned(), vec![which.to_owned()])).collect();
+        assert_eq!(told(&d), lost, "{live:?}");
+        assert_eq!(told(&read), [], "the file has a path");
+        let mut channels = Document::new("v", Size::new(256, 256), ColorMode::Multichannel, SampleType::U8);
+        channels.layers.push(d.layers.remove(1));
+        assert_eq!(told(&channels), [], "{live:?}");
+    }
+}
+
 #[test]
 fn saved_paths_work_path_and_clipping_roundtrip() {
     let mut d = doc();

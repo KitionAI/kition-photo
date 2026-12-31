@@ -84,7 +84,7 @@ pub fn check_state(state: &DocState) -> Vec<Diagnostic> {
 
 /// The kinds of loss that hundreds of layers can have: each is one finding, which takes no place from a movie or a
 /// timeline.
-const SUMMED: [&str; 3] = ["effects", "glowPattern", LAST_STATE];
+const SUMMED: [&str; 4] = ["effects", "glowPattern", "polygon", LAST_STATE];
 
 /// That a PSD does not keep `losses`, of one kind when there are more.
 fn not_kept_text(losses: &[Loss]) -> String {
@@ -467,6 +467,17 @@ mod tests {
         for movies in [2, 9, 12, PER_CODE] {
             let message = summed_beside(movies, &twice);
             assert!(message.contains("more than one Pattern Overlay effect of layer \"Twice\"") && message.contains("96 more"), "{message}");
+        }
+    }
+
+    #[test]
+    fn polygons_take_no_place_from_the_rest() {
+        let live = kition_photo_doc::LiveShape::Polygon { rect: [8.0, 8.0, 16.0, 16.0], sides: 5, star_ratio: 0.5 };
+        let path = kition_photo_vector::shapes::live_path(&live);
+        let star = kition_photo_doc::ShapeLayer { path, live: Some(live), ..Default::default() };
+        for movies in [2, 9, 12, PER_CODE] {
+            let message = summed_beside(movies, &Layer::new("Star", LayerContent::Shape(star.clone())));
+            assert!(message.contains("sides of the polygon or star in layer \"Star\"") && message.contains("96 more"), "{message}");
         }
     }
 

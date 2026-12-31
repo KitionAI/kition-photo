@@ -341,6 +341,35 @@ test('that the rest is saved is said beside no effect that a PSD does not keep',
   }
 })
 
+test('a polygon is told for each layer, and again when the layer gets another one', () => {
+  const t = strings('en-US')
+  const shape = (layer, part) => ({ kind: 'polygon', name: 'Badge', layer, parts: [part], text: '' })
+  const notice = new NotKeptNotice()
+  assert.match(notice.next(t, [shape(3, 'star of 5')]).message, /the polygon or star in layer “Badge”/)
+  assert.equal(notice.next(t, [shape(3, 'star of 5')]), null)
+  assert.ok(notice.next(t, [shape(3, 'star of 5'), shape(4, 'star of 5')]), 'on another layer of the name')
+  assert.equal(notice.next(t, null), null, 'a rectangle')
+  assert.ok(notice.next(t, [shape(3, 'polygon of 6')]), 'another shape')
+  assert.ok(notice.next(t, [shape(3, 'polygon of 8')]), 'another number of sides')
+})
+
+test('that the rest is saved is not said beside a polygon', () => {
+  const layer = (kind) => ({ kind, name: 'Clip', text: '' })
+  const told = [
+    ['en-US', /The rest is saved/, 'It does not hold the number of sides of the polygon or star in layer “Clip”.', /A Kition Image keeps all of these\.$/],
+    ['zh-CN', /其余内容会正常保存/, '它本身不保存图层“Clip”中多边形或星形的边数。', /Kition 图像可保留以上各项。$/]
+  ]
+  for (const [locale, rest, said, all] of told) {
+    const message = (...kinds) => notKeptNotice(strings(locale), kinds.map(layer)).message
+    assert.match(message('movie'), rest)
+    for (const kinds of [['polygon'], ['movie', 'polygon'], ['polygon', 'movie']]) {
+      assert.doesNotMatch(message(...kinds), rest, `${locale} ${kinds}`)
+      assert.ok(message(...kinds).includes(said), `${locale} ${kinds}`)
+      assert.match(message(...kinds), all, `${locale} ${kinds}`)
+    }
+  }
+})
+
 test('the picture on the clipboard is the editor\'s own copy only when it is that picture', async () => {
   // An "image" here is a header byte (how it was written) and its pixels.
   const png = (written, ...pixels) => new Uint8Array([written, ...pixels])

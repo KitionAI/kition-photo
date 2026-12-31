@@ -725,6 +725,7 @@ const STAGE6_STRINGS: ReadonlyArray<readonly [string, string, string]> = [
   ['notKept.warp', 'It keeps the look of layer “{name}”, but its warp can no longer be edited.', '图层“{name}”的外观会保留，但其变形将无法再编辑。'],
   ['notKept.effects', 'Of the {effect} effects of layer “{name}” it keeps at most one per layer.', '图层“{name}”的{effect}效果，它每层最多保留一个。'],
   ['notKept.glowPattern', 'It does not keep the pattern in the {effect} of layer “{name}”.', '它不会保留图层“{name}”的{effect}所用的图案。'],
+  ['notKept.polygon', 'It does not hold the number of sides of the polygon or star in layer “{name}”.', '它本身不保存图层“{name}”中多边形或星形的边数。'],
   ['notKept.lastState', 'Some {effect} effects of layer “{name}” are only in the Last Document State: neither this PSD nor the file of a Kition Image keeps them there.', '图层“{name}”的部分{effect}效果仅存在于“最后的文档状态”中：此 PSD 和 Kition 图像文件都不会保留该状态中的这些效果。'],
   ['notKept.timeline', 'It has no place for the timeline.', '它无法保存时间轴。'],
   ['notKept.variables', 'It has no place for the variables and data sets.', '它无法保存变量和数据组。'],
