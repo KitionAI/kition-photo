@@ -5,6 +5,8 @@
 - The editor's notice that a PSD does not keep everything puts what it tells of together by kind: it names up to five
   layers of a kind and says how many more there are, so that a timeline is in it, however many layers have a movie.
   A long notice scrolls, and so do the details of an error; the newest is in view.
+- Image Size keeps the centre of a gradient at the same fraction of the image. Enlarging the image could
+  push the centre of a gradient outside it.
 - Changed contents of object layers are saved into their layers when they close, from the innermost out, whatever the
   order of the tabs; a change of any frame of a video is one. Contents with only another selection, or with groups
   folded, leave their layer as it is: a linked one stays linked, as it does when automation saved them to its file, a

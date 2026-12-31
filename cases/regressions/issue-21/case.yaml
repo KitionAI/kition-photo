@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-21
+feature: photo.paint.gradients
+intent: >-
+  Resizing an image keeps a radial gradient centred at the same fraction of its frame, even when only one side changes. Undo, redo and a quarter turn move the centre with the image.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: crates/engine/engine/src/gradient_fill_cmds/tests.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: resizing_keeps_a_gradient_center_relative_to_its_frame }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-31"
