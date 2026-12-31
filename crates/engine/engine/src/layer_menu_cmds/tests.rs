@@ -610,3 +610,21 @@ fn transfer_effects_moves_or_copies_between_layers() {
     }
     assert_eq!(s.active().unwrap().history.past_len(), steps);
 }
+
+#[test]
+fn a_mask_from_transparency_keeps_pixels_beyond_the_canvas() {
+    for depth in DEPTHS {
+        for dx in [15, -40] {
+            let mut s = session(depth, "rgb");
+            paint(&mut s, |x, _| if (15..35).contains(&x) { [1.0, 0.0, 0.0, 1.0] } else { [0.0; 4] });
+            let before = kition_photo_compose::flatten(doc(&s));
+            s.execute("layer.translate", json!({"dx": dx})).unwrap();
+            s.execute("layer.layerMask.fromTransparency", json!({})).unwrap();
+            assert_eq!(active(&s).mask.as_ref().unwrap().value(30 + dx, 15), 1.0);
+            s.execute("layer.layerMask.apply", json!({})).unwrap();
+            s.execute("layer.translate", json!({"dx": -dx})).unwrap();
+            let after = kition_photo_compose::flatten(doc(&s));
+            assert_eq!(after.px, before.px);
+        }
+    }
+}

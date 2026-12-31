@@ -148,20 +148,22 @@ fn apply_mask(s: &mut Session, p: &Value) -> Result<Value> {
 fn mask_from_transparency(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     s.edit("From Transparency", |doc, _| {
-        let bounds = doc.bounds();
         let surf = crate::commands::paint_surface(doc, id, &Value::Null)?;
-        let r = surf.content_bounds().intersect(&bounds);
+        // A layer may extend past the canvas. Read its occupied tiles so distant pixels
+        // survive without allocating the empty space between them.
+        let bounds = surf.content_bounds();
+        let tiles: Vec<_> = surf.tiles().map(|(c, _)| c.rect().intersect(&bounds)).filter(|r| !r.is_empty()).collect();
         let mut mask = LayerMask::hide_all();
-        if !r.is_empty() {
+        for r in tiles {
             let mut px = read_rgba(surf, r);
             let alpha: Vec<f32> = px.iter().map(|q| q[3]).collect();
             mask.surface.write_region(r, &alpha);
-            mask.surface.prune();
             for q in &mut px {
                 q[3] = 1.0;
             }
             write_rgba(surf, r, &px);
         }
+        mask.surface.prune();
         doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.mask = Some(mask);
         Ok(Value::Null)
     })
