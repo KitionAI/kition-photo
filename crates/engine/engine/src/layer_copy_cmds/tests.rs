@@ -158,3 +158,30 @@ fn bad_params_and_states_fail_without_changing_anything() {
     s.close(1);
     assert!(!s.is_enabled(cmd));
 }
+
+#[test]
+fn copied_shapes_render_on_the_destination_canvas() {
+    let (mut s, _) = two_docs(20, 20, 16);
+    s.execute("shape.add", json!({"frame": {"x": 4, "y": 6, "width": 10, "height": 10}, "fill": {"rgb": "#ff0000"}})).unwrap();
+    let r = s.execute("layer.copyToDocument", json!({"document": 1, "center": true})).unwrap();
+    let id = copied(&r);
+    assert_eq!(r["offset"], json!([21, 14]));
+    let surface = doc(&s, 1).layer(id).unwrap().surface().unwrap();
+    assert_eq!(surface.content_bounds(), Rect::new(25, 20, 35, 30));
+    assert_eq!(surface.format(), PixelFormat::RGBA8);
+    assert_eq!(s.execute("file.pixel", json!({"x": 30, "y": 25})).unwrap(), json!([1.0, 0.0, 0.0, 1.0]));
+    assert!(s.undo());
+    assert_eq!(doc(&s, 1).layers.len(), 1);
+    assert!(s.redo());
+    assert_eq!(bounds(&s, 1, id), Rect::new(25, 20, 35, 30));
+}
+
+#[test]
+fn copied_shapes_reveal_whats_beyond_the_source_canvas_without_an_offset() {
+    let (mut s, _) = two_docs(20, 20, 8);
+    s.execute("shape.add", json!({"frame": {"x": 15, "y": 6, "width": 10, "height": 10}})).unwrap();
+    let source = s.active().unwrap().active_layer.unwrap();
+    let r = s.execute("layer.copyToDocument", json!({"document": 1})).unwrap();
+    assert_eq!(bounds(&s, 0, source), Rect::new(15, 6, 20, 16));
+    assert_eq!(bounds(&s, 1, copied(&r)), Rect::new(15, 6, 25, 16));
+}

@@ -730,7 +730,7 @@ features:
     status: partial
     commands: [layer.groupLayers, layer.delete, layer.select, layer.mergeDown, layer.flattenImage, layer.moveTo, layer.translate, layer.removeBackground, layer.new.layerViaCopy, layer.new.layerViaCut, layer.mergeVisible, layer.new.layerFromBackground, layer.delete.hiddenLayers, layer.ungroupLayers, layer.hideLayers, layer.showLayers, layer.showOnly, layer.selectLinkedLayers, layer.linkLayers, layer.mergeLayers, layer.new.groupFromLayers, layer.lockLayers, layer.renameLayer, layer.copyToDocument, layer.stampVisible, layer.stampDown, layer.newLayerBasedSlice, layer.pickAt, layer.selectAbove, layer.selectBelow, layer.selectTop, layer.selectBottom, layer.addAboveToSelection, layer.addBelowToSelection, layer.setExpanded, layer.setEffectsExpanded, layer.setEffectsVisible]
     paths: [crates/engine/engine/src/layer_multi_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/stamp_cmds.rs, web/src/tools/canvas/transformLike.ts, web/tests/auto-select.mjs]
-    cases: [regressions/issue-8, regressions/issue-move-auto-select-drag, photo.layer.manage/save-reopen]
+    cases: [regressions/issue-8, regressions/issue-move-auto-select-drag, regressions/issue-18, photo.layer.manage/save-reopen]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
