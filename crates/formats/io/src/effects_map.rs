@@ -819,6 +819,102 @@ mod tests {
         assert!(vd.descriptor.get("SoFi").is_some());
     }
 
+    /// Two effects of a kind on a new layer, of two colours: both are in the file, or the first is and the
+    /// other is told, as the pattern of a glow is.
+    #[test]
+    fn a_second_effect_is_written_or_told() {
+        let blue = Color::rgb(0.0, 0.0, 1.0);
+        let other = |effect: &Effect| {
+            let mut other = effect.clone();
+            match &mut other {
+                Effect::DropShadow(s) | Effect::InnerShadow(s) => s.color = blue,
+                Effect::OuterGlow(g) | Effect::InnerGlow(g) => g.paint = FxPaint::Color(blue),
+                Effect::Stroke(s) => s.paint = FxPaint::Color(blue),
+                Effect::ColorOverlay { color, .. } => *color = Color::rgb(1.0, 0.0, 0.0),
+                Effect::GradientOverlay { dither, .. } => *dither = false,
+                Effect::PatternOverlay { name, .. } => *name = "Stars".into(),
+                Effect::Satin(s) => s.color = blue,
+                Effect::BevelEmboss(b) => b.highlight_color = blue,
+            }
+            other
+        };
+        let told_in = |mode: kition_photo_color::ColorMode, items: Vec<Effect>| {
+            let mut doc = kition_photo_doc::Document::new("a", kition_photo_geom::Size::new(8, 8), mode, kition_photo_color::SampleType::U8);
+            let mut layer = kition_photo_doc::Layer::raster("Ink", doc.pixel_format());
+            layer.effects.items = items;
+            doc.layers.push(layer);
+            crate::not_in_psd(&doc).into_iter().map(|loss| (loss.kind, loss.text)).collect::<Vec<_>>()
+        };
+        let told = |items: Vec<Effect>| told_in(kition_photo_color::ColorMode::Rgb, items);
+        let mut once = Vec::new();
+        for first in sample_effects() {
+            let both = [first.clone(), other(&first)];
+            let written = parse_lfx2(&write_lfx2(true, &both)).unwrap().1;
+            let losses = told(both.to_vec());
+            if losses.is_empty() {
+                approx(&both, &written);
+            } else {
+                approx(std::slice::from_ref(&first), &written);
+                assert_eq!(losses, [("effects", format!("more than one {} effect of layer \"Ink\"", first.label()))]);
+                once.push(first.label());
+            }
+            assert_eq!(told(vec![first]), []);
+        }
+        assert_eq!(once, ["Outer Glow", "Inner Glow", "Pattern Overlay", "Satin", "Bevel & Emboss"]);
+        for label in ["Outer Glow", "Inner Glow"] {
+            let glow = sample_effects().into_iter().find(|effect| effect.label() == label).unwrap();
+            let made_of = |paint: FxPaint| {
+                let mut glow = glow.clone();
+                if let Effect::OuterGlow(g) | Effect::InnerGlow(g) = &mut glow {
+                    g.paint = paint;
+                }
+                glow
+            };
+            let (red, pattern) = (
+                made_of(FxPaint::Color(Color::rgb(1.0, 0.0, 0.0))),
+                made_of(FxPaint::Pattern { name: "Bubbles".into(), id: "abc".into(), scale: 1.0 }),
+            );
+            let kinds = |items: &[&Effect]| told(items.iter().copied().cloned().collect()).into_iter().map(|(kind, _)| kind).collect::<Vec<_>>();
+            assert_eq!(told(vec![pattern.clone()]), [("glowPattern", format!("the pattern in the {label} effect of layer \"Ink\""))], "{label}");
+            // Of a glow that is not in the file, the pattern is not told as well.
+            assert_eq!((kinds(&[&red, &pattern]), kinds(&[&pattern, &red])), (vec!["effects"], vec!["effects", "glowPattern"]), "{label}");
+            assert_eq!(told_in(kition_photo_color::ColorMode::Multichannel, vec![pattern.clone(), pattern]), [], "{label}");
+        }
+    }
+
+    /// It is told on a layer of an opened PSD too, whether or not the block its effects came in can be read, and not
+    /// before the layer has a second.
+    #[test]
+    fn a_second_effect_is_told_whatever_block_the_effects_came_in() {
+        use kition_photo_color::{ColorMode, SampleType};
+        let sample = |label: &str| sample_effects().into_iter().find(|effect| effect.label() == label).unwrap();
+        let (glow, stroke) = (sample("Outer Glow"), sample("Stroke"));
+        let one = write_lfx2(true, std::slice::from_ref(&glow));
+        let told = |doc: &kition_photo_doc::Document| crate::not_in_psd(doc).into_iter().map(|loss| loss.kind).collect::<Vec<_>>();
+        // What came as `lfx2` and as `lmfx`, and how many effects are in the file.
+        for (single, multi, held) in [
+            (None, None, 2),
+            (Some(one.clone()), None, 2),
+            (Some(one.clone()), Some(one), 2),
+            // One that cannot be read goes back as it came.
+            (Some(vec![0; 4]), None, 0),
+            (None, Some(vec![0; 4]), 0),
+        ] {
+            let mut doc = kition_photo_doc::Document::new("a", kition_photo_geom::Size::new(8, 8), ColorMode::Rgb, SampleType::U8);
+            let mut layer = kition_photo_doc::Layer::raster("Ink", doc.pixel_format());
+            layer.effects.items = vec![glow.clone(), glow.clone(), stroke.clone()];
+            layer.effects.psd_raw = single.map(std::sync::Arc::new);
+            layer.psd_blocks.extend(multi.map(|data| (*b"lmfx", std::sync::Arc::new(data))));
+            doc.layers.push(layer);
+            assert_eq!(told(&doc), ["effects"]);
+            let file = crate::export(&doc, "a.psd", &crate::ExportOptions::default()).unwrap().bytes;
+            let mut read = crate::import("a.psd", &file).unwrap().document;
+            assert_eq!((told(&read), read.layers[0].effects.items.len()), (vec![], held));
+            read.layers[0].effects.items.extend([glow.clone(), glow.clone()]);
+            assert_eq!(told(&read), ["effects"]);
+        }
+    }
+
     #[test]
     fn blend_names_are_unique() {
         let mut s = std::collections::HashSet::new();

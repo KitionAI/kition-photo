@@ -1,0 +1,32 @@
+format: 1
+id: regressions/issue-psd-tells-second-effects
+feature: photo.layer.styles
+intent: >-
+  A PSD holds at most one outer glow, inner glow, bevel, satin and pattern overlay of a layer, and
+  no pattern for a glow. The editor and the check tell of a layer with more than one, and of a
+  pattern in its first outer or inner glow, whether or not the block the effects came in can be
+  read. They do not in a Multichannel image. The notice comes for each layer, also of one name with
+  another, does not say beside such effects that the rest is saved, and says of a Kition Image only
+  that it keeps these. Both name up to five layers for each effect and count the rest, so that no
+  effect is only counted. Of such effects that only the Last Document State has, also beside others
+  of the kind, both say that neither file keeps them. In the check a hundred such layers leave the
+  movies and the timeline listed. The answer to a save as a PSD in automation says it as the check.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: crates/formats/io/src/effects_map.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-io, filter: a_second_effect_is_written_or_told }
+  - cargo-test: { package: kition-photo-io, filter: a_second_effect_is_told_whatever_block_the_effects_came_in }
+  - cargo-test: { package: kition-photo-engine, filter: effects_a_psd_does_not_keep_take_no_place_from_the_rest }
+  - cargo-test: { package: kition-photo-engine, filter: no_effect_a_psd_does_not_keep_is_only_counted }
+  - cargo-test: { package: kition-photo-automation, filter: a_save_says_what_a_psd_does_not_keep }
+  - cargo-test: { package: kition-photo-kit, test: not_kept }
+  - exec: { cmd: [pnpm, --dir, web, exec, node, --test, --test-name-pattern, "that the rest is saved is said beside no effect", --test-name-pattern, "which of its effects a PSD does not keep", --test-name-pattern, "layers of one name are told apart", --test-name-pattern, "put on a layer again under another name", --test-name-pattern, "only the Last Document State has", src/io/io.test.mjs] }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+  - { actual: out:exec, compare: exit, value: 0 }
+since: "2026-12-30"

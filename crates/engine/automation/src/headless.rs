@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kition_photo_engine::{Session, command_specs, file_cmds, object_layer_cmds};
+use kition_photo_engine::{Session, check, command_specs, file_cmds, object_layer_cmds};
 use kition_photo_io::ExportOptions;
 use serde_json::{Value, json};
 
@@ -130,7 +130,7 @@ impl Headless {
             }
         };
         let target_text = target.to_str().ok_or_else(|| AutomationError::BadRequest("automation paths must be valid UTF-8".into()))?;
-        let (bytes, warnings) = match &self.filesystem {
+        let (bytes, mut warnings) = match &self.filesystem {
             Filesystem::Denied => {
                 return Err(AutomationError::BadRequest("automation filesystem access is not granted: write authority is absent".into()));
             }
@@ -148,6 +148,9 @@ impl Headless {
         let ext = format
             .map(|f| f.trim_start_matches('.').to_ascii_lowercase())
             .or_else(|| target.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
+        if let Some(ext) = &ext {
+            warnings.extend(check::left_out(&self.session.documents()[i], &format!(".{ext}")));
+        }
         let layered = matches!(ext.as_deref(), Some("psd" | "psb")) || ext.as_deref() == Some(kition_photo_format::EXTENSION);
         object_layer_cmds::saved_to_source(&mut self.session, i, &bytes, layered);
         // A PSD does not keep everything.

@@ -633,7 +633,7 @@ features:
     paths: [crates/engine/engine/src/layer_style.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/layer_menu_cmds.rs, crates/engine/engine/examples/designer_psd.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [photo.layer.styles/save-reopen]
+    cases: [photo.layer.styles/save-reopen, regressions/issue-psd-tells-second-effects]
     since: "2026-11-17"
   - id: photo.layer.masks
     title: "Layer masks, vector masks and clipping masks"

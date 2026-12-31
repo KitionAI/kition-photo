@@ -20,6 +20,14 @@
   whose source file is gone, are drawn again. When one does not look the same then, for example because its file is
   missing or a filter is not supported, nothing changes and the error names the layer. Rasterize it, or put the file
   back, and they are saved.
+- In any color mode but Multichannel, the editor and `photo_check` also tell when a layer of a PSD has more than one
+  outer glow, inner glow, bevel, satin or pattern overlay, of which the file holds at most one each, and when its first
+  outer or inner glow is made of a pattern, which the file does not hold. Of such effects that only the Last Document
+  State has, they say that neither the PSD nor the file of a Kition Image keeps them there. Both name up to five
+  layers for each effect and count the rest. In the check each of these is one finding: movies, the timeline and the
+  others keep their places. The `warnings` of `doc.save` in automation say what a PSD does not keep, too.
+- The editor's notice that a PSD does not keep everything names the effects of each layer, and tells layers of one name
+  apart: it comes again when another of them gets something the file does not keep.
 
 ## 0.2.2026123007
 

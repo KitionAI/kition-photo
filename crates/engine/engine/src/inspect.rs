@@ -70,12 +70,14 @@ pub fn document(d: &DocState) -> Value {
     }))
 }
 
-/// Losses as `inspect` lists them; `null` for none.
+/// Losses as `inspect` lists them; `null` for none. The kind, the `layer`'s id and the `parts` of it say what is
+/// lost; layers can share a `name`.
 pub fn losses(losses: &[kition_photo_io::Loss]) -> Value {
     if losses.is_empty() {
         return Value::Null;
     }
-    losses.iter().map(|loss| json!({"kind": loss.kind, "name": loss.name, "text": loss.text})).collect()
+    let layer = |loss: &kition_photo_io::Loss| loss.layer.map(|id| id.0);
+    losses.iter().map(|loss| json!({"kind": loss.kind, "name": loss.name, "layer": layer(loss), "parts": loss.parts, "text": loss.text})).collect()
 }
 
 /// Layer tree top-to-bottom (display order). Without the canvas, a fill layer has no bounds.

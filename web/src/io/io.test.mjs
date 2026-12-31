@@ -252,6 +252,95 @@ test('the notice of a PSD names every kind it does not keep, however many layers
   assert.match(notice.next(t, layers('movie', 7)).message, /layer “L6”, “L0”/)
 })
 
+/** [`strings`] with the names of effects, which the editor has of its menus. */
+const withEffects = (locale) => (key, values) => (locale === 'zh-CN' && { 'Outer Glow': '外发光', Satin: '光泽' }[key]) || strings(locale)(key, values)
+
+test('the notice says of each layer which of its effects a PSD does not keep', () => {
+  const lost = (kind, name, effect) => ({ kind, name, layer: name.charCodeAt(0), parts: [effect], text: '' })
+  for (const [locale, glows, satins, glowPattern, lastState] of [
+    ['en-US', (names) => `Of the Outer Glow effects of layer ${names} it keeps at most one per layer.`, (names) => `Of the Satin effects of layer ${names} it keeps at most one per layer.`,
+      'It does not keep the pattern in the Outer Glow of layer “A”, “C”, “D”. It does not keep the pattern in the Satin of layer “B”, “D”.', /^Some Outer Glow effects of layer “A”, “C”, “D” are only .* Some Satin effects of layer “B”, “D” are only /],
+    ['zh-CN', (names) => `图层${names}的外发光效果，它每层最多保留一个。`, (names) => `图层${names}的光泽效果，它每层最多保留一个。`,
+      '它不会保留图层“A”“C”“D”的外发光所用的图案。 它不会保留图层“B”“D”的光泽所用的图案。', /^图层“A”“C”“D”的部分外发光效果.* 图层“B”“D”的部分光泽效果/]
+  ]) {
+    const t = withEffects(locale)
+    const names = (all) => `“${[...all].join(t('loss.between'))}”`
+    const message = (kind) => notKeptNotice(t, [lost(kind, 'A', 'Outer Glow'), lost(kind, 'B', 'Satin'), lost(kind, 'C', 'Outer Glow'), lost(kind, 'D', 'Outer Glow'), lost(kind, 'D', 'Satin')]).message
+    assert.equal(message('effects'), `${glows(names('ACD'))} ${satins(names('BD'))} ${t('loss.keptThese')}`)
+    assert.ok(message('glowPattern').startsWith(glowPattern), message('glowPattern'))
+    assert.match(message('lastState'), lastState)
+    // Five are named for each effect and the rest is counted beside them: no effect is only counted.
+    const many = (...last) => notKeptNotice(t, [...[...'ABCDE'].map((name) => lost('effects', name, 'Outer Glow')), ...last.map(([name, effect]) => lost('effects', name, effect))]).message
+    const alike = (count) => t('loss.moreAlike', { count })
+    assert.equal(many(['F', 'Outer Glow']), `${glows(names('ABCDE'))} ${alike(1)} ${t('loss.keptThese')}`)
+    assert.equal(many(['F', 'Satin']), `${glows(names('ABCDE'))} ${satins(names('F'))} ${t('loss.keptThese')}`)
+    const satin = [...'FGHIJKL'].map((name) => [name, 'Satin'])
+    assert.equal(many(['F', 'Outer Glow'], ...satin), `${glows(names('ABCDE'))} ${alike(1)} ${satins(names('FGHIJ'))} ${alike(2)} ${t('loss.keptThese')}`)
+  }
+})
+
+test('layers of one name are told apart, and a renamed one is told again', () => {
+  const t = strings('en-US')
+  const glows = (layer, name, effect = 'Outer Glow') => ({ kind: 'effects', name, layer, parts: [effect], text: '' })
+  const notice = new NotKeptNotice()
+  const first = glows(3, 'Ink')
+  assert.match(notice.next(t, [first]).message, /effects of layer “Ink” it keeps at most one per layer\./)
+  assert.equal(notice.next(t, [first]), null)
+  assert.match(notice.next(t, [first, glows(4, 'Ink')]).message, /effects of layer “Ink”, “Ink” it keeps/, 'the second of the name')
+  assert.match(notice.next(t, [glows(3, 'Paper'), glows(4, 'Ink')]).message, /effects of layer “Paper”, “Ink” it keeps/, 'renamed')
+  assert.match(notice.next(t, [glows(3, 'Paper'), glows(3, 'Paper', 'Satin')]).message, /Of the Satin effects of layer “Paper”/, 'another effect of a layer')
+  assert.equal(notice.next(t, [glows(3, 'Paper', 'Satin')]), null, 'one of the two is gone')
+  const movie = (layer) => ({ kind: 'movie', name: 'Clip', layer, parts: [], text: '' })
+  assert.ok(notice.next(t, [movie(5)]))
+  assert.ok(notice.next(t, [movie(5), movie(6)]))
+  assert.equal(notice.next(t, [movie(5), movie(6)]), null)
+})
+
+// It always was: this guards it.
+test('a filter that is put on a layer again under another name is told again', () => {
+  const t = strings('en-US')
+  const sharpened = (name) => [{ kind: 'editableFilter', name, layer: 3, parts: ['filter.sharpen.smartSharpen'], text: '' }]
+  const notice = new NotKeptNotice()
+  assert.match(notice.next(t, sharpened('A')).message, /look of layer “A”/)
+  assert.equal(notice.next(t, null), null, 'the filters were cleared')
+  assert.match(notice.next(t, sharpened('B')).message, /look of layer “B”/)
+})
+
+test('a Kition Image is not said to keep the effects that only the Last Document State has', () => {
+  const state = { kind: 'lastState', name: 'Ink', layer: 3, parts: ['Outer Glow'], text: '' }
+  const timeline = { kind: 'timeline', name: '', layer: null, parts: [], text: '' }
+  for (const [locale, sentence, keeps, all] of [
+    ['en-US', 'Some Outer Glow effects of layer “Ink” are only in the Last Document State: neither this PSD nor the file of a Kition Image keeps them there.', 'A Kition Image keeps all of these.', /keeps all of it|The rest is saved/],
+    ['zh-CN', '图层“Ink”的部分外发光效果仅存在于“最后的文档状态”中：此 PSD 和 Kition 图像文件都不会保留该状态中的这些效果。', 'Kition 图像可保留以上各项。', /全部内容|其余内容会正常保存/]
+  ]) {
+    const t = withEffects(locale)
+    assert.equal(notKeptNotice(t, [state]).message, sentence)
+    const both = notKeptNotice(t, [state, timeline]).message
+    assert.equal(both, `${t('notKept.timeline')} ${keeps} ${sentence}`)
+    assert.doesNotMatch(both, all)
+    assert.match(notKeptNotice(t, [timeline]).message, all)
+  }
+})
+
+test('that the rest is saved is said beside no effect that a PSD does not keep', () => {
+  const layer = (kind) => ({ kind, name: 'Clip', parts: ['Outer Glow'], text: '' })
+  for (const [locale, rest, all] of [['en-US', /The rest is saved/, /A Kition Image keeps all of these\.$/], ['zh-CN', /其余内容会正常保存/, /Kition 图像可保留以上各项。$/]]) {
+    const message = (...kinds) => notKeptNotice(withEffects(locale), kinds.map(layer)).message
+    assert.match(message('movie'), rest)
+    const said = {
+      'en-US': { effects: 'Of the Outer Glow effects of layer “Clip” it keeps at most one per layer.', glowPattern: 'It does not keep the pattern in the Outer Glow of layer “Clip”.' },
+      'zh-CN': { effects: '图层“Clip”的外发光效果，它每层最多保留一个。', glowPattern: '它不会保留图层“Clip”的外发光所用的图案。' }
+    }[locale]
+    for (const kind of ['effects', 'glowPattern']) {
+      for (const kinds of [[kind], ['movie', kind], [kind, 'movie']]) {
+        assert.doesNotMatch(message(...kinds), rest, `${locale} ${kinds}`)
+        assert.match(message(...kinds), all, `${locale} ${kinds}`)
+        assert.ok(message(...kinds).includes(said[kind]), `${locale} ${kinds}`)
+      }
+    }
+  }
+})
+
 test('the picture on the clipboard is the editor\'s own copy only when it is that picture', async () => {
   // An "image" here is a header byte (how it was written) and its pixels.
   const png = (written, ...pixels) => new Uint8Array([written, ...pixels])

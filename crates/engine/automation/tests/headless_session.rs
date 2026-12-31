@@ -602,6 +602,30 @@ fn contents_of_an_object_inside_a_psd_close_into_it() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// The answer to a save says what the PSD does not have of the image, as the check does; a `.kphoto` has it.
+#[test]
+fn a_save_says_what_a_psd_does_not_keep() {
+    let dir = tmp("save-not-kept");
+    let mut h = workspace(&dir);
+    ok(&mut h, "doc.new", json!({"width": 16, "height": 8, "background": "white"}));
+    run(&mut h, "layer.new.layer", json!({"name": "Ink"}));
+    let said = "A PSD does not keep more than one Outer Glow effect of layer \"Ink\": save the image as a Kition Image (.kphoto) to keep it.";
+    for glows in 1..=2 {
+        run(&mut h, "layer.layerStyle.outerGlow", json!({"add": true}));
+        for (params, told) in [
+            (json!({"path": "ink.psd"}), glows == 2),
+            (json!({"path": "ink.psb"}), glows == 2),
+            (json!({"path": "ink.copy", "format": "psd"}), glows == 2),
+            (json!({"path": "ink.kphoto"}), false),
+        ] {
+            let warnings = ok(&mut h, "doc.save", params.clone())["warnings"].clone();
+            assert_eq!(warnings.as_array().unwrap().contains(&json!(said)), told, "{glows} glows, {params}: {warnings}");
+        }
+    }
+    drop(h);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// Where it may only write, the session knows whether its own file is still as it wrote it: contents close with that,
 /// as they always did, and stay open once another program replaced it. A client is given nothing of the file.
 #[test]

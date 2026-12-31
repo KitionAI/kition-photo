@@ -90,6 +90,85 @@ fn what_a_psd_has_no_place_for_is_told_and_the_rest_is_saved() {
     assert!(told(&native, "photo.not-kept").is_empty() && !native.inspect().unwrap()["timeline"].is_null());
 }
 
+/// What is lost names the layer it is on and what of it, so that layers of one name are told apart.
+#[test]
+fn layers_of_one_name_each_have_their_own_loss() {
+    let mut doc = PhotoDocument::create("ink.psd", 16, 16).unwrap();
+    let mut layers = Vec::new();
+    let [glows, satins] = [["outerGlow"; 2], ["satin"; 2]];
+    for effects in [glows.to_vec(), glows.to_vec(), satins.to_vec(), vec!["outerGlow", "satin"], [satins, glows].concat()] {
+        let layer = doc.execute("layer.new.layer", json!({"name": "Ink"})).unwrap()["layer"].clone();
+        for effect in effects {
+            doc.execute(&format!("layer.layerStyle.{effect}"), json!({"layer": layer, "add": true})).unwrap();
+        }
+        layers.push(layer);
+    }
+    let lost = |label: &str, layer: &Value| json!({"kind": "effects", "name": "Ink", "layer": layer, "parts": [label], "text": format!("more than one {label} effect of layer \"Ink\"")});
+    let told = state(&doc, "notKept");
+    let mut losses = told.as_array().unwrap().clone();
+    // The last one loses two effects, each told by itself.
+    let mut both = losses.split_off(3);
+    both.sort_by_key(|loss| loss["parts"][0].as_str().unwrap().to_owned());
+    assert_eq!(losses, [lost("Outer Glow", &layers[0]), lost("Outer Glow", &layers[1]), lost("Satin", &layers[2])]);
+    assert_eq!(both, [lost("Outer Glow", &layers[4]), lost("Satin", &layers[4])]);
+}
+
+/// A layer has two glows only in the Last Document State, which the file of a Kition Image does not hold: it is not
+/// said to keep them, as it is of the timeline beside them.
+#[test]
+fn effects_only_the_last_document_state_has_are_not_said_to_be_kept() {
+    let mut doc = PhotoDocument::create("ink.psd", 16, 16).unwrap();
+    let layer = doc.execute("layer.new.layer", json!({"name": "Ink"})).unwrap()["layer"].clone();
+    doc.execute("layerComp.new", json!({"name": "Plain"})).unwrap();
+    for _ in 0..2 {
+        doc.execute("layer.layerStyle.outerGlow", json!({"layer": layer, "add": true})).unwrap();
+    }
+    doc.execute("timeline.add", json!({"duration": 2, "fps": 24})).unwrap();
+    let kinds = |doc: &PhotoDocument| state(doc, "notKept").as_array().unwrap().iter().map(|loss| loss["kind"].clone()).collect::<Vec<_>>();
+    assert_eq!(kinds(&doc), ["effects", "timeline"]);
+    doc.execute("layerComp.apply", json!({"comp": "Plain"})).unwrap();
+    assert_eq!(kinds(&doc), ["lastState", "timeline"]);
+    let text = "more than one Outer Glow effect of layer \"Ink\" in the Last Document State";
+    let lost = json!({"kind": "lastState", "name": "Ink", "layer": layer, "parts": ["Outer Glow"], "text": text});
+    assert_eq!(state(&doc, "notKept")[0], lost);
+    let said: Vec<String> = told(&doc, "photo.not-kept").iter().map(|found| found["message"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert_eq!(said[0], format!("Neither a PSD nor the file of a Kition Image (.kphoto) keeps {text}."));
+    assert!(said[1].contains("the timeline") && said[1].contains("save the image as a Kition Image (.kphoto) to keep it"), "{said:?}");
+    // The Kition Image opened again has the timeline and no Last Document State.
+    let mut native = PhotoDocument::open("ink.kphoto", &doc.save(Some("ink.kphoto")).unwrap()).unwrap();
+    assert!(!native.inspect().unwrap()["timeline"].is_null() && native.execute("layerComp.restoreLastDocumentState", json!({})).is_err());
+    // Restored, the effects are the layer's own.
+    doc.execute("layerComp.restoreLastDocumentState", json!({})).unwrap();
+    assert_eq!(kinds(&doc), ["effects", "timeline"]);
+}
+
+/// The layer has two glows both in the Last Document State and as it is now: a glow that only the state has is told
+/// all the same, and nothing when the layer has each of the state's.
+#[test]
+fn a_glow_that_only_the_last_document_state_has_is_told_beside_other_glows() {
+    let [red, green, blue] = ["#ff0000", "#00ff00", "#0000ff"];
+    for (now, last, kinds) in [
+        (vec![red, green], vec![red, blue], vec!["effects", "lastState"]),
+        (vec![red], vec![red, red], vec!["lastState"]),
+        (vec![green, blue, red], vec![red, blue], vec!["effects"]),
+    ] {
+        let mut doc = PhotoDocument::create("ink.psd", 16, 16).unwrap();
+        let layer = doc.execute("layer.new.layer", json!({"name": "Ink"})).unwrap()["layer"].clone();
+        let glow = |doc: &mut PhotoDocument, colors: &[&str]| {
+            let effects: Vec<Value> = colors.iter().map(|color| json!({"kind": "outerGlow", "params": {"color": {"rgb": color}}})).collect();
+            doc.execute("layer.layerStyle.replace", json!({"layer": layer, "effects": effects})).unwrap();
+        };
+        glow(&mut doc, &now);
+        doc.execute("layerComp.new", json!({"name": "Now"})).unwrap();
+        glow(&mut doc, &last);
+        doc.execute("layerComp.apply", json!({"comp": "Now"})).unwrap();
+        let told = state(&doc, "notKept");
+        assert_eq!(told.as_array().unwrap().iter().map(|loss| loss["kind"].as_str().unwrap()).collect::<Vec<_>>(), kinds, "{last:?} then {now:?}");
+        assert!(told.as_array().unwrap().iter().all(|loss| loss["parts"] == json!(["Outer Glow"])), "{told}");
+    }
+}
+
 /// What a copy leaves out goes by the copy's format: an open Kition Image keeps its timeline, and
 /// says nothing of the PSD made of it.
 #[test]

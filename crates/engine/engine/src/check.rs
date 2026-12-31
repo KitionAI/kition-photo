@@ -2,7 +2,8 @@
 //! `layer:<id>` as the command APIs. Poster findings measure type contrast, subject overlap,
 //! clipping, safe margins and enlargement of placed photos. Layer-split findings measure subject
 //! mattes and the completed background. Fixes are suggested commands.
-//! [`PER_CODE`] bounds the number of findings per code, with a count in `photo.truncated`.
+//! [`PER_CODE`] bounds the number of findings per code, with a count in `photo.truncated`; the few that
+//! sum up what many layers have are listed beside those.
 
 #[path = "poster_check/mod.rs"]
 mod poster_check;
@@ -14,6 +15,7 @@ use std::collections::BTreeMap;
 use kdm_model::kition_kit::diagnostics::{Diagnostic, Severity, Target};
 use kition_photo_doc::{Document, Layer, LayerContent, Metadata, SmartSource};
 use kition_photo_geom::Rect;
+use kition_photo_io::{LAST_STATE, Loss};
 use serde_json::json;
 
 use crate::DocState;
@@ -71,18 +73,49 @@ pub fn check_state(state: &DocState) -> Vec<Diagnostic> {
             ),
         ));
     }
-    for loss in state.not_kept() {
-        let told = Diagnostic::new(
-            NOT_KEPT,
-            Severity::Warning,
-            format!("A PSD does not keep {}: save the image as a Kition Image (.kphoto) to keep it.", loss.text),
-        );
-        found.push(match loss.layer {
-            Some(layer) => told.on(on(layer.0)),
-            None => told,
-        });
+    let (summed, each): (Vec<Loss>, Vec<Loss>) = state.not_kept().into_iter().partition(|loss| SUMMED.contains(&loss.kind));
+    for loss in each {
+        found.push(not_kept(std::slice::from_ref(&loss)));
     }
+    let of_a_kind = SUMMED.map(|kind| summed.iter().filter(|loss| loss.kind == kind).cloned().collect::<Vec<_>>());
+    found.beside(of_a_kind.iter().filter(|losses| !losses.is_empty()).map(|losses| not_kept(losses)).collect());
     found.finish()
+}
+
+/// The kinds of loss that hundreds of layers can have: each is one finding, which takes no place from a movie or a
+/// timeline.
+const SUMMED: [&str; 3] = ["effects", "glowPattern", LAST_STATE];
+
+/// That a PSD does not keep `losses`, of one kind when there are more.
+fn not_kept_text(losses: &[Loss]) -> String {
+    let what = kition_photo_io::list_losses(losses);
+    if losses.iter().any(|loss| loss.kind == LAST_STATE) {
+        format!("Neither a PSD nor the file of a Kition Image (.kphoto) keeps {what}.")
+    } else {
+        format!("A PSD does not keep {what}: save the image as a Kition Image (.kphoto) to keep it.")
+    }
+}
+
+/// What a file named `name` leaves out of the image ([`DocState::not_kept_in`]), as the check says it: a sentence for
+/// each kind.
+pub fn left_out(state: &DocState, name: &str) -> Vec<String> {
+    let mut kinds: Vec<Vec<Loss>> = Vec::new();
+    for loss in state.not_kept_in(name) {
+        match kinds.iter_mut().find(|losses| losses.iter().any(|first| first.kind == loss.kind)) {
+            Some(losses) => losses.push(loss),
+            None => kinds.push(vec![loss]),
+        }
+    }
+    kinds.iter().map(|losses| not_kept_text(losses)).collect()
+}
+
+/// The finding of [`not_kept_text`], on the layer when there is one.
+fn not_kept(losses: &[Loss]) -> Diagnostic {
+    let told = Diagnostic::new(NOT_KEPT, Severity::Warning, not_kept_text(losses));
+    match losses {
+        [Loss { layer: Some(layer), .. }] => told.on(on(layer.0)),
+        _ => told,
+    }
 }
 
 /// The code of [`check_state`]'s own findings.
@@ -185,6 +218,14 @@ impl Found {
         if *count <= PER_CODE {
             self.list.push(diagnostic);
         }
+    }
+
+    /// Lists `summed`, findings of the code found last, beside its [`PER_CODE`]. When the last of the code is about
+    /// the whole image, it stays the last: a reader that is given the first few of a code is given that one too.
+    fn beside(&mut self, summed: Vec<Diagnostic>) {
+        let last = self.list.last().zip(summed.first()).is_some_and(|(last, first)| last.code == first.code && last.target == Target::default());
+        let at = self.list.len() - usize::from(last);
+        self.list.splice(at..at, summed);
     }
 
     fn finish(mut self) -> Vec<Diagnostic> {
@@ -357,6 +398,76 @@ mod tests {
     #[test]
     fn a_fresh_image_is_clean() {
         assert_eq!(codes(&image(), &[]), Vec::<String>::new());
+    }
+
+    /// What the check says of a hundred layers like `layer` in a PSD with a timeline and `movies` movies: one finding.
+    /// Those of the movies and the timeline stay, in their order, also for a reader that is given the first ten and
+    /// the last about the whole image.
+    fn summed_beside(movies: usize, layer: &Layer) -> String {
+        let mut session = image();
+        session.execute("timeline.add", json!({ "duration": 2, "fps": 24 })).expect("a timeline");
+        session.active_mut().expect("open").psd_values = true;
+        doc(&mut session).layers.extend((0..movies).map(|_| {
+            let mut movie = Layer::raster("Clip", kition_photo_color::PixelFormat::RGBA8);
+            movie.video = Some(kition_photo_doc::VideoData::new(Vec::new(), 25.0));
+            movie
+        }));
+        let told = |session: &Session| {
+            let found = check_state(session.active().expect("open"));
+            found.into_iter().filter(|one| one.code == NOT_KEPT).collect::<Vec<_>>()
+        };
+        let first = |all: &[Diagnostic]| {
+            let last = all.last().filter(|last| last.target == Target::default());
+            all.iter().take(10).chain(last).cloned().collect::<Vec<_>>()
+        };
+        let before = told(&session);
+        assert_eq!(before.len(), (movies + 1).min(PER_CODE));
+        let layers = (0..=PER_CODE).map(|_| Layer { id: kition_photo_doc::LayerId::fresh(), ..layer.clone() });
+        doc(&mut session).layers.splice(0..0, layers);
+        let after = told(&session);
+        let (rest, summed): (Vec<_>, Vec<_>) = after.iter().cloned().partition(|one| before.contains(one));
+        assert_eq!((rest, summed.len()), (before.clone(), 1), "{movies} movies");
+        assert!(first(&before).iter().all(|one| first(&after).contains(one)), "{movies} movies");
+        summed[0].message.clone()
+    }
+
+    /// Six layers have two outer glows and two have two satins: five are named of the one, and both of the other.
+    #[test]
+    fn no_effect_a_psd_does_not_keep_is_only_counted() {
+        let mut session = image();
+        session.active_mut().expect("open").psd_values = true;
+        let glow = "outerGlow";
+        for (name, effect) in ["A", "B", "C", "D", "E", "F", "G", "H"].into_iter().zip([glow, glow, glow, glow, glow, "satin", glow, "satin"]) {
+            let layer = session.execute("layer.new.layer", json!({ "name": name })).expect("a layer")["layer"].clone();
+            for _ in 0..2 {
+                session.execute(&format!("layer.layerStyle.{effect}"), json!({ "layer": layer, "add": true })).expect("an effect");
+            }
+        }
+        let found = check_state(session.active().expect("open"));
+        let told: Vec<_> = found.into_iter().filter(|one| one.code == NOT_KEPT).map(|one| one.message).collect();
+        let of =
+            |label: &str, names: &[&str]| names.iter().map(|name| format!("more than one {label} effect of layer \"{name}\"")).collect::<Vec<_>>();
+        let named = [of("Outer Glow", &["A", "B", "C", "D", "E"]), of("Satin", &["F", "H"])].concat().join("; ");
+        assert_eq!(told, [format!("A PSD does not keep {named}; 1 more: save the image as a Kition Image (.kphoto) to keep it.")]);
+    }
+
+    #[test]
+    fn effects_a_psd_does_not_keep_take_no_place_from_the_rest() {
+        let stars = kition_photo_doc::Effect::PatternOverlay {
+            common: kition_photo_doc::FxCommon::new(kition_photo_color::BlendMode::Normal, 1.0),
+            name: "Stars".into(),
+            id: "stars".into(),
+            scale: 1.0,
+            angle: 0.0,
+            link: true,
+            phase: (0.0, 0.0),
+        };
+        let mut twice = Layer::raster("Twice", kition_photo_color::PixelFormat::RGBA8);
+        twice.effects.items = vec![stars.clone(), stars];
+        for movies in [2, 9, 12, PER_CODE] {
+            let message = summed_beside(movies, &twice);
+            assert!(message.contains("more than one Pattern Overlay effect of layer \"Twice\"") && message.contains("96 more"), "{message}");
+        }
     }
 
     #[test]
