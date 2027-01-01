@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use kition_photo_doc::{Document, Layer, LayerContent, LayerFill, TextLayer};
+use kition_photo_doc::{Document, Layer, LayerContent, LayerFill, ShapeLayer, TextLayer};
 use kition_photo_geom::{Affine, Point, Rect};
 use kition_photo_raster::Surface;
 
@@ -191,11 +191,20 @@ pub(crate) enum Refresh {
     All,
 }
 
+/// Whether a shape's pixels came with its file and cannot be drawn again: a pattern in the fill or
+/// the stroke, or a path that could not be read.
+fn only_its_file_draws(sh: &ShapeLayer) -> bool {
+    let pattern = |fill: &LayerFill| matches!(fill, LayerFill::Pattern { .. });
+    let painted = sh.fill.as_ref().is_some_and(pattern) || sh.stroke.as_ref().is_some_and(|stroke| pattern(&stroke.paint));
+    sh.cache.is_some() && (painted || sh.path.subpaths.is_empty())
+}
+
 pub(crate) fn refresh(doc: &mut Document, what: Refresh) {
     fn rec(snapshot: &Document, layers: &mut [Layer], what: Refresh) {
         for l in layers {
             match &mut l.content {
                 LayerContent::Group(g) => rec(snapshot, &mut g.children, what),
+                LayerContent::Shape(sh) if what == Refresh::Shapes && only_its_file_draws(sh) => {}
                 LayerContent::Shape(sh) => crate::vector_cmds::refresh_shape(snapshot, sh),
                 LayerContent::Text(t) if what == Refresh::All => crate::type_cmds::refresh(snapshot, t),
                 LayerContent::Smart(_) if what == Refresh::All => {

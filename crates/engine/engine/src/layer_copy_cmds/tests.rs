@@ -1,5 +1,5 @@
 use kition_photo_color::{ColorMode, PixelFormat, SampleType};
-use kition_photo_doc::{Document, LayerId, Pattern};
+use kition_photo_doc::{Document, LayerContent, LayerFill, LayerId, Pattern};
 use kition_photo_geom::Rect;
 use kition_photo_raster::Surface;
 use serde_json::{Value, json};
@@ -184,4 +184,25 @@ fn copied_shapes_reveal_whats_beyond_the_source_canvas_without_an_offset() {
     let r = s.execute("layer.copyToDocument", json!({"document": 1})).unwrap();
     assert_eq!(bounds(&s, 0, source), Rect::new(15, 6, 20, 16));
     assert_eq!(bounds(&s, 1, copied(&r)), Rect::new(15, 6, 25, 16));
+}
+
+#[test]
+fn copied_shapes_that_only_their_file_can_draw_keep_their_pixels() {
+    let (mut s, _) = two_docs(20, 20, 8);
+    s.execute("shape.add", json!({"frame": {"x": 4, "y": 6, "width": 10, "height": 10}, "fill": {"rgb": "#ff0000"}})).unwrap();
+    let source = s.active().unwrap().active_layer.unwrap();
+    // As a PSD brings it: a pattern in the fill, and the pixels that the file has for the shape.
+    s.edit("Pattern fill", |doc, _| {
+        let Some(LayerContent::Shape(sh)) = doc.layer_mut(source).map(|l| &mut l.content) else { panic!("a shape") };
+        let pattern = LayerFill::Pattern { name: "dots".into(), scale: 1.0, id: "dots".into(), angle: 0.0, link: true, phase: (0.0, 0.0) };
+        sh.fill = Some(pattern);
+        Ok(())
+    })
+    .unwrap();
+    let pixels = doc(&s, 0).layer(source).unwrap().surface().unwrap().clone();
+    let r = s.execute("layer.copyToDocument", json!({"document": 1})).unwrap();
+    assert_eq!(r["offset"], json!([0, 0]));
+    let all = Rect::new(0, 0, 20, 20);
+    assert_eq!(doc(&s, 1).layer(copied(&r)).unwrap().surface().unwrap().read_region(all), pixels.read_region(all));
+    assert_eq!(s.execute("file.pixel", json!({"x": 8, "y": 10})).unwrap(), json!([1.0, 0.0, 0.0, 1.0]));
 }
