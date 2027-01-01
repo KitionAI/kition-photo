@@ -494,10 +494,18 @@ pub fn transform_shape(sh: &mut ShapeLayer, a: &Affine) {
     sh.path = sh.path.transform(a);
     let [m0, m1, m2, m3, tx, ty] = a.m;
     let axis_aligned = m1.abs() < 1e-12 && m2.abs() < 1e-12 && m0 > 0.0 && m3 > 0.0;
+    let pt = |p: [f64; 2]| [m0 * p[0] + m2 * p[1] + tx, m1 * p[0] + m3 * p[1] + ty];
+    let line = |from: [f64; 2], to: [f64; 2], weight: f64| {
+        // The line is a filled bar. Its area scales by the determinant, so divide by the
+        // length scale to get the new perpendicular thickness, even for unequal scales.
+        let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+        let length = (m0 * dx + m2 * dy).hypot(m1 * dx + m3 * dy);
+        let across = if length > 0.0 { a.determinant().abs() * dx.hypot(dy) / length } else { m2.hypot(m3) };
+        LiveShape::Line { from: pt(from), to: pt(to), weight: weight * across }
+    };
     sh.live = match (sh.live.take(), axis_aligned) {
         (Some(l), true) => {
             let r = |r: [f64; 4]| [r[0] * m0 + tx, r[1] * m3 + ty, r[2] * m0, r[3] * m3];
-            let pt = |p: [f64; 2]| [p[0] * m0 + tx, p[1] * m3 + ty];
             Some(match l {
                 LiveShape::Rect { rect, radii } => {
                     let k = m0.min(m3);
@@ -505,13 +513,12 @@ pub fn transform_shape(sh: &mut ShapeLayer, a: &Affine) {
                 }
                 LiveShape::Ellipse { rect } => LiveShape::Ellipse { rect: r(rect) },
                 LiveShape::Polygon { rect, sides, star_ratio } => LiveShape::Polygon { rect: r(rect), sides, star_ratio },
-                LiveShape::Line { from, to, weight } => LiveShape::Line { from: pt(from), to: pt(to), weight },
+                LiveShape::Line { from, to, weight } => line(from, to, weight),
             })
         }
         // Flips and 90° turns keep rectangles, ellipses and lines live (Image Rotation): the new
         // live box is the mapped box. Polygons/stars would change orientation, so they don't.
         (Some(l), false) if (m1.abs() < 1e-12 && m2.abs() < 1e-12) || (m0.abs() < 1e-12 && m3.abs() < 1e-12) => {
-            let pt = |p: [f64; 2]| [m0 * p[0] + m2 * p[1] + tx, m1 * p[0] + m3 * p[1] + ty];
             let r = |r: [f64; 4]| {
                 let (p, q) = (pt([r[0], r[1]]), pt([r[0] + r[2], r[1] + r[3]]));
                 [p[0].min(q[0]), p[1].min(q[1]), (q[0] - p[0]).abs(), (q[1] - p[1]).abs()]
@@ -522,7 +529,7 @@ pub fn transform_shape(sh: &mut ShapeLayer, a: &Affine) {
                     Some(LiveShape::Rect { rect: r(rect), radii: radii.map(|v| v * k) })
                 }
                 LiveShape::Ellipse { rect } => Some(LiveShape::Ellipse { rect: r(rect) }),
-                LiveShape::Line { from, to, weight } => Some(LiveShape::Line { from: pt(from), to: pt(to), weight: weight * k }),
+                LiveShape::Line { from, to, weight } => Some(line(from, to, weight)),
                 _ => None,
             }
         }

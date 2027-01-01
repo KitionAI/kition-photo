@@ -743,7 +743,7 @@ features:
     paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/automation/src/workspace.rs, crates/engine/engine/src/path_edit_cmds.rs, bindings/wasm/src/files.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-5, regressions/issue-13, photo.path.shapes/save-reopen, regressions/issue-psd-tells-polygons-and-stars]
+    cases: [regressions/issue-5, regressions/issue-13, photo.path.shapes/save-reopen, regressions/issue-psd-tells-polygons-and-stars, regressions/issue-22]
     since: "2026-11-17"
   - id: photo.view.guides
     title: "Guides, guide layouts and slices"
