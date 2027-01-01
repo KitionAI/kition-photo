@@ -101,6 +101,9 @@ pub(crate) fn transform_layer_geometry(l: &mut Layer, a: &Affine, content: bool,
             if let Some(f) = &mut sh.fill {
                 map_fill(a, f);
             }
+            if let Some(stroke) = &mut sh.stroke {
+                map_fill(a, &mut stroke.paint);
+            }
             if content {
                 crate::vector_cmds::transform_shape(sh, a);
             }

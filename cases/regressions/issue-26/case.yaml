@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-26
+feature: photo.image.size
+intent: >-
+  Moving a shape after turning or flipping the canvas keeps the gradient on its stroke facing the same way as the freshly turned image.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: crates/engine/engine/src/canvas_geom/tests.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-photo-engine, filter: a_gradient_stroke_keeps_its_direction_after_a_canvas_turn_and_move }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-31"

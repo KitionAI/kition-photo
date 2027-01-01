@@ -35,6 +35,7 @@
 - Layer Mask from Transparency includes pixels outside the canvas. Applying the mask used to erase them.
 - In any color mode but Multichannel, the editor and `photo_check` also tell of a polygon or a star in a PSD that the
   file itself does not hold its number of sides. In the check that is one finding too, however many there are.
+- A gradient on a shape's stroke turns and flips with the image, even after the shape moves.
 - The editor's notice that a PSD does not keep everything names the effects of each layer, and tells layers of one name
   apart: it comes again when another of them gets something the file does not keep.
 - Duplicating the Background together with other layers now unlocks its copy, so the copies can move together.
