@@ -192,11 +192,11 @@ pub(crate) enum Refresh {
 }
 
 /// Whether a shape's pixels came with its file and cannot be drawn again: a pattern in the fill or
-/// the stroke, or a path that could not be read.
+/// the stroke, or a path that could not be read. An inverted path without outlines covers the canvas.
 fn only_its_file_draws(sh: &ShapeLayer) -> bool {
     let pattern = |fill: &LayerFill| matches!(fill, LayerFill::Pattern { .. });
     let painted = sh.fill.as_ref().is_some_and(pattern) || sh.stroke.as_ref().is_some_and(|stroke| pattern(&stroke.paint));
-    sh.cache.is_some() && (painted || sh.path.subpaths.is_empty())
+    sh.cache.is_some() && (painted || (sh.path.subpaths.is_empty() && !sh.path.inverted))
 }
 
 pub(crate) fn refresh(doc: &mut Document, what: Refresh) {

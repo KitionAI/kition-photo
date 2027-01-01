@@ -206,3 +206,22 @@ fn copied_shapes_that_only_their_file_can_draw_keep_their_pixels() {
     assert_eq!(doc(&s, 1).layer(copied(&r)).unwrap().surface().unwrap().read_region(all), pixels.read_region(all));
     assert_eq!(s.execute("file.pixel", json!({"x": 8, "y": 10})).unwrap(), json!([1.0, 0.0, 0.0, 1.0]));
 }
+
+#[test]
+fn a_color_fill_over_the_whole_canvas_covers_a_larger_one() {
+    let (mut s, _) = two_docs(20, 20, 8);
+    s.execute("file.activate", json!({"document": 0})).unwrap();
+    s.execute("shape.add", json!({"frame": {"x": 0, "y": 0, "width": 20, "height": 20}, "fill": {"rgb": "#ff0000"}})).unwrap();
+    let fill = s.active().unwrap().active_layer.unwrap();
+    // As a PSD brings a colour fill layer whose vector mask is empty: no outline, and everything inside.
+    s.edit("Empty mask", |doc, _| {
+        let Some(LayerContent::Shape(sh)) = doc.layer_mut(fill).map(|l| &mut l.content) else { panic!("a shape") };
+        sh.path.subpaths.clear();
+        sh.path.inverted = true;
+        assert!(sh.cache.is_some());
+        Ok(())
+    })
+    .unwrap();
+    s.execute("image.canvasSize", json!({"width": 40, "height": 40, "origin": "topLeft"})).unwrap();
+    assert_eq!(s.execute("file.pixel", json!({"x": 35, "y": 35})).unwrap(), json!([1.0, 0.0, 0.0, 1.0]));
+}

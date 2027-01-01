@@ -12,6 +12,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-photo-engine, filter: copied_shapes_ }
+  - cargo-test: { package: kition-photo-engine, filter: a_color_fill_over_the_whole_canvas_covers_a_larger_one }
 expected:
   - actual: out:exit
     compare: exit
