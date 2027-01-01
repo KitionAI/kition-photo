@@ -127,13 +127,35 @@ fn edit_rgba(s: &mut Session, label: &str, grow: i32, f: impl FnOnce(&mut Vec<[f
 fn apply_mask(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     s.edit("Apply Layer Mask", |doc, _| {
-        let mask = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.mask.take().ok_or_else(|| other("the layer has no layer mask"))?;
+        let canvas = doc.bounds();
+        let layer = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
+        // Apply only the pixel mask. The vector mask stays editable and will still be
+        // multiplied into the layer when it is drawn.
+        let vector = layer.vector_mask.take();
+        let feathered = kition_photo_compose::masks::combined_mask(layer, canvas);
+        layer.vector_mask = vector;
+        let mask = layer.mask.take().ok_or_else(|| other("the layer has no layer mask"))?;
         let surf = crate::commands::paint_surface(doc, id, &Value::Null)?;
         let r = surf.content_bounds();
         if !r.is_empty() {
             let mut px = read_rgba(surf, r);
             let mut m = Vec::new();
-            mask.values_into(r, &mut m);
+            if let Some(shown) = feathered {
+                shown.read_region_into(r, &mut m);
+                // The compositor renders only the canvas. Keep the mask's own values on
+                // pixels outside it, which can be moved back into view later.
+                if !canvas.contains_rect(&r) {
+                    for (i, v) in m.iter_mut().enumerate() {
+                        let x = r.x0 + (i % r.width() as usize) as i32;
+                        let y = r.y0 + (i / r.width() as usize) as i32;
+                        if !canvas.contains(x, y) {
+                            *v = mask.value(x, y);
+                        }
+                    }
+                }
+            } else {
+                mask.values_into(r, &mut m);
+            }
             for (q, k) in px.iter_mut().zip(&m) {
                 q[3] *= k;
             }

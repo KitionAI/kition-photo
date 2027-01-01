@@ -644,7 +644,7 @@ features:
     paths: [crates/engine/engine/src/vector_cmds.rs, crates/engine/engine/src/commands.rs, crates/engine/engine/src/extra_cmds.rs, crates/engine/engine/src/layer_menu_cmds.rs]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [photo.layer.masks/save-reopen, regressions/issue-25]
+    cases: [photo.layer.masks/save-reopen, regressions/issue-25, regressions/issue-27]
     since: "2026-11-17"
   - id: photo.layer.adjustment
     title: "Adjustment and fill layers"

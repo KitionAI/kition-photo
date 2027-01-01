@@ -33,6 +33,7 @@
   layers for each effect and count the rest. In the check each of these is one finding: movies, the timeline and the
   others keep their places. The `warnings` of `doc.save` in automation say what a PSD does not keep, too.
 - Layer Mask from Transparency includes pixels outside the canvas. Applying the mask used to erase them.
+- Applying a feathered layer mask keeps its soft edge. It used to turn sharp.
 - In any color mode but Multichannel, the editor and `photo_check` also tell of a polygon or a star in a PSD that the
   file itself does not hold its number of sides. In the check that is one finding too, however many there are.
 - A gradient on a shape's stroke turns and flips with the image, even after the shape moves.

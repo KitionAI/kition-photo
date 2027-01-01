@@ -628,3 +628,46 @@ fn a_mask_from_transparency_keeps_pixels_beyond_the_canvas() {
         }
     }
 }
+
+#[test]
+fn applying_a_feathered_mask_keeps_the_soft_edge() {
+    for depth in DEPTHS {
+        let mut s = session(depth, "rgb");
+        paint(&mut s, |_, _| [1.0, 0.0, 0.0, 1.0]);
+        select_left_half(&mut s);
+        s.execute("layer.layerMask.revealSelection", json!({})).unwrap();
+        s.execute("edit.deselectAll", json!({})).unwrap();
+        s.execute("layer.setProps", json!({"maskFeather": 8, "maskDensity": 0.75})).unwrap();
+        let before = kition_photo_compose::flatten(doc(&s));
+        assert!((0.25..0.9).contains(&before.px[15 * 40 + 19][3]));
+        s.execute("layer.layerMask.apply", json!({})).unwrap();
+        assert!(active(&s).mask.is_none());
+        let after = kition_photo_compose::flatten(doc(&s));
+        for (a, b) in before.px.iter().zip(after.px) {
+            assert!((a[3] - b[3]).abs() <= 1.0 / 255.0, "{depth}-bit: {a:?} became {b:?}");
+        }
+        assert!(s.undo());
+        assert_eq!(active(&s).mask.as_ref().unwrap().feather, 8.0);
+    }
+}
+
+#[test]
+fn applying_a_feathered_mask_leaves_the_vector_mask_and_off_canvas_pixels_alone() {
+    let mut s = session(8, "rgb");
+    paint(&mut s, |_, _| [1.0, 0.0, 0.0, 1.0]);
+    select_left_half(&mut s);
+    s.execute("layer.layerMask.revealSelection", json!({})).unwrap();
+    s.execute("edit.deselectAll", json!({})).unwrap();
+    s.execute("layer.setProps", json!({"maskFeather": 3})).unwrap();
+    s.execute("layer.translate", json!({"dx": -5})).unwrap();
+    s.execute("layer.vectorMask.hideAll", json!({})).unwrap();
+    s.execute("layer.vectorMask.edit", json!({"density": 0.5})).unwrap();
+    let before = kition_photo_compose::flatten(doc(&s));
+    s.execute("layer.layerMask.apply", json!({})).unwrap();
+    assert_eq!(active(&s).vector_mask.as_ref().unwrap().density, 0.5);
+    let after = kition_photo_compose::flatten(doc(&s));
+    for (a, b) in before.px.iter().zip(after.px) {
+        assert!((a[3] - b[3]).abs() <= 1.0 / 255.0);
+    }
+    assert_eq!(active(&s).surface().unwrap().rgba(-2, 12)[3], 1.0);
+}
