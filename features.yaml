@@ -204,7 +204,7 @@ features:
     paths: [bindings/wasm/tests/round_trip.rs, crates/formats/io/src/psd_export.rs, crates/formats/io/src/psd_import.rs]
     target: "Photoshop"
     gap: "PSD stores opacity and fill in one byte each; a reopened file numbers its layers afresh."
-    cases: [photo.layer.basics/save-reopen]
+    cases: [regressions/issue-17, photo.layer.basics/save-reopen]
     since: "2026-11-17"
   - id: photo.paint.stroke
     title: "A brush stroke survives saving to PSD and reopening"

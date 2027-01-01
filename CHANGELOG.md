@@ -30,6 +30,7 @@
   file itself does not hold its number of sides. In the check that is one finding too, however many there are.
 - The editor's notice that a PSD does not keep everything names the effects of each layer, and tells layers of one name
   apart: it comes again when another of them gets something the file does not keep.
+- Duplicating the Background together with other layers now unlocks its copy, so the copies can move together.
 
 ## 0.2.2026123007
 

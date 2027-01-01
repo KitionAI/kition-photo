@@ -1258,8 +1258,7 @@ pub fn duplicate_selected(s: &mut Session, in_place: bool) -> Result<Value> {
         let mut copies = Vec::new();
         let mut new_active = None;
         for id in top_level(doc, &sel) {
-            let mut dup = doc.layer(id).ok_or(EngineError::NoLayer(id))?.duplicate();
-            dup.name = doc.copy_name(&dup.name);
+            let dup = crate::commands::layer_copy(doc, id)?;
             let nid = doc.insert_above(Some(id), dup);
             if !in_place {
                 crate::artboard_cmds::place_copy(doc, nid, largest_block)?;
@@ -2261,6 +2260,27 @@ mod tests {
         // Redo then undo again keeps the set valid.
         s.redo();
         assert!(sel(&s).iter().all(|id| doc(&s).layer(*id).is_some()));
+    }
+
+    #[test]
+    fn duplicating_several_layers_unlocks_only_the_background_copy() {
+        let mut s = session(8);
+        let bg = doc(&s).layers[0].id;
+        let paint = rect_layer(&mut s, Rect::new(2, 3, 7, 8));
+        s.execute("layer.lockLayers", json!({"transparentPixels": true})).unwrap();
+        select_all(&mut s, &[bg, paint]);
+        s.execute("layer.duplicate", json!({})).unwrap();
+        let copies = sel(&s);
+        assert_eq!(copies.len(), 2);
+        assert_eq!(doc(&s).layer(copies[0]).unwrap().locks, kition_photo_doc::Locks::default());
+        assert!(doc(&s).layer(copies[1]).unwrap().locks.transparency);
+        s.execute("layer.translate", json!({"dx": 5})).unwrap();
+        assert_eq!(bounds(&s, copies[1]), Rect::new(7, 3, 12, 8));
+        assert_eq!(bounds(&s, paint), Rect::new(2, 3, 7, 8));
+        assert!(doc(&s).layer(bg).unwrap().locks.position);
+        assert!(s.undo());
+        assert!(s.undo());
+        assert_eq!(doc(&s).layer_count(), 2);
     }
 
     #[test]
