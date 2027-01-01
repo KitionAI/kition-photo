@@ -32,6 +32,7 @@
   State has, they say that neither the PSD nor the file of a Kition Image keeps them there. Both name up to five
   layers for each effect and count the rest. In the check each of these is one finding: movies, the timeline and the
   others keep their places. The `warnings` of `doc.save` in automation say what a PSD does not keep, too.
+- Layer Mask from Transparency includes pixels outside the canvas. Applying the mask used to erase them.
 - In any color mode but Multichannel, the editor and `photo_check` also tell of a polygon or a star in a PSD that the
   file itself does not hold its number of sides. In the check that is one finding too, however many there are.
 - The editor's notice that a PSD does not keep everything names the effects of each layer, and tells layers of one name
