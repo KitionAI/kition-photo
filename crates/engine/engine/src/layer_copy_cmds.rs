@@ -114,6 +114,7 @@ fn copy_to_document(s: &mut Session, p: &Value) -> Result<Value> {
             let f = surf.format().with_sample(ddoc.depth);
             *surf = surf.convert(f);
         });
+        copies.depth = ddoc.depth;
     }
     // Placement: centred on the destination's canvas, centred on a point, or offset from where
     // the layers are in the source (default: the same canvas position).
@@ -129,12 +130,17 @@ fn copy_to_document(s: &mut Session, p: &Value) -> Result<Value> {
         point(p, "offset")?.map_or((0.0, 0.0), |o| (o[0], o[1]))
     };
     let (dx, dy) = (dx.round() as i32, dy.round() as i32);
+    // Shape pixels are clipped to the canvas. Place the copies using their source bounds,
+    // then draw them on the destination canvas, keeping the source resolution for type.
+    copies.size = ddoc.size;
     if dx != 0 || dy != 0 {
         let snapshot = copies.clone();
         for l in &mut copies.layers {
             crate::commands::translate_layer(&snapshot, l, dx, dy);
             crate::vector_cmds::translate_vectors(&snapshot, l, f64::from(dx), f64::from(dy));
         }
+    } else if sdoc.size != ddoc.size {
+        crate::canvas_geom::refresh(&mut copies, crate::canvas_geom::Refresh::Shapes);
     }
     let patterns: Vec<_> = sdoc.patterns.iter().filter(|pat| !ddoc.patterns.iter().any(|d| d.id == pat.id)).cloned().collect();
     s.set_active(dest);

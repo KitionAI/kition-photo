@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shapes copied into another image are drawn on its canvas, in its bit depth. On a larger canvas, a shape
+  could be cut off or invisible until it moved.
 - The editor's notice that a PSD does not keep everything puts what it tells of together by kind: it names up to five
   layers of a kind and says how many more there are, so that a timeline is in it, however many layers have a movie.
   A long notice scrolls, and so do the details of an error; the newest is in view.
