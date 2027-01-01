@@ -543,7 +543,7 @@ features:
     status: partial
     commands: [gradient.fill.add, gradient.fill.set, gradient.fill.stop, gradient.fill.get]
     paths: [crates/engine/engine/src/gradient_fill_cmds.rs]
-    cases: [photo.paint.gradients/save-reopen]
+    cases: [photo.paint.gradients/save-reopen, regressions/issue-21]
     target: "Photoshop"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"

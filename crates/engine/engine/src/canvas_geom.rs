@@ -54,10 +54,15 @@ fn map_angle(a: &Affine, deg: f32) -> f32 {
 fn map_fill(a: &Affine, f: &mut LayerFill) {
     if let LayerFill::Gradient { angle, offset, .. } = f {
         *angle = map_angle(a, *angle);
-        // The centre offset (a fraction of the frame) turns with the canvas: exact for 90° turns
-        // and flips, where the frame's sides swap with the axes.
-        let (ox, oy) = (f64::from(offset.0), f64::from(offset.1));
-        *offset = ((a.m[0] * ox + a.m[2] * oy) as f32, (a.m[1] * ox + a.m[3] * oy) as f32);
+        // Offsets are fractions of the frame. Its new dimensions already scale them, so
+        // an axis-aligned resize keeps the fractions and a flip only changes their signs.
+        if a.m[1] == 0.0 && a.m[2] == 0.0 {
+            offset.0 *= a.m[0].signum() as f32;
+            offset.1 *= a.m[3].signum() as f32;
+        } else {
+            let (ox, oy) = (f64::from(offset.0), f64::from(offset.1));
+            *offset = ((a.m[0] * ox + a.m[2] * oy) as f32, (a.m[1] * ox + a.m[3] * oy) as f32);
+        }
     }
 }
 

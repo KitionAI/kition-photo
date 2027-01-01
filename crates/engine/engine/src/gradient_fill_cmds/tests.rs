@@ -359,3 +359,24 @@ fn stop_rejects_huge_indices_without_panicking() {
     assert_eq!(midpoints, vec![0.25]);
     assert_eq!(s.active().unwrap().history.past_len(), h + 1);
 }
+
+#[test]
+fn resizing_keeps_a_gradient_center_relative_to_its_frame() {
+    let mut s = session(8, "white");
+    s.execute(CREATE, json!({"from": [36, 8], "to": [48, 8], "style": "radial", "dither": false})).unwrap();
+    let before = s.execute(GET, json!({})).unwrap();
+    assert_eq!(before["offset"], json!([0.25, -0.25]));
+    s.execute("image.imageSize", json!({"width": 96, "height": 64})).unwrap();
+    let resized = s.execute(GET, json!({})).unwrap();
+    assert_eq!(resized["offset"], before["offset"]);
+    assert_eq!(resized["from"], json!([72.0, 16.0]));
+    assert!(s.undo());
+    assert_eq!(s.execute(GET, json!({})).unwrap()["from"], before["from"]);
+    assert!(s.redo());
+    s.execute("image.imageSize", json!({"width": 48, "height": 64})).unwrap();
+    assert_eq!(s.execute(GET, json!({})).unwrap()["from"], json!([36.0, 16.0]));
+    s.execute("image.imageRotation.rotate90cw", json!({})).unwrap();
+    assert_eq!(s.execute(GET, json!({})).unwrap()["from"], json!([48.0, 36.0]));
+    s.execute("image.imageRotation.flipCanvasHorizontal", json!({})).unwrap();
+    assert_eq!(s.execute(GET, json!({})).unwrap()["from"], json!([16.0, 36.0]));
+}
