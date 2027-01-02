@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2027010117
+
 - Shapes copied into another image are drawn on its canvas, in its bit depth. On a larger canvas, a shape
   could be cut off or invisible until it moved.
 - The editor's notice that a PSD does not keep everything puts what it tells of together by kind: it names up to five

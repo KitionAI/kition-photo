@@ -16,7 +16,7 @@ io = ["dep:kition-photo-io"]
 [dependencies]
 libfuzzer-sys = "0.4"
 kition-photo-affinity = { path = ".." }
-kition-affinity = { git = "https://github.com/KitionPkg/kition-base", rev = "de9e9c849735c3d17a350a4695e381dff1723921", features = ["synth"] }
+kition-affinity = { git = "https://github.com/KitionPkg/kition-base", rev = "b05bd6eb4b6cfd8e80b2beac3d24649a26c66857", features = ["synth"] }
 kition-photo-io = { path = "../../io", optional = true }
 
 [[bin]]
