@@ -85,11 +85,10 @@ export function photoFileRows(phrase: Phrases, t: Strings): FileMenuRow[] {
     if (!rows) {
       rows = []
       submenus.set(name, rows)
-      own.push({ label: phrase(name), rows })
-      // The SDK names a kit's own File submenu by its shown label (`File/<label>`), so its icon is
-      // registered under that label, in the editor's language.
+      own.push({ menu: name, label: phrase(name), rows })
+      // A kit's own File submenu is named by its English name (`File/<menu>`) in every language, and so is its icon.
       const icon = FILE_SUBMENU_ICONS[name as keyof typeof FILE_SUBMENU_ICONS]
-      if (icon) registerCommandIcons({ [`File/${phrase(name)}`]: icon })
+      if (icon) registerCommandIcons({ [`File/${name}`]: icon })
     }
     rows.push(item)
   }
