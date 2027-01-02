@@ -145,7 +145,7 @@ try {
     await field('photo-crop-apply').click()
     await until(async () => (await details()).width !== whole.width || (await details()).height !== whole.height, 40)
     const made = await details()
-    await run('edit.undo', {})
+    await run('edit.undo', { scope: 'person' })
     await until(async () => (await details()).width === whole.width && (await details()).height === whole.height, 40)
     return { width: made.width, height: made.height }
   }
